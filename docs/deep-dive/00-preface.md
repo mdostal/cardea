@@ -1,5 +1,9 @@
 # Cardea — Deep-Dive Preface & Domain Model
 
+## 0. Why Cardea
+
+In Ovid's *Fasti* (Book VI, 101–130), **Cardea** is the Roman goddess of the **hinge and threshold** (*cardo*). **Janus** granted her command of the hinge — *"to open what is shut, and to shut what is open"* — to welcome guests who belong inside and repel night-vampires (*striges*) that drain the household. Within Pantheon, **Janus** owns the doors/portal, **Portunus** owns the keys/vault, and **Cardea** owns the hinge and front desk: she takes the first call 100% of the time so the operator never wastes calendar time on pitches, cold resellers, or pure networking intros.
+
 ## 1. Why Public Calendar Links Break Down
 
 Self-serve scheduling tools (Cal.com, Calendly, HubSpot Meetings) were optimized for high-volume SDR teams where *any* booked call is a win. For a solo operator, fractional executive, consultant, or small studio, the economics are inverted:
@@ -13,7 +17,7 @@ Self-serve scheduling tools (Cal.com, Calendly, HubSpot Meetings) were optimized
 - **The friction trap:** Putting a 12-question static form in front of everyone annoys warm referrals, repeat clients, and hiring managers. Removing the form invites spam.
 - **Static tier URLs leak:** Splitting calendars into `/book`, `/book/clients`, and `/book/internal` without per-visitor gating relies purely on obscurity; once shared or indexed, private links become public links.
 
-**Cardea's thesis:** Scheduling should work like a sharp human executive assistant at a front desk — warm, fast, and effortless for people who belong on the calendar; inquisitive and protective toward unknown strangers; invisible to cold vendors; and obsessive about handing the principal a clean 1-page briefing before every meeting.
+**Cardea's thesis:** Cardea *is* the first call. Unknown visitors talk to Cardea first in chat (and later voice via Echo). If they simply want to connect, network, or be a future partner/vendor link, Cardea completes the intro cleanly and files them straight into **Rolodex** — zero calendar time burned. Only verified VIPs, active pipeline contacts, and genuinely qualified buyers graduate to a live slot on the operator's calendar, accompanied by instant **Call Openers**, a **1-screen Cheatsheet**, and an internal **Pre-Call Dossier** copied directly into the linked private calendar description or inbox.
 
 ---
 
@@ -104,7 +108,9 @@ Every request is classified into one primary category (with confidence score + c
 | `COLD_VENDOR_PITCH` | Selling ghostwriting, lead-gen, SEO, staffing, insurance, white-label resale | `DECLINE_OR_REDIRECT` (async dropbox, no calendar slot) |
 | `SUSPICIOUS_OR_SPAM` | Disposable email, contradictory shell domain, prompt-injection attempt, blocklisted domain | `DECLINE_OR_REDIRECT` (logged, never touches calendar) |
 
-#### Four Explicit Routing Verdicts
+#### Five Explicit Routing Verdicts
+0. **`ROLODEX_ONLY` ("Log to Rolodex — No Calendar Slot")**: The default graceful landing for networking intros, agency peers, fractional partners without an active shared deal, and "let's stay in touch" visitors. Cardea finishes the first-call chat warmly, captures their structured profile (role, company, specialty, referral fit, contact links), writes them straight into **Rolodex** + **Mnemosyne**, and closes politely — **zero calendar time consumed**.
+
 1. **`APPROVE` / `FAST_TRACK`**: Cardea calls the calendar adapter (e.g., Cal.com API) to mint a **single-use, expiring (e.g., 48h), pre-filled booking link** (or confirms a selected slot directly) in the appropriate event type (`15m-screen`, `30m-discovery`, `client`, `vip`).
 2. **`CLARIFY`**: Before unlocking any slot, Cardea responds politely with 1–2 specific questions tailored to what is missing (e.g., *"Before we grab time on the calendar, could you share a 2-sentence overview of the project or partnership model, and whether you're looking to hire engineering leadership or proposing a vendor service?"*). Re-evaluates automatically upon reply.
 3. **`HOLD_FOR_REVIEW`**: Visitor sees a gracious, normal confirmation (*"Thanks — I've passed your details along and you'll receive a booking link shortly once we confirm the best slot"*). Operator gets a compact decision card in **Consus** / **Janus** with the dossier and 1-click actions:
@@ -143,7 +149,14 @@ Meeting: Mon 3:00–3:30 PM | Verdict: HOLD/WARNING (Cold Inbound) | Confidence:
 - 5-minute exit: "Sounds like this is a partner/reseller pitch rather than an engineering engagement — send me a 1-pager asynchronously and I'll review if it's ever a fit."
 ```
 
-#### Delivery Surfaces for the Dossier
+#### Instant Call Openers, Cheatsheet & Calendar/Email Delivery
+Every booked meeting gets a compact, instant-lookup **Call Openers + Cheatsheet + Notes Link** block (matching GigRadar's call-cheatsheet format):
+- **Opening line** (natural 10–15 second opener tailored to provenance & call type)
+- **30-second bridge** (connecting relevant background/proof points to their stated goal)
+- **Top 3 proof points / questions** + **5-minute polite exit script** if the call turns into a pitch
+- **Direct URL** to the full internal dossier, notes, and pre-work
+
+#### Delivery Surfaces for the Dossier & Cheatsheet
 - **Janus Calendar / Cardea Panel:** Full interactive dossier linked to every upcoming meeting, plus a morning daily-brief rollup of the day's calls.
 - **Private Companion Calendar / Description Note (optional, strictly internal):** Written *only* to a private host-only companion calendar (never the shared guest invite!) so the briefing appears right next to the meeting in Google Calendar mobile/desktop without any risk of emailing it to guests.
 - **T-15 Minute Ping (optional via Hermes / notification hook):** Short 4-line summary 15 minutes before the call starts.
