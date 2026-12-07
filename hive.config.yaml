@@ -1,0 +1,32 @@
+# Hive configuration for Cardea (consumer override layer).
+# Only overrides live here; everything else falls through to the plugin's
+# shipped baseline (hive/hive.config.yaml in plugin-hive).
+# Build/test/lint commands and architecture conventions live in README.md,
+# KICKOFF.md, and docs/deep-dive/, not here.
+
+schema_version: "1.2"
+
+paths:
+  state_dir: .pHive
+
+metrics:
+  enabled: true
+
+execution:
+  default_methodology: bdd
+
+developer:
+  pr_style: single-commit
+  commit_granularity: medium
+  review_depth: standard
+  notes: null
+
+planning:
+  collaborative_review: true
+
+meta_team:
+  github_forwarding: false
+
+task_tracking:
+  adapter: null
+  gate_mode: warning
