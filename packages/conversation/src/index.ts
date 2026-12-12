@@ -71,6 +71,17 @@ export type {
 } from './loop/types.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
+export {
+  createOutputGuard,
+  createOutputMatcher,
+  type GuardFinding,
+  type OutputGuardOptions,
+  type OutputMatcher,
+} from './safety/guard.js';
+export { createDeterministicMonitor, type DeterministicMonitorOptions } from './safety/monitor.js';
+export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
+export type { SafetyCheck, VerdictRecord, VerdictSink } from './safety/sink.js';
 export {
   type Action,
   type ContactSessionRate,
