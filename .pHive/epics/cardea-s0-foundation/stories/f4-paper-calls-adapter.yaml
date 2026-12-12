@@ -11,7 +11,7 @@ parallel_rationale: bounded-slice
 wave: W6
 action_id: F4-03
 description: |
-  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, squash merge by the operator after CI is green and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). Squash message: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
+  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary) and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). PR title: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
 
   WHAT. Write a half-page paper adapter in `docs/adapters.md`: a Twilio-shaped phone `channel` adapter of kind `live`, written against the F4 types, with a list of the gaps it found. WHY. Risk 2 and risk 18:
   "add a phone number by adding an adapter" is easy to overclaim; the paper adapter tests the descriptor, route templates, secrets, drain rule and `Transport` against a real-shaped provider before the shape freezes, and its gaps
@@ -126,7 +126,7 @@ cross_cutting:
   note: No new required setting, secret, account, migration or setup step.
 - concern: pr-and-release-process
   applies: true
-  note: docs-check runs in `npm run verify` and CI.
+  note: docs-check runs in `npm run verify` and the Pantheon gate.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: The paper adapter is a provider adapter behind a connector interface; nothing Pantheon.

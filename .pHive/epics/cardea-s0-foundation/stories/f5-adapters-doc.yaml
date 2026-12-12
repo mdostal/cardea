@@ -10,8 +10,7 @@ depends_on:
 - f5-safety-settings
 wave: W7
 action_id: F5-06
-description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, squashed\
-  \ by the operator after CI is green. Squash message (COMMIT REPRESENTS): Add per-receptionist settings\
+description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add per-receptionist settings\
   \ and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.\
   \ Phase goal: each receptionist records a type, a level, response rules and an adapter per capability;\
   \ a person can show and change them; memory is served by memory.builtin persisted in the receptionist's\
@@ -39,7 +38,7 @@ acceptance_criteria:
   id, and that private records need carrier_attested assurance.
 - No personal data, host path or real domain appears in the added text.
 - 'Requirements covered: R0.13.'
-- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
 metric:
   applies: false
   justification: Pure documentation story; the docs-check pass is the acceptance gate and there is no
@@ -107,8 +106,7 @@ cross_cutting:
   note: README settings commands are in the first-run path.
 - concern: pr-and-release-process
   applies: true
-  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
-    run verify passes first and CI runs the same script.
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: This story does not touch this concern.

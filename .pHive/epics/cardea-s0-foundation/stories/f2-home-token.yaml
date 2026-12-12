@@ -27,7 +27,7 @@ files_to_modify:
 description: |
   Objective: the instance home is resolved from a flag, `CARDEA_HOME` or the XDG data directory, refused when it is unsafe or inside a git work tree, created with private modes, and the operator token is generated and stored without ever being printed.
 
-  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
 
   IN SCOPE
   - `apps/receptionist/src/home/resolve.ts`: `resolveHome` (order: `--home` flag, `CARDEA_HOME`, XDG data directory); it throws if it would resolve the XDG default while `CARDEA_TEST=1`. Declares the branded `HomePath` type.
@@ -166,8 +166,7 @@ cross_cutting:
     needed on a normal run.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

@@ -17,7 +17,7 @@ Hosting many customers' receptionists, with accounts, billing and metering, is a
 ## Core Features
 
 **P0: v1, slices S0–S2**
-- Standalone foundation (S0): service and health endpoint; a first-run path (`init`, `doctor`, `start`) that stands up the first receptionist; several separate receptionists per install, each with its own store (D10); standalone connector interfaces; CI and release process (D11).
+- Standalone foundation (S0): service and health endpoint; a first-run path (`init`, `doctor`, `start`) that stands up the first receptionist; several separate receptionists per install, each with its own store (D10); standalone connector interfaces; the local verify gate and release process (D11, D44).
 - Per-receptionist knowledge graph (what a receptionist knows about people, organizations, what the operator offers and what happened before, split into public and internal). Recommended as its own epic right after S0 and before S1; S0 delivers the store and the interface it builds on.
 - Cal.com webhook receiver with HMAC verification and Google Calendar watch (S1).
 - Provenance lookup across internal sources (S1).

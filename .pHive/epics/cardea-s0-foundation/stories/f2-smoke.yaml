@@ -11,14 +11,14 @@ action_id: F2-07
 description: |
   Objective: `scripts/smoke` clones `HEAD` into a temporary directory, runs the README first-run commands and checks isolation, and is part of `npm run verify`.
 
-  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
 
   IN SCOPE
   - `scripts/smoke` (bash or Node, executable): creates its temp directories with `mktemp -d` under `TMPDIR` (taken from the environment, or a scratch directory outside the repository when unset; it fails with the fix named if neither is set), never a literal temporary-directory path. It exports `CARDEA_HOME` (a fresh directory inside its temp area) and `TMPDIR` before it starts anything and asserts both are set and outside the repository first. Steps: `git clone` of `HEAD` into the temp area, `npm ci`, `npm run build`, then the README commands: `cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."`, `cardea receptionist add personal --yes ...`, `cardea receptionist list`; asserts both slugs are listed, that each receptionist file holds only its own `meta` receptionist id, that `ls` modes are 0700 directories and 0600 files, and that a third `init` with the same slug changes nothing; always tears down the temp area, even on failure.
   - `scripts/verify` (MODIFY): add `smoke` after `docs-check`.
   - `test/scripts/smoke.test.ts`: a unit-level test that the script refuses to run with no TMPDIR and no scratch directory, refuses when CARDEA_HOME is inside the repository, and cleans up after a failed step (using a stubbed command runner via an environment hook).
 
-  OUT OF SCOPE (do not build): `scripts/container-check` (F3b, which asserts its own environment the same way); CI changes (CI runs verify already).
+  OUT OF SCOPE (do not build): `scripts/container-check` (F3b, which asserts its own environment the same way); gate changes (the gate runs verify already).
   Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
 acceptance_criteria:
 - 'B2.13 — Given a fresh clone, When the README commands run, Then `init`, `receptionist add` and `receptionist
@@ -43,7 +43,7 @@ metric:
   source:
     kind: manual
     ref: Time the smoke step alone on a clean clone (`time scripts/smoke`) on the dev host and on the
-      CI runner and record both in the PR
+      gate host and record both in the PR
   verify_at: story integrate step
   owner: tester
 steps:
@@ -121,8 +121,7 @@ cross_cutting:
   note: smoke proves the first-run path works from a fresh clone with no Pantheon service.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

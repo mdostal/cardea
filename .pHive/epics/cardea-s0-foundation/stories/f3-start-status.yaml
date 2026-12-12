@@ -9,7 +9,7 @@ depends_on:
 wave: W4
 action_id: F3A-04
 description: |
-  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
 
   WHAT. Wire the listeners into the composition root and add `cardea start`. `start` requires an initialized home, loads every healthy receptionist from the registry (a blocked
   receptionist degrades alone and is reported, the rest start), prints the URL and one line per receptionist, serves `/api/v1/status` behind the token, and prints
@@ -56,7 +56,7 @@ acceptance_criteria:
 - A receptionist whose store is blocked appears as `blocked` with a reason while the others are `ready`
   (test in `test/http/status.test.ts`).
 - The extended smoke step starts the service, sees 401 without the token and 200 with it, and stops it;
-  `scripts/verify` still ends `VERIFY OK <commit> <date>`.
+  `scripts/verify` still ends `VERIFY OK <commit>`.
 - '`npm run verify` passes.'
 - 'Requirements covered: R0.3 (start, Node check, port in use), R0.5 (zero receptionists healthy), R0.6
   first bullet.'
@@ -192,7 +192,7 @@ cross_cutting:
     are updated.'
 - concern: pr-and-release-process
   applies: true
-  note: Smoke extension joins `npm run verify`, which CI runs.
+  note: Smoke extension joins `npm run verify`, which the Pantheon gate runs.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: No sibling god or external provider is called.

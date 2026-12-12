@@ -1,5 +1,7 @@
 # Design Discussion: cardea-s0-foundation (standalone foundation and first-run path)
 
+> **Amended by D44 (2026-12-12).** No GitHub Actions: no workflows, no CI checks and nothing that depends on Actions. Every statement below about a CI workflow, a workflow lint, the branch guard workflow, the dry-run release workflow, SHA-pinned actions, a green `ci` check or a squash merge by the operator is superseded. `scripts/verify` is run locally before the PR; the Pantheon gate re-runs it on merge and writes the gate summary into the PR body; the review closer merges with a merge commit; the operator never merges (D43, D44). See the structured outline.
+
 Status: revision 5, amended after the newest operator direction (D20 to D23) and the team review of the first plans. Revision 3 applied the team review and the 24 grill findings (appendix) under the operator's direction at the first gate (D8 revised, D9, D10, D11). The operator then answered the gate questions (D12 to D15) and gave further direction (D16 to D19). Section 9 records what each of those changes; sections 1 to 8 are edited only where they would otherwise say something false. Where section 9 and an earlier section disagree, section 9 wins, and 9.11 wins over the rest of section 9.
 
 ## 0. Prelude

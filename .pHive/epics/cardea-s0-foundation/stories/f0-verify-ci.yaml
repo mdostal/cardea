@@ -1,6 +1,6 @@
 id: f0-verify-ci
 epic: cardea-s0-foundation
-title: Add scripts/verify, the CI workflow, the workflow lint test and the Actions proof
+title: Add the verify script, the gate summary script and the no-workflows test
 status: pending
 complexity: medium
 methodology: bdd
@@ -9,20 +9,28 @@ depends_on:
 wave: W0
 action_id: F0-04
 description: |
-  Objective: one script runs every local check, one GitHub Actions job named `ci` runs that same script, and a lint test keeps every workflow hardened.
+  Objective: one script runs every local check and ends with a single line a reader can trust, a second script prints the Pantheon gate summary block with the real shas, and a test keeps GitHub Actions out of the repository (D44).
 
-  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, workflow lint, verify script and CI." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Open the draft PR early in the phase, as soon as `ci.yml` exists, so the Actions proof does not wait for the rest. If Actions cannot run on this account, stop and tell the operator (assumption C9, decision D28: the local `verify` and the pre-push hook then gate PRs).
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, verify script, gate summary and a no-workflows test." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. There is no GitHub Actions and no CI: the developer runs `scripts/verify` before the PR and records the result in it; on merge the Pantheon gate runs the repository's registered gate step (named `verify`, command `scripts/verify`) against the up-to-date `dev`.
 
   IN SCOPE
-  - `scripts/verify` (bash, `set -euo pipefail`, stops at the first failure): `npm ci`, lint (Biome), typecheck (`tsc -b`), build (`npm run build`, before test), test (`vitest`, all workspaces, no network), and ends with the line `VERIFY OK <commit> <date>`. Later phases add scan (F1a), docs-check (F1b), smoke (F2), container-check (F3b), audit (F7).
-  - `.github/workflows/ci.yml`: one job named `ci` (stable, so it can become a required check). Triggers: `pull_request` to `dev` and `main`, `push` to `dev` and `main` (read-only, no secrets), `workflow_dispatch`. `permissions: contents: read`; `persist-credentials: false` on checkout; every action pinned by a 40-hex SHA (resolve from the GitHub API at write time and add the version as a comment); `timeout-minutes` on every job; Node 24; install with `npm ci --ignore-scripts`; never `pull_request_target`; no secrets; the job runs `scripts/verify` (the script runs `npm ci`; so the workflow does not run a second install unless it is the same `--ignore-scripts` form).
-  - `test/workflows/lint.test.ts` (reads every file under `.github/workflows`; the guard and release-dry-run entries are added by their own stories).
+  - `scripts/verify` (bash, `set -euo pipefail`, stops at the first failure): `npm ci`, lint (Biome), typecheck (`tsc -b`), build (`npm run build`, before test), test (`vitest`, all workspaces, no network), and ends with the line `VERIFY OK <commit>`. Later phases add scan (F1a), docs-check (F1b), smoke (F2), container-check (F3b, when a container engine is present), audit (F7) and release-dry-run (F7).
+  - `scripts/gate-summary` (bash): merges `origin/dev` into the current branch (stopping non-zero on a conflict), runs `scripts/verify` (overridable in tests through an environment variable naming the script), and on success prints exactly this block with the real shas; on failure it exits non-zero and prints no `GATE-PASS` line:
+    ```
+    <!-- pantheon-gate -->
+    GATE-PASS base=<40-char sha of origin/dev the gate ran against> head=<40-char PR head sha>
+    | step | result |
+    |---|---|
+    | verify | pass |
+    <!-- /pantheon-gate -->
+    ```
+    A gate summary goes stale when `dev` moves: re-run `scripts/gate-summary`.
+  - `test/repo/no-workflows.test.ts`: fails if a `.github/workflows` directory or any workflow file (a `*.yml` or `*.yaml` file with a top-level `on:` key) exists in the repository tree; a temp copy with a planted workflow fails the check.
+  - `test/scripts/verify.test.ts` and `test/scripts/gate-summary.test.ts` (the latter uses a temp git repository with an `origin`).
   - `apps/receptionist/src/core/main.ts`: wire `createLogger` from `log/logger.ts` in place of the plain pino default.
-  - `.gitignore` (add `coverage/`, `*.tsbuildinfo`; keep `.env.*` and `!.env.example` if present) and `README.md` (quickstart for exactly the demonstration commands below; developer notes say to set `TMPDIR` to a scratch directory outside the repository before running tests).
+  - `.gitignore` (add `coverage/`, `*.tsbuildinfo`; keep `.env.*` and `!.env.example` if present) and `README.md` (quickstart for exactly the demonstration commands below; developer notes say to set `TMPDIR` to a scratch directory outside the repository before running tests, to run `scripts/verify` before opening a PR and to name the ticket in the PR body).
 
-  OUT OF SCOPE (do not build): scan, docs-check, smoke, container-check, audit-check; guard workflow; release workflow; any `npm publish`, `gh release`, `git push` or `git tag` command.
-
-  WORKFLOW LINT RULES (B1.4, copied in full). Given every file under `.github/workflows`, when linted: each has an entry in the test's per-workflow permission table and matches it exactly (`ci`: `contents: read`; `guard`, when F1b adds it: `contents: read`, `issues: write`, `pull-requests: read`; `release-dry-run`, when F7 adds it: `contents: read`); a workflow with no entry fails the test; every action is pinned by a 40-hex SHA; `timeout-minutes` is present on every job; `persist-credentials` is false; no secret is referenced; and none of these appear: `pull_request_target`, `workflow_run`, `issue_comment`, `id-token: write`, `docker://` actions, `${{ github.event.* }}` or `github.head_ref` inside a `run` step, and the commands `npm publish`, `gh release`, `git push`, `git tag`. `ci.yml` installs with `npm ci --ignore-scripts`.
+  OUT OF SCOPE (do not build): scan, docs-check, smoke, container-check, audit-check, release-dry-run; the pre-push hook and `scripts/check-pr-body` (f1-guard-hooks); any workflow file; any `npm publish`, `gh release`, `git push` or `git tag` command.
 
   Demonstration (from a clean clone):
   ```
@@ -31,25 +39,27 @@ description: |
   cardea start &                                   # 127.0.0.1:8752
   curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
   npm test -w @cardea/conversation -- boundary     # passes
-  npm test -- workflows                            # workflow lint
-  npm run verify                                   # VERIFY OK <commit> <date>
+  npm test -- no-workflows gate-summary            # no workflow files; gate block
+  npm run verify                                   # VERIFY OK <commit>
+  scripts/gate-summary                             # pantheon-gate block with the real shas
   ```
 acceptance_criteria:
-- 'B0.12 — Given a draft PR, When CI runs, Then `ci` runs `verify` and goes green; if Actions cannot run,
-  work stops for the operator. Evidence: the green check URL pasted in the PR description (manual).'
-- 'B1.4 — Given every file under `.github/workflows`, When linted, Then each workflow matches its row
-  of the per-workflow permission table exactly and a workflow with no row fails; every action is pinned
-  by a 40-hex SHA; `timeout-minutes` is on every job; `persist-credentials` is false; no secret is referenced;
-  none of `pull_request_target`, `workflow_run`, `issue_comment`, `id-token: write`, `docker://`, `${{
-  github.event.* }}` or `github.head_ref` in a `run` step, `npm publish`, `gh release`, `git push`, `git
-  tag` appears. Tests: `test/workflows/lint.test.ts` > "every workflow passes the hardening rules"; "permissions
-  match the per-workflow table"; "ci installs with --ignore-scripts". Each rule has a planted-violation
-  case on an in-memory workflow that fails.'
+- 'B0.16 — Given the repository tree, When the test lists `.github/workflows` and every `*.yml` or `*.yaml`
+  file that holds a top-level `on:` key, Then no `.github/workflows` directory and no workflow file exists;
+  a temp copy with a planted `.github/workflows/x.yml` fails the check. Tests: `test/repo/no-workflows.test.ts`
+  > "no workflow directory or workflow file exists"; "fails on a planted workflow".'
+- 'B0.17 — Given a temp git repository with an `origin` whose `dev` has moved ahead of the branch, When
+  `scripts/gate-summary` runs with a stubbed passing `scripts/verify`, Then it merges `origin/dev` into
+  the branch first and prints a `pantheon-gate` block with `GATE-PASS`, the 40-char sha of `origin/dev`
+  as `base`, the 40-char HEAD as `head` and the row `verify | pass`; given a failing `verify`, Then it
+  exits non-zero and prints no `GATE-PASS` line; given a merge conflict, Then it exits non-zero and leaves
+  no block. Tests: `test/scripts/gate-summary.test.ts` > "prints the block with real shas after merging
+  origin/dev"; "prints no pass block when verify fails"; "stops on a merge conflict".'
 - '`scripts/verify` stops at the first failing step (a deliberately failing step in a scratch copy shows
-  no later step runs) and ends with `VERIFY OK <commit> <date>` on success.'
-- '`npm run verify` passes locally and `ci` is green on the PR head SHA.'
-- 'Requirements covered: R0.1, R0.11. Security review per the plan audit: workflows are read-only, SHA-pinned,
-  secret-free and never use pull_request_target or untrusted event fields in a run step.'
+  no later step runs) and ends with `VERIFY OK <commit>` on success. Test: `test/scripts/verify.test.ts`.'
+- '`npm run verify` passes locally and its tail is pasted in the PR body together with the gate summary
+  block.'
+- 'Requirements covered: R0.1, R0.11.'
 metric:
   applies: true
   name: verify.duration_seconds
@@ -60,47 +70,44 @@ metric:
   window: story integrate step
   source:
     kind: manual
-    ref: On a clean clone run `time npm run verify` once on the CI runner (job duration) and once locally;
-      record both in the PR
+    ref: On a clean clone run `time npm run verify` once on the dev host and once on the gate host (the
+      step duration in the gate summary run); record both in the PR
   verify_at: story integrate step
   owner: tester
 steps:
 - id: s1
-  description: Write the failing lint.test.ts (every rule above with a planted violation, plus the real
-    ci.yml passing) and a small script test that scripts/verify exits non-zero when a stubbed step fails.
+  description: Write the failing tests first, no-workflows.test.ts (with a planted workflow), gate-summary.test.ts
+    (temp git repository, stubbed verify, a moved dev, a conflict) and verify.test.ts (a stubbed failing
+    step stops the script).
   agent: tester
 - id: s2
-  description: Write scripts/verify and .github/workflows/ci.yml; resolve each action SHA from the GitHub
-    API; wire createLogger into core/main.ts; update .gitignore and README quickstart.
+  description: Write scripts/verify and scripts/gate-summary; wire createLogger into core/main.ts; update
+    .gitignore and the README quickstart.
   agent: backend-developer
   depends_on:
   - s1
 - id: s3
-  description: Open the draft PR as soon as ci.yml exists and record the green check URL; if Actions cannot
-    run, stop and report to the operator.
-  agent: backend-developer
+  description: Check the README quickstart reads exactly as the demonstration commands and the developer
+    notes about TMPDIR, running scripts/verify before the PR and naming the ticket are present.
+  agent: technical-writer
   depends_on:
   - s2
 - id: s4
-  description: Check the README quickstart reads exactly as the demonstration commands and the developer
-    note about TMPDIR is present.
-  agent: technical-writer
-  depends_on:
-  - s3
-- id: s5
   description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
     the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
     PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
     instead.
   agent: backend-developer
   depends_on:
-  - s4
+  - s3
 context:
   codebase: .
   key_files:
   - scripts/verify
-  - .github/workflows/ci.yml
-  - test/workflows/lint.test.ts
+  - scripts/gate-summary
+  - test/repo/no-workflows.test.ts
+  - test/scripts/gate-summary.test.ts
+  - test/scripts/verify.test.ts
   - apps/receptionist/src/core/main.ts
   - .gitignore
   - README.md
@@ -111,29 +118,30 @@ context:
   - Biome
   - Zod 4
   - bash
-  - GitHub Actions
+  - git
 design_decisions:
-- decision: scripts/verify runs build before test and ends with VERIFY OK <commit> <date>.
-  rationale: 'Concern pr-and-release-process: CI runs the same script, so every check added later reaches
-    CI by construction (D11).'
-- decision: The workflow lint test holds one per-workflow permission table that guard (F1b) and release-dry-run
-    (F7) extend.
-  rationale: A new workflow with no row fails the test, so a workflow cannot be added unreviewed.
+- decision: scripts/verify runs build before test and ends with VERIFY OK <commit>.
+  rationale: 'Concern pr-and-release-process: the Pantheon gate runs the same script, so every check added
+    later reaches the gate by construction (D11, D44).'
+- decision: scripts/gate-summary merges origin/dev before running verify and prints the block with the real shas.
+  rationale: The review closer refuses a stale block; running against the up-to-date dev is what makes the block current (D44).
+- decision: A test fails if any workflow file exists.
+  rationale: D44 says nothing depends on GitHub Actions; the test keeps a workflow from being added unnoticed.
 - decision: This story touches core/main.ts only to wire createLogger.
   rationale: Part 10 lists it as serialised for scripts/verify; the logger wiring is the smallest place
     to join f0-sqlite-redact to the service.
 risks:
-- severity: high
-  description: GitHub Actions unavailable or no minutes on this account.
-  mitigation: Draft PR proves it first; stop for the operator; local verify stays the gate; fallback D28.
+- severity: medium
+  description: The gate summary goes stale when dev moves.
+  mitigation: Re-run scripts/gate-summary, which merges the new origin/dev and re-runs verify; the closer checks the base is current.
 - severity: low
-  description: Action SHAs go stale.
-  mitigation: Dependabot for github-actions is added in F1a.
+  description: A workflow file is added by a tool or a copied template.
+  mitigation: The no-workflows test fails the local verify and the gate.
 references:
 - path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
-  relevant_excerpt: Part 2 Delivery process, CI and Phase F0; Part 5 risk 3
+  relevant_excerpt: Part 2 Delivery process, Merge gate and Phase F0; Part 5 risk 3
 - path: docs/deep-dive/02-decisions-and-open-questions.md
-  relevant_excerpt: D11, D14, D28
+  relevant_excerpt: D11, D14, D43, D44
 cross_cutting:
 - concern: documentation
   applies: true
@@ -164,8 +172,8 @@ cross_cutting:
     beyond npm.
 - concern: pr-and-release-process
   applies: true
-  note: This story creates the verify script and the ci job; every later check is added to scripts/verify
-    so CI runs it too.
+  note: This story creates the verify script, the gate-summary script and the no-workflows test; every later
+    check is added to scripts/verify so the Pantheon gate runs it too.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

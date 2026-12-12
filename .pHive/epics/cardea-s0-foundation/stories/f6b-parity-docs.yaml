@@ -12,7 +12,7 @@ depends_on:
 wave: W9
 action_id: F6B-10
 description: |
-  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, squashed by the operator after `ci` is green and `npm run verify` output is pasted in the description; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket, carries the gate summary and the pasted `npm run verify` output; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
 
   Story: add the parity test that keeps the registry, the CLI command table, the API routes and the MCP tool list in step, give the exclusion list a reason per surface, and finish `docs/control-surfaces.md` and the README section. Why: a later epic's new command must appear on all three surfaces or be excluded on purpose (D27), and the foundation handoff must describe a complete control surface.
 
@@ -42,7 +42,7 @@ description: |
 
   Out of scope (do NOT do): new operations or surfaces, OAuth, any UI. Deferred (write in the docs): OAuth 2.1 and protected-resource metadata for remote MCP clients; an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode); a secure secret-input path over MCP (elicitation); per-token user names and token listing; A2A exposure (the channels epic, D30); any UI.
 
-  Phase squash commit message: Add the operator API and MCP server, generated from the operations registry, with scopes, confirmation, write-only secrets, audit of the surface and a parity test.
+  Phase PR title and merge commit message: Add the operator API and MCP server, generated from the operations registry, with scopes, confirmation, write-only secrets, audit of the surface and a parity test.
 
   F6b interfaces, copied in full:
   createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
@@ -156,7 +156,7 @@ cross_cutting:
   note: The README section and demonstrate steps run from a fresh clone with no Pantheon services.
 - concern: pr-and-release-process
   applies: true
-  note: Run `npm run verify` locally before opening the phase PR to `dev`; CI runs the same script; any new check is added to `scripts/verify` so CI inherits it.
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; the Pantheon gate runs the same script; any new check is added to `scripts/verify` so the gate inherits it.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: The docs state that approvals use the terminal here and Consus later behind `ApprovalsPort`.

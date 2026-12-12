@@ -2,12 +2,13 @@ id: cardea-s0-foundation
 title: 'Foundation: standalone receptionist skeleton, adapters, settings, wizard, control surfaces'
 status: planned
 methodology: bdd
-description: 'Standalone foundation for Cardea (D8-D13): packages, guards, receptionist store, service and container, adapter
+description: 'Standalone foundation for Cardea (D8-D13): packages, local hooks and PR-body check, receptionist store, service and container, adapter
   mechanism, settings and built-in memory, setup wizard, API and MCP control surfaces, pack check and handoff. Eleven PRs
   to dev, one per phase. No release is cut from this epic (D12, D23); it merges to dev as a milestone.'
 version_bump: none
 version_bump_note: No release from the foundation (D12, D23). The first release is cut by the conversation-and-calls epic.
 sidecar_retention: committed
+merge_process: 'D43 and D44: there is no GitHub Actions; the developer runs scripts/verify locally and records the result in the PR, and on merge the Pantheon gate runs the registered gate step (verify, command scripts/verify) against the up-to-date dev and the build lane writes a pantheon-gate summary block into the PR body. The review closer merges with a merge commit only on an approved reviewer verdict and a passing, current block; every PR body names its PANT-<n> ticket and the operator never merges.'
 git_flow:
   base_branch: dev
   branch_strategy: per-epic
@@ -23,7 +24,7 @@ planning_team:
   - tpm
   - architect
   - security-reviewer
-decisions: D1-D42 in docs/deep-dive/02-decisions-and-open-questions.md
+decisions: D1-D44 in docs/deep-dive/02-decisions-and-open-questions.md
 docs:
 - docs/research-brief.md
 - docs/design-discussion.md
@@ -154,7 +155,7 @@ stories:
   depends_on:
   - f0-workspaces-boundary
 - id: f0-verify-ci
-  title: Add scripts/verify, the CI workflow, the workflow lint test and the Actions proof
+  title: Add the verify script, the gate summary script and the no-workflows test
   wave: W0
   complexity: medium
   depends_on:
@@ -165,7 +166,7 @@ stories:
   complexity: medium
   depends_on: []
 - id: f1-licence-template
-  title: Add the MIT licence, the PR template, Dependabot config and .env.example
+  title: Add the MIT licence, the PR template and .env.example
   wave: W1
   complexity: small
   depends_on: []
@@ -176,7 +177,7 @@ stories:
   depends_on:
   - f1-scan-rules
 - id: f1-guard-hooks
-  title: Add the branch guard script, guard workflow, pre-push hook and contributing notes
+  title: Add the pre-push hook, the PR-body check script and contributing notes
   wave: W2
   complexity: medium
   depends_on:
@@ -257,7 +258,7 @@ stories:
   depends_on:
   - f3-start-status
 - id: f3-container-check-ci
-  title: container-check script, verify step and CI requirement
+  title: container-check script and verify step
   wave: W5
   complexity: medium
   depends_on:
@@ -459,7 +460,7 @@ stories:
   - f6b-untrusted-envelope
   - f6b-scopes-tokens
 - id: f7-pack-install-dryrun
-  title: Add the release dry-run workflow, tarball contents check, install test and audit exceptions
+  title: Add the local release dry-run script, tarball contents check, install test and audit exceptions
   wave: W10
   complexity: medium
   depends_on:

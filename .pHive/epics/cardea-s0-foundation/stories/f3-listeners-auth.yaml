@@ -8,7 +8,7 @@ depends_on: []
 wave: W4
 action_id: F3A-01
 description: |
-  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
 
   WHAT. Build the two HTTP listeners as separate Fastify instances, the bearer-token hook, the `GET /api/v1/status` route, listener configuration and
   validation, and the two import-boundary tests. The public listener exists but is off unless `CARDEA_PUBLIC_PORT` is set, owns no route and serves a
@@ -218,7 +218,7 @@ cross_cutting:
   note: New environment variables have safe defaults and a startup error names the variable that is invalid.
 - concern: pr-and-release-process
   applies: true
-  note: New tests run through `npm run verify`, which CI also runs.
+  note: New tests run through `npm run verify`, which the Pantheon gate also runs.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: No sibling god or external provider is called.

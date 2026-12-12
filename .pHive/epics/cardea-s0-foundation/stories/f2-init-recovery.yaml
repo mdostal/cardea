@@ -20,7 +20,7 @@ files_to_modify:
 description: |
   Objective: a crash at any of three points during receptionist creation leaves nothing half-made, the next run recovers, and a directory is adopted only when it provably belongs to this instance.
 
-  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
 
   IN SCOPE
   - `apps/receptionist/src/core/init.ts` (MODIFY): react to the three fault points and implement recovery. A leftover `receptionists/.tmp-*` directory is removed by the next run (after the same containment and symlink checks). If the registry insert fails after the rename, the renamed directory is removed (rolled back). A slug directory with no registry row is adopted (row written, `system_audit` row written, output says "recovered") only when every one of these holds: its SQLite `application_id` matches, its `meta` receptionist id matches the slug's row candidate, its `meta` `instance_id` equals this instance's, the owner uid is the current user, the modes are 0700 for directories and 0600 for files, and `lstat` shows no symlink anywhere in the tree. Any other orphan, including a directory from another instance, is refused naming the path and the fix.
@@ -111,7 +111,7 @@ design_decisions:
   rationale: Part 10 pairs them; f2-smoke owns scripts/smoke and scripts/verify.
 - decision: Owner-uid refusal is tested when the test environment can chown; otherwise the check is unit-tested
     through an injected stat function.
-  rationale: Tests run unprivileged on CI.
+  rationale: Tests run unprivileged on the gate host.
 risks:
 - severity: medium
   description: Half-failed init leaves a receptionist half made, or adoption takes a directory that is
@@ -149,8 +149,7 @@ cross_cutting:
   note: Re-running init is the recovery path; the messages name the path and the fix.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.
