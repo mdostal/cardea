@@ -21,7 +21,8 @@ export const WORKFLOW_PERMISSIONS: Readonly<Record<string, Readonly<Record<strin
 const FORBIDDEN_TRIGGERS = ['pull_request_target', 'workflow_run', 'issue_comment'];
 
 /** Untrusted event fields that must never be expanded inside a run step. */
-const UNTRUSTED_IN_RUN = /\$\{\{[^}]*\bgithub\s*\.\s*(event\b|head_ref\b)|\$\{\{[^}]*\bgithub\s*\[\s*['"](event|head_ref)['"]/;
+const UNTRUSTED_IN_RUN =
+  /\$\{\{[^}]*\bgithub\s*\.\s*(event\b|head_ref\b)|\$\{\{[^}]*\bgithub\s*\[\s*['"](event|head_ref)['"]/;
 
 /** Commands that publish, release or write to the repository. */
 const FORBIDDEN_COMMANDS: readonly [string, RegExp][] = [
@@ -97,7 +98,8 @@ export function hardeningFindings(workflow: WorkflowFile): string[] {
         findings.push(...usesFindings(at, step.uses));
         if (/^actions\/checkout@/.test(step.uses)) {
           const creds = isMap(step.with) ? step.with['persist-credentials'] : undefined;
-          if (creds !== false && creds !== 'false') findings.push(`${at} checks out without persist-credentials: false`);
+          if (creds !== false && creds !== 'false')
+            findings.push(`${at} checks out without persist-credentials: false`);
         }
       }
       if (typeof step.run === 'string') {
@@ -162,6 +164,7 @@ export function ciInstallFindings(workflow: WorkflowFile, verifyScript: string):
     check('ci.yml', run);
   });
   check('scripts/verify', verifyScript);
-  if (!/\bnpm\s+ci\s+--ignore-scripts\b/.test(verifyScript)) findings.push('scripts/verify does not run npm ci --ignore-scripts');
+  if (!/\bnpm\s+ci\s+--ignore-scripts\b/.test(verifyScript))
+    findings.push('scripts/verify does not run npm ci --ignore-scripts');
   return findings;
 }

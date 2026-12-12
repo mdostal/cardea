@@ -73,16 +73,28 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 - [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions vs. remaining kickoff questions
 - [`docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`](docs/deep-dive/03-oss-voice-telephony-and-cost-model.md) — OSS true voice AI receptionist, phone number provisioning, unit cost model, no-show circle-back, and standalone vs. Pantheon mode
 
-## Development
+## Quickstart
 
-Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
+Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone:
 
 ```sh
-npm ci
-npm run build
-npm run lint
-npm run typecheck
-npm test
+npm ci && npm run build
+npx cardea version                               # 0.1.0-dev.0
+npx cardea start &                               # 127.0.0.1:8752
+curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
+npm test -w @cardea/conversation -- boundary     # passes
+npm test -- workflows                            # workflow lint
+npm run verify                                   # VERIFY OK <commit> <date>
 ```
 
-Set `TMPDIR` to a scratch directory outside the repository before running the tests: they copy the engine source into temp directories to prove the boundary checks fail on planted imports.
+`npm ci` links the `cardea` command into `node_modules/.bin`; `npx cardea` runs it from there.
+
+## Development
+
+The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
+
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces. On success its last line is `VERIFY OK <commit> <date>`. The GitHub Actions job `ci` (`.github/workflows/ci.yml`) runs the same script, and `test/workflows/lint.test.ts` keeps every workflow read-only, SHA-pinned and secret-free.
+
+Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
+
+Set `TMPDIR` to a scratch directory outside the repository before running the tests (`export TMPDIR=/path/to/scratch`): they copy the engine source and `scripts/verify` into temp directories to prove the checks fail on planted violations.

@@ -13,3 +13,4 @@ build/
 .pHive/scratch/
 .pHive/cache/
 coverage/
+*.tsbuildinfo

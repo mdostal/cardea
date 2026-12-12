@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: planted workflows hold GitHub ${{ }} expressions
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -71,14 +72,26 @@ describe('planted violations fail the hardening rules', () => {
     ['action pinned by tag', replaced(`actions/checkout@${SHA}`, 'actions/checkout@v4')],
     ['action pinned by short SHA', replaced(`actions/checkout@${SHA}`, `actions/checkout@${'a'.repeat(7)}`)],
     ['docker:// action', replaced(`actions/checkout@${SHA} # v1`, 'docker://alpine:3')],
-    ['reusable workflow by branch', replaced('    runs-on: ubuntu-24.04\n', '    uses: owner/repo/.github/workflows/x.yml@main\n')],
+    [
+      'reusable workflow by branch',
+      replaced('    runs-on: ubuntu-24.04\n', '    uses: owner/repo/.github/workflows/x.yml@main\n'),
+    ],
     ['job without timeout-minutes', replaced('    timeout-minutes: 10\n', '')],
     ['persist-credentials true', replaced('persist-credentials: false', 'persist-credentials: true')],
     ['persist-credentials missing', replaced('        with:\n          persist-credentials: false\n', '')],
-    ['secret in an env', replaced('      - run: scripts/verify', '      - run: scripts/verify\n        env:\n          T: ${{ secrets.TOKEN }}')],
+    [
+      'secret in an env',
+      replaced(
+        '      - run: scripts/verify',
+        '      - run: scripts/verify\n        env:\n          T: ${{ secrets.TOKEN }}',
+      ),
+    ],
     ['secret by index', replaced('      - run: scripts/verify', "      - run: echo ${{ secrets['TOKEN'] }}")],
     ['job token', replaced('      - run: scripts/verify', '      - run: echo ${{ github.token }}')],
-    ['secrets passed to a job', replaced('    timeout-minutes: 10\n', '    timeout-minutes: 10\n    secrets: inherit\n')],
+    [
+      'secrets passed to a job',
+      replaced('    timeout-minutes: 10\n', '    timeout-minutes: 10\n    secrets: inherit\n'),
+    ],
     ['pull_request_target', replaced('  pull_request:\n', '  pull_request_target:\n')],
     ['workflow_run', replaced('  pull_request:\n    branches: [dev]\n', '  workflow_run:\n    workflows: [x]\n')],
     ['issue_comment', replaced('  pull_request:\n    branches: [dev]\n', '  issue_comment:\n')],
@@ -105,7 +118,10 @@ describe('planted violations fail the permission table', () => {
     ['contents: write', replaced('  contents: read\n', '  contents: write\n')],
     ['extra permission', replaced('  contents: read\n', '  contents: read\n  issues: write\n')],
     ['write-all', replaced('permissions:\n  contents: read\n', 'permissions: write-all\n')],
-    ['job widens permissions', replaced('    timeout-minutes: 10\n', '    timeout-minutes: 10\n    permissions:\n      contents: write\n')],
+    [
+      'job widens permissions',
+      replaced('    timeout-minutes: 10\n', '    timeout-minutes: 10\n    permissions:\n      contents: write\n'),
+    ],
   ];
 
   it.each(cases)('%s', (_label, workflow) => {
@@ -118,7 +134,11 @@ describe('planted violations fail the ci install rule', () => {
   const cases: [string, WorkflowFile, string][] = [
     ['ci does not run verify', replaced('run: scripts/verify', 'run: npm test'), ok],
     ['ci runs plain npm ci', replaced('run: scripts/verify', 'run: |\n          npm ci\n          scripts/verify'), ok],
-    ['ci runs npm install', replaced('run: scripts/verify', 'run: |\n          npm install\n          scripts/verify'), ok],
+    [
+      'ci runs npm install',
+      replaced('run: scripts/verify', 'run: |\n          npm install\n          scripts/verify'),
+      ok,
+    ],
     ['verify runs plain npm ci', planted(clean), 'npm ci\n'],
     ['verify runs npm install', planted(clean), 'npm ci --ignore-scripts\nnpm install\n'],
   ];

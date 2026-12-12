@@ -22,6 +22,7 @@ function runVerify(failOn?: string) {
     writeFileSync(join(dir, 'bin', name), `#!/usr/bin/env bash\n${body}\n`);
     chmodSync(join(dir, 'bin', name), 0o755);
   };
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: bash parameter expansion
   fake('npm', 'echo "$*" >> "$VERIFY_LOG"\nif [ -n "${VERIFY_FAIL:-}" ] && [ "$*" = "$VERIFY_FAIL" ]; then exit 3; fi');
   fake('git', 'echo 0123456789ab');
   const result = spawnSync('bash', [join(dir, 'scripts/verify')], {
