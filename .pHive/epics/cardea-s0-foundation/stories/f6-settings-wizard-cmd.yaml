@@ -1,0 +1,140 @@
+id: f6-settings-wizard-cmd
+epic: cardea-s0-foundation
+title: 'settings wizard command: reconfigure one capability'
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- f6-apply-rollback
+wave: W8
+action_id: F6-05
+description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, squashed by\
+  \ the operator after CI is green. Squash message (COMMIT REPRESENTS): Add the wizard framework: setup\
+  \ assembled from adapter-contributed steps, with interactive and scripted front ends and a test that\
+  \ a new capability is added by an adapter alone. Phase goal: init and receptionist add are a wizard\
+  \ (three questions, Enter through the rest, or an answers file); adapters contribute their own steps;\
+  \ settings wizard reconfigures one capability; a test proves that three adapters of a reserved capability\
+  \ become setup-able by adding adapters and nothing else. The step and field types and Answers already\
+  \ live in the engine (created in F4). Conventions: `cardea` means `npm run cardea --`; engine paths\
+  \ are under packages/conversation/ and application paths under apps/receptionist/ (proposals until the\
+  \ slice creates them); tests are vitest with no network, CARDEA_TEST=1, TMPDIR and CARDEA_HOME set to\
+  \ a scratch directory outside the repository. Every behaviour is a failing vitest it() first, named\
+  \ to mirror its Given/When/Then, inside a describe named for the requirement, for example describe(\"\
+  R0.16 wizard\", ...). \nThis story adds `cardea settings wizard <slug> [capability]` and the operation\
+  \ settings.wizard, which runs only the steps of one capability and applies them.\nIn scope: apps/receptionist/src/cli/commands/settings.ts\
+  \ (the wizard subcommand, a thin wrapper); the operation settings.wizard taking the answers document;\
+  \ reuse of buildWizardPlan restricted to one capability and applyWizard in single-capability mode; test\
+  \ apps/receptionist/test/wizard/apply.test.ts (one added test case).\nOut of scope: whole-receptionist\
+  \ creation (done); the settings model itself (F5).\nBehaviour: only the chosen capability's steps run;\
+  \ other settings are unchanged; the result is audited (adapter change confirmation rules of B5.15 apply\
+  \ when the capability already has an adapter); secrets for the capability go to secrets.local under\
+  \ the same rollback rules.\n"
+acceptance_criteria:
+- 'B6.8 — Given settings wizard studio memory, when run, then only the memory steps run, other settings
+  are unchanged and the result is audited. Test: test/wizard/apply.test.ts > "single-capability wizard
+  touches only that capability".'
+- settings wizard is a thin wrapper over the registered operation settings.wizard; the operation declares
+  write scope and the parity test passes.
+- 'Demonstration command runs: cardea settings wizard studio memory.'
+- 'Requirements covered: R0.15, R0.16.'
+- 'Security review per the plan audit: a single-capability run cannot change another capability''s settings
+  or secrets, and a change of an existing adapter still needs the B5.15 confirmation.'
+- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+metric:
+  applies: false
+  justification: Small command story; the single-capability test is the whole acceptance gate and there
+    is no continuous quantity.
+steps:
+- id: s1
+  description: Write the failing single-capability test.
+  agent: tester
+- id: s2
+  description: Implement the settings wizard subcommand and the settings.wizard operation.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Document the command in README.md under settings.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify.
+  agent: tester
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/cli/commands/settings.ts
+  - apps/receptionist/src/wizard/plan.ts
+  - apps/receptionist/src/wizard/apply.ts
+  - apps/receptionist/test/wizard/apply.test.ts
+  - README.md
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - '@clack/prompts'
+  - yaml
+  - biome
+design_decisions:
+- decision: settings.wizard is one operation with an optional capability argument.
+  rationale: One operation serves CLI, API and MCP. D27.
+risks:
+- severity: high
+  description: A secret leaks into settings, logs, audit, answers files or a partially created receptionist.
+  mitigation: Secret fields go only to secrets.local; whole-home sentinel scan; rollback with kill points;
+    security:impl-audit after F6.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F6 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README settings section lists the command.
+- concern: trust-boundary
+  applies: true
+  note: Secret fields go only to secrets.local.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: true
+  note: An adapter change keeps its confirmation and audit; may_respond is untouched.
+- concern: receptionist-scoping
+  applies: true
+  note: Runs against one receptionist slug; others are untouched.
+- concern: easy-standalone-setup
+  applies: true
+  note: A person reconfigures one capability without rerunning init.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
+    run verify passes first and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: This story does not touch this concern.
+- concern: engine-boundary
+  applies: false
+  note: This story does not touch this concern.
+- concern: operation-parity
+  applies: true
+  note: settings.wizard is registered with scopes and a confirm declaration; the CLI is a thin wrapper.
+- concern: reuse-before-build
+  applies: false
+  note: This story does not touch this concern.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.

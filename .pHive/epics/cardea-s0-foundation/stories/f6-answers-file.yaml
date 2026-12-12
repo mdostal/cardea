@@ -1,0 +1,172 @@
+id: f6-answers-file
+epic: cardea-s0-foundation
+title: 'Answers file: safe YAML load, *_FILE secret rules, token check, no may_respond from scripts'
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- f6-wizard-plan-runner
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: apps/receptionist/src/wizard/answers.ts
+  change: create the answers loader and validator
+- file: answers.example.yaml
+  change: create placeholder example
+- file: apps/receptionist/test/wizard/answers.test.ts
+  change: create answers tests
+- file: apps/receptionist/test/wizard/runner.test.ts
+  change: add the may_respond test case only
+wave: W8
+action_id: F6-02
+description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, squashed by\
+  \ the operator after CI is green. Squash message (COMMIT REPRESENTS): Add the wizard framework: setup\
+  \ assembled from adapter-contributed steps, with interactive and scripted front ends and a test that\
+  \ a new capability is added by an adapter alone. Phase goal: init and receptionist add are a wizard\
+  \ (three questions, Enter through the rest, or an answers file); adapters contribute their own steps;\
+  \ settings wizard reconfigures one capability; a test proves that three adapters of a reserved capability\
+  \ become setup-able by adding adapters and nothing else. The step and field types and Answers already\
+  \ live in the engine (created in F4). Conventions: `cardea` means `npm run cardea --`; engine paths\
+  \ are under packages/conversation/ and application paths under apps/receptionist/ (proposals until the\
+  \ slice creates them); tests are vitest with no network, CARDEA_TEST=1, TMPDIR and CARDEA_HOME set to\
+  \ a scratch directory outside the repository. Every behaviour is a failing vitest it() first, named\
+  \ to mirror its Given/When/Then, inside a describe named for the requirement, for example describe(\"\
+  R0.16 wizard\", ...). \nThis story builds the answers-file loader and validator and the repository's\
+  \ example answers file.\n\nParallel note: runs beside f6-apply-rollback. Its write set is apps/receptionist/src/wizard/answers.ts,\
+  \ answers.example.yaml, apps/receptionist/test/wizard/answers.test.ts and one added test case in apps/receptionist/test/wizard/runner.test.ts.\
+  \ It does not touch apps/receptionist/src/core/main.ts, scripts/verify or apply.ts.\nIn scope: apps/receptionist/src/wizard/answers.ts;\
+  \ answers.example.yaml at the repository root (placeholders only, example.com domains and example names);\
+  \ the YAML safe loader using the `yaml` package: parse as a document, reject tags, aliases and anchors\
+  \ by walking the nodes, reject duplicate and unknown keys, report the line and column; the check that\
+  \ scripted runs cannot set may_respond true (one test case added to runner.test.ts, and the refusal\
+  \ in answers.ts).\nOut of scope: apply, rollback and secret writing; CLI wiring; the plan builder.\n\
+  \nAn answers file rejects an inline value for a secret field and accepts only a `*_FILE` reference,\
+  \ and runs the token-shaped-value check. A `*_FILE` target must be a regular file, mode 0600, not a\
+  \ symlink, not inside a git work tree and under a size cap; the YAML is read with a safe loader that\
+  \ rejects tags, aliases and anchors and rejects unknown keys. No CLI flag accepts a secret.\n\nRules:\
+  \ a missing required field, an inline secret or a token-shaped value is rejected naming the field. A\
+  \ `*_FILE` target that is group- or world-readable, a symlink, inside a git work tree or larger than\
+  \ the cap (64 KiB, a named constant) is rejected naming the field and the reason. An answers file or\
+  \ --yes that sets may_respond true is refused and the receptionist keeps may_respond false.\n"
+acceptance_criteria:
+- 'B6.4 — Given an answers file with a missing required field, an inline secret or a token-shaped value,
+  when loaded, then it is rejected naming the field. Test: test/wizard/answers.test.ts (three tests).'
+- 'B6.13 — Given a *_FILE answer whose target is group- or world-readable, a symlink, inside a git work
+  tree or larger than the cap, when loaded, then the answers file is rejected naming the field and the
+  reason. Test: test/wizard/answers.test.ts > "file reference target rules" (parameterised).'
+- 'B6.14 — Given an answers file containing a YAML tag, an alias, an anchor or an unknown key, when loaded,
+  then it is rejected naming the position. Test: test/wizard/answers.test.ts > "yaml is safe-loaded and
+  strict".'
+- 'B6.15 — Given --yes or an answers file that sets may_respond true, when run, then the wizard refuses
+  and the receptionist keeps may_respond false. Test: test/wizard/runner.test.ts > "scripted runs can
+  never set may_respond true".'
+- answers.example.yaml contains placeholders only and loads cleanly through the loader in a test.
+- 'Requirements covered: R0.5, R0.16.'
+- 'Security review per the plan audit: answers accept *_FILE references only for secrets, with the 0600
+  regular-file, no-symlink, outside-work-tree and size-cap rules; YAML is safe-loaded with tags, aliases,
+  anchors and unknown keys rejected; scripted runs cannot raise may_respond.'
+- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+metric:
+  applies: false
+  justification: Validation story; pass or fail of the rejection cases is the acceptance gate and there
+    is no continuous quantity.
+steps:
+- id: s1
+  description: Write the failing tests for B6.4, B6.13, B6.14 and B6.15.
+  agent: tester
+- id: s2
+  description: Implement answers.ts and answers.example.yaml.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Document the answers-file format in comments at the top of answers.example.yaml; README
+    text is written later by f6-readme-readthrough.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify.
+  agent: tester
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/wizard/answers.ts
+  - answers.example.yaml
+  - apps/receptionist/test/wizard/answers.test.ts
+  - apps/receptionist/test/wizard/runner.test.ts
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - '@clack/prompts'
+  - yaml
+  - biome
+design_decisions:
+- decision: Use the yaml package with parseDocument and a node walk to reject tags, aliases, anchors and
+    duplicate keys.
+  rationale: Reuse a maintained parser rather than write one. D29, D33.
+- decision: The --answers wiring in init and receptionist add imports the loader from answers.ts; if f6-apply-rollback
+    runs first it wires --answers after f6-answers-file lands.
+  rationale: Keeps the two parallel stories' write sets disjoint.
+- decision: The *_FILE size cap is 64 KiB, a named constant.
+  rationale: The outline requires a cap and names no number; a small cap fits a single token file.
+risks:
+- severity: high
+  description: A secret leaks into settings, logs, audit, answers files or a partially created receptionist.
+  mitigation: Secret fields go only to secrets.local; whole-home sentinel scan; rollback with kill points;
+    security:impl-audit after F6.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F6 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: answers.example.yaml header comments describe the format; README is rewritten by f6-readme-readthrough.
+- concern: trust-boundary
+  applies: true
+  note: Answers files are untrusted text parsed strictly; secrets come only from *_FILE references.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: true
+  note: may_respond cannot be set true by a scripted run.
+- concern: receptionist-scoping
+  applies: false
+  note: This story does not touch this concern.
+- concern: easy-standalone-setup
+  applies: true
+  note: A clear error names the field and reason; answers.example.yaml shows the format.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
+    run verify passes first and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Reads only local files; secrets are handed to secrets.local by apply.
+- concern: engine-boundary
+  applies: false
+  note: This story does not touch this concern.
+- concern: operation-parity
+  applies: false
+  note: This story does not touch this concern.
+- concern: reuse-before-build
+  applies: true
+  note: Uses the yaml package for parsing.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.

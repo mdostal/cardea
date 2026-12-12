@@ -1,0 +1,161 @@
+id: f5-swap-proof
+epic: cardea-s0-foundation
+title: 'Swap proof: running service, in-flight call, hostile adapter, wiring the chooser and guarded reader
+  into main'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f5-settings-model
+- f5-guarded-reader
+wave: W7
+action_id: F5-05
+description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, squashed\
+  \ by the operator after CI is green. Squash message (COMMIT REPRESENTS): Add per-receptionist settings\
+  \ and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.\
+  \ Phase goal: each receptionist records a type, a level, response rules and an adapter per capability;\
+  \ a person can show and change them; memory is served by memory.builtin persisted in the receptionist's\
+  \ own file; a swap between two memory adapters on a running service is proven; an install-level public_base_url\
+  \ setting exists; an F2 home is upgraded in place. Conventions: `cardea` means `npm run cardea --`;\
+  \ the CLI entry is apps/receptionist/dist/cli/main.js built from apps/receptionist/src/cli/main.ts;\
+  \ engine paths are under packages/conversation/ and application paths under apps/receptionist/ (all\
+  \ proposals until the slice creates them); tests are vitest with no network, CARDEA_TEST=1, and TMPDIR\
+  \ and CARDEA_HOME set to a scratch directory outside the repository. Every behaviour is written as a\
+  \ failing vitest it() first, named to mirror its Given/When/Then, inside a describe named for the requirement,\
+  \ for example describe(\"R0.15 settings\", ...). \nThis story proves adapter swapping on a running service\
+  \ and wires the pieces together in apps/receptionist/src/core/main.ts. It carries the security:impl-audit\
+  \ for phase F5 (secret fields, settings confirmation, swap behaviour).\n\nSerial note: it touches apps/receptionist/src/core/main.ts\
+  \ and so is dispatched alone inside the phase, after the other F5 stories except f5-adapters-doc.\n\
+  In scope: apps/receptionist/src/core/main.ts (choose adapters from settings through the chooser built\
+  \ in f5-settings-model; wrap the memory reader with guardedPublicReader); apps/receptionist/test/swap/{swap,in-flight}.test.ts;\
+  \ a hostile-adapter and tampered-visibility fixture in apps/receptionist/test/swap/; `cardea adapters\
+  \ list --capability memory` (--capability option on apps/receptionist/src/cli/commands/adapters.ts);\
+  \ `cardea adapters check <slug> memory` self-test (put, get, public); scripts/smoke gains `settings\
+  \ show`.\nOut of scope: new adapters beyond memory.builtin and the test adapter; the wizard; docs/adapters.md\
+  \ text (f5-adapters-doc).\nSwap rules to implement and prove: on a settings change the resolver builds\
+  \ the new adapter at the next request by settings_revision, drains and disposes the old one; nothing\
+  \ is served from a disposed adapter; a failed or unavailable adapter yields an empty reader and never\
+  \ the old adapter; the old adapter's data stays at rest unread; the new adapter receives all writes\
+  \ from now on; receptionist B is unaffected when A swaps.\n"
+acceptance_criteria:
+- 'B5.11 — Given a swap, when put under builtin, swap to the test adapter, put, swap back, then each side''s
+  data is untouched; and receptionist B is unchanged when A swaps. Tests: test/swap/swap.test.ts > "swap
+  leaves both sides'' data untouched", "neighbour unchanged".'
+- 'B5.12 — Given a swap during an in-flight reader call, then nothing is served from the disposed adapter;
+  a failed or unavailable adapter yields an empty reader and never the old adapter; a hostile adapter''s
+  extra field is stripped; the visitor path fetches the reader per request. Tests: test/swap/in-flight.test.ts;
+  test/public-reader.test.ts > "fails closed", "strips extra fields", "never holds a reader from startup".'
+- 'Demonstration commands run and their output is pasted in the PR: cardea adapters list --capability
+  memory shows memory.builtin; cardea adapters check studio memory reports doctor ok and a put/get/public
+  self-test; npm test -- swap passes.'
+- 'Requirements covered: R0.8, R0.14 (swap bullet).'
+- 'Security review per the plan audit: the swap drains and disposes the old adapter before the new one
+  serves; no reader from a disposed or failed adapter is served; the visitor path never holds a reader
+  from startup; run security:impl-audit on the secret fields, settings confirmation and swap behaviour
+  for phase F5 before the PR merges.'
+- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+metric:
+  applies: false
+  justification: Proof story whose result is the pass of the swap tests; there is no quantity to move.
+steps:
+- id: s1
+  description: Write the failing swap, in-flight, hostile-adapter and tampered-visibility tests (B5.11,
+    B5.12).
+  agent: tester
+- id: s2
+  description: Wire choose-from-settings and guardedPublicReader into main.ts; add the adapters --capability
+    option and the memory self-test.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Run security:impl-audit on the F5 secret fields, settings confirmation and swap behaviour
+    and record the result in the PR.
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: Add settings show to scripts/smoke and run npm run verify.
+  agent: tester
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/cli/commands/adapters.ts
+  - apps/receptionist/test/swap/swap.test.ts
+  - apps/receptionist/test/swap/in-flight.test.ts
+  - scripts/smoke
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - biome
+design_decisions:
+- decision: A swap takes effect on the next request through settings_revision, not by restarting the service.
+  rationale: A running service must see CLI changes (B5.5). D16 to D19.
+- decision: A failed adapter never falls back to the previous one.
+  rationale: Falling back would serve data the operator moved away from. D38, D42.
+risks:
+- severity: high
+  description: Secret scoping or the guarded reader has a hole (adapter reads another's data, a disposed
+    adapter keeps serving, an extra field leaks).
+  mitigation: Adversarial tests (two receptionists, hostile adapter, tampered visibility) and the security:impl-audit
+    after F5.
+- severity: medium
+  description: main.ts is shared with later phases and is a merge hotspot.
+  mitigation: Serialise this story inside the phase; keep the diff to the chooser and the reader wrap.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F5 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: scripts/smoke and the demonstrate commands updated.
+- concern: trust-boundary
+  applies: true
+  note: A hostile adapter's output cannot reach a visitor path unparsed.
+- concern: guest-leak-prevention
+  applies: true
+  note: Empty reader on failure; extra fields stripped; tampered visibility treated as private.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: true
+  note: A failed or unavailable adapter degrades to an empty reader; adapter change needs confirmation
+    (B5.15).
+- concern: receptionist-scoping
+  applies: true
+  note: Swap on A leaves B unchanged (B5.11).
+- concern: easy-standalone-setup
+  applies: true
+  note: Swap works with builtin and the test adapter and no Pantheon service.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
+    run verify passes first and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Only local adapters are involved.
+- concern: engine-boundary
+  applies: true
+  note: The engine owns the reader and drain rule; the application wires them.
+- concern: operation-parity
+  applies: true
+  note: adapters list and check remain thin wrappers over operations.
+- concern: reuse-before-build
+  applies: false
+  note: This story does not touch this concern.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.

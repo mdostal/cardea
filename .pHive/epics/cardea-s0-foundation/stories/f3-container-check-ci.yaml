@@ -1,0 +1,186 @@
+id: f3-container-check-ci
+epic: cardea-s0-foundation
+title: container-check script, verify step and CI requirement
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f3-dockerfile
+wave: W5
+action_id: F3B-02
+description: |
+  Phase F3b (wave W5). Branch `feat/cardea-s0-f3b-container`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Add a hardened Dockerfile and a local container check to verify and CI." The Dockerfile and the local container run belong to this epic (D24); compose, the hosting guide and image publishing belong to the next epic. No release, no tag. Stories in this phase run in order: f3-dockerfile, then f3-container-check-ci.
+
+  WHAT. Add `scripts/container-check`, the proof that the image built from the Dockerfile runs hardened and holds no secret, make `scripts/verify` run it, and make CI require it.
+  WHY. R0.10 and R0.11: a Dockerfile that lints is not a Dockerfile that runs; the check runs the real thing from inside, and CI fails when no engine exists while a laptop only prints a notice.
+
+  IN SCOPE. `scripts/container-check`, the `container:check` npm script in the root `package.json`, `scripts/verify` (add the step), `.github/workflows/ci.yml` (set `CARDEA_REQUIRE_CONTAINER=1`),
+  `README.md` and `.env.example` notes. OUT OF SCOPE. Compose, publishing, any change to the Dockerfile requirements (story f3-dockerfile) beyond fixes the check exposes.
+
+  SCRIPT BEHAVIOUR (B3.13 and B3.21, copied from the outline).
+  When a container engine exists the script: builds the image; runs `init` against a named volume; starts the service with `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges` and no `-p`;
+  runs the healthcheck command itself through `exec` (it does not trust image metadata, because the host engine may be an emulation); checks from inside that `/api/v1/status` returns 401 without and 200 with the token; checks that the process uid is 10001 and `/data` files belong to it with modes held; checks that `.env*`, `.git`, `.pHive` are absent from the image;
+  then removes the container and the volume. It also creates a token in the check, runs `docker history --no-trunc`, inspects every layer's contents and the image config, and asserts the token string appears in none of them.
+  The script sets `CARDEA_HOME` and `TMPDIR` to a fresh `mktemp -d` directory below `TMPDIR` (B2.15) for any host-side file. Engine selection: `CARDEA_CONTAINER_ENGINE` if set (used by the tests, value `none` simulates no engine), else `docker`, else `podman`.
+  Missing engine: with `CARDEA_REQUIRE_CONTAINER=1` the script exits non-zero naming the variable; without it, it prints a notice that the container check was skipped and exits 0. CI sets the variable from this phase on.
+  It records the build and run duration so the metric can be read.
+acceptance_criteria:
+- 'B3.13 — Given a container engine, When `container-check` runs, Then: the image builds; `init` runs
+  against a named volume; `start` runs with `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`
+  and no `-p`; the healthcheck command succeeds from inside; `/api/v1/status` returns 401 without and
+  200 with the token from inside; the process uid is 10001 and `/data` files belong to it with modes held;
+  `.env*`, `.git`, `.pHive` are absent from the image; the container and volume are removed. Proof: `scripts/container-check`
+  itself exits 0 and it fails in CI when no engine exists.'
+- 'B3.21 — Given the built image and a token created in the check, When `container-check` runs `docker
+  history` and inspects every layer''s contents, Then the token string appears in no layer, history entry
+  or image config. Proof: `scripts/container-check` > "token absent from every layer" (the script prints
+  that label and fails otherwise).'
+- 'Given `CARDEA_CONTAINER_ENGINE=none` and `CARDEA_REQUIRE_CONTAINER` unset, the script prints a skip
+  notice and exits 0; with `CARDEA_REQUIRE_CONTAINER=1` it exits non-zero. Test: `apps/receptionist/test/container/container-check-require.test.ts`
+  > "missing engine skips locally and fails when required".'
+- '`.github/workflows/ci.yml` sets `CARDEA_REQUIRE_CONTAINER=1`, still has one job named `ci`, and the
+  workflow lint test (B1.4) passes.'
+- '`scripts/verify` runs `container-check` after the smoke step and still ends `VERIFY OK <commit> <date>`;
+  every container created by the check is removed even when it fails (trap).'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.10 (local run, `container-check`), R0.11 (CI runs the same script).'
+- 'Security review per the plan audit: the check proves the read-only root, dropped capabilities, no published
+  port, uid 10001 and no token in any layer, and it never prints the token.'
+metric:
+  applies: true
+  name: verify.container_check_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 300
+  window: story integrate step
+  source:
+    kind: manual
+    ref: wall-clock seconds of `npm run container:check` from a cold image cache on a developer laptop,
+      as printed by the script's last line
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write the failing `container-check-require.test.ts` first (engine `none` with and without
+    the require variable), then write the check script's assertions as a list of named checks.
+  agent: tester
+- id: s2
+  description: 'Implement `scripts/container-check`: engine selection, build, volume and container names
+    with a unique suffix, a trap that removes both, every assertion in B3.13, the layer and history token
+    scan for B3.21, duration output.'
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add the `container:check` npm script, add the step to `scripts/verify` (skip notice locally,
+    hard fail when required), and set `CARDEA_REQUIRE_CONTAINER=1` in `ci.yml` without breaking the pinned-SHA
+    and permissions rules the workflow lint enforces.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Update the README container section with `npm run container:check` and the skip rule, and
+    `.env.example` with `CARDEA_REQUIRE_CONTAINER` (name only).
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm run verify` and `npm run container:check` on a host with an engine; record the
+    tails and the measured duration.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review the script for leaked tokens in output, leftover containers on failure, and that
+    a missing engine can never pass silently in CI.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - scripts/container-check
+  - scripts/verify
+  - package.json
+  - .github/workflows/ci.yml
+  - README.md
+  - .env.example
+  - apps/receptionist/test/container/container-check-require.test.ts
+  tech_stack:
+  - bash
+  - docker
+  - github actions
+  - vitest
+design_decisions:
+- decision: The engine can be overridden with `CARDEA_CONTAINER_ENGINE`, and the value `none` simulates
+    a host without one.
+  rationale: Lets a unit test cover the skip-versus-require rule without needing or removing a real engine.
+    D11.
+- decision: The healthcheck is proved by running its command through `exec`, not by reading image health
+    metadata.
+  rationale: The host's `docker` may be an emulation that ignores HEALTHCHECK; CI uses Docker (risk 6).
+- decision: The skip notice is printed and exits 0 locally; CI fails on a missing engine through `CARDEA_REQUIRE_CONTAINER=1`.
+  rationale: 'Outline CI rule: laptops without an engine can still run `verify`, while CI never skips
+    silently (D11, D28).'
+risks:
+- severity: med
+  description: 'Container check differs by engine (podman emulation versus Docker): HEALTHCHECK metadata,
+    volume ownership, uid mapping.'
+  mitigation: Run the healthcheck by exec, create `/data` owned by the user in the image, check ownership
+    from inside, run once on both engines.
+- severity: med
+  description: '`verify` becomes slow or flaky because of the image build.'
+  mitigation: Container check is skippable locally; CI caches the npm cache and the base image layer;
+    duration is a tracked metric.
+- severity: low
+  description: A failed run leaves a container or volume behind.
+  mitigation: Unique names and a trap that removes them.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F3b: B3.13, B3.21; Delivery process, CI paragraph'
+- path: Dockerfile
+  relevant_excerpt: the image under test
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README container section gets the check command and skip rule; `.env.example` gets `CARDEA_REQUIRE_CONTAINER`.
+- concern: trust-boundary
+  applies: true
+  note: Proves from inside the image that no secret is in any layer, history entry or image config.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: The check uses synthetic receptionist names and a throwaway token; nothing personal in the script.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated guest reply.
+- concern: receptionist-scoping
+  applies: false
+  note: No table, query, route, job, cache or knowledge read or write is added.
+- concern: easy-standalone-setup
+  applies: true
+  note: A host without a container engine still passes `verify` with a printed notice.
+- concern: pr-and-release-process
+  applies: true
+  note: '`container-check` joins `scripts/verify` and so CI; CI sets the require variable (D11).'
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: No sibling god or external provider is called.
+- concern: engine-boundary
+  applies: false
+  note: Does not touch packages/conversation and adds no adapter contract.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: Introduces no new capability, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the conversation engine, voice runtime, prompts, limits or monitor.

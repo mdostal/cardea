@@ -1,0 +1,182 @@
+id: f6b-approvals
+epic: cardea-s0-foundation
+title: Add the approval-required class with terminal-only approval
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f6b-api-guards
+wave: W9
+action_id: F6B-05
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, squashed by the operator after `ci` is green and `npm run verify` output is pasted in the description; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: make safety-critical operations take effect only after a human approves them at a terminal, add the pending-approval store, the `ApprovalsPort` and the `cardea approve` and `cardea approvals list` commands. Why: an LLM client can echo a typed confirmation, so safety-critical changes must be approved outside the requesting channel (D41, risk 21).
+
+  In scope:
+  - `src/control/approvals/port.ts`: `interface ApprovalsPort { request(req: ApprovalRequest): Promise<PendingApproval>; list(): Promise<PendingApproval[]>; approve(id: string, approver: string): Promise<ApprovalResult>; }` (reserved so an external service such as Consus can replace the terminal later; exactly one implementation exists, test-enforced).
+  - `src/control/approvals/terminal.ts` (the only `ApprovalsPort` implementation) and `src/control/approvals/store.ts` (pending approvals in the registry file via `src/store/migrations/registry/0004_approvals.sql`): table `approvals(id TEXT PRIMARY KEY, operation TEXT, receptionist_slug TEXT NULL, input_json TEXT, input_hash TEXT, summary TEXT, surface TEXT, created_at INTEGER, expires_at INTEGER, status TEXT)` with status `pending | applied | expired | refused`; `id` is 128 random bits (`crypto.randomBytes(16)`, base64url); `input_hash` is the SHA-256 of the canonical JSON of the exact input; a unique partial index on `(operation, input_hash)` where status is `pending` makes a second identical request return the same id. Expiry is 15 minutes after creation (constant). `input_json` passes `redact()` and never holds a secret (secret entry is terminal-only).
+  - Registry changes (`src/operations/registry.ts`): `createOperationRegistry` throws naming the operation when an operation has no surface set to true. The class is declared per operation either as `class: "approval_required"` (whole operation: `settings.adapter`, `token.rotate`, `settings.install.set` and any secret-input path) or as `approvalRequiredWhen?(input): boolean` for conditional members (`settings.set` where `key` is `may_respond` and value true, or `level` raised to `responding`, or any key under `recording` defaults or `safety`). A function `approvalRequiredList(registry)` returns an array of `{ operation, when }` strings; a snapshot test fails on any change to it.
+  - API and MCP behaviour: a member call over either surface with a valid token of the right scope (`admin`) never runs the handler; it stores or reuses a pending approval and answers HTTP 202 `{ data: { pending_approval: { id, summary, expires_at } }, untrusted: {} }`; a `confirm` string cannot substitute. The summary is `describe(input)` or a fixed text built from the operation name and typed fields, never outside text. Wire this in the API plugin and the MCP tool call path through one shared function in `src/control/approvals/gate.ts` (create it).
+  - CLI: `src/cli/commands/approvals.ts` with `cardea approvals list` (shows each pending approval with its full described change, expiry and requesting surface) and `cardea approve <id>`. `approve` requires a TTY on both stdin and stdout, with no override flag (`--yes` is not accepted); it prints the full change, asks the person to type `approve`, applies the stored input once through the operation handler with `via: "cli"`, marks the record `applied`, and refuses an expired, applied or unknown id. The stored input is the exact input recorded; the command never accepts replacement input. The CLI run by a person at a terminal for a class member needs no pending record (its typed confirmation is the approval); `--yes`, an answers file and a non-TTY CLI cannot confirm a class member (the existing F5 and F6 paths must be checked and fixed here for `may_respond`, `level`, adapters and `recording`/`safety` changes).
+  - Audit: audit kinds `approval_requested`, `approval_applied`, `approval_refused` through the typed writer in `src/log/audit.ts`; typed fields only: `operation`, `approval_id`, `requesting_surface` (`cli|api|mcp`) and `approver` (OS user name). `f6b-confirm-audit` later maps the surface into the `via` column and adds `client` and `token_id`.
+  - Terminal-only operations (B6b.22): secret entry and `token show` have `surfaces.api` and `surfaces.mcp` false, are absent from the MCP tool list and from the OpenAPI document, a direct call by name returns `unsupported_surface`, and the exclusion list says why.
+  - Tests: `test/control/{approvals,approval-surfaces}.test.ts`; `test/control/may-respond.test.ts` is written by `f6b-confirm-audit`.
+
+  Out of scope (do NOT do): a second `ApprovalsPort` implementation, Consus, the untrusted envelope, the `via` column migration (0003, `f6b-confirm-audit`), `confirm` handling for low-risk writes (`f6b-confirm-audit`). Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  Surfaces and the approval-required class (D41). Each operation declares `surfaces: { cli, api, mcp }`. The protected class `approval_required` holds `settings.set may_respond=true`, raising `level` to `responding`, `settings.adapter`, `token.rotate`, `settings.install.set`, changes to the `recording` defaults, changes to the `safety` block (the fixed conversation rules) and any secret-input path. Over the API and MCP a call in the class never takes effect: it creates a pending approval and returns `{ pending_approval: { id, summary, expires_at } }` with HTTP 202. It takes effect only when a human approves it in the terminal with `cardea approve <id>` (`cardea approvals list` shows what waits); that command requires a TTY, shows the full change and is refused over any other channel; an approval expires (default 15 minutes) and is audited with the requesting surface and the approving user. The CLI run by a person at a terminal needs no pending record: its typed confirmation is the approval. `--yes`, an answers file and a non-TTY CLI cannot confirm a class member. An `ApprovalsPort` is reserved so that an external approvals service (in Pantheon mode, Consus) can replace the terminal later; only the terminal implementation exists here. Secret entry and `token show` are terminal-only (`surfaces.api` and `surfaces.mcp` false) and are left out of the MCP tool list and the OpenAPI document, not merely refused when called.
+
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+acceptance_criteria:
+- 'B6b.19 — Given each operation''s `surfaces: { cli, api, mcp }`, then the registry refuses to build an operation with no surface, the protected class `approval_required` holds exactly `settings.set may_respond=true`, raising `level` to `responding`, `settings.adapter`, `token.rotate`, `settings.install.set`, `recording` default changes, `safety` block changes and any secret-input path (a snapshot test fails on any change to the list), and an operation that cannot run on a surface is absent from that surface''s MCP tool list and OpenAPI document, not just refused when called. Named tests: [`control/approval-surfaces.test.ts` > "approval-required class is exact"; "excluded operations are absent from the mcp tool list"]'
+- 'B6b.20 — Given an `approval_required` operation called over the API or MCP with a valid token of the right scope, then nothing changes, a pending approval with an id is stored and returned with HTTP 202 and a summary and expiry, the call is audited with its surface, and a `confirm` string cannot substitute for the approval; a second identical call returns the same pending id instead of a second record. Named tests: [`control/approvals.test.ts` > "api and mcp calls create a pending approval and change nothing"; "echoing a confirm string does not approve"; "duplicate request reuses the pending id"]'
+- 'B6b.21 — Given a pending approval, then `cardea approvals list` shows it with the full described change, `cardea approve <id>` requires a TTY (refused when stdin or stdout is not a terminal, with no override flag), applies the change once, audits the requesting surface and the approving user, an expired or already-used id is refused, an approval is bound to the exact input it recorded, and `ApprovalsPort` is a reserved interface with the terminal as its only implementation. Named tests: [`control/approvals.test.ts` > "approve needs a terminal"; "approval applies once and is audited"; "expired approval is refused"; "approvals port has one implementation"]'
+- 'B6b.22 — Given secret entry and `token show`, then both are terminal-only: `surfaces.api` and `surfaces.mcp` are false, neither is in the MCP tool list or the OpenAPI document, a direct call by name returns `unsupported_surface`, and the exclusion list says why. Named tests: [`control/approval-surfaces.test.ts` > "secret entry and token show are terminal only"]'
+- The pending-approval migration `0004_approvals.sql` upgrades an F5/F6 registry in place and a re-run changes nothing.
+- 'Requirements covered: R0.5, R0.15, R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+- 'security review per the plan audit: safety-critical changes take effect only through a terminal approval (TTY on stdin and stdout, no override flag), an approval is bound to its exact recorded input, applies once, expires, and a confirm string or `--yes` cannot stand in for it.'
+metric:
+  applies: true
+  name: control.approval_required_calls_taking_effect_without_approval
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- control approvals may-respond`; the 'api and mcp calls create a pending approval and change nothing' test must report 0 state changes.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: 'Write the failing tests `approvals` and `approval-surfaces`: exact class snapshot, no-surface refusal, 202 with pending id and no change, duplicate request reuses the id, confirm string does not approve, `approve` refused without TTY, applies once and audits, expired id refused, one port implementation, excluded operations absent from tool list and OpenAPI.'
+  agent: tester
+- id: step-2
+  description: Add migration `0004_approvals.sql`, the store, the port and terminal implementation, and the registry changes (surface refusal, class declaration, `approvalRequiredList`).
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Implement `gate.ts`, wire it into the API plugin and MCP tool path, add `cardea approve` and `cardea approvals list`, and mark the existing operations (`settings.set` conditional, `settings.adapter`, `token.rotate`, `settings.install.set`, secret entry) and set `surfaces` false for secret entry and `token show`.
+  agent: backend-developer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Document the approval flow, the class list, expiry and the terminal-only rule in `docs/control-surfaces.md` and the README (Security notes pointer).
+  agent: technical-writer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Review the approval gate against the F6b security items (TTY check, binding to exact input, single use, expiry, class exactness).
+  agent: reviewer
+  depends_on:
+  - step-4
+- id: step-6
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/control/approvals/port.ts
+  - apps/receptionist/src/control/approvals/terminal.ts
+  - apps/receptionist/src/control/approvals/store.ts
+  - apps/receptionist/src/control/approvals/gate.ts
+  - apps/receptionist/src/cli/commands/approvals.ts
+  - apps/receptionist/src/store/migrations/registry/0004_approvals.sql
+  - apps/receptionist/src/operations/registry.ts
+  - apps/receptionist/src/operations/types.ts
+  - apps/receptionist/src/control/api/plugin.ts
+  - apps/receptionist/src/control/mcp/server.ts
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/src/core/main.ts
+  - docs/control-surfaces.md
+  - apps/receptionist/test/control/approvals.test.ts
+  - apps/receptionist/test/control/approval-surfaces.test.ts
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+design_decisions:
+- decision: 'Conditional class members are declared with `approvalRequiredWhen(input)`; whole-operation members with `class: "approval_required"`; the exact list is exposed by `approvalRequiredList` and snapshot-tested.'
+  rationale: The outline's class includes parts of `settings.set` (specific keys and values), which a single operation-level flag cannot express; the snapshot satisfies the 'exactly this list' rule of B6b.19.
+- decision: Approval ids are 128 random bits; an approval is bound to the SHA-256 of the canonical input and applies once.
+  rationale: B6b.20 and B6b.21 require binding to the exact input and reuse of the id for identical requests.
+- decision: '`cardea approve` asks the person to type the word `approve` after showing the full change.'
+  rationale: Outline requires a TTY and showing the full change; a typed word avoids an accidental Enter.
+- decision: Approval audit rows use typed fields `requesting_surface` and `approver` now; `via`, `client`, `token_id` columns arrive in `f6b-confirm-audit`.
+  rationale: The audit migration 0003 belongs to the later story; both stories stay buildable in order.
+- decision: 'Binding decisions: D41, D27, D9 (no Pantheon service needed; `ApprovalsPort` reserves Consus).'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: high
+  description: An LLM client satisfies a typed confirmation by echoing the error message (risk 21).
+  mitigation: The class never uses `confirm`; only a terminal approval takes effect.
+- severity: medium
+  description: A class member added later is missed.
+  mitigation: The class list is snapshot-tested and the registry refuses an operation with no surface.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: B6b.19 to B6b.22, risks 20 and 21
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D41
+- path: apps/receptionist/src/control/guards.ts
+  relevant_excerpt: scope and guard functions from f6b-api-guards
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/control-surfaces.md` approvals section, README pointer.'
+- concern: trust-boundary
+  applies: true
+  note: Approval summaries are fixed text or typed fields; no outside text reaches the approval record or the 202 body.
+- concern: guest-leak-prevention
+  applies: true
+  note: Approvals are on the operator listener and CLI only; nothing reaches a guest.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: true
+  note: Safety-critical changes degrade to a pending approval, never to an automatic change; `may_respond` stays false until a human approves at a terminal; each state is audited.
+- concern: receptionist-scoping
+  applies: true
+  note: A pending approval records the receptionist slug and applies only to that receptionist; the test asserts an approval for one receptionist cannot affect another.
+- concern: easy-standalone-setup
+  applies: true
+  note: Terminal approval needs no extra setting or service; the first-run README names `cardea approve`.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; CI runs the same script; any new check is added to `scripts/verify` so CI inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Only the terminal `ApprovalsPort` implementation exists; Consus is deferred behind the port and nothing imports a Pantheon client.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: The class and the terminal-only operations are declared on the operation and enforced in the registry and the gate for all three surfaces; the class list is snapshot-tested.
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

@@ -1,0 +1,27 @@
+name: cardea-s3-channels
+title: "Text channels: the same agent is reachable in Slack and other text channels, with one identity and one memory across voice and text"
+status: backlog   # outline only (operator sign-off, 2026-12-12); run /plugin-hive:plan in full before executing
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s1-conversation-calls
+version_bump: minor   # proposed
+order_note: "epic 4 of 5; epics 3 (meetings) and 4 may swap"
+decisions: [D17, D22, D27, D29, D30, D32, D33, D36]
+open_for_planning:
+  - "Email outreach (campaigns, first points of contact) is a later part of this epic, gated on the email presentation study (D36): whether and how the assistant says it is an assistant, signature wording, and operator mailbox versus its own; web research plus a panel of about a hundred simulated personas; the operator decides from the results. No outreach is built before the study is done"
+  - "Slack first through the Vercel Chat SDK behind the channel adapter (message kind); which other Chat SDK adapters follow (Teams, Google Chat, Discord, Telegram, WhatsApp, Gmail); pin the SDK version, it moves fast"
+  - "Contact identity linking: channel identities as (channel, normalised external id) rows mapped to one contact; link only by verified proof or operator approval, never by caller-id alone; pairing codes for direct messages"
+  - "A2A exposure with the A2A SDK: agent card, tasks, context id per contact; per-peer bearer tokens; same trust boundary as the operator surfaces (guest text is data)"
+  - "Shared memory across voice and text: one contact record per receptionist read from both channel kinds, never keyed on a channel session"
+  - "Which channels may answer guests directly and which only reach the operator; response rules interplay with the later memory epic"
+  - "Operations for channels (connect, link, unlink, list) on the CLI, API and MCP"
+stories:   # outline, not agent-ready
+  - {id: channel-message-contract, status: backlog, depends_on: [], title: "channel capability message kind contract and conformance suite: threads, edits, streaming, features; the Chat SDK adapter wraps behind it"}
+  - {id: slack-adapter, status: backlog, depends_on: [channel-message-contract], title: "Slack through the Chat SDK behind the channel adapter, with wizard steps, doctor and webhook or socket-mode connection"}
+  - {id: contact-identity-linking, status: backlog, depends_on: [channel-message-contract], title: "Identity rows per channel mapped to a contact; link by verified proof or operator approval; operations to approve, link and unlink"}
+  - {id: shared-memory-voice-text, status: backlog, depends_on: [contact-identity-linking], title: "One contact record read and written from voice and text; test that a session id never keys memory"}
+  - {id: a2a-exposure, status: backlog, depends_on: [contact-identity-linking], title: "Expose a receptionist as an A2A agent (agent card, tasks, messages) on the operator-controlled surface, with auth and audit"}
+  - {id: more-text-channels, status: backlog, depends_on: [slack-adapter], title: "A second and third text channel adapter (D24) passing the same message-kind contract suite"}
+  - {id: channels-acceptance, status: backlog, depends_on: [shared-memory-voice-text, a2a-exposure, more-text-channels], title: "Acceptance: the same contact is recognised in Slack and by phone after operator-approved linking, and an A2A peer can hand the receptionist a task"}
+  - {id: email-presentation-study, status: backlog, depends_on: [], title: "Research item (D36): email presentation study; must finish before email outreach is built"}
+  - {id: email-outreach, status: backlog, depends_on: [email-presentation-study, channels-acceptance], title: "Later part, gated on the presentation study (D36): email outreach through an email adapter, sending identity and wording as the study decides"}

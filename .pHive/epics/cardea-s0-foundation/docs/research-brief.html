@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Research Brief: cardea-s0-foundation</title>
+  <style>*, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    color: #1a1a1a;
+    background: #f3f4f6;
+    margin: 0;
+    padding: 0;
+  }
+  .page-wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+  }
+  .content {
+    flex: 1;
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    padding: 2.5rem 3rem;
+  }
+  h1, h2, h3, h4 { margin-top: 2rem; margin-bottom: 0.5rem; font-weight: 600; }
+  h1 { font-size: 1.75rem; border-bottom: 2px solid #e5e5e5; padding-bottom: 0.5rem; }
+  h2 { font-size: 1.35rem; border-bottom: 1px solid #f0f0f0; padding-bottom: 0.25rem; }
+  p { margin: 0.75rem 0; }
+  pre {
+    background: #f6f6f6;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 1rem;
+    overflow-x: auto;
+    font-size: 0.875em;
+  }
+  code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 0.875em; background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; }
+  pre code { background: none; padding: 0; font-size: 1em; }
+  blockquote { border-left: 3px solid #ccc; margin: 1rem 0; padding: 0.5rem 1rem; color: #555; }
+  ul, ol { padding-left: 1.5rem; }
+  li { margin: 0.25rem 0; }
+  figure {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border: 1px dashed #ccc;
+    border-radius: 4px;
+    background: #f9f9f9;
+    text-align: center;
+  }
+  figure img { max-width: 100%; height: auto; border-radius: 3px; }
+  figure figcaption { font-size: 0.85em; color: #666; margin-top: 0.5rem; }
+  figure[data-placeholder]::before {
+    content: attr(data-placeholder);
+    display: block;
+    font-style: italic;
+    color: #888;
+    padding: 2rem;
+  }
+  .mermaid { margin: 1.5rem 0; }
+  hr { border: none; border-top: 1px solid #e5e5e5; margin: 2rem 0; }
+  a { color: #0066cc; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; }
+  th { background: #f5f5f5; font-weight: 600; }
+
+  /* ── Story cards ─────────────────────────────────────────── */
+  .story-card {
+    border: 1px solid #e0e7ef;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem 1rem;
+    margin: 1.5rem 0;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  }
+  .story-card > h2:first-child { margin-top: 0; }
+  .complexity-low    { border-left: 4px solid #10b981; }
+  .complexity-medium { border-left: 4px solid #f59e0b; }
+  .complexity-high   { border-left: 4px solid #ef4444; }
+
+  /* ── Status badges ───────────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    font-size: 0.7em;
+    font-weight: 700;
+    padding: 0.2em 0.65em;
+    border-radius: 12px;
+    vertical-align: middle;
+    margin-left: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-pending     { background: #fef3c7; color: #92400e; }
+  .badge-in-progress { background: #dbeafe; color: #1e40af; }
+  .badge-done        { background: #d1fae5; color: #065f46; }
+  .badge-blocked     { background: #fee2e2; color: #991b1b; }
+  .badge-todo        { background: #f3f4f6; color: #374151; }
+
+  /* ── Collapsible details ─────────────────────────────────── */
+  details {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    margin: 0.75rem 0;
+    overflow: hidden;
+  }
+  details > summary {
+    padding: 0.55rem 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: #f9fafb;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before {
+    content: 'B6';
+    font-size: 0.6em;
+    transition: transform 0.15s;
+    flex-shrink: 0;
+    color: #9ca3af;
+  }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details[open] > summary { border-bottom: 1px solid #e5e7eb; }
+  .details-body { padding: 0.75rem 1rem; }
+
+  /* ── Sticky TOC ──────────────────────────────────────────── */
+  .toc-nav {
+    position: sticky;
+    top: 1rem;
+    width: 210px;
+    flex-shrink: 0;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1rem;
+    font-size: 0.82em;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    line-height: 1.45;
+  }
+  .toc-nav h4 {
+    margin: 0 0 0.6rem;
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #6b7280;
+  }
+  .toc-nav ol { padding-left: 1rem; margin: 0; list-style: none; padding-left: 0; }
+  .toc-nav li { margin: 0.25rem 0; }
+  .toc-nav li.toc-h3 { padding-left: 0.9rem; }
+  .toc-nav a { color: #374151; text-decoration: none; }
+  .toc-nav a:hover { color: #0066cc; text-decoration: underline; }
+
+  /* ── Syntax highlight ────────────────────────────────────── */
+  .hl-k { color: #7c3aed; font-weight: 600; }
+  .hl-s { color: #059669; }
+  .hl-c { color: #9ca3af; font-style: italic; }
+  .hl-n { color: #d97706; }
+
+  /* ── Dark mode ───────────────────────────────────────────── */
+  @media (prefers-color-scheme: dark) {
+    body { color: #e5e7eb; background: #0f172a; }
+    .content { background: #1e293b; border-color: #334155; }
+    h1 { border-bottom-color: #334155; }
+    h2 { border-bottom-color: #263045; }
+    pre { background: #0f172a; border-color: #334155; }
+    code { background: #334155; color: #e2e8f0; }
+    blockquote { border-color: #4b5563; color: #9ca3af; }
+    th { background: #334155; }
+    th, td { border-color: #4b5563; }
+    figure { border-color: #4b5563; background: #0f172a; }
+    figure figcaption { color: #9ca3af; }
+    a { color: #60a5fa; }
+    hr { border-color: #334155; }
+    .story-card { background: #1e293b; border-color: #334155; box-shadow: none; }
+    .toc-nav { background: #0f172a; border-color: #334155; }
+    .toc-nav h4 { color: #9ca3af; }
+    .toc-nav a { color: #d1d5db; }
+    .toc-nav a:hover { color: #60a5fa; }
+    details { border-color: #334155; }
+    details > summary { background: #0f172a; }
+    details[open] > summary { border-color: #334155; }
+    .badge-pending     { background: #451a03; color: #fde68a; }
+    .badge-in-progress { background: #1e3a5f; color: #93c5fd; }
+    .badge-done        { background: #064e3b; color: #6ee7b7; }
+    .badge-blocked     { background: #450a0a; color: #fca5a5; }
+    .badge-todo        { background: #1e293b; color: #9ca3af; }
+    .hl-k { color: #a78bfa; }
+    .hl-s { color: #34d399; }
+    .hl-c { color: #6b7280; }
+    .hl-n { color: #fbbf24; }
+  }
+
+  /* ── Print ───────────────────────────────────────────────── */
+  @media print {
+    body { background: #fff; color: #000; }
+    .page-wrap { display: block; padding: 0; max-width: 100%; }
+    .toc-nav { display: none; }
+    .content { border: none; box-shadow: none; border-radius: 0; padding: 0.5rem 0; }
+    .story-card { box-shadow: none; break-inside: avoid; border: 1px solid #ccc; }
+    details > :not(summary) { display: block !important; }
+    details { border: none; }
+    details > summary { background: none; border: none; cursor: default; }
+    details > summary::before { display: none; }
+    a { color: #000; text-decoration: underline; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+  }</style>
+  
+</head>
+<body>
+  <div class="page-wrap">
+    <nav class="toc-nav"><h4>Contents</h4><ol><li><a href="#1-summary">1. Summary</a></li><li><a href="#2-key-files-and-surfaces">2. Key files and surfaces</a></li><li><a href="#3-patterns-and-conventions">3. Patterns and conventions</a></li><li><a href="#4-constraints">4. Constraints</a></li><li><a href="#5-findings-added-for-the-new-direction">5. Findings added for the new direction</a></li><li class="toc-h3"><a href="#knowledge-graph-k-q1-to-q4">Knowledge graph (K Q1 to Q4)</a></li><li class="toc-h3"><a href="#receptionist-isolation-k-q5">Receptionist isolation (K Q5)</a></li><li class="toc-h3"><a href="#first-run-path-k-q5">First-run path (K Q5)</a></li><li class="toc-h3"><a href="#git-flow-ci-and-release-k-q6">Git flow, CI and release (K Q6)</a></li><li><a href="#6-risks">6. Risks</a></li><li><a href="#7-open-questions">7. Open questions</a></li><li><a href="#8-recommendation-writers-synthesis">8. Recommendation (writer's synthesis)</a></li><li><a href="#deferred-with-the-pantheon-tie-in-d9">Deferred with the Pantheon tie-in (D9)</a></li><li><a href="#inconsistency-risk-signals">inconsistency_risk_signals</a></li></ol></nav>
+    <div class="content">
+      <h1 id="research-brief-cardea-s0-foundation">Research Brief: cardea-s0-foundation</h1>
+<p>Sources: S0 raw findings (<code>/pantheon/scratch/cardea/plan/s0/research-raw.md</code>, cited as S0 §n), the knowledge-graph, first-run and git-flow research (<code>/pantheon/scratch/cardea/plan/s0/research-raw-knowledge.md</code>, cited as K §n), and the S1 and S2 raw findings where they affect the foundation. Sibling repos are in <code>/pantheon/code</code>. No application code exists in Cardea yet. The direction changed at the first design gate (D8 revised, D9 to D11): this epic is a standalone foundation, so the Pantheon registration findings are kept only in the closing section.</p>
+<section class="story-card"><h2 id="1-summary">1. Summary</h2>
+<p>The foundation must produce a TypeScript service on port 8752, a command-line first-run path (<code>init</code>, <code>doctor</code>, <code>start</code>, adding receptionists), a receptionist model with structural isolation, per-receptionist config and secrets outside the repo, connector interfaces with standalone implementations, a container, CI and a tag-driven release. The sibling gods mostly use ESM TypeScript, <code>node:sqlite</code> with inline migrations and Node 22 or newer (S0 §2). A small built-in property graph in Cardea's own SQLite fits the knowledge need better than either sibling (K Q2, Q3). GitHub branch protection is unavailable on this private repository's plan, so D11 is a convention today (K Q6).</p>
+</section><section class="story-card"><h2 id="2-key-files-and-surfaces">2. Key files and surfaces</h2>
+<ul>
+<li><code>docs/deep-dive/02-decisions-and-open-questions.md</code>: D8 (standalone, no hosted customers), D9 (standalone first, Pantheon later), D10 (several receptionists, each with its own knowledge), D11 (branching and release).</li>
+<li><code>docs/deep-dive/00-preface.md:57-71, 97-98, 153, 183-189</code>: provenance sources, referral check, dossier &quot;prior history&quot; and feedback loop; these define what the knowledge graph must answer (K §0).</li>
+<li><code>docs/deep-dive/01-architecture-and-contracts.md:143-158</code>: data model keyed by <code>brand_id</code>, &quot;Postgres-ready&quot;, and global domain reputation shared across brands. Conflicts with D8 and D10 and needs reconciliation (K risks 2, 3).</li>
+<li>Sibling code to mirror for tooling:</li>
+</ul>
+<p>  - <code>rolodex</code> (<code>Dockerfile</code>, <code>src/lib/store.ts:37-60</code>, <code>.github/workflows/ci.yml</code>, <code>release.yml</code>): <code>node:24-slim</code> multi-stage build, <code>USER node</code>, healthcheck, WAL plus busy timeout, tag-driven release (K Q6).   - <code>portunus/.github/workflows/ci.yml</code>: the standard CI gate, <code>on: pull_request</code> to <code>dev</code>, <code>main</code>.   - <code>mnemosyne/.github/workflows/promote.yml</code>: the promote pattern; PRs opened with <code>GITHUB_TOKEN</code> do not trigger workflows (K Q6).</p>
+<ul>
+<li><code>rolodex/src/lib/types.ts:4-44</code>, <code>src/mcp/server.ts:166-244</code>: the contact and interaction shapes a later Rolodex connector would map to (K Q2).</li>
+</ul>
+</section><section class="story-card"><h2 id="3-patterns-and-conventions">3. Patterns and conventions</h2>
+<ul>
+<li>Gods use ESM TypeScript (<code>type: module</code>), <code>node:sqlite</code> <code>DatabaseSync</code> (mnemosyne uses better-sqlite3), <code>engines</code> &gt;=22, zod 3.x, no migration tool. Test runner is split between vitest and node:test. No god uses ESLint or Prettier; only janus-shell uses Biome (S0 §2).</li>
+<li>Container conventions: non-root user, read-only root and tmpfs <code>/tmp</code>, named data volume, listen on <code>0.0.0.0</code> inside the container, healthcheck via <code>node -e fetch(...)</code>, <code>cap_drop ALL</code>.</li>
+<li>Health path is unversioned <code>/health</code>; port comes from an env var (<code>CARDEA_PORT</code>).</li>
+<li>Rolodex scoping template: every operation requires a scope set (<code>rolodex/src/serve/contract.ts</code>), a model for a store API that cannot omit the scope (S0 §6).</li>
+<li>First-run patterns from well-regarded self-hosted tools (K Q5, from memory): one command to start, an interactive but idempotent <code>init</code> that can be re-run, a seeded example, a <code>doctor</code> command that exits non-zero on blocking failures and prints next steps, and a Dockerfile plus compose with a data volume.</li>
+</ul>
+</section><section class="story-card"><h2 id="4-constraints">4. Constraints</h2>
+<ul>
+<li>Operator: GitHub release at 0.1.0, BDD, standalone first, nothing personal in git, 8752 never public, feature branch to <code>dev</code> by PR, <code>dev</code> to <code>main</code> per epic with the full suite, then a tag and release. Nothing agent-made outside <code>/pantheon</code>.</li>
+<li><code>node:sqlite</code> is Stability 1.2 (release candidate) from Node v24.15.0; on Node 22 it is still 1.1. The class is renamed in Node 28 nightlies (DEP0210), so isolate it behind one adapter (K Q3). Declare <code>engines</code> <code>&gt;=24.15</code>.</li>
+<li>Local checks on Node 24.18.1 / SQLite 3.53.1: FTS5 (including <code>trigram</code> and <code>porter unicode61</code>), JSON functions and recursive CTEs are compiled in. Rolodex's note that FTS5 is missing applies to Node 22.12 only (K Q3).</li>
+<li>SQLite <code>foreign_keys</code> is off by default per connection and must be enabled; WAL plus <code>busy_timeout</code> as Rolodex does.</li>
+<li>The Cal.com signature covers the raw body only, so the HTTP layer needs a raw-body path before S1 (S1 §1.1, §1.3).</li>
+<li>Edge allowlisting is an exact-match concern of the Pantheon edge and the D5 proxy, not of this epic; it returns at S2 (B1 in the design discussion).</li>
+</ul>
+</section><section class="story-card"><h2 id="5-findings-added-for-the-new-direction">5. Findings added for the new direction</h2>
+<details open><summary id="knowledge-graph-k-q1-to-q4">Knowledge graph (K Q1 to Q4)</summary><div class="details-body">
+<ul>
+<li>Principle: a fact store with a visibility label (<code>public</code> or <code>internal</code>) on every node, edge and property. The visitor-facing agent never queries the graph; a separate public projection (only <code>public</code> nodes of kind brand, offer, FAQ, policy, operator profile) feeds its prompt. Everything else is read by deterministic pipeline code.</li>
+<li>Minimum node kinds: person, organization, domain, offer, faq, policy, interaction, meeting, verdict, disposition, referral_claim, brand, operator_profile, note. <code>kind</code> is free text with a validator registered in code, so new kinds need no schema change. Edges include <code>works_at</code>, <code>has_domain</code>, <code>relates_to_operator</code> (with a validity window, mirroring the Rolodex relationship tags), <code>referred_by</code>, <code>attended</code>, <code>about</code>, <code>offers</code>, <code>governed_by</code>, <code>same_as</code>.</li>
+<li>Strict relational tables stay for sessions, tokens and the domain ledger; the graph holds soft knowledge. Putting transactional state in a generic JSON graph is the common mistake.</li>
+<li>Storage: <code>nodes</code>, <code>node_keys</code> (exact lookup by email or domain), <code>edges</code> with <code>valid_from</code> and <code>valid_to</code>, and FTS5 for text. Composite foreign keys can make cross-receptionist edges impossible in a shared database; a per-receptionist file makes them impossible by construction. At hundreds to low thousands of nodes a recursive CTE with <code>UNION</code> and a depth cap is sub-millisecond; no graph database and no vectors are warranted. sqlite-vec is pre-1.0 with a per-platform native binary and needs an embedding call, so it is deferred.</li>
+<li>Ingest by value and cost to the user: manual setup (brand, offers, FAQs, policy defaults) is the minimum; then allow and block seeds; CSV or vCard import with a non-privileged default relation so an import cannot fast-track a stranger; Google Contacts, past calendar events and sent-mail aggregates later; and Cardea's own outcomes, which compound with no effort. An empty graph is valid: every sender is unknown and defaults to hold.</li>
+<li>Rolodex (MIT, single-user Electron app, no organisation or domain entities, UI-oriented loopback HTTP) and Mnemosyne (<code>private: true</code>, needs Qdrant and an external Python tool, code and docs impact graph) cannot be embedded. In a later Pantheon mode they are mirrors behind connector interfaces, with one Mnemosyne scope per receptionist.</li>
+<li>Risks: a visibility leak (test with injection fixtures; keep the projection a separate code path), poisoned imports, scraped text stored as notes (mark untrusted, never place in prompts as instructions), third-party personal data needing retention and deletion by person.</li>
+</ul>
+</div></details><details open><summary id="receptionist-isolation-k-q5">Receptionist isolation (K Q5)</summary><div class="details-body">
+<ul>
+<li>Option A, one database with <code>receptionist_id</code> on every row: one backup, simple cross-receptionist views, <code>receptionist add</code> is an INSERT. Isolation is query discipline; deletion is hard to prove; one heavy import blocks all writes.</li>
+<li>Option B, one SQLite file per receptionist plus a small registry: isolation by construction, deletion is removing a directory, per-receptionist backup is a file copy or <code>VACUUM INTO</code>, no cross-receptionist lock contention. Cost is N connections and N migration runs (fine at six) and routing via the registry.</li>
+<li>Recommendation in the research: B, with <code>receptionist_id</code> still stored on rows for export. If A is chosen, composite foreign keys, a scoped repository and two-receptionist leak tests (including FTS and recursive CTEs) are mandatory.</li>
+</ul>
+</div></details><details open><summary id="first-run-path-k-q5">First-run path (K Q5)</summary><div class="details-body">
+<ul>
+<li>Recommended: <code>npm ci &amp;&amp; npm run build</code>, <code>cardea init</code> (interactive, with non-interactive flags and <code>--example</code>), <code>cardea doctor</code>, <code>cardea start</code>; <code>cardea receptionist add</code> for more. <code>doctor</code> checks Node version, FTS5 through <code>pragma_compile_options</code>, <code>foreign_keys</code>, a writable home outside any git repo, port free, secret-file modes, LLM key present or &quot;deterministic only&quot;, calendar connector present or &quot;links only&quot;. Secrets come from environment or files outside the repo, never plaintext in the graph, files mode 0600.</li>
+<li>Minimum for a useful first receptionist: brand and operator profile, a few offers or FAQs, policy defaults and one calendar target. The foundation can ask for less (name, brand, blurb) because the rest needs the graph.</li>
+</ul>
+</div></details><details open><summary id="git-flow-ci-and-release-k-q6">Git flow, CI and release (K Q6)</summary><div class="details-body">
+<ul>
+<li><code>gh api</code> on this repository: private, personal account, default branch <code>main</code>, <code>dev</code> exists, neither branch protected. Branch protection and rulesets return 403 &quot;Upgrade to GitHub Pro or make this repository public&quot;. Options: upgrade, make the repository public (protection is then free), or convention plus a local <code>pre-push</code> hook plus a workflow that detects direct pushes after the fact.</li>
+<li>When protection is available: require a pull request, require the stable <code>ci</code> check, block force pushes and deletions, zero required approvals for a solo maintainer (GitHub does not let an author approve their own PR), and optionally restrict <code>v*</code> tags.</li>
+<li><code>ci.yml</code>: <code>on: pull_request</code> to <code>dev</code> and <code>main</code> plus <code>workflow_dispatch</code>, Node 24.x, <code>npm ci</code>, lint, typecheck, build, test; stable job name; <code>permissions: contents: read</code>; concurrency group. One job satisfies both &quot;PR to dev&quot; and &quot;dev to main&quot; gates.</li>
+<li><code>release.yml</code>: on <code>v*</code> tags; a tag filter cannot restrict to <code>main</code>, so check the commit is an ancestor of <code>origin/main</code> (full fetch) and the tag equals <code>v</code> plus the <code>package.json</code> version; rerun the suite; <code>gh release create --generate-notes --verify-tag</code> with <code>contents: write</code>. Rolodex's lesson: create the release once before any parallel jobs.</li>
+<li>Promotion workflows that open the <code>dev</code> to <code>main</code> PR with <code>GITHUB_TOKEN</code> will not trigger CI on that PR; D11 makes promotion manual per epic, so no automation is proposed.</li>
+</ul>
+</div></details></section><section class="story-card"><h2 id="6-risks">6. Risks<span class="badge badge-blocked">blocked</span></h2>
+<p>High:</p>
+<ul>
+<li>D11 cannot be enforced server-side on the current plan (K risk 1).</li>
+<li>Visibility leak from a mixed-visibility graph if the visitor-facing agent reads it directly (K risk 5).</li>
+<li>Cross-receptionist leakage in a shared database (K risk 6).</li>
+</ul>
+<p>Medium:</p>
+<ul>
+<li><code>01-architecture-and-contracts.md</code> still says <code>brand_id</code>, &quot;Postgres-ready&quot; and shared domain reputation across brands; the design discussion's F7 story reconciles it (K risks 2, 3).</li>
+<li><code>node:sqlite</code> moving; engines range versus the tested range (K risk 4).</li>
+<li>Imported contacts can be poisoned; scraped text is untrusted data (K risks 7, 8).</li>
+<li>OAuth scope creep for later imports; the first run must work without any of it (K risk 10).</li>
+</ul>
+<p>Low:</p>
+<ul>
+<li>Heimdall CI is billing-blocked; whether Cardea's Actions minutes are available is unverified. The local <code>scripts/verify</code> is the gate of record.</li>
+<li><code>hive.config.yaml</code> says build and test commands live in README or KICKOFF, which do not exist yet; this epic adds them. <code>CONTEXT.md</code> needs source paths once code lands.</li>
+<li>Unverified: the exact <code>node:sqlite</code> stability label on 24.18.1 docs, the GitHub plan name, and the first-run comparisons (from memory).</li>
+</ul>
+</section><section class="story-card"><h2 id="7-open-questions">7. Open questions</h2>
+<ol>
+<li>Where the knowledge graph lands: a slice in this epic or its own epic next (recommended).</li>
+<li>One SQLite file per receptionist (recommended) or one database.</li>
+<li>Confirm the stack: Node <code>&gt;=24.15</code> with <code>node:sqlite</code>, Fastify 5, Biome, vitest.</li>
+<li>How D11 is enforced: convention plus a guard check, upgrade, or make the repository public.</li>
+<li>Later: how public routes name a receptionist (against D5 and R2.1); the third public path for Google Calendar watch; where self-hosting lands; how shared signals work without cross-receptionist reads; retention and deletion by person.</li>
+</ol>
+</section><section class="story-card"><h2 id="8-recommendation-writers-synthesis">8. Recommendation (writer's synthesis)</h2>
+<p>Follow the rolodex pattern for container and CI and the Pantheon-wide pattern for the language and test stack: ESM TypeScript, <code>node:sqlite</code> behind an adapter, numbered SQL migrations tracked in <code>schema_migrations</code>, zod config, Fastify 5, <code>tsc</code> to <code>dist</code>. Give each receptionist its own SQLite file under an instance home outside the repo, with a small registry database. Keep the knowledge graph as its own epic planned next, with the foundation delivering the store, the <code>KnowledgeStore</code> interface and the visibility rule. The design discussion develops these.</p>
+</section><section class="story-card"><h2 id="deferred-with-the-pantheon-tie-in-d9">Deferred with the Pantheon tie-in (D9)</h2>
+<p>These findings are kept for the later Pantheon epic. None applies to this epic.</p>
+<ul>
+<li>Registration: the documented <code>gods.yaml</code> entry (nested, relative health path) does not match real entries (flat, full-URL <code>health_endpoint</code>, <code>working_branch: dev</code>, <code>human_merge: false</code>). <code>containerized: true</code> is test-pinned to <code>compose_services</code> (<code>lib/compose-services.test.ts</code>); echo omits both for an opt-in profile. <code>health_endpoint</code> is read by <code>bin/lib/smoke-spec.mjs:31</code>, <code>bin/pantheon-redeploy:218-231</code>, <code>lib/gods-adapter.ts:158</code> and <code>core/api/plugin-health.ts</code>. Port 8752 is free in <code>docs/PORTS.md</code>. Compose networks: core-api is on several, Heimdall and the edge on default only. <code>multica_project: null</code> at phase <code>building</code> makes the reconciler create a project.</li>
+<li>Caller registry: <code>config/pantheon-callers.yaml</code> has no Cardea entry; writes to other gods go through core-api facades (<code>POST /api/contacts/&lt;op&gt;</code>, <code>/api/memory/*</code>, <code>/api/secrets/inject</code>); contacts writes are 403 for <code>god</code> and <code>service</code> callers (<code>core/tenants/client-contacts.ts:119-142</code>); the Consus decisions caller is unverified. Real selectors use <code>provider=</code>, <code>project=</code>, <code>env=</code>, not <code>god:cardea</code>.</li>
+<li>Heimdall is a lane router: <code>POST /route</code> accepts only planning, build and review in code; it makes no completion call (GigRadar's <code>heimdall-router.ts</code> is the only precedent).</li>
+<li>Edge: exact-match allowlist on <code>&quot;$request_method $uri&quot;</code>; Funnel ports were all taken as of 2026-10-11; Google Calendar watch needs a third public path.</li>
+<li>&quot;Tenant&quot; in Pantheon means a Multica workspace or client org, which is another reason Cardea does not use the word.</li>
+</ul>
+</section><section class="story-card"><h2 id="inconsistency-risk-signals">inconsistency_risk_signals</h2>
+<pre><code class="language-yaml">inconsistency_risk_signals:
+  - signal: unresolved tension
+    where: <span class="hl-s">&quot;docs/deep-dive/01-architecture-and-contracts.md:143-158 vs D8, D10&quot;</span>
+    detail: <span class="hl-s">&quot;brand_id keying, 'Postgres-ready' and domain reputation shared across brands vs per-receptionist scoping with no cross-receptionist reads and no hosted-customer concerns.&quot;</span>
+  - signal: hidden assumption
+    where: <span class="hl-s">&quot;docs/deep-dive/01-architecture-and-contracts.md:99-100 vs D5 and PRD R2.1&quot;</span>
+    detail: <span class="hl-s">&quot;Parameterized public routes and an exact-match edge allowlist; returns at S2.&quot;</span>
+  - signal: unresolved tension
+    where: <span class="hl-s">&quot;D11 vs GitHub plan&quot;</span>
+    detail: <span class="hl-s">&quot;No server-side branch protection on this private repository; D11 is enforced by convention.&quot;</span>
+  - signal: convention violation
+    where: <span class="hl-s">&quot;KICKOFF.md checklist and README vs D9&quot;</span>
+    detail: <span class="hl-s">&quot;Pantheon tack-on steps and 'queued to tack into pantheon-v2' remain in README; the checklist is marked deferred.&quot;</span>
+  - signal: unresolved tension
+    where: <span class="hl-s">&quot;hive.config.yaml and teams/cardea-team.yaml&quot;</span>
+    detail: <span class="hl-s">&quot;Team config still says 'Postgres-ready' and lint_commands empty; the epic sets both.&quot;</span></code></pre></section>
+    </div>
+  </div>
+</body>
+</html>

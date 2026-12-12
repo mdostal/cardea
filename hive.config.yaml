@@ -27,6 +27,10 @@ planning:
 meta_team:
   github_forwarding: false
 
+git_flow:
+  default_pr_base: dev # feature branch -> PR to dev; dev -> main per epic with full testing and a release (D11)
+  branch_strategy: per-epic
+
 task_tracking:
   adapter: null
   gate_mode: warning

@@ -1,0 +1,183 @@
+id: f6b-api-guards
+epic: cardea-s0-foundation
+title: 'Guard the operator API: bearer from the header only, Host validation, scopes, rate limit and HTTP hardening'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f6b-api-from-operations
+wave: W9
+action_id: F6B-03
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, squashed by the operator after `ci` is green and `npm run verify` output is pasted in the description; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: add the shared guards that every API route, the OpenAPI document and (later) MCP-over-HTTP pass through: bearer from the Authorization header only, Host validation against DNS rebinding, scope filtering with the read-only token, an in-process rate limiter and HTTP hardening. Why: the operator API widens the attack surface (risk 20); each guard has its own named test.
+
+  In scope:
+  - `apps/receptionist/src/control/guards.ts` exporting `registerGuards(app, deps)`; it is called from the control plugin registration in `core/main.ts` on the operator listener root instance and set to skip Fastify plugin encapsulation (`plugin[Symbol.for("skip-override")] = true`, no new dependency) so its hooks also cover `/health` and every later route, including `/mcp`.
+  - Bearer (B6b.3): the token is accepted only from the `Authorization: Bearer <token>` header; a missing or wrong token, a token in a query string or cookie, and any scheme other than `Bearer` return 401 `unauthorized`; the token value is never logged (redaction applies to the request log serializer). The test walks the live route inventory (`app.printRoutes()` or the `onRoute` list) so a route added later is covered.
+  - Host validation (B6b.4): an `onRequest` hook that runs before any route logic; accepted hosts are the loopback names (`127.0.0.1`, `localhost`, `[::1]`), the bound address and the entries of `CARDEA_ALLOWED_HOSTS` (comma-separated); anything else returns 403 `forbidden`. This is DNS-rebinding protection, not authentication.
+  - Scopes (B6b.6): a pure function `operationsForScopes(registry, scopes, surface)` in `guards.ts` that returns the operations a token may call or list; the API checks it on every call (a `write` or `admin` operation called with a read-only token returns 403 `forbidden`); registry construction refuses an operation whose scopes are empty or unknown, and a mutating operation that lacks `write` or `admin` (add these refusals to `createOperationRegistry`; mutation is declared by a new boolean `mutates` on the operation, every existing operation sets it explicitly, and an operation with `mutates: true` must list `write` or `admin`).
+  - Token records, minimal: `src/home/token.ts` gains the record shape `{ id, scopes, receptionists }` and a lookup `resolveBearer(bearer) -> TokenRecord | undefined` built on the F3a token-store function (re-read per request or on modification time, B3.22). The operator token record holds all four scopes and `receptionists: "all"`. A read-only record (`read` only) is read from `tokens.json` (0600, no secret values: id, name, scopes, receptionists, created_at) with its value in the install `secrets.env` under a reserved name. The CLI flags `--scope read` for `token rotate` and `token show`, the `mcp` record and the `receptionists` restriction are built by `f6b-scopes-tokens`; this story's tests create the read record through the token-store function directly.
+  - Rate limiter (B6b.12): a small in-process token bucket in `guards.ts` (no new dependency), keyed by token id, `CARDEA_API_RATE_LIMIT` requests per minute (default 120); repeated failed authentication from one address is limited separately; excess requests get 429 `rate_limited` with a `Retry-After` header; rejected requests are logged without the token.
+  - HTTP hardening (B6b.24): a POST needs `Content-Type: application/json` (415 otherwise, `invalid_input` shape); no response ever carries a CORS header; a request whose `Origin` is not on `CARDEA_ALLOWED_ORIGINS` (comma-separated, empty by default) is refused with 403; a request with `Sec-Fetch-Site: cross-site` is refused with 403; a simple form POST and a `text/plain` POST are each refused.
+  - `.env.example`: add `CARDEA_ALLOWED_ORIGINS`, `CARDEA_ALLOWED_HOSTS`, `CARDEA_API_RATE_LIMIT` without values or with the documented default as a comment.
+  - Tests: `test/control/{auth,host,scopes,rate-limit,http-hardening}.test.ts`.
+
+  Out of scope (do NOT do): MCP, the `confirm` field, approvals, `read_sensitive` enforcement, the `receptionists` restriction, the `mcp` token record, `token` CLI scope flags (later stories). Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+
+  Tokens and scopes. The operator token holds every scope; the read-only token holds `read` only (`cardea token rotate --scope read` creates or replaces it, `token show --scope read --header-file` writes its header file; both obey the F3a rules). A mutating operation that does not list `write` or `admin` fails registry construction. Four scopes exist: `read`, `read_sensitive` (transcripts, caller records, audit detail), `write` and `admin`. A token record carries `id`, `scopes` and `receptionists: "all" | Slug[]`; the registry wrapper, not the handlers, checks the receptionist restriction for every operation that declares `slugArg`. The read-only token holds `read` only; a separate `mcp` token record, revocable alone, is what an HTTP MCP client uses (default `read`).
+
+  Environment. `CARDEA_ALLOWED_ORIGINS` (the Origin allowlist, empty by default, B6b.24), `CARDEA_ALLOWED_HOSTS` (extra accepted Host values; the loopback names and the bound address are always accepted), `CARDEA_MCP_HTTP` (`1` mounts Streamable HTTP at `/mcp` on the operator listener; off by default), `CARDEA_API_RATE_LIMIT` (requests per minute per token, default 120).
+acceptance_criteria:
+- 'B6b.3 — Given any API route, the OpenAPI document or an MCP-over-HTTP request, when the token is missing, wrong, in a query string, in a cookie or under a scheme other than `Bearer`, then 401 and the token is not logged; a bearer is accepted only from the `Authorization` header. The test walks the live route inventory so a route added later is covered. Named tests: [`control/auth.test.ts` > "every api and mcp route returns 401 without a bearer"; "token in query or cookie is rejected"]'
+- 'B6b.4 — Given a request to the operator listener whose `Host` header is not a loopback name, the bound address or an entry of `CARDEA_ALLOWED_HOSTS`, when it arrives, then 403 before any route logic runs (DNS rebinding protection; this is not authentication). Named tests: [`control/host.test.ts` > "unknown host header is refused"; "configured host is accepted"]'
+- 'B6b.6 — Given the read-only token, when a `write` or `admin` operation is called over the API or listed over MCP, then the API returns 403 and the MCP tool list omits it (a direct call is refused); given an operation whose scopes are empty or unknown, or a mutating operation without `write` or `admin`, then the registry refuses to build. Named tests: [`control/scopes.test.ts` > "read-only token cannot call a mutating operation"; "mcp tool list follows the scope"; "mutating operation must declare write or admin"]'
+- 'B6b.12 — Given more than `CARDEA_API_RATE_LIMIT` requests per minute with one token, or repeated failed authentication from one address, then 429 with `Retry-After` and the rejected requests are not logged with the token; the limiter is a small in-process token bucket, not a new dependency. Named tests: [`control/rate-limit.test.ts` > "api requests over the limit get 429"; "failed auth is limited"]'
+- 'B6b.24 — Given the operator listener, then a POST needs `Content-Type: application/json` (415 otherwise), no response ever carries a CORS header, a request whose `Origin` is not on the allowlist (`CARDEA_ALLOWED_ORIGINS`, empty by default) is refused, and a request with `Sec-Fetch-Site: cross-site` is refused; a simple form POST and a `text/plain` POST are each refused. Named tests: [`control/http-hardening.test.ts` > "form post and text/plain post are refused"; "no cors headers"; "foreign origin and cross-site are refused"]'
+- 'The error body on every guard refusal is the one shape `{ error: { code, message } }` with a fixed message.'
+- 'Requirements covered: R0.5, R0.7, R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+- 'security review per the plan audit: the bearer is accepted only from the Authorization header on every route (the test walks the live route inventory), the token never reaches a log line, Host validation runs before route logic, and the guards cover the operator listener only.'
+metric:
+  applies: true
+  name: control.routes_accepting_unauthenticated_requests
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- control auth`; the 'every api and mcp route returns 401 without a bearer' test walks the route inventory and the count of failing routes must be 0.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: Write the failing tests `auth`, `host`, `scopes`, `rate-limit` and `http-hardening` under `test/control/`, including the live route walk and the token-not-logged assertion.
+  agent: tester
+- id: step-2
+  description: Implement `guards.ts` (`registerGuards`, bearer, Host, scope function, token bucket, hardening) and the token-record lookup in `home/token.ts`; add the registry refusals (`mutates`, empty or unknown scopes).
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Register the guards from the control plugin registration in `core/main.ts` with skip-override.
+  agent: backend-developer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Update `.env.example` and the README environment table; add the guard section of `docs/control-surfaces.md` (bearer, Host, rate limit, hardening, environment variables).
+  agent: technical-writer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Review against the F6b security items (bearer source, Host before routing, no token in logs, no CORS).
+  agent: reviewer
+  depends_on:
+  - step-4
+- id: step-6
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/control/guards.ts
+  - apps/receptionist/src/home/token.ts
+  - apps/receptionist/src/operations/registry.ts
+  - apps/receptionist/src/operations/types.ts
+  - apps/receptionist/src/core/main.ts
+  - .env.example
+  - docs/control-surfaces.md
+  - apps/receptionist/test/control/auth.test.ts
+  - apps/receptionist/test/control/host.test.ts
+  - apps/receptionist/test/control/scopes.test.ts
+  - apps/receptionist/test/control/rate-limit.test.ts
+  - apps/receptionist/test/control/http-hardening.test.ts
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+design_decisions:
+- decision: Guards are registered on the operator root instance with skip-override instead of through a new dependency such as fastify-plugin.
+  rationale: Host validation and hardening must cover `/health` and later `/mcp`; the symbol is a documented Fastify mechanism and avoids a dependency (D33).
+- decision: Mutation is declared by an explicit boolean `mutates` on each operation; a `mutates` operation must list `write` or `admin`.
+  rationale: B6b.6 requires refusing a mutating operation without those scopes, and the outline has no field that says which operations mutate; deriving it from scopes would be circular.
+- decision: Extra tokens are stored as metadata in `tokens.json` (0600, no secret values) with values in the install `secrets.env` under reserved names.
+  rationale: Keeps secrets in the one file the F2 and F3a rules already guard and keeps the record list readable without exposing a secret.
+- decision: The MCP half of B6b.6 (tool list follows the scope) is tested here against the pure function `operationsForScopes`; `f6b-mcp-server` asserts its tool list equals that function's output.
+  rationale: The MCP server is built later; the scope rule is defined once.
+- decision: 'Binding decisions: D27, D41, D14 (interim D11 enforcement), D33.'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: high
+  description: A stolen token, DNS rebinding or a cross-site form post reaches the operator API (risk 20).
+  mitigation: Header-only bearer, Host validation before routing, content-type and Origin rules, no CORS, rate limit, loopback default bind.
+- severity: medium
+  description: A route added later bypasses a guard.
+  mitigation: Guards are hooks on the root instance with skip-override, and the auth test walks the live route inventory.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: B6b.3, B6b.4, B6b.6, B6b.12, B6b.24 and risk 20
+- path: apps/receptionist/src/home/token.ts
+  relevant_excerpt: token store with per-request re-read (B3.22)
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D27 and D41
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/control-surfaces.md` guard section, README and `.env.example`.'
+- concern: trust-boundary
+  applies: true
+  note: Guards sit on the operator listener only; error messages are fixed strings; the token never appears in a log or error.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story produces no guest-facing output and touches no public route.
+- concern: identity-isolation
+  applies: true
+  note: No sender, organizer or calendar id is involved; the guards add no outbound identity.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: true
+  note: 'Refusal is the default: any unrecognised host, origin, scheme or scope is refused and audited later by `f6b-confirm-audit`.'
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: New environment variables are optional with safe defaults (empty Origin allowlist, rate limit 120); `.env.example` lists them without values.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; CI runs the same script; any new check is added to `scripts/verify` so CI inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Tokens are local files; no Pantheon service is used.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: Scope rules are enforced once, in the registry and the shared guard, for every surface; operations declare `mutates` and scopes.
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

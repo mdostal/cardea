@@ -14,3 +14,11 @@ build/
 .pHive/cache/
 coverage/
 *.tsbuildinfo
+
+# Hive runtime state (same rules as ariadne and portunus)
+**/.pHive/agent-complete/
+**/.pHive/interrupts/
+**/.pHive/metrics/
+**/.pHive/session-effort.txt
+**/.pHive/respawn-summaries/
+.hive-task-status.json

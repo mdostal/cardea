@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reuse brief: build versus reuse (D29, D33)</title>
+  <style>*, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    color: #1a1a1a;
+    background: #f3f4f6;
+    margin: 0;
+    padding: 0;
+  }
+  .page-wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+  }
+  .content {
+    flex: 1;
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    padding: 2.5rem 3rem;
+  }
+  h1, h2, h3, h4 { margin-top: 2rem; margin-bottom: 0.5rem; font-weight: 600; }
+  h1 { font-size: 1.75rem; border-bottom: 2px solid #e5e5e5; padding-bottom: 0.5rem; }
+  h2 { font-size: 1.35rem; border-bottom: 1px solid #f0f0f0; padding-bottom: 0.25rem; }
+  p { margin: 0.75rem 0; }
+  pre {
+    background: #f6f6f6;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 1rem;
+    overflow-x: auto;
+    font-size: 0.875em;
+  }
+  code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 0.875em; background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; }
+  pre code { background: none; padding: 0; font-size: 1em; }
+  blockquote { border-left: 3px solid #ccc; margin: 1rem 0; padding: 0.5rem 1rem; color: #555; }
+  ul, ol { padding-left: 1.5rem; }
+  li { margin: 0.25rem 0; }
+  figure {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border: 1px dashed #ccc;
+    border-radius: 4px;
+    background: #f9f9f9;
+    text-align: center;
+  }
+  figure img { max-width: 100%; height: auto; border-radius: 3px; }
+  figure figcaption { font-size: 0.85em; color: #666; margin-top: 0.5rem; }
+  figure[data-placeholder]::before {
+    content: attr(data-placeholder);
+    display: block;
+    font-style: italic;
+    color: #888;
+    padding: 2rem;
+  }
+  .mermaid { margin: 1.5rem 0; }
+  hr { border: none; border-top: 1px solid #e5e5e5; margin: 2rem 0; }
+  a { color: #0066cc; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; }
+  th { background: #f5f5f5; font-weight: 600; }
+
+  /* ── Story cards ─────────────────────────────────────────── */
+  .story-card {
+    border: 1px solid #e0e7ef;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem 1rem;
+    margin: 1.5rem 0;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  }
+  .story-card > h2:first-child { margin-top: 0; }
+  .complexity-low    { border-left: 4px solid #10b981; }
+  .complexity-medium { border-left: 4px solid #f59e0b; }
+  .complexity-high   { border-left: 4px solid #ef4444; }
+
+  /* ── Status badges ───────────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    font-size: 0.7em;
+    font-weight: 700;
+    padding: 0.2em 0.65em;
+    border-radius: 12px;
+    vertical-align: middle;
+    margin-left: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-pending     { background: #fef3c7; color: #92400e; }
+  .badge-in-progress { background: #dbeafe; color: #1e40af; }
+  .badge-done        { background: #d1fae5; color: #065f46; }
+  .badge-blocked     { background: #fee2e2; color: #991b1b; }
+  .badge-todo        { background: #f3f4f6; color: #374151; }
+
+  /* ── Collapsible details ─────────────────────────────────── */
+  details {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    margin: 0.75rem 0;
+    overflow: hidden;
+  }
+  details > summary {
+    padding: 0.55rem 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: #f9fafb;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before {
+    content: 'B6';
+    font-size: 0.6em;
+    transition: transform 0.15s;
+    flex-shrink: 0;
+    color: #9ca3af;
+  }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details[open] > summary { border-bottom: 1px solid #e5e7eb; }
+  .details-body { padding: 0.75rem 1rem; }
+
+  /* ── Sticky TOC ──────────────────────────────────────────── */
+  .toc-nav {
+    position: sticky;
+    top: 1rem;
+    width: 210px;
+    flex-shrink: 0;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1rem;
+    font-size: 0.82em;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    line-height: 1.45;
+  }
+  .toc-nav h4 {
+    margin: 0 0 0.6rem;
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #6b7280;
+  }
+  .toc-nav ol { padding-left: 1rem; margin: 0; list-style: none; padding-left: 0; }
+  .toc-nav li { margin: 0.25rem 0; }
+  .toc-nav li.toc-h3 { padding-left: 0.9rem; }
+  .toc-nav a { color: #374151; text-decoration: none; }
+  .toc-nav a:hover { color: #0066cc; text-decoration: underline; }
+
+  /* ── Syntax highlight ────────────────────────────────────── */
+  .hl-k { color: #7c3aed; font-weight: 600; }
+  .hl-s { color: #059669; }
+  .hl-c { color: #9ca3af; font-style: italic; }
+  .hl-n { color: #d97706; }
+
+  /* ── Dark mode ───────────────────────────────────────────── */
+  @media (prefers-color-scheme: dark) {
+    body { color: #e5e7eb; background: #0f172a; }
+    .content { background: #1e293b; border-color: #334155; }
+    h1 { border-bottom-color: #334155; }
+    h2 { border-bottom-color: #263045; }
+    pre { background: #0f172a; border-color: #334155; }
+    code { background: #334155; color: #e2e8f0; }
+    blockquote { border-color: #4b5563; color: #9ca3af; }
+    th { background: #334155; }
+    th, td { border-color: #4b5563; }
+    figure { border-color: #4b5563; background: #0f172a; }
+    figure figcaption { color: #9ca3af; }
+    a { color: #60a5fa; }
+    hr { border-color: #334155; }
+    .story-card { background: #1e293b; border-color: #334155; box-shadow: none; }
+    .toc-nav { background: #0f172a; border-color: #334155; }
+    .toc-nav h4 { color: #9ca3af; }
+    .toc-nav a { color: #d1d5db; }
+    .toc-nav a:hover { color: #60a5fa; }
+    details { border-color: #334155; }
+    details > summary { background: #0f172a; }
+    details[open] > summary { border-color: #334155; }
+    .badge-pending     { background: #451a03; color: #fde68a; }
+    .badge-in-progress { background: #1e3a5f; color: #93c5fd; }
+    .badge-done        { background: #064e3b; color: #6ee7b7; }
+    .badge-blocked     { background: #450a0a; color: #fca5a5; }
+    .badge-todo        { background: #1e293b; color: #9ca3af; }
+    .hl-k { color: #a78bfa; }
+    .hl-s { color: #34d399; }
+    .hl-c { color: #6b7280; }
+    .hl-n { color: #fbbf24; }
+  }
+
+  /* ── Print ───────────────────────────────────────────────── */
+  @media print {
+    body { background: #fff; color: #000; }
+    .page-wrap { display: block; padding: 0; max-width: 100%; }
+    .toc-nav { display: none; }
+    .content { border: none; box-shadow: none; border-radius: 0; padding: 0.5rem 0; }
+    .story-card { box-shadow: none; break-inside: avoid; border: 1px solid #ccc; }
+    details > :not(summary) { display: block !important; }
+    details { border: none; }
+    details > summary { background: none; border: none; cursor: default; }
+    details > summary::before { display: none; }
+    a { color: #000; text-decoration: underline; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+  }</style>
+  
+</head>
+<body>
+  <div class="page-wrap">
+    <nav class="toc-nav"><h4>Contents</h4><ol><li><a href="#1-voice-runtime-real-time-loop-voice-activity-turn-taking-barge-in-media">1. Voice runtime (real-time loop: voice activity, turn taking, barge-in, media)</a></li><li><a href="#2-telephony-carriers-and-numbers-numbers-phone-channel">2. Telephony carriers and numbers (numbers, phone channel)</a></li><li><a href="#3-model-abstraction-llm-stt-tts">3. Model abstraction (llm, stt, tts)</a></li><li><a href="#4-memory">4. Memory</a></li><li><a href="#5-control-surfaces-operations-behind-cli-api-and-mcp-d27">5. Control surfaces (operations behind CLI, API and MCP, D27)</a></li><li><a href="#6-wizard-cli-config-adapter-shape-secrets">6. Wizard, CLI, config, adapter shape, secrets</a></li><li><a href="#7-channels-and-interop-channel-a2a-d30-d32">7. Channels and interop (channel, A2A, D30, D32)</a></li><li><a href="#8-meetings-e3">8. Meetings (E3)</a></li><li><a href="#9-calendar-and-existing-receptionist-projects">9. Calendar and existing receptionist projects</a></li></ol></nav>
+    <div class="content">
+      <h1 id="reuse-brief-build-versus-reuse-d29-d33">Reuse brief: build versus reuse (D29, D33)</h1>
+<p>Distilled from four research notes written on 2026-12-11 (voice and telephony, meetings and products, engine memory and control, channels). <strong>Star counts, versions, licences and prices below are as found on 2026-12-11 and are unverified beyond that date; treat every one as a pointer to check, not a fact to build on.</strong> Items marked UNVERIFIED were not confirmed even then. Cardea wraps what exists behind its adapters and builds only the glue, the policy and the safety rules (D29). Existing receptionist projects are studied, not forked.</p>
+<section class="story-card"><h2 id="1-voice-runtime-real-time-loop-voice-activity-turn-taking-barge-in-media">1. Voice runtime (real-time loop: voice activity, turn taking, barge-in, media)</h2>
+<ul>
+<li><strong>Reused (D31): Pipecat</strong> (BSD-2-Clause, Python, about 17.7k stars, v1.18.0). Why: the largest service list (cloud and local STT, TTS and LLM), telephony serializers for Twilio, Telnyx, Plivo, Vonage and Exotel over plain WebSocket (no SIP server, no UDP range), open Smart Turn model, a warm-transfer example. Runs as a Python sidecar supervised inside the container.</li>
+<li><strong>Reused (D31): LiveKit Agents</strong> (Apache-2.0, TypeScript SDK <code>agents-js</code> about 985 stars, plugins 1.12.0; Python SDK about 15.6k stars). Why: same language as Cardea, plugin system for STT, LLM and TTS, turn detection, MCP client, a test harness. Pairs with LiveKit SIP (Apache-2.0, Go) for one SIP layer with any trunk.</li>
+<li><strong>Cardea builds:</strong> the <code>voice_runtime</code> adapter contract and two adapters, the engine as the brain called once per turn (<code>TurnHandler</code>), the mapping from Cardea's adapter settings to each framework, the recording tap. Open design question for the next epic: expose the engine as an OpenAI-compatible chat endpoint so any runtime can use it.</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - Vocode (MIT, stale since 2024)   - Bolna (Twilio and Plivo oriented server app, not a library)   - TEN framework (licence adds conditions that bar open use)   - FastRTC (demo grade)   - OpenAI Agents SDK voice (locked to OpenAI Realtime)   - a DIY Node loop (reinvents turn detection, barge-in and echo handling, which the operator said not to). jambonz needs drachtio, FreeSWITCH, rtpengine, MySQL and Redis: not one container.</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - <code>agents-js</code> lags the Python SDK (warm transfer is Python-only, beta).   - No local STT or TTS plugin in <code>agents-js</code> (use an OpenAI-compatible endpoint or write a plugin).   - LiveKit's adaptive interruption is metered when self-hosted.   - CPU cost and Node availability of the open turn-detector model (UNVERIFIED).   - Image size with local models (1 to 3 GB, UNVERIFIED).   - Self-host footprint of LiveKit is four processes plus Redis and a UDP range.</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/pipecat-ai/pipecat   - https://github.com/livekit/agents   - https://github.com/livekit/agents-js   - https://github.com/livekit/sip   - https://docs.livekit.io/agents/models/   - https://docs.livekit.io/telephony</p>
+</section><section class="story-card"><h2 id="2-telephony-carriers-and-numbers-numbers-phone-channel">2. Telephony carriers and numbers (<code>numbers</code>, phone <code>channel</code>)</h2>
+<ul>
+<li><strong>Reused:</strong> Twilio, Telnyx and Plivo as the first three carriers (all tested trunks for LiveKit SIP; Twilio and Telnyx have official MIT Node SDKs). Vonage as a fourth candidate (WebSocket, 16k PCM). Why: one SIP layer or native WebSocket media streams cover all three; number search and purchase is each carrier's REST API.</li>
+<li><strong>Cardea builds:</strong> the <code>numbers</code> contract and one adapter per carrier (search, buy, bind to <code>public_base_url</code>), the phone <code>channel</code> adapter per carrier, transfer and recording behaviour per carrier, and the three-provider contract suites (D24, D25).</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - hosted voice platforms as the core (Vapi, Retell, Bland, Synthflow, ElevenLabs Agents, Deepgram Voice Agent: roughly $0.05 or more per minute on top of models, not self-hostable, cannot offer three STT, TTS and LLM adapters)   - they remain possible as one optional runtime later. Asterisk and FreeSWITCH (heavy to run and, for Asterisk, GPL).</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - SignalWire, Bandwidth and Vonage number and recording APIs (UNVERIFIED).   - Plivo recording API (UNVERIFIED).   - Per-country number and consent rules.   - Whether REFER transfer is enabled on each account (Twilio charges per REFER). Prices seen: Twilio inbound about $0.0085 per minute, Telnyx voice about $0.002 per minute (as found, unverified).</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://www.twilio.com/en-us/voice/pricing/us   - https://developers.telnyx.com   - https://docs.livekit.io/telephony   - https://github.com/twilio/twilio-node</p>
+</section><section class="story-card"><h2 id="3-model-abstraction-llm-stt-tts">3. Model abstraction (<code>llm</code>, <code>stt</code>, <code>tts</code>)</h2>
+<ul>
+<li><strong>Reused (D33): Vercel AI SDK</strong> (<code>ai</code> 7.x, Apache-2.0, three dependencies, peer <code>zod</code> 4). Why: one interface over many providers (OpenAI, Anthropic, Google, Groq, Mistral and an OpenAI-compatible provider for Ollama, vLLM, LM Studio and OpenRouter), structured output, tool calling, batch and streaming transcription. It sits behind Cardea's own <code>llm</code> adapter so the engine never imports <code>ai</code> types outside one file.</li>
+<li><strong>Local models:</strong> sherpa-onnx (Apache-2.0, Node addon, VAD and offline ASR and TTS on CPU), whisper.cpp and faster-whisper (MIT), speaches (MIT, OpenAI-compatible STT and TTS server), Kokoro (Apache-2.0). Piper's original repository is archived and its successor is GPL-3.0: run only as a separate process if at all.</li>
+<li><strong>Cardea builds:</strong> the <code>llm</code>, <code>stt</code> and <code>tts</code> contracts (streaming, and a no-tools marker for untrusted text), three adapters of each (one local), and conformance suites written before any contract freezes.</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - LangChain.js (heavy, graph oriented), Mastra (heavy, ee directories under another licence), LlamaIndex.TS (archived), LiteLLM (a Python proxy service   - offered only as an OpenAI-compatible endpoint the operator runs), the Claude Agent SDK (licence not OSS-clean for an MIT project), TanStack AI (viable, smaller ecosystem).</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - AI SDK speech (TTS) function stability.   - Whether the Ollama community providers match AI SDK 7's provider spec.   - Streaming TTS and streaming Parakeet latency on CPU (UNVERIFIED). Moonshine's licence is NOASSERTION: check before use.</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://ai-sdk.dev/docs/ai-sdk-core/transcription   - https://ai-sdk.dev/providers/ai-sdk-providers   - https://github.com/k2-fsa/sherpa-onnx   - https://github.com/speaches-ai/speaches</p>
+</section><section class="story-card"><h2 id="4-memory">4. Memory</h2>
+<ul>
+<li><strong>Built (D18):</strong> the built-in memory is Cardea's own SQLite store per receptionist: turns, contact facts with provenance, entities and relations as adjacency tables, FTS5 for keyword recall (verified present in <code>node:sqlite</code> on Node 24.18.1). <code>sqlite-vec</code> (MIT or Apache-2.0, pre-1.0) is an optional upgrade for semantic recall, never required.</li>
+<li><strong>Reused as external adapters (D33):</strong> mem0 OSS (Apache-2.0, <code>mem0ai</code> on npm, user and agent scoping fits receptionist isolation) and a generic MCP memory server (a JSON knowledge graph, wrappable through an MCP client). Later: Graphiti or Zep (Apache-2.0, needs a graph database).</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - Letta (a whole agent runtime   - its self-host image is described as no longer actively supported), Cognee and LangMem (no TypeScript SDK found), Mastra Memory (ideas to copy, not a dependency).</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - Mem0 Node SDK maintenance cadence against the Python project.   - Its default vector store is in memory and not durable.   - Supermemory self-host story.   - Zep community edition status.</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/mem0ai/mem0   - https://github.com/getzep/graphiti   - https://github.com/modelcontextprotocol/servers   - https://github.com/asg017/sqlite-vec</p>
+</section><section class="story-card"><h2 id="5-control-surfaces-operations-behind-cli-api-and-mcp-d27">5. Control surfaces (operations behind CLI, API and MCP, D27)</h2>
+<ul>
+<li><strong>Reused (D33):</strong> the official MCP TypeScript SDK (v2 packages <code>@modelcontextprotocol/server</code> and its Fastify adapter; v1 <code>@modelcontextprotocol/sdk</code>, MIT, receives fixes for at least six months after v2), <code>fastify-type-provider-zod</code> and <code>@fastify/swagger</code> (MIT) for validated routes and OpenAPI, Zod 4 for every schema.</li>
+<li><strong>Cardea builds:</strong> the operation type and registry (about fifty lines of types), and three thin generators: API routes, MCP tools, CLI commands. No single library turns one Zod definition into CLI, REST and MCP, so this glue is ours. Security rules follow the MCP authorization notes: bearer in the header only, Host validation, scopes, audit, tool text treated as untrusted.</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - oRPC or tRPC for this (oRPC's MCP package is beta only), community Fastify MCP plugins (<code>fastify-mcp</code>, <code>@platformatic/mcp</code>: more dependencies than the official adapter), OpenAPI-to-MCP code generators (hand-checked descriptions matter here).</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - MCP SDK v2 stability in practice (about five months old.   - The F6b spike decides, fallback v1).   - Whether its Fastify adapter works with Fastify 5 and the Zod type provider together.   - Stateless versus session mode for server-initiated notifications.   - OAuth 2.1 and protected-resource metadata are needed only for remote MCP clients and are not built.</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/modelcontextprotocol/typescript-sdk   - https://modelcontextprotocol.io/specification/draft/basic/authorization   - https://github.com/turkerdev/fastify-type-provider-zod</p>
+</section><section class="story-card"><h2 id="6-wizard-cli-config-adapter-shape-secrets">6. Wizard, CLI, config, adapter shape, secrets</h2>
+<ul>
+<li><strong>Reused (D33):</strong> <code>@clack/prompts</code> (MIT, wizard prompts with masked secret input), <code>commander</code> (MIT, no dependencies, CLI), Zod 4 (settings and wizard schemas). The wizard is driven by each adapter's settings schema, not hand-written per adapter.</li>
+<li><strong>Cardea builds:</strong> the adapter descriptor (id, capability, settings schema, secrets, wizard steps, <code>doctor</code>, factory), registry, resolver and conformance harness. No library implements all of it; the shape borrows from Airbyte's <code>spec</code> and <code>check</code>, Home Assistant's config flow steps and n8n's credential classes (shape only; n8n's licence forbids copying code).</li>
+<li><strong>Secrets:</strong> a file at mode 0600 or environment variables, with Docker secrets through <code>*_FILE</code>, as the built-in adapter; optional later: OS keyring (<code>@napi-rs/keyring</code>), age or SOPS, Infisical or OpenBao, Portunus in Pantheon mode. <code>keytar</code> is archived. A 0600 file protects against other local users only.</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - inquirer (more dependencies), enquirer (stale), citty and yargs (alternatives, no gain), <code>c12</code> and <code>conf</code> (a Zod plus file and environment merge is enough).</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - Backstage and Home Assistant details were recalled, not fetched.</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/bombshell-dev/clack   - https://github.com/tj/commander.js   - https://docs.airbyte.com/platform/understanding-airbyte/airbyte-protocol   - https://docs.n8n.io/integrations/creating-nodes/build/reference/credentials-files/</p>
+</section><section class="story-card"><h2 id="7-channels-and-interop-channel-a2a-d30-d32">7. Channels and interop (<code>channel</code>, A2A, D30, D32)</h2>
+<ul>
+<li><strong>Reused (D33), next epics:</strong> the Vercel Chat SDK (MIT, <code>chat</code> 4.x, about 2.5k stars, adapters for Slack, Teams, Google Chat, Discord, Telegram, WhatsApp, Gmail and more; text only) behind the <code>channel</code> message kind; the A2A SDK <code>@a2a-js/sdk</code> (Apache-2.0, A2A spec 1.0) for exposing a receptionist as an agent teammate; MCP for the tool surface.</li>
+<li><strong>Cardea builds:</strong> the <code>channel</code> capability (kinds <code>message</code> and <code>live</code>, declared features), the normalised <code>Turn</code> and <code>Reply</code> types with interrupt and partial events, and contact identity linking: identities as (channel, normalised external id) rows mapped to one contact, linked only by verified proof or operator approval (caller-id alone is spoofable). Identity and memory are keyed on contact and receptionist, never on a channel session. The Chat SDK has no cross-platform identity and no audio, so voice stays a separate kind.</li>
+<li><strong>Studied, not adopted:</strong> OpenClaw (MIT, huge, own gateway and session model; its <code>identityLinks</code> is the closest precedent), Hermes Agent (Python), Letta channels. Treat OpenClaw and Hermes as peers over A2A or MCP.</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - Botpress (cloud oriented), Chatwoot (Rails, Postgres and Redis service), Matrix bridges (AGPL-3.0 and a homeserver), ACP from IBM (archived into A2A), Twilio Conversations as a core (vendor lock   - possible as one adapter).</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - Chat SDK is about one year old and moves fast (pin versions).   - Its webhook-first model against long-lived connections.   - Chatwoot's contact model (UNVERIFIED).</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/vercel/chat   - https://chat-sdk.dev/docs/contributing/building   - https://github.com/a2aproject/a2a-js   - https://docs.openclaw.ai/concepts/session   - https://a2a-protocol.org/latest/specification/</p>
+</section><section class="story-card"><h2 id="8-meetings-e3">8. Meetings (E3)</h2>
+<ul>
+<li><strong>Order (D33):</strong> tier A, dial in over the phone path when the invite carries a number (no new media code beyond DTMF, terms-clean, phone-quality audio, needs the organiser's dial-in enabled). Tier B, a browser-join adapter: joinly (MIT, Python, Chromium in Docker, MCP server without authentication; last push 2026-09-01) or Attendee (Elastic License 2.0, called over HTTP only; its code cannot be bundled or relicensed). Tier C, a hosted bot service adapter: Recall.ai (closed, per-hour pricing, best reliability).</li>
+<li><strong>Cardea builds:</strong> the meeting-join contract on the <code>channel</code> live kind (<code>can_join_meeting</code>), join triggers, consent and announcement rules.</li>
+<li><strong>Rejected, with reasons:</strong></li>
+</ul>
+<p>  - Google Meet Media API (turned off 2027-01-15 per Google), Zoom RTMS (receive only), a native Teams bot (Windows and .NET only), listen-only bots (Nylas Notetaker, Skribby) for a speaking screener.</p>
+<ul>
+<li><strong>Unknowns and unverified:</strong></li>
+</ul>
+<p>  - Zoom external-guest joining after the 2026 token requirement.   - Vexa's speak endpoint (sources conflict).   - Platform terms on automated participants.   - Zoom free-plan dial-in.   - Telnyx Meeting API.   - MeetingBaaS core licence.</p>
+<ul>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/joinly-ai/joinly   - https://github.com/attendee-labs/attendee   - https://recall.ai/pricing   - https://developers.google.com/workspace/meet/release-notes</p>
+</section><section class="story-card"><h2 id="9-calendar-and-existing-receptionist-projects">9. Calendar and existing receptionist projects</h2>
+<ul>
+<li><strong>Calendar (D33):</strong> one thin calendar adapter with Cal.com (API v2), Google, Microsoft and CalDAV implementations. Cal.com repo is MIT apart from <code>ee</code> folders (licence UNVERIFIED); Google and Microsoft are free but need OAuth or app registration and our own slot logic; tsdav for CalDAV.</li>
+<li><strong>Studied, not forked:</strong> Linedesk (MIT, TypeScript, LiveKit Agents, about 34 stars, created November 2026: the closest match, very young), LobbyStack (MIT, voice locked to one vendor, SaaS and billing mixed in), Dograh (BSD-2, Python on Pipecat, a provider abstraction and MCP server worth reading), smitline (Apache-2.0, calls plus meetings through joinly), answerline, open-receptionist. AIReceptionist is AGPL-3.0 and stale. None combines a screening conversation with memory, phone and meetings, adapters for every capability, isolated receptionists and an operator API and MCP.</li>
+<li><strong>Hosted baseline:</strong> prices from blog aggregators vary (about $0.35 to $0.50 per minute or $1 to $2 per call); verify on vendor pages. Google Call Screen, Otter and Fireflies were not verified.</li>
+<li><strong>Sources:</strong></li>
+</ul>
+<p>  - https://github.com/linedesk/linedesk   - https://github.com/dograh-hq/dograh   - https://github.com/kaelorlabs/smitline   - https://cal.com/docs/api-reference/v2/introduction</p></section>
+    </div>
+  </div>
+</body>
+</html>

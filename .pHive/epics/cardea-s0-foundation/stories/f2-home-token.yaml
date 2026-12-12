@@ -1,0 +1,187 @@
+id: f2-home-token
+epic: cardea-s0-foundation
+title: Resolve and guard the instance home, set modes and umask, and create the operator token
+status: pending
+complexity: small
+methodology: bdd
+depends_on: []
+wave: W3
+action_id: F2-02
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: apps/receptionist/src/home/resolve.ts
+  change: create
+- file: apps/receptionist/src/home/guards.ts
+  change: create
+- file: apps/receptionist/src/home/token.ts
+  change: create
+- file: test/setup.ts
+  change: set CARDEA_HOME per test
+- file: apps/receptionist/test/home/resolve.test.ts
+  change: create
+- file: apps/receptionist/test/home/guards.test.ts
+  change: create
+- file: apps/receptionist/test/home/token.test.ts
+  change: create
+description: |
+  Objective: the instance home is resolved from a flag, `CARDEA_HOME` or the XDG data directory, refused when it is unsafe or inside a git work tree, created with private modes, and the operator token is generated and stored without ever being printed.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+
+  IN SCOPE
+  - `apps/receptionist/src/home/resolve.ts`: `resolveHome` (order: `--home` flag, `CARDEA_HOME`, XDG data directory); it throws if it would resolve the XDG default while `CARDEA_TEST=1`. Declares the branded `HomePath` type.
+  - `apps/receptionist/src/home/guards.ts`: `assertHomeSafe` (the realpath must not be inside this checkout or any git work tree, found by walking up looking for `.git`), `setPrivateUmask()` (sets `umask 077` before any file is created), `mkdirPrivate(path)` (mode 0700), `openPrivate(path, flags)` (files created with mode 0600 at open, never fixed afterwards).
+  - `apps/receptionist/src/home/token.ts`: `createOperatorToken(home)`: 256 bits from `crypto.randomBytes(32)`, written with `O_EXCL` to a temp file inside the home and renamed to the install `secrets.env` entry, mode 0600; never printed or logged; exposes `readOperatorToken(home)` for later phases.
+  - `test/setup.ts` (MODIFY): every test sets `CARDEA_HOME` to a fresh directory under `TMPDIR` and removes it afterwards, in addition to `CARDEA_TEST=1`.
+  - Tests: `apps/receptionist/test/home/{resolve,guards,token}.test.ts`.
+
+  OUT OF SCOPE (do not build): the registry, stores, `init` and the commands (other F2 stories); `token show` and `token rotate` (F3a); the auth header file (F3a); `scripts/smoke` assertions on its own environment (f2-smoke).
+
+  INTERFACES (copied in full)
+  ```ts
+  resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv }): HomePath       // refuses unsafe homes
+  ```
+  Added by this story: `type HomePath = string & { __brand: "HomePath" }`; `assertHomeSafe(path: string): void` (throws an Error naming the path and the fix); `setPrivateUmask(): void`; `mkdirPrivate(path: string): void`; `openPrivate(path: string, flags: number): number`; `createOperatorToken(home: HomePath): void`; `readOperatorToken(home: HomePath): Secret` (from `@cardea/conversation`). Install token entry: key `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`, a hex or base64url string of the 32 random bytes.
+  Tests use a fresh temp CARDEA_HOME created under TMPDIR (set to a scratch directory outside the repository) and never the default data directory.
+acceptance_criteria:
+- 'B2.8 — Given a home whose realpath is inside this checkout or any git work tree, When `init` runs,
+  Then it is refused. Test: `apps/receptionist/test/home/guards.test.ts` > "refuses a home inside a git
+  work tree and through a symlink".'
+- 'B2.14 — Given an environment `umask` of 022, When `init` and a receptionist create run, Then the process
+  sets `umask 077` before it creates any file, and the `.db`, `-wal`, `-shm`, `secrets.env` and `auth.hdr`
+  files are 0600 and every directory is 0700, with the mode given at open and not fixed afterwards; the
+  token comes from `crypto.randomBytes(32)` and is written with `O_EXCL` to a temp file and renamed. Tests:
+  `guards.test.ts` > "files are 0600 and directories 0700 under umask 022" (exercises `setPrivateUmask`,
+  `mkdirPrivate` and `openPrivate`, and asserts the mode of the created token file); `apps/receptionist/test/home/token.test.ts`
+  > "token is written exclusively then renamed". The `.db`, `-wal`, `-shm` and `auth.hdr` assertions are
+  added by f2-init-commands and f3-token-cmds against the real files, using these helpers.'
+- 'B2.15 — Given `CARDEA_TEST=1` and no `CARDEA_HOME` or `--home`, When code resolves the home, Then it
+  throws instead of using the XDG default; given the vitest setup, Then it sets `CARDEA_HOME` and `TMPDIR`
+  before any test starts and removes its directory afterwards. Test: `apps/receptionist/test/home/resolve.test.ts`
+  > "XDG default is refused under CARDEA_TEST". (The same rule for `scripts/smoke` and `scripts/container-check`
+  is asserted by f2-smoke and the F3b story.)'
+- The token is 32 random bytes, differs across two calls, is never written to stdout, stderr or a log
+  (the test captures all three), and a second `createOperatorToken` on an existing token fails without
+  overwriting.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3, R0.5. Security review per the plan audit: token from the CSPRNG, written
+  exclusively then renamed, modes given at open under umask 077, XDG default refused under test, home
+  inside a git work tree refused.'
+metric:
+  applies: false
+  justification: Substrate for filesystem safety; the claims are pass or fail tests.
+steps:
+- id: s1
+  description: 'Write the failing tests: resolve.test.ts (order of flag, env, XDG; refusal under CARDEA_TEST),
+    guards.test.ts (git work tree walk-up, symlink into a work tree, modes under umask 022), token.test.ts
+    (O_EXCL, rename, length, no output, no overwrite).'
+  agent: tester
+- id: s2
+  description: Implement resolve.ts, guards.ts, token.ts and the test/setup.ts change until the tests
+    pass.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Document the home resolution order and the private-mode rule in the README developer notes
+    (the first-run section arrives with f2-init-commands).
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/home/resolve.ts
+  - apps/receptionist/src/home/guards.ts
+  - apps/receptionist/src/home/token.ts
+  - test/setup.ts
+  - apps/receptionist/test/home/resolve.test.ts
+  - apps/receptionist/test/home/guards.test.ts
+  - apps/receptionist/test/home/token.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - node:fs
+  - node:crypto
+design_decisions:
+- decision: HomePath, the private-file helpers and the install token entry key (CARDEA_OPERATOR_TOKEN
+    in the install secrets.env) are defined here.
+  rationale: The outline names the files but not the helper names; later stories (stores, init, auth in
+    F3a) reuse them so modes are never fixed after creation.
+- decision: The B2.14 assertions for .db, -wal, -shm and auth.hdr are completed by the stories that create
+    those files.
+  rationale: This story creates only the helpers and the token file; the other files do not exist yet.
+- decision: This story edits test/setup.ts; f2-slug-paths and f2-operations-layer do not.
+  rationale: Keeps the three parallel F2 stories on disjoint files.
+risks:
+- severity: high
+  description: The operator token leaks (printed, logged, left in a process listing or a layer).
+  mitigation: Never printed; written exclusively then renamed with 0600; the test captures stdout, stderr
+    and logs; the header-file route for clients comes in F3a.
+- severity: medium
+  description: A test run writes to the user's real data directory.
+  mitigation: The XDG default is refused under CARDEA_TEST and test/setup.ts always sets CARDEA_HOME.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 B2.8, B2.14, B2.15; Part 3 security review table (modes, token, XDG)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README developer note on the home resolution order.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: true
+  note: The home is the install boundary; a home inside a work tree is refused so receptionist files cannot
+    be committed by accident.
+- concern: easy-standalone-setup
+  applies: true
+  note: Errors name the home path and the fix; the default home is the XDG data directory with no flag
+    needed on a normal run.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
+    with its output pasted in the PR, and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

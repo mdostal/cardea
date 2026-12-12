@@ -1,0 +1,199 @@
+id: f2-operations-layer
+epic: cardea-s0-foundation
+title: Add the one operations registry that every CLI command wraps
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f2-store-migrate
+wave: W3
+action_id: F2-04
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: apps/receptionist/src/operations/*
+  change: create the registry, types, context, commander helper, exclusions and first operation definitions
+- file: apps/receptionist/src/cli/output.ts
+  change: create
+- file: apps/receptionist/test/operations/registry.test.ts
+  change: create
+- file: apps/receptionist/test/operations/thin-wrappers.test.ts
+  change: create
+description: |
+  Objective: every operator action is an operation in one registry (name, description, input and output schemas, scopes, optional confirmation, handler); the registry refuses duplicates and empty scopes, a generic helper turns an operation into a thin `commander` command, and a test fails when a command holds logic of its own.
+
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing. From this phase on every command is a thin wrapper over an operation (D27, concern operation-parity); F6b generates the operator API and the MCP server from this same registry. Operations live in the application, never in the engine.
+
+  IN SCOPE
+  - `apps/receptionist/src/operations/types.ts` (the `Operation`, `OperationContext` and `OperationRegistry` types below), `src/operations/registry.ts` (`createOperationRegistry`), `src/operations/context.ts` (builds an `OperationContext`).
+  - `src/operations/ops/init.ts` and `src/operations/ops/receptionist.ts`: the definitions of the first operations `init`, `receptionist.add`, `receptionist.list` (names, static descriptions, Zod input and output, scopes, handlers). The handlers call core functions through `ctx.services` (`initInstance`, `createReceptionist`, `listReceptionists`), an interface declared in `types.ts` and supplied by f2-init-commands; this story supplies stub services in its tests only, so it does not depend on `core/init.ts`.
+  - `src/operations/commander.ts`: `registerOperationCommand(program, operation, spec)` turning flags and prompts into `input` (Zod-parsed), calling the handler through the registry and printing `output` through `src/cli/output.ts`.
+  - `src/cli/output.ts`: output formatting for operation results (plain text and `--json`).
+  - Tests: `apps/receptionist/test/operations/registry.test.ts`, `apps/receptionist/test/operations/thin-wrappers.test.ts`.
+
+  OUT OF SCOPE (do not build): the real `core/init.ts` and the command modules `src/cli/commands/{init,receptionist}.ts` (f2-init-commands); any other operation (F3a, F4, F5, F6 add theirs); the API and MCP surfaces (F6b); a prompt module (`cli/prompt` arrives with the wizard in F6).
+
+  INTERFACES (copied in full)
+  ```ts
+  interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
+    name: string;                                   // dotted, unique: "receptionist.add"
+    description: string;                            // static text, never built from data
+    input: I; output: O;                            // Zod 4; output never holds a secret value
+    scopes: readonly ("read" | "write" | "admin")[];
+    confirm?: { required(input: z.infer<I>): boolean; describe(input: z.infer<I>): string; scriptable: boolean };
+    handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;   // ctx: home, actor, via: "cli" | "api" | "mcp"
+  }
+  createOperationRegistry(ops: readonly Operation<any, any>[]): OperationRegistry   // refuses duplicate names and an empty scope list
+  ```
+  Rules: interactive front ends (prompts, typed confirmation) belong to the CLI wrapper and produce the same `input` (including `confirm`) that the other surfaces send. A command module may import only `commander`, `operations/`, `cli/output` and `cli/prompt`; it may not import `store/`, `core/`, `home/` or `http/`. Each CLI command maps to a registered operation or to an exclusion list (`apps/receptionist/src/operations/exclusions.ts`, entries `{ command, reason }`, empty at the start). Operation commands print a next-step line where the operation defines one in its output.
+acceptance_criteria:
+- 'B2.17 — Given the operations registry, Then every operation has a unique dotted name, a static description,
+  Zod input and output schemas and a non-empty scope list; a duplicate name or an empty scope list makes
+  `createOperationRegistry` throw naming the operation; and `init`, `receptionist.add` and `receptionist.list`
+  are registered. Tests: `apps/receptionist/test/operations/registry.test.ts` > "registry refuses duplicates
+  and empty scopes"; "first operations are registered".'
+- 'B2.18 — Given every CLI command module under `src/cli/commands/`, When a test parses its imports and
+  the commander program, Then each command maps to a registered operation or to the exclusion list, and
+  a command module imports only `commander`, `operations/`, `cli/output` and `cli/prompt` (no `store/`,
+  `core/`, `home/` or `http/`); the same test runs unchanged in every later phase. Tests: `apps/receptionist/test/operations/thin-wrappers.test.ts`
+  > "every command wraps an operation"; "command modules hold no logic imports". With no command modules
+  yet the first test passes on the empty set and on a planted fixture module that imports `store/` it
+  fails.'
+- The operation output schemas of the three first operations hold no field that can carry a secret (asserted
+  by a schema walk for names matching `token|secret|key|pass|credential`), and the descriptions are string
+  literals.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3, R0.18 (first bullet, the operations layer). Security review per the plan
+  audit: scopes are declared on every operation (mutating operations need write or admin), no output schema
+  holds a secret value, and descriptions are static.'
+metric:
+  applies: false
+  justification: Internal substrate for the control surfaces; claims are pass or fail registry and thin-wrapper
+    tests.
+steps:
+- id: s1
+  description: 'Write the failing tests: registry.test.ts (B2.17) and thin-wrappers.test.ts (B2.18 with
+    a planted violating fixture module in a temp directory).'
+  agent: tester
+- id: s2
+  description: Implement types.ts, registry.ts, context.ts, the three operation definitions, commander.ts,
+    cli/output.ts and exclusions.ts until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Review that scopes are right for the three operations (init and receptionist.add need write
+    or admin, receptionist.list needs read) and that no operation description or schema is built from
+    data.
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Document the operation model in the README developer notes: add an operation, never put
+    logic in a command.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/operations/types.ts
+  - apps/receptionist/src/operations/registry.ts
+  - apps/receptionist/src/operations/context.ts
+  - apps/receptionist/src/operations/commander.ts
+  - apps/receptionist/src/operations/exclusions.ts
+  - apps/receptionist/src/operations/ops/init.ts
+  - apps/receptionist/src/operations/ops/receptionist.ts
+  - apps/receptionist/src/cli/output.ts
+  - apps/receptionist/test/operations/registry.test.ts
+  - apps/receptionist/test/operations/thin-wrappers.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - commander
+  - Zod 4
+design_decisions:
+- decision: Operation handlers reach core code only through ctx.services, an interface declared in operations/types.ts.
+  rationale: The three first operations must be registered here (B2.17) while core/init.ts is built by
+    the next story; dependency inversion avoids a circular story dependency. Ambiguity in the outline
+    resolved by choice.
+- decision: The commander registration helper lives in operations/commander.ts, not under cli/.
+  rationale: B2.18 allows command modules to import only commander, operations/, cli/output and cli/prompt;
+    the helper is an operations import.
+- decision: Scopes are read, write and admin; confirm.scriptable false means a script may not satisfy
+    the confirmation (used for may_respond later).
+  rationale: D27, D41; F6b enforces them on the other surfaces.
+- decision: 'Marked parallel with f2-home-token only: this story touches src/operations and cli/output.ts,
+    no other F2 story''s files.'
+  rationale: Part 10 pairs them; slug-paths and store-migrate are not in flight at the same time as this
+    story.
+risks:
+- severity: medium
+  description: A command grows its own logic and the API and MCP surfaces drift from the CLI.
+  mitigation: thin-wrappers test runs in every later phase; the F6b parity test.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F2 Operations layer, B2.17, B2.18
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: operation-parity concern
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D27
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README developer note on adding an operation.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: true
+  note: Command output names the next step.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
+    with its output pasted in the PR, and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: true
+  note: This story creates the registry that every later command wraps; the parity rules and the exclusion
+    list start here.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

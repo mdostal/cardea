@@ -1,0 +1,259 @@
+id: f5-settings-model
+epic: cardea-s0-foundation
+title: Settings model, presets, confirmation, audit and install-level public_base_url
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: W7
+action_id: F5-01
+description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, squashed\
+  \ by the operator after CI is green. Squash message (COMMIT REPRESENTS): Add per-receptionist settings\
+  \ and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.\
+  \ Phase goal: each receptionist records a type, a level, response rules and an adapter per capability;\
+  \ a person can show and change them; memory is served by memory.builtin persisted in the receptionist's\
+  \ own file; a swap between two memory adapters on a running service is proven; an install-level public_base_url\
+  \ setting exists; an F2 home is upgraded in place. Conventions: `cardea` means `npm run cardea --`;\
+  \ the CLI entry is apps/receptionist/dist/cli/main.js built from apps/receptionist/src/cli/main.ts;\
+  \ engine paths are under packages/conversation/ and application paths under apps/receptionist/ (all\
+  \ proposals until the slice creates them); tests are vitest with no network, CARDEA_TEST=1, and TMPDIR\
+  \ and CARDEA_HOME set to a scratch directory outside the repository. Every behaviour is written as a\
+  \ failing vitest it() first, named to mirror its Given/When/Then, inside a describe named for the requirement,\
+  \ for example describe(\"R0.15 settings\", ...). \nThis story builds the settings document, its validation,\
+  \ type presets, the settings service, the CLI commands and operations, the audit rows, the install-level\
+  \ document and both 0002 migrations.\n\nIn scope: apps/receptionist/src/settings/{schema,presets,service,install}.ts;\
+  \ migrations apps/receptionist/src/store/migrations/registry/0002_install_settings.sql (table install_settings)\
+  \ and apps/receptionist/src/store/migrations/receptionist/0002_settings.sql (tables settings and adapter_kv,\
+  \ and meta.settings_revision); apps/receptionist/src/cli/commands/settings.ts and the five settings\
+  \ operations; audit row types settings_changed, adapter_changed and install_setting_changed in apps/receptionist/src/log/audit.ts;\
+  \ seeding of settings in apps/receptionist/src/core/init.ts; tests under apps/receptionist/test/settings\
+  \ and apps/receptionist/test/store and apps/receptionist/test/swap/revision.test.ts; the doctor check\
+  \ of the stored public_base_url when the public listener is on (CARDEA_PUBLIC_BASE_URL stays as the\
+  \ fallback); `settings show` added to scripts/smoke only if the smoke file is free (otherwise left to\
+  \ f5-adapters-doc).\nOut of scope (do not build): the safety block and recording-protection rules (f5-safety-settings);\
+  \ the memory contract and memory.builtin (f5-memory-contract-builtin); wiring `choose` into apps/receptionist/src/core/main.ts\
+  \ (f5-swap-proof); the wizard (F6); any shipped memory adapter besides memory.builtin.\nDecision recorded:\
+  \ the SQLite ScopeStorage over adapter_kv belongs to f5-memory-contract-builtin; this story owns only\
+  \ the DDL, which is fixed here as: CREATE TABLE adapter_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL).\
+  \ The service-level chooser (a function in apps/receptionist/src/settings/service.ts that returns, for\
+  \ a slug, the adapter ids to resolve and the settings revision) is built here and tested without editing\
+  \ main.ts; f5-swap-proof wires it into main.ts.\n\nInterfaces (copied from the outline):\n\nSettings\
+  \ document (stored per receptionist):\n  { settings_version, type, level: \"basic\"|\"responding\",\n\
+  \    response_rules: { version, may_respond, ...unknown },\n    recording: { audio_default: boolean\
+  \ | null /* null until chosen */, per_call_override: boolean, announce: boolean },   // reserved, no\
+  \ effect (D26)\n    safety: { rules_version: number, operator_segments: string[] },   // reserved; protected;\
+  \ nothing from a call writes here (B5.24)\n    adapters: Record<capabilityId, { id, settings } | null>\
+  \ }\nInstall-level document: { public_base_url?: string }   // https URL, no credentials, query or fragment\n\
+  Type presets (code data): incoming-calls (basic), full (responding), internal-call-centre (responding,\
+  \ memory asked and not defaulted).\n\n\nCommands: cardea settings show <slug> [--json]; cardea settings\
+  \ set <slug> <key> <value> [--yes]; cardea settings adapter <slug> <capability> <adapter-id|none> [--yes];\
+  \ cardea settings install show|set public_base_url <url>. recording keys are set with `settings set\
+  \ <slug> recording.<key> <true|false>`.\nA change of adapter prints a confirmation that names what happens\
+  \ (the old adapter's data stays at rest where it is and is not read, and the new adapter receives all\
+  \ writes from now on); --yes skips the prompt and records confirmed_via: yes-flag in the audit row,\
+  \ an interactive confirmation records prompt.\nsettings show|set|adapter|install are operations in the\
+  \ operations registry (settings.show, settings.set, settings.adapter, settings.install.show, settings.install.set);\
+  \ the confirmation rules of B5.3 and B5.15 are the operations' `confirm` declarations, which F6b exposes\
+  \ on the API and MCP unchanged. The CLI commands are thin wrappers holding no logic.\n\nSeeding: a new\
+  \ receptionist gets level, type and rules from its type preset, may_respond false whatever the type,\
+  \ memory = memory.builtin and every other capability null; one audit row per seeded group marked seeded.\
+  \ Registry migration 0002 upgrades an F3a home in place; receptionist migration 0002 upgrades an F2\
+  \ home in place; a re-run changes nothing. Migrations are forward-only, tracked in schema_migrations;\
+  \ a failed migration blocks that receptionist only.\n"
+acceptance_criteria:
+- 'B5.1 — Given a new receptionist, when its settings are created, then level, type and rules come from
+  its type, may_respond is false whatever the type, memory is memory.builtin and every other capability
+  is null. Test: test/settings/defaults.test.ts > "defaults for a new receptionist".'
+- 'B5.2 — Given settings set with an unknown key, an adapter not in that capability, or settings the schema
+  rejects, when run, then it fails naming the problem and nothing changes. Test: test/settings/validation.test.ts
+  (three tests).'
+- 'B5.3 — Given a change raising level or setting may_respond true without confirmation, when run, then
+  it is refused. Test: test/settings/confirmation.test.ts > "raising level or may_respond needs confirmation".'
+- 'B5.4 — Given any settings change, when applied, then one audit_log row records the key, from and to
+  values for level, may_respond, type and adapter ids and the actor (cli plus OS user), and no setting
+  value or secret. Test: test/settings/audit.test.ts > "one typed row per change; no values".'
+- 'B5.5 — Given a CLI change while the service runs, when the next request for that receptionist arrives,
+  then it sees the change (settings_revision bump). Test: test/swap/revision.test.ts > "running service
+  sees a CLI change".'
+- 'B5.6 — Given stored settings naming an unknown adapter, when the service starts, then only that receptionist
+  is blocked. Test: test/settings/blocked.test.ts > "unknown adapter blocks only that receptionist".'
+- 'B5.7 — Given response_rules with an unknown key, when stored and read back, then the key is preserved
+  and carries its own version. Test: test/settings/response-rules.test.ts > "unknown keys survive a round
+  trip".'
+- 'B5.8 — Given settings show, when run, then it prints every setting and the adapter per capability and
+  no secret. Test: test/settings/show.test.ts > "prints no secret".'
+- 'B5.9 — Given a home created by the F2 build, when F5 starts, then receptionist migration 0002 upgrades
+  it in place and a re-run changes nothing. Test: test/store/migration-0002.test.ts > "upgrades an F2
+  home".'
+- 'B5.14 — Given settings install set public_base_url, when the value is a valid https URL, then it is
+  stored in the registry file with an audit row; an invalid one (not https, credentials, query, fragment)
+  fails naming the rule; settings install show prints it; doctor checks the stored value when the public
+  listener is on (it replaces CARDEA_PUBLIC_BASE_URL, which stays as a fallback); and registry migration
+  0002 upgrades an F3a home in place. Tests: test/settings/install.test.ts > "public_base_url is validated,
+  stored and audited", "doctor reads the stored value"; test/store/migration-0002.test.ts > "registry
+  0002 upgrades an F3a home".'
+- 'B5.15 — Given settings adapter for a capability that already has an adapter, when run, then it asks
+  for a confirmation stating the old adapter''s data stays at rest unread and the new adapter receives
+  writes, nothing changes without it, and the audit row records confirmed_via (prompt or yes-flag). Tests:
+  test/settings/confirmation.test.ts > "adapter change names data at rest and new writes", "yes flag is
+  recorded in the audit row".'
+- 'B5.16 — Given receptionist creation and the values seeded from its type preset, when created, then
+  one audit row per seeded group is written marked seeded. Test: test/settings/audit.test.ts > "creation
+  and seeded values are audited as seeded".'
+- 'B5.22 — Given the recording block, when a receptionist is created, then audio_default is null (not
+  chosen) with no silent default, per_call_override is true and announce is true; audio_default accepts
+  a boolean or null, the other fields accept only a boolean, an unknown key or wrong type is rejected
+  naming the key; announce cannot be set false while audio_default is true (rejected naming the rule);
+  settings show prints the block and says "not chosen" for null; a change is audited like any settings
+  change (key, from, to); and no module outside src/settings reads the block (import and grep test). Tests:
+  test/settings/recording.test.ts > "recording block has no silent audio default and validation", "announce
+  stays true when audio is on", "recording is audited", "nothing reads the recording block yet".'
+- The settings commands are thin wrappers over the registered operations settings.show, settings.set,
+  settings.adapter, settings.install.show and settings.install.set; the operations declare scopes (mutating
+  ones need write or admin) and their confirm declarations; the parity test passes or the exclusion list
+  gains an entry with a reason in the same PR.
+- 'Requirements covered: R0.4 (different adapters per receptionist), R0.15 (all except the wizard-created
+  internal-call-centre bullet).'
+- 'Security review per the plan audit: a confirmation can only be satisfied interactively or by --yes
+  recorded in the audit row; may_respond and level cannot be raised without it; audit rows hold no setting
+  value or secret; settings show prints no secret.'
+- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+metric:
+  applies: true
+  name: settings.f5_behaviours_passing
+  direction: up
+  unit: count
+  baseline: 0
+  target: 13
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Count the passing vitest describe blocks for B5.1 to B5.9, B5.14 to B5.16 and B5.22 in `npm test
+      -- settings` output; all 13 listed behaviours must pass.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write the failing tests for B5.1 to B5.9, B5.14 to B5.16 and B5.22 under test/settings,
+    test/store and test/swap.
+  agent: tester
+- id: s2
+  description: Implement schema.ts, presets.ts, service.ts, install.ts and the two 0002 migrations with
+    their upgrade tests.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the settings operations, the CLI wrappers, the audit row types and the init seeding.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Update README.md settings section and .env.example (CARDEA_PUBLIC_BASE_URL fallback note).
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify and paste the tail and the demonstration commands in the PR notes.
+  agent: tester
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/settings/presets.ts
+  - apps/receptionist/src/settings/service.ts
+  - apps/receptionist/src/settings/install.ts
+  - apps/receptionist/src/store/migrations/registry/0002_install_settings.sql
+  - apps/receptionist/src/store/migrations/receptionist/0002_settings.sql
+  - apps/receptionist/src/cli/commands/settings.ts
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/src/core/init.ts
+  - apps/receptionist/test/settings/
+  - apps/receptionist/test/store/migration-0002.test.ts
+  - apps/receptionist/test/swap/revision.test.ts
+  - README.md
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - biome
+design_decisions:
+- decision: This story owns both 0002 migrations including the adapter_kv DDL (key TEXT PRIMARY KEY, value
+    TEXT NOT NULL); the SQLite ScopeStorage is built by f5-memory-contract-builtin.
+  rationale: Lets the two stories run in parallel with disjoint files while the table shape is fixed in
+    both story files. D10, D16.
+- decision: The chooser is built and tested at service level; wiring into main.ts is left to f5-swap-proof.
+  rationale: main.ts is serialised; f5-settings-model stays out of it. D16 to D19.
+- decision: may_respond is false by default whatever the type and raising it needs confirmation.
+  rationale: Hold by default (CLAUDE.md, D3). D3, D41.
+- decision: Settings changes record keys and from/to values only for level, may_respond, type and adapter
+    ids; no setting value or secret enters audit.
+  rationale: Trust boundary and secrets never in audit. D16, D38.
+risks:
+- severity: medium
+  description: The first forward migration on an existing file could corrupt an F2 or F3a home.
+  mitigation: Upgrade tests from homes built by F2 and F3a, idempotent re-run, a failed migration blocks
+    only that receptionist.
+- severity: high
+  description: Secret scoping or the guarded reader has a hole (adapter reads another's data, a disposed
+    adapter keeps serving, an extra field leaks).
+  mitigation: Adversarial tests (two receptionists, hostile adapter, tampered visibility) and the security:impl-audit
+    after F5.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F5 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README settings section and .env.example updated.
+- concern: trust-boundary
+  applies: true
+  note: Settings carry no untrusted text into a model call; values are schema-validated before storage.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: true
+  note: may_respond false by default; raising level or may_respond and changing an adapter need confirmation;
+    an unknown stored adapter blocks only that receptionist; changes are audited.
+- concern: receptionist-scoping
+  applies: true
+  note: Settings and adapter_kv are per receptionist file; install_settings is registry-level; B5.6 shows
+    a blocked receptionist does not affect others.
+- concern: easy-standalone-setup
+  applies: true
+  note: public_base_url setting needs no env variable; the env fallback stays; .env.example lists it without
+    a value.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
+    run verify passes first and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Settings are local SQLite; no Pantheon service involved.
+- concern: engine-boundary
+  applies: false
+  note: This story does not touch this concern.
+- concern: operation-parity
+  applies: true
+  note: The five settings commands are operations with scopes and confirm declarations; CLI is a thin
+    wrapper; the audit row records the surface cli.
+- concern: reuse-before-build
+  applies: false
+  note: This story does not touch this concern.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch this concern.
