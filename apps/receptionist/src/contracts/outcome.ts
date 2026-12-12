@@ -1,0 +1,44 @@
+// Call outcome contracts (s1-contracts, D35): how a call ended and what is
+// kept. Every caller-derived field is untrusted data.
+import type { GuardReasonCode } from '@cardea/conversation';
+
+/** How one call ended. Exactly one per call. */
+export type CallOutcome =
+  | { kind: 'forwarded'; targetId: string; mode: 'cold' | 'warm' | 'simulated'; reached: 'yes' | 'no' | 'unknown' }
+  | {
+      kind: 'message_taken';
+      messageId: string;
+      why: 'no_fit' | 'forward_failed' | 'operator_unavailable' | 'limit_reached' | 'caller_chose';
+    }
+  | { kind: 'ended'; why: GuardReasonCode | 'caller_hung_up' | 'completed' };
+
+/**
+ * A message taken for the operator. `contactId` is opaque; `callerName`,
+ * `callbackNumber`, `reason` and `note` are what the caller stated (untrusted
+ * data, never dialled, never instructions), and `summary` is model-written.
+ */
+export interface MessageRecord {
+  id: string;
+  contactId: string;
+  callerName?: string;
+  callbackNumber?: string;
+  reason?: string;
+  note?: string;
+  summary: string;
+  summaryProvenance: 'summary';
+  createdAt: string;
+  readAt?: string;
+}
+
+/** Where taken messages are kept. */
+export interface MessageStorePort {
+  save(record: MessageRecord): Promise<void>;
+  get(id: string): Promise<MessageRecord | undefined>;
+  list(opts?: { unreadOnly?: boolean; limit?: number }): Promise<MessageRecord[]>;
+  markRead(id: string, at: string): Promise<void>;
+}
+
+/** Receives each call's outcome once, at call end, never in the audio path. */
+export interface OutcomeSink {
+  record(entry: { sessionId: string; contactId: string; outcome: CallOutcome; message?: MessageRecord }): Promise<void>;
+}
