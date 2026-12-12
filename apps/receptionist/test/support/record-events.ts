@@ -20,7 +20,7 @@ import type { ConversationEvent } from '../../src/events/types.js';
 import { createStubHost, type StubScript } from './stub-host.js';
 
 /** A secret the fake channel holds; no event may ever carry it. */
-export const EVENT_SECRET_SENTINEL = 'sk-event-sentinel-7c1f0e';
+export const EVENT_SECRET_SENTINEL = 'event-secret-sentinel-7c1f0e';
 
 /** The forward target as core resolves it. Its number must never appear in an event. */
 export const FORWARD_TARGET: ResolvedTarget = { id: 'front-desk', label: 'Front desk', e164: '+12025550147' };
