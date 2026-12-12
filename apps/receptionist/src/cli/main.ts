@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Only node-version.js is imported statically: the Node check must run before any module that may need a newer Node
-// (node:sqlite arrives later), so everything else is loaded with a dynamic import after it passes.
+// (the SQLite driver arrives later), so everything else is loaded with a dynamic import after it passes.
 import { checkNodeVersion, MIN_NODE_VERSION } from './node-version.js';
 
 const check = checkNodeVersion(process.versions.node, MIN_NODE_VERSION);
