@@ -19,4 +19,16 @@ export {
   InMemoryCallRecords,
   InMemoryMessageStore,
 } from './ports.js';
+export {
+  type CallFacts,
+  type CallWrite,
+  callRecordsFromStores,
+  createCallRecordsAccess,
+  createSqliteOutcomeSink,
+  keptTurns,
+  recordCall,
+  SqliteCallStore,
+  SqliteMessageStore,
+  UNKNOWN_CALL_FACTS,
+} from './sqlite-store.js';
 export { SUMMARY_MAX_CHARS, type SummaryDeps, type SummaryInput, summarise, templateSummary } from './summary.js';

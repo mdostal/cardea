@@ -1,7 +1,10 @@
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
+import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
+import { callsListOperation, callsShowOperation } from './ops/calls.js';
 import { initOperation } from './ops/init.js';
+import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import {
   settingsAdapterOperation,
@@ -24,6 +27,13 @@ export const ALL_OPERATIONS = [
   settingsAdapterOperation,
   settingsInstallShowOperation,
   settingsInstallSetOperation,
+  messagesListOperation,
+  messagesShowOperation,
+  messagesMarkReadOperation,
+  callsListOperation,
+  callsShowOperation,
+  callsLiveListOperation,
+  callsEventsOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

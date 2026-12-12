@@ -41,6 +41,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'adapters.llm',
       'adapters.numbers',
       'adapters.voice_runtime',
+      'adapters.translation',
       'recording.audio_default',
     ]);
     expect(prompter.problems).toEqual([]);

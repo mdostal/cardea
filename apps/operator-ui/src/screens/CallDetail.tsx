@@ -1,0 +1,273 @@
+// One call: how it ended and why, where it ran (channel, runtime, model), the short rules hash, the
+// counters and the recording state from `calls.show`; the transcript through the shared `Transcript`;
+// the event lines (forward attempted and its result, takeover, recording) from `calls.events` when that
+// operation answers, hidden otherwise; and a link to the message the call left.
+//
+// The transcript and summary are caller-derived: they arrive only in the envelope's `untrusted` part
+// and are drawn only through `UntrustedText`. A token without `read_sensitive` sees the fixed
+// "may not read transcripts" line instead, with the outcome and counters still shown. A forward names
+// its target by id through `targetLabel`, so no target's number reaches the page.
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'wouter';
+import { OperationError } from '../api/client';
+import type { StreamEvent } from '../api/events';
+import { type CallRecord, type CallSummary, type Untrusted, untrustedAt } from '../api/operations';
+import { useSelection, useServices } from '../app/services';
+import { EmptyState } from '../components/EmptyState';
+import { StatusLine } from '../components/StatusLine';
+import { Transcript } from '../components/Transcript';
+import { UntrustedText } from '../components/UntrustedText';
+import { type EventLine, reduceEvents } from '../live/reduce';
+import { eventLineText, shortId } from '../live/text';
+import {
+  counterLabel,
+  duration,
+  MAX_PAGE,
+  outcomeDetail,
+  outcomeTone,
+  shortHash,
+  WITHHELD,
+  when,
+} from '../records/text';
+
+export const SUMMARY_LABEL = 'Summary written by Cardea from the call, untrusted';
+
+/** The event lines the detail lists; decisions and monitor verdicts are in the outcome already. */
+const LISTED = new Set<EventLine['event']>(['forward', 'forward_result', 'takeover', 'recording']);
+
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'missing' }
+  | { kind: 'call'; call: CallRecord | CallSummary; untrusted: Untrusted; withheld: boolean };
+
+/** The stored turns as the stream's spoken events, so the shared `Transcript` draws them. */
+function turnEvents(call: CallRecord, untrusted: Untrusted): StreamEvent[] {
+  return (call.transcript ?? []).flatMap((turn, i) => {
+    const text = untrustedAt(untrusted, `call.transcript[${i}].text`);
+    if (!text) return [];
+    return [
+      {
+        seq: turn.idx,
+        type: turn.role === 'party' ? 'turn.heard' : 'reply.spoken',
+        sessionId: call.id,
+        at: '',
+        data: turn.role === 'party' ? {} : { by: turn.role === 'operator' ? 'operator' : 'receptionist' },
+        untrusted: { text: { ...text, source: turn.role } },
+      },
+    ];
+  });
+}
+
+function useCall(slug: string | null, id: string): Loaded {
+  const { client } = useServices();
+  const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  useEffect(() => {
+    setLoaded({ kind: 'loading' });
+    if (!slug) return;
+    let live = true;
+    const fromList = async () => {
+      // Without access to the call itself, the list still says how it ended.
+      const result = await client.call('calls.list', { slug, limit: MAX_PAGE });
+      const call = result.kind === 'done' ? result.data.calls.find((c) => c.id === id) : undefined;
+      return call ? ({ kind: 'call', call, untrusted: {}, withheld: true } as const) : ({ kind: 'missing' } as const);
+    };
+    client
+      .call('calls.show', { slug, id })
+      .then(
+        (result): Promise<Loaded> | Loaded =>
+          result.kind === 'done'
+            ? {
+                kind: 'call',
+                call: result.data.call,
+                untrusted: result.untrusted,
+                withheld: result.data.call.sensitive_withheld,
+              }
+            : { kind: 'failed' },
+        (error: unknown) =>
+          error instanceof OperationError && error.code === 'forbidden' ? fromList() : Promise.reject(error),
+      )
+      .then(
+        (next) => live && setLoaded(next),
+        () => live && setLoaded({ kind: 'failed' }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, id]);
+  return loaded;
+}
+
+/** The forward, takeover and recording lines from `calls.events`; null when the operation is not there. */
+function useEventLines(slug: string | null, id: string, enabled: boolean): EventLine[] | null {
+  const { client } = useServices();
+  const [lines, setLines] = useState<EventLine[] | null>(null);
+  useEffect(() => {
+    setLines(null);
+    if (!slug || !enabled) return;
+    let live = true;
+    client.call('calls.events', { slug, call_id: id, limit: MAX_PAGE }).then(
+      (result) => {
+        if (!live || result.kind !== 'done') return;
+        const events: StreamEvent[] = result.data.events.map((event) => ({ ...event, untrusted: {} }));
+        const found = reduceEvents(events).sessions.flatMap((view) => view.lines);
+        setLines(found.filter((line): line is EventLine => line.kind === 'event' && LISTED.has(line.event)));
+      },
+      () => {
+        // No `calls.events` on this install, or no access: the event list stays hidden.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, id, enabled]);
+  return lines;
+}
+
+/** The caller's name and number from the message the call left, both outside text. */
+function useCaller(
+  slug: string | null,
+  messageId: string | null,
+): { name?: Untrusted[string]; number?: Untrusted[string] } {
+  const { client } = useServices();
+  const [caller, setCaller] = useState<{ name?: Untrusted[string]; number?: Untrusted[string] }>({});
+  useEffect(() => {
+    setCaller({});
+    if (!slug || !messageId) return;
+    let live = true;
+    client.call('messages.show', { slug, id: messageId }).then(
+      (result) => {
+        if (!live || result.kind !== 'done') return;
+        setCaller({
+          name: untrustedAt(result.untrusted, 'message.caller_name'),
+          number: untrustedAt(result.untrusted, 'message.callback_number'),
+        });
+      },
+      () => {
+        // The message is not readable here; the call shows without a caller label.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, messageId]);
+  return caller;
+}
+
+function isRecord(call: CallRecord | CallSummary): call is CallRecord {
+  return 'rules_hash' in call;
+}
+
+export function CallDetail({ id }: { id: string }) {
+  const { slug } = useSelection();
+  const loaded = useCall(slug, id);
+  const call = loaded.kind === 'call' ? loaded.call : null;
+  const withheld = loaded.kind === 'call' && loaded.withheld;
+  const lines = useEventLines(slug, id, loaded.kind === 'call' && !withheld);
+  const caller = useCaller(slug, withheld ? null : (call?.message_id ?? null));
+  const turns = useMemo(
+    () => (loaded.kind === 'call' && isRecord(loaded.call) ? turnEvents(loaded.call, loaded.untrusted) : []),
+    [loaded],
+  );
+
+  const back = (
+    <p className="small">
+      <Link href="/calls">‹ Calls</Link>
+    </p>
+  );
+
+  if (loaded.kind !== 'call' || !call) {
+    return (
+      <section aria-labelledby="screen-title" className="call-detail">
+        {back}
+        <h1 id="screen-title">Call</h1>
+        {loaded.kind === 'failed' ? <StatusLine tone="warn">This call is unavailable</StatusLine> : null}
+        {loaded.kind === 'missing' ? <EmptyState title="No such call" /> : null}
+      </section>
+    );
+  }
+
+  const outcome = outcomeDetail(call.outcome);
+  const summary = untrustedAt(loaded.untrusted, 'call.summary');
+  const record = isRecord(call) ? call : null;
+
+  return (
+    <section aria-labelledby="screen-title" className="call-detail" data-call={call.id}>
+      {back}
+      <h1 id="screen-title">
+        Call {shortId(call.id)}{' '}
+        <span className="small muted">
+          <time dateTime={call.started_at}>{when(call.started_at)}</time> {duration(call.started_at, call.ended_at)}
+        </span>
+      </h1>
+      {caller.name || caller.number ? (
+        <section className="call-caller" aria-label="Caller">
+          {caller.name ? (
+            <UntrustedText inline text={caller.name.text} source="party" truncated={caller.name.truncated} />
+          ) : null}
+          {caller.number ? (
+            <UntrustedText inline text={caller.number.text} source="party" truncated={caller.number.truncated} />
+          ) : null}
+        </section>
+      ) : null}
+      <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
+        <h2>Outcome: {outcome.title.toLowerCase()}</h2>
+        {outcome.detail ? <p className="detail">{outcome.detail}</p> : null}
+      </section>
+      <dl className="call-facts">
+        <dt>Channel</dt>
+        <dd>{call.channel_id}</dd>
+        <dt>Runtime</dt>
+        <dd>{call.runtime_id}</dd>
+        <dt>Model</dt>
+        <dd>{call.model_id}</dd>
+        {record ? (
+          <>
+            <dt>Rules</dt>
+            <dd title={record.rules_hash}>{shortHash(record.rules_hash)}</dd>
+            {Object.entries(record.counters).map(([name, value]) => (
+              <div key={name} className="counter">
+                <dt>{counterLabel(name)}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </>
+        ) : null}
+        <dt>Recording</dt>
+        <dd>{call.recording_state}</dd>
+      </dl>
+      <h2>Transcript</h2>
+      {withheld ? (
+        <p className="withheld">{WITHHELD}</p>
+      ) : (
+        <>
+          {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
+          <Transcript events={turns} />
+          {record?.transcript_stopped_at_turn != null ? (
+            <p className="small muted">
+              Recording stopped at turn {record.transcript_stopped_at_turn}; later turns were not stored.
+            </p>
+          ) : null}
+          {summary ? (
+            <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
+          ) : null}
+        </>
+      )}
+      {lines && lines.length > 0 ? (
+        <section aria-label="Events" className="call-events">
+          <h2>Events</h2>
+          <ol>
+            {lines.map((line) => (
+              <li key={line.seq}>{eventLineText(line)}</li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {call.message_id ? (
+        <p>
+          <Link href="/messages">Open message</Link>
+        </p>
+      ) : null}
+    </section>
+  );
+}

@@ -88,21 +88,17 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
   };
 
   try {
-    // An adapter that declares no secret needs no secrets handle; every name is undeclared for it.
-    const secrets =
-      adapter.secrets.length === 0
-        ? undefined
-        : createScopedSecrets({
-            scopeId: receptionist,
-            adapterId: adapter.id,
-            specs: adapter.secrets,
-            backend: target.backend,
-            onInstallDefaultUse: (name) => installDefaults.add(name),
-          });
+    const secrets = createScopedSecrets({
+      scopeId: receptionist,
+      adapterId: adapter.id,
+      specs: adapter.secrets,
+      backend: target.backend,
+      onInstallDefaultUse: (name) => installDefaults.add(name),
+    });
     // Reading every declared name finds each install-default use and the values to keep out of findings.
     for (const spec of adapter.secrets) {
       try {
-        const value = (await secrets?.get(spec.name))?.reveal();
+        const value = (await secrets.get(spec.name))?.reveal();
         if (value !== undefined && value.length >= SCRUB_MIN_LENGTH) values.add(value);
         // A receptionist is never reported ready while a value its adapter requires is missing (B6.17).
         if (spec.required && (value === undefined || value === '')) {
@@ -123,11 +119,7 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
       scopeId: receptionist,
       displayName: target.displayName,
       dir: target.dir,
-      hasSecret: async (name) => {
-        if (secrets === undefined)
-          throw new Error(`adapter ${adapter.id}: it declares no secret, so none can be asked for`);
-        return (await secrets.get(name)) !== undefined;
-      },
+      hasSecret: async (name) => (await secrets.get(name)) !== undefined,
       env: (name) => target.env(name),
     });
     const findings: unknown = await adapter.doctor(ctx);

@@ -12,11 +12,13 @@
 // then completes it or discards it, and a later run discards what a killed run left half made.
 import { closeSync, constants, lstatSync, readFileSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, readOperatorToken } from '../home/token.js';
 import { newOpaqueId } from '../log/audit.js';
 import type {
+  CallRecordsAccess,
   CreateResult,
   InitItem,
   InitResult,
@@ -29,6 +31,7 @@ import {
   createReceptionistDatabase,
   RECEPTIONIST_APPLICATION_ID,
   RECEPTIONIST_DB,
+  ReceptionistStores,
 } from '../store/receptionist-store.js';
 import {
   containedReceptionistDir,
@@ -424,7 +427,33 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
 }
 
 /**
- * The registry function of `ctx.services`. `initInstance` and `createReceptionist` reach the
- * operations through the setup wizard (wizard/setup.ts), which ends in the functions above.
+ * One receptionist's messages and call records (s1-call-records-ops). The registry and the
+ * receptionist handles of a home stay open for the life of the process, one set per home, and only
+ * the named receptionist's own file is opened (D10).
  */
-export const coreServices: Pick<OperationServices, 'listReceptionists'> = { listReceptionists };
+export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> {
+  const homes = new Map<HomePath, Promise<(slug: Slug) => Promise<CallRecordsAccess>>>();
+  return {
+    callRecords: async (home, slug) => {
+      if (!isInitialised(home)) throw new Error(notInitialised(home));
+      let records = homes.get(home);
+      if (records === undefined) {
+        records = openSystemStore(home).then((registry) =>
+          callRecordsFromStores(new ReceptionistStores(home, registry)),
+        );
+        homes.set(home, records);
+        records.catch(() => homes.delete(home));
+      }
+      return (await records)(slug);
+    },
+  };
+}
+
+/**
+ * The registry and call-record functions of `ctx.services`. `initInstance` and `createReceptionist`
+ * reach the operations through the setup wizard (wizard/setup.ts), which ends in the functions above.
+ */
+export const coreServices: Pick<OperationServices, 'listReceptionists' | 'callRecords'> = {
+  listReceptionists,
+  ...createCallRecordsService(),
+};

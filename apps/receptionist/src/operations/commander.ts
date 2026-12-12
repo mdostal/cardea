@@ -6,6 +6,7 @@ import type { Answers, Secret } from '@cardea/conversation';
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
+import { untrustedPaths } from '../control/untrusted.js';
 import { resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import { createOperationContext } from './context.js';
@@ -55,6 +56,15 @@ export interface CommandSpec {
   name: string;
   arguments?: readonly CommandArgumentSpec[];
   options?: readonly CommandOptionSpec[];
+  /**
+   * A flag that repeats the call until `next` returns undefined, printing each result; `next`
+   * builds the following input from the last input and output (e.g. `--follow` on events).
+   */
+  follow?: {
+    flags: string;
+    description: string;
+    next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
+  };
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -69,6 +79,13 @@ function root(command: Command): Command {
 /** Binds the run-time dependencies to a program; every operation command under it uses them. */
 export function bindCliRuntime(program: Command, runtime: CliRuntime): void {
   runtimes.set(root(program), runtime);
+}
+
+/** The run-time dependencies bound to the program `command` belongs to; for commands listed in exclusions.ts. */
+export function cliRuntimeOf(command: Command): CliRuntime {
+  const runtime = runtimes.get(root(command));
+  if (runtime === undefined) throw new Error('cliRuntimeOf: bindCliRuntime was not called on the program');
+  return runtime;
 }
 
 /** The operation a command wraps, or undefined for a command registerOperationCommand did not create. */
@@ -104,7 +121,10 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .option('--json', 'print the result as JSON')
     .option('-y, --yes', 'confirm without asking, where the operation allows a script to confirm');
+  const follow = spec.follow ? new Option(spec.follow.flags, spec.follow.description) : undefined;
+  if (follow) command.addOption(follow);
   operationNames.set(command, operation.name);
+  const untrusted = untrustedPaths(operation.output).map((p) => p.path);
 
   command.action(async (...args: unknown[]) => {
     const self = args.at(-1) as Command;
@@ -143,10 +163,15 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
         ...(confirmedVia ? { confirmedVia } : {}),
         ...(secrets ? { secrets } : {}),
       });
-      const output = await runtime.registry.invoke(ctx, operation.name, input, {
-        confirmed: confirmedVia !== undefined,
-      });
-      runtime.stdout(formatOutput(output, { json: opts.json === true }));
+      let next: Record<string, unknown> | undefined = input;
+      const following = follow !== undefined && self.getOptionValue(follow.attributeName()) === true;
+      while (next !== undefined) {
+        const output = await runtime.registry.invoke(ctx, operation.name, next, {
+          confirmed: confirmedVia !== undefined,
+        });
+        runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        next = following ? spec.follow?.next(next, output) : undefined;
+      }
     } catch (error) {
       const message =
         error instanceof ZodError ? issueText(error, labels) : error instanceof Error ? error.message : String(error);
