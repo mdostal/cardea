@@ -60,7 +60,7 @@ describe('operator service startup', () => {
     expect(operatorConfig({ CARDEA_HOST: '0.0.0.0', CARDEA_PORT: '9000' })).toEqual({ host: '0.0.0.0', port: 9000 });
   });
 
-  it.each(['abc', '-1', '65536', '1.5', ''])('rejects CARDEA_PORT=%j', async (port) => {
+  it.each(['abc', '-1', '65536', '1.5', ' 80'])('rejects CARDEA_PORT=%j', async (port) => {
     const { operatorConfig } = await import('../../src/core/main.js');
     expect(() => operatorConfig({ CARDEA_PORT: port })).toThrow(/CARDEA_PORT/);
   });
