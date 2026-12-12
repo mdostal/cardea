@@ -34,6 +34,12 @@ export interface LiveConversation {
    * part, not the whole reply. Optional until the engine turn loop provides it.
    */
   noteInterrupted?(heardText: string): void;
+  /**
+   * The receptionist's first line for this session (the greeting, or the
+   * message-only line), which the channel shows or speaks before the first
+   * turn (s1-console-channel). Optional for hosts that do not set one.
+   */
+  readonly openingLine?: string;
 }
 
 /** What every channel adapter has: its traits, a run loop over the host, and disposal. */

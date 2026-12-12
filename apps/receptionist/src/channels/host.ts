@@ -52,15 +52,11 @@ export interface ConversationHostDeps {
   limits: ConversationLimits;
 }
 
-/**
- * A `LiveConversation` with what a channel shows around the engine's replies:
- * the opening line, and a target's label for a simulated forward.
- */
+/** A `LiveConversation` as the host builds it: the contact, the mode and the opening line are always set. */
 export interface HostedConversation extends LiveConversation {
   readonly contact: ContactRef;
   readonly mode: HostMode;
   readonly openingLine: string;
-  targetLabel(targetId: string): string | undefined;
 }
 
 export interface HostedConversationHost extends ConversationHost {
@@ -96,7 +92,6 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
     async begin({ channelSessionRef, contact, mode = 'screen' }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
-      const labels = new Map(config.forwardTargets.map((t) => [t.id, t.label]));
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
@@ -155,7 +150,6 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         noteInterrupted: conversation.noteInterrupted,
         finish,
         openingLine: policy.openingLine(mode),
-        targetLabel: (targetId: string) => labels.get(targetId),
       });
     },
   };
