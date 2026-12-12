@@ -1,0 +1,65 @@
+// The live panel's header: the accent dot, "Live call", the elapsed time, the caller label (outside
+// text, so through `UntrustedText`), the short call id, the channel, recording and the monitor.
+// The clock is injectable (`now`) so tests and replays control time; the timer freezes at the end.
+import { useEffect, useState } from 'react';
+import { UntrustedText } from '../components/UntrustedText';
+import type { SessionView } from './reduce';
+import { clock, shortId, VERDICTS, words } from './text';
+
+export type Clock = () => number;
+
+function elapsed(view: SessionView, now: number): number | null {
+  const start = view.session.startedAt;
+  if (view.outcome) {
+    if (start !== null && view.outcome.endedAt !== null) return view.outcome.endedAt - start;
+    return view.outcome.durationMs ?? null;
+  }
+  return start === null ? null : now - start;
+}
+
+function useNow(now: Clock, running: boolean): number {
+  const [time, setTime] = useState(now);
+  useEffect(() => {
+    if (!running) return;
+    setTime(now());
+    const timer = setInterval(() => setTime(now()), 1000);
+    return () => clearInterval(timer);
+  }, [now, running]);
+  return time;
+}
+
+export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: Clock }) {
+  const ended = view.outcome !== null;
+  const time = useNow(now, !ended);
+  const ms = elapsed(view, time);
+  const { session, verdict, recording } = view;
+  const monitor =
+    verdict && verdict.verdict !== 'allow' ? `monitor: ${words(verdict.verdict, VERDICTS)}` : 'monitor ok';
+  return (
+    <header className="live-h">
+      <div className="live-title">
+        <span className={ended ? 'dot ended' : 'dot'} aria-hidden="true" />
+        <strong>{ended ? 'Call ended' : 'Live call'}</strong>
+        <span role="timer" aria-label="Call time" className="live-timer">
+          {ms === null ? '--:--' : clock(ms)}
+        </span>
+      </div>
+      {session.caller ? (
+        <div className="live-caller">
+          <UntrustedText
+            inline
+            text={session.caller.text}
+            source={session.caller.source}
+            truncated={session.caller.truncated}
+          />
+        </div>
+      ) : null}
+      <p className="small muted live-meta">
+        <span>call {shortId(session.id)}</span>
+        {session.channel ? <span> · {session.channel.kind === 'live' ? 'phone' : 'message'}</span> : null}
+        <span> · {recording === 'stopped' ? 'recording stopped' : recording === 'recording' ? 'recording' : 'not recording'}</span>
+        <span className={verdict && verdict.verdict !== 'allow' ? 'live-monitor warn' : 'live-monitor'}> · {monitor}</span>
+      </p>
+    </header>
+  );
+}

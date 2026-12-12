@@ -1,0 +1,100 @@
+// The home screen: the call in progress on the selected receptionist, as it happens. The panel opens
+// its own event stream for the receptionist, keeps every event once (`createEventStore`), and draws
+// everything from `reduceEvents`, so a reconnect or a replay is the same as watching live. With no
+// call, it says "Quiet" with the last call's time and outcome from `calls.list`.
+//
+// The controls (say, take over, forward, end) come with ui-live-controls; their slot is reserved
+// here and the outcome card takes its place when the call ends.
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'wouter';
+import { type EventStore, createEventStore, useEvents } from '../api/events';
+import type { CallSummary } from '../api/operations';
+import { useSelection, useServices } from '../app/services';
+import { type Clock, LiveHeader } from '../live/LiveHeader';
+import { LiveTranscript } from '../live/LiveTranscript';
+import { OutcomeCard } from '../live/OutcomeCard';
+import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
+import { SessionSwitcher } from '../live/SessionSwitcher';
+import { outcomeText } from '../live/text';
+
+function useLiveStream(store: EventStore, slug: string | null) {
+  const { openStream } = useServices();
+  useEffect(() => {
+    store.clear();
+    if (!slug) return;
+    const handle = openStream({ slug, onEvent: (event) => store.add(event) });
+    return () => handle.close();
+  }, [store, slug, openStream]);
+}
+
+function lastCallLine(call: CallSummary): string {
+  const ended = Date.parse(call.ended_at ?? call.started_at);
+  const when = Number.isNaN(ended) ? '' : new Date(ended).toLocaleString();
+  const { title } = outcomeText({ outcome: call.outcome.kind, why: call.outcome.why, reached: call.outcome.reached, endedAt: null });
+  return when ? `Last call ${when}: ${title.toLowerCase()}.` : `Last call: ${title.toLowerCase()}.`;
+}
+
+function Quiet({ slug }: { slug: string | null }) {
+  const { client } = useServices();
+  const [last, setLast] = useState<CallSummary | null>(null);
+  useEffect(() => {
+    setLast(null);
+    if (!slug) return;
+    let live = true;
+    client.call('calls.list', { slug, limit: 1 }).then(
+      (result) => {
+        if (live && result.kind === 'done') setLast(result.data.calls[0] ?? null);
+      },
+      () => {
+        // No call history yet (or not reachable): "Quiet" alone says enough.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug]);
+  return (
+    <div className="empty live-quiet">
+      <h3>Quiet</h3>
+      <p>{last ? lastCallLine(last) : 'No call in progress.'}</p>
+      <p>
+        <Link href="/talk">Talk to it</Link> to try a call.
+      </p>
+    </div>
+  );
+}
+
+export interface LivePanelProps {
+  /** The clock for the elapsed time; tests pass a fake one. */
+  now?: Clock;
+  /** The event store; tests and replays pass one. Defaults to a store of the panel's own. */
+  store?: EventStore;
+}
+
+export function LivePanel({ now, store: given }: LivePanelProps) {
+  const { slug } = useSelection();
+  const [own] = useState(createEventStore);
+  const store = given ?? own;
+  useLiveStream(store, slug);
+  const events = useEvents(store);
+  const state = useMemo(() => reduceEvents(events), [events]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const view = selectSession(state, chosen);
+  const live = liveSessions(state);
+
+  return (
+    <section aria-labelledby="screen-title" className="live-screen">
+      <h1 id="screen-title">Live</h1>
+      {view ? (
+        <div className="live" data-session={view.session.id}>
+          <SessionSwitcher live={live} selected={view.session.id} onSelect={setChosen} />
+          <LiveHeader key={view.session.id} view={view} now={now} />
+          <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} />
+          {view.outcome ? <OutcomeCard outcome={view.outcome} /> : <div data-slot="controls" />}
+        </div>
+      ) : (
+        <Quiet slug={slug} />
+      )}
+    </section>
+  );
+}

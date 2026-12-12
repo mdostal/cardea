@@ -345,6 +345,98 @@ select.field {
   margin-bottom: var(--space-1);
 }
 
+/* live panel (ui-live-panel) */
+.untrusted.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+}
+
+.untrusted.inline .tag {
+  margin-bottom: 0;
+}
+
+.live-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.live-timer {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot.ended {
+  background: var(--color-border);
+}
+
+.live-caller,
+.live-meta {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.live-monitor.warn {
+  color: var(--color-warn);
+}
+
+.live-log-wrap {
+  position: relative;
+}
+
+.live-log {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.transcript .event-line {
+  justify-self: center;
+  max-width: 100%;
+  font: var(--weight-medium) var(--scale-xs) / var(--lh-snug) var(--font-mono);
+  color: var(--color-muted);
+}
+
+.transcript .cardea .said {
+  display: block;
+}
+
+.tag.not-stored {
+  display: inline-flex;
+  margin: var(--space-1) 0 0;
+}
+
+.new-lines {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.outcome-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+  padding: var(--space-3);
+}
+
+.outcome-card h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--scale-lg);
+}
+
+.outcome-card p {
+  margin: 0 0 var(--space-2);
+}
+
+.live-switch {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
 .status {
   display: flex;
   gap: var(--space-2);
