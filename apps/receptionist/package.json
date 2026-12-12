@@ -2,6 +2,7 @@
   "name": "@cardea/receptionist",
   "version": "0.1.0-dev.0",
   "description": "Cardea, the AI receptionist: the standalone service and the cardea CLI.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {
