@@ -13,7 +13,7 @@ import {
   parseFile,
   readJson,
 } from '../../../../test/support/source-scan.js';
-import { createPrompter } from '../../src/cli/prompt.js';
+import { createLinePrompter, createPrompter } from '../../src/cli/prompt.js';
 import type { PlanField } from '../../src/wizard/plan.js';
 import { WizardCancelled } from '../../src/wizard/runner.js';
 
@@ -166,5 +166,89 @@ describe('R0.16 wizard prompt wrapper', () => {
     const outcome = pending.catch((error: unknown) => error);
     await left.type(['\u0003']);
     expect(await outcome).toBeInstanceOf(WizardCancelled);
+  });
+});
+
+/** The line prompter on in-memory streams: the piped lines in, and what it wrote. */
+function piped(lines: readonly string[]) {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const screen = { text: '' };
+  output.on('data', (chunk: Buffer) => {
+    screen.text += chunk.toString('utf8');
+  });
+  input.end(lines.map((line) => `${line}\n`).join(''));
+  return { prompter: createLinePrompter({ input, output }), screen };
+}
+
+describe('R0.16 wizard prompt wrapper: input that is not a terminal', () => {
+  it('each question takes the next line, and an empty line takes the preselected answer', async () => {
+    const { prompter, screen } = piped(['studio', '', 'nope', 'full', '', 'no', '', 'Bad', 'ok']);
+    const text = (name: string, initial?: string): PlanField => ({
+      name,
+      label: name,
+      kind: 'text',
+      required: true,
+      ...(initial === undefined ? {} : { default: initial }),
+    });
+    const type: PlanField = {
+      name: 'type',
+      label: 'Type',
+      kind: 'choice',
+      required: true,
+      choices: ['incoming-calls', 'full'],
+      default: 'incoming-calls',
+    };
+    const record: PlanField = {
+      name: 'recording.audio_default',
+      label: 'Record call audio?',
+      kind: 'boolean',
+      required: true,
+      suggested: true,
+      labels: { yes: 'record', no: 'do not record' },
+    };
+    const lower = (value: string | boolean) => (value === 'Bad' ? 'not usable' : undefined);
+
+    expect(await prompter.ask(text('slug'), () => undefined)).toBe('studio');
+    expect(await prompter.ask(type, () => undefined)).toBe('incoming-calls');
+    // A line that is not a choice is reported and the question is asked again.
+    expect(await prompter.ask(type, () => undefined)).toBe('full');
+    expect(await prompter.ask(record, () => undefined)).toBe(true);
+    expect(await prompter.ask(record, () => undefined)).toBe(false);
+    expect(await prompter.confirm('Create this receptionist?')).toBe(true);
+    expect(await prompter.ask(text('brand'), lower)).toBe('ok');
+    expect(screen.text).toContain('type must be one of: incoming-calls, full.');
+    expect(screen.text).toContain('Record call audio? (recording.audio_default) [record]: ');
+    expect(screen.text).toContain('not usable');
+
+    // The input has ended: the next question cancels instead of waiting or assuming an answer.
+    await expect(prompter.ask(record, () => undefined)).rejects.toBeInstanceOf(WizardCancelled);
+    await expect(prompter.confirm('Create this receptionist?')).rejects.toBeInstanceOf(WizardCancelled);
+  });
+
+  it('a protected value is never read from piped input', async () => {
+    const typed = 'placeholder-piped-value-0005';
+    const { prompter, screen } = piped([typed, 'next-answer']);
+    // An optional one is left empty and takes no line; a required one stops the run.
+    expect(await prompter.askSecret({ ...SECRET_FIELD, required: false })).toBeUndefined();
+    await expect(prompter.askSecret(SECRET_FIELD)).rejects.toBeInstanceOf(WizardCancelled);
+    expect(screen.text).toContain('this input is not a terminal');
+    expect(screen.text).not.toContain(typed);
+    // The lines are still there for the questions that do take one, and are not echoed.
+    expect(await prompter.ask({ name: 'slug', label: 'Slug', kind: 'text', required: true }, () => undefined)).toBe(
+      typed,
+    );
+    expect(screen.text).not.toContain(typed);
+  });
+
+  it('what it shows is inert', async () => {
+    const { prompter, screen } = piped([]);
+    prompter.step('Review', 'What will be created.');
+    prompter.say(['brand: Example\u001b[2J Studio']);
+    prompter.problem(['identity: slug: not usable']);
+    expect(screen.text).toContain('What will be created.');
+    expect(screen.text).toContain('brand: Example\\u{001b}[2J Studio');
+    expect(screen.text).not.toContain('\u001b[2J');
+    expect(screen.text).toContain('identity: slug: not usable');
   });
 });
