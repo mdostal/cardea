@@ -11,6 +11,26 @@ step() {
   printf '\n== verify: %s ==\n' "$1"
 }
 
+# Node 24.15 or newer is required (package.json engines). When the default
+# Node is older, use one from CARDEA_NODE_BIN or $HOME/.local/node24/bin.
+node_ok() {
+  command -v node >/dev/null 2>&1 &&
+    node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||(a===24&&b>=15)?0:1)'
+}
+if ! node_ok; then
+  for dir in "${CARDEA_NODE_BIN:-}" "$HOME/.local/node24/bin"; do
+    if [ -n "$dir" ] && [ -x "$dir/node" ]; then
+      PATH="$dir:$PATH"
+      export PATH
+      break
+    fi
+  done
+fi
+if ! node_ok; then
+  echo "verify: Node >= 24.15 is required; found $(node -v 2>/dev/null || echo none). Set CARDEA_NODE_BIN to a directory holding a newer node." >&2
+  exit 1
+fi
+
 step install
 npm ci --ignore-scripts
 
