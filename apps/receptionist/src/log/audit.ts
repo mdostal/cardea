@@ -1,11 +1,18 @@
 // The audit writer (B2.5). Rows carry typed columns only: kind, actor, timestamp, receptionist id
-// and an opaque row id. There is no free-text column, so a secret, a body or text from outside has
-// nowhere to go; a row with any other field is refused.
+// and an opaque row id; an `adapter_selected` row also carries a session id and an adapter id, both
+// checked against an id grammar. There is no free-text column, so a secret, a body or text from
+// outside has nowhere to go; a row with any other field is refused.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Store } from '../store/sqlite.js';
 
-export const AUDIT_KINDS = ['receptionist_created', 'receptionist_blocked', 'receptionist_ready'] as const;
+/** Kinds about a receptionist as a whole; these are the only kinds `system_audit` holds. */
+export const LIFECYCLE_AUDIT_KINDS = ['receptionist_created', 'receptionist_blocked', 'receptionist_ready'] as const;
+
+/** The resolver selected an adapter for a session (B4.34). */
+export const ADAPTER_SELECTED = 'adapter_selected';
+
+export const AUDIT_KINDS = [...LIFECYCLE_AUDIT_KINDS, ADAPTER_SELECTED] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
 export const AUDIT_ACTORS = ['operator', 'system'] as const;
@@ -13,19 +20,39 @@ export type AuditActor = (typeof AUDIT_ACTORS)[number];
 
 const opaqueId = z.uuid();
 
-const auditRow = z.strictObject({
-  kind: z.enum(AUDIT_KINDS),
-  actor: z.enum(AUDIT_ACTORS),
-  receptionistId: opaqueId,
-  at: z.iso.datetime().optional(),
-  id: opaqueId.optional(),
-});
+/** A session id: an id, never free text (the shape of an event id). */
+const sessionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
+
+/** An adapter id, `<capability>.<name>`: lower case, digits, "-" and "_" only. */
+const adapterId = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/);
+
+const auditRow = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.enum(LIFECYCLE_AUDIT_KINDS),
+    actor: z.enum(AUDIT_ACTORS),
+    receptionistId: opaqueId,
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal(ADAPTER_SELECTED),
+    actor: z.enum(AUDIT_ACTORS),
+    receptionistId: opaqueId,
+    sessionId,
+    adapterId,
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+]);
 
 /** One `audit_log` row in a receptionist's own file. */
 export type AuditRow = z.infer<typeof auditRow>;
 
 const systemAuditRow = z.strictObject({
-  kind: z.enum(AUDIT_KINDS),
+  kind: z.enum(LIFECYCLE_AUDIT_KINDS),
   receptionistId: opaqueId.optional(),
   at: z.iso.datetime().optional(),
   id: opaqueId.optional(),
@@ -49,13 +76,15 @@ function parse<T>(schema: z.ZodType<T>, row: unknown): T {
 /** Writes an `audit_log` row through a receptionist's Store (or a transaction on it). */
 export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
   const r = parse(auditRow, row);
-  await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', [
-    r.id ?? newOpaqueId(),
-    r.kind,
-    r.actor,
-    r.at ?? new Date().toISOString(),
-    r.receptionistId,
-  ]);
+  const base = [r.id ?? newOpaqueId(), r.kind, r.actor, r.at ?? new Date().toISOString(), r.receptionistId];
+  if (r.kind === ADAPTER_SELECTED) {
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, adapter_id) values (?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.sessionId, r.adapterId],
+    );
+    return;
+  }
+  await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', base);
 }
 
 /** Writes a `system_audit` row through the registry Store (or a transaction on it). */
