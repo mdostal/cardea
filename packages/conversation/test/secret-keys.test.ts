@@ -98,16 +98,31 @@ describe('secret key grammar and encoding (B4.11)', () => {
 
   it.each([
     ['newline in value', 'a\nb'],
+    ['trailing newline in value', 'ab\n'],
+    ['carriage return in value', 'a\rb'],
     ['NUL in value', 'a\0b'],
-    ['= in value', 'a=b'],
-    ['/ in value', 'a/b'],
   ])('forbidden characters are rejected: %s', (_label, value) => {
-    expect(() => assertSecretValue(value)).toThrow(/newline, NUL/);
+    expect(() => assertSecretValue(value)).toThrow(/newline, carriage return or NUL/);
     try {
       assertSecretValue(value);
     } catch (error) {
       expect((error as Error).message).not.toContain(value);
     }
+  });
+
+  // PANT-2344: provider keys are base64-like, so `=`, `/` and `+` belong in a value.
+  it.each([
+    ['= in value', 'a=b'],
+    ['/ in value', 'a/b'],
+    ['base64-like value', 'placeholder/value==with+chars'],
+    ['spaces, quotes and #', ' "a b" # \'c\' '],
+    ['empty value', ''],
+  ])('a single-line value is accepted: %s', (_label, value) => {
+    expect(() => assertSecretValue(value)).not.toThrow();
+  });
+
+  it('a value that is not a string is rejected', () => {
+    expect(() => assertSecretValue(undefined as unknown as string)).toThrow(/must be a string/);
   });
 
   it('rejects grammar failures in every component', () => {

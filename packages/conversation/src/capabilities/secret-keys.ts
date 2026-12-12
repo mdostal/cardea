@@ -27,6 +27,9 @@ const ADAPTER_ID_PATTERN = /^[a-z]+\.[a-z0-9-]+$/;
 const NAME_PATTERN = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
 // A newline, carriage return, NUL, `=` or `/` would split a `secrets.env` line or a key.
 const FORBIDDEN = /[\n\r\0=/]/;
+// A value is one line of any other characters: provider keys hold `=`, `/` and `+`. Only a line break
+// or a NUL cannot be kept in an environment variable or on one `secrets.env` line.
+const FORBIDDEN_IN_VALUE = /[\n\r\0]/;
 
 /** One parsed secret key. Only `parseSecretKey`, `secretKey` and `decodeSecretKey` produce one. */
 export interface SecretKey {
@@ -89,8 +92,11 @@ export function parseSecretKey(raw: string): SecretKey {
 
 /** Checks a value before it is written to a file or an environment line; throws without echoing it. */
 export function assertSecretValue(value: string): void {
-  const error = forbiddenIn('value', value);
-  if (error !== undefined) throw error;
+  if (typeof value !== 'string') throw new Error('secret value must be a string');
+  // The value itself is never quoted: it is a secret.
+  if (FORBIDDEN_IN_VALUE.test(value)) {
+    throw new Error('secret value holds a newline, carriage return or NUL; a secret must be a single line');
+  }
 }
 
 function encodeComponent(component: string): string {
