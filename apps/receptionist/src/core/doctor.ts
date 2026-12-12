@@ -4,7 +4,8 @@
 // a check that throws becomes a `warn` finding naming the adapter. Every finding passes `redact()`
 // and is then scrubbed of the values of the adapter's own secrets before it is returned, so neither
 // a finding nor a thrown message can show one. Each secret read from the install default is listed
-// as a `note`. Nothing here uses the network: adapter checks are offline.
+// as a `note`, and each required secret that has no value is a `fail` ("required secret missing")
+// with the fix. Nothing here uses the network: adapter checks are offline.
 import {
   type AdapterDescriptor,
   createDoctorContext,
@@ -103,6 +104,14 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
       try {
         const value = (await secrets?.get(spec.name))?.reveal();
         if (value !== undefined && value.length >= SCRUB_MIN_LENGTH) values.add(value);
+        // A receptionist is never reported ready while a value its adapter requires is missing (B6.17).
+        if (spec.required && (value === undefined || value === '')) {
+          raw.push({
+            level: 'fail',
+            message: `${adapter.id}: required secret missing: ${spec.name}`,
+            fix: `Run the setup wizard for ${receptionist} and enter ${spec.name} at the ${adapter.id} step; it is kept in secrets.env in the Cardea home.`,
+          });
+        }
       } catch (error) {
         raw.push({
           level: 'warn',
