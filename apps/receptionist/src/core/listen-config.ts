@@ -1,0 +1,89 @@
+// Where the two listeners bind (R0.7). The operator listener and the public listener never share a
+// port, so traffic from outside cannot land on the operator API by a configuration slip.
+//
+// Environment (notes for the README service section and `.env.example`, written by f3-start-status):
+//   CARDEA_HOST         operator listener address; default 127.0.0.1; may be 0.0.0.0 (in a container)
+//   CARDEA_PORT         operator listener port; default 8752
+//   CARDEA_PUBLIC_PORT  public listener port; unset by default, and the public listener is off while unset
+//   CARDEA_PUBLIC_HOST  public listener address; default 127.0.0.1; never taken from CARDEA_HOST
+import { isIP } from 'node:net';
+
+export const DEFAULT_HOST = '127.0.0.1';
+export const DEFAULT_PORT = 8752;
+
+export interface ListenAddress {
+  host: string;
+  port: number;
+}
+
+export interface ListenConfig {
+  operator: ListenAddress;
+  /** Absent unless `CARDEA_PUBLIC_PORT` is set: the public listener is off by default. */
+  public?: ListenAddress;
+}
+
+/** A listener setting that startup refuses; the message names the variable and the fix. */
+export class ListenConfigError extends Error {
+  override readonly name = 'ListenConfigError';
+}
+
+type Env = Record<string, string | undefined>;
+
+const WILDCARDS = new Set(['0.0.0.0', '::']);
+const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+
+function readPort(env: Env, variable: string): number | undefined {
+  const raw = env[variable];
+  if (raw === undefined || raw === '') return undefined;
+  const port = Number(raw);
+  if (!/^\d{1,5}$/.test(raw) || port < 1 || port > 65535) {
+    throw new ListenConfigError(`${variable} must be a whole number from 1 to 65535; got ${JSON.stringify(raw)}.`);
+  }
+  return port;
+}
+
+function readHost(env: Env, variable: string): string {
+  const raw = env[variable];
+  if (raw === undefined || raw === '') return DEFAULT_HOST;
+  if (isIP(raw) === 0 && !HOSTNAME.test(raw)) {
+    throw new ListenConfigError(`${variable} must be an IP address or a host name; got ${JSON.stringify(raw)}.`);
+  }
+  return raw;
+}
+
+/**
+ * Refuses a pair of listeners that would share a port. Trust rule: operator and public traffic never
+ * meet on one socket. Equal ports are refused whatever the addresses; a wildcard address on one side
+ * gets its own message because there one listener would silently lose the bind. Port 0 (an ephemeral
+ * port, which the environment cannot ask for) never collides.
+ */
+export function assertSeparateListeners(config: ListenConfig): void {
+  const { operator, public: open } = config;
+  if (open === undefined || operator.port !== open.port || operator.port === 0) return;
+  const wildcard = WILDCARDS.has(operator.host) !== WILDCARDS.has(open.host);
+  throw new ListenConfigError(
+    wildcard
+      ? `The operator listener (${operator.host}) and the public listener (${open.host}) are both set to port ${open.port}, and one of them listens on every address. Give CARDEA_PUBLIC_PORT a different port from CARDEA_PORT.`
+      : `The operator listener and the public listener are both set to port ${open.port}. Give CARDEA_PUBLIC_PORT a different port from CARDEA_PORT.`,
+  );
+}
+
+/**
+ * Resolves both listeners from the environment and validates them. Trust rule: the public listener
+ * is off unless `CARDEA_PUBLIC_PORT` is set, binds loopback unless `CARDEA_PUBLIC_HOST` says
+ * otherwise (it never inherits `CARDEA_HOST`), and can never share the operator listener's port.
+ * Throws `ListenConfigError`, naming the variable, on any invalid value.
+ */
+export function resolveListenConfig(env: Env): ListenConfig {
+  const operator: ListenAddress = {
+    host: readHost(env, 'CARDEA_HOST'),
+    port: readPort(env, 'CARDEA_PORT') ?? DEFAULT_PORT,
+  };
+  const publicPort = readPort(env, 'CARDEA_PUBLIC_PORT');
+  // Validated even while the public listener is off, so a bad value is caught before it is turned on.
+  const publicHost = readHost(env, 'CARDEA_PUBLIC_HOST');
+  const config: ListenConfig =
+    publicPort === undefined ? { operator } : { operator, public: { host: publicHost, port: publicPort } };
+  assertSeparateListeners(config);
+  return config;
+}

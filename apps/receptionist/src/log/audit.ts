@@ -6,8 +6,15 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Store } from '../store/sqlite.js';
 
-/** Kinds about a receptionist as a whole; these are the only kinds `system_audit` holds. */
+/** Kinds about a receptionist as a whole; `system_audit` holds these and the install-level kinds below. */
 export const LIFECYCLE_AUDIT_KINDS = ['receptionist_created', 'receptionist_blocked', 'receptionist_ready'] as const;
+
+/** The service started with the public listener on (B3.5). An install-level row: it names no receptionist. */
+export const PUBLIC_LISTENER_ENABLED = 'public_listener_enabled';
+
+/** Every kind `system_audit` holds. */
+export const SYSTEM_AUDIT_KINDS = [...LIFECYCLE_AUDIT_KINDS, PUBLIC_LISTENER_ENABLED] as const;
+export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
 
 /** The resolver selected an adapter for a session (B4.34). */
 export const ADAPTER_SELECTED = 'adapter_selected';
@@ -51,12 +58,19 @@ const auditRow = z.discriminatedUnion('kind', [
 /** One `audit_log` row in a receptionist's own file. */
 export type AuditRow = z.infer<typeof auditRow>;
 
-const systemAuditRow = z.strictObject({
-  kind: z.enum(LIFECYCLE_AUDIT_KINDS),
-  receptionistId: opaqueId.optional(),
-  at: z.iso.datetime().optional(),
-  id: opaqueId.optional(),
-});
+const systemAuditRow = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.enum(LIFECYCLE_AUDIT_KINDS),
+    receptionistId: opaqueId.optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+  z.strictObject({
+    kind: z.literal(PUBLIC_LISTENER_ENABLED),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+]);
 
 /** One `system_audit` row in the registry. */
 export type SystemAuditRow = z.infer<typeof systemAuditRow>;
@@ -94,7 +108,7 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     r.id ?? newOpaqueId(),
     r.kind,
     r.at ?? new Date().toISOString(),
-    r.receptionistId ?? null,
+    r.kind === PUBLIC_LISTENER_ENABLED ? null : (r.receptionistId ?? null),
   ]);
 }
 

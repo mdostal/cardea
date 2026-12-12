@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AuditActor,
-  type AuditKind,
   newOpaqueId,
   recordReceptionistCreated,
+  type SystemAuditKind,
   writeSystemAudit,
 } from '../log/audit.js';
 import { migrate } from './migrate.js';
@@ -36,7 +36,7 @@ export interface ReceptionistRow {
 
 export interface SystemAuditEntry {
   id: string;
-  kind: AuditKind;
+  kind: SystemAuditKind;
   at: string;
   receptionistId: string | null;
 }
@@ -154,7 +154,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       }),
     listSystemAudit: async () =>
       (
-        await store.all<{ id: string; kind: AuditKind; at: string; receptionist_id: string | null }>(
+        await store.all<{ id: string; kind: SystemAuditKind; at: string; receptionist_id: string | null }>(
           'select id, kind, at, receptionist_id from system_audit order by at, rowid',
         )
       ).map((row) => ({ id: row.id, kind: row.kind, at: row.at, receptionistId: row.receptionist_id })),
