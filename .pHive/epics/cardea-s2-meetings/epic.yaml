@@ -1,0 +1,18 @@
+name: cardea-s2-meetings
+title: "Joining meetings: the same screener joins a meeting and holds the conversation there"
+status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
+target_codebase: /pantheon/code/cardea
+methodology: bdd
+depends_on_epic: cardea-s1-conversation-calls
+version_bump: minor   # proposed
+decisions: [D17, D21, D22, D24]
+open_for_planning:
+  - "How a receptionist joins a meeting: dial the meeting's phone bridge through the calls capability, a meeting-bot service, or a native client per platform; which platforms first"
+  - "How it is invited or told to join (calendar event, link, operator command)"
+  - "Consent and announcing itself in a meeting with several people"
+stories:   # outline, not agent-ready
+  - {id: meetings-contract, status: backlog, depends_on: [], title: "meetings capability contract: join, speak, listen, leave"}
+  - {id: meetings-adapters-x3, status: backlog, depends_on: [meetings-contract], title: "Three ways to join, starting with dial-in through the calls capability (D24)"}
+  - {id: meeting-screening, status: backlog, depends_on: [meetings-adapters-x3], title: "Screening conversation in a meeting with more than one other party; announce and consent"}
+  - {id: join-triggers, status: backlog, depends_on: [meetings-contract], title: "Wizard and settings for when a receptionist joins a meeting"}
+  - {id: meeting-acceptance, status: backlog, depends_on: [meeting-screening, join-triggers], title: "Acceptance: a receptionist joins a real meeting and screens it"}

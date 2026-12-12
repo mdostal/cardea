@@ -20,7 +20,8 @@ apps/receptionist/            @cardea/receptionist, the receptionist application
   src/adapters/               secrets-local, index (the static list of adapters)
   src/cli/  src/wizard/  src/settings/  src/home/  src/store/  src/log/  src/http/  src/core/
   test/                       mirrors src/, plus fixtures, smoke
-scripts/                      verify, scan, scrub-host-paths, guard, smoke, hooks
+scripts/                      verify, scan, scrub-host-paths, guard, smoke, container-check, hooks
+Dockerfile, .dockerignore     the local container image (hardened; no compose, no published port)
 docs/                         adapters.md, handoff-epic-2.md, plus the reconciled deep-dive files
 .github/                      workflows (ci, guard, release-dry-run), dependabot, PR template
 ```
@@ -46,7 +47,7 @@ The dependency rule between the two packages is one-way and enforced by test fro
 | L13 | CI, guard and release dry run | none | new: `ci.yml`, `guard.yml`, `release-dry-run.yml`, Dependabot for actions, workflow-lint test, pack-contents test |
 | L14 | Docs and repository hygiene | README, KICKOFF, CLAUDE.md, deep-dive, `.pHive/` | modified: reconcile stale text, scrub host paths; new: LICENSE, `docs/adapters.md`, personal-data scan, scrub script, handoff |
 
-Untouched on purpose, and where each goes: the conversation engine's turn loop, model adapter contracts and all behaviour (epic 2); every adapter for `numbers`, `calls`, `meetings`, `stt`, `tts`, `llm`, `calendar`, `email` and their contracts (epic 2 for the phone path, epic 3 for meetings); Pantheon registration and sibling-god clients (separate, D9); accounts, billing, metering (never here, D8); public routes, webhooks, jobs table (epic 2 and later); the container, release gate, SECURITY.md and history scan (epic 2); the real knowledge graph, receptionist backup and removal, a second memory adapter (epic 4).
+Untouched on purpose, and where each goes: the conversation engine's turn loop, model adapter contracts and all behaviour (epic 2); every adapter for `numbers`, `calls`, `meetings`, `stt`, `tts`, `llm`, `calendar`, `email` and their contracts (epic 2 for the phone path, epic 3 for meetings); Pantheon registration and sibling-god clients (separate, D9); accounts, billing, metering (never here, D8); public routes, webhooks, jobs table (epic 2 and later); the compose file, hosting guide, image publishing, release gate, SECURITY.md and history scan (epic 2; the Dockerfile itself stays in this epic, in L12, built in slice F3); the real knowledge graph, receptionist backup and removal, a second memory adapter (epic 4).
 
 ## 2. Per-Layer Requirements
 
@@ -222,6 +223,7 @@ NEEDS:
 - Public listener off unless `CARDEA_PUBLIC_PORT` is set; a separate Fastify instance; its file imports no store, registry or adapter module (test); it serves nothing. Setting the variable writes a system audit row and a startup log line. Startup refuses one port for both. `/public/*` and `/webhooks/*` return 404 on the operator listener, and operator routes 404 on the public one.
 - The composition root wires the registry, the resolver, the store and the engine's guarded public reader; it is the only join between them.
 - The service reads the registry per request so `receptionist add` is live; the resolver sees settings changes through the revision.
+- `CARDEA_HOST=0.0.0.0` is accepted (the container sets it); `doctor` notes any non-loopback bind and says the port must not be published to the internet.
 - The CLI and filesystem are the only write path: no write routes.
 - Not here: read-only adapters and settings routes (UI epic), any public route, the receptionist-binding helper and the visitor-facing module (epic 2's first public route).
 
@@ -240,7 +242,7 @@ DEPENDS ON: L3 (`Secret`), L8.
 
 ### Layer L12: Tooling
 
-FILES: `package.json` files, `package-lock.json`, `.npmrc`, `tsconfig.base.json`, `biome.json`, `vitest.workspace.ts`, `scripts/verify`, `scripts/smoke`, `scripts/hooks/{pre-push,pre-commit}`, `.gitignore`.
+FILES: `package.json` files, `package-lock.json`, `.npmrc`, `tsconfig.base.json`, `biome.json`, `vitest.workspace.ts`, `scripts/verify`, `scripts/smoke`, `scripts/container-check`, `scripts/hooks/{pre-push,pre-commit}`, `.gitignore`, `Dockerfile`, `.dockerignore`.
 
 NEEDS:
 - Strict ESM TypeScript (`NodeNext`), `tsc -b` to `dist/`; Biome; vitest with temp-directory SQLite and no network; npm; versions pinned from `npm view` at install time.
@@ -249,6 +251,7 @@ NEEDS:
 - `scripts/smoke`: fresh clone of `HEAD` into a temp directory, `npm ci`, build, the README commands (`init --yes`, `receptionist add`, `doctor`, `start`, status), assert isolation, tear down.
 - Hooks, installed on request: `pre-push` refuses `dev` and `main`; `pre-commit` runs the scan and the host-path check on staged files; `doctor` notes when they are missing.
 - Tests honour `TMPDIR` and clean up.
+- Container (slice F3): `Dockerfile` with the base image pinned by digest, multi-stage, `npm ci --omit=dev` in the runtime stage, an explicit numeric non-root user, a read-only root with tmpfs `/tmp`, `/data` as the instance home and volume, a `HEALTHCHECK` through the container's own node fetch, and `0.0.0.0` set only in the image environment (the code default stays `127.0.0.1`); no published port by default; one container per volume, with `init` run against the same volume. `.dockerignore` excludes `.env*`, `.git` and `.pHive`. `scripts/container-check` builds and runs it locally (it needs a container engine and network, so `verify` runs it when an engine is present and CI requires it). A Dockerfile lint test needs neither. Compose, the hosting guide and image publishing are epic 2's.
 
 DEPENDS ON: nothing; everything depends on it.
 

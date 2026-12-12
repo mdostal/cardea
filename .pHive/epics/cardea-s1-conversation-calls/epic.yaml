@@ -1,0 +1,38 @@
+name: cardea-s1-conversation-calls
+title: "Conversation engine and phone calls: wizard binds a number, the receptionist takes a real call, screens it, forwards or books"
+status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
+target_codebase: /pantheon/code/cardea
+methodology: bdd
+depends_on_epic: cardea-s0-foundation
+version_bump: minor   # proposed: the first release (0.1.0) is cut at the end of this epic (D23)
+decisions: [D16, D17, D18, D19, D21, D22, D23, D24]
+done_when: >-
+  A receptionist set up through the wizard takes a real phone call, holds a back-and-forth
+  screening conversation, forwards the call to the operator if the caller fits, and otherwise
+  books on the calendar. Three phone providers and three providers each for speech-to-text,
+  text-to-speech and the LLM work from the start (D24). Runs in a container. Then dev -> main
+  and the first release.
+open_for_planning:
+  - "Which three phone providers (candidates: Telnyx, Twilio, Plivo, SignalWire, Vonage) and what each needs for number search, purchase, binding, inbound media and call transfer"
+  - "Which three providers each for speech-to-text, text-to-speech and the LLM, including at least one that runs locally"
+  - "Real-time voice transport and turn-taking (LiveKit Agents, Pipecat or own loop): latency budget, barge-in, voice activity detection"
+  - "How a call is forwarded (warm transfer, bridge, or call the operator and connect) on each provider, and how 'could not reach him' is detected"
+  - "Calendar booking fallback: which calendar adapters first (the operator's calendar already works; D21 makes this secondary)"
+  - "A public endpoint for provider webhooks and media: tunnel for local testing, hosting for real use; how a route names its receptionist"
+  - "Call recording, consent and retention rules"
+  - "How a tarball or container install resolves the dependency between the engine package and the application"
+stories:   # outline, not agent-ready
+  - {id: engine-turn-loop, status: backlog, depends_on: [], title: "Conversation engine turn loop in packages/conversation with a text harness: turns, state, memory read and write, no receptionist logic"}
+  - {id: llm-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "llm capability contract (no tools on untrusted text) and three adapters, one of them local"}
+  - {id: stt-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "stt capability contract (streaming) and three adapters, one of them local"}
+  - {id: tts-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "tts capability contract (streaming) and three adapters, one of them local"}
+  - {id: voice-loop, status: backlog, depends_on: [llm-adapters-x3, stt-adapters-x3, tts-adapters-x3], title: "Voice conversation over a local softphone or audio harness: voice activity detection, barge-in, latency measured"}
+  - {id: numbers-adapters-x3, status: backlog, depends_on: [], title: "numbers capability contract and three provider adapters, each with wizard steps: search, buy or bring, bind a number"}
+  - {id: calls-adapters-x3, status: backlog, depends_on: [voice-loop, numbers-adapters-x3], title: "calls capability contract and the same three providers: inbound webhook with signature check, media stream, hang-up, transfer"}
+  - {id: public-endpoint-and-binding, status: backlog, depends_on: [], title: "Public listener routes contributed by adapters; a request is bound to exactly one receptionist; tunnel for local testing"}
+  - {id: screening-rules, status: backlog, depends_on: [engine-turn-loop], title: "Screening on top of the engine: what to find out, what counts as a fit, per receptionist settings"}
+  - {id: forward-to-operator, status: backlog, depends_on: [calls-adapters-x3, screening-rules], title: "Forward a fitting call to the operator; detect that the operator could not be reached"}
+  - {id: calendar-fallback, status: backlog, depends_on: [forward-to-operator], title: "calendar capability contract and adapters; book a call when forwarding fails"}
+  - {id: call-memory, status: backlog, depends_on: [engine-turn-loop], title: "Built-in memory records caller, call summary and outcome per receptionist"}
+  - {id: real-call-acceptance, status: backlog, depends_on: [forward-to-operator, calendar-fallback, call-memory], title: "Acceptance: a real inbound call on each of the three phone providers, end to end, from a wizard-built receptionist in a container"}
+  - {id: first-release, status: backlog, depends_on: [real-call-acceptance], title: "Release workflow, release gate, SECURITY.md, history scan and fresh-history decision; dev -> main; tag and GitHub release 0.1.0"}

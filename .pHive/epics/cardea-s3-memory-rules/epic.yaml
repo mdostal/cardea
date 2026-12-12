@@ -1,0 +1,22 @@
+name: cardea-s3-memory-rules
+title: "Deeper memory and knowledge graph, response rules, receptionist types"
+status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
+target_codebase: /pantheon/code/cardea
+methodology: bdd
+depends_on_epic: cardea-s1-conversation-calls
+version_bump: minor   # proposed
+decisions: [D10, D17, D18, D19]
+open_for_planning:
+  - "Knowledge graph shape (people, organizations, relationship to the operator, offers, what happened before) and the public / private split; research is in the foundation epic's research brief"
+  - "Which external memory adapters first: the operator's own memory system, the one GigRadar uses; sync versus adapt"
+  - "Response rules: what a receptionist may say, may not say, and from which knowledge"
+  - "The internal call-centre type: account lookup through a different memory adapter"
+  - "Retention, deletion by person, export"
+stories:   # outline, not agent-ready
+  - {id: knowledge-graph-builtin, status: backlog, depends_on: [], title: "Built-in memory becomes a per-receptionist knowledge graph in SQLite with exact lookup and full-text search"}
+  - {id: public-projection, status: backlog, depends_on: [knowledge-graph-builtin], title: "Public projection of knowledge for anything said to a caller; leak tests including search"}
+  - {id: knowledge-ingest, status: backlog, depends_on: [knowledge-graph-builtin], title: "Feeding knowledge: offers, FAQs, 'has worked on things like this', people in the network; contact import"}
+  - {id: memory-adapters-external, status: backlog, depends_on: [knowledge-graph-builtin], title: "External memory adapters behind the memory capability; a shipped second adapter; swap from the CLI"}
+  - {id: response-rules, status: backlog, depends_on: [public-projection], title: "Response rules in settings and the wizard; the receptionist answers within them"}
+  - {id: receptionist-types, status: backlog, depends_on: [response-rules, memory-adapters-external], title: "Type presets: incoming calls only, full, internal call centre with a different memory adapter"}
+  - {id: receptionist-remove-backup, status: backlog, depends_on: [], title: "receptionist remove and backup, with plain wording on what is and is not erased"}

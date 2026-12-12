@@ -37,6 +37,8 @@
 28. **D22 — The conversation engine is extractable (LOCKED 2026-12-11).** The part that sets up a back-and-forth conversation and gives it memory is built as its own module with a clean boundary, so it can be plugged into other products (screeners in the learning products, the Hermes agent) without the receptionist around it. Receptionist-specific behaviour (screening rules, forwarding, booking) sits on top of it.
 29. **D23 — First release takes a real call (LOCKED 2026-12-11).** This amends D12 and D20. Order: (1) foundation; (2) conversation engine with built-in memory, plus the phone path: wizard binds a number, the receptionist takes a call, screens it, forwards it if it fits, otherwise books on the calendar; (3) joining meetings as a screener; (4) deeper memory and knowledge graph, response rules and receptionist types. The first release to `main` is cut when a receptionist set up through the wizard can take a real phone call and screen it. The foundation still merges to `dev` as a milestone without a release.
 
+30. **D24 — Containerized, three providers from the start, and taking phone calls is a core requirement (LOCKED 2026-12-11).** Cardea is planned to run in a container (the Dockerfile is part of the foundation). As soon as the phone adapter exists it works with three phone providers right away, not one first and others later; the same goes for the voice adapters (speech-to-text and text-to-speech) and the other model adapters. Taking phone calls is a core, required feature: the phone-call epic is not done until a receptionist takes a real call.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)

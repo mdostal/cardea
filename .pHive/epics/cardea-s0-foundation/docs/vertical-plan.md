@@ -21,7 +21,8 @@ STRATEGY:
     - Safety rails next (F1): the scan, hooks, guard and licence before there is much to scan.
     - The store and registry seam comes before anything that needs a receptionist (F2).
     - The service, auth and listeners come before the adapter mechanism, so the mechanism is
-      exercised through a running service (F3 before F4).
+      exercised through a running service (F3 before F4). The Dockerfile lands with the service
+      it runs (F3).
     - The mechanism is cut in two: registry, scope, secrets (F4, security audit before merge),
       then settings, memory and the swap proof (F5). The wizard (F6) consumes descriptors and
       settings, so it comes after both.
@@ -36,7 +37,7 @@ Every item was tested against two questions: does epic 2 (wizard binds a number,
 
 | Item (previous slice) | Verdict | Where it went |
 |---|---|---|
-| Container: Dockerfile, compose, image tests (F4) | Moved. Neither test. D13 names the Dockerfile; the file moves, the decision stands. | Epic 2, the hosting slice before the first release (a real call needs a reachable instance) |
+| Container: Dockerfile, compose, image tests (F4) | Split by the operator at the slice-plan gate. The Dockerfile, `.dockerignore` and a local container run stay in the foundation (D13), now in F3. Compose, image publishing and the hosting guide move. | Dockerfile: F3. Compose file, hosting guide, image publishing: epic 2, the hosting slice before the first release (a real call needs a reachable instance) |
 | `memory.file` and the shipped second memory adapter, CLI-visible swap (F7) | Cut. Swap is proven with a test-only adapter exported by the engine. | Epic 4 (memory), when a real second adapter is needed |
 | `TemplateReply`, `renderTemplate`, four booking templates (F10) | Moved. No route renders them; the call screener's replies are designed in epic 2. | Epic 2 (screening); web-chat templates to the web chat epic |
 | Zero-tool LLM type with `completeStructured` (F10) | Reduced to a no-tools marker plus a documented invariant. The contract needs streaming and latency budgets. | Epic 2 defines the `llm` contract |
@@ -51,7 +52,7 @@ Every item was tested against two questions: does epic 2 (wizard binds a number,
 | `features` list, `migrateSettings`, doctor timeouts and `--online`, a secrets conformance suite, `requires(type)` doctor note (F5) | Cut by the architect's review. | Added when a caller exists |
 | Old F1 to F12 as thirteen PRs | Eight PRs. | This plan |
 
-What was added, because epic 2 or safety needs it: the package boundary and its test (D22); the engine owning the adapter mechanism; the key format and secret scoping; the guarded public reader; the settings rules from the security review; the extension test for `numbers`; the dry-run release job; the guard hardening.
+What was added, because epic 2 or safety needs it: the package boundary and its test (D22); the engine owning the adapter mechanism; the key format and secret scoping; the guarded public reader; the settings rules from the security review; the extension test for `numbers`; the dry-run release job; the guard hardening; the Dockerfile with a local container check (F3, the operator's one change at the slice-plan gate).
 
 ### How work reaches `dev` (D11, D14)
 
@@ -69,13 +70,13 @@ One pull request per slice, to `dev`, merged in order. Not one epic PR: one PR f
 npm run verify
 ```
 
-`scripts/verify` runs, in order, stopping at the first failure: `npm ci`; `npm run lint` (Biome); `npm run typecheck` (`tsc -b`); `npm run build`; `npm test` (vitest over all workspaces, no network, temp-directory SQLite); `npm run scan` (personal-data scan over `git ls-files`); the docs-check grep; `npm audit --omit=dev`; and from F2 `scripts/smoke` (a fresh clone of `HEAD` running the README commands). It ends with `VERIFY OK <commit> <date>`. The PR description also carries the slice's demo commands and their output. **CI is the gate of record**: `ci.yml` runs the same script on the PR and on every push to `dev` and `main`; a check added to one is added to both (concern `pr-and-release-process`). The merge guard also requires a green `ci` on the PR head SHA. Pasted local output is a convenience and proof of the local half of D11. Before F0 exists, P0 is checked by `git diff --check` and a manual read.
+`scripts/verify` runs, in order, stopping at the first failure: `npm ci`; `npm run lint` (Biome); `npm run typecheck` (`tsc -b`); `npm run build`; `npm test` (vitest over all workspaces, no network, temp-directory SQLite); `npm run scan` (personal-data scan over `git ls-files`); the docs-check grep; `npm audit --omit=dev`; from F2 `scripts/smoke` (a fresh clone of `HEAD` running the README commands), and from F3 `scripts/container-check` (runs when a container engine is present; CI sets `CARDEA_REQUIRE_CONTAINER=1`, so a missing engine fails there). It ends with `VERIFY OK <commit> <date>`. The PR description also carries the slice's demo commands and their output. **CI is the gate of record**: `ci.yml` runs the same script on the PR and on every push to `dev` and `main`; a check added to one is added to both (concern `pr-and-release-process`). The merge guard also requires a green `ci` on the PR head SHA. Pasted local output is a convenience and proof of the local half of D11. Before F0 exists, P0 is checked by `git diff --check` and a manual read.
 
 ### Release position (D12, D23)
 
 - No release from this epic. `package.json` files carry `0.1.0-dev.0`; `GET /health` reports it; nothing in this epic changes it.
 - A dry-run release job lands in F7 (`release-dry-run.yml`, `workflow_dispatch`, `contents: read` only): it runs `verify`, packs both packages, checks the tarball contents and uploads them as a workflow artifact. It cannot create a release because it has no write permission. The first real tag is therefore not the first run of that YAML.
-- Not in this epic: `release.yml`, `scripts/release-gate`, SECURITY.md, the history scan and the decision on fresh history for going public, the Dockerfile, `0.1.0`, the tag, the `dev` to `main` PR. They belong to epic 2's last slices (D23: the first release is cut when a receptionist set up through the wizard can take a real phone call).
+- Not in this epic: `release.yml`, `scripts/release-gate`, SECURITY.md, the history scan and the decision on fresh history for going public, the compose file and hosting guide (the Dockerfile itself is in F3), `0.1.0`, the tag, the `dev` to `main` PR. They belong to epic 2's last slices (D23: the first release is cut when a receptionist set up through the wizard can take a real phone call).
 
 ### Repository layout and who owns the adapter mechanism
 
@@ -238,12 +239,12 @@ COMMIT REPRESENTS: Add the instance home, registry and per-receptionist SQLite s
 
 ---
 
-## Step F3: Start, status, auth, listeners, `doctor` and token
+## Step F3: Start, status, auth, listeners, `doctor`, token and the Dockerfile
 
 BUILDS ON: F2
 
 WHAT WORKS AFTER THIS STEP:
-  `start` loads every healthy receptionist, `/api/v1/status` lists them behind the operator token, the public listener exists but is off and empty, `doctor` names every blocking problem, and the token can be shown and rotated.
+  `start` loads every healthy receptionist, `/api/v1/status` lists them behind the operator token, the public listener exists but is off and empty, `doctor` names every blocking problem, and the token can be shown and rotated. The same service runs from a container built by the repository's Dockerfile on a local machine: `init` runs against a named volume, `start` runs against the same volume with a read-only root and no published port, and the container's own healthcheck reports healthy. This is a local container run, not a deployment.
 
 COMMANDS:
 ```
@@ -257,27 +258,35 @@ CARDEA_PUBLIC_PORT=8752 cardea start             # refuses: one port for both li
 CARDEA_PUBLIC_PORT=8753 cardea start &; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8753/health   # 404; startup log line and system audit row
 cardea token rotate                              # the old token stops working
 chmod 644 "$CARDEA_HOME/secrets.env"; cardea doctor    # fails with the fix
+docker build -t cardea:dev .                     # multi-stage, base pinned by digest
+docker volume create cardea-data
+docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+docker run -d --name cardea --read-only --tmpfs /tmp -v cardea-data:/data cardea:dev     # no -p: nothing is published
+npm run container:check                          # does all of the above, checks health and status from inside, tears down
 ```
 
 LAYERS TOUCHED:
-  HTTP (L10): operator listener auth, `/api/v1/status`, public listener off and empty, port refusal, 404 rules, the composition root
+  Container (L12, L13): `Dockerfile` (digest-pinned base, multi-stage, `npm ci --omit=dev` in the runtime stage, numeric non-root user, read-only root with tmpfs `/tmp`, `/data` volume as the instance home, `HEALTHCHECK` through the container's own node fetch, `0.0.0.0` bind set only in the image environment), `.dockerignore` (`.env*`, `.git`, `.pHive`), `scripts/container-check`, the Dockerfile lint test, Dependabot for the Docker base image; one container per volume, documented in the README
+  HTTP (L10): operator listener auth, `/api/v1/status`, public listener off and empty, port refusal, 404 rules, the composition root; `CARDEA_HOST=0.0.0.0` accepted, `doctor` notes any non-loopback bind
   CLI (L4): `start`, `doctor`, `token show|rotate`; `start` now requires an initialized home
   Home and secrets (L7, L9): mode checks, orphan checks, token rotate, `--header-file`
   Store (L8): the boundary test that `http/` and `adapters/` cannot import `SystemStore`
   Logging (L11): failed-auth logging without the token; `token_rotated` audit kind; public-listener system audit
 
-NOT YET: adapters or settings in `doctor` or status; any public route; any route that renders a template. DEFERRED: public routes, receptionist-binding helper and the visitor-facing module to epic 2's first public route; read-only adapters and settings routes to the UI epic.
+NOT YET: adapters or settings in `doctor` or status; any public route; any route that renders a template; a compose file, a hosting guide, image publishing, a published port. DEFERRED: public routes, receptionist-binding helper and the visitor-facing module to epic 2's first public route; compose, hosting guide and image publishing to epic 2's hosting slice; read-only adapters and settings routes to the UI epic.
 
 VERIFIED BY:
+  - Dockerfile lint test (no container engine needed): base image carries a `@sha256:` digest; more than one `FROM`; the runtime stage runs `npm ci --omit=dev`; `USER` is numeric and not 0; a `HEALTHCHECK` using `node` and `fetch`; no `EXPOSE`-based publishing in any documented command; `.dockerignore` lists `.env*`, `.git` and `.pHive`
+  - `scripts/container-check` (needs a container engine and network for the base image): builds the image, runs `init` and `start` on one named volume with `--read-only --tmpfs /tmp` and no `-p`, runs the healthcheck command inside the container, calls `/api/v1/status` from inside with and without the token (200, 401), checks that the files in `/data` belong to the numeric user and the modes hold, that `.env*`, `.git` and `.pHive` are absent from the image, then removes the container and volume. `verify` runs it when a container engine is present and CI requires it
   - vitest with Fastify `inject`: 401 without token; constant-time compare helper; failed auth log contains no token; 404 on the wrong listener; one-port refusal; bearer token not accepted on a public route; the public listener file imports no store, registry or adapter module; enabling it writes a system audit row and a log line
   - `doctor` cases: Node version, FTS5 warning, `foreign_keys`, home in the checkout, loose modes on `.db`, `-wal`, `-shm`, `secrets.env`, port in use, orphan row and orphan directory; absent optional items are notes
   - Start with nothing configured and the network off
   - `scripts/smoke` now also starts the service and curls `/health` and `/api/v1/status`
 
-CLOSES: R0.3 (doctor, start, Node check, token, port-in-use bullets); R0.5 (no receptionists healthy; loose-mode blocking); R0.7 (all bullets); R0.6 first bullet (starts healthy with nothing configured).
+CLOSES: R0.3 (doctor, start, Node check, token, port-in-use bullets); R0.5 (no receptionists healthy; loose-mode blocking); R0.7 (all bullets); R0.6 first bullet (starts healthy with nothing configured); R0.10 reduced to the Dockerfile, `.dockerignore` and the local container run (compose and the hosting guide stay with epic 2).
 CONCERNS: trust-boundary and guest-leak-prevention (listener separation), receptionist-scoping (the service resolves one receptionist at a time), conservative-automation (a blocked receptionist degrades alone), easy-standalone-setup.
 
-COMMIT REPRESENTS: Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands.
+COMMIT REPRESENTS: Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands, and a hardened Dockerfile with a local container check.
 
 ---
 
@@ -431,7 +440,7 @@ LAYERS TOUCHED:
   Docs (L14): `docs/handoff-epic-2.md`, `.pHive/CONTEXT.md` source layout, the last read of `docs/adapters.md` and the README against the code
   Tooling (L12): the fresh-clone walkthrough added to the manual checks
 
-NOT YET: `release.yml`, `scripts/release-gate`, a tag, a GitHub release, `0.1.0`, SECURITY.md, the history scan, the Dockerfile. DEFERRED: all of them to epic 2's hosting and first-release slices. Open for epic 2: how a tarball install resolves the workspace dependency between the two packages (bundling or installing both).
+NOT YET: `release.yml`, `scripts/release-gate`, a tag, a GitHub release, `0.1.0`, SECURITY.md, the history scan, the compose file and image publishing. DEFERRED: all of them to epic 2's hosting and first-release slices. Open for epic 2: how a tarball install resolves the workspace dependency between the two packages (bundling or installing both).
 
 VERIFIED BY:
   - Pack test: each tarball file list equals the allowlist; no `.pHive`, `test`, `scripts` or `.env*`
@@ -500,7 +509,7 @@ DEFERRED (not in this slice plan):
   - TemplateReply and guest templates                -> epic 2 (screening); web-chat templates later
   - Visitor-facing module, receptionist-binding helper, first public routes, `:slug` route test
                                                     -> epic 2
-  - Dockerfile, compose, hosting guide, release.yml, release-gate, SECURITY.md, history scan,
+  - Compose file, hosting guide, image publishing, release.yml, release-gate, SECURITY.md, history scan,
     fresh-history decision, 0.1.0, tag, dev to main PR, first release
                                                     -> epic 2, hosting and first-release slices (D23)
   - Joining meetings as a screener (meetings contract and adapters) -> epic 3
@@ -536,6 +545,10 @@ RISK PER SLICE:
   F2:  Medium slug and path guards are security code; migration isolation per receptionist.
               Attack-input tests first.
   F3:  Medium auth and listener separation; stale state after a crash is avoided by having no heartbeat.
+              The container adds a container engine and network to the local gate, a named-volume
+              ownership trap for the numeric user, and no bind guard between two containers on one
+              volume. Mitigation: the lint test runs everywhere, `container-check` fails in CI if no
+              engine, the image creates `/data` owned by the user, the one-container rule is documented.
   F4:  High   the descriptor, scope and secret key format are what epic 2 builds on and what the security
               review escalated. Mitigation: test-only adapters prove each descriptor field is used before
               it is frozen; security:plan-audit before merge; the reuse proof.
@@ -584,8 +597,8 @@ What epic 2 ("conversation engine and phone calls") can rely on:
 - **Settings and wizard.** A settings model keyed by capability id, the type preset table (adding a type or a required capability is a code change, not a migration), a permissive versioned `response_rules`, and a wizard that assembles itself from adapter steps. "Bind a phone number" is a `numbers` adapter with its wizard steps; the extension test shows no other code changes.
 - **Memory.** The `memory` contract (`put`, `get`, `public()`), visibility defaulting to private, the guarded public reader (per-request, strict parse, fail closed), `memory.builtin` persisted per receptionist through `adapter_kv`, and a conformance harness. Epic 2 defines what the conversation engine needs from memory and may add methods; it must keep the conformance suite and the visibility rules.
 - **A service with a boundary.** Operator listener behind a token, an empty public listener that is off (enabling it is audited), the composition root as the one join between registry, resolver, store and reader. Epic 2 adds the first public route and the receptionist-binding rule with it.
-- **Tooling and gates.** `npm run verify`, the smoke, the scan and scrub, hooks, `guard.yml`, `ci.yml` on PRs and pushes, the workflow-lint and pack tests, the dry-run job.
-- **What it must not assume:** `KnowledgeStore`-style methods beyond `put` and `get`; a jobs table; any public route; an `llm` contract; a container, a release gate or a tag; a second memory or secrets adapter; that `node:sqlite` is imported anywhere except `src/store/sqlite.ts`; that `dev` history is free of host paths.
+- **Tooling and gates.** `npm run verify`, the smoke, the scan and scrub, hooks, `guard.yml`, `ci.yml` on PRs and pushes, the workflow-lint and pack tests, the dry-run job, and the Dockerfile with `container-check` (epic 2 adds compose and the hosting guide on top of it).
+- **What it must not assume:** `KnowledgeStore`-style methods beyond `put` and `get`; a jobs table; any public route; an `llm` contract; a compose file, a published image, a release gate or a tag; a second memory or secrets adapter; that `node:sqlite` is imported anywhere except `src/store/sqlite.ts`; that `dev` history is free of host paths.
 
 ### Outline of epic 2: conversation engine and phone calls (to be planned in full later)
 
@@ -598,7 +611,7 @@ This is an outline only. It is the first thing planned after this epic merges, u
 5. Screening rules: what the screener asks, the policy defaults (hold for review when a rule does not decide), allowlisted guest templates, injection tests, the visitor-facing module and its boundary test.
 6. Forward to the operator: transfer through `calls` when the caller fits; behaviour when the operator cannot be reached.
 7. Fall back to booking on the calendar: the `calendar` contract and one adapter, the minimum needed to book a call; calendar stays secondary (D21).
-8. Hosting and first release: Dockerfile and compose, a self-hosting guide, SECURITY.md, history scan and the fresh-history decision, `scripts/release-gate`, `release.yml`, `0.1.0`, the `dev` to `main` merge-commit PR and the first tag.
+8. Hosting and first release: a compose file on the existing Dockerfile, a self-hosting guide, SECURITY.md, history scan and the fresh-history decision, `scripts/release-gate`, `release.yml`, `0.1.0`, the `dev` to `main` merge-commit PR and the first tag.
 
 Epic 3 (joining meetings as a screener) and epic 4 (knowledge graph, response rules, receptionist types, receptionist remove and backup, further memory adapters) follow.
 
