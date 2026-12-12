@@ -18,18 +18,32 @@ open_for_planning:
   - "Real-time voice transport and turn-taking (LiveKit Agents, Pipecat or own loop): latency budget, barge-in, voice activity detection"
   - "How a call is forwarded (warm transfer, bridge, or call the operator and connect) on each provider, and how 'could not reach him' is detected"
   - "Calendar booking fallback: which calendar adapters first (the operator's calendar already works; D21 makes this secondary)"
-  - "A public endpoint for provider webhooks and media: tunnel for local testing, hosting for real use; how a route names its receptionist"
+  - "A public endpoint for provider webhooks and media: a tunnel for local testing and a stable https host for real use, needed for acceptance; the operator's decision on the address comes first"
+  - "Provider account, key and number lead time: three phone providers each with a number, three each of speech-to-text, text-to-speech and LLM, at least one of each voice and model kind running locally; the operator starts sign-ups during the foundation epic"
+  - "What real-call acceptance means: one real call on a named provider plus three passing contract suites, or a real call on each of the three"
+  - "Local model weights on the volume and a writable cache path, a sized tmpfs for audio and egress to providers, against the read-only container from the foundation"
   - "Call recording, consent and retention rules"
-  - "How a tarball or container install resolves the dependency between the engine package and the application"
+  - "Container install: the application depends on the exact engine version and the foundation proves both tarballs install into an empty directory; confirm the image build needs nothing more"
+foundation_handoff:   # what this epic builds on and must itself build (see docs/handoff-epic-2.md from the foundation epic)
+  builds:
+    - "Public route injection and mounting: the composition root calls createPublicServer({ mount }); adapters describe static route templates; handlers resolve per request through the resolver; the registry stops rejecting routes in a reviewed change"
+    - "Receptionist binding by an opaque route id through a core lookup (never the slug, never a client claim), raw-body access for signature checks, websocket upgrade for media"
+    - "Drain-on-dispose in every real adapter: one singleton instance per receptionist owns its sessions; dispose stops new work and lets live sessions finish"
+    - "Transport implementations for calls (audio frames in and out as AsyncIterable<Uint8Array> with an AbortSignal)"
+    - "In-memory per-call state written once at call end: node:sqlite is synchronous, so no store or audit write in the audio path"
+    - "Three contract suites per capability (numbers, calls, stt, tts, llm) written with defineConformance before any contract freezes"
+  relies_on:
+    - "Registry, descriptor version 1, scope, secret key grammar, secrets.local, resolver, settings and install-level public_base_url, wizard framework with the three-adapter numbers extension proof, guarded public reader, memory contract (unstable) and memory.builtin, Transport types, the empty public listener, the Dockerfile and container-check"
 stories:   # outline, not agent-ready
   - {id: engine-turn-loop, status: backlog, depends_on: [], title: "Conversation engine turn loop in packages/conversation with a text harness: turns, state, memory read and write, no receptionist logic"}
   - {id: llm-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "llm capability contract (no tools on untrusted text) and three adapters, one of them local"}
   - {id: stt-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "stt capability contract (streaming) and three adapters, one of them local"}
   - {id: tts-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "tts capability contract (streaming) and three adapters, one of them local"}
   - {id: voice-loop, status: backlog, depends_on: [llm-adapters-x3, stt-adapters-x3, tts-adapters-x3], title: "Voice conversation over a local softphone or audio harness: voice activity detection, barge-in, latency measured"}
-  - {id: numbers-adapters-x3, status: backlog, depends_on: [], title: "numbers capability contract and three provider adapters, each with wizard steps: search, buy or bring, bind a number"}
-  - {id: calls-adapters-x3, status: backlog, depends_on: [voice-loop, numbers-adapters-x3], title: "calls capability contract and the same three providers: inbound webhook with signature check, media stream, hang-up, transfer"}
-  - {id: public-endpoint-and-binding, status: backlog, depends_on: [], title: "Public listener routes contributed by adapters; a request is bound to exactly one receptionist; tunnel for local testing"}
+  - {id: numbers-adapters-x3, status: backlog, depends_on: [], title: "numbers capability contract and three provider adapters, each with wizard steps: search, buy or bring, bind a number (uses public_base_url); the three-provider conformance suite is written before the contract freezes"}
+  - {id: calls-adapters-x3, status: backlog, depends_on: [voice-loop, numbers-adapters-x3, public-endpoint-and-binding, call-transport-and-state], title: "calls capability contract and the same three providers: inbound webhook with signature check, media stream, hang-up, transfer"}
+  - {id: public-endpoint-and-binding, status: backlog, depends_on: [], title: "Public route injection and mounting from adapter route templates; binding by opaque route id to exactly one receptionist; raw-body access and websocket upgrade; tunnel for local testing; public webhook address"}
+  - {id: call-transport-and-state, status: backlog, depends_on: [engine-turn-loop], title: "Transport implementation for calls, drain-on-dispose in the calls adapters, in-memory per-call state written at call end (no store or audit write in the audio path)"}
   - {id: screening-rules, status: backlog, depends_on: [engine-turn-loop], title: "Screening on top of the engine: what to find out, what counts as a fit, per receptionist settings"}
   - {id: forward-to-operator, status: backlog, depends_on: [calls-adapters-x3, screening-rules], title: "Forward a fitting call to the operator; detect that the operator could not be reached"}
   - {id: calendar-fallback, status: backlog, depends_on: [forward-to-operator], title: "calendar capability contract and adapters; book a call when forwarding fails"}

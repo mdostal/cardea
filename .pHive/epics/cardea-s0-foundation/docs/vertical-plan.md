@@ -1,5 +1,7 @@
 # Vertical Plan: cardea-s0-foundation
 
+> **Amended by the structured outline (2026-12-11, D24).** Phase F1 is split into F1a (personal-data scan, host-path scrub, licence, templates) and F1b (guard, hooks, docs reconciliation), and phase F3 into F3a (listeners, auth, doctor, token commands, start and status) and F3b (Dockerfile, container check, CI environment), so the epic has ten phases and ten PRs. The Dockerfile and a local container run are in this epic, phase F3b; only compose, the hosting guide and image publishing move to the next epic. Where this document and `structured-outline.md` differ, the outline wins. The text below is left as approved.
+
 Input: `horizontal-plan.md` (layers L1 to L14), `design-discussion.md` revision 5 (section 9, including 9.11), PRD S0 (R0.1 to R0.17), decisions D8 to D23, the team review of the first plans. This is the single revision of the plan after the operator's newest direction (D20 to D23): the core purpose is a conversational screener on calls and in meetings, the conversation engine must be extractable, calendar is secondary, and only this foundation is planned in full. Slice ids F0 to F7 are this plan's; earlier F-numbers are superseded.
 
 Conventions: `$H` means `CARDEA_HOME` set to a fresh directory made with `mktemp -d` under `TMPDIR`; `cardea` means `npm run cardea --`; `HDR` means `-H @"$H/auth.hdr"`, a header file written by `cardea token show --header-file "$H/auth.hdr"` (from F3) so the token never appears in a process listing. Commands are run from a clean clone after `npm ci && npm run build`.
