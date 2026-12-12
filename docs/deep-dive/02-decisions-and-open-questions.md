@@ -81,6 +81,12 @@
 
 51. **D45 — Providers are set up in the wizard, on this machine first (LOCKED 2026-12-12).** Phone carriers, numbers, model and voice providers, keys and the public address are not prerequisites the operator arranges ahead of time. Setting them up is what the setup wizard does: it creates or connects the account, binds the number, picks the models and voices, and asks for a secret at the moment it is needed. Installing Cardea and running its wizard end to end is how the product is tested. The first version is installed and run on the operator's own machine and talked to locally (D39); a tunnel or public address is likewise a wizard step, added when a live number is bound. No plan, ticket or report lists provider sign-ups as an operator to-do.
 
+52. **D46 — Logo and palette approved (LOCKED 2026-12-12).** The mark is Doorway Voice: an arch doorway holding a three-bar waveform, the middle bar in the Lamplight accent. The files are in `.pHive/brand/logo/`. The colours in `.pHive/brand/brand-system.yaml` are approved as they stand. Hinge and the door (Ajar) were liked and are not used.
+
+53. **D47 — Operator live view with takeover, on an event stream, on every channel (LOCKED 2026-12-12).** Every conversation on every channel publishes one stream of typed events (session started, turn heard, reply spoken, action decided, guard verdict, forward attempted and result, message taken, recording state, takeover state, ended). The operator watches it live in a small web app served on the operator listener only, installable on a phone, and can take over: say a line, take the conversation, put the call through, end it, stop or start recording. The same events are stored with the call and readable through operations on the CLI, API and MCP. Text from the other party travels only as marked untrusted data. Live controls are confirmed operations, not approval-required ones; the D41 class is unchanged.
+
+54. **D48 — Translation is an adapter capability (LOCKED 2026-12-12).** Live translation of the transcript for the operator, and optionally of the receptionist's replies to the caller, is a `translation` capability whose first adapter uses the receptionist's configured model. It is set up in the wizard, off by default, never delays a turn, and is not required for the first release.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)

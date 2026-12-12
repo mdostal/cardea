@@ -64,7 +64,7 @@ describe('application contracts', () => {
     const conversation = await host.begin({ channelSessionRef: 'ref-1', contact });
     await runtime.attach({ sessionId: 's1', contact, conversation, onEvent: (e) => events.push(e.type) });
     expect(events).toEqual(['first_audio']);
-    expect(await numbers.buy('o1')).toEqual({ numberId: 'n-o1', e164: '+15555550100' });
+    expect(await numbers.buy('o1', { e164: '+15555550100' })).toEqual({ numberId: 'n-o1', e164: '+15555550100' });
     expect(policy.gate({ type: 'forward', targetId: 'front-desk' }, emptyState)).toEqual({
       type: 'take_message',
       message: {},
@@ -141,6 +141,7 @@ const emptyState = {
     costUnits: 0,
     repeatedReplies: 0,
     modelFailures: 0,
+    forwardsDowngraded: 0,
   },
   facts: {},
   history: [],

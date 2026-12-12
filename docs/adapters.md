@@ -103,3 +103,15 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 - Transfers are cold only (`warmTransfer: false`): the call leaves the runtime at `end`, and no whisper or consult leg is possible.
 - Turn latency includes the carrier's own speech pipeline, which Cardea cannot tune.
 - The codec is proven only against the documented message shapes and a fake carrier client (`apps/receptionist/test/support/fake-relay.ts`), not yet against a live carrier.
+
+## Numbers: `numbers.twilio`
+
+The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` Node SDK in one file, `apps/receptionist/src/adapters/numbers/twilio/client.ts`, behind Cardea's `NumbersAdapter` contract. Nothing is arranged beforehand (D45): the setup wizard asks for everything.
+
+- **Account step.** Asks for the Account SID and Auth Token, both prompted without echo and kept as secrets of this receptionist only (`ACCOUNT_SID`, `AUTH_TOKEN`). The help line prints where to sign up when there is no account yet and where the credentials are shown. `connect` fetches the account and reports whether it is on trial.
+- **What a trial limits.** A trial account calls only verified numbers, callers first hear a trial notice, and it may own a single number. The wizard warns and offers to use an existing number or to skip the phone path; upgrading the account removes the limits.
+- **Number step.** `search_and_buy`, `use_existing` or `skip`, with a country and an optional area code. A search returns at most 10 local numbers with voice; the monthly price is shown when Twilio's pricing resource reports one, otherwise the price is shown by the carrier at purchase. A purchase spends money, so `buy` refuses, before any call to Twilio, unless the operator types the offer's number back exactly.
+- **Bind.** Points the number's voice webhook (POST) and status callback at Cardea's public address; binding the same addresses again changes nothing.
+- **Errors.** Every Twilio failure becomes a `NumbersError` of kind `auth`, `not_found`, `quota` or `unavailable` with a message Cardea writes itself; the carrier's message, which can echo the account SID, is never copied, and no credential reaches a message or a log line.
+- **Doctor.** Offline: it reports missing credentials as a failure naming the wizard step that sets them, and makes no network call.
+- **Contract suite.** `apps/receptionist/test/conformance/numbers.suite.ts` runs against this adapter (over a fake HTTP client) and an in-memory fake; later carriers run it unchanged (D24, D25).

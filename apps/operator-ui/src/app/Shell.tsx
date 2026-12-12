@@ -1,12 +1,15 @@
 // The frame around every screen. Narrow (360 to 420 px, the design width): one column, the bottom
 // navigation. From 900 px: two panes, the navigation on the left and the screen on the right.
-// The top bar holds the mark, the receptionist switcher and "Pop out".
+// The top bar holds the mark, the receptionist switcher, the install page link and "Pop out"; the
+// call alert banner sits above every screen.
 import { useEffect, useState } from 'react';
 import { Link, Redirect, Route, Switch, useRoute } from 'wouter';
 import type { ReceptionistSummary } from '../api/operations';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
+import { CallAlerts } from '../notify/CallAlerts';
+import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { useMediaQuery, WIDE } from './media';
 import { HOME, routes } from './routes';
 import { useSelection, useServices } from './services';
@@ -86,12 +89,16 @@ export function Shell() {
 
   const main = (
     <main className="shell-main">
+      <CallAlerts />
       <Switch>
         {routes.map(({ path, screen }) => (
           <Route key={path} path={path}>
             {screen}
           </Route>
         ))}
+        <Route path={INSTALL_PATH}>
+          <InstallHint />
+        </Route>
         <Route>
           <Redirect to={HOME} replace />
         </Route>
@@ -107,6 +114,9 @@ export function Shell() {
           Cardea
         </span>
         <Switcher />
+        <Link href={INSTALL_PATH} className="small">
+          Install
+        </Link>
         {poppedOut ? null : (
           <Button variant="secondary" onClick={popOut}>
             Pop out

@@ -12,7 +12,15 @@ export type {
   ResolvedTarget,
 } from './channel.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
-export type { NumberOffer, NumbersAdapter, OwnedNumber } from './numbers.js';
+export {
+  NUMBERS_SEARCH_CAP,
+  type NumberOffer,
+  type NumbersAdapter,
+  NumbersError,
+  type NumbersErrorKind,
+  type OwnedNumber,
+  type PurchaseConfirmation,
+} from './numbers.js';
 export type { CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from './outcome.js';
 export type { ScreeningConfig, ScreeningPolicy } from './screening.js';
 export type { RuntimeCapabilities, RuntimeEvent, VoiceRuntimeAdapter } from './voice-runtime.js';
