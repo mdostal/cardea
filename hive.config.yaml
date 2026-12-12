@@ -32,5 +32,5 @@ git_flow:
   branch_strategy: per-epic
 
 task_tracking:
-  adapter: null
+  adapter: multica
   gate_mode: warning
