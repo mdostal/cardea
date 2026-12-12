@@ -1,5 +1,6 @@
 // Shared setup for the local channel tests (ui-talk-page): the real host over a
 // fixture's scripted model decisions, decorated with the event decorators.
+import type { ConversationLimits } from '@cardea/conversation';
 import { type ConversationEvent, createEventBus } from '../../../src/events/index.js';
 import { type ConvoScript, createScriptedHost, loadConvoScript } from '../../../src/channels/scripted.js';
 import { baseConfig } from '../../screening/fixtures.js';
@@ -13,7 +14,12 @@ export async function fixture(name: string): Promise<ConvoScript> {
 }
 
 /** A scripted host publishing on its own bus as `channelId`; `events` collects what it published. */
-export function eventedHost(script: ConvoScript, channelId: string, clock = { now: () => Date.UTC(2026, 0, 1) }) {
+export function eventedHost(
+  script: ConvoScript,
+  channelId: string,
+  clock: { now(): number } = { now: () => Date.UTC(2026, 0, 1) },
+  limits?: ConversationLimits,
+) {
   const bus = createEventBus({ clock });
   const events: ConversationEvent[] = [];
   bus.subscribe({ scopeId: SCOPE_ID }, (e) => {
@@ -24,6 +30,7 @@ export function eventedHost(script: ConvoScript, channelId: string, clock = { no
     config: baseConfig(),
     clock,
     write: (line) => lines.push(line),
+    ...(limits ? { limits } : {}),
     events: { bus, scopeId: SCOPE_ID, channel: { id: channelId, kind: 'message' } },
   });
   return { ...scripted, bus, events, lines };
