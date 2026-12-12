@@ -8,7 +8,7 @@ import { fakeServices, renderApp } from '../support/render';
 
 afterEach(() => restoreNotifications());
 
-async function appWithStream(path = '/calls') {
+async function appWithStream(path = '/settings') {
   const services = fakeServices();
   const app = renderApp({ services, path });
   await waitFor(() => expect(services.stream.open()).toBe(1));

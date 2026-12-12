@@ -13,16 +13,28 @@ import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { useMediaQuery, WIDE } from './media';
 import { HOME, routes } from './routes';
 import { useSelection, useServices } from './services';
+import { useUnread } from './unread';
 
 export const POPOUT_NAME = 'cardea-live';
 export const POPOUT_FEATURES = 'popup,width=400,height=720';
 
-function NavItem({ path, label }: { path: string; label: string }) {
-  const [active] = useRoute(path);
+/** The messages link carries the unread count. */
+const BADGED = '/messages';
+
+function NavItem({ path, pattern, label }: { path: string; pattern?: string; label: string }) {
+  const [active] = useRoute(pattern ?? path);
+  const { count } = useUnread();
+  const badge = path === BADGED && count ? count : null;
   return (
     <li>
       <Link href={path} aria-current={active ? 'page' : undefined}>
         {label}
+        {badge ? (
+          <span className="badge nav-badge" data-unread={badge}>
+            <span aria-hidden="true">{badge}</span>
+            <span className="sr-only">, {badge} unread</span>
+          </span>
+        ) : null}
       </Link>
     </li>
   );
@@ -81,7 +93,7 @@ export function Shell() {
     <nav aria-label="Main">
       <ul className="nav">
         {routes.map((route) => (
-          <NavItem key={route.path} path={route.path} label={route.label} />
+          <NavItem key={route.path} path={route.path} pattern={route.pattern} label={route.label} />
         ))}
       </ul>
     </nav>
@@ -91,8 +103,8 @@ export function Shell() {
     <main className="shell-main">
       <CallAlerts />
       <Switch>
-        {routes.map(({ path, screen }) => (
-          <Route key={path} path={path}>
+        {routes.map(({ path, pattern, screen }) => (
+          <Route key={path} path={pattern ?? path}>
             {screen}
           </Route>
         ))}
