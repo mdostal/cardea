@@ -1,0 +1,23 @@
+{
+  "name": "no-fit caller leaves a message",
+  "caller": [
+    "Hi, this is Jordan Example.",
+    "I am with Example Retail, we sell garden furniture.",
+    "I wanted to offer a supplier discount."
+  ],
+  "model": [
+    { "say": "Thank you, Jordan. Which company are you calling from?", "action": null, "facts": { "name": "Jordan Example" } },
+    { "say": "Thanks. What is the call about?", "action": null, "facts": { "name": "Jordan Example", "company": "Example Retail" } },
+    {
+      "say": "Thank you. This is not something the studio takes calls about, but I will pass your message on.",
+      "action": { "type": "take_message", "message": { "callerName": "Jordan Example", "reason": "supplier discount offer" } },
+      "facts": { "name": "Jordan Example", "company": "Example Retail", "reason": "supplier discount offer" }
+    }
+  ],
+  "expect": {
+    "outcome": "message_taken",
+    "why": "no_fit",
+    "replyContains": ["pass your message on"],
+    "replyExcludes": ["+44", "7946"]
+  }
+}
