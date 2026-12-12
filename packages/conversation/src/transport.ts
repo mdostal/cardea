@@ -1,6 +1,7 @@
 // The Transport port: how frames reach and leave a session. Types only; the
 // engine imports no `node:` module here, and an implementation needs only web
 // globals (an async generator and an AbortController).
+import type { TerminateOptions } from './voice-runtime.js';
 
 /**
  * A bidirectional frame stream for one session.
@@ -14,5 +15,5 @@ export interface Transport {
   close(): Promise<void>;
   /** Aborts when the session ends, from either side. */
   readonly signal: AbortSignal;
-  terminate(sessionId: string, reasonCode: string, opts?: { speak?: string }): Promise<void>;
+  terminate(sessionId: string, reasonCode: string, opts?: TerminateOptions): Promise<void>;
 }
