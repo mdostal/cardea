@@ -25,8 +25,8 @@ describe('application contracts', () => {
       dispose: async () => {},
       forward: async (_sessionId, target, mode) => ({ targetId: target.id, mode, reached: 'unknown' }),
     };
-    // @ts-expect-error a message channel cannot claim the live kind
     const wrongKind: MessageChannelAdapter = {
+      // @ts-expect-error a message channel cannot claim the live kind
       traits: { kind: 'live', features: [] },
       run: async () => {},
       dispose: async () => {},
