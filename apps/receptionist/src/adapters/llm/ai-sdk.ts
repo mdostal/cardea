@@ -101,6 +101,8 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
   return Object.freeze({
     id,
     async generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> {
+      // A cancelled call never starts, and its answer is never used, even from a model that ignores the signal.
+      if (req.signal.aborted) throw toLlmError(id, { type: 'aborted' });
       const { system, messages } = renderModelInput(req);
       const deadline = AbortSignal.timeout(req.timeoutMs);
       let result: Awaited<ReturnType<typeof generateText>>;
@@ -119,6 +121,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
       } catch (error) {
         throw toLlmError(id, classify(error, req.signal, deadline));
       }
+      if (req.signal.aborted) throw toLlmError(id, { type: 'aborted' });
       // The SDK has parsed against the schema already; parsing again keeps the contract
       // (`value` has passed `schema`) independent of the SDK version.
       let parsed: ReturnType<typeof req.schema.safeParse>;
