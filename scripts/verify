@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Runs every local check in order and stops at the first failure.
 # The Pantheon gate runs it as step `verify`; scripts/gate-summary wraps it.
-# Later phases add docs-check (F1b), smoke (F2),
-# container-check (F3b) and audit (F7).
+# Later phases add docs-check (F1b), container-check (F3b) and audit (F7).
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -45,6 +44,10 @@ npm run build
 
 step test
 npm test
+
+# Runs the built CLI: init, start, 401 without the token, 200 with it, stop.
+step smoke
+npm run smoke
 
 step scan
 npm run scan

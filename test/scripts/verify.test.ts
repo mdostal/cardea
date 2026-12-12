@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const script = fileURLToPath(new URL('../../scripts/verify', import.meta.url));
 
-const STEPS = ['ci --ignore-scripts', 'run lint', 'run typecheck', 'run build', 'test', 'run scan'];
+const STEPS = ['ci --ignore-scripts', 'run lint', 'run typecheck', 'run build', 'test', 'run smoke', 'run scan'];
 
 function runVerify(failOn?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-verify-'));
