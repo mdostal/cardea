@@ -23,4 +23,11 @@ export {
 } from './numbers.js';
 export type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from './outcome.js';
 export type { ScreeningConfig, ScreeningPolicy } from './screening.js';
+export {
+  LANGUAGE_CODE,
+  TRANSLATION_CAPABILITY,
+  type TranslateRequest,
+  type TranslateResult,
+  type Translator,
+} from './translation.js';
 export type { RuntimeCapabilities, RuntimeEvent, VoiceRuntimeAdapter } from './voice-runtime.js';

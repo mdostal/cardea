@@ -10,6 +10,7 @@ export {
 } from './capabilities/resolver.js';
 export { createDoctorContext, createScope, type Scope, type ScopeStorage } from './capabilities/scope.js';
 export {
+  ADAPTER_ID_GRAMMAR,
   assertSecretValue,
   decodeSecretKey,
   encodeSecretKey,

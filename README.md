@@ -161,13 +161,15 @@ The instance home is resolved in this order: the `--home` flag, `CARDEA_HOME`, t
 
 Private-mode rule: Cardea sets `umask 077` before it creates any file, creates directories with mode 0700 and files with mode 0600 at open (`mkdirPrivate` and `openPrivate` in `apps/receptionist/src/home/guards.ts`), and never fixes a mode afterwards with a chmod. The operator token is 32 bytes from `crypto.randomBytes`, written with `O_EXCL` to a temp file in the home and renamed to `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; it is never printed or logged.
 
+Secret values: a secret is any single line, so a provider key with `=`, `/` or `+` is stored as it is typed; only a line break or a NUL is refused. `secrets.env` holds one `NAME=value` line per secret, where the value is everything after the first `=`. When that form would change the value (a space or tab at either end, a control character), Cardea writes `NAME=="..."` instead: a second `=` and the value as a JSON string. Files written by earlier versions read as before.
+
 ### Store and migrations
 
 The store layout: `<home>/instance.db` is the registry (receptionists, their `ready` or `blocked` state, the instance id, `system_audit`), and each receptionist has its own `<home>/receptionists/<slug>/cardea.db` (`profile`, `audit_log`, `meta`). Only `apps/receptionist/src/store/sqlite.ts` imports `node:sqlite`; everything else uses its Promise-returning `Store`, which refuses `ATTACH`, so a receptionist's handle reaches only its own file. A receptionist file opens only if its `application_id`, receptionist id and instance id match. Migrations are forward-only: `src/store/migrations/{registry,receptionist}/NNNN_name.sql`, applied in order, each in a transaction, recorded in `schema_migrations`. Never edit a shipped migration; add the next number. A receptionist whose migration fails is set to `blocked` and the others still open. `npm run build` copies the `.sql` files into `dist/` (`scripts/copy-assets.mjs`).
 
 ### Operations
 
-Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). An operation (`src/operations/types.ts`) has a dotted unique name, a static description written as a string literal, Zod input and output schemas, a non-empty scope list (`read`; `write` or `admin` for anything that changes state), an optional confirmation and a handler. Handlers reach core code only through `ctx.services`. The output schema never has a field that can carry a secret; `registry.invoke` parses the input and the output, so a handler cannot return anything undeclared. An optional `next` field in the output is printed as the `Next:` line.
+Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). An operation (`src/operations/types.ts`) has a dotted unique name, a static description written as a string literal, Zod input and output schemas, a non-empty scope list (`read`; `read_sensitive` for caller text such as messages and transcripts; `write` or `admin` for anything that changes state), an optional confirmation and a handler. Handlers reach core code only through `ctx.services`. The output schema never has a field that can carry a secret; `registry.invoke` parses the input and the output, so a handler cannot return anything undeclared. An optional `next` field in the output is printed as the `Next:` line.
 
 To add an operation: define it under `src/operations/ops/`, list it in `ALL_OPERATIONS` in `src/operations/index.ts`, then expose it on the CLI from a command module in `src/cli/commands/` that exports `registerCommands(program)` and calls `registerOperationCommand(parent, operation, { name, arguments, options })` (`src/operations/commander.ts`). The helper maps arguments and flags to the input, adds `--home`, `--json` and `--yes`, asks for confirmation where the operation needs it (`--yes` only satisfies a confirmation marked `scriptable`), calls the handler through the registry and prints the result with `src/cli/output.ts`.
 
@@ -194,6 +196,20 @@ The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps
 Each time the resolver selects an adapter for a session it writes an `adapter_selected` row to that receptionist's `audit_log`, with the session id and the adapter id.
 
 Two tests keep the mechanism static and isolated (`apps/receptionist/test/boundary/`): no file under `src/adapters/` imports from `core/`, `http/`, `cli/`, `home/` or `store/` or names the registry or the resolver (the one written exception is `secrets.local`, which opens its file with the private mode from `home/guards`), no module but `core/main.ts` calls `createRegistry` or `createResolver`, and nothing under `src/` loads a module with `import(` or `require(`, finds adapters by listing a directory or reads an adapter path from the environment. The CLI entry's own `import(` calls, which wait for the Node version check, are the one exception: literal paths, none of them an adapter. To add an adapter, import its descriptor in `src/adapters/index.ts` and name it in `ADAPTERS`.
+
+### Messages and call records
+
+Each receptionist keeps its calls, their turns and the messages taken in its own `cardea.db` (migration `0004_calls_messages.sql`); nothing reads across receptionists. A call is written once, in one transaction at call end, by `recordCall` in `apps/receptionist/src/calls/sqlite-store.ts` (the outcome sink of the call host): the call row, its turns (none when recording was off, only those before the stop when it was stopped), the message and a `call_recorded` audit row holding ids, the outcome kind and the runtime and model ids, never text. Nothing is written during the call.
+
+```sh
+cardea messages list <slug> [--unread]   # newest first, with ids
+cardea messages show <slug> <id>
+cardea messages read <slug> <id>   # marks it read; audited as message_read
+cardea calls list <slug>
+cardea calls show <slug> <id>   # summary and transcript need read_sensitive
+```
+
+Every command takes `--home` and `--json`. What a caller said (caller name, callback number, reason, note, summary, transcript text) is untrusted data: the operations mark those fields, plain-text output prints them quoted and escaped under a `Quoted caller text:` header after the other fields, and the API and MCP return them in a separate `untrusted` field (see `docs/control-surfaces.md`). Retention and deletion of these records come in E5; until then they are kept.
 
 Before opening a PR:
 

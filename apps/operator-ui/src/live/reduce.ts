@@ -23,6 +23,7 @@ export const HANDLED_TYPES = [
   'recording.state',
   'takeover.state',
   'session.ended',
+  'translation.ready',
 ] as const;
 
 export type HandledType = (typeof HANDLED_TYPES)[number];
@@ -34,7 +35,18 @@ export interface SpokenLine {
   text: UntrustedText;
   /** False after a recording stop: shown live, not stored with the call. */
   stored: boolean;
+  /** The operator's-language translation of this line, when translation is on (ui-translation). */
+  translation?: LineTranslation;
 }
+
+/** A translation shown under its line. `language` is a checked language code; `text` stays untrusted. */
+export interface LineTranslation {
+  language: string;
+  text: UntrustedText;
+}
+
+/** The same pattern the server's language codes pass (`LANGUAGE_CODE`). */
+const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
 export type EventLineKind = 'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover';
 
@@ -265,6 +277,16 @@ function apply(view: SessionView, event: StreamEvent) {
         turns: num(data.turns),
         endedAt: time(event.at),
       };
+      return;
+    }
+    case 'translation.ready': {
+      // Attached to the line it translates; a translation of a line this panel does not hold is dropped.
+      const text = textOf(event, 'text');
+      const ofSeq = num(data.ofSeq);
+      const language = str(data.language);
+      if (!text || ofSeq === undefined || !language || !LANGUAGE.test(language)) return;
+      const line = view.lines.find((l): l is SpokenLine => l.seq === ofSeq && l.kind !== 'event');
+      if (line) line.translation = { language, text };
       return;
     }
     default:
