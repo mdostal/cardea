@@ -13,7 +13,8 @@ import {
 import { createLogger } from '../../src/log/logger.js';
 import { redact } from '../../src/log/redact.js';
 
-const VALUE = 'sk-placeholder-value-1234';
+// Not shaped like any provider's key, so the repository scan stays clean.
+const VALUE = 'placeholder-secret-value-1234';
 const key = parseSecretKey('studio/secrets.local/PROBE');
 const NAME = encodeSecretKey(key);
 
