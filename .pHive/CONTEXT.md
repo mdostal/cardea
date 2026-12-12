@@ -15,6 +15,8 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Memory**: a receptionist's own built-in memory system, replaceable or extendable by other memory adapters (D18). The knowledge graph is what the built-in memory holds.
 - **Capability level**: how much a receptionist is allowed to do (D19). Basic: take a call, screen it, forward to the operator if it fits, otherwise book on the calendar. Next: answer from knowledge within response rules the operator sets. A receptionist type (incoming calls only, full, internal call centre) is a level plus its adapters.
 - **Response rules**: the operator's settings for whether a receptionist may answer, what it may and may not say, and from which knowledge.
+- **Screener**: what a receptionist is at its core (D21): a back-and-forth conversation on a phone call or in a meeting that finds out who the other party is and what they need, then forwards, books or closes.
+- **Conversation engine**: the extractable module that runs a back-and-forth conversation with memory (D22). It knows nothing about receptionists; screening, forwarding and booking sit on top of it. Other products can reuse it.
 - **First call**: the opening conversation, which Cardea always takes herself. Text chat from S2, voice from S4.
 - **BookingRequest / intake session**: the one normalized record that all four intake channels (widget, chat, external webhook, email) produce. Stored in `intake_sessions`.
 - **Pipeline stages**: 1 intake, 2 provenance and trust lookup, 3 vetting and OSINT, 4 policy and routing, 5 booking fulfilment and dossier, 6 post-call feedback. See `docs/deep-dive/00-preface.md` §2.
@@ -40,7 +42,7 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Standalone mode vs Pantheon mode**: standalone (OAuth, REST, local SQLite) is what ships first and must be complete on its own (D9). Pantheon mode, through the sibling gods, is a later optional tie-in behind the same connector interfaces.
 - **Sibling gods**: Janus (operator UI), Portunus (secrets), Heimdall (LLM routing), Rolodex (contacts), Mnemosyne (memory), Consus / Votum (approvals), Echo (voice), Suada (leads), GigRadar (jobs), Argus (telemetry), Hermes (notifications and agents).
 - **L2 service**: Pantheon's contract for a god that runs as an HTTP service with `/health`, registered in `pantheon.gods.yaml`.
-- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D20**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
+- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D23**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
 
 ## Key paths
 
@@ -66,6 +68,6 @@ No application code exists yet. S0 adds the source paths; list them here when it
 
 - `docs/deep-dive/00-preface.md`: pipeline, taxonomy, verdicts, dossier format, non-goals.
 - `docs/deep-dive/01-architecture-and-contracts.md`: threat model, API, webhooks, MCP tools, adapters, data model.
-- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D20.
+- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D23.
 - `docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`: voice pipeline, phone provisioning, cost tiers.
 - `pantheon-v2/docs/PANTHEON-CONTRACTS.md` and `pantheon-v2/docs/PORTS.md`: the L2 contract and port registry (sibling repo).

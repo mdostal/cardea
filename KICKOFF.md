@@ -10,12 +10,14 @@ An ungated public booking link lets any cold salesperson, agency reseller, or ca
 2. **Zero blind meetings.** Every meeting that *does* earn a slot (or arrives externally via Retrofit Shield) gets automatic **Call Openers**, a **1-screen Cheatsheet**, an internal **Pre-Call Dossier**, and a **direct link to notes/pre-work** copied straight into the linked private/companion calendar description or emailed to the operator's linked inbox.
 3. **Zero friction for people who belong there.** Verified clients, warm referrals, hiring managers tied to active GigRadar applications, and active Suada prospects fast-track cleanly.
 
-## Epic order (as of 2026-12-11, D8–D20)
+## Epic order (as of 2026-12-11, D8–D23)
+
+The core purpose is a conversational screener that joins phone calls and meetings (D21).
 
 1. **Standalone foundation**: service, several receptionists per install, settings and setup wizard framework, adapter mechanism, secrets, CI. Merges to `dev` as a milestone.
-2. **Memory and knowledge graph**: each receptionist's built-in memory, pluggable memory adapters. First release follows.
-3. **Basic call receptionist**: phone provider, voice and LLM adapters; take the call, screen it, forward if it fits, otherwise book on the calendar.
-4. **Response rules and answers from knowledge**: what a receptionist may say, and from which knowledge.
+2. **Conversation engine and phone calls**: an extractable back-and-forth conversation module with built-in memory (D22); phone number, call, speech and LLM adapters; the wizard binds a number; the receptionist takes a call, screens it, forwards it if it fits, otherwise books on the calendar. The first release follows (D23).
+3. **Joining meetings**: the same screener joins a meeting.
+4. **Deeper memory and knowledge graph, response rules, receptionist types** (incoming calls only, full, internal call centre with a different memory adapter).
 5. Later, order to be set: self-hosting guide, calendar briefings for existing bookings (Retrofit Shield, S1 below), web chat front desk (S2), operator queue (S3), tier tokens (S5), email intake (S6), Pantheon mode.
 
 The slice table below is the original plan. Its descriptions still hold for the epics that implement them; its order and its Pantheon dependencies do not.
