@@ -21,6 +21,6 @@ export {
   type OwnedNumber,
   type PurchaseConfirmation,
 } from './numbers.js';
-export type { CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from './outcome.js';
+export type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from './outcome.js';
 export type { ScreeningConfig, ScreeningPolicy } from './screening.js';
 export type { RuntimeCapabilities, RuntimeEvent, VoiceRuntimeAdapter } from './voice-runtime.js';
