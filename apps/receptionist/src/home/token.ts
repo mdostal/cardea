@@ -1,9 +1,10 @@
 // The operator token (R0.5): 256 bits from the CSPRNG, kept in the install secrets.env and never
 // printed or logged. Showing and rotating it are operations of their own (F3a).
-import { Secret } from '@cardea/conversation';
+
 import { randomBytes } from 'node:crypto';
 import { closeSync, constants, existsSync, fsyncSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import { Secret } from '@cardea/conversation';
 import { openPrivate } from './guards.js';
 import type { HomePath } from './resolve.js';
 

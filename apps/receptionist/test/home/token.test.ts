@@ -1,7 +1,7 @@
-import { Writable } from 'node:stream';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import { dirname, join } from 'node:path';
+import { Writable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, readOperatorToken, secretsPath } from '../../src/home/token.js';

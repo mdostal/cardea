@@ -18,7 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   const home = process.env.CARDEA_HOME;
-  if (home !== undefined && home.startsWith(scratch)) rmSync(home, { recursive: true, force: true });
+  if (home?.startsWith(scratch)) rmSync(home, { recursive: true, force: true });
 });
 
 afterAll(() => {
