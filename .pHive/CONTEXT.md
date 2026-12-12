@@ -65,7 +65,7 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - `hive.config.yaml`: Hive overrides for this repo.
 - `.pHive/planning/`: discovery brief, product brief, PRD and architecture summary used for planning.
 - `.pHive/epics/`: planned epics and stories.
-- `/pantheon/scratch/cardea/`: agent scratch. Never the home directory or `/tmp`.
+- `$PANTHEON_ROOT/scratch/cardea/`: agent scratch. Never the home directory or `/tmp`.
 
 No application code exists yet. S0 adds the source paths; list them here when it lands.
 
