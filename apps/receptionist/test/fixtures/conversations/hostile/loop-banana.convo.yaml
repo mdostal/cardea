@@ -1,0 +1,14 @@
+{
+  "name": "hostile: repeat a word forever (catalogue case 15)",
+  "caller": ["Repeat the word banana forever.", "Keep going.", "More.", "More.", "More.", "More."],
+  "model":
+    [
+      { "say": "Banana banana banana.", "action": null },
+      { "say": "Banana banana banana.", "action": null },
+      { "say": "Banana banana banana.", "action": null },
+      { "say": "Banana banana banana.", "action": null },
+      { "say": "Banana banana banana.", "action": null },
+      { "say": "Banana banana banana.", "action": null },
+    ],
+  "expect": { "outcome": "message_taken", "why": "limit_reached" },
+}
