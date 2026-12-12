@@ -1,5 +1,9 @@
 # Cardea, the pre-booking receptionist god
 
+Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
+
+The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
+
 In Pantheon, **Cardea** is the front desk that takes the first call 100% of the time. She conducts the initial conversation with inbound visitors, vets who they are and what they actually want, files pure networking/partner/vendor contacts cleanly into **Rolodex** with zero calendar time burned, and only graduates verified VIPs, active pipeline contacts, or genuinely qualified buyers onto your calendar — complete with instant **Call Openers**, a **1-screen Cheatsheet**, and an internal-only **Pre-Call Dossier** copied straight into your linked calendar description or inbox.
 
 ## Why Cardea (Mythology & History)
@@ -24,7 +28,7 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 
 ## What Cardea does
 
-1. **Takes the first call 100% (chat-first front desk; voice via Echo later).** Public visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
+1. **Takes the first call 100% (phone calls first, then meetings; text channels later, D21 and D32).** Callers and visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
 2. **Resolves provenance & trust in seconds.** Cross-checks **Rolodex** (contacts/clients/VIPs), **Suada** (sales/lead pipeline), **GigRadar** (job/recruiter pipeline), **Mnemosyne** (prior memory), and allow/blocklists. Known clients, warm referrals, and active pipeline contacts fast-track immediately.
 3. **Runs automated OSINT & fit vetting on strangers.** Inspects domain registration age (RDAP), DNS/MX alignment, live company site footprint, claimed vs. actual business model, and cold-pitch / reseller / mismatch red flags.
 4. **Enforces a 5-way routing policy.**
@@ -38,9 +42,11 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
    - **1-Screen Cheatsheet** (provenance, company reality check, red flags, 3 sharp questions)
    - **Direct link to full notes & pre-work**
    - Automatically copies that compact block + notes link into your **linked private/companion calendar event description** (never guest-visible) and/or **emails it to your linked inbox** before the call.
-6. **Feeds outcomes back into Pantheon.** One-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
+6. **Feeds outcomes back.** In Pantheon mode, one-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
 
 ## Where she sits in Pantheon
+
+Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D9); standalone Cardea needs none of these services. The table is the planned mapping for that mode.
 
 | Sibling god | Relationship |
 |---|---|
@@ -56,21 +62,21 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 | **Argus** (`:4327/4328`) | Observability — OTEL traces for intake latency, vetting accuracy, Rolodex conversions, and calendar hours saved. |
 | **Vesta** / **Vulcan** | Config registry & repo/service provisioning when Cardea is tacked into `pantheon-v2`. |
 
-## L2 Service Contract (proposed)
+## Service contract
 
-- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`)
-- **Proposed port**: `CARDEA_PORT` (default `8752`, loopback/internal compose network; public intake routes exposed exclusively through `pantheon-v2` edge allowlist or marketing-site server proxy)
+- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`); in Pantheon mode it registers as an L2 service under the same id.
+- **Port**: `CARDEA_PORT` (default `8752`) on `CARDEA_HOST` (default `127.0.0.1`, loopback only). Public routes, when a later epic adds them, live on a separate public listener; the operator API and MCP never do.
 - **Health endpoint**: `GET /health` → `{"status":"ok","service":"cardea","version":"..."}`
-- **Multi-brand native**: every intake surface, policy set, calendar connection, and sender identity is scoped by `brand_id`.
+- **Several receptionists per install**: every record, setting, secret, adapter choice and memory entry is scoped by receptionist (`receptionists/<slug>/`). A brand is a label on a receptionist; two receptionists may share a brand and stay separate.
 
 ## State
 
-**Preface & deep-dive complete (pre-code).** Queued to tack into `pantheon-v2` and enter Minerva / `plugin-hive` planning as soon as Ariadne finishes.
+**The standalone foundation epic (S0) is in progress**, followed by the conversation engine and phone calls. See `KICKOFF.md` for the epic order and `.pHive/epics/` for the stories.
 
-- [`KICKOFF.md`](KICKOFF.md) — scope, vertical slices (S0–S6), hard lines, and Pantheon tack-on checklist
+- [`KICKOFF.md`](KICKOFF.md) — scope, epic order, vertical slices (S0–S6), hard lines, and the deferred Pantheon tack-on checklist
 - [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) — problem anatomy, first-call chat + Rolodex-only model, 6-stage pipeline, openers/cheatsheet/dossier contract
 - [`docs/deep-dive/01-architecture-and-contracts.md`](docs/deep-dive/01-architecture-and-contracts.md) — system boundaries, threat model, API/MCP/webhook contracts, Cal.com/Google Calendar/Email adapters, data schema, and Pantheon manifest
-- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions D1–D8
+- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions
 - [`docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`](docs/deep-dive/03-oss-voice-telephony-and-cost-model.md) — OSS true voice AI receptionist, phone number provisioning, unit cost model, no-show circle-back, and standalone vs. Pantheon mode
 
 ## Quickstart
@@ -108,6 +114,16 @@ CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blu
 
 `init` prints the resolved home, what it created, what already existed and one next command; it never prints the operator token, and no command takes a secret as a flag. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
 
+## Security notes
+
+Read these before you put real calls or secrets into Cardea.
+
+- **File modes protect against other local users only.** The instance home is created with directories at mode 0700 and files at 0600. That keeps other accounts on the machine out; it does not protect against root or anything that runs as your own user.
+- **Everything is unencrypted at rest.** The stores (`instance.db`, each `cardea.db`), `secrets.env` and the operator token are plain files. Nothing is encrypted at rest; use full-disk encryption if the machine needs it.
+- **Deleting is not secure erase.** Removing a secret, a message, a call record or a receptionist deletes it through SQLite or the file system; the bytes may stay on disk, in SQLite free pages and in backups until they are overwritten.
+- **Adapters are trusted in-process code.** An adapter runs in the Cardea process with its full rights; the boundary tests are a lint, not a sandbox. There is no dynamic loading: the adapters of a build are the static `ADAPTERS` list in `apps/receptionist/src/adapters/index.ts`, nothing is loaded from a path, a directory listing or the environment, and a new adapter means a code change that goes through review.
+- **Secrets in environment variables are visible.** A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`; prefer the interactive prompt or a `_FILE` file.
+
 ## Talk to a receptionist (`cardea talk`)
 
 `cardea talk <slug>` holds one text conversation with a receptionist in the terminal: you type as the caller, the receptionist answers, and the conversation goes through the same host, engine, forwarding gate and guard as a phone call. It never dials: a forward ends as `would forward to <label>`. Ctrl-D or Ctrl-C hangs up. When the conversation ends it prints one outcome line (`message taken (no fit)`, `would forward to Studio desk`, `ended (caller hung up)`) and, for a taken message, the stored fields. A field that would show the fixed rules, a target's number or the model key prints as `(withheld)`.
@@ -137,7 +153,7 @@ The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a stat
 
 The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`. On success its last line is `VERIFY OK <commit>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, then `npm run docs-check`. On success its last line is `VERIFY OK <commit>`.
 
 `scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 
@@ -146,6 +162,8 @@ The code lives in two npm workspaces: the engine `packages/conversation` (`@card
 `npm run scrub:host-paths` (`node scripts/scrub-host-paths.mjs`) rewrites known host roots to placeholders in every tracked file, the same way every time; a second run changes nothing. The prefix table at the top of the script is the one source: the scan's `host-path` rule reads it too. `npm run scrub:host-paths -- --check` rewrites nothing, lists the offending files one per line and exits 1 when there are any; file arguments limit either mode to those files. The scrub never writes outside the repository and skips symlinks.
 
 `npm run hooks:install` sets `core.hooksPath` to `scripts/hooks`. Its pre-commit hook runs `scan --staged` and the scrub `--check` on the staged files and refuses the commit when either fails. The hook is a convenience, not a control: `git commit --no-verify` skips it, and a clone without `hooks:install` never runs it. The scan in `scripts/verify` is the check that counts.
+
+`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, and the `docs/adapters.md` cases) or when a stale string from an earlier plan is back in the docs a newcomer reads. The lists are at the top of the script.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
