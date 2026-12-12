@@ -1,7 +1,7 @@
 name: cardea-s3-memory-rules
 title: "Deeper memory and knowledge graph, response rules, receptionist types"
 status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
-target_codebase: /pantheon/code/cardea
+target_codebase: $PANTHEON_ROOT/code/cardea
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls
 version_bump: minor   # proposed

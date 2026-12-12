@@ -1,6 +1,6 @@
 # Research Brief: cardea-s0-foundation
 
-Sources: S0 raw findings (`/pantheon/scratch/cardea/plan/s0/research-raw.md`, cited as S0 §n), the knowledge-graph, first-run and git-flow research (`/pantheon/scratch/cardea/plan/s0/research-raw-knowledge.md`, cited as K §n), and the S1 and S2 raw findings where they affect the foundation. Sibling repos are in `/pantheon/code`. No application code exists in Cardea yet. The direction changed at the first design gate (D8 revised, D9 to D11): this epic is a standalone foundation, so the Pantheon registration findings are kept only in the closing section.
+Sources: S0 raw findings (`$PANTHEON_ROOT/scratch/cardea/plan/s0/research-raw.md`, cited as S0 §n), the knowledge-graph, first-run and git-flow research (`$PANTHEON_ROOT/scratch/cardea/plan/s0/research-raw-knowledge.md`, cited as K §n), and the S1 and S2 raw findings where they affect the foundation. Sibling repos are in `$PANTHEON_ROOT/code`. No application code exists in Cardea yet. The direction changed at the first design gate (D8 revised, D9 to D11): this epic is a standalone foundation, so the Pantheon registration findings are kept only in the closing section.
 
 ## 1. Summary
 
@@ -27,7 +27,7 @@ The foundation must produce a TypeScript service on port 8752, a command-line fi
 
 ## 4. Constraints
 
-- Operator: GitHub release at 0.1.0, BDD, standalone first, nothing personal in git, 8752 never public, feature branch to `dev` by PR, `dev` to `main` per epic with the full suite, then a tag and release. Nothing agent-made outside `/pantheon`.
+- Operator: GitHub release at 0.1.0, BDD, standalone first, nothing personal in git, 8752 never public, feature branch to `dev` by PR, `dev` to `main` per epic with the full suite, then a tag and release. Nothing agent-made outside `$PANTHEON_ROOT`.
 - `node:sqlite` is Stability 1.2 (release candidate) from Node v24.15.0; on Node 22 it is still 1.1. The class is renamed in Node 28 nightlies (DEP0210), so isolate it behind one adapter (K Q3). Declare `engines` `>=24.15`.
 - Local checks on Node 24.18.1 / SQLite 3.53.1: FTS5 (including `trigram` and `porter unicode61`), JSON functions and recursive CTEs are compiled in. Rolodex's note that FTS5 is missing applies to Node 22.12 only (K Q3).
 - SQLite `foreign_keys` is off by default per connection and must be enabled; WAL plus `busy_timeout` as Rolodex does.

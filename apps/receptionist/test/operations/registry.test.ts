@@ -1,0 +1,220 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import { type ZodType, z } from 'zod';
+import { listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { createOperationContext } from '../../src/operations/context.js';
+import { ALL_OPERATIONS, operations } from '../../src/operations/index.js';
+import { ConfirmationRequiredError, createOperationRegistry, OperationError } from '../../src/operations/registry.js';
+import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
+import type { Slug } from '../../src/store/slug.js';
+
+const opsDir = fileURLToPath(new URL('../../src/operations/ops', import.meta.url));
+const SECRET_NAME = /token|secret|key|pass|credential/i;
+const home = '/nonexistent/cardea-home' as HomePath;
+
+function stubServices(overrides: Partial<OperationServices> = {}): OperationServices {
+  return {
+    initInstance: vi.fn(async (h, input) => ({
+      ok: true as const,
+      home: h,
+      slug: input.slug,
+      created: ['home', 'registry', 'operator token', 'receptionist'] as const,
+      existed: [],
+    })),
+    createReceptionist: vi.fn(async (_h, input) => ({ ok: true as const, slug: input.slug, recovered: false })),
+    listReceptionists: vi.fn(async () => [
+      { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
+      { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
+    ]),
+    ...overrides,
+  };
+}
+
+function op(overrides: Partial<AnyOperation>): AnyOperation {
+  return {
+    name: 'example.op',
+    description: 'An example operation.',
+    input: z.strictObject({}),
+    output: z.strictObject({}),
+    scopes: ['read'],
+    handler: async () => ({}),
+    ...overrides,
+  };
+}
+
+/** Every property name anywhere in a schema's JSON Schema form, objects, arrays and unions included. */
+function propertyNames(schema: ZodType): string[] {
+  const names: string[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (typeof node === 'object' && node !== null) {
+      for (const [key, value] of Object.entries(node)) {
+        if ((key === 'properties' || key === 'patternProperties') && typeof value === 'object' && value !== null) {
+          names.push(...Object.keys(value));
+        }
+        walk(value);
+      }
+    }
+  };
+  walk(z.toJSONSchema(schema, { io: 'output' }));
+  return names;
+}
+
+describe('operations registry (B2.17)', () => {
+  it('registry refuses duplicates and empty scopes', () => {
+    expect(() => createOperationRegistry([op({ name: 'receptionist.add' }), op({ name: 'receptionist.add' })])).toThrow(
+      /"receptionist\.add" is registered twice/,
+    );
+    expect(() => createOperationRegistry([op({ name: 'receptionist.remove', scopes: [] })])).toThrow(
+      /"receptionist\.remove" has an empty scope list/,
+    );
+    expect(() => createOperationRegistry([op({ name: 'x.y', scopes: ['root' as 'read'] })])).toThrow(
+      /"x\.y" has an unknown scope "root"/,
+    );
+    expect(() => createOperationRegistry([op({ name: 'Receptionist Add' })])).toThrow(
+      /"Receptionist Add" needs a dotted lower-case name/,
+    );
+    expect(() => createOperationRegistry([op({ name: 'x.y', description: '' })])).toThrow(/"x\.y" needs a static/);
+    expect(() => createOperationRegistry([op({ name: 'x.y', output: {} as ZodType })])).toThrow(/"x\.y" needs Zod/);
+    expect(createOperationRegistry([op({ name: 'a.b' }), op({ name: 'a.c' })]).operations).toHaveLength(2);
+  });
+
+  it('first operations are registered', () => {
+    const names = operations.operations.map((o) => o.name);
+    expect(names).toEqual(expect.arrayContaining(['init', 'receptionist.add', 'receptionist.list']));
+    expect(new Set(names).size).toBe(names.length);
+    for (const o of operations.operations) {
+      expect(o.name).toMatch(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/);
+      expect(o.description.trim()).not.toBe('');
+      expect(o.input).toBeInstanceOf(z.ZodType);
+      expect(o.output).toBeInstanceOf(z.ZodType);
+      expect(o.scopes.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('mutating operations need write or admin and the list needs only read', () => {
+    const scopes = (name: string) => operations.get(name)?.scopes ?? [];
+    for (const name of ['init', 'receptionist.add']) {
+      expect(scopes(name).some((s) => s === 'write' || s === 'admin')).toBe(true);
+    }
+    expect(scopes('receptionist.list')).toEqual(['read']);
+  });
+
+  it('no output schema of the first operations has a field that can carry a secret', () => {
+    for (const o of ALL_OPERATIONS) {
+      const names = propertyNames(o.output);
+      expect(names.length, o.name).toBeGreaterThan(0);
+      expect(
+        names.filter((n) => SECRET_NAME.test(n)),
+        o.name,
+      ).toEqual([]);
+    }
+    // The walk itself sees nested fields.
+    expect(propertyNames(z.strictObject({ a: z.array(z.strictObject({ apiKey: z.string() })) }))).toContain('apiKey');
+  });
+
+  it('operation descriptions are string literals', () => {
+    const files = listSourceFiles(opsDir);
+    expect(files.length).toBeGreaterThan(0);
+    const found: string[] = [];
+    const bad: string[] = [];
+    for (const file of files) {
+      const sf = parseFile(file);
+      const visit = (node: ts.Node): void => {
+        if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'description') {
+          const init = node.initializer;
+          if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) found.push(init.text);
+          else bad.push(`${join('ops', file.slice(opsDir.length))}: ${init.getText(sf)}`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    }
+    expect(bad).toEqual([]);
+    for (const o of ALL_OPERATIONS) expect(found).toContain(o.description);
+  });
+});
+
+describe('invoking an operation through the registry', () => {
+  it('parses the input, calls the service with the slug and returns the declared output', async () => {
+    const services = stubServices();
+    const ctx = createOperationContext({ home, via: 'cli', services });
+    const out = await operations.invoke(ctx, 'receptionist.add', {
+      slug: 'personal',
+      brand: '  Example Studio ',
+      blurb: 'Personal calendar.',
+    });
+    expect(services.createReceptionist).toHaveBeenCalledWith(home, {
+      slug: 'personal',
+      brand: 'Example Studio',
+      blurb: 'Personal calendar.',
+    });
+    expect(out).toEqual({ slug: 'personal', recovered: false, next: 'cardea receptionist list' });
+  });
+
+  it('refuses a bad slug with the fix and never calls the service', async () => {
+    const services = stubServices();
+    const ctx = createOperationContext({ home, via: 'api', services });
+    await expect(operations.invoke(ctx, 'receptionist.add', { slug: '../etc', brand: 'B', blurb: '' })).rejects.toThrow(
+      /use 1 to 32 characters/,
+    );
+    await expect(
+      operations.invoke(ctx, 'receptionist.add', { slug: 'ok', brand: 'B', blurb: '', extra: 1 }),
+    ).rejects.toThrow();
+    expect(services.createReceptionist).not.toHaveBeenCalled();
+  });
+
+  it('turns a service failure into an OperationError with its reason', async () => {
+    const ctx = createOperationContext({
+      home,
+      via: 'cli',
+      services: stubServices({ initInstance: async () => ({ ok: false, reason: 'the home is not writable; fix X' }) }),
+    });
+    const call = operations.invoke(ctx, 'init', { receptionist: 'studio', brand: 'Example Studio', blurb: 'b' });
+    await expect(call).rejects.toBeInstanceOf(OperationError);
+    await expect(call).rejects.toThrow('the home is not writable; fix X');
+  });
+
+  it('lists slug, brand and state only', async () => {
+    const ctx = createOperationContext({ home, via: 'mcp', services: stubServices() });
+    expect(await operations.invoke(ctx, 'receptionist.list', {})).toEqual({
+      receptionists: [
+        { slug: 'studio', brand: 'Example Studio', state: 'ready' },
+        { slug: 'personal', brand: 'Example Studio', state: 'blocked' },
+      ],
+    });
+  });
+
+  it('a handler returning an undeclared field fails the output schema', async () => {
+    const registry = createOperationRegistry([
+      op({ name: 'leaky.op', handler: async () => ({ operatorToken: 'not-a-real-value' }) }),
+    ]);
+    const ctx = createOperationContext({ home, via: 'api', services: stubServices() });
+    await expect(registry.invoke(ctx, 'leaky.op', {})).rejects.toThrow();
+  });
+
+  it('enforces a confirmation the operation requires', async () => {
+    const handler = vi.fn(async () => ({}));
+    const registry = createOperationRegistry([
+      op({
+        name: 'example.danger',
+        scopes: ['admin'],
+        input: z.strictObject({ really: z.boolean() }),
+        confirm: { required: (i) => i.really, describe: () => 'This changes everything.', scriptable: false },
+        handler,
+      }),
+    ]);
+    const ctx = createOperationContext({ home, via: 'api', services: stubServices() });
+    await expect(registry.invoke(ctx, 'example.danger', { really: true })).rejects.toBeInstanceOf(
+      ConfirmationRequiredError,
+    );
+    expect(handler).not.toHaveBeenCalled();
+    await registry.invoke(ctx, 'example.danger', { really: false });
+    await registry.invoke(ctx, 'example.danger', { really: true }, { confirmed: true });
+    expect(handler).toHaveBeenCalledTimes(2);
+    await expect(registry.invoke(ctx, 'no.such', {})).rejects.toThrow(/no operation "no.such"/);
+  });
+});

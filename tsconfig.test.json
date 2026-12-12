@@ -8,5 +8,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["vitest.config.ts", "test/**/*.ts", "packages/*/test/**/*.ts", "apps/*/test/**/*.ts"]
+  "include": ["vitest.config.ts", "test/**/*.ts", "packages/*/test/**/*.ts", "apps/*/test/**/*.ts"],
+  "exclude": ["apps/operator-ui"]
 }

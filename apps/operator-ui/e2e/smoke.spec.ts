@@ -1,0 +1,89 @@
+// The browser smoke for the operator UI, run by `npm run ui:e2e` (plain Node, which strips the types).
+// It builds the app, serves it from the fake operator listener with the real CSP, opens it in headless
+// Chromium at the design width (400 x 720) and checks the shell. Without an installed Chromium it
+// prints `skipped: no browser installed` and exits 0, so the command is safe on any machine.
+// Install a browser with `npx playwright-core install chromium-headless-shell`, or name an existing
+// Chromium binary in `CARDEA_UI_E2E_CHROMIUM`.
+import { fileURLToPath } from 'node:url';
+import { type Browser, chromium } from 'playwright-core';
+import { build } from 'vite';
+import { startFakeServer } from './fake-server.mjs';
+
+export const SKIP_LINE = 'skipped: no browser installed';
+
+/** Launches headless Chromium, or returns null when Playwright has no browser installed. */
+async function launch(): Promise<Browser | null> {
+  try {
+    const executablePath = process.env.CARDEA_UI_E2E_CHROMIUM || undefined;
+    return await chromium.launch({ headless: true, executablePath });
+  } catch (error) {
+    if (error instanceof Error && /Executable doesn't exist|playwright[\w-]* install/i.test(error.message)) return null;
+    throw error;
+  }
+}
+
+function fail(message: string): never {
+  console.error(`ui:e2e failed: ${message}`);
+  process.exit(1);
+}
+
+async function main() {
+  const browser = await launch();
+  if (!browser) {
+    console.log(SKIP_LINE);
+    return;
+  }
+
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const dist = fileURLToPath(new URL('../dist', import.meta.url));
+  try {
+    await build({ root, configFile: `${root}/vite.config.ts`, mode: 'production', logLevel: 'warn' });
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
+
+  const server = await startFakeServer({ dist });
+  const problems: string[] = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 400, height: 720 } });
+    page.on('console', (message) => {
+      if (/Content Security Policy|Refused to/i.test(message.text())) problems.push(`CSP: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== server.url && url.protocol !== 'data:') problems.push(`off-origin request: ${url.origin}`);
+    });
+
+    await page.goto(`${server.url}/`);
+    // Unknown address goes home; the shell is one column with the bottom navigation.
+    await page.waitForURL(`${server.url}/live`);
+    await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
+    const layout = await page.locator('.shell').getAttribute('data-layout');
+    if (layout !== 'one-column') problems.push(`layout at 400 px is ${layout}`);
+    const links = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents();
+    const expected = ['Live', 'Calls', 'Messages', 'Talk', 'Settings', 'Approvals'];
+    if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
+
+    // A production build starts signed out, so the switcher reports it cannot list receptionists.
+    await page.getByRole('status').filter({ hasText: 'Receptionists unavailable' }).waitFor();
+
+    await page.getByRole('link', { name: 'Calls' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Calls' }).waitFor();
+
+    // From 900 px: two panes.
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.locator('.shell[data-layout="two-pane"]').waitFor();
+  } catch (error) {
+    problems.push(error instanceof Error ? error.message : String(error));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+
+  if (problems.length > 0) fail(problems.join('\n'));
+  console.log('ui:e2e ok: shell, navigation and layouts render under the CSP with no off-origin requests');
+}
+
+await main();

@@ -27,7 +27,7 @@ describe('engine conformance', () => {
     const ctx: DoctorContext = Object.freeze({
       scopeId: 'r1',
       displayName: 'Front desk',
-      dir: '/home/r1/adapters/toy.a',
+      dir: '/opt/cardea/r1/adapters/toy.a',
       hasSecret: async (name: string) => name === 'api_key',
       env: () => undefined,
     });

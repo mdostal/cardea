@@ -26,7 +26,7 @@ describe('resolveHome', () => {
     expect(resolveHome({ flag: join(base, 'a', '..', 'b'), env: {} })).toBe(target);
   });
 
-  it('falls back to cardea under XDG_DATA_HOME, then under ~/.local/share', () => {
+  it('falls back to cardea under XDG_DATA_HOME, then under $HOME/.local/share', () => {
     const xdg = scratch();
     expect(resolveHome({ env: { XDG_DATA_HOME: xdg } })).toBe(join(xdg, 'cardea'));
     const home = scratch();

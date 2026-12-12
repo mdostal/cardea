@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../src/log/logger.js';
 import { redact } from '../../src/log/redact.js';
 
-const FAKE_SECRET = 'sk-test-fake-0000-not-real';
+const FAKE_SECRET = 'fake-secret-0000-not-real';
 const FAKE_BEARER = 'Bearer fake-token-0000';
 const FAKE_BODY = 'guest said: call me at the usual number';
 

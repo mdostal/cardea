@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -31,6 +32,17 @@ export default defineConfig({
       project('engine', './packages/conversation'),
       project('application', './apps/receptionist'),
       project('root', '.'),
+      {
+        // The browser app: components render in happy-dom, offline, against the fakes in test/support.
+        plugins: [react()],
+        test: {
+          name: 'operator-ui',
+          root: here('./apps/operator-ui'),
+          include: ['test/**/*.test.{ts,tsx}'],
+          environment: 'happy-dom',
+          setupFiles: [here('./test/setup.ts'), here('./apps/operator-ui/test/support/setup.ts')],
+        },
+      },
     ],
   },
 });
