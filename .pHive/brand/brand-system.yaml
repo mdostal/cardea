@@ -1,0 +1,318 @@
+# Cardea brand system. Schema: hive brand-system-schema.yaml plus accent, semantic, themes, contrast, verbal_identity.
+colors:
+  primary:
+    name: Threshold Teal
+    hex: '#14595C'
+    rgb: rgb(20, 89, 92)
+    cmyk: cmyk(78, 3, 0, 64)
+    pms: PMS 3292 C (nearest)
+    usage: 'Primary actions, links, active wizard step, the receptionist''s own presence. Dark mode uses
+      Lit Teal #6CC0BE.'
+  secondary:
+    name: Slate Ink
+    hex: '#2B3A4A'
+    rgb: rgb(43, 58, 74)
+    cmyk: cmyk(42, 22, 0, 71)
+    pms: PMS 5463 C (nearest)
+    usage: Secondary buttons, headings on light, terminal chrome, the doorframe in the mark.
+  neutral:
+    name: Ink
+    hex: '#1B2328'
+    rgb: rgb(27, 35, 40)
+    cmyk: cmyk(33, 13, 0, 84)
+    pms: PMS Black 6 C (nearest)
+    usage: Body text and strong lines on light surfaces.
+  surface:
+    name: Paper
+    hex: '#FAF8F4'
+    rgb: rgb(250, 248, 244)
+    cmyk: cmyk(0, 1, 2, 2)
+    pms: PMS 9224 C (nearest)
+    usage: 'Page background, light mode. Cards sit on white #FFFFFF. Dark mode page is Night #101619.'
+  accent:
+    name: Lamplight
+    hex: '#E0A030'
+    rgb: rgb(224, 160, 48)
+    cmyk: cmyk(0, 29, 79, 12)
+    pms: PMS 7409 C (nearest)
+    usage: 'The light through the door. One use per view: the live-call indicator, the mark''s light,
+      a single highlight. Never body text on light.'
+semantic:
+  success:
+    name: Success Green
+    hex: '#2E7D4F'
+    rgb: rgb(46, 125, 79)
+    cmyk: cmyk(63, 0, 37, 51)
+    pms: PMS 7739 C (nearest)
+    usage: Call forwarded, adapter healthy, approval granted.
+  warn:
+    name: Caution Amber
+    hex: '#8F5A00'
+    rgb: rgb(143, 90, 0)
+    cmyk: cmyk(0, 37, 100, 44)
+    pms: PMS 7511 C (nearest)
+    usage: Held for review, expiring token, degraded adapter. Deeper than Lamplight so text passes.
+  danger:
+    name: Alert Brick
+    hex: '#B3362E'
+    rgb: rgb(179, 54, 46)
+    cmyk: cmyk(0, 70, 74, 30)
+    pms: PMS 7621 C (nearest)
+    usage: Blocked caller, failed adapter, destructive action.
+  info:
+    name: Notice Blue
+    hex: '#1F5F99'
+    rgb: rgb(31, 95, 153)
+    cmyk: cmyk(80, 38, 0, 40)
+    pms: PMS 7691 C (nearest)
+    usage: Neutral information, untrusted-input markers, help text.
+themes:
+  light:
+    bg: '#FAF8F4'
+    surface: '#FFFFFF'
+    raised: '#F1EEE7'
+    border: '#D8D3C8'
+    text: '#1B2328'
+    muted: '#4B5860'
+    primary: '#14595C'
+    on_primary: '#FFFFFF'
+    accent: '#E0A030'
+    on_accent: '#1B2328'
+    secondary: '#2B3A4A'
+    success: '#2E7D4F'
+    warn: '#8F5A00'
+    danger: '#B3362E'
+    info: '#1F5F99'
+  dark:
+    bg: '#101619'
+    surface: '#182125'
+    raised: '#212C31'
+    border: '#33424A'
+    text: '#ECEFEF'
+    muted: '#A3B0B5'
+    primary: '#6CC0BE'
+    on_primary: '#0B1A1B'
+    accent: '#F0B84A'
+    on_accent: '#101619'
+    secondary: '#9FB3C8'
+    success: '#5CC48A'
+    warn: '#E8B04A'
+    danger: '#F08A80'
+    info: '#7DB4EA'
+contrast:
+  light:
+  - pair: Body text on page
+    fg: '#1B2328'
+    bg: '#FAF8F4'
+    ratio: 15.03
+    grade: AAA
+  - pair: Body text on card
+    fg: '#1B2328'
+    bg: '#FFFFFF'
+    ratio: 15.94
+    grade: AAA
+  - pair: Muted text on page
+    fg: '#4B5860'
+    bg: '#FAF8F4'
+    ratio: 6.91
+    grade: AA
+  - pair: Muted text on card
+    fg: '#4B5860'
+    bg: '#FFFFFF'
+    ratio: 7.33
+    grade: AAA
+  - pair: Primary as text/link on page
+    fg: '#14595C'
+    bg: '#FAF8F4'
+    ratio: 7.58
+    grade: AAA
+  - pair: Primary button label
+    fg: '#FFFFFF'
+    bg: '#14595C'
+    ratio: 8.04
+    grade: AAA
+  - pair: Accent button label
+    fg: '#1B2328'
+    bg: '#E0A030'
+    ratio: 7.01
+    grade: AAA
+  - pair: Secondary as text on page
+    fg: '#2B3A4A'
+    bg: '#FAF8F4'
+    ratio: 10.96
+    grade: AAA
+  - pair: Success text on card
+    fg: '#2E7D4F'
+    bg: '#FFFFFF'
+    ratio: 5.05
+    grade: AA
+  - pair: Warning text on card
+    fg: '#8F5A00'
+    bg: '#FFFFFF'
+    ratio: 5.78
+    grade: AA
+  - pair: Danger text on card
+    fg: '#B3362E'
+    bg: '#FFFFFF'
+    ratio: 6.03
+    grade: AA
+  - pair: Info text on card
+    fg: '#1F5F99'
+    bg: '#FFFFFF'
+    ratio: 6.66
+    grade: AA
+  dark:
+  - pair: Body text on page
+    fg: '#ECEFEF'
+    bg: '#101619'
+    ratio: 15.78
+    grade: AAA
+  - pair: Body text on card
+    fg: '#ECEFEF'
+    bg: '#182125'
+    ratio: 14.15
+    grade: AAA
+  - pair: Muted text on page
+    fg: '#A3B0B5'
+    bg: '#101619'
+    ratio: 8.2
+    grade: AAA
+  - pair: Muted text on card
+    fg: '#A3B0B5'
+    bg: '#182125'
+    ratio: 7.35
+    grade: AAA
+  - pair: Primary as text/link on page
+    fg: '#6CC0BE'
+    bg: '#101619'
+    ratio: 8.62
+    grade: AAA
+  - pair: Primary button label
+    fg: '#0B1A1B'
+    bg: '#6CC0BE'
+    ratio: 8.42
+    grade: AAA
+  - pair: Accent button label
+    fg: '#101619'
+    bg: '#F0B84A'
+    ratio: 10.13
+    grade: AAA
+  - pair: Secondary as text on page
+    fg: '#9FB3C8'
+    bg: '#101619'
+    ratio: 8.48
+    grade: AAA
+  - pair: Success text on card
+    fg: '#5CC48A'
+    bg: '#182125'
+    ratio: 7.57
+    grade: AAA
+  - pair: Warning text on card
+    fg: '#E8B04A'
+    bg: '#182125'
+    ratio: 8.37
+    grade: AAA
+  - pair: Danger text on card
+    fg: '#F08A80'
+    bg: '#182125'
+    ratio: 6.74
+    grade: AA
+  - pair: Info text on card
+    fg: '#7DB4EA'
+    bg: '#182125'
+    ratio: 7.47
+    grade: AAA
+typography:
+  heading_font: Iowan Old Style (system serif stack)
+  body_font: System UI (system sans stack)
+  mono_font: System monospace stack
+  heading_stack: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif'
+  body_stack: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif
+  mono_stack: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace
+  scale:
+  - 12
+  - 14
+  - 16
+  - 18
+  - 20
+  - 24
+  - 30
+  - 38
+  - 48
+  scale_roles:
+    caption: 12
+    small: 14
+    body: 16
+    lead: 18
+    h4: 20
+    h3: 24
+    h2: 30
+    h1: 38
+    display: 48
+  weights:
+  - weight: 400
+    name: Regular
+    usage: Body text, transcripts, captions
+  - weight: 500
+    name: Medium
+    usage: Labels, navigation, table headers
+  - weight: 600
+    name: SemiBold
+    usage: Subheadings, emphasis, buttons
+  - weight: 700
+    name: Bold
+    usage: Display and page titles
+  usage_guidance: Serif heading stack gives the warmth of a handwritten front-desk sign; the system sans
+    carries all interface and reading text; monospace for the CLI, call IDs and transcripts metadata.
+    No web fonts are loaded, so every surface renders instantly and offline.
+spacing:
+  base: 4
+  scale:
+  - 4
+  - 8
+  - 12
+  - 16
+  - 24
+  - 32
+  - 48
+  - 64
+  - 96
+radius:
+  small: 4
+  medium: 8
+  large: 14
+  full: 9999
+personality:
+  statement: 'Cardea is a calm, courteous gatekeeper: she opens the door to people who belong, closes
+    it on those who do not, and always leaves the operator''s time protected and the caller treated with
+    respect.'
+  tone: Calm, courteous, discreet, precise, quietly confident. Warm, never cute; firm, never cold; no
+    sparkle, no hype.
+  voice_principles:
+  - 'Plain and unhurried: short sentences, one question at a time, no filler or jargon.'
+  - 'Courteous but firm: say what she can and cannot do, once, kindly, and do not be talked out of it.'
+  - 'Discreet by default: never volunteer who the operator is with, where they are or what they know.'
+verbal_identity:
+  introduction: Good afternoon, you have reached the front desk; this is Cardea, the receptionist, and
+    I will make sure your call gets to the right place. May I ask who is calling?
+  spoken_tone_rules:
+  - Speak slowly and plainly; one idea and one question per turn, and leave a real pause after it.
+  - 'Be warm in the greeting and the goodbye, and steady in the middle: never apologise twice, never argue,
+    never raise the pitch.'
+  - 'Say what happens next every time: ''I will pass you through'', ''I will take a message'', or ''that
+    is not something I can arrange''.'
+  do_not:
+  - No fake chattiness or jokes
+  - Never reveal the operator's schedule, contacts or private notes
+  - Never sound like a script reading itself
+logo_notes:
+  Ajar: Door ajar, light through the gap
+  Hinge: Two plates and a pin, one swung open
+  Doorway Voice: Arch doorway holding a spoken waveform
+  Open C: A C-shaped swing arc with the light in the opening
+  Sill: Lowercase serif wordmark over a threshold line with a gap
+recommended_logo: Doorway Voice
+concept_directions:
+- 'hinge and door ajar: geometric, a swing of light through a gap'
+- 'doorway arch with spoken-turn waveform: voice-first, works with no screen'
+- 'calm serif lowercase wordmark with a threshold line: quiet, discreet, terminal-friendly'
