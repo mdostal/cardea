@@ -48,7 +48,9 @@ export function modelSteps(providerId: LlmProviderId, providerName: string): Wiz
         'default: fast and low cost, which suits live calls. A larger model reasons better and answers more',
         `slowly. Choose "${OTHER_MODEL}" to type any other model name; you can change it later in settings.`,
       ].join('\n'),
-      fields: [{ name: 'model', label: 'Model', kind: 'choice', required: true, choices: [...models.suggested, OTHER_MODEL] }],
+      fields: [
+        { name: 'model', label: 'Model', kind: 'choice', required: true, choices: [...models.suggested, OTHER_MODEL] },
+      ],
     },
     {
       id: 'model_other',
@@ -63,7 +65,9 @@ export function modelSteps(providerId: LlmProviderId, providerName: string): Wiz
 
 /** The masked key step. */
 export function keyStep(spec: { providerName: string; keyPage?: string; required: boolean }): WizardStep {
-  const where = spec.keyPage ? `Create a key at ${spec.keyPage} and paste it here.` : 'Paste the key for this endpoint.';
+  const where = spec.keyPage
+    ? `Create a key at ${spec.keyPage} and paste it here.`
+    : 'Paste the key for this endpoint.';
   const optional = spec.required ? '' : ' Leave it empty when the endpoint needs no key, as most local servers do.';
   return {
     id: 'api_key',
@@ -109,7 +113,8 @@ export function llmDescriptor<S extends z.ZodObject>(spec: LlmDescriptorSpec<S>)
     ]),
     async doctor(ctx: DoctorContext): Promise<DoctorFinding[]> {
       if (await ctx.hasSecret(LLM_KEY_SECRET)) return [{ level: 'ok', message: `${id}: API key is set` }];
-      if (!spec.keyRequired) return [{ level: 'note', message: `${id}: no API key is set; the endpoint is called without one` }];
+      if (!spec.keyRequired)
+        return [{ level: 'note', message: `${id}: no API key is set; the endpoint is called without one` }];
       const where = spec.keyPage ? ` (get one at ${spec.keyPage})` : '';
       return [
         {

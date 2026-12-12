@@ -2,9 +2,9 @@
 // (s1-llm-ai-sdk), and the `llmConformance` suite every llm adapter passes.
 // No network: the mock answers in process. Test-only: `src/` never imports it.
 import {
+  createRulesProvider,
   type LlmAdapter,
   type LlmRequest,
-  createRulesProvider,
   type TurnDecision,
   TurnDecisionSchema,
 } from '@cardea/conversation';

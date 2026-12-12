@@ -1,4 +1,9 @@
-import { type AdapterDescriptor, createRegistry, type DoctorContext, ENGINE_CAPABILITY_IDS } from '@cardea/conversation';
+import {
+  type AdapterDescriptor,
+  createRegistry,
+  type DoctorContext,
+  ENGINE_CAPABILITY_IDS,
+} from '@cardea/conversation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anthropicLlm, googleLlm, openaiCompatibleLlm, openaiLlm } from '../../../src/adapters/index.js';
 import { LLM_KEY_SECRET } from '../../../src/adapters/llm/descriptor-common.js';
@@ -45,7 +50,7 @@ describe('llm descriptors', () => {
       const valid = compatible ? { model, baseUrl: 'http://127.0.0.1:11434/v1' } : { model };
       expect(descriptor.settingsSchema.safeParse(valid).success).toBe(true);
       expect(descriptor.settingsSchema.safeParse({ ...valid, extra: true }).success).toBe(false);
-      expect(descriptor.settingsSchema.safeParse({ ...valid, apiKey: 'sk-in-settings' }).success).toBe(false);
+      expect(descriptor.settingsSchema.safeParse({ ...valid, apiKey: 'cardea-sentinel-in-settings' }).success).toBe(false);
 
       // It declares its secret, required except on the compatible endpoint.
       expect(descriptor.secrets).toEqual([expect.objectContaining({ name: LLM_KEY_SECRET, required: !compatible })]);
@@ -69,7 +74,10 @@ describe('llm descriptors', () => {
         expect(missing).toEqual([expect.objectContaining({ level: 'note' })]);
       } else {
         expect(missing).toEqual([
-          expect.objectContaining({ level: 'fail', fix: expect.stringMatching(/^Run `cardea init` and enter an? .+ API key/) }),
+          expect.objectContaining({
+            level: 'fail',
+            fix: expect.stringMatching(/^Run `cardea init` and enter an? .+ API key/),
+          }),
         ]);
       }
     }

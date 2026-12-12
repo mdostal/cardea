@@ -19,6 +19,9 @@ export interface ModelSuggestions {
 export const MODEL_SUGGESTIONS: Readonly<Record<LlmProviderId, ModelSuggestions>> = Object.freeze({
   openai: { default: 'gpt-5.4-mini', suggested: ['gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5.5'] },
   anthropic: { default: 'claude-haiku-5-5', suggested: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] },
-  google: { default: 'gemini-3.5-flash', suggested: ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'] },
+  google: {
+    default: 'gemini-3.5-flash',
+    suggested: ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'],
+  },
   'openai-compatible': { default: 'llama3.2', suggested: ['llama3.2', 'qwen3', 'mistral'] },
 });

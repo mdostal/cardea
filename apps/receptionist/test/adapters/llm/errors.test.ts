@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createAiSdkLlm } from '../../../src/adapters/llm/ai-sdk.js';
 import { decisionRequest, LLM_PROVIDERS, mockLlm } from '../../support/mock-model.js';
 
-const SENTINEL_KEY = 'sk-cardea-sentinel-key-0000';
+const SENTINEL_KEY = 'cardea-sentinel-key-0000';
 
 type Provider = (typeof LLM_PROVIDERS)[number];
 
@@ -59,7 +59,10 @@ describe('llm failures', () => {
       kind: 'invalid_output',
       retryable: true,
     });
-    const offSchema = mockLlm(providerId, JSON.stringify({ say: 'Hello', action: { type: 'dial', number: '1' } })).adapter;
+    const offSchema = mockLlm(
+      providerId,
+      JSON.stringify({ say: 'Hello', action: { type: 'dial', number: '1' } }),
+    ).adapter;
     expect(await run('off schema', offSchema.generate(decisionRequest()))).toMatchObject({ kind: 'invalid_output' });
 
     expect(await run('401', overFetch(providerId, status(401)).generate(decisionRequest()))).toMatchObject({
@@ -99,17 +102,20 @@ describe('llm failures', () => {
     }
   });
 
-  it.each(['openai', 'anthropic', 'google'] as const)('%s without a key fails as auth before any call', async (providerId) => {
-    let calls = 0;
-    const llm = createAiSdkLlm({
-      providerId,
-      model: 'stub-model',
-      fetchImpl: (async () => {
-        calls += 1;
-        return new Response('{}');
-      }) as typeof fetch,
-    });
-    await expect(llm.generate(decisionRequest())).rejects.toMatchObject({ kind: 'auth', retryable: false });
-    expect(calls).toBe(0);
-  });
+  it.each(['openai', 'anthropic', 'google'] as const)(
+    '%s without a key fails as auth before any call',
+    async (providerId) => {
+      let calls = 0;
+      const llm = createAiSdkLlm({
+        providerId,
+        model: 'stub-model',
+        fetchImpl: (async () => {
+          calls += 1;
+          return new Response('{}');
+        }) as typeof fetch,
+      });
+      await expect(llm.generate(decisionRequest())).rejects.toMatchObject({ kind: 'auth', retryable: false });
+      expect(calls).toBe(0);
+    },
+  );
 });

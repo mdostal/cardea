@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createAiSdkLlm } from '../../../src/adapters/llm/ai-sdk.js';
 import { decisionRequest, LLM_PROVIDERS, MOCK_DECISION, MOCK_USAGE, mockLlm } from '../../support/mock-model.js';
 
-const SENTINEL_KEY = 'sk-cardea-sentinel-key-0000';
+const SENTINEL_KEY = 'cardea-sentinel-key-0000';
 
 /** Every object key anywhere in a JSON value. */
 function keysIn(value: unknown): string[] {
@@ -14,14 +14,28 @@ function keysIn(value: unknown): string[] {
   return [];
 }
 
+type Body = Record<string, unknown>;
+
+/** The value at `path` inside a JSON body, or `undefined`. */
+function at(body: unknown, ...path: string[]): unknown {
+  let value = body;
+  for (const key of path) value = value && typeof value === 'object' ? (value as Body)[key] : undefined;
+  return value;
+}
+
 /** Where each provider puts the JSON-schema response format in its request body (checked at build time). */
-const FORMAT_ON_WIRE: Record<(typeof LLM_PROVIDERS)[number], (body: Record<string, any>) => unknown> = {
-  openai: (body) => body.text?.format?.type,
-  anthropic: (body) => body.output_config?.format?.type,
-  google: (body) => body.generationConfig?.responseMimeType,
-  'openai-compatible': (body) => body.response_format?.type,
+const FORMAT_ON_WIRE: Record<(typeof LLM_PROVIDERS)[number], (body: Body) => unknown> = {
+  openai: (body) => at(body, 'text', 'format', 'type'),
+  anthropic: (body) => at(body, 'output_config', 'format', 'type'),
+  google: (body) => at(body, 'generationConfig', 'responseMimeType'),
+  'openai-compatible': (body) => at(body, 'response_format', 'type'),
 };
-const FORMAT_VALUE = { openai: 'json_schema', anthropic: 'json_schema', google: 'application/json', 'openai-compatible': 'json_schema' };
+const FORMAT_VALUE = {
+  openai: 'json_schema',
+  anthropic: 'json_schema',
+  google: 'application/json',
+  'openai-compatible': 'json_schema',
+};
 
 describe('structured output without tools', () => {
   it.each(LLM_PROVIDERS)('%s sends no tools', async (providerId) => {
@@ -41,7 +55,7 @@ describe('structured output without tools', () => {
     expect(TurnDecisionSchema.safeParse(response.value).success).toBe(true);
 
     // Through the real provider package on a stubbed fetch: what would go on the wire.
-    const bodies: Record<string, any>[] = [];
+    const bodies: Body[] = [];
     const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
       bodies.push(JSON.parse(String(init?.body)));
       return new Response('{"error":{"message":"stubbed"}}', {
