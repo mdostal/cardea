@@ -106,7 +106,10 @@ export interface Operations {
     output: { id: string; read_at: string; changed: boolean };
   };
   'talk.start': { input: { slug: string; caller_label?: string }; output: { session_id: string } };
-  'talk.say': { input: { session_id: string; text: string }; output: { session_id: string; outcome: TalkOutcome | null } };
+  'talk.say': {
+    input: { session_id: string; text: string };
+    output: { session_id: string; outcome: TalkOutcome | null };
+  };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': { input: { slug: string }; output: { configured: boolean } };
 }

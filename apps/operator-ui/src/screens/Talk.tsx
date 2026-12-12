@@ -72,8 +72,13 @@ function useVoiceConfigured(slug: string | null): boolean {
 }
 
 export function Talk() {
-  const { client, openStream } = useServices();
   const { slug } = useSelection();
+  // A new receptionist starts a new test.
+  return <TalkWith key={slug ?? ''} slug={slug} />;
+}
+
+function TalkWith({ slug }: { slug: string | null }) {
+  const { client, openStream } = useServices();
   const voice = useVoiceConfigured(slug);
   const [store] = useState(createEventStore);
   const events = useEvents(store);
@@ -97,14 +102,6 @@ export function Talk() {
     });
     return () => handle.close();
   }, [store, slug, sessionId, openStream]);
-
-  // A new receptionist starts a new test.
-  useEffect(() => {
-    setPhase({ kind: 'idle' });
-    setOutcome(null);
-    setError(null);
-    setDraft('');
-  }, [slug]);
 
   const view = useMemo(() => selectSession(reduceEvents(events), sessionId), [events, sessionId]);
 
