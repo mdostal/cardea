@@ -5,10 +5,10 @@
 // `Output.object({ schema })`, no `tools` and no `toolChoice`. Each provider
 // sends that as a JSON-schema response format, checked at build time against
 // the pinned packages (ai 7.1.5):
-//   openai             Responses API `text.format: json_schema`; strict mode is off because it
-//                      needs every property required and no open objects, and the engine's
-//                      decision schema has optional fields and a `facts` record
-//                      (the SDK validates the answer against the schema either way)
+//   openai             Responses API `text.format: json_schema`; strict mode is off here and
+//                      for the compatible endpoint, because it needs every property required and
+//                      no open objects, and the engine's decision schema has optional fields and
+//                      a `facts` record (the SDK validates the answer against the schema either way)
 //   anthropic          `output_config.format`; `structuredOutputMode: 'outputFormat'` is pinned
 //                      below because the default `auto` falls back to a forced `json` tool
 //   google             `responseMimeType: application/json` with `responseJsonSchema`
@@ -53,7 +53,7 @@ const PROVIDER_OPTIONS: Record<LlmProviderId, Record<string, Record<string, stri
   openai: { openai: { store: false, strictJsonSchema: false } },
   anthropic: { anthropic: { structuredOutputMode: 'outputFormat' } },
   google: { google: { structuredOutputs: true } },
-  'openai-compatible': {},
+  'openai-compatible': { openaiCompatible: { strictJsonSchema: false } },
 };
 
 function providerModel(opts: AiSdkLlmOptions): LanguageModel {
