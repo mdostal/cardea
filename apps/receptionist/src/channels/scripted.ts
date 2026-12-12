@@ -26,13 +26,7 @@ import {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import type { MemoryCapability } from '../calls/memory-seam.js';
-import type {
-  CallOutcome,
-  ConversationHost,
-  MessageRecord,
-  OutcomeSink,
-  ScreeningConfig,
-} from '../contracts/index.js';
+import type { CallOutcome, ConversationHost, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { createConsoleChannel } from './console/adapter.js';
@@ -186,7 +180,16 @@ export interface ScriptedHostEvents {
 
 export type ScriptedHostOptions = Pick<
   ScriptedRunOverrides,
-  'config' | 'clock' | 'limits' | 'outcomeSink' | 'secrets' | 'internalNames' | 'llm' | 'memory' | 'verdictSink' | 'events'
+  | 'config'
+  | 'clock'
+  | 'limits'
+  | 'outcomeSink'
+  | 'secrets'
+  | 'internalNames'
+  | 'llm'
+  | 'memory'
+  | 'verdictSink'
+  | 'events'
 > & {
   /** Receives the printed outcome lines. */
   write(line: string): void;

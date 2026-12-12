@@ -47,7 +47,11 @@ export function registerCommands(program: Command): void {
 }
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
-const sessionArg = { name: 'session', field: 'session_id', description: 'the session id talk-session start printed' } as const;
+const sessionArg = {
+  name: 'session',
+  field: 'session_id',
+  description: 'the session id talk-session start printed',
+} as const;
 
 function registerSessionCommands(program: Command): void {
   const session = program

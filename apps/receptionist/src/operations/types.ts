@@ -169,7 +169,10 @@ type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
  * service. A session is addressed by its id; the slug only picks the receptionist at start.
  */
 export interface TalkSessions {
-  start(home: HomePath, input: { slug: Slug; callerLabel: string }): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
+  start(
+    home: HomePath,
+    input: { slug: Slug; callerLabel: string },
+  ): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
   say(home: HomePath, input: { sessionId: string; text: string }): Promise<TalkResult<TalkTurn>>;
   end(home: HomePath, input: { sessionId: string }): Promise<TalkResult<TalkOutcome>>;
   /** Whether local voice is set up for the receptionist; never a link or a token. */

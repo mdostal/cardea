@@ -70,7 +70,8 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
     const found = bySession.get(sessionId);
     // The channel keeps a few ended sessions' outcomes; one it has let go of is gone here too.
     if (found && !found.channel.has(sessionId)) bySession.delete(sessionId);
-    if (!found?.channel.has(sessionId)) throw new LocalTalkError('no open talk session with that id; start one with talk.start');
+    if (!found?.channel.has(sessionId))
+      throw new LocalTalkError('no open talk session with that id; start one with talk.start');
     return found;
   };
 

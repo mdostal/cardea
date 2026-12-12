@@ -1,8 +1,8 @@
 // Shared setup for the local channel tests (ui-talk-page): the real host over a
 // fixture's scripted model decisions, decorated with the event decorators.
 import type { ConversationLimits } from '@cardea/conversation';
-import { type ConversationEvent, createEventBus } from '../../../src/events/index.js';
 import { type ConvoScript, createScriptedHost, loadConvoScript } from '../../../src/channels/scripted.js';
+import { type ConversationEvent, createEventBus } from '../../../src/events/index.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { conversationFixture } from '../../support/scripted-conversation.js';
 
