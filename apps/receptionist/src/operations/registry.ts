@@ -43,11 +43,11 @@ function check(op: AnyOperation): void {
     throw invalid(op, 'needs Zod input and output schemas');
   }
   if (!Array.isArray(op.scopes) || op.scopes.length === 0) {
-    throw invalid(op, 'has an empty scope list; declare read, write or admin');
+    throw invalid(op, 'has an empty scope list; declare read, read_sensitive, write or admin');
   }
   for (const scope of op.scopes) {
     if (!(OPERATION_SCOPES as readonly string[]).includes(scope)) {
-      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, write or admin`);
+      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, read_sensitive, write or admin`);
     }
   }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');

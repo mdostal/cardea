@@ -6,9 +6,14 @@ import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
+import type { CallOutcome } from '../contracts/outcome.js';
 
-/** What a caller may do: `read` looks, `write` changes a receptionist or the instance, `admin` changes access. */
-export const OPERATION_SCOPES = ['read', 'write', 'admin'] as const;
+/**
+ * What a caller may do: `read` looks, `read_sensitive` reads caller records and transcripts,
+ * `write` changes a receptionist or the instance, `admin` changes access. Enforcing scopes per
+ * token is the surface layer's job (f6b-scopes-tokens); handlers only read `ctx.scopes`.
+ */
+export const OPERATION_SCOPES = ['read', 'read_sensitive', 'write', 'admin'] as const;
 export type OperationScope = (typeof OPERATION_SCOPES)[number];
 
 /** The surface a call came through. */
@@ -22,6 +27,59 @@ export type InitResult =
   | { ok: false; reason: string };
 
 export type CreateResult = { ok: true; slug: Slug; recovered: boolean } | { ok: false; reason: string };
+
+/** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
+export interface StoredMessage {
+  id: string;
+  callId: string | null;
+  contactId: string;
+  callerName: string | null;
+  callbackNumber: string | null;
+  reason: string | null;
+  note: string | null;
+  summary: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+/** One stored call. `outcome` is the typed `CallOutcome`; `summary` and turn text are untrusted. */
+export interface StoredCall {
+  id: string;
+  contactId: string;
+  startedAt: string;
+  endedAt: string;
+  channelId: string;
+  runtimeId: string;
+  modelId: string;
+  rulesHash: string;
+  outcome: CallOutcome;
+  counters: Record<string, number>;
+  recordingState: 'on' | 'off' | 'stopped';
+  transcriptStoppedAtTurn: number | null;
+  summary: string | null;
+  memory: string | null;
+  messageId: string | null;
+}
+
+export interface StoredTurn {
+  idx: number;
+  role: 'party' | 'assistant' | 'operator';
+  text: string;
+}
+
+/** One receptionist's calls and messages, read from its own database file only (D10). */
+export interface CallRecordsAccess {
+  listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
+  getMessage(id: string): Promise<StoredMessage | undefined>;
+  /** Sets `read_at` once and writes the `message_read` audit row in the same transaction; undefined when no such message. */
+  markMessageRead(
+    id: string,
+    at: string,
+    audit: { actor: AuditActor },
+  ): Promise<{ readAt: string; changed: boolean } | undefined>;
+  listCalls(opts: { limit: number }): Promise<StoredCall[]>;
+  getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
+}
 
 export interface ReceptionistSummary {
   slug: Slug;
@@ -38,6 +96,8 @@ export interface OperationServices {
   initInstance(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<InitResult>;
   createReceptionist(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<CreateResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
+  /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
+  callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
 }
 
 export interface OperationContext {
@@ -45,6 +105,16 @@ export interface OperationContext {
   readonly actor: AuditActor;
   readonly via: OperationVia;
   readonly services: OperationServices;
+  /**
+   * The scopes the caller's token holds. Absent for the CLI run by the operator, who holds every
+   * scope. A handler uses it to withhold sensitive fields from an operation a `read` token may call.
+   */
+  readonly scopes?: readonly OperationScope[];
+}
+
+/** True when the caller may read sensitive fields (transcripts, caller records). */
+export function maySeeSensitive(ctx: OperationContext): boolean {
+  return ctx.scopes === undefined || ctx.scopes.includes('read_sensitive');
 }
 
 /**

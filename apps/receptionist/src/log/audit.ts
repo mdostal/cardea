@@ -5,7 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Store } from '../store/sqlite.js';
 
-export const AUDIT_KINDS = ['receptionist_created', 'receptionist_blocked', 'receptionist_ready'] as const;
+export const AUDIT_KINDS = [
+  'receptionist_created',
+  'receptionist_blocked',
+  'receptionist_ready',
+  'call_recorded',
+  'message_read',
+] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
 export const AUDIT_ACTORS = ['operator', 'system'] as const;
@@ -13,12 +19,20 @@ export type AuditActor = (typeof AUDIT_ACTORS)[number];
 
 const opaqueId = z.uuid();
 
+/** A record or adapter id (a call, message, runtime or model id): no spaces, no free text. */
+const typedId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
+
 const auditRow = z.strictObject({
   kind: z.enum(AUDIT_KINDS),
   actor: z.enum(AUDIT_ACTORS),
   receptionistId: opaqueId,
   at: z.iso.datetime().optional(),
   id: opaqueId.optional(),
+  /** The call or message the row is about (`call_recorded`, `message_read`; migration 0004). */
+  subjectId: typedId.optional(),
+  outcomeKind: z.enum(['forwarded', 'message_taken', 'ended']).optional(),
+  runtimeId: typedId.optional(),
+  modelId: typedId.optional(),
 });
 
 /** One `audit_log` row in a receptionist's own file. */
@@ -49,13 +63,17 @@ function parse<T>(schema: z.ZodType<T>, row: unknown): T {
 /** Writes an `audit_log` row through a receptionist's Store (or a transaction on it). */
 export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
   const r = parse(auditRow, row);
-  await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', [
-    r.id ?? newOpaqueId(),
-    r.kind,
-    r.actor,
-    r.at ?? new Date().toISOString(),
-    r.receptionistId,
-  ]);
+  const base = [r.id ?? newOpaqueId(), r.kind, r.actor, r.at ?? new Date().toISOString(), r.receptionistId];
+  const typed = [r.subjectId, r.outcomeKind, r.runtimeId, r.modelId];
+  if (typed.every((value) => value === undefined)) {
+    await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', base);
+    return;
+  }
+  // The typed record columns exist from receptionist migration 0004 on.
+  await store.run(
+    'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [...base, ...typed.map((value) => value ?? null)],
+  );
 }
 
 /** Writes a `system_audit` row through the registry Store (or a transaction on it). */
