@@ -170,3 +170,21 @@ concerns:
       - "The standalone implementation is real and tested"
       - "No Pantheon service, client or setting is required or imported outside a connector"
       - "Secrets never enter LLM context in either mode"
+
+  - id: engine-boundary
+    name: The conversation engine stays reusable
+    description: >
+      The conversation engine (back-and-forth conversation, memory interface, adapter mechanism,
+      model adapter contracts) is its own package so other products can plug it in (D22). It
+      knows nothing about receptionists, screening, forwarding, booking, HTTP, the CLI or SQLite.
+    applies_when: >
+      Story touches packages/conversation, adds an adapter contract or capability, or adds
+      behaviour that could live in either the engine or the receptionist application
+    planning_prompt: >
+      Does this belong in the engine or in the receptionist application? Would a product with no
+      receptionist need it? Does it make the engine import anything from the application?
+    implementation_checklist:
+      - "The engine imports nothing from the application, HTTP, CLI or node:sqlite (boundary test passes)"
+      - "Receptionist-specific rules live in the application, on top of the engine"
+      - "New capabilities are added as an id, a contract and adapters, with wizard steps and a doctor check"
+

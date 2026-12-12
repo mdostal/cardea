@@ -1,48 +1,67 @@
 # Vertical Plan: cardea-s0-foundation
 
-Input: `horizontal-plan.md` (layers L1 to L16), `design-discussion.md` revision 4 (section 9), PRD S0 (R0.1 to R0.16), decisions D8 to D19. This improves on the F0 to F7 cut in the design discussion: it adds the adapter mechanism, the settings model and the wizard framework (D16, D17), moves the release workflow out (D12), pulls the guard forward (D14) and adds the scrub (D15). Slice ids F0 to F12 are the plan's; the design discussion's old F-numbers are superseded.
+Input: `horizontal-plan.md` (layers L1 to L14), `design-discussion.md` revision 5 (section 9, including 9.11), PRD S0 (R0.1 to R0.17), decisions D8 to D23, the team review of the first plans. This is the single revision of the plan after the operator's newest direction (D20 to D23): the core purpose is a conversational screener on calls and in meetings, the conversation engine must be extractable, calendar is secondary, and only this foundation is planned in full. Slice ids F0 to F7 are this plan's; earlier F-numbers are superseded.
 
-Conventions in this document: `$H` means `CARDEA_HOME="$(mktemp -d)"` exported for the demo; `cardea` means `npm run cardea --`; `AUTH` means `-H "Authorization: Bearer $(cardea token show --yes)"` (from F3). Commands are run from a clean clone after `npm ci && npm run build`.
+Conventions: `$H` means `CARDEA_HOME` set to a fresh directory made with `mktemp -d` under `TMPDIR`; `cardea` means `npm run cardea --`; `HDR` means `-H @"$H/auth.hdr"`, a header file written by `cardea token show --header-file "$H/auth.hdr"` (from F3) so the token never appears in a process listing. Commands are run from a clean clone after `npm ci && npm run build`.
 
 ## 1. Slicing Strategy
 
 ```
 STRATEGY:
-  Total horizontal items: about 150 across 16 layers
-  Planned slices: 13 (F0 to F12) plus one planning PR (P0)
-  First slice goal: a built, linted, tested service that answers /health, whose CI run
-                    proves Actions works on this account and node:sqlite has FTS5 on the CI Node
-  Final slice goal: scrubbed, scanned, documented foundation with a handoff for the graph epic
+  Total horizontal items: about 95 across 14 layers, in 2 packages
+  Planned slices: 8 (F0 to F7) plus one planning PR (P0). Previous revision: 13. Architect's cut: 9.
+  First slice goal: two packages with an enforced import boundary, a built and tested service that
+                    answers /health, and a CI run that proves Actions works on this account and
+                    node:sqlite has FTS5 on the CI Node
+  Final slice goal: a foundation that epic 2 builds on by adding adapters, plus a written handoff
 
   Slicing rationale:
-    - Riskiest assumptions first: Actions availability, node:sqlite and FTS5 (F0).
-    - The store and registry seam (L6, L7) comes before anything that needs a receptionist (F2).
+    - The package boundary comes first (F0). Every later line of code lands on one side of it.
+    - Riskiest assumptions first: Actions availability, node:sqlite and FTS5, workspaces (F0).
+    - Safety rails next (F1): the scan, hooks, guard and licence before there is much to scan.
+    - The store and registry seam comes before anything that needs a receptionist (F2).
     - The service, auth and listeners come before the adapter mechanism, so the mechanism is
-      exercised through a running service from the start (F3 before F5).
-    - The container comes right after the service runs (F4), so image problems show early
-      and every later slice is also tested in the image path.
-    - The adapter mechanism is cut in three: registry plus the secrets capability (F5),
-      settings plus the first memory adapter (F6), the second adapter and the swap (F7).
-      The wizard framework (F8) consumes the descriptors, so it comes after there are two
-      adapters of one capability to choose between.
-    - More receptionists (F9) come after the wizard so `receptionist add` is the same flow,
-      and the isolation tests can include different adapters per receptionist.
-    - The release gate (F11) and the scrub (F12) are last: the gate needs the final version
-      and tarball contents; the scrub needs the last planning documents, because Hive keeps
-      writing host paths into `.pHive/` while the epic runs.
+      exercised through a running service (F3 before F4).
+    - The mechanism is cut in two: registry, scope, secrets (F4, security audit before merge),
+      then settings, memory and the swap proof (F5). The wizard (F6) consumes descriptors and
+      settings, so it comes after both.
+    - Release readiness (F7) is a dry run only; the gate and the real release are epic 2's.
 ```
 
-The first slice is thin and real: it is not setup only. It builds the service, runs it, answers `/health` with the real version, proves the SQLite adapter and the CI run. Slices F2 to F9 each leave something a person can run.
+The first slice is thin and real: it is not setup only. It builds both packages, enforces the boundary, runs the service, answers `/health` with the real version, proves the SQLite adapter and the CI run. Slices F2 to F6 each leave something a person can run.
+
+### What was cut or moved, and why
+
+Every item was tested against two questions: does epic 2 (wizard binds a number, receptionist takes a call) need it to exist first, and does the safety of an install need it. Neither: cut or moved.
+
+| Item (previous slice) | Verdict | Where it went |
+|---|---|---|
+| Container: Dockerfile, compose, image tests (F4) | Moved. Neither test. D13 names the Dockerfile; the file moves, the decision stands. | Epic 2, the hosting slice before the first release (a real call needs a reachable instance) |
+| `memory.file` and the shipped second memory adapter, CLI-visible swap (F7) | Cut. Swap is proven with a test-only adapter exported by the engine. | Epic 4 (memory), when a real second adapter is needed |
+| `TemplateReply`, `renderTemplate`, four booking templates (F10) | Moved. No route renders them; the call screener's replies are designed in epic 2. | Epic 2 (screening); web-chat templates to the web chat epic |
+| Zero-tool LLM type with `completeStructured` (F10) | Reduced to a no-tools marker plus a documented invariant. The contract needs streaming and latency budgets. | Epic 2 defines the `llm` contract |
+| Visitor-facing module, its boundary test, receptionist-binding helper, `:slug` route test (F3, F10) | Moved. No route exists. | Epic 2, its first public route |
+| `scripts/release-gate`, release tests, history scan, SECURITY.md, `docs/releasing.md`, fresh-history decision (F11) | Moved. Needed at the first release, not before. | Epic 2, the first-release slice |
+| Host-path scrub as a last slice with an allowlist and a ratchet (F12) | Merged into F1. Scrub once, strict scan from the start, pre-commit check for new `.pHive/` files. No allowlist to maintain. | F1 |
+| Receptionist YAML seed, `--example`, default policy row (`shadow`, `HOLD_FOR_REVIEW`) (F2) | Cut. The wizard and the answers file are the one scripted path. Policy belongs with screening rules. | Policy: epic 2 (screening rules) |
+| `receptionist backup`, `remove`, `removing` state, removal audit (F9) | Moved. Neither test. | Epic 4 (receptionist lifecycle with export and deletion by person, B6) |
+| Heartbeat row and single-service refusal (F3) | Cut. A second `start` on one port fails on the bind. | Not needed |
+| `install_settings` and the stored secrets adapter choice (F5) | Cut. One secrets adapter exists. | With the second secrets adapter (Pantheon mode, D9) |
+| Read-only routes `adapters` and `settings`, `docs/first-run.md` (F5, F6, F8) | Cut. No UI caller; the README carries first run. | UI epic |
+| `features` list, `migrateSettings`, doctor timeouts and `--online`, a secrets conformance suite, `requires(type)` doctor note (F5) | Cut by the architect's review. | Added when a caller exists |
+| Old F1 to F12 as thirteen PRs | Eight PRs. | This plan |
+
+What was added, because epic 2 or safety needs it: the package boundary and its test (D22); the engine owning the adapter mechanism; the key format and secret scoping; the guarded public reader; the settings rules from the security review; the extension test for `numbers`; the dry-run release job; the guard hardening.
 
 ### How work reaches `dev` (D11, D14)
 
-Recommendation: **one pull request per slice, to `dev`, merged in order. Not one epic PR.** Reasons: the epic is first code, thirteen slices; one PR would be unreviewable and one CI failure would hide which slice caused it, which is the thing vertical slicing is for. Without branch protection (D14), small PRs also make a direct push to `dev` easy to see.
+One pull request per slice, to `dev`, merged in order. Not one epic PR: one PR for first code would be unreviewable and one CI failure would hide which slice caused it. Without branch protection (D14), small PRs also make a direct push to `dev` easy to see.
 
-- **P0** (planning PR) uses the existing branch `feat/cardea-s0-foundation`: `.pHive/` planning files, PRD, decisions D8 to D19, the CLAUDE.md and KICKOFF.md changes already in the working tree. Docs only; CI does not exist yet, so the PR description says so.
-- Each slice branches from `dev` after the previous slice merged: `feat/cardea-s0-f<nn>-<name>`. Squash merge, one commit on `dev` per slice, the commit message is the slice's COMMIT REPRESENTS line. Merged by the operator after CI is green.
-- Slices are sequential. A slice's PR is opened only when the slice is finished and verified. If a slice is waiting for review, the next slice's branch may be started from it, and is rebased on `dev` after the merge.
-- F9 and F10 may be folded into a neighbour's PR if either is under about 300 changed lines. No other merging.
-- No `dev` to `main` PR, no tag, no release in this epic (D12).
+- **P0** (planning PR) uses the existing branch `feat/cardea-s0-foundation`: `.pHive/` planning files, PRD, decisions D8 to D23, the CLAUDE.md and KICKOFF.md changes in the working tree. Docs only; CI does not exist yet, so the PR description says so.
+- Each slice branches from `dev` after the previous slice merged: `feat/cardea-s0-f<nn>-<name>`. Squash merge, one commit on `dev` per slice, the commit message is the slice's COMMIT REPRESENTS line. Merged by the operator after CI is green. The squash author email must be the noreply address (checked in F1).
+- Slices are sequential. If a slice is waiting for review, the next branch may start from it and is rebased after the merge with `git rebase --onto dev <old-base> <branch>`, because a squash merge leaves different commits.
+- F7 may fold into the F6 PR if it is under about 300 changed lines. No other merging.
+- No `dev` to `main` PR, no tag, no release in this epic (D12, D23). The future `dev` to `main` PR uses a merge commit, not a squash.
 
 "Fully tested locally" means exactly this, run on the slice branch before the PR opens, with the tail of the output pasted in the PR description:
 
@@ -50,157 +69,176 @@ Recommendation: **one pull request per slice, to `dev`, merged in order. Not one
 npm run verify
 ```
 
-`scripts/verify` runs, in order and stopping at the first failure: `npm ci`; `npm run lint` (Biome); `npm run typecheck` (`tsc --noEmit`); `npm run build`; `npm test` (vitest, no network, temp-directory SQLite); `npm run scan` (personal-data scan over `git ls-files`); `npm audit --omit=dev`; `docker build` when the Docker CLI is present (and always for a slice that touches `Dockerfile` or `compose.yaml`); `scripts/smoke` (fresh clone of `HEAD`, the README commands, from F2 on). It ends with `VERIFY OK <commit> <date>`. The PR description also carries the slice's demo commands and their output. CI runs the same script, so a check added to one is added to both (concern `pr-and-release-process`). Before F0 exists, P0 is checked by `git diff --check` and a manual read.
+`scripts/verify` runs, in order, stopping at the first failure: `npm ci`; `npm run lint` (Biome); `npm run typecheck` (`tsc -b`); `npm run build`; `npm test` (vitest over all workspaces, no network, temp-directory SQLite); `npm run scan` (personal-data scan over `git ls-files`); the docs-check grep; `npm audit --omit=dev`; and from F2 `scripts/smoke` (a fresh clone of `HEAD` running the README commands). It ends with `VERIFY OK <commit> <date>`. The PR description also carries the slice's demo commands and their output. **CI is the gate of record**: `ci.yml` runs the same script on the PR and on every push to `dev` and `main`; a check added to one is added to both (concern `pr-and-release-process`). The merge guard also requires a green `ci` on the PR head SHA. Pasted local output is a convenience and proof of the local half of D11. Before F0 exists, P0 is checked by `git diff --check` and a manual read.
 
-### Where the release workflow lands (D12)
+### Release position (D12, D23)
 
-- In this epic: `scripts/release-gate` and its temp-repository tests, the `npm pack` allowlist test, the `-dev` version rule (F11). Proven without releasing.
-- Not in this epic: `.github/workflows/release.yml` and the `v0.1.0-rc.1` dry run. They cannot be proven without cutting a release. The graph epic's last slice adds `release.yml` (it calls `scripts/release-gate`, reruns `scripts/verify`, then `gh release create --generate-notes --verify-tag`), bumps `package.json` to `0.1.0`, and the `dev` to `main` PR and first tag follow. Its first tag is the first real run of the workflow; the gate it relies on was exercised here.
-- `package.json` carries `0.1.0-dev.0` from F0. `/health` reports it. Nothing in this epic changes it.
+- No release from this epic. `package.json` files carry `0.1.0-dev.0`; `GET /health` reports it; nothing in this epic changes it.
+- A dry-run release job lands in F7 (`release-dry-run.yml`, `workflow_dispatch`, `contents: read` only): it runs `verify`, packs both packages, checks the tarball contents and uploads them as a workflow artifact. It cannot create a release because it has no write permission. The first real tag is therefore not the first run of that YAML.
+- Not in this epic: `release.yml`, `scripts/release-gate`, SECURITY.md, the history scan and the decision on fresh history for going public, the Dockerfile, `0.1.0`, the tag, the `dev` to `main` PR. They belong to epic 2's last slices (D23: the first release is cut when a receptionist set up through the wizard can take a real phone call).
 
-### Where the host-path scrub lands (D15)
+### Repository layout and who owns the adapter mechanism
 
-Slice F12, last. Until then the scan runs with `scripts/scan-allow.txt` naming the files that still hold `/pantheon/` or `/home/` paths (`CLAUDE.md`, `.pHive/**`); every slice's PR may not add a path to that list except `.pHive/**`. F12 runs `scripts/scrub-host-paths`, empties the allowlist and turns the host-path rule strict; from then on CI fails any new host path anywhere. Files written after F12 by Hive tooling are covered by the strict scan; a story that adds `.pHive/` files after F12 uses placeholders.
+```
+packages/conversation/   @cardea/conversation: engine package. Holds in this epic: the adapter
+                         mechanism, the memory interface, memory.builtin, Secret, the no-tools
+                         marker, the guarded public reader, the conformance harness and test
+                         adapters (./testing). Epic 2 adds the turn loop and model contracts.
+apps/receptionist/       @cardea/receptionist: the application. CLI, wizard, settings, home,
+                         store, secrets.local, HTTP, composition root.
+```
+
+The engine package owns the adapter mechanism. Reasons: the engine itself consumes adapters (memory now; `llm`, `stt`, `tts` in epic 2), so it cannot depend on the application for what it runs on; a product that reuses the engine has no receptionist and no Cardea home, and must be able to register its own adapters against the same descriptor, registry and resolver with its own scope; and the mechanism is written against a generic `Scope`, so no receptionist concept leaks into the engine. The application owns what depends on its own world: the settings model, the wizard plan builder and runner, the store, `secrets.local`, the CLI, HTTP, and the list of adapters it registers. The reserved capability ids are split by the same rule: the engine declares `secrets`, `memory`, `llm`, `stt`, `tts` (what its loop consumes); the application reserves `numbers`, `calls`, `meetings`, `calendar`, `email` and passes all ten to the registry. Only `secrets` and `memory` have contracts and adapters in this epic. Epic 2 may move the `calls` and `meetings` contracts into the engine if its turn loop needs a channel contract.
 
 ## 2. Vertical Slice Plan
 
-Notation: CLOSES lists PRD requirements (or the specific bullets) the slice completes; CONCERNS are the ids from `.pHive/cross-cutting-concerns.yaml` that bite. Every slice also carries `documentation`, `generic-core` and `pr-and-release-process`; only the ones that add something are listed.
+Notation: CLOSES lists PRD requirements (or the specific bullets) the slice completes; CONCERNS are the ids from `.pHive/cross-cutting-concerns.yaml` that bite. Every slice also carries `documentation`, `generic-core` and `pr-and-release-process`; only the ones that add something are listed. DEFERRED names what the slice leaves out and where it goes.
 
 ---
 
 ## Step P0: Planning PR
 
 WHAT WORKS AFTER THIS STEP:
-  `dev` holds the decisions D8 to D19, the PRD, the design discussion, the plans and the project config. Nothing runs yet.
+  `dev` holds the decisions D8 to D23, the PRD, the design discussion, the plans and the project config. Nothing runs yet.
 
-LAYERS TOUCHED: L16 only (docs and `.pHive/`).
+LAYERS TOUCHED: L14 only (docs and `.pHive/`).
 
 COMMANDS: `git diff --check`; read the diff.
 
 NOT YET: any code, CI, scan.
 
-VERIFIED BY: manual read; markdown renders; no secret or personal address in the diff (checked by hand until F1).
+VERIFIED BY: manual read; markdown renders; no secret or personal address in the diff (by hand until F1).
 
-COMMIT REPRESENTS: Plan the standalone foundation: decisions D8 to D19, PRD S0, design discussion, horizontal and vertical plans.
+COMMIT REPRESENTS: Plan the standalone foundation: decisions D8 to D23, PRD S0, design discussion, horizontal and vertical plans.
 
 ---
 
-## Step F0: Walking skeleton and CI proof
+## Step F0: Workspaces, package boundary, walking skeleton and CI proof
 
 BUILDS ON: P0
 
 WHAT WORKS AFTER THIS STEP:
-  A person builds the repository, starts the service and gets `/health` with the real version; the same checks run in Actions on a draft PR. This proves the toolchain, `node:sqlite` with FTS5 on the CI Node, and that Actions runs on this account.
+  A person builds the repository, starts the service and gets `/health` with the real version. Two packages exist, the engine has an import-boundary test that proves it imports nothing from the application, HTTP or the CLI, and the same checks run in Actions on a draft PR. This proves the toolchain, workspaces, `node:sqlite` with FTS5 on the CI Node, and that Actions runs on this account.
 
 COMMANDS:
 ```
 npm ci && npm run build
 cardea version                                   # 0.1.0-dev.0
-cardea start &                                   # binds 127.0.0.1:8752, no home needed in this slice
+cardea start &                                   # binds 127.0.0.1:8752; no home needed in this slice
 curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
+npm test -w @cardea/conversation -- boundary     # the engine imports nothing it must not
 npm run verify                                   # VERIFY OK <commit> <date>
 ```
 On Node below 24.15: `npm ci` fails at once naming the required version.
 
 LAYERS TOUCHED:
-  Tooling (L13): `package.json` (`0.1.0-dev.0`, `engines`, `bin`, scripts), `.npmrc`, `tsconfig.json`, `biome.json`, `vitest.config.ts`, `scripts/verify`, `.gitignore`
-  CLI (L1): `src/cli/main.ts` with the Node check, `version` and a bare `start`
-  HTTP (L9): `src/http/operator.ts` with `/health`, `src/core/main.ts`
-  Store (L7): `src/store/sqlite.ts`, the only `node:sqlite` import; exposes `sqlite_version()` and FTS5 check
-  Secrets/Logging (L8, L12): `Secret`, `redact()`, logger with Pino redaction
-  CI (L14): `.github/workflows/ci.yml` running `scripts/verify`
-  Docs (L16): README quickstart for exactly these commands
+  Boundary (L1): root `package.json` with workspaces, `tsconfig.base.json`, both package manifests, project references, the engine boundary test, the application's engine-entry test
+  Engine (L3): `packages/conversation/src/secret.ts` (`Secret`), `src/index.ts`
+  Tooling (L12): `.npmrc`, `biome.json`, `vitest.workspace.ts`, `scripts/verify`, `.gitignore`
+  CLI (L4): `apps/receptionist/src/cli/main.ts` with the Node check, `version` and a bare `start`
+  HTTP (L10): `src/http/operator.ts` with `/health`, `src/core/main.ts`
+  Store (L8): `src/store/sqlite.ts`, the only `node:sqlite` import; reports `sqlite_version()` and FTS5
+  Logging (L11): `redact()` and the Pino logger
+  CI (L13): `.github/workflows/ci.yml` (PR to `dev` and `main`, push to `dev` and `main`, `workflow_dispatch`) running `scripts/verify`
+  Docs (L14): README quickstart for exactly these commands
 
-NOT YET: any home, receptionist or token; `doctor`; auth; the public listener; Docker; guard; scan. `start` ignores the home (F3 changes that and says so in the README).
+NOT YET: any home, receptionist or token; `doctor`; auth; the public listener; guard; scan; any adapter. `start` ignores the home (F3 changes that and says so in the README). DEFERRED: all of it to F1 to F7.
 
 VERIFIED BY:
-  - vitest: health shape and version equals `package.json`; default bind is `127.0.0.1`; the Node-version check function; `sqlite_version()` and FTS5 present; `Secret` reads `[redacted]` in `toString`, `JSON.stringify` and `util.inspect`; `redact()` removes a fake secret and body from a log line
+  - vitest, engine boundary test: every import specifier in `packages/conversation/src` is relative, `zod` or an allowlisted Node built-in; the engine's dependency list is exactly `["zod"]`; a planted import of `fastify`, `node:sqlite`, `apps/` or `node:readline` in a temp copy fails the test
+  - vitest, application: imports the engine only through its package entries; health shape and version equals `package.json`; default bind is `127.0.0.1`; the Node-version check function; `sqlite_version()` and FTS5 present; `Secret` reads `[redacted]` in `toString`, `JSON.stringify` and `util.inspect`; `redact()` removes a fake secret and body from a log line
   - `npm run verify` locally
   - A draft PR shows `ci` green. If Actions cannot run, work stops and the operator decides (assumption C9).
 
-CLOSES: R0.1 (all three bullets); R0.9 first bullet; R0.11 first two bullets (CI run; Actions proof).
+CLOSES: R0.1 (all three bullets); R0.17 bullets 1 and 2 (layout, engine imports nothing from the application, HTTP or CLI); R0.9 first bullet; R0.11 first bullet (CI on PRs and pushes) and the Actions proof.
 CONCERNS: easy-standalone-setup (Node check names the version), generic-core, pr-and-release-process (verify and CI are one script).
 
-COMMIT REPRESENTS: Walking skeleton: TypeScript service with /health, SQLite adapter proof, redaction, verify script and CI.
+COMMIT REPRESENTS: Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, verify script and CI.
 
 ---
 
-## Step F1: Process guards, docs reconciliation and tree scan
+## Step F1: Process guards, scan, scrub, licence and docs reconciliation
 
 BUILDS ON: F0
 
 WHAT WORKS AFTER THIS STEP:
-  What a newcomer reads matches the product (standalone, receptionists, no Pantheon-first text), a pre-push hook and a guard workflow protect `dev` and `main` as far as D14 allows, and the personal-data scan runs on every tracked file.
+  What a newcomer reads matches the product (standalone, receptionists, no Pantheon-first text, the D20 to D23 order). A pre-push hook and a guard workflow protect `dev` and `main` as far as D14 allows. The personal-data scan runs on every tracked file with no allowlist, because the host paths in `.pHive/` and `CLAUDE.md` are scrubbed in this slice (D15) and a pre-commit check stops new ones.
 
 COMMANDS:
 ```
-npm run scan                                     # exits 0; lists the allowlisted host-path files
+npm run scrub:host-paths -- --check              # exits 0 after the scrub; lists files before
+npm run scan                                     # strict; exits 0
 npm run hooks:install
 git push origin HEAD:dev                         # the hook refuses
+npm test -- workflows guard                      # workflow lint and the guard script with a stubbed gh
 ```
 Read `README.md`, `KICKOFF.md`, `CLAUDE.md`.
 
 LAYERS TOUCHED:
-  Docs (L16): README, KICKOFF.md (tack-on checklist marked deferred), CLAUDE.md Pantheon wording, `docs/deep-dive/01` (`brand_id`, Postgres-ready, shared domain reputation), `docs/deep-dive/03` (hosted multi-tenant as the wrapper product), `.pHive/CONTEXT.md`, project profile, team config (build, lint, test commands), `LICENSE` (MIT), `.env.example`
-  Scan (L16): `scripts/scan`, `scripts/scan-allow.txt` (host-path files only), tests with fixtures that must pass and must fail
-  Tooling (L13): `scripts/hooks/pre-push`, `npm run hooks:install`
-  CI/guard (L14): `guard.yml`, `.github/pull_request_template.md`, Dependabot for actions; `scan` added to `verify` and CI
+  Docs (L14): README, KICKOFF.md (order per D20 to D23, tack-on checklist marked deferred), CLAUDE.md Pantheon wording, `docs/deep-dive/01` (`brand_id`, Postgres-ready, shared domain reputation, adapter section), `docs/deep-dive/03` (hosted multi-tenant as the wrapper product), `.pHive/CONTEXT.md`, project profile, team config (build, lint, test commands), `LICENSE` (MIT), `.env.example`
+  Scan and scrub (L14): `scripts/scan` and its rules (emails, URL hosts, calendar URLs, token prefixes, host paths, a generic absolute-path rule, `CARDEA_SCAN_DENYLIST` outside the repo), `scripts/scrub-host-paths`, the scrub applied to `.pHive/`, `CLAUDE.md` and docs, tests with fixtures that must pass and must fail
+  Tooling (L12): `scripts/hooks/pre-push`, `scripts/hooks/pre-commit` (scan and host-path check on staged files), `npm run hooks:install`; `scan` and the docs-check grep added to `verify`
+  CI and guard (L13): `guard.yml`, `scripts/guard`, workflow-lint test, `.github/pull_request_template.md`, Dependabot for actions; the squash author-email check; contributor notes (merge commit for `dev` to `main`, `git rebase --onto`)
 
-NOT YET: `docs/adapters.md`, `SECURITY.md` (F11), the scrub (F12), any history scan.
+NOT YET: `docs/adapters.md` (F4, F5), the history scan, SECURITY.md and the fresh-history decision (epic 2's release slice). History on `dev` keeps host paths until then; this is recorded. DEFERRED: history scan, SECURITY.md, going public to epic 2's first-release slice.
 
 VERIFIED BY:
-  - vitest on the scan: a planted address, a calendar URL, a token prefix and a `/home/` path each fail; `example.com`, `example.org` and `.test` pass; a `/pantheon/` path passes only in an allowlisted file
-  - A throwaway push to `dev` from a test branch makes `guard.yml` fail and open an issue (checked once, by hand, then the issue is closed)
-  - A grep-based docs check in `verify` that the stale strings ("Postgres-ready", "queued to tack into") no longer appear
+  - vitest on the scan: a planted address, a calendar URL, a token prefix, a `/home/` path, a `/mnt/` path and a denylist entry each fail; `example.com`, `example.org` and `.test` pass; the scan passes on the repository with an empty allowlist
+  - Scrub tests on fixtures: each known host prefix maps to a placeholder; nothing else changes; running twice changes nothing; `--check` fails on a planted path
+  - Workflow-lint test over every workflow: SHA-pinned actions, `permissions` present, no `pull_request_target`, `persist-credentials: false`, no secrets
+  - Guard tests with a stubbed `gh`: a commit with no merged PR fails and opens an issue; a merged squash commit passes; a PR head SHA without a green `ci` fails; commit message and author name are read from `env`, never interpolated
+  - A throwaway push to `dev` from a test branch makes `guard.yml` fail and open an issue (checked once by hand, then the issue is closed)
+  - Docs-check grep in `verify`: the stale strings ("Postgres-ready", "queued to tack into") are gone
+  - Manual: the diff of `.pHive/` read by a person, as a checklist item
 
-CLOSES: R0.13 (docs bullet); R0.9 second bullet (with the temporary allowlist); R0.11 guard and PR-description bullets; R0.12 LICENSE part.
+CLOSES: R0.9 second bullet; R0.11 guard, workflow and PR-description bullets; R0.12 LICENSE part and the shipping-decision bullet; R0.13 docs bullet.
 CONCERNS: documentation, generic-core, pr-and-release-process.
 
-COMMIT REPRESENTS: Align the docs with the standalone product, add the personal-data scan, MIT licence, pre-push hook and branch guard.
+COMMIT REPRESENTS: Align the docs with the standalone product, add the personal-data scan with host-path scrub, MIT licence, hooks and branch guard.
 
 ---
 
-## Step F2: Instance home, registry, receptionist store and `init`
+## Step F2: Instance home, registry, receptionist store, `init` and `receptionist add|list`
 
 BUILDS ON: F1
 
 WHAT WORKS AFTER THIS STEP:
-  A person runs one command and gets an instance home with a registry, a first receptionist in its own SQLite file, and an operator token. Running it again changes nothing. Nothing is started yet.
+  A person runs one command and gets an instance home with a registry, a first receptionist in its own SQLite file and an operator token; adds a second; lists both. Running `init` again changes nothing. Nothing is started yet. `init` here is flag-driven (the wizard in F6 wraps the same function; flags become answers).
 
 COMMANDS:
 ```
 export CARDEA_HOME="$(mktemp -d)"
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
 cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."   # says it exists, changes nothing
-cardea init --yes --example                      # a demo receptionist on example.com data
+cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar."    # same brand, separate receptionist
 cardea receptionist list                         # slug, brand, state
 ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"      # 0700 directories, 0600 files
 CARDEA_HOME=./inside-checkout cardea init --yes ...           # refused: home inside a git work tree
 ```
 
 LAYERS TOUCHED:
-  Config/home (L5): `src/home/*`: resolution, realpath guards, modes, `umask 077`, receptionist YAML seed schema
-  Registry DB (L6): `instance.db`, `receptionists`, `system_audit`, `schema_migrations`
-  Store (L7): per-receptionist file, slug rules, `application_id` and `meta` guard, migration runner with per-receptionist failure isolation, `profile`, `audit_log`, `schema_migrations`, `meta`; default policy row (`shadow`, `HOLD_FOR_REVIEW`)
-  Secrets (L8): operator token generated (256-bit) into the install `secrets.env`, 0600, not printed
-  Logging (L12): audit writer; `receptionist_created` in both audits
-  CLI (L1): `init` (flag-driven, `--yes`, `--example`; the wizard arrives in F8), `receptionist list`
+  Home (L7): `src/home/*`: resolution, realpath guards, modes, `umask 077`
+  Store (L8): `instance.db` (`receptionists`, `system_audit`, `schema_migrations`); per-receptionist file with slug rules, `application_id` and `meta` guard, migration runner with per-receptionist failure isolation, `profile`, `audit_log`, `schema_migrations`, `meta`
+  Secrets (L9): operator token generated (256-bit) into the install `secrets.env`, 0600, not printed
+  Logging (L11): audit writer; `receptionist_created` in both audits
+  CLI (L4): `init` (flag-driven, `--yes`), `receptionist add|list`
 
-NOT YET: `start` loading receptionists, `doctor`, `token show|rotate`, settings, adapters, `receptionist add|remove|backup`, the interactive wizard. Secrets are read from stdin or `*_FILE` only where needed; there are none to read yet.
+NOT YET: `start` loading receptionists, `doctor`, `token show|rotate`, settings, adapters, the interactive wizard, `remove`, `backup`. DEFERRED: wizard to F6; `remove` and `backup` to epic 4.
 
 VERIFIED BY:
-  - vitest, BDD names mirroring R0.2: migrations on an empty home and a re-run no-op; two receptionists cannot read each other, including by id; slug attack inputs (`../x`, `a/b`, `..`, uppercase, unicode, NUL, symlink) rejected and no path built; wrong-file guard; one failed migration blocks only that receptionist; audit rows typed only, no secret or body; default policy
-  - `scripts/smoke` added to `verify`: fresh clone, build, `init --yes`, `receptionist list`
+  - vitest, BDD names mirroring R0.2: migrations on an empty home and a re-run no-op; two receptionists cannot read each other, including by id; two receptionists with one brand name each see only their own; slug attack inputs (`../x`, `a/b`, `..`, uppercase, unicode, NUL, symlink) rejected and no path built; wrong-file guard; one failed migration blocks only that receptionist; audit rows typed only, no secret or body
+  - A test that no CLI flag accepts a secret
+  - `scripts/smoke` added to `verify`: fresh clone, build, `init --yes`, `receptionist add`, `receptionist list`
   - Tests set `CARDEA_HOME` to a temp directory and clean it up
 
-CLOSES: R0.2 (all bullets except the removal bullet, closed in F9, and the cross-adapter bullet, closed in F9); R0.3 bullets on `init` creation, idempotence, `--example`, secrets-not-flags; R0.5 bullet on a home inside a git tree and token-shaped values.
+CLOSES: R0.2 (all bullets except default policy, moved to epic 2, and removal, moved to epic 4); R0.3 bullets on `init` creation, idempotence and secrets-not-flags; R0.4 bullets on `add` and a shared brand; R0.5 bullet on a home inside a git tree.
 CONCERNS: receptionist-scoping, easy-standalone-setup, generic-core, standalone-and-pantheon-modes (nothing Pantheon).
 
-COMMIT REPRESENTS: Add the instance home, registry and per-receptionist SQLite store with migrations, and a non-interactive `init`.
+COMMIT REPRESENTS: Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list.
 
 ---
 
-## Step F3: Start, status, auth, listeners and `doctor`
+## Step F3: Start, status, auth, listeners, `doctor` and token
 
 BUILDS ON: F2
 
@@ -210,207 +248,128 @@ WHAT WORKS AFTER THIS STEP:
 COMMANDS:
 ```
 cardea doctor                                    # ok; notes "no LLM key", "no calendar"; non-zero on a bad mode
+cardea token show --header-file "$CARDEA_HOME/auth.hdr"
 cardea start &                                   # prints the URL and one line per receptionist
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status    # 401
-curl -s AUTH http://127.0.0.1:8752/api/v1/status                                # lists studio, state ready
-cardea start                                     # second start: refuses
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status          # 401
+curl -s -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/status               # lists studio, personal, state ready
+cardea start                                     # second start: refuses, port in use
 CARDEA_PUBLIC_PORT=8752 cardea start             # refuses: one port for both listeners
-CARDEA_PUBLIC_PORT=8753 cardea start &; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8753/health   # 404
+CARDEA_PUBLIC_PORT=8753 cardea start &; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8753/health   # 404; startup log line and system audit row
 cardea token rotate                              # the old token stops working
 chmod 644 "$CARDEA_HOME/secrets.env"; cardea doctor    # fails with the fix
 ```
 
 LAYERS TOUCHED:
-  HTTP (L9): operator listener auth, `/api/v1/status`, public listener off and empty, port refusal, 404 rules, binding-rule helper
-  Registry DB (L6): service heartbeat and single-service refusal
-  CLI (L1): `start`, `doctor`, `token show|rotate`; `start` now requires an initialized home
-  Home/secrets (L5, L8): mode checks, orphan checks, token rotate
-  Trust (L11): first import-boundary tests (`http/`, `public/`)
-  Logging (L12): failed-auth logging without the token
+  HTTP (L10): operator listener auth, `/api/v1/status`, public listener off and empty, port refusal, 404 rules, the composition root
+  CLI (L4): `start`, `doctor`, `token show|rotate`; `start` now requires an initialized home
+  Home and secrets (L7, L9): mode checks, orphan checks, token rotate, `--header-file`
+  Store (L8): the boundary test that `http/` and `adapters/` cannot import `SystemStore`
+  Logging (L11): failed-auth logging without the token; `token_rotated` audit kind; public-listener system audit
 
-NOT YET: adapters or settings in `doctor` or in status; read-only settings route; any public route; any route that renders a template.
+NOT YET: adapters or settings in `doctor` or status; any public route; any route that renders a template. DEFERRED: public routes, receptionist-binding helper and the visitor-facing module to epic 2's first public route; read-only adapters and settings routes to the UI epic.
 
 VERIFIED BY:
-  - vitest with Fastify `inject`: 401 without token, constant-time compare helper, failed auth log contains no token, 404 on the wrong listener, one-port refusal, bearer token not accepted on a visitor-facing route, heartbeat refusal, binding rule (a test credential for A fails against B)
+  - vitest with Fastify `inject`: 401 without token; constant-time compare helper; failed auth log contains no token; 404 on the wrong listener; one-port refusal; bearer token not accepted on a public route; the public listener file imports no store, registry or adapter module; enabling it writes a system audit row and a log line
   - `doctor` cases: Node version, FTS5 warning, `foreign_keys`, home in the checkout, loose modes on `.db`, `-wal`, `-shm`, `secrets.env`, port in use, orphan row and orphan directory; absent optional items are notes
   - Start with nothing configured and the network off
   - `scripts/smoke` now also starts the service and curls `/health` and `/api/v1/status`
 
-CLOSES: R0.3 (doctor, start, Node check, token, second-start bullets); R0.5 (no receptionists healthy; missing field; loose-mode blocking); R0.7 (all bullets); R0.6 first bullet (starts healthy with nothing configured).
-CONCERNS: trust-boundary and guest-leak-prevention (listener separation), receptionist-scoping (routes resolve one receptionist), conservative-automation (a blocked receptionist degrades alone), easy-standalone-setup.
+CLOSES: R0.3 (doctor, start, Node check, token, port-in-use bullets); R0.5 (no receptionists healthy; loose-mode blocking); R0.7 (all bullets); R0.6 first bullet (starts healthy with nothing configured).
+CONCERNS: trust-boundary and guest-leak-prevention (listener separation), receptionist-scoping (the service resolves one receptionist at a time), conservative-automation (a blocked receptionist degrades alone), easy-standalone-setup.
 
 COMMIT REPRESENTS: Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands.
 
 ---
 
-## Step F4: Container
+## Step F4: The adapter mechanism and the secrets capability
 
-BUILDS ON: F3
+BUILDS ON: F3. **Gate: `security:plan-audit` is complete before this slice merges** (widened to adapter secret scoping, reader wrapping and adapter-contributed routes).
 
 WHAT WORKS AFTER THIS STEP:
-  The same first-run path works in Docker, with data on a volume, as a non-root user, published on loopback only.
+  The adapter mechanism exists in the engine and is visible in the application. The capabilities are listed, the secrets capability has its first real adapter (`secrets.local`), adapters get a scoped handle and never the store, and `doctor` runs adapter checks. Another product can build its own registry on the engine, shown by a test that imports nothing from `apps/`.
 
 COMMANDS:
 ```
-docker build -t cardea:dev .
-docker compose run --rm cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
-docker compose up -d
-curl -s http://127.0.0.1:8752/health
-docker compose exec cardea cardea token show --yes
-docker compose ps                                # healthy
+cardea adapters list                             # ten capabilities; secrets.local; the rest "not available in this version"
+cardea adapters show secrets.local               # settings schema, secrets declared, wizard steps, doctor
+cardea adapters check studio secrets             # doctor findings plus a self-test resolve/set/delete of a probe name
+cardea doctor                                    # now includes adapter findings and install-default secret use
+npm test -w @cardea/conversation                 # mechanism, key format, scope isolation, reuse proof
 ```
 
 LAYERS TOUCHED:
-  Container (L15): `Dockerfile`, `compose.yaml`, `.dockerignore`
-  CI (L14): Docker build step in `ci.yml`; `verify` builds the image
-  Tooling (L13): a compose-constraints test
-  Docs (L16): README Docker section
+  Engine mechanism (L2): `ids.ts`, `descriptor.ts` (including the reserved `lifecycle` and `routes` types and the wizard step and field types), `scope.ts` (`Scope`, `ScopeStorage` port), `secret-keys.ts`, `registry.ts`, `resolver.ts`, conformance harness skeleton, test-only adapters (secret-bearing, failing), the reuse proof
+  Application (L9): `src/capabilities.ts` (the ten ids and their owners), `adapters/secrets-local.ts`, `adapters/index.ts`; the application builds the registry and the scope for each receptionist
+  CLI (L4): `adapters list|show|check`
+  Docs (L14): first part of `docs/adapters.md` (capabilities, descriptor, scope, key format, trusted in-process code, no dynamic loading, import tests are lint not a sandbox)
 
-NOT YET: any deployment, reverse proxy or TLS (a later self-hosting epic, B3).
+NOT YET: receptionist settings, wizard steps in use, the memory capability, any adapter other than `secrets.local` (test-only adapters aside). DEFERRED: contracts and adapters for `numbers`, `calls`, `meetings`, `stt`, `tts`, `llm`, `calendar`, `email` to epic 2 (phone path) and epic 3 (meetings).
 
 VERIFIED BY:
-  - `docker build` in `verify` and CI
-  - A test that reads `compose.yaml` and `Dockerfile`: digest-pinned base, numeric user, port `127.0.0.1:8752:8752`, one `/data` volume, read-only root, `cap_drop ALL`, no secret in build args
-  - Manual: the commands above, once, on the dev host; `docker inspect` shows a non-root user and a healthy check
+  - Registry build tests (R0.14 first bullet): wrong id prefix, duplicate id, settings without wizard steps, missing `doctor`, `needsStorage` on a non-first-party adapter, a spec using the reserved token name are each rejected with the adapter named
+  - Secret scoping (security review): keys are `<scope>/<adapter-id>/<NAME>`; `resolve` rejects any name not in the adapter's own specs; two test adapters cannot read each other's secret; a spec asking for the operator token name is refused; install default read only when the spec allows it, and `receptionistOnly` is honoured; `doctor` lists every install-default use
+  - Handle exposure: the scope and the `doctor` context expose no registry, resolver, other capability or other scope (type test and a runtime key check); a hostile test adapter that tries to reach them fails
+  - Resolver: create once and reuse; revision change rebuilds and disposes the old instance; creation failure returns `unavailable`; two scopes get separate instances
+  - Reuse proof: a test inside the engine package builds a registry and resolver for a toy capability with a non-receptionist scope and imports nothing from `apps/`
+  - `doctor` aggregation: a check that throws becomes a warning and the run completes
+  - A secret never appears in a log, an audit row or the `adapters show` output
 
-CLOSES: R0.10 (both bullets).
-CONCERNS: easy-standalone-setup, generic-core (`.dockerignore` keeps `.env*` and `.pHive` out).
+CLOSES: R0.14 bullets for registry rules, descriptor, `adapters list`, resolver, per-receptionist isolation, import graph and doctor; R0.6 bullets 2 and 3 (scope handle, redaction); R0.17 bullet 3 (the engine's mechanism usable by another consumer).
+CONCERNS: standalone-and-pantheon-modes (the standalone adapter is real and tested; no Pantheon import), trust-boundary (secrets never in LLM context), conservative-automation (unavailable degrades, never throws), easy-standalone-setup.
 
-COMMIT REPRESENTS: Add the Dockerfile and compose file for local container runs.
+COMMIT REPRESENTS: Add the adapter mechanism to the conversation engine package and the secrets.local adapter in the application.
 
 ---
 
-## Step F5: Capability registry and the secrets capability
+## Step F5: Settings model, memory interface, built-in adapter and the swap proof
 
 BUILDS ON: F4
 
 WHAT WORKS AFTER THIS STEP:
-  The adapter mechanism exists and is visible: the capabilities are listed, the secrets capability has its first real adapter, adapters get a scoped receptionist handle and never the store, and `doctor` runs adapter checks.
-
-COMMANDS:
-```
-cardea adapters list                             # eight capabilities; secrets.local; the rest "not available in this version"
-cardea adapters show secrets.local               # settings schema, secrets declared, wizard steps, doctor
-cardea adapters check studio secrets             # doctor findings plus a self-test resolve/set/delete of a probe name
-cardea doctor                                    # now includes the adapter findings and the LLM-fallback listing
-curl -s AUTH http://127.0.0.1:8752/api/v1/adapters
-npm test -- capabilities                         # registry build rules, resolver, conformance harness
-```
-
-LAYERS TOUCHED:
-  Registry (L4): `ids.ts`, `contracts.ts` (`secrets` fixed, `memory` and `llm` typed, five placeholders), `descriptor.ts`, `registry.ts`, `resolver.ts` (create, cache by revision, `unavailable`), `ref.ts`, conformance harness, `src/adapters/index.ts`, `adapters/secrets/local.ts`
-  Secrets (L8): `secrets` contract; scoped resolution; per-receptionist then install fallback for `llm`-capability specs only
-  Registry DB (L6): `install_settings` (secrets adapter id, default `secrets.local`)
-  CLI (L1): `adapters list|show|check`
-  HTTP (L9): `GET /api/v1/adapters`
-  Trust (L11): boundary tests for `adapters/` (no `store/`, `settings/`, `http/`, no other adapter)
-  Docs: first part of `docs/adapters.md` (capabilities and descriptor)
-
-NOT YET: receptionist settings, wizard steps in use, the memory capability, any adapter other than `secrets.local` (test-only adapters aside).
-
-VERIFIED BY:
-  - Registry build tests (R0.14 first bullet): wrong id prefix, duplicate id, settings without wizard steps, missing `doctor`, `needsStorage` on a non-first-party adapter are each rejected with the adapter named
-  - Resolver tests: create once and reuse; revision change rebuilds; creation failure returns `unavailable`; two receptionists get separate instances
-  - `secrets.local`: conformance suite; resolution order; fallback allowed for an `llm` spec in a test adapter and refused for any other capability; `doctor` lists the receptionists that fall back
-  - `doctor` aggregation: a check that throws becomes a warning; a check over five seconds is cut; no network without `--online`
-  - A secret never appears in a log, an audit row or the `adapters show` output
-
-CLOSES: R0.14 bullets 1 to 6 and 8 (all but the swap bullet); R0.6 bullets 2 and 3 (ReceptionistRef, redaction).
-CONCERNS: standalone-and-pantheon-modes (the standalone adapter is real and tested; no Pantheon import), trust-boundary (secrets never in LLM context), conservative-automation (unavailable degrades, never throws), easy-standalone-setup.
-
-COMMIT REPRESENTS: Add the adapter mechanism: capability registry, descriptor, resolver, conformance harness and the secrets.local adapter.
-
----
-
-## Step F6: Settings model and the built-in memory adapter
-
-BUILDS ON: F5
-
-WHAT WORKS AFTER THIS STEP:
-  Each receptionist records a type, a capability level, response rules and an adapter per capability, and a person can show and change them. Memory is served by `memory.builtin`. A home created in F2 is upgraded by the new migration on start.
+  Each receptionist records a type, a capability level, response rules and an adapter per capability, and a person can show and change them. Memory is served by `memory.builtin`, persisted in the receptionist's own file. A swap between two memory adapters on a running service is proven by test with the engine's test-only adapter. A home created in F2 is upgraded by the new migration on start.
 
 COMMANDS:
 ```
 cardea settings show studio                      # type, level, response rules, adapter per capability (memory.builtin; others none)
-cardea settings set studio level responding
-cardea settings set studio response_rules.may_respond true
+cardea settings set studio level responding      # asks for confirmation; --yes to skip
+cardea settings set studio response_rules.may_respond true --yes
 cardea settings set studio level nonsense        # fails, names the allowed values, nothing changes
-cardea doctor                                    # notes: type requires telephony, stt, tts, llm, calendar: not available in this version
-curl -s AUTH http://127.0.0.1:8752/api/v1/receptionists/studio/settings
+cardea adapters list --capability memory         # memory.builtin
 cardea adapters check studio memory              # memory.builtin: doctor ok, self-test put/get/public
+npm test -- swap                                 # swap on a running service, in-flight reader call, hostile adapter, tampered visibility
 ```
 
 LAYERS TOUCHED:
-  Settings (L3): `schema.ts`, `presets.ts`, `service.ts`, `migrate.ts`; revision counter
-  Store (L7): migration 0002 adds the `settings` table and `meta.settings_revision`; seeds settings for a new receptionist
-  Memory (L10): `MemoryCapability`, `KnowledgeStore`, `PublicKnowledgeReader`, `PublicEntry`, `memory.builtin`, the conformance suite
-  Registry (L4): the resolver reads the adapter choice from settings and rechecks the revision per call
-  CLI (L1): `settings show|set`
-  HTTP (L9): `GET /api/v1/receptionists/:slug/settings`
-  Logging (L12): `settings_changed` audit kind
+  Engine memory (L3): `MemoryCapability`, visibility, `PublicEntry`, `guardedPublicReader`, `memory.builtin` over `ScopeStorage`, the in-memory `ScopeStorage`, the memory conformance suite, the test-only second memory adapter, the no-tools marker
+  Settings (L6): `schema.ts`, `presets.ts` (type preset table with the three types), `service.ts` (`get`, `set`, `setAdapter`, validation, confirmation rules, audit with from and to values and actor, revision bump)
+  Store (L8): migration 0002 adds `settings`, `adapter_kv` and `meta.settings_revision`; the SQLite `ScopeStorage`; seeds settings for a new receptionist
+  Resolver wiring (L2, L10): the composition root passes `choose` from settings and wraps the public reader with `guardedPublicReader`
+  CLI (L4): `settings show|set|adapter`
+  Logging (L11): `settings_changed` and `adapter_changed` audit kinds
+  Docs (L14): `docs/adapters.md` completed, with the engine's test adapter as the worked example and the swap caveats (old data stays at rest unencrypted and resurfaces on switching back; `memory.builtin` data is in the receptionist's file; data an adapter keeps outside its directory is outside any later removal)
 
-NOT YET: `settings adapter` and `settings wizard` (F7, F8), a second memory adapter, the interactive wizard, any write route.
+NOT YET: the wizard; `settings wizard`; a second shipped memory adapter; any external memory adapter; sync between memory systems; the knowledge graph. DEFERRED: `memory.file` and other adapters to epic 4; the conversation engine's memory needs to epic 2; the graph to epic 4.
 
 VERIFIED BY:
-  - Settings tests (R0.15): defaults for a new receptionist; invalid key, adapter or settings rejected with nothing changed; one audit row per change with no value; a CLI change seen by a running service on its next request; `internal-call-centre` has no default memory in the plan; unknown stored adapter makes only that receptionist blocked; `settings show` prints no secret
+  - Settings tests (R0.15): defaults for a new receptionist (`may_respond` false whatever the type); invalid key, adapter or settings rejected with nothing changed; one audit row per change with from and to values for level, `may_respond`, type and adapter and the actor, and no setting value; raising `level` or `may_respond` without confirmation is refused; a CLI change is seen by a running service on its next request; `internal-call-centre` has no default memory; an unknown stored adapter makes only that receptionist blocked; `response_rules` keeps unknown keys and carries its own version; `settings show` prints no secret
   - Migration test: a home created with the F2 build upgrades in place and a re-run changes nothing
-  - Memory conformance on `memory.builtin`: default private; A never reads B; public projection holds only `PublicEntry`; an injection-string value changes no output field
-  - Smoke extended: settings show after init
+  - Memory conformance on `memory.builtin` and on the test-only second adapter: default private; A never reads B; the public reader returns only `PublicEntry` values; an injection-string value changes no output field; tampered or missing visibility resolves to private
+  - Swap tests: put under builtin, swap to the test adapter, put, swap back, each side's data untouched; a swap during an in-flight reader call does not serve from the disposed adapter; a failed or unavailable adapter yields an empty public reader and never the old adapter; a hostile adapter returning an extra field is stripped by the guarded reader; the visitor path fetches the reader per request, never holds one from startup; receptionist B unchanged when A swaps
+  - Smoke extended: `settings show` after `init`
 
-CLOSES: R0.15 (all bullets except the wizard-created internal-call-centre bullet, closed in F8); R0.8 bullets 1 and 2 (projection, default private).
-CONCERNS: receptionist-scoping, trust-boundary and guest-leak-prevention (public reader), conservative-automation (a receptionist with a missing capability is a note, not a failure).
+CLOSES: R0.15 (all bullets except the wizard-created internal-call-centre bullet, closed in F6); R0.8 (all bullets); R0.14 swap bullet; R0.13 adapters-doc bullet; R0.4 bullet on different adapters and unchanged neighbours (adapter part).
+CONCERNS: receptionist-scoping, trust-boundary and guest-leak-prevention (public reader), conservative-automation, standalone-and-pantheon-modes.
 
-COMMIT REPRESENTS: Add per-receptionist settings (type, level, response rules, adapter per capability) with the built-in memory adapter and the knowledge seam.
-
----
-
-## Step F7: Second memory adapter and swap
-
-BUILDS ON: F6
-
-WHAT WORKS AFTER THIS STEP:
-  A person swaps a receptionist's memory between two adapters from the CLI, on a running service, without losing either adapter's data; a second receptionist keeps its own choice. This is the proof that the adapter pattern works.
-
-COMMANDS:
-```
-cardea adapters list --capability memory         # memory.builtin, memory.file
-cardea settings adapter studio memory memory.file --yes
-cardea adapters check studio memory              # memory.file: path, mode 0600, parse ok, self-test passes
-curl -s AUTH http://127.0.0.1:8752/api/v1/receptionists/studio/settings    # adapters.memory.id is memory.file, no restart
-cardea settings adapter studio memory memory.builtin --yes
-cardea settings adapter studio memory none       # allowed: memory unset; doctor notes it
-```
-
-LAYERS TOUCHED:
-  Memory (L10): `adapters/memory/file.ts` (settings `directory`, `fsync`; its own directory under the receptionist; wizard steps; `doctor`), conformance run against both
-  Settings (L3): `setAdapter` (validates, audits `adapter_changed`, bumps revision, refuses while blocked), data-not-moved message and `--yes`
-  Registry (L4): resolver rebuilds on revision change, calls `dispose()` on the old instance
-  CLI (L1): `settings adapter`
-  Docs (L16): `docs/adapters.md` complete, with `memory.file` as the worked example and the statement that adapters are static (no dynamic loading)
-
-NOT YET: the wizard front end; a sync or copy between memory adapters (a later adapter's job); any external memory adapter.
-
-VERIFIED BY:
-  - Both memory adapters pass the one conformance suite
-  - Swap test: put under builtin, swap to file, put, swap back, assert each side's data is untouched and the public projection is identical in shape
-  - Isolation: receptionist B's adapter and data unchanged when A swaps
-  - Live swap: an in-process service sees the change on the next request
-  - `memory.file` hardening: path stays under the adapter directory (a `directory` of `../x` is rejected); file mode 0600
-  - Boundary: `memory.file` cannot import the store; public module still cannot import adapters
-
-CLOSES: R0.14 swap bullet; R0.8 conformance bullet; R0.13 adapters doc bullet.
-CONCERNS: receptionist-scoping, trust-boundary, standalone-and-pantheon-modes.
-
-COMMIT REPRESENTS: Add memory.file as a second memory adapter and swap a receptionist's memory from the CLI.
+COMMIT REPRESENTS: Add per-receptionist settings and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.
 
 ---
 
-## Step F8: Wizard framework
+## Step F6: Wizard framework, `receptionist add` through the wizard and the extension proof
 
-BUILDS ON: F7
+BUILDS ON: F5
 
 WHAT WORKS AFTER THIS STEP:
-  `init` is a wizard. A person answers three questions (name, brand, blurb) and presses Enter through the rest, or feeds an answers file, and gets the same result as the flags. Adapters contribute their own steps, shown in the order they were chosen. `settings wizard` reconfigures one capability.
+  `init` and `receptionist add` are a wizard. A person answers three questions (name, brand, blurb) and presses Enter through the rest, or feeds an answers file, and gets the same result as the flags. Adapters contribute their own steps. `settings wizard` reconfigures one capability. A test proves that a reserved capability, `numbers`, becomes setup-able by adding an adapter with its steps and nothing else: this is the property epic 2's "bind a phone number" relies on.
 
 COMMANDS:
 ```
@@ -418,174 +377,72 @@ export CARDEA_HOME="$(mktemp -d)"
 cardea init                                      # interactive: identity, type, memory adapter, review
 printf 'studio\nExample Studio\nDesign consulting.\n\n\n\n\n' | cardea init     # scripted, accepts every default
 cardea init --answers ./answers.example.yaml     # non-interactive; same validation
+cardea receptionist add personal                 # same wizard; choose type internal-call-centre
+cardea receptionist list                         # studio, personal, with type, level, memory adapter, state
 cardea settings wizard studio memory             # only the memory steps; other settings unchanged
 cardea doctor && cardea start
+npm test -- wizard-extension                     # the numbers test adapter contributes a step
 ```
-`answers.example.yaml` is tracked and uses placeholder values.
+`answers.example.yaml` is tracked and uses placeholder values; it may name a secret only as a `*_FILE` reference.
 
 LAYERS TOUCHED:
-  Wizard (L2): plan builder, runner, prompt and answers front ends, core steps, no-echo secret field, apply transaction with rollback, verify step
-  CLI (L1): `init` and `settings wizard` run the wizard; flags map to answers
-  Registry (L4): descriptors' `wizardSteps` consumed; `memory.file` contributes its steps
-  Settings/store (L3, L7): apply writes profile, settings, audit in one transaction
-  Secrets (L8): a secret field goes to the `secrets` adapter only
-  Docs (L16): README first-run section rewritten around the wizard; `docs/first-run.md`
+  Wizard (L5): `plan.ts` (pure builder), `runner.ts`, `answers.ts`, core steps, no-echo secret field, `apply.ts` with rollback, verify step
+  CLI (L4): `init`, `receptionist add` and `settings wizard` run the wizard; flags map to answers
+  Settings and store (L6, L8): apply writes profile, settings and audit in one transaction
+  Secrets (L9): a secret field goes to the `secrets` adapter only
+  Docs (L14): README first-run section rewritten around the wizard; the contributor note that piping answers puts secrets in shell history
 
-NOT YET: a graphical front end; capability steps for telephony, voice, calendar, email (shown as "not available in this version"); `receptionist add` through the wizard (F9).
+NOT YET: a graphical front end; setup steps for any real `numbers`, `calls`, `llm`, `stt`, `tts`, `calendar` or `email` adapter (shown as "not available in this version"). DEFERRED: those adapters and their steps to epic 2.
 
 VERIFIED BY:
-  - Pure tests of `buildWizardPlan`: step order; a capability with no adapter is listed unavailable and skipped; `when` filters; the same plan is JSON-serializable
-  - Scripted-input tests with a test-only adapter that has a conditional step and a secret field: the secret reaches the `secrets` adapter and appears in no settings row, answers file, log or audit row; a failure injected at apply leaves nothing behind
+  - Pure tests of `buildWizardPlan`: step order; a capability with no adapter is listed unavailable and skipped; `when` filters; the plan is JSON-serializable
+  - **Extension test:** a test-only adapter of the reserved capability `numbers` (settings schema, a secret field, a conditional step, a `doctor` check) is added to a test registry only. The plan includes its steps; apply stores its settings and its secret through `secrets.local` and nowhere else; `settings show` and `doctor` report it; no file under `src/wizard`, `src/settings`, `src/cli` or `src/http` names a capability id except through the id list and the preset table (a grep test)
+  - Secret handling: the secret appears in no settings row, answers file, log or audit row; an answers file with an inline secret value is rejected and only `*_FILE` is accepted; the token-shaped-value check runs on answers files; no CLI flag accepts a secret
+  - Rollback: a failure injected at apply, and a secret-write failure after the database commit, each leave nothing behind (no receptionist, no partial secrets)
   - Simplest-path test: name, brand, blurb, defaults, then `doctor` and `start` succeed with the built-in memory only
   - `internal-call-centre` type: the plan requires a memory choice and has no default
-  - Smoke: README commands now use the scripted wizard; a person who did not write it follows the README once, timed (manual)
+  - Isolation with adapters: two and then six receptionists with different types and adapters; no cross-read or cross-write by id; `add` is live in a running service without a restart
+  - Smoke: README commands use the scripted wizard; manual: a person who did not write the README follows it once from a fresh clone, timed, and the result goes in the PR
 
-CLOSES: R0.16 (all bullets); R0.3 simplest-path bullet; R0.15 internal-call-centre bullet.
-CONCERNS: easy-standalone-setup (the main one), documentation, trust-boundary (secret handling).
+CLOSES: R0.16 (all bullets); R0.3 simplest-path bullet; R0.15 internal-call-centre bullet; R0.4 (all bullets that remain); R0.17 bullet 4 (the extension test).
+CONCERNS: easy-standalone-setup (the main one), documentation, trust-boundary (secret handling), receptionist-scoping.
 
-COMMIT REPRESENTS: Add the wizard framework: setup assembled from adapter-contributed steps, with interactive and scripted front ends.
-
----
-
-## Step F9: More receptionists
-
-BUILDS ON: F8
-
-WHAT WORKS AFTER THIS STEP:
-  A person adds a second and a sixth receptionist for another brand or use, with a different type and a different memory adapter, backs one up and removes it. The first is never disturbed.
-
-COMMANDS:
-```
-cardea receptionist add personal                 # same wizard as init; choose type internal-call-centre and memory.file
-cardea receptionist list                         # studio, personal, with type, level, memory adapter, state
-cardea settings show personal                    # differs from studio
-cardea receptionist backup studio                # consistent copy, mode 0600, no secrets.env
-cardea receptionist remove personal              # refuses while the service runs; works when stopped, needs the typed slug
-```
-
-LAYERS TOUCHED:
-  CLI (L1): `receptionist add|remove|backup`
-  Store (L7): `backup` (`VACUUM INTO`), `remove` order (mark, close, delete directory, delete row, system audit), `removing` state recovery on start
-  Registry DB (L6): `removing` status, `receptionist_removed` system audit
-  Wizard (L2): `add` runs the wizard against an existing home
-  HTTP (L9): the running service sees `add` without a restart
-  Docs (L16): README "add another receptionist", backup and removal caveats (not secure erase, backups unencrypted)
-
-NOT YET: restore from backup (a documented manual copy for now); export by person (graph epic).
-
-VERIFIED BY:
-  - Two and then six receptionists: no cross-read or cross-write by id, and no cross-effect when one changes adapter or is removed
-  - Two receptionists sharing one brand name each see only their own records
-  - Backup while running is consistent and excludes `secrets.env`; refused inside the repo
-  - Remove: refuses while running, requires the typed slug, leaves the other receptionist's data unchanged, writes the system audit
-  - Smoke now adds a second receptionist with a different memory adapter and asserts isolation
-
-CLOSES: R0.4 (all bullets); R0.2 removal bullet and the cross-adapter bullet.
-CONCERNS: receptionist-scoping (the main one), easy-standalone-setup, documentation.
-
-COMMIT REPRESENTS: Add, list, back up and remove receptionists, each with its own settings and memory adapter.
+COMMIT REPRESENTS: Add the wizard framework: setup assembled from adapter-contributed steps, with interactive and scripted front ends and a test that a new capability is added by an adapter alone.
 
 ---
 
-## Step F10: Trust-boundary types
+## Step F7: Release dry run, handoff and definition of done
 
-BUILDS ON: F9 (may fold into the F9 or F11 PR if small)
+BUILDS ON: F6 (may fold into the F6 PR if under about 300 changed lines)
 
 WHAT WORKS AFTER THIS STEP:
-  The two trust rules hold by type and by test: guest text comes only from an allowlisted template, and the LLM interface cannot be given tools. Library-level: the demonstration is the test run.
+  The release path can be exercised without releasing: a manual job builds and packs both packages, checks their contents and uploads them as a workflow artifact, with no write permission. The next epic has a written handoff, and the source layout is recorded in `.pHive/CONTEXT.md`.
 
 COMMANDS:
 ```
-npm test -- boundaries                           # import-boundary, template, LLM-type and injection tests
-npm run typecheck                                # a call passing `tools` to completeStructured fails to compile
-```
-
-LAYERS TOUCHED:
-  Trust (L11): `TemplateReply` and `renderTemplate` over the closed set of four template ids with field allowlists; `LlmCapability` (`completeStructured`, no tools, no secrets); the full import-boundary suite; a type-level test file
-  Registry (L4): `llm` slot in the contract map now points at the real type (still no adapter)
-  Docs: `docs/adapters.md` section on what an adapter may and may not receive
-
-NOT YET: any route that renders a template; any LLM adapter; any visitor-facing module beyond its empty shell.
-
-VERIFIED BY:
-  - Template tests: a field not on a template's allowlist is dropped or rejected; a hostile string renders inside its field only
-  - Type tests (`expectTypeOf` or `@ts-expect-error`): `completeStructured` accepts no tool definitions and no `Secret`
-  - Boundary tests across `http/`, `public/`, `adapters/`, `capabilities/`, `store/`; the injection fixture reaches neither a public reader output nor a template outside its field
-  - `doctor` still passes
-
-CLOSES: R0.6 bullet 4 (LLM interface); R0.7 import-boundary bullet (final form).
-CONCERNS: trust-boundary, guest-leak-prevention.
-
-COMMIT REPRESENTS: Add TemplateReply, the zero-tool LLM type and the full import-boundary tests.
-
----
-
-## Step F11: Release readiness without a release
-
-BUILDS ON: F10
-
-WHAT WORKS AFTER THIS STEP:
-  The release gate, the package contents check and the history scan exist and are tested, and a person can follow the README from a fresh clone. No tag, no release, no `release.yml`.
-
-COMMANDS:
-```
-npm run release:gate -- --tag v0.1.0-dev.0       # fails: a -dev version is never releasable
-npm run release:gate -- --self-test              # builds temp git repos, runs every pass and fail case
-npm pack --dry-run                               # lists dist/, package.json, lockfile, LICENSE, README only
-npm run scan:history                             # every branch and tag; exits 0
+gh workflow run release-dry-run.yml --ref feat/cardea-s0-f7-handoff     # job succeeds; artifact lists dist/, package.json, LICENSE, README only
+npm pack --dry-run -w @cardea/conversation -w @cardea/receptionist
+npm test -- pack workflows
 npm run verify
 ```
 
 LAYERS TOUCHED:
-  CI/gate (L14): `scripts/release-gate`, `test/release-gate/*`, pack-contents test, added to `verify` and CI
-  Docs/hygiene (L16): `SECURITY.md`, `scripts/scan-history`, `docs/releasing.md` (the procedure the graph epic uses, including where `release.yml` goes), author-email check
-  Tooling (L13): `files` allowlist in `package.json`; fresh-clone walkthrough added to the manual checks
+  CI (L13): `release-dry-run.yml`, the pack-contents test, `files` allowlists in both package manifests; the workflow-lint test now covers the new workflow
+  Docs (L14): `docs/handoff-epic-2.md`, `.pHive/CONTEXT.md` source layout, the last read of `docs/adapters.md` and the README against the code
+  Tooling (L12): the fresh-clone walkthrough added to the manual checks
 
-NOT YET: `release.yml`, the rc dry run, a tag, a GitHub release, `0.1.0` (graph epic); making the repository public.
-
-VERIFIED BY:
-  - Gate tests against temp repositories: lightweight tag, commit not on `main`, not a merge of a merged PR (stubbed `gh` output), no green `ci`, tag not equal to `v` plus the version, and `-dev` version each fail; a valid tag passes; the script writes nothing outside its temp directory
-  - Pack test: tarball file list equals the allowlist; no `.pHive`, `test`, `scripts` or `.env*`
-  - History scan fixtures: a planted secret and a personal address in a temp history are found
-  - Manual: a person who did not write it follows the README from a fresh clone on Node 24.15 or newer, and sees the clear error on an older Node
-
-CLOSES: R0.11 gate, pack and version bullets; R0.12 SECURITY.md and history-scan bullets.
-CONCERNS: pr-and-release-process, generic-core, documentation.
-
-COMMIT REPRESENTS: Add the release gate, package contents check, SECURITY.md and history scan, without creating a release.
-
----
-
-## Step F12: Scrub host paths, make the scan strict, hand off
-
-BUILDS ON: F11 (runs last, after the final planning documents are written)
-
-WHAT WORKS AFTER THIS STEP:
-  No tracked file holds a host path or personal data, including `.pHive/` and `CLAUDE.md`; the scan is strict with an empty allowlist; the next epic has a written handoff.
-
-COMMANDS:
-```
-npm run scrub:host-paths -- --check              # lists files that would change; after the scrub, exits 0
-npm run scan                                     # strict: scripts/scan-allow.txt is empty
-npm run verify
-```
-
-LAYERS TOUCHED:
-  Docs/hygiene (L16): `scripts/scrub-host-paths` and its tests; the scrub applied to `.pHive/`, `CLAUDE.md` and docs; `scripts/scan-allow.txt` emptied and the rule made strict; `.pHive/CONTEXT.md` updated with the source layout; `docs/handoff-graph-epic.md`
-  CI (L14): the strict scan is what CI already runs; no workflow change
-
-NOT YET: going public, the history gate run for real, branch protection.
+NOT YET: `release.yml`, `scripts/release-gate`, a tag, a GitHub release, `0.1.0`, SECURITY.md, the history scan, the Dockerfile. DEFERRED: all of them to epic 2's hosting and first-release slices. Open for epic 2: how a tarball install resolves the workspace dependency between the two packages (bundling or installing both).
 
 VERIFIED BY:
-  - Scrub tests on fixtures: each known host prefix maps to a placeholder; nothing else changes; running twice changes nothing
-  - Strict scan passes on the repository; a planted `/home/x` path fails
-  - The planning documents still read correctly after the rewrite (read by hand)
+  - Pack test: each tarball file list equals the allowlist; no `.pHive`, `test`, `scripts` or `.env*`
+  - Workflow-lint test: the dry-run workflow has `contents: read` only and no `contents: write`, is `workflow_dispatch` only, uses SHA-pinned actions
+  - The dry-run job run once by hand on the branch
   - Definition of done checklist below, run in full
 
-CLOSES: R0.9 second bullet (final); R0.12 shipping-decision bullet; R0.13 final check.
-CONCERNS: generic-core, documentation.
+CLOSES: R0.11 pack bullet and the version bullet; R0.1 version; R0.13 final check.
+CONCERNS: pr-and-release-process, generic-core, documentation.
 
-COMMIT REPRESENTS: Scrub host paths from tracked files, make the scan strict and write the handoff for the graph epic.
+COMMIT REPRESENTS: Add the release dry-run job, pack-contents check and the handoff for the conversation-engine epic.
 
 ---
 
@@ -594,74 +451,75 @@ COMMIT REPRESENTS: Scrub host paths from tracked files, make the scan strict and
 ```mermaid
 graph TD
 accTitle: Overlay Diagram
-accDescr: Vertical slices F0 to F12 in delivery order, each pointing to the slice it builds on
-  P0[P0 planning PR] --> F0[F0 skeleton and CI proof]
-  F0 --> F1[F1 guards, docs, scan]
-  F1 --> F2[F2 home, registry, store, init]
-  F2 --> F3[F3 start, auth, listeners, doctor]
-  F3 --> F4[F4 container]
-  F4 --> F5[F5 capability registry and secrets]
-  F5 --> F6[F6 settings and builtin memory]
-  F6 --> F7[F7 second adapter and swap]
-  F7 --> F8[F8 wizard framework]
-  F8 --> F9[F9 more receptionists]
-  F9 --> F10[F10 trust types]
-  F10 --> F11[F11 release gate, no release]
-  F11 --> F12[F12 scrub and handoff]
+accDescr: Vertical slices F0 to F7 in delivery order, each pointing to the slice it builds on
+  P0[P0 planning PR] --> F0[F0 workspaces, boundary, skeleton, CI]
+  F0 --> F1[F1 guards, scan, scrub, licence, docs]
+  F1 --> F2[F2 home, registry, store, init, add, list]
+  F2 --> F3[F3 start, auth, listeners, doctor, token]
+  F3 --> F4[F4 adapter mechanism and secrets]
+  F4 --> F5[F5 settings, memory, swap proof]
+  F5 --> F6[F6 wizard and extension proof]
+  F6 --> F7[F7 dry run and handoff]
 ```
 
 ```
 VERTICAL SLICE OVERLAY (x = slice builds or changes the layer; X = main work of the slice)
 ────────────────────────────────────────────────────────────────────────────────────────────
-                    F0  F1  F2  F3  F4  F5  F6  F7  F8  F9  F10 F11 F12
-L1  CLI             x       X   X           x   x   x   X   X
-L2  Wizard                                                  X   x
-L3  Settings                                        X   x   x   x
-L4  Adapter reg.                                X   x   x   x
-L5  Config/home             X   x
-L6  Registry DB             X   x           x                   x
-L7  Store                x   X           x       x   x   x   X
-L8  Secrets          x       x   x           X       x
-L9  HTTP             X           X       x       x   x
-L10 Memory seam                                     X   X
-L11 Trust types                      x       x   x           X
-L12 Logging/audit    X       x   x           x   x   x   x
-L13 Tooling          X   x   x   x   x                           x
-L14 CI/guards/gate   X   X               x                       X
-L15 Container                            X
-L16 Docs/hygiene     x   X   x       x   x       X   X   x       X   X
+                          F0  F1  F2  F3  F4  F5  F6  F7
+L1  Boundary              X                   x
+L2  Engine: mechanism                     X   x   x
+L3  Engine: memory/Secret x                   X
+L4  CLI                   x       X   X   x   x   X
+L5  Wizard                                        X
+L6  Settings                                  X   x
+L7  Config/home                   X   x
+L8  Registry DB / store   x       X   x       X   x
+L9  Secrets (app)                 x   x   X       x
+L10 HTTP                  X           X       x
+L11 Logging/audit         X       x   x       x
+L12 Tooling               X   x   x   x                x
+L13 CI/guards             X   X                        X
+L14 Docs/hygiene          x   X   x       x   x   x    X
 ────────────────────────────────────────────────────────────────────────────────────────────
 ```
 
 The matrix is an approximation of where the main work lands; the per-slice "LAYERS TOUCHED" lists are the reference. Each column is a commit-worthy, working state.
 
-Requirements by slice: F0 R0.1, R0.9a, R0.11a; F1 R0.9b (temporary), R0.11 guard, R0.12 licence, R0.13; F2 R0.2, R0.3 (init), R0.5 (home); F3 R0.3, R0.5, R0.6a, R0.7; F4 R0.10; F5 R0.14, R0.6b-c; F6 R0.15, R0.8a-b; F7 R0.14 swap, R0.8c, R0.13 adapters doc; F8 R0.16, R0.3 simplest path; F9 R0.4, R0.2 removal; F10 R0.6d, R0.7 boundary; F11 R0.11 gate, R0.12; F12 R0.9b (final), R0.12, R0.13. Every R0.1 to R0.16 appears at least once.
+Requirements by slice: F0 R0.1, R0.17 (1, 2), R0.9a, R0.11a; F1 R0.9b, R0.11 (guard, workflow, PR), R0.12 (licence, shipping), R0.13 (docs); F2 R0.2, R0.3 (init), R0.4 (add), R0.5 (home); F3 R0.3, R0.5, R0.6a, R0.7; F4 R0.14, R0.6 (b, c), R0.17 (3); F5 R0.15, R0.8, R0.14 swap, R0.13 adapters doc; F6 R0.16, R0.3 simplest path, R0.4, R0.17 (4); F7 R0.11 pack, R0.1 version, R0.13 final. Every R0.1 to R0.17 that stays in S0 appears at least once; the rest are marked "moved to" in the PRD.
 
 ## 4. Deferred Items
 
 ```
 DEFERRED (not in this slice plan):
-  - Real knowledge graph behind memory.builtin, FTS5 index, ingest, deletion by person,
-    separate public index                          -> graph epic (next); the first release 0.1.0 follows it
-  - release.yml, rc dry run, tag, GitHub release   -> graph epic's last slice (D12)
-  - Adapters for telephony / phone number providers, STT, TTS, LLM providers, calendar, email
-    and their capability contracts                  -> the epic that implements each first adapter
-  - Capability level behaviour (take or join calls, forward, book, answer within response rules)
-    -> telephony, calendar and responding epics; only the settings shape exists now
-  - External memory adapters (the operator's own memory system, others) and sync between memory
-    systems                                         -> after the graph epic, through the same descriptor
+  - Conversation engine turn loop, model adapter contracts (llm, stt, tts), the engine's memory
+    needs, a text harness                           -> epic 2, conversation engine and phone calls
+  - numbers adapters (first provider, then a second to prove the wrapper), the wizard step to bind
+    a number, calls adapter (inbound call), screening rules and their policy defaults, forward to
+    the operator, fall back to booking on the calendar (calendar contract and first adapter)
+                                                    -> epic 2
+  - TemplateReply and guest templates                -> epic 2 (screening); web-chat templates later
+  - Visitor-facing module, receptionist-binding helper, first public routes, `:slug` route test
+                                                    -> epic 2
+  - Dockerfile, compose, hosting guide, release.yml, release-gate, SECURITY.md, history scan,
+    fresh-history decision, 0.1.0, tag, dev to main PR, first release
+                                                    -> epic 2, hosting and first-release slices (D23)
+  - Joining meetings as a screener (meetings contract and adapters) -> epic 3
+  - Real knowledge graph behind memory.builtin, FTS5 index, ingest, public index, deletion and
+    export by person, receptionist remove and backup, memory.file and external memory adapters
+    (the operator's own system first), sync between memory systems, response rules with fields,
+    receptionist types beyond the preset table      -> epic 4
+  - Calendar briefings for existing bookings (Retrofit Shield) and the web chat front desk
+                                                    -> later epics (S1, S2), after epic 4
   - Dynamic loading of third-party adapters         -> a later trust decision
-  - Write routes for settings and a UI              -> the Janus / UI epic; the service functions exist
-  - Public routes, webhooks, raw-body path, jobs table, session secrets  -> S1, S2
-  - Pantheon tie-in                                 -> separate epic (D9)
-  - Self-hosting guide, reverse proxy, TLS          -> a small epic after the graph epic (B3)
-  - Restore command, backup encryption              -> later; documented manual restore
-  - Real branch protection, running the history gate, going public -> when the repository is public (D14, D15)
-  - Accounts, billing, metering, secret injection for customers    -> never in this repository (D8)
+  - Write routes for settings and a UI, read-only adapters and settings routes -> UI epic
+  - Pantheon tie-in and a second secrets adapter    -> separate epic (D9)
+  - Real branch protection, going public            -> when the repository is public (D14, D15)
+  - Accounts, billing, metering, secret injection for customers -> never in this repository (D8)
 
-RATIONALE: each deferred item either has no caller yet (so its contract would be a guess),
-needs the graph, or needs a decision that is not this epic's. Settings and the descriptor
-already have a slot for each capability, so none of it forces rework (design discussion 9.5).
+RATIONALE: each deferred item either has no caller yet (so its contract would be a guess), or is
+needed only at the first release, or needs a decision that is not this epic's. Settings and the
+descriptor already have a slot for every reserved capability, so none of it forces rework
+(design discussion 9.5 and 9.11).
 ```
 
 ## 5. Risk by Slice
@@ -669,67 +527,80 @@ already have a slot for each capability, so none of it forces rework (design dis
 ```
 RISK PER SLICE:
   P0:  Low    docs only
-  F0:  High   Actions may be unavailable on this account; node:sqlite or FTS5 may differ on the CI image.
-              Mitigation: first thing built; work stops for the operator if Actions cannot run.
-  F1:  Medium the scan produces false positives on existing docs; docs rewrite touches many files.
-              Allowlist for host-path files; review the diff by hand.
+  F0:  High   Actions may be unavailable on this account; node:sqlite or FTS5 may differ on the CI image;
+              workspaces and project references can surprise. Mitigation: first thing built; work stops
+              for the operator if Actions cannot run.
+  F1:  Medium the scan produces false positives; the scrub rewrites many planning files and Hive may
+              write new host paths later (the pre-commit check catches them, the strict scan in CI is
+              the backstop). Review the diff by hand.
   F2:  Medium slug and path guards are security code; migration isolation per receptionist.
               Attack-input tests first.
-  F3:  Medium auth and listener separation; single-service heartbeat on crash leaves a stale row.
-              Heartbeat has a timeout; test a stale row.
-  F4:  Medium Docker may be absent on some dev hosts; digest pin goes stale.
-              Dependabot for the base image is a follow-up; the compose test checks the pin exists.
-  F5:  High   the descriptor shape is what later epics build on; a wrong shape costs the most here.
-              Mitigation: a test-only adapter with a secret, a conditional step and a failing create
-              proves each field of the descriptor is used before it is frozen; review at the gate.
-  F6:  Medium the first forward migration on an existing file; the revision protocol between CLI and service.
-  F7:  Medium swap while the service runs (instance disposal, in-flight calls); `memory.file` path handling.
-  F8:  High   "very simple" is subjective; the plan can grow unwieldy as capabilities arrive.
-              Mitigation: the simplest-path test and a manual timed read-through; unavailable capabilities are skipped.
-  F9:  Medium removal and backup are destructive; `removing` state recovery.
-  F10: Low    types and tests only.
-  F11: Medium the gate's `gh` calls and merged-PR check are hard to test offline; stubbed in tests,
-              first real use is the graph epic's release.
-  F12: Medium the scrub rewrites planning docs; Hive may add new host paths between F11 and merge.
-              Strict scan in CI catches reintroduction; F12 is rebased last.
+  F3:  Medium auth and listener separation; stale state after a crash is avoided by having no heartbeat.
+  F4:  High   the descriptor, scope and secret key format are what epic 2 builds on and what the security
+              review escalated. Mitigation: test-only adapters prove each descriptor field is used before
+              it is frozen; security:plan-audit before merge; the reuse proof.
+  F5:  Medium the first forward migration on an existing file; the revision protocol between CLI and
+              service; swap while a reader call is in flight.
+  F6:  High   "very simple" is subjective; the plan can grow unwieldy as capabilities arrive; the
+              extension test must really fail if a capability id is hard-coded.
+              Mitigation: the simplest-path test, the grep test and a timed read-through.
+  F7:  Low    one workflow and a doc; the open question is tarball resolution of the workspace dependency.
 ```
 
 ## 6. Moldability Notes
 
-- **Order that can change:** F4 (container) can move later, even after F9, if Docker is a problem on the dev host; nothing depends on it except the README. F9 and F8 can swap if `receptionist add` is wanted before the wizard (it would take flags first). F10 can move anywhere after F5.
-- **Merge candidates:** F10 into F9 or F11; F1 into F0 if the scan and docs diff are small.
-- **Split candidates:** F5 splits into the registry and the secrets capability if the descriptor review runs long; F8 splits into the framework and the `settings wizard` command.
-- **Droppable if scope shrinks:** `memory.file` and F7 are the only way the swap is proven; do not drop them. `settings wizard` and `--answers` can slip to the next epic without breaking the rest. The history scan script can slip to the first release preparation.
-- **New slices that might be needed:** a slice for restore if backup proves unusable; a slice for Dependabot on the Docker base image; a slice if the F0 CI proof fails (a local-only gate and a documented stop).
-- **Learning loop:** F5 and F7 may change the descriptor; the design discussion's section 9.4 is amended in the same PR, and later slices' plans are updated, not the finished ones.
+- **Order that can change:** F1 can move after F2 if the docs diff is large, but the scan should exist before the store has much to scan. F6 can swap with F5 only if `settings` is taken out of the wizard's first pass (not recommended).
+- **Merge candidates:** F7 into F6; F1 into F0 if the scan and docs diff are small.
+- **Split candidates:** F4 splits into the engine mechanism and `secrets.local` if the audit runs long; F6 splits into the framework and `settings wizard`.
+- **Droppable if scope shrinks:** `settings wizard` and `--answers` can slip to epic 2 without breaking the rest (the `init` and `add` wizard and the extension test are what matter). The dry-run job can slip to epic 2's release slice. The boundary test, the mechanism, secrets scoping, settings and memory are not droppable.
+- **New slices that might be needed:** a slice if the F0 CI proof fails (a local-only gate and a documented stop); a slice for Dependabot on the engine's single dependency if the audit gate flags it.
+- **Learning loop:** F4 and F5 may change the descriptor; the design discussion's sections 9.4 and 9.11 are amended in the same PR and later slices' plans are updated, not finished ones.
 
 ## 7. Definition of Done and Handoff
 
 ### Definition of done for the epic
 
-All of these, checked at F12:
+All of these, checked at F7:
 
-1. Every slice F0 to F12 is merged to `dev` by its own pull request, each with `npm run verify` output in the description and CI green.
-2. `npm run verify` is green on `dev` from a fresh clone, including the smoke and the Docker build.
-3. Every requirement R0.1 to R0.16 has at least one passing BDD spec whose name mirrors its Given/When/Then, and the slice table above shows where each closed.
-4. The mechanism is demonstrated: two memory adapters pass one conformance suite; a swap works on a running service; the wizard builds its plan from adapter-contributed steps; a test-only adapter proves a secret field and a failure rollback; two receptionists have different memory adapters and do not affect each other.
-5. A person who did not write the README follows it from a fresh clone and has a running receptionist; the timed read-through is recorded in the F8 PR.
-6. The docs are reconciled (R0.13) and `docs/adapters.md`, `docs/first-run.md`, `SECURITY.md`, `LICENSE` exist.
-7. The scan is strict with an empty allowlist; the scrub is done; the history scan script exists and passes on current history.
-8. `package.json` is `0.1.0-dev.0`; there is no tag, no GitHub release and no `release.yml`; no `dev` to `main` PR was opened.
-9. `docs/handoff-graph-epic.md` is written and `.pHive/CONTEXT.md` lists the source layout.
+1. Every slice F0 to F7 is merged to `dev` by its own pull request, each with `npm run verify` output in the description and CI green on the PR head SHA; `ci` also ran on the push to `dev`.
+2. `npm run verify` is green on `dev` from a fresh clone, including the smoke.
+3. Every requirement R0.1 to R0.17 that remains in S0 has at least one passing BDD spec whose name mirrors its Given/When/Then, and the slice list above shows where each closed.
+4. The boundary and the mechanism are demonstrated: the engine's import-boundary test passes; a registry built from the engine alone with a non-receptionist scope works; two memory adapters pass one conformance suite; a swap works on a running service; the wizard builds its plan from adapter-contributed steps; a test-only `numbers` adapter is set up by the wizard with no change to wizard, settings, CLI or HTTP code; two receptionists have different adapters and do not affect each other.
+5. The security review items are tested: adapter secret scoping and the reserved token name; reader wrapping, fail closed and per-request fetch; the settings confirmation and audit rules; answers files reject inline secrets; secret-write rollback; the public listener's audit row.
+6. A person who did not write the README follows it from a fresh clone and has a running receptionist; the timed read-through is recorded in the F6 PR.
+7. The docs are reconciled and `docs/adapters.md`, `LICENSE` and `docs/handoff-epic-2.md` exist.
+8. The scan is strict with no allowlist and the scrub is done.
+9. `package.json` files are `0.1.0-dev.0`; there is no tag, no GitHub release, no `release.yml`; no `dev` to `main` PR was opened; the dry-run job succeeded once.
+10. `.pHive/CONTEXT.md` lists the source layout.
 
-### Handoff: what the graph epic can rely on
+### Handoff to the next epic
 
-- **A receptionist model with structural isolation.** One SQLite file per receptionist, reached only through a registry lookup. The graph tables are migration 0003 onward in that file. No `receptionist_id` filtering is needed for isolation; it is still stored on rows for export.
-- **The `memory` capability and `memory.builtin`.** The graph epic replaces the body of `memory.builtin` and keeps its id, so no settings change. It may set `needsStorage` (first-party) to get a `ReceptionistStorage` for its own file. It adds methods to the contract under `features` (`graph`, `search`) and extends the conformance suite; `memory.file` keeps passing the minimum suite.
-- **`PublicKnowledgeReader` and `PublicEntry`.** The visibility rule and the projection tests exist. The graph epic owes: a separate public index or a filter before FTS matching, and a test that FTS and recursive CTEs leak nothing private.
-- **The resolver and settings revision.** A change to a receptionist's memory adapter is already live without restart.
-- **The wizard and settings.** The graph epic adds its own steps (offers, FAQs, policy defaults) to the built-in memory descriptor and its fields to `response_rules` through a settings migration.
-- **The migration runner, `audit_log` kinds and `redact()`.** The graph epic adds migrations and kinds, never edits an applied migration.
-- **`doctor`.** FTS5 is a warning here; the graph epic makes it a failure for receptionists whose memory is `memory.builtin`.
-- **Tooling and gates.** `npm run verify`, the smoke, the scan, `scripts/release-gate` and the pack check. The graph epic's last slice adds `release.yml`, sets `0.1.0`, and cuts the first release by the `dev` to `main` PR.
-- **What it must not assume:** `KnowledgeStore` is two methods and unstable; no jobs table; no public routes; the LLM type has no adapter; `node:sqlite` is behind `src/store/sqlite.ts` only.
+What epic 2 ("conversation engine and phone calls") can rely on:
+
+- **A package boundary that is already enforced.** `@cardea/conversation` imports nothing from the application, HTTP, the CLI or `node:sqlite`; the test fails the build if that changes. The turn loop, memory use and model adapter contracts go into this package; screening, forwarding and booking go into the application.
+- **The adapter mechanism, owned by the engine.** Descriptor, scope, registry, resolver, secret key format, conformance harness and test adapters. A new adapter is a descriptor plus a factory; no registry, settings, wizard or `doctor` change. The reserved `lifecycle` and `routes` fields exist as types only: the `calls` adapter's inbound webhook and per-call state are epic 2's first use of them, and mounting adapter routes is the core's job, never the public module's.
+- **Capability ids reserved.** `secrets`, `memory`, `llm`, `stt`, `tts` in the engine; `numbers`, `calls`, `meetings`, `calendar`, `email` in the application. Contracts exist for `secrets` and `memory` only. `llm` must use the no-tools marker for any call that reads untrusted text. Composition (a call using stt, tts, llm, memory and calls together) belongs in the layer above adapters; adapters cannot resolve each other.
+- **Secrets.** `secrets.local` with the `<scope>/<adapter-id>/<NAME>` key format, per-receptionist keys with an install default, `receptionistOnly` for signing secrets, the reserved operator-token name, and the rule that an adapter can only resolve names in its own specs.
+- **Settings and wizard.** A settings model keyed by capability id, the type preset table (adding a type or a required capability is a code change, not a migration), a permissive versioned `response_rules`, and a wizard that assembles itself from adapter steps. "Bind a phone number" is a `numbers` adapter with its wizard steps; the extension test shows no other code changes.
+- **Memory.** The `memory` contract (`put`, `get`, `public()`), visibility defaulting to private, the guarded public reader (per-request, strict parse, fail closed), `memory.builtin` persisted per receptionist through `adapter_kv`, and a conformance harness. Epic 2 defines what the conversation engine needs from memory and may add methods; it must keep the conformance suite and the visibility rules.
+- **A service with a boundary.** Operator listener behind a token, an empty public listener that is off (enabling it is audited), the composition root as the one join between registry, resolver, store and reader. Epic 2 adds the first public route and the receptionist-binding rule with it.
+- **Tooling and gates.** `npm run verify`, the smoke, the scan and scrub, hooks, `guard.yml`, `ci.yml` on PRs and pushes, the workflow-lint and pack tests, the dry-run job.
+- **What it must not assume:** `KnowledgeStore`-style methods beyond `put` and `get`; a jobs table; any public route; an `llm` contract; a container, a release gate or a tag; a second memory or secrets adapter; that `node:sqlite` is imported anywhere except `src/store/sqlite.ts`; that `dev` history is free of host paths.
+
+### Outline of epic 2: conversation engine and phone calls (to be planned in full later)
+
+This is an outline only. It is the first thing planned after this epic merges, using the same horizontal and vertical method. The first release (`0.1.0`) is cut when its last slice is done (D23).
+
+1. Conversation engine turn loop with a text harness: a scripted back-and-forth with memory read and write through the memory interface and a deterministic model stub; no network, no telephone. Defines the engine's memory needs and the turn-level trust rule.
+2. `llm`, `stt` and `tts` adapters: contracts defined by their first adapters (streaming, latency budgets, no tools on untrusted text); one provider each; their wizard steps.
+3. `numbers` adapter and wizard step with one provider first (search, buy, bind), then the second provider to prove the wrapper; `settings wizard <slug> numbers` binds a number to an existing receptionist.
+4. `calls` adapter taking an inbound call: the first public route (adapter-contributed, mounted by the core), receptionist binding from the route and a per-receptionist credential, per-call session lifecycle, media to the engine through stt and tts, hang-up; composition of `calls`, `stt`, `tts`, `llm` and `memory` above the adapters.
+5. Screening rules: what the screener asks, the policy defaults (hold for review when a rule does not decide), allowlisted guest templates, injection tests, the visitor-facing module and its boundary test.
+6. Forward to the operator: transfer through `calls` when the caller fits; behaviour when the operator cannot be reached.
+7. Fall back to booking on the calendar: the `calendar` contract and one adapter, the minimum needed to book a call; calendar stays secondary (D21).
+8. Hosting and first release: Dockerfile and compose, a self-hosting guide, SECURITY.md, history scan and the fresh-history decision, `scripts/release-gate`, `release.yml`, `0.1.0`, the `dev` to `main` merge-commit PR and the first tag.
+
+Epic 3 (joining meetings as a screener) and epic 4 (knowledge graph, response rules, receptionist types, receptionist remove and backup, further memory adapters) follow.
 
 ### Escalation flags
 
@@ -738,13 +609,13 @@ ESCALATION_FLAGS:
   - trigger: security:plan-audit
     placement: pre-exec
     severity: major
-    stories: [adapter-registry-and-secrets, receptionist-store-and-slug-guards, listeners-and-auth]
-    reason: "New trust boundaries: adapters receive secrets, slug-to-path handling, bearer token on the operator API, a public listener that must stay empty. Review the descriptor and resolver before F5 merges."
+    stories: [adapter-mechanism-and-secrets, receptionist-store-and-slug-guards, listeners-and-auth]
+    reason: "New trust boundaries: adapters receive scoped secrets, slug-to-path handling, bearer token on the operator API, a public listener that must stay empty, the guarded public reader and adapter-contributed routes (types only). Review the descriptor, scope, key format and resolver before F4 merges."
     raised_by: tpm
   - trigger: security:impl-audit
     placement: post-exec
     severity: moderate
-    stories: [wizard-framework, memory-file-adapter]
-    reason: "Secret fields in the wizard and a file-backed adapter with a configurable directory are input-validation surfaces."
+    stories: [wizard-framework, settings-and-memory]
+    reason: "Secret fields in the wizard, answers files, the settings confirmation and audit rules, and the swap behaviour of the public reader are input-validation and fail-closed surfaces."
     raised_by: tpm
 ```

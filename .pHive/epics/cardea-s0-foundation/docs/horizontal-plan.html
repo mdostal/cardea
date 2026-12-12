@@ -219,343 +219,335 @@
 </head>
 <body>
   <div class="page-wrap">
-    <nav class="toc-nav"><h4>Contents</h4><ol><li><a href="#1-layer-inventory">1. Layer Inventory</a></li><li><a href="#2-per-layer-requirements">2. Per-Layer Requirements</a></li><li class="toc-h3"><a href="#layer-l1-cli">Layer L1: CLI</a></li><li class="toc-h3"><a href="#layer-l2-wizard-framework">Layer L2: Wizard framework</a></li><li class="toc-h3"><a href="#layer-l3-settings-model">Layer L3: Settings model</a></li><li class="toc-h3"><a href="#layer-l4-adapter-registry">Layer L4: Adapter registry</a></li><li class="toc-h3"><a href="#layer-l5-configuration-and-instance-home">Layer L5: Configuration and instance home</a></li><li class="toc-h3"><a href="#layer-l6-registry-database">Layer L6: Registry database</a></li><li class="toc-h3"><a href="#layer-l7-per-receptionist-store-and-migrations">Layer L7: Per-receptionist store and migrations</a></li><li class="toc-h3"><a href="#layer-l8-secrets">Layer L8: Secrets</a></li><li class="toc-h3"><a href="#layer-l9-http-listeners-and-auth">Layer L9: HTTP listeners and auth</a></li><li class="toc-h3"><a href="#layer-l10-memory-knowledge-seam">Layer L10: Memory / knowledge seam</a></li><li class="toc-h3"><a href="#layer-l11-trust-boundary-types">Layer L11: Trust-boundary types</a></li><li class="toc-h3"><a href="#layer-l12-logging-audit-and-redaction">Layer L12: Logging, audit and redaction</a></li><li class="toc-h3"><a href="#layer-l13-tooling">Layer L13: Tooling</a></li><li class="toc-h3"><a href="#layer-l14-ci-guard-workflows-and-release-gate">Layer L14: CI, guard workflows and release gate</a></li><li class="toc-h3"><a href="#layer-l15-container">Layer L15: Container</a></li><li class="toc-h3"><a href="#layer-l16-docs-and-repository-hygiene">Layer L16: Docs and repository hygiene</a></li><li><a href="#3-cross-layer-dependencies">3. Cross-Layer Dependencies</a></li><li><a href="#4-layer-map-diagram">4. Layer Map Diagram</a></li><li><a href="#5-scope-summary">5. Scope Summary</a></li></ol></nav>
+    <nav class="toc-nav"><h4>Contents</h4><ol><li><a href="#1-layer-inventory">1. Layer Inventory</a></li><li><a href="#2-per-layer-requirements">2. Per-Layer Requirements</a></li><li class="toc-h3"><a href="#layer-l1-workspace-and-package-boundary">Layer L1: Workspace and package boundary</a></li><li class="toc-h3"><a href="#layer-l2-engine-adapter-mechanism">Layer L2: Engine: adapter mechanism</a></li><li class="toc-h3"><a href="#layer-l3-engine-memory-interface-and-built-in-adapter">Layer L3: Engine: memory interface and built-in adapter</a></li><li class="toc-h3"><a href="#layer-l4-cli">Layer L4: CLI</a></li><li class="toc-h3"><a href="#layer-l5-wizard-framework">Layer L5: Wizard framework</a></li><li class="toc-h3"><a href="#layer-l6-settings-model">Layer L6: Settings model</a></li><li class="toc-h3"><a href="#layer-l7-config-and-instance-home">Layer L7: Config and instance home</a></li><li class="toc-h3"><a href="#layer-l8-registry-database-and-receptionist-store">Layer L8: Registry database and receptionist store</a></li><li class="toc-h3"><a href="#layer-l9-secrets-in-the-application">Layer L9: Secrets in the application</a></li><li class="toc-h3"><a href="#layer-l10-http-listeners-and-auth">Layer L10: HTTP listeners and auth</a></li><li class="toc-h3"><a href="#layer-l11-logging-audit-and-redaction">Layer L11: Logging, audit and redaction</a></li><li class="toc-h3"><a href="#layer-l12-tooling">Layer L12: Tooling</a></li><li class="toc-h3"><a href="#layer-l13-ci-guard-and-release-dry-run">Layer L13: CI, guard and release dry run</a></li><li class="toc-h3"><a href="#layer-l14-docs-and-repository-hygiene">Layer L14: Docs and repository hygiene</a></li><li><a href="#3-cross-layer-dependencies">3. Cross-Layer Dependencies</a></li><li><a href="#4-layer-map-diagram">4. Layer Map Diagram</a></li><li><a href="#5-scope-summary">5. Scope Summary</a></li></ol></nav>
     <div class="content">
       <h1 id="horizontal-plan-cardea-s0-foundation">Horizontal Plan: cardea-s0-foundation</h1>
-<p>Input: <code>design-discussion.md</code> (revision 4, including section 9), <code>research-brief.md</code>, PRD S0 (R0.1 to R0.16), decisions D8 to D19, <code>.pHive/CONTEXT.md</code> and <code>.pHive/cross-cutting-concerns.yaml</code>. This is the breadth map: what each layer needs overall. It does not say in what order. The repository has docs only, so every layer below is new; &quot;modified&quot; means an existing doc or config file.</p>
+<p>Input: <code>design-discussion.md</code> (revision 5, section 9 including 9.11), <code>research-brief.md</code>, PRD S0 (R0.1 to R0.17), decisions D8 to D23, the team review of the first plans, <code>.pHive/CONTEXT.md</code> and <code>.pHive/cross-cutting-concerns.yaml</code>. This is the breadth map: what each layer needs overall, not the order. The repository has docs only, so every code layer is new; &quot;modified&quot; means an existing doc or config file.</p>
+<p>What changed from the previous revision. The operator's newest direction (D20 to D23) makes the core purpose a conversational screener that takes calls and joins meetings, with the conversation engine extractable as its own module. This epic is therefore cut down to what the next epic (&quot;conversation engine and phone calls&quot;) needs underneath it, plus what keeps an install safe. Every layer and item below passed two tests: does the next epic need it to exist first, and does the safety of an install need it. What failed both was cut or moved; the list is in the vertical plan, section 1.</p>
 <p>Paths are the proposed source layout. They are proposals until the first slice creates them.</p>
-<pre><code>src/cli/            commands and the terminal prompt
-src/wizard/         plan builder, runner, core steps, answers file
-src/settings/       schema, presets, service, migrations
-src/capabilities/   ids, contracts, descriptor, registry, resolver, conformance suites
-src/adapters/       secrets/local, memory/builtin, memory/file, index (the static list)
-src/home/           instance home resolution and guards, config loading
-src/store/          sqlite adapter, system store, receptionist store, slug rules, migrations
-src/secrets/        Secret wrapper
-src/trust/          TemplateReply, LLM type
-src/log/            redact, logger, audit writer
-src/http/           operator listener, public listener, auth, routes
-src/public/         the visitor-facing module (empty of routes in this epic)
-src/core/           composition root: wires registry, store, resolver and listeners
-test/               mirrors src/, plus test/fixtures and test/smoke
-scripts/            verify, scan, scan-history, release-gate, smoke, hooks</code></pre>
+<pre><code>package.json                  root: private, npm workspaces [&quot;packages/*&quot;, &quot;apps/*&quot;], version 0.1.0-dev.0
+packages/conversation/        @cardea/conversation, the extractable engine package
+  src/secret.ts               Secret wrapper
+  src/capabilities/           ids (engine ids), descriptor, scope, registry, resolver, secret keys
+  src/memory/                 memory contract, PublicEntry, guarded public reader, memory.builtin
+  src/trust/                  no-tools marker type
+  src/testing/                conformance harness, test-only adapters, in-memory ScopeStorage (export &quot;./testing&quot;)
+  test/                       boundary test, mechanism tests, memory conformance
+apps/receptionist/            @cardea/receptionist, the receptionist application
+  src/capabilities.ts         all ten reserved ids and who owns each contract
+  src/adapters/               secrets-local, index (the static list of adapters)
+  src/cli/  src/wizard/  src/settings/  src/home/  src/store/  src/log/  src/http/  src/core/
+  test/                       mirrors src/, plus fixtures, smoke
+scripts/                      verify, scan, scrub-host-paths, guard, smoke, hooks
+docs/                         adapters.md, handoff-epic-2.md, plus the reconciled deep-dive files
+.github/                      workflows (ci, guard, release-dry-run), dependabot, PR template</code></pre>
+<p>The dependency rule between the two packages is one-way and enforced by test from the first slice: <code>apps/receptionist</code> may import <code>@cardea/conversation</code> (its package entry and <code>./testing</code> only); <code>@cardea/conversation</code> imports nothing from the application, from HTTP, from the CLI, from <code>node:sqlite</code> or from anything but its one declared dependency (Zod) and a short list of Node built-ins.</p>
 <section class="story-card"><h2 id="1-layer-inventory">1. Layer Inventory</h2>
-<p>| # | Layer | Today | What this epic does to it | |---|---|---|---| | L1 | CLI | none | new: <code>cardea</code> command with <code>init</code>, <code>doctor</code>, <code>start</code>, <code>receptionist</code>, <code>token</code>, <code>settings</code>, <code>adapters</code>, <code>version</code> | | L2 | Wizard framework | none | new: plan builder, runner, prompt and answers-file front ends, core steps | | L3 | Settings model | none | new: per-receptionist type, level, response rules, adapter per capability; change commands | | L4 | Adapter registry | none | new: capability list, descriptor, static registry, resolver, conformance harness, first adapters | | L5 | Config and instance home | none | new: home resolution and guards, receptionist YAML seed, environment, <code>.env.example</code> | | L6 | Registry database | none | new: <code>instance.db</code> with receptionist rows, install settings, system audit, heartbeat | | L7 | Receptionist store and migrations | none | new: one SQLite file per receptionist, slug rules, forward-only migrations, audit, backup and removal | | L8 | Secrets | none | new: <code>Secret</code> wrapper, <code>secrets</code> capability with <code>secrets.local</code>, operator token file | | L9 | HTTP listeners and auth | none | new: Fastify 5 operator listener, optional empty public listener, bearer token, status and read-only API | | L10 | Memory / knowledge seam | none | new: <code>memory</code> contract, <code>KnowledgeStore</code>, <code>PublicKnowledgeReader</code>, <code>memory.builtin</code>, <code>memory.file</code> | | L11 | Trust-boundary types | none | new: <code>TemplateReply</code>, <code>renderTemplate</code>, zero-tool LLM type, import-boundary tests | | L12 | Logging, audit and redaction | none | new: one <code>redact()</code>, Pino logger, <code>audit_log</code> writer, <code>system_audit</code> | | L13 | Tooling | none | new: <code>package.json</code>, TypeScript, Biome, vitest, <code>scripts/verify</code>, hooks, smoke | | L14 | CI, guard and release gate | none | new: <code>ci.yml</code>, <code>guard.yml</code>, Dependabot for actions, <code>scripts/release-gate</code>, pack check; <code>release.yml</code> is NOT here (D12) | | L15 | Container | none | new: Dockerfile, compose, <code>.dockerignore</code>, CI Docker build | | L16 | Docs and repository hygiene | README, KICKOFF, CLAUDE.md, deep-dive, <code>.pHive/</code> | modified: reconcile stale text; new: LICENSE, SECURITY.md, <code>docs/adapters.md</code>, personal-data scan, history scan, host-path scrub, handoff doc |</p>
-<p>Untouched on purpose: Pantheon registration and every sibling-god client; accounts, billing, metering; the public routes (S1, S2); any telephony, voice, calendar or email adapter; the real knowledge graph; the <code>jobs</code> table; the wrapper product.</p>
+<p>| # | Layer | Today | What this epic does to it | |---|---|---|---| | L1 | Workspace and package boundary | none | new: npm workspaces, two packages, TypeScript project references, the import-boundary test | | L2 | Engine: adapter mechanism | none | new, in <code>@cardea/conversation</code>: capability ids it consumes, adapter descriptor, scope, registry build rules, resolver, secret key format, conformance harness, test-only adapters | | L3 | Engine: memory interface and built-in adapter | none | new, in <code>@cardea/conversation</code>: <code>memory</code> contract, visibility, <code>PublicEntry</code>, guarded public reader, <code>memory.builtin</code>, no-tools marker, <code>Secret</code> | | L4 | CLI | none | new: <code>cardea</code> with <code>init</code>, <code>doctor</code>, <code>start</code>, <code>receptionist add\|list</code>, <code>token show\|rotate</code>, <code>settings</code>, <code>adapters</code>, <code>version</code> | | L5 | Wizard framework | none | new: plan builder, runner, prompt and answers-file front ends, core steps | | L6 | Settings model | none | new: per-receptionist type, level, response rules, adapter per capability; change commands | | L7 | Config and instance home | none | new: home resolution and guards, environment, <code>.env.example</code> | | L8 | Registry database and receptionist store | none | new: <code>instance.db</code>, one SQLite file per receptionist, slug rules, forward-only migrations, audit | | L9 | Secrets in the application | none | new: <code>secrets.local</code> adapter, operator token file, the application's capability list | | L10 | HTTP listeners and auth | none | new: Fastify 5 operator listener, optional empty public listener, bearer token, status route | | L11 | Logging, audit and redaction | none | new: one <code>redact()</code>, Pino logger, <code>audit_log</code> writer, <code>system_audit</code> | | L12 | Tooling | none | new: TypeScript, Biome, vitest, <code>scripts/verify</code>, hooks, smoke | | L13 | CI, guard and release dry run | none | new: <code>ci.yml</code>, <code>guard.yml</code>, <code>release-dry-run.yml</code>, Dependabot for actions, workflow-lint test, pack-contents test | | L14 | Docs and repository hygiene | README, KICKOFF, CLAUDE.md, deep-dive, <code>.pHive/</code> | modified: reconcile stale text, scrub host paths; new: LICENSE, <code>docs/adapters.md</code>, personal-data scan, scrub script, handoff |</p>
+<p>Untouched on purpose, and where each goes: the conversation engine's turn loop, model adapter contracts and all behaviour (epic 2); every adapter for <code>numbers</code>, <code>calls</code>, <code>meetings</code>, <code>stt</code>, <code>tts</code>, <code>llm</code>, <code>calendar</code>, <code>email</code> and their contracts (epic 2 for the phone path, epic 3 for meetings); Pantheon registration and sibling-god clients (separate, D9); accounts, billing, metering (never here, D8); public routes, webhooks, jobs table (epic 2 and later); the container, release gate, SECURITY.md and history scan (epic 2); the real knowledge graph, receptionist backup and removal, a second memory adapter (epic 4).</p>
 </section><section class="story-card"><h2 id="2-per-layer-requirements">2. Per-Layer Requirements<span class="badge badge-blocked">blocked</span></h2>
-<details open><summary id="layer-l1-cli">Layer L1: CLI</summary><div class="details-body">
+<details open><summary id="layer-l1-workspace-and-package-boundary">Layer L1: Workspace and package boundary</summary><div class="details-body">
+<p>RESPONSIBILITY: make the engine's independence a property of the build, not of intention.</p>
+<p>FILES: <code>package.json</code> (root), <code>tsconfig.base.json</code>, <code>packages/conversation/package.json</code>, <code>packages/conversation/tsconfig.json</code>, <code>apps/receptionist/package.json</code>, <code>apps/receptionist/tsconfig.json</code>, <code>packages/conversation/test/boundary.test.ts</code>, <code>apps/receptionist/test/boundary/engine-entry.test.ts</code>.</p>
+<p>NEEDS:</p>
+<ul>
+<li>npm workspaces over <code>packages/<em></code> and <code>apps/</em></code>; one lockfile; <code>engine-strict</code> in <code>.npmrc</code>; <code>engines.node &gt;=24.15</code> on all three <code>package.json</code> files.</li>
+<li><code>@cardea/conversation</code> declares one runtime dependency (<code>zod</code>) and exports two entries: <code>.</code> and <code>./testing</code>. The application declares the engine as a workspace dependency; the engine does not declare the application, so a TypeScript import of it fails to resolve.</li>
+<li>TypeScript project references: the application references the engine; the engine references nothing in the repository.</li>
+<li>Boundary test in the engine package: every import specifier in <code>packages/conversation/src</code> is either relative, <code>zod</code>, or on a short allowlist of Node built-ins (<code>node:crypto</code>, <code>node:path</code>); anything else fails, and so does any specifier naming <code>apps/</code>, <code>@cardea/receptionist</code>, <code>fastify</code>, <code>pino</code>, <code>node:sqlite</code>, <code>node:http</code>, <code>node:readline</code> or <code>node:fs</code>. The engine <code>package.json</code> dependency list must equal <code>[&quot;zod&quot;]</code>.</li>
+<li>Boundary test in the application: it imports the engine only through <code>@cardea/conversation</code> or <code>@cardea/conversation/testing</code>, never a deep path.</li>
+<li>The reuse proof: a test in the engine package builds a registry and resolver for a toy capability and a toy adapter, with a toy scope that is not a receptionist, importing only from the engine. This is the &quot;another product can plug in&quot; claim as a test.</li>
+</ul>
+<p>DEPENDS ON: L12.</p>
+</div></details><details open><summary id="layer-l2-engine-adapter-mechanism">Layer L2: Engine: adapter mechanism</summary><div class="details-body">
+<p>RESPONSIBILITY: the one place that says what a capability, an adapter and a scope are, so any product that uses the engine can register its own adapters. It knows nothing about receptionists, the store, settings storage, HTTP or the CLI.</p>
+<p>OWNER AND REASON: <code>@cardea/conversation</code> owns the mechanism. The engine itself consumes adapters (memory now; <code>llm</code>, <code>stt</code>, <code>tts</code> in epic 2), so it cannot depend on the application for the thing it runs on. A product that reuses the engine has no receptionist and no Cardea home; it passes its own scope, its own list of adapters and its own way of choosing between them. The application is one consumer of the mechanism, not its owner. The descriptor carries wizard steps as data, so the step and field types live here; the plan builder, the runner and the settings model are the application's front end and stay there.</p>
+<p>FILES: <code>packages/conversation/src/capabilities/{ids,descriptor,scope,registry,resolver,secret-keys}.ts</code>, <code>packages/conversation/src/testing/{conformance,test-adapters,storage}.ts</code>.</p>
+<p>NEEDS:</p>
+<ul>
+<li>Capability ids the engine consumes: <code>secrets</code>, <code>memory</code>, <code>llm</code>, <code>stt</code>, <code>tts</code>. The application reserves the rest in its own <code>capabilities.ts</code>: <code>numbers</code>, <code>calls</code>, <code>meetings</code>, <code>calendar</code>, <code>email</code>. The application passes the combined ten to the registry. A registry accepts whatever closed id list its consumer gives it. Epic 2 may move the <code>calls</code> and <code>meetings</code> contracts into the engine if its turn loop needs a channel contract; reserving the ids in the application costs nothing now.</li>
+<li>Contracts: <code>secrets</code> (resolve, set, delete, names, scoped to one scope) and <code>memory</code> (L3). All other ids carry <code>unknown</code>.</li>
+<li>Descriptor: <code>id</code> (<code>&lt;capability&gt;.&lt;name&gt;</code>, stable, never renamed), <code>capability</code>, <code>title</code>, <code>summary</code>, <code>firstParty</code>, <code>needsStorage?</code>, <code>lifecycle?</code> (<code>singleton</code> or <code>session</code>, a reserved hint, no behaviour), <code>routes?</code> (reserved type for adapter-contributed routes mounted by the core, never by the public module; no behaviour), <code>settingsVersion</code>, <code>settingsSchema</code> (strict), <code>secrets: SecretSpec[]</code> (<code>{ name, purpose, required, receptionistOnly? }</code>), <code>wizardSteps</code> (data), <code>doctor(ctx)</code>, <code>create(scope, settings)</code>.</li>
+<li>Dropped from the earlier descriptor: the <code>features</code> list, per-adapter <code>migrateSettings</code> (the version number stays), <code>fallbackToInstall</code> (replaced by the key format), doctor timeouts and <code>--online</code>.</li>
+<li><code>Scope</code>: <code>{ id, displayName, secrets, dir, storage? }</code>. <code>secrets</code> resolves only names declared in the adapter's own specs. <code>storage</code> exists only for a first-party adapter with <code>needsStorage</code>, and is a small key-value port the host provides; it is never the store. No scope member, and nothing handed to <code>create</code> or to <code>doctor</code>, exposes the registry, the resolver, another capability or another scope. Composition across capabilities (a call using stt, tts, llm and memory together) happens in the layer above, in the application or the engine's turn loop in epic 2, never in an adapter.</li>
+<li>Secret key format: <code>&lt;scope-id&gt;/&lt;adapter-id&gt;/&lt;NAME&gt;</code>, with an install-level default stored under the reserved scope <code>_install</code> and the same adapter id and name. Resolution: the scope's own key first, then the install default unless the spec says <code>receptionistOnly</code>. A name not in the adapter's specs is refused. The operator token's name is reserved and refused for any spec. <code>doctor</code> lists every use of an install default.</li>
+<li>Registry build rules (all with the adapter named in the error): id prefix equals capability; unique id; settings or secrets present with no wizard steps; no <code>doctor</code>; <code>needsStorage</code> on a non-first-party adapter; a spec using the reserved token name. A failure to build is a failure to start.</li>
+<li>Resolver: <code>createResolver({ registry, choose(scopeId, capability) -&gt; { adapterId, settings, revision } | null, scopeFor(scopeId) })</code>. It validates settings with the adapter's schema, calls <code>create</code> once, caches against the revision, rechecks the revision on each call, calls <code>dispose()</code> on a replaced instance, and returns <code>unavailable</code> with a reason when <code>create</code> rejects. It never throws to the caller.</li>
+<li>Conformance harness exported from <code>./testing</code>: <code>runMemoryConformance(factory)</code>. No separate suite for <code>secrets</code> (one adapter, tested directly).</li>
+<li>Test-only adapters exported from <code>./testing</code>: a second memory adapter, a secret-bearing adapter, a failing adapter. They are not in any production list.</li>
+<li>Documented rules (<code>docs/adapters.md</code>, L14): adapters are trusted in-process code and can reach <code>process.env</code>; the import-boundary tests are lint, not a sandbox; there is no dynamic loading, and &quot;third party&quot; means a pull request or a fork for now.</li>
+</ul>
+<p>DEPENDS ON: L3 (memory types are in the same package), L12.</p>
+</div></details><details open><summary id="layer-l3-engine-memory-interface-and-built-in-adapter">Layer L3: Engine: memory interface and built-in adapter</summary><div class="details-body">
+<p>RESPONSIBILITY: the <code>memory</code> capability's contract, the visibility rule, and the one adapter that works with nothing else installed.</p>
+<p>FILES: <code>packages/conversation/src/memory/{contract,public-entry,public-reader,builtin}.ts</code>, <code>packages/conversation/src/secret.ts</code>, <code>packages/conversation/src/trust/no-tools.ts</code>, <code>packages/conversation/src/testing/memory-conformance.ts</code>.</p>
+<p>NEEDS:</p>
+<ul>
+<li>Contract: <code>put(key, value, visibility?)</code>, <code>get(key)</code>, <code>public(): PublicKnowledgeReader</code>. Visibility is <code>public | private</code>, default <code>private</code>. Marked unstable: epic 2 defines what the conversation engine needs from memory, epic 4 the graph.</li>
+<li><code>PublicEntry</code>: an allowlisted strict Zod shape that cannot carry private data. <code>PublicKnowledgeReader</code> methods return only <code>PublicEntry</code>.</li>
+<li>Guarded public reader, exported by the engine so every consumer wraps the same way: <code>guardedPublicReader(getMemory)</code> fetches the memory instance per request through the resolver (never holds one from startup), strict-parses every result with the <code>PublicEntry</code> schema, and fails closed to an empty reader when the adapter is unavailable, disposed, throws, or has no visibility support. It never falls back to the previous adapter.</li>
+<li><code>memory.builtin</code>: first party, <code>needsStorage</code>. Stores entries through <code>scope.storage</code> as JSON with the visibility next to the value; a missing or unreadable visibility is read as <code>private</code>. The engine also ships an in-memory <code>ScopeStorage</code> for tests and for products that bring no database. The application provides the SQLite-backed storage (L8).</li>
+<li><code>Secret</code>: redacts in <code>toString</code>, <code>toJSON</code> and <code>util.inspect</code>; used by the scope's secret resolver and by the application's logger.</li>
+<li>No-tools marker: a branded type that the <code>llm</code> contract of epic 2 must use for any call that reads untrusted text. Documented as an invariant: an LLM call that reads untrusted text has no tools and no internal records. The contract itself stays open (a voice turn needs streaming and latency budgets).</li>
+<li>Conformance suite for memory: default private; scope A never reads scope B; the public reader returns only <code>PublicEntry</code> values; a hostile adapter that returns an extra field is stripped or rejected by the guarded reader; tampered or missing visibility resolves to private; an in-flight reader call during a swap does not serve from a disposed adapter.</li>
+</ul>
+<p>DEPENDS ON: L2.</p>
+</div></details><details open><summary id="layer-l4-cli">Layer L4: CLI</summary><div class="details-body">
 <p>RESPONSIBILITY: the only entry point a person uses. Parses commands, calls services, prints results and the next step. Holds no business logic.</p>
-<p>FILES: <code>src/cli/main.ts</code> (the <code>bin</code> entry; checks <code>process.versions.node</code> before importing <code>node:sqlite</code>), <code>src/cli/commands/*.ts</code>, <code>src/cli/prompt.ts</code>, <code>src/cli/output.ts</code>.</p>
+<p>FILES: <code>apps/receptionist/src/cli/main.ts</code> (the <code>bin</code> entry; checks <code>process.versions.node</code> before importing <code>node:sqlite</code>), <code>src/cli/commands/*.ts</code>, <code>src/cli/prompt.ts</code>, <code>src/cli/output.ts</code>.</p>
 <p>COMMANDS NEEDED:</p>
 <ul>
 <li><code>cardea version</code></li>
-<li><code>cardea init [--yes] [--answers &lt;file&gt;] [--example] [--receptionist &lt;slug&gt;] [--brand &lt;name&gt;] [--blurb &lt;text&gt;] [--type &lt;type&gt;]</code></li>
-<li><code>cardea doctor [--online] [--json]</code> (exit non-zero on a blocking failure)</li>
+<li><code>cardea init [--yes] [--answers &lt;file&gt;] [--receptionist &lt;slug&gt;] [--brand &lt;name&gt;] [--blurb &lt;text&gt;] [--type &lt;type&gt;]</code></li>
+<li><code>cardea receptionist add | list</code> (same flags as <code>init</code>; <code>add</code> is the same wizard)</li>
+<li><code>cardea doctor [--json]</code> (exit non-zero on a blocking failure)</li>
 <li><code>cardea start</code></li>
-<li><code>cardea token show | rotate</code> (<code>show</code> asks for confirmation)</li>
-<li><code>cardea receptionist add | list | remove | backup</code></li>
+<li><code>cardea token show [--header-file &lt;path&gt;] | rotate</code></li>
 <li><code>cardea settings show | set | adapter | wizard</code></li>
 <li><code>cardea adapters list | show | check</code></li>
 <li>Global: <code>--home &lt;dir&gt;</code> and <code>CARDEA_HOME</code>; <code>--json</code> where output is data.</li>
 </ul>
-<p>BEHAVIOUR: secrets are never flags (stdin, <code>--<em>-file</code>, <code></em>_FILE</code>, environment); <code>umask 077</code> at start; after each command the one next command is printed; every error names the missing setting or the fix; run in the repo as <code>npm run cardea -- &lt;command&gt;</code> and from the tarball as <code>node dist/cli.js</code>; in Docker as <code>docker compose run --rm cardea &lt;command&gt;</code>.</p>
-<p>DEPENDS ON: L2 to L8 (services), L13 (build).</p>
-</div></details><details open><summary id="layer-l2-wizard-framework">Layer L2: Wizard framework</summary><div class="details-body">
-<p>RESPONSIBILITY: assemble one setup flow from core steps and adapter-contributed steps; run it with an interactive or scripted front end; apply the result atomically.</p>
-<p>FILES: <code>src/wizard/plan.ts</code> (<code>buildWizardPlan(registry, answers)</code>, pure), <code>src/wizard/runner.ts</code>, <code>src/wizard/steps/core.ts</code> (identity, type, adapter choice, review, apply, verify), <code>src/wizard/answers.ts</code> (answers file schema), <code>src/wizard/types.ts</code> (<code>WizardStep</code>, <code>Field</code>).</p>
+<p>BEHAVIOUR: no flag accepts a secret (tested); secrets come from stdin, <code>--<em>-file</code>, <code></em>_FILE</code> or the environment; <code>umask 077</code> at start; after each command the one next command is printed; every error names the missing setting or the fix; run in the repo as <code>npm run cardea -- &lt;command&gt;</code> (a root script over <code>node apps/receptionist/dist/cli.js</code>).</p>
+<p>Not here: <code>receptionist remove | backup</code> and <code>init --example</code> (moved, see the vertical plan).</p>
+<p>DEPENDS ON: L5 to L11 (services), L12 (build).</p>
+</div></details><details open><summary id="layer-l5-wizard-framework">Layer L5: Wizard framework</summary><div class="details-body">
+<p>RESPONSIBILITY: assemble one setup flow from core steps and adapter-contributed steps; run it with an interactive or scripted front end; apply the result atomically. Adding a capability's setup is adding an adapter, nothing else.</p>
+<p>FILES: <code>apps/receptionist/src/wizard/{plan,runner,answers,apply}.ts</code>, <code>src/wizard/steps/core.ts</code>. The step and field types are in the engine (L2).</p>
 <p>NEEDS:</p>
 <ul>
-<li>Step and field types as plain data, serializable to JSON so a later UI can render them.</li>
-<li>Field kinds: text, choice, boolean, number, secret; every field has a Zod schema and optional default; <code>when(answers)</code> filters steps.</li>
-<li>Plan order: identity, type, adapter choice per capability the type asks about, the chosen adapters' steps, review, apply, verify.</li>
-<li>Capabilities with no adapter are listed as unavailable and skipped.</li>
-<li>Interactive front end on <code>node:readline/promises</code> (no dependency), no-echo for secret fields; answers-file front end; <code>--yes</code> takes all defaults.</li>
-<li>Apply is one transaction for profile, settings and audit rows, then secrets through the <code>secrets</code> adapter; on failure the run removes what it created.</li>
-<li><code>settings wizard &lt;slug&gt; [capability]</code> runs the adapter-choice, adapter-step, review, apply and verify parts for one capability.</li>
-<li>The simplest path (name, brand, blurb, defaults) must finish with the built-in memory and nothing else.</li>
+<li><code>buildWizardPlan(registry, preset, answers)</code> is pure and returns the next step. Plan order: identity (slug, brand, blurb), type, one adapter choice per capability that the type asks about and that has at least one registered adapter, the chosen adapters' own steps filtered by <code>when</code>, review, apply, verify. A capability with no adapter is shown as one line, &quot;not available in this version&quot;, and skipped.</li>
+<li>The plan reads capability ids only from the registry and the type preset table. No wizard, settings or CLI code branches on a specific capability id. This is what makes epic 2's &quot;bind a phone number&quot; a <code>numbers</code> adapter with steps and nothing else, and it is tested (L5 extension test).</li>
+<li>Field kinds: text, choice, boolean, number, secret; each has a Zod schema and optional default. Plans are JSON-serializable so a later UI can render them.</li>
+<li>Front ends: interactive on <code>node:readline/promises</code> (no dependency; no echo for secrets), <code>--answers &lt;file&gt;</code>, <code>--yes</code>. The answers file rejects inline values for secret fields and accepts only <code>*_FILE</code> references; the token-shaped-value check runs on it. A note in the docs: piping answers into a prompt puts secrets in shell history.</li>
+<li>Apply is one transaction for the profile, settings and audit rows, then secrets through the <code>secrets</code> adapter; a secret-write failure after the commit deletes the partial secrets and the receptionist this run created (rollback test).</li>
+<li><code>settings wizard &lt;slug&gt; [capability]</code> runs adapter choice, adapter steps, review, apply and verify for one capability.</li>
+<li>The simplest path (name, brand, blurb, accept every default) finishes with the built-in memory and nothing else.</li>
+<li>The extension test: a test-only adapter of the reserved capability <code>numbers</code>, with a settings schema, a secret field, a conditional step and a <code>doctor</code> check, registered through a test registry only. The test asserts that the plan includes its steps, that apply stores its settings and its secret through <code>secrets.local</code> and nowhere else, that <code>settings show</code> and <code>doctor</code> report it, and that no file under <code>src/wizard</code>, <code>src/settings</code>, <code>src/cli</code> or <code>src/http</code> mentions a capability id other than through the id list and the preset table.</li>
 </ul>
-<p>DEPENDS ON: L3 (what it writes), L4 (steps come from descriptors), L7 (apply), L8 (secrets), L1.</p>
-</div></details><details open><summary id="layer-l3-settings-model">Layer L3: Settings model</summary><div class="details-body">
+<p>DEPENDS ON: L2 (descriptors), L6 (what it writes), L8 (apply), L9 (secrets).</p>
+</div></details><details open><summary id="layer-l6-settings-model">Layer L6: Settings model</summary><div class="details-body">
 <p>RESPONSIBILITY: the receptionist's recorded choices and the rules for changing them.</p>
-<p>FILES: <code>src/settings/schema.ts</code> (Zod document), <code>src/settings/presets.ts</code> (types: default level, which capabilities the wizard asks about, required set), <code>src/settings/service.ts</code> (<code>get</code>, <code>set</code>, <code>setAdapter</code>, validation, audit, revision bump), <code>src/settings/migrate.ts</code>.</p>
+<p>FILES: <code>apps/receptionist/src/settings/{schema,presets,service}.ts</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li>Document: <code>settings_version</code>, <code>type</code> (<code>incoming-calls | full | internal-call-centre</code>), <code>level</code> (<code>basic | responding</code>), <code>response_rules.may_respond</code> (default false), <code>adapters.&lt;capability&gt;</code> as <code>{ id, settings }</code> or <code>null</code> for every capability except <code>secrets</code>.</li>
-<li>Storage: a <code>settings</code> table (one row per top-level key) and a <code>settings_revision</code> counter in <code>meta</code>; written in the receptionist's own file.</li>
-<li>Validation on every write: adapter belongs to the capability; adapter schema accepts the settings; rules parse. Unknown stored adapter makes that receptionist <code>blocked</code>.</li>
-<li>Audit row per change (<code>settings_changed</code>, key, adapter id or level, no values).</li>
-<li>Type presets as data: <code>internal-call-centre</code> has no default memory adapter in the wizard.</li>
-<li><code>requires(type)</code> reports unmet capabilities to <code>doctor</code> as notes; never blocks <code>start</code> for a capability with no adapters.</li>
-<li>Forward-only settings migrations, and per-adapter <code>settingsVersion</code> with optional <code>migrateSettings</code>.</li>
-<li>Install-level setting (secrets adapter id) held in the registry database (L6).</li>
+<li>Document: <code>settings_version</code>; <code>type</code> (a string validated against the type-preset table in code, not a closed enum in the stored document); <code>level</code> (<code>basic | responding</code>); <code>response_rules</code> (own <code>version</code>, <code>may_respond</code> default false, unknown keys preserved so epic 4 adds fields without a migration); <code>adapters</code>, a map keyed by capability id to <code>{ id, settings }</code> or <code>null</code>. Adding or splitting a capability needs no schema change.</li>
+<li>Type presets are code data: default level, the capabilities the wizard asks about, the capabilities a type requires (<code>requires(type)</code>, never stored per receptionist). Three types: <code>incoming-calls</code>, <code>full</code>, <code>internal-call-centre</code>; the last asks for a memory adapter and gives no default.</li>
+<li>Storage: a <code>settings</code> table (one row per top-level key) and a <code>settings_revision</code> counter in <code>meta</code>, in the receptionist's own file. The database is authoritative.</li>
+<li>Validation on every write: the adapter id belongs to the capability in the registry; the adapter's strict schema accepts the settings; response rules parse (permissively). Stored settings naming an adapter this version does not know make only that receptionist <code>blocked</code>.</li>
+<li>Safety rules: <code>may_respond</code> stays false until set explicitly whatever the type; raising <code>level</code> or <code>may_respond</code> needs an explicit confirmation (<code>--yes</code> or a prompt).</li>
+<li>Audit: one <code>audit_log</code> row per change with the key, the from and to values for <code>level</code>, <code>may_respond</code>, <code>type</code> and adapter ids, and the actor (<code>cli</code> plus OS user). Setting values and secrets never go to the audit log.</li>
+<li>Changing an adapter does not move data: the old adapter's data stays where it is and switching back finds it; the command says so and needs <code>--yes</code>. Unencrypted data at rest resurfaces on switching back, and an adapter that keeps data outside its own directory is outside what <code>remove</code> can delete; both are documented.</li>
 </ul>
-<p>DEPENDS ON: L4 (adapter ids and schemas), L7 (storage, audit), L6 (install setting).</p>
-</div></details><details open><summary id="layer-l4-adapter-registry">Layer L4: Adapter registry</summary><div class="details-body">
-<p>RESPONSIBILITY: the capability list, the adapter descriptor, the list of adapters, the per-receptionist resolver, the conformance harness. Contains no adapter-specific logic.</p>
-<p>FILES: <code>src/capabilities/ids.ts</code>, <code>src/capabilities/contracts.ts</code> (<code>CapabilityContracts</code> map), <code>src/capabilities/descriptor.ts</code>, <code>src/capabilities/registry.ts</code>, <code>src/capabilities/resolver.ts</code>, <code>src/capabilities/ref.ts</code> (<code>ReceptionistRef</code>, <code>ReceptionistStorage</code>), <code>src/capabilities/conformance/memory.ts</code>, <code>src/capabilities/conformance/secrets.ts</code>, <code>src/adapters/index.ts</code> (the static array), <code>src/adapters/secrets/local.ts</code>, <code>src/adapters/memory/builtin.ts</code>, <code>src/adapters/memory/file.ts</code>.</p>
+<p>DEPENDS ON: L2 (adapter ids and schemas), L8 (storage, audit).</p>
+</div></details><details open><summary id="layer-l7-config-and-instance-home">Layer L7: Config and instance home</summary><div class="details-body">
+<p>RESPONSIBILITY: find the home, refuse unsafe ones.</p>
+<p>FILES: <code>apps/receptionist/src/home/{resolve,guards}.ts</code>, <code>.env.example</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li>Closed capability list: <code>secrets, memory, llm, stt, tts, telephony, calendar, email</code>. Contracts fixed now: <code>secrets</code>, <code>memory</code>, <code>llm</code> (type). Placeholders (<code>unknown</code>): <code>stt, tts, telephony, calendar, email</code>.</li>
-<li>Descriptor: id, capability, title, summary, <code>firstParty</code>, <code>needsStorage</code>, <code>settingsVersion</code>, <code>settingsSchema</code>, <code>migrateSettings</code>, <code>secrets: SecretSpec[]</code>, <code>features</code>, <code>wizardSteps</code>, <code>doctor</code>, <code>create(ref, settings)</code>.</li>
-<li>Registry build-time checks (R0.14): id prefix, uniqueness, steps present when settings or secrets exist, <code>doctor</code> present, <code>needsStorage</code> only for first-party.</li>
-<li><code>ReceptionistRef</code>: id, slug, display name, brand, scoped secret resolver, adapter directory; never the store.</li>
-<li>Resolver <code>getCapability(receptionistId, capability)</code>: validates settings, creates once, caches against the settings revision, returns <code>unavailable</code> on failure, optional <code>dispose()</code>.</li>
-<li><code>doctor</code> aggregation: five-second limit per check, thrown error becomes a warning, network only with <code>--online</code>.</li>
-<li>Conformance suites exported per capability and run in each adapter's test.</li>
-<li>Adapters shipped: <code>secrets.local</code>, <code>memory.builtin</code>, <code>memory.file</code>. Test-only adapters (a secret-bearing one, a failing one) live in <code>test/fixtures/adapters/</code> and are injected through a test registry.</li>
-<li>Read-only operator API for adapters (<code>GET /api/v1/adapters</code>).</li>
-</ul>
-<p>DEPENDS ON: L8 (secrets resolver), L10 (memory contract), L11 (llm type), L12 (logging).</p>
-</div></details><details open><summary id="layer-l5-configuration-and-instance-home">Layer L5: Configuration and instance home</summary><div class="details-body">
-<p>RESPONSIBILITY: find the home, refuse unsafe ones, load seed config, list settings.</p>
-<p>FILES: <code>src/home/resolve.ts</code>, <code>src/home/guards.ts</code>, <code>src/home/config.ts</code>, <code>.env.example</code>.</p>
-<p>NEEDS:</p>
-<ul>
-<li>Resolution: <code>--home</code>, then <code>CARDEA_HOME</code>, then an XDG data directory (<code>/data</code> in the container); tests use a temp directory.</li>
+<li>Resolution: <code>--home</code>, then <code>CARDEA_HOME</code>, then an XDG data directory; tests use a temp directory under <code>TMPDIR</code>.</li>
 <li>Guards: realpath not inside this checkout or any git work tree; directories 0700; secret and database files (<code>.db</code>, <code>-wal</code>, <code>-shm</code>, <code>secrets.env</code>) 0600; refuse otherwise.</li>
-<li>Environment: <code>CARDEA_PORT</code> (8752), <code>CARDEA_HOST</code> (127.0.0.1), <code>CARDEA_PUBLIC_PORT</code> (unset), <code>CARDEA_HOME</code>, <code>*_FILE</code> variants. All listed in <code>.env.example</code> without values.</li>
-<li>Receptionist YAML: Zod <code>strict()</code>; missing required field fails naming it; secret names only, a token-shaped value is rejected; policy omitted means <code>HOLD_FOR_REVIEW</code>; seeds once, the database is authoritative afterwards.</li>
-<li>Layout under the home: <code>instance.db</code>, <code>secrets.env</code>, <code>receptionists/&lt;slug&gt;/{cardea.db, receptionist.yaml, secrets.env, adapters/}</code>.</li>
+<li>Environment: <code>CARDEA_PORT</code> (8752), <code>CARDEA_HOST</code> (127.0.0.1), <code>CARDEA_PUBLIC_PORT</code> (unset), <code>CARDEA_HOME</code>, <code>*_FILE</code> variants, all in <code>.env.example</code> without values.</li>
+<li>Layout: <code>instance.db</code>, <code>secrets.env</code>, <code>receptionists/&lt;slug&gt;/{cardea.db, secrets.env, adapters/}</code>.</li>
+<li>Not here: a per-receptionist YAML seed (the wizard and the answers file are the one scripted path).</li>
 </ul>
-<p>DEPENDS ON: L8, L12.</p>
-</div></details><details open><summary id="layer-l6-registry-database">Layer L6: Registry database</summary><div class="details-body">
-<p>RESPONSIBILITY: what the install knows about its receptionists, nothing about their content.</p>
-<p>FILES: <code>src/store/system-store.ts</code>, <code>src/store/migrations/registry/*.sql</code>.</p>
+<p>DEPENDS ON: L9, L11.</p>
+</div></details><details open><summary id="layer-l8-registry-database-and-receptionist-store">Layer L8: Registry database and receptionist store</summary><div class="details-body">
+<p>RESPONSIBILITY: what the install knows about its receptionists, and one SQLite file per receptionist that is structurally unable to read another.</p>
+<p>FILES: <code>apps/receptionist/src/store/{sqlite,system-store,receptionist-store,slug,migrate,storage}.ts</code>, <code>src/store/migrations/registry/<em>.sql</code>, <code>src/store/migrations/receptionist/</em>.sql</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li><code>instance.db</code> tables: <code>receptionists</code> (slug, status <code>ready | blocked | removing</code>, relative path, cached schema level), <code>install_settings</code> (secrets adapter id), <code>system_audit</code> (kind, opaque id, ts), <code>service_heartbeat</code>, <code>schema_migrations</code>.</li>
-<li>A slug becomes a path only through a registry row; the path is stored relative to the home.</li>
-<li><code>SystemStore</code> serves only the registry and the migration runner and cannot be imported from <code>http/</code>, <code>public/</code>, <code>adapters/</code> or <code>capabilities/</code> (test).</li>
-<li>One service per home, enforced by the heartbeat row; a second <code>start</code> refuses.</li>
-<li>Records <code>receptionist created</code> and <code>receptionist removed</code> so they outlive the file.</li>
-<li>Pragmas: WAL, <code>busy_timeout</code>, <code>foreign_keys=ON</code>.</li>
-</ul>
-<p>DEPENDS ON: L7 (sqlite adapter), L12.</p>
-</div></details><details open><summary id="layer-l7-per-receptionist-store-and-migrations">Layer L7: Per-receptionist store and migrations</summary><div class="details-body">
-<p>RESPONSIBILITY: one SQLite file per receptionist, structurally unable to read another.</p>
-<p>FILES: <code>src/store/sqlite.ts</code> (the one file that imports <code>node:sqlite</code>; reports <code>sqlite_version()</code> and FTS5), <code>src/store/receptionist-store.ts</code> (Promise-returning handle), <code>src/store/slug.ts</code>, <code>src/store/migrate.ts</code>, <code>src/store/migrations/receptionist/*.sql</code>, <code>src/store/backup.ts</code>.</p>
-<p>NEEDS:</p>
-<ul>
-<li>Slug rule <code>[a-z0-9-]{1,32}</code>, no leading hyphen, reserved names rejected, validated at CLI, YAML, registry read and route; realpath containment under <code>receptionists/</code>; symlinks refused; tests for <code>../x</code>, <code>a/b</code>, <code>..</code>, uppercase, unicode, NUL.</li>
-<li>Wrong-file guard: fixed <code>application_id</code> plus receptionist id in <code>meta</code>, checked on open.</li>
-<li>Tables: <code>profile</code>, <code>audit_log</code> (actor, kind, from_state, to_state, rule_id, ref_id, ts; kind is text checked by a TypeScript enum), <code>schema_migrations</code>, <code>meta</code>, <code>settings</code> (added by a second migration, which also proves migrations run on an existing file).</li>
+<li><code>sqlite.ts</code> is the only file that imports <code>node:sqlite</code>; it reports <code>sqlite_version()</code> and FTS5 support. Promise-returning <code>Store</code> interface; WAL, <code>busy_timeout</code>, <code>foreign_keys=ON</code> on every connection.</li>
+<li><code>instance.db</code>: <code>receptionists</code> (slug, status <code>ready | blocked</code>, relative path, cached schema level), <code>system_audit</code> (kind, opaque id, ts), <code>schema_migrations</code>. No heartbeat table, no install settings table.</li>
+<li>Slug rule <code>[a-z0-9-]{1,32}</code>, no leading hyphen, reserved names rejected, validated at every entry (CLI, registry read, answers file) and again before any join; realpath containment under <code>receptionists/</code>; symlinks refused. A slug becomes a path only through a registry row.</li>
+<li>Per-receptionist file: <code>profile</code>, <code>audit_log</code> (actor, kind, from_state, to_state, rule_id, ref_id, ts), <code>schema_migrations</code>, <code>meta</code> (fixed <code>application_id</code> plus its own receptionist id, checked on open), <code>settings</code> and <code>adapter_kv</code> (added by migration 0002, which also proves migrations run on an existing file). <code>adapter_kv</code> is the table behind <code>ScopeStorage</code>: rows keyed by adapter id and key, so one adapter cannot read another's rows.</li>
 <li>Migration runner: forward-only, per receptionist, idempotent; one failure marks that receptionist <code>blocked</code> and the others start.</li>
-<li>Handle cache opened lazily; closing on removal; <code>receptionist-store</code> never exposes another receptionist's handle.</li>
-<li><code>backup</code>: <code>VACUUM INTO</code>, mode 0600, outside the repo, excludes <code>secrets.env</code>, safe while running.</li>
-<li><code>remove</code>: typed slug, service stopped, mark <code>removing</code>, close, delete directory, delete row, system audit; documented as not secure erase.</li>
-<li>Default policy row: rollout <code>shadow</code>, unknown-sender automation off, fallback <code>HOLD_FOR_REVIEW</code>.</li>
+<li><code>SystemStore</code> serves only the registry and the migration runner and cannot be imported from <code>http/</code> or <code>adapters/</code> (test).</li>
+<li>Not here: <code>backup</code>, <code>remove</code> and the <code>removing</code> state, a default policy row, a <code>jobs</code> table.</li>
 </ul>
-<p>DEPENDS ON: L6, L12.</p>
-</div></details><details open><summary id="layer-l8-secrets">Layer L8: Secrets</summary><div class="details-body">
-<p>RESPONSIBILITY: no secret value in a log, a setting, an answers file or an LLM context; one place that resolves them.</p>
-<p>FILES: <code>src/secrets/secret.ts</code> (<code>Secret</code>: redacts in <code>toString</code>, <code>toJSON</code>, <code>inspect</code>), <code>src/adapters/secrets/local.ts</code>, <code>src/capabilities/conformance/secrets.ts</code>.</p>
+<p>DEPENDS ON: L7, L11.</p>
+</div></details><details open><summary id="layer-l9-secrets-in-the-application">Layer L9: Secrets in the application</summary><div class="details-body">
+<p>RESPONSIBILITY: no secret value in a log, a setting, an answers file or an LLM context; one adapter that stores them.</p>
+<p>FILES: <code>apps/receptionist/src/adapters/secrets-local.ts</code>, <code>src/adapters/index.ts</code> (the static list: <code>secrets.local</code> and the engine's <code>memory.builtin</code>), <code>src/capabilities.ts</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li><code>secrets</code> contract: <code>resolve(name)</code>, <code>set(name, Secret)</code>, <code>delete(name)</code>, <code>names()</code>; scoped per receptionist with install-wide entries separate.</li>
-<li><code>secrets.local</code>: environment variables and 0600 files (<code>secrets.env</code> per receptionist and per install), <code>*_FILE</code> variables; mapping from logical name to key documented.</li>
-<li>Fallback to the install-wide file allowed only for specs on the <code>llm</code> capability; <code>doctor</code> lists each receptionist that uses it.</li>
-<li>Operator token: 256-bit CSPRNG, written to the install <code>secrets.env</code> at 0600, never printed by <code>init</code>, shown by <code>token show</code>, replaced by <code>token rotate</code>.</li>
-<li>Documented honestly: 0600 protects against other local users only; nothing is encrypted at rest.</li>
-<li>Secrets never reach a flag, an <code>ps</code> listing, a log line, an <code>audit_log</code> row or settings.</li>
+<li><code>secrets.local</code>: environment variables and 0600 files (<code>secrets.env</code> per receptionist and for the install under <code>_install</code>), <code>*_FILE</code> variables; implements the key format of L2; install-wide choice, audited, first-party only. In this epic the choice is fixed to <code>secrets.local</code>; storing a choice waits for a second secrets adapter. Swapping it would not move the operator token.</li>
+<li>Operator token: 256-bit CSPRNG, written to the install <code>secrets.env</code> at 0600, never printed by <code>init</code>, shown by <code>token show</code>, replaced by <code>token rotate</code>. <code>token show --header-file &lt;path&gt;</code> writes an <code>Authorization</code> header file at 0600 so demo commands never put the token in a process listing.</li>
+<li>Documented honestly: 0600 protects against other local users only; nothing is encrypted at rest; environment variables show in <code>/proc</code>.</li>
 </ul>
-<p>DEPENDS ON: L5 (home, guards), L12.</p>
-</div></details><details open><summary id="layer-l9-http-listeners-and-auth">Layer L9: HTTP listeners and auth</summary><div class="details-body">
+<p>DEPENDS ON: L2, L7.</p>
+</div></details><details open><summary id="layer-l10-http-listeners-and-auth">Layer L10: HTTP listeners and auth</summary><div class="details-body">
 <p>RESPONSIBILITY: the operator listener and the empty public listener, with the boundary between them.</p>
-<p>FILES: <code>src/http/operator.ts</code>, <code>src/http/public.ts</code>, <code>src/http/auth.ts</code>, <code>src/http/routes/{health,status,adapters,settings}.ts</code>, <code>src/core/main.ts</code>.</p>
+<p>FILES: <code>apps/receptionist/src/http/{operator,public,auth}.ts</code>, <code>src/http/routes/{health,status}.ts</code>, <code>src/core/main.ts</code> (the composition root).</p>
 <p>NEEDS:</p>
 <ul>
-<li>Operator listener on <code>CARDEA_HOST:CARDEA_PORT</code>, default <code>127.0.0.1:8752</code>; the Dockerfile sets <code>0.0.0.0</code> and compose publishes <code>127.0.0.1</code> only.</li>
-<li><code>GET /health</code> returns <code>{&quot;status&quot;:&quot;ok&quot;,&quot;service&quot;:&quot;cardea&quot;,&quot;version&quot;:&quot;&lt;package.json version&gt;&quot;}</code>, no token. Version is <code>0.1.0-dev.0</code> in this epic.</li>
-<li>Bearer token on everything else; constant-time compare; failed auth logged without the token; not accepted on any visitor-facing route.</li>
-<li><code>GET /api/v1/status</code> lists every receptionist with state; <code>GET /api/v1/adapters</code>; <code>GET /api/v1/receptionists/:slug/settings</code> (read-only, no secret values).</li>
-<li>Public listener off unless <code>CARDEA_PUBLIC_PORT</code> is set; separate Fastify instance with no shared decorators, connectors or store; serves nothing; startup refuses one port for both.</li>
-<li><code>/public/<em></code> and <code>/webhooks/</em></code> return 404 on the operator listener; operator routes return 404 on the public listener.</li>
-<li>Binding rule as a tested helper: a receptionist is derived server-side from the route and a credential resolved through the registry, never from a body; a signature made for A fails against B (tested with a test credential, no real webhook).</li>
-<li>The service reads the registry per request so <code>receptionist add</code> is live; the resolver sees settings changes by revision.</li>
-<li>Raw-body path for S1 is not added here.</li>
+<li>Operator listener on <code>CARDEA_HOST:CARDEA_PORT</code>, default <code>127.0.0.1:8752</code>.</li>
+<li><code>GET /health</code> returns <code>{&quot;status&quot;:&quot;ok&quot;,&quot;service&quot;:&quot;cardea&quot;,&quot;version&quot;:&quot;&lt;app package.json version&gt;&quot;}</code>, no token; <code>GET /api/v1/status</code> lists every receptionist with its state behind the bearer token.</li>
+<li>Bearer token on everything else; constant-time compare; failed auth logged without the token; not accepted on a public route.</li>
+<li>Public listener off unless <code>CARDEA_PUBLIC_PORT</code> is set; a separate Fastify instance; its file imports no store, registry or adapter module (test); it serves nothing. Setting the variable writes a system audit row and a startup log line. Startup refuses one port for both. <code>/public/<em></code> and <code>/webhooks/</em></code> return 404 on the operator listener, and operator routes 404 on the public one.</li>
+<li>The composition root wires the registry, the resolver, the store and the engine's guarded public reader; it is the only join between them.</li>
+<li>The service reads the registry per request so <code>receptionist add</code> is live; the resolver sees settings changes through the revision.</li>
+<li>The CLI and filesystem are the only write path: no write routes.</li>
+<li>Not here: read-only adapters and settings routes (UI epic), any public route, the receptionist-binding helper and the visitor-facing module (epic 2's first public route).</li>
 </ul>
-<p>DEPENDS ON: L4 (resolver), L6, L7, L8, L11, L12.</p>
-</div></details><details open><summary id="layer-l10-memory-knowledge-seam">Layer L10: Memory / knowledge seam</summary><div class="details-body">
-<p>RESPONSIBILITY: the <code>memory</code> capability, the knowledge visibility rule and the two adapters.</p>
-<p>FILES: <code>src/capabilities/contracts.ts</code> (<code>MemoryCapability</code>, <code>PublicKnowledgeReader</code>, <code>PublicEntry</code>), <code>src/adapters/memory/builtin.ts</code>, <code>src/adapters/memory/file.ts</code>, <code>src/capabilities/conformance/memory.ts</code>, <code>docs/adapters.md</code>.</p>
-<p>NEEDS:</p>
-<ul>
-<li>Contract: <code>put(key, value, visibility?)</code>, <code>get(key)</code>, <code>public(): PublicKnowledgeReader</code>, <code>features</code>; marked unstable until the graph epic.</li>
-<li>Visibility <code>public | private</code>, default <code>private</code>.</li>
-<li><code>PublicEntry</code> is an allowlisted shape that cannot carry private data; the public projection has no edges from public to private and no neighbour properties.</li>
-<li><code>memory.builtin</code>: in-memory implementation per receptionist; the graph epic replaces the body and keeps the id.</li>
-<li><code>memory.file</code>: JSON file in the adapter's own directory under the receptionist; settings <code>directory</code> (default the adapter directory) and <code>fsync</code>; <code>doctor</code> checks path, mode and parse.</li>
-<li>One conformance suite both pass: default private, no cross-receptionist read, projection only, data of the previous adapter untouched after a swap.</li>
-<li>The visitor-facing path receives only the reader, handed over by the composition root.</li>
-<li>Not here: graph schema, FTS5 index, ingest, deletion by person, a separate public index (graph epic). FTS5 is a <code>doctor</code> warning.</li>
-</ul>
-<p>DEPENDS ON: L4, L7 (builtin may later need storage), L3.</p>
-</div></details><details open><summary id="layer-l11-trust-boundary-types">Layer L11: Trust-boundary types</summary><div class="details-body">
-<p>RESPONSIBILITY: make the two trust rules hold by type and by test.</p>
-<p>FILES: <code>src/trust/template-reply.ts</code>, <code>src/trust/llm.ts</code>, <code>test/boundaries/*.test.ts</code>.</p>
-<p>NEEDS:</p>
-<ul>
-<li><code>TemplateReply</code> produced only by <code>renderTemplate(id, vars)</code> over a closed set of ids (<code>approved_with_link</code>, <code>clarify_questions</code>, <code>received_pending_review</code>, <code>async_redirect</code>) with an explicit field allowlist each; no template is rendered in this epic by any route.</li>
-<li><code>LlmCapability.completeStructured(schema, prompt)</code> accepts no tool definitions and no secrets; type only, no adapter.</li>
-<li>Import-boundary tests: <code>public/</code> and the visitor-facing module cannot reach <code>capabilities/</code>, <code>adapters/</code>, <code>store/</code>, <code>SystemStore</code> or another receptionist's handle; <code>adapters/</code> cannot reach <code>store/</code>, <code>settings/</code>, <code>http/</code> or each other; <code>http/</code> cannot reach <code>SystemStore</code> directly.</li>
-<li>A prompt-injection fixture string used in the template and public-reader tests to show a hostile value changes no output field and leaks nothing.</li>
-</ul>
-<p>DEPENDS ON: L4, L10, L9.</p>
-</div></details><details open><summary id="layer-l12-logging-audit-and-redaction">Layer L12: Logging, audit and redaction</summary><div class="details-body">
-<p>FILES: <code>src/log/redact.ts</code>, <code>src/log/logger.ts</code>, <code>src/log/audit.ts</code>.</p>
+<p>DEPENDS ON: L2, L3, L8, L9, L11.</p>
+</div></details><details open><summary id="layer-l11-logging-audit-and-redaction">Layer L11: Logging, audit and redaction</summary><div class="details-body">
+<p>FILES: <code>apps/receptionist/src/log/{redact,logger,audit}.ts</code>.</p>
 <p>NEEDS:</p>
 <ul>
 <li>One <code>redact()</code> used by the logger, <code>last_error</code> and audit writes; Pino redacts <code>authorization</code>, <code>x-*-signature</code> and cookie; bodies are never logged.</li>
-<li><code>audit_log</code> columns fixed, opaque ids only, no <code>lane</code> column; kinds include <code>receptionist_created</code>, <code>settings_changed</code>, <code>adapter_changed</code>, <code>state_changed</code>, <code>receptionist_removed</code>.</li>
-<li><code>system_audit</code> for creation and removal.</li>
+<li><code>audit_log</code> columns fixed, opaque ids only; kinds <code>receptionist_created</code>, <code>settings_changed</code>, <code>adapter_changed</code>, <code>token_rotated</code>; <code>system_audit</code> records creation and the enabling of the public listener.</li>
 <li>Tests: a fake secret and body never appear in output; an audit row never holds a setting value.</li>
 </ul>
-<p>DEPENDS ON: L8 (<code>Secret</code>), L7.</p>
-</div></details><details open><summary id="layer-l13-tooling">Layer L13: Tooling</summary><div class="details-body">
-<p>FILES: <code>package.json</code>, <code>package-lock.json</code>, <code>.npmrc</code> (<code>engine-strict</code>), <code>tsconfig.json</code>, <code>biome.json</code>, <code>vitest.config.ts</code>, <code>scripts/verify</code>, <code>scripts/smoke</code>, <code>scripts/hooks/pre-push</code>, <code>.gitignore</code>.</p>
+<p>DEPENDS ON: L3 (<code>Secret</code>), L8.</p>
+</div></details><details open><summary id="layer-l12-tooling">Layer L12: Tooling</summary><div class="details-body">
+<p>FILES: <code>package.json</code> files, <code>package-lock.json</code>, <code>.npmrc</code>, <code>tsconfig.base.json</code>, <code>biome.json</code>, <code>vitest.workspace.ts</code>, <code>scripts/verify</code>, <code>scripts/smoke</code>, <code>scripts/hooks/{pre-push,pre-commit}</code>, <code>.gitignore</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li><code>package.json</code>: name <code>cardea</code>, <code>private: true</code>, version <code>0.1.0-dev.0</code>, <code>type: module</code>, <code>engines.node &gt;=24.15</code>, <code>bin</code> for <code>cardea</code>, scripts <code>build</code>, <code>lint</code>, <code>typecheck</code>, <code>test</code>, <code>scan</code>, <code>verify</code>, <code>cardea</code>, <code>hooks:install</code>.</li>
-<li>Strict ESM TypeScript (<code>NodeNext</code>), <code>tsc</code> to <code>dist/</code>; Biome; vitest with temp-directory SQLite and no network; npm; pinned versions checked against <code>npm view</code> at install time.</li>
-<li><code>scripts/verify</code>: <code>npm ci</code>, lint, typecheck, build, tests, scan, <code>npm audit --omit=dev</code>, Docker build when the Docker CLI exists (required for slices that touch the container), the smoke, then one summary line; CI runs this same script.</li>
-<li><code>scripts/smoke</code>: fresh clone of <code>HEAD</code> into a temp directory, <code>npm ci</code>, build, <code>init --yes</code>, <code>doctor</code>, <code>start</code>, <code>receptionist add</code>, assert isolation and a swap, tear down; the exact README commands.</li>
-<li>Pre-push hook refuses <code>dev</code> and <code>main</code>; installed on request; <code>doctor</code> notes when it is missing.</li>
+<li>Strict ESM TypeScript (<code>NodeNext</code>), <code>tsc -b</code> to <code>dist/</code>; Biome; vitest with temp-directory SQLite and no network; npm; versions pinned from <code>npm view</code> at install time.</li>
+<li><code>scripts/verify</code>, stop at first failure: <code>npm ci</code>, lint, typecheck, build, tests (all workspaces), scan, the docs-check grep, <code>npm audit --omit=dev</code>, then from slice F2 the smoke; it ends with <code>VERIFY OK &lt;commit&gt; &lt;date&gt;</code>. CI runs this same script.</li>
+<li>Docs-check grep in verify: the statements that must stay (nothing encrypted at rest, adapters are trusted in-process code, no dynamic loading, the pre-push hook is bypassable) and the stale strings that must not return (&quot;Postgres-ready&quot;, &quot;queued to tack into&quot;).</li>
+<li><code>scripts/smoke</code>: fresh clone of <code>HEAD</code> into a temp directory, <code>npm ci</code>, build, the README commands (<code>init --yes</code>, <code>receptionist add</code>, <code>doctor</code>, <code>start</code>, status), assert isolation, tear down.</li>
+<li>Hooks, installed on request: <code>pre-push</code> refuses <code>dev</code> and <code>main</code>; <code>pre-commit</code> runs the scan and the host-path check on staged files; <code>doctor</code> notes when they are missing.</li>
 <li>Tests honour <code>TMPDIR</code> and clean up.</li>
 </ul>
 <p>DEPENDS ON: nothing; everything depends on it.</p>
-</div></details><details open><summary id="layer-l14-ci-guard-workflows-and-release-gate">Layer L14: CI, guard workflows and release gate</summary><div class="details-body">
-<p>FILES: <code>.github/workflows/ci.yml</code>, <code>.github/workflows/guard.yml</code>, <code>.github/dependabot.yml</code>, <code>.github/pull_request_template.md</code>, <code>scripts/release-gate</code>, <code>test/release-gate/*.test.ts</code>.</p>
+</div></details><details open><summary id="layer-l13-ci-guard-and-release-dry-run">Layer L13: CI, guard and release dry run</summary><div class="details-body">
+<p>FILES: <code>.github/workflows/{ci,guard,release-dry-run}.yml</code>, <code>.github/dependabot.yml</code>, <code>.github/pull_request_template.md</code>, <code>scripts/guard</code>, <code>test/workflows/*.test.ts</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li><code>ci.yml</code>: one job named <code>ci</code>; on <code>pull_request</code> to <code>dev</code> and <code>main</code> and <code>workflow_dispatch</code>; <code>permissions: contents: read</code>; <code>persist-credentials: false</code>; every action pinned by full SHA; Node 24; runs <code>scripts/verify</code>; never <code>pull_request_target</code>; no secrets.</li>
-<li><code>guard.yml</code>: on push to <code>dev</code> and <code>main</code>, fail and open an issue when a commit has no merged PR (detection only).</li>
-<li>Dependabot for actions.</li>
-<li>PR template that requires the <code>scripts/verify</code> output and the slice's demo command output.</li>
-<li><code>scripts/release-gate</code>: checks annotated tag, commit on <code>main</code>, merge commit of a merged PR, green <code>ci</code>, tag equals <code>v</code> plus the <code>package.json</code> version, <code>-dev</code> versions refused; tested against temp git repositories; creates nothing.</li>
-<li>Tarball allowlist test for <code>npm pack</code>.</li>
-<li>NOT here: <code>release.yml</code> (graph epic, D12).</li>
+<li><code>ci.yml</code>: one job named <code>ci</code> (stable, so it can become a required check); triggers <code>pull_request</code> to <code>dev</code> and <code>main</code>, <code>push</code> to <code>dev</code> and <code>main</code> (read-only, no secrets), and <code>workflow_dispatch</code>; <code>permissions: contents: read</code>; <code>persist-credentials: false</code>; every action pinned by full SHA; Node 24; runs <code>scripts/verify</code>; never <code>pull_request_target</code>.</li>
+<li><code>guard.yml</code>: on push to <code>dev</code> and <code>main</code>, runs <code>scripts/guard</code>: fail and open an issue when a commit has no merged PR (&quot;merged PR&quot; means the commit is associated with a merged PR through the API, because squash commits are not merge commits) or when the PR head SHA had no green <code>ci</code>. The script is tested with a stubbed <code>gh</code>. Permissions are <code>issues: write</code>, <code>pull-requests: read</code>, <code>contents: read</code> only; commit messages and author names reach the script through <code>env</code>, never interpolated into <code>run</code>. Detection only.</li>
+<li>Workflow-lint test over every workflow: SHA-pinned actions, <code>permissions</code> present, no <code>pull_request_target</code>, <code>persist-credentials: false</code>, no secrets.</li>
+<li><code>release-dry-run.yml</code>: <code>workflow_dispatch</code> only, <code>permissions: contents: read</code> (it cannot create a release), runs <code>scripts/verify</code>, builds the tarballs with <code>npm pack</code>, checks their contents against the allowlist and uploads them as a short-lived workflow artifact. Purpose: the first real tag is not the first run of the YAML. The release workflow, the gate and the tag are epic 2's.</li>
+<li>Pack-contents test: each tarball holds only <code>dist/</code>, <code>package.json</code>, <code>LICENSE</code> and the README; no <code>.pHive</code>, <code>test</code>, <code>scripts</code> or <code>.env*</code>.</li>
+<li>PR template that requires the <code>scripts/verify</code> output and the slice's demo output. Dependabot for actions.</li>
 <li>Actions availability on this account is unverified; the first code PR proves it.</li>
+<li>Process notes written into the contributor docs: the squash author email must be the noreply address; the future <code>dev</code> to <code>main</code> PR uses a merge commit, not a squash; a waiting slice branch is rebased after a squash merge with <code>git rebase --onto</code>.</li>
 </ul>
-<p>DEPENDS ON: L13.</p>
-</div></details><details open><summary id="layer-l15-container">Layer L15: Container</summary><div class="details-body">
-<p>FILES: <code>Dockerfile</code>, <code>compose.yaml</code>, <code>.dockerignore</code>.</p>
+<p>DEPENDS ON: L12.</p>
+</div></details><details open><summary id="layer-l14-docs-and-repository-hygiene">Layer L14: Docs and repository hygiene</summary><div class="details-body">
+<p>FILES: <code>README.md</code>, <code>KICKOFF.md</code>, <code>CLAUDE.md</code>, <code>docs/deep-dive/01-architecture-and-contracts.md</code>, <code>docs/deep-dive/03-oss-voice-telephony-and-cost-model.md</code>, <code>.pHive/CONTEXT.md</code>, <code>.pHive/project-profile.yaml</code>, <code>.pHive/teams/cardea-team.yaml</code>, <code>hive.config.yaml</code> (all modified); new: <code>LICENSE</code> (MIT), <code>docs/adapters.md</code>, <code>docs/handoff-epic-2.md</code>, <code>scripts/scan</code>, <code>scripts/scrub-host-paths</code>.</p>
 <p>NEEDS:</p>
 <ul>
-<li>Multi-stage, base image pinned by digest, <code>npm ci --omit=dev --ignore-scripts</code>, numeric non-root user, <code>/data</code> owned by it, <code>HEALTHCHECK</code> on <code>/health</code>, no secrets in build args.</li>
-<li>Compose: port published as <code>127.0.0.1:8752:8752</code>, one <code>/data</code> volume, read-only root with tmpfs <code>/tmp</code>, <code>cap_drop: [ALL]</code>, no second container on the same volume.</li>
-<li><code>.dockerignore</code> excludes <code>.env*</code>, <code>.git</code>, <code>.pHive</code>, <code>node_modules</code>.</li>
-<li>First-run in Docker: <code>docker compose run --rm cardea init --yes ...</code>, then <code>up</code>; <code>docker compose exec cardea cardea token show</code>.</li>
-<li>CI builds the image; a test asserts the compose constraints and the digest pin.</li>
+<li>Reconcile stale text: README and KICKOFF Pantheon-first wording, the tack-on checklist and the slice order (D20 to D23 supersede the order); the CLAUDE.md Pantheon notes; deep-dive 01 (<code>brand_id</code>, &quot;Postgres-ready&quot;, shared domain reputation, the adapter section aligned with the descriptor); deep-dive 03 (hosted multi-tenant as the wrapper product); CONTEXT.md (rollout per receptionist, the package layout); project profile and team config (build, lint and test commands).</li>
+<li>README first-run section that matches the wizard exactly, run by the smoke. It states the package layout and that <code>@cardea/conversation</code> is the reusable part.</li>
+<li><code>docs/adapters.md</code>: capabilities and adapters, the descriptor, the scope and what an adapter may and may not receive, the key format, the conformance harness, how to write one with the engine's test adapter as the worked example, and the rules (trusted in-process code, no dynamic loading, import tests are lint not sandbox, old adapter data stays at rest unencrypted).</li>
+<li>Whole-tree personal-data scan over <code>git ls-files</code>: emails outside <code>example.com</code>, <code>example.org</code>, <code>.test</code>; URL hosts outside an allowlist; calendar URLs; token prefixes; host paths (<code>/home/</code>, <code>/Users/</code>, <code>/pantheon/</code>) and a generic absolute-path rule (<code>/mnt</code>, <code>/srv</code>, <code>/var/home</code>, <code>~/</code>, drive letters); an operator-local denylist file outside the repo (<code>CARDEA_SCAN_DENYLIST</code>) for names, hostnames, client and product names and workspace ids, never committed. Runs in <code>scripts/verify</code>, CI and the pre-commit hook. No allowlist: the scrub is applied in the guards slice.</li>
+<li><code>scripts/scrub-host-paths</code>: rewrites known host prefixes to placeholders deterministically, with a <code>--check</code> mode; applied once to <code>.pHive/</code>, <code>CLAUDE.md</code> and the docs (D15); the pre-commit hook runs the check so new <code>.pHive/</code> files cannot reintroduce a path. A human read of <code>.pHive/</code> is a checklist item for that slice. <code>.pHive</code> stays out of every tarball.</li>
+<li>Honest statements: nothing encrypted at rest, 0600 limits, hook bypassable, D14 interim.</li>
+<li>Not here: SECURITY.md, the history scan and the fresh-history decision for going public (epic 2's release slice); the history of <code>dev</code> keeps host paths until then.</li>
 </ul>
-<p>DEPENDS ON: L13, L1, L5.</p>
-</div></details><details open><summary id="layer-l16-docs-and-repository-hygiene">Layer L16: Docs and repository hygiene</summary><div class="details-body">
-<p>FILES: <code>README.md</code>, <code>KICKOFF.md</code>, <code>CLAUDE.md</code>, <code>docs/deep-dive/01-architecture-and-contracts.md</code>, <code>docs/deep-dive/03-oss-voice-telephony-and-cost-model.md</code>, <code>.pHive/CONTEXT.md</code>, <code>.pHive/project-profile.yaml</code>, <code>.pHive/teams/cardea-team.yaml</code>, <code>hive.config.yaml</code> (all modified); new: <code>LICENSE</code> (MIT), <code>SECURITY.md</code>, <code>docs/adapters.md</code>, <code>docs/first-run.md</code>, <code>docs/handoff-graph-epic.md</code>, <code>scripts/scan</code>, <code>scripts/scan-allow.txt</code>, <code>scripts/scan-history</code>, <code>scripts/scrub-host-paths</code>.</p>
-<p>NEEDS:</p>
-<ul>
-<li>Reconcile stale text: README and KICKOFF Pantheon-first wording and the tack-on checklist, CLAUDE.md Pantheon notes, deep-dive 01 (<code>brand_id</code>, &quot;Postgres-ready&quot;, shared domain reputation, the adapter section aligned with the descriptor), deep-dive 03 (hosted multi-tenant as the wrapper product), CONTEXT.md (rollout per receptionist, source paths once code lands), project profile and team config (build, lint and test commands; no &quot;Postgres-ready&quot;).</li>
-<li>README first-run section that matches the wizard exactly, tested by the smoke.</li>
-<li><code>docs/adapters.md</code>: what a capability and an adapter are, the descriptor, how to write one with <code>memory.file</code> as the worked example, the conformance suite, what is deliberately not supported (dynamic loading).</li>
-<li>Honest statements: not secure erase, backups unencrypted, 0600 limits, hook bypassable, D14 interim.</li>
-<li>Whole-tree personal-data scan over <code>git ls-files</code>: emails outside <code>example.com</code>, <code>example.org</code>, <code>.test</code>; hosts outside an allowlist; <code>/home/</code>, <code>/Users/</code>, <code>/pantheon/</code>; calendar URLs; token prefixes; runs in <code>scripts/verify</code>, CI and pre-commit. Allowlist for host paths while the scrub is pending, empty after.</li>
-<li><code>scripts/scan-history</code> over every branch and tag; author emails noreply or rewritten; a gate before the repository goes public, not run as a release.</li>
-<li>Scrub (D15): <code>scripts/scrub-host-paths</code> rewrites known host prefixes to placeholders deterministically, with a <code>--check</code> mode; applied to <code>.pHive/</code>, <code>CLAUDE.md</code> and docs; scan then strict.</li>
-<li><code>docs/handoff-graph-epic.md</code>: what the next epic can rely on (see the vertical plan).</li>
-</ul>
-<p>DEPENDS ON: everything it documents; L13 for scripts.</p>
+<p>DEPENDS ON: everything it documents; L12 for the scripts.</p>
 </div></details></section><section class="story-card"><h2 id="3-cross-layer-dependencies">3. Cross-Layer Dependencies</h2>
 <pre><code>DEPENDENCIES (A needs B):
 
-L1 CLI            -&gt; L2 wizard, L3 settings, L4 registry (adapters commands), L5 home, L6/L7 stores, L8 token, L9 (start)
-L2 Wizard         -&gt; L4 descriptors (steps), L3 (writes settings), L7 (apply transaction), L8 (secret fields)
-L3 Settings       -&gt; L4 (validate adapter id and schema), L7 (settings table, audit), L6 (install secrets adapter)
-L4 Registry       -&gt; L8 (scoped resolver in ReceptionistRef), L10/L11 (contracts), L12 (warnings)
-L4 Resolver       -&gt; L3 (reads the adapter choice and revision), L7 (revision read)
-L5 Home           -&gt; L8 (file modes), L12
-L6 Registry DB    -&gt; L7 (sqlite adapter), L5 (home path)
-L7 Store          -&gt; L6 (slug -&gt; path), L5 (home), L12 (audit)
-L8 Secrets        -&gt; L5 (files, guards)
-L9 Listeners      -&gt; L6 (receptionist lookup), L4 (resolver), L8 (token), L11 (boundary), L12
-L10 Memory        -&gt; L4 (descriptor, ref), L3 (adapter choice)
-L11 Trust types   -&gt; L4, L9, L10 (import-boundary tests span all)
-L12 Logging       -&gt; L8 (Secret redaction)
-L14 CI            -&gt; L13 (scripts/verify), L15 (Docker build)
-L15 Container     -&gt; L1, L5, L9 (health check and data volume)
-L16 Docs/scan     -&gt; every layer's final commands, names and file lists</code></pre>
+L1 Boundary       -&gt; L12 (build, test runner); constrains L2, L3, L4 to L11 by import direction
+L2 Adapter mech.  -&gt; L3 (memory types, Secret live in the same package)
+L3 Memory/Secret  -&gt; L2 (descriptor for memory.builtin, ScopeStorage port)
+L4 CLI            -&gt; L5 wizard, L6 settings, L2 registry (adapters commands), L7 home, L8 stores, L9 token, L10 (start)
+L5 Wizard         -&gt; L2 descriptors (steps), L6 (writes settings), L8 (apply transaction), L9 (secret fields)
+L6 Settings       -&gt; L2 (validate adapter id and schema), L8 (settings table, audit)
+L7 Home           -&gt; L9 (file modes), L11
+L8 Store          -&gt; L7 (home), L11 (audit); provides the SQLite ScopeStorage to L2/L3 through the composition root
+L9 Secrets (app)  -&gt; L2 (descriptor, key format), L7 (files, guards)
+L10 Listeners     -&gt; L8 (receptionist lookup), L2 (resolver), L3 (guarded public reader), L9 (token), L11
+L11 Logging       -&gt; L3 (Secret redaction), L8
+L13 CI            -&gt; L12 (scripts/verify)
+L14 Docs/scan     -&gt; every layer's final commands, names and file lists</code></pre>
 <p>Integration seams, where slices can cut:</p>
 <ol>
-<li><strong>Store and registry seam (L6, L7).</strong> Everything above needs <code>slug -&gt; handle</code>. Cut: registry plus one receptionist file first.</li>
-<li><strong>Descriptor seam (L4).</strong> The registry, the settings model and the wizard all depend on the descriptor shape. Cut: descriptor and registry with one adapter first; the settings model and wizard consume it afterwards.</li>
-<li><strong>Resolver and settings revision (L3, L4, L9).</strong> A running service sees a CLI change only through the revision counter. Cut: settings storage before the resolver is called by a route.</li>
-<li><strong>Secrets seam (L8, L4, L2).</strong> Adapters declare secrets; the wizard collects them; <code>secrets.local</code> stores them. The secrets adapter must exist before the first wizard secret field.</li>
-<li><strong>Memory contract (L10) and the visitor-facing boundary (L11).</strong> The public reader is produced by an adapter and consumed by a module that cannot import adapters; the composition root is the only join.</li>
-<li><strong>Version and gate seam (L13, L14).</strong> The <code>-dev</code> version in <code>package.json</code> is read by <code>/health</code> (L9), by the release gate (L14) and by the pack check; one source of truth.</li>
-<li><strong>Docs seam (L16).</strong> README commands are executed by the smoke (L13), so a doc change and a command change must land together.</li>
-<li><strong>Scan seam (L16, L14).</strong> The scan is in <code>scripts/verify</code> from the start, with an allowlist for host paths; the scrub removes the allowlist last because <code>.pHive/</code> keeps changing while the epic runs.</li>
+<li><strong>Package boundary (L1).</strong> Everything is built on one side of it. Cut: the two packages and the boundary test come first, with only <code>Secret</code> and <code>/health</code> behind them.</li>
+<li><strong>Store and registry seam (L8).</strong> Everything that needs a receptionist needs <code>slug -&gt; handle</code>. Cut: registry plus one receptionist file first.</li>
+<li><strong>Descriptor seam (L2).</strong> The registry, the settings model, the wizard and <code>doctor</code> all depend on the descriptor shape. It is the shape epic 2's adapters build on, so it gets the security audit and is proven with test-only adapters before it is used by settings and the wizard.</li>
+<li><strong>Scope and storage seam (L2, L8).</strong> The engine's <code>memory.builtin</code> needs storage but cannot import the store. The application hands it a <code>ScopeStorage</code> backed by <code>adapter_kv</code>; the composition root is the only place that knows both.</li>
+<li><strong>Resolver and settings revision (L2, L6, L10).</strong> A running service sees a CLI change only through the revision counter. Cut: settings storage before the resolver is called by a route.</li>
+<li><strong>Secrets seam (L2, L9, L5).</strong> Adapters declare secrets; the wizard collects them; <code>secrets.local</code> stores them. <code>secrets.local</code> exists before the first wizard secret field.</li>
+<li><strong>Reader seam (L3, L10).</strong> The public reader is produced by an adapter and consumed by code that must not hold an adapter; the composition root and the guarded reader are the only join.</li>
+<li><strong>Version seam (L12, L10, L13).</strong> One version string in the package files, read by <code>/health</code> and the dry-run job.</li>
+<li><strong>Docs seam (L14).</strong> README commands are executed by the smoke, so a doc change and a command change land together.</li>
 </ol>
 </section><section class="story-card"><h2 id="4-layer-map-diagram">4. Layer Map Diagram</h2>
 <figure class="diagram">
 <pre class="mermaid-fallback">graph TD
 accTitle: Layer Map Diagram
-accDescr: Relationships between the architectural layers of the Cardea foundation; arrows point from a layer to the layer it depends on
-  L1[L1 CLI] --&gt; L2[L2 Wizard framework]
-  L1 --&gt; L3[L3 Settings model]
-  L1 --&gt; L4[L4 Adapter registry]
-  L2 --&gt; L4
+accDescr: Relationships between the layers of the Cardea foundation. The engine package layers L2 and L3 depend on nothing in the application. Arrows point from a layer to the layer it depends on.
+  subgraph engine[packages/conversation]
+    L2[L2 Adapter mechanism]
+    L3[L3 Memory and Secret]
+  end
+  subgraph app[apps/receptionist]
+    L4[L4 CLI]
+    L5[L5 Wizard framework]
+    L6[L6 Settings model]
+    L7[L7 Config and home]
+    L8[L8 Registry DB and store]
+    L9[L9 Secrets in the app]
+    L10[L10 HTTP listeners]
+    L11[L11 Logging and audit]
+  end
+  L1[L1 Workspace and boundary]
+  L12[L12 Tooling]
+  L13[L13 CI and guards]
+  L14[L14 Docs and hygiene]
   L2 --&gt; L3
-  L3 --&gt; L4
-  L3 --&gt; L7[L7 Receptionist store]
-  L4 --&gt; L8[L8 Secrets]
-  L4 --&gt; L10[L10 Memory seam]
-  L4 --&gt; L11[L11 Trust types]
-  L7 --&gt; L6[L6 Registry database]
-  L6 --&gt; L5[L5 Config and home]
-  L8 --&gt; L5
-  L9[L9 HTTP listeners] --&gt; L4
-  L9 --&gt; L6
-  L9 --&gt; L8
-  L10 --&gt; L11
-  L12[L12 Logging and audit] --&gt; L8
-  L7 --&gt; L12
-  L15[L15 Container] --&gt; L9
-  L14[L14 CI and guards] --&gt; L13[L13 Tooling]
-  L14 --&gt; L15
-  L16[L16 Docs and hygiene] --&gt; L13</pre>
+  L3 --&gt; L2
+  L4 --&gt; L5
+  L4 --&gt; L6
+  L4 --&gt; L2
+  L5 --&gt; L2
+  L5 --&gt; L6
+  L6 --&gt; L2
+  L6 --&gt; L8
+  L8 --&gt; L7
+  L9 --&gt; L2
+  L9 --&gt; L7
+  L10 --&gt; L2
+  L10 --&gt; L3
+  L10 --&gt; L8
+  L10 --&gt; L9
+  L11 --&gt; L3
+  L8 --&gt; L11
+  app --&gt; engine
+  L1 --&gt; L12
+  L13 --&gt; L12
+  L14 --&gt; L12</pre>
 <figcaption><span class="diagram-title">4. Layer Map Diagram</span></figcaption>
 </figure>
 <pre><code>HORIZONTAL LAYER MAP
 ────────────────────────────────────────────────────────────────────────────────────────────────
-Layer            │ Items
-─────────────────┼──────────────────────────────────────────────────────────────────────────────
-L1  CLI          │ init  doctor  start  token  receptionist  settings  adapters  version
-L2  Wizard       │ plan builder │ runner │ prompt + answers file │ core steps │ apply/rollback
-L3  Settings     │ document │ presets │ settings table │ set/adapter │ revision │ audit
-L4  Registry     │ capability ids │ descriptor │ registry │ resolver │ conformance │ adapters list
-L5  Home/config  │ resolve │ guards │ YAML seed │ .env.example
-L6  Registry DB  │ receptionists │ install_settings │ system_audit │ heartbeat
-L7  Store        │ sqlite adapter │ slug rules │ migrations │ profile audit_log meta settings │ backup/remove
-L8  Secrets      │ Secret │ secrets.local │ token │ fallback rule
-L9  HTTP         │ operator listener │ public listener (off) │ bearer auth │ status/adapters/settings (read)
-L10 Memory       │ contract │ PublicKnowledgeReader │ memory.builtin │ memory.file │ conformance
-L11 Trust        │ TemplateReply │ zero-tool LLM type │ boundary tests │ injection fixture
-L12 Logging      │ redact │ logger │ audit_log │ system_audit
-L13 Tooling      │ package.json │ tsc │ Biome │ vitest │ verify │ smoke │ hooks
-L14 CI/guards    │ ci.yml │ guard.yml │ dependabot │ PR template │ release-gate │ pack check
-L15 Container    │ Dockerfile │ compose │ .dockerignore │ CI image build
-L16 Docs/hygiene │ reconcile │ README/first-run │ adapters.md │ scan │ scan-history │ scrub │ LICENSE │ handoff
+Layer             │ Package   │ Items
+──────────────────┼───────────┼──────────────────────────────────────────────────────────────────
+L1  Boundary      │ root      │ workspaces │ project references │ import-boundary tests │ reuse proof
+L2  Adapter mech. │ engine    │ ids │ descriptor │ scope │ registry │ resolver │ key format │ harness
+L3  Memory        │ engine    │ contract │ PublicEntry │ guarded reader │ memory.builtin │ Secret │ no-tools marker
+L4  CLI           │ app       │ init  doctor  start  token  receptionist  settings  adapters  version
+L5  Wizard        │ app       │ plan builder │ runner │ prompt + answers file │ apply/rollback │ extension test
+L6  Settings      │ app       │ document │ type presets │ settings table │ set/adapter │ revision │ audit
+L7  Home/config   │ app       │ resolve │ guards │ .env.example
+L8  Store         │ app       │ sqlite adapter │ registry │ slug rules │ migrations │ adapter_kv │ audit_log
+L9  Secrets       │ app       │ secrets.local │ operator token │ capability id list
+L10 HTTP          │ app       │ operator listener │ public listener (off) │ bearer auth │ status │ composition root
+L11 Logging       │ app       │ redact │ logger │ audit_log │ system_audit
+L12 Tooling       │ root      │ tsc -b │ Biome │ vitest │ verify │ smoke │ hooks
+L13 CI/guards     │ root      │ ci.yml │ guard.yml │ release-dry-run.yml │ dependabot │ workflow lint │ pack check
+L14 Docs/hygiene  │ root      │ reconcile │ README │ adapters.md │ scan │ scrub │ LICENSE │ handoff
 ────────────────────────────────────────────────────────────────────────────────────────────────</code></pre>
 </section><section class="story-card"><h2 id="5-scope-summary">5. Scope Summary</h2>
 <pre><code>HORIZONTAL SCOPE:
-  Layers affected: 16 (all new except L16, which is mostly modified docs plus new scripts)
-  Total items: about 150 (commands 20, tables 9, routes 4, descriptor and contract types 12,
-               adapters 3 real plus 2 test-only, workflows 3, scripts 8, docs 12, test suites 25+)
+  Layers affected: 14 (all new except L14, which is mostly modified docs plus new scripts)
+  Packages: 2 (one engine, one application)
+  Total items: about 95 (commands 17, tables 8, routes 2, descriptor and contract types 10,
+               adapters 2 real plus 3 test-only, workflows 3, scripts 7, docs 9, test suites 20+)
   New vs modified: all new except 9 modified docs and configs
-  Estimated total effort: xlarge for one epic (first code in the repository)
+  Estimated total effort: large for one epic (first code in the repository), down from xlarge
+                          in the previous revision (about 150 items, 16 layers)
 
-  LARGEST LAYER: L16 docs and hygiene by file count; L7 store and L4 registry by code
-  RISKIEST LAYER: L4 adapter registry (the design is new and later epics depend on its shape);
-                  L14 (Actions availability on this account is unverified);
-                  L7 (node:sqlite stability; the adapter and CI assert version and FTS5)</code></pre>
-<p>Weight: the code is concentrated in L4, L7, L3, L2 and L1. L8, L9, L10 and L11 are small but carry the security rules and so get the most tests per line. Layers that are small but easy to forget: L13 (the smoke that executes the README), L14 (the gate script), L16 (the scrub).</p></section>
+  LARGEST LAYER: L14 docs and hygiene by file count; L2 mechanism and L8 store by code
+  RISKIEST LAYER: L2 adapter mechanism (epic 2's adapters build on its shape; it also holds the
+                  secret-scoping rules the security review escalated);
+                  L13 (Actions availability on this account is unverified);
+                  L8 (node:sqlite stability; the adapter and CI assert version and FTS5)</code></pre>
+<p>Weight: the code is concentrated in L2, L8, L6, L5 and L4. L3, L9 and L10 are small but carry the security rules and so get the most tests per line. Layers that are small but easy to forget: L1 (the boundary test is what makes the engine extractable), L12 (the smoke that executes the README), L14 (the scrub).</p></section>
     </div>
   </div>
 </body>

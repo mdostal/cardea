@@ -4,144 +4,156 @@ Requirements for the first three slices. Details and rationale are in `docs/deep
 
 ## S0: Standalone foundation and first-run path
 
-S0 is a standalone foundation (D8 to D19): someone pulls the repository down, stands up a first receptionist with a simple wizard, changes its settings later, and adds more receptionists. It has no Pantheon, account, billing or metering concerns. The knowledge graph is its own epic, next (D12); S0 delivers the store, the receptionist model, the adapter mechanism, the settings model, the wizard framework and a minimal memory seam with two adapters (R0.8, R0.14 to R0.16). S0 merges to `dev` with no release; `package.json` carries `0.1.0-dev.0` and the first release (0.1.0) follows the graph epic. S0 contains no telephony, voice, calendar or email adapter; their capability names are reserved only. Words: **capability** (a kind of external service or store), **adapter** (one interchangeable implementation of a capability). **Operator listener** (port 8752), **public listener**, knowledge visibility **public** or **private**.
+S0 is the base epic (D8 to D23). Someone pulls the repository down, stands up a first receptionist with a simple wizard, changes its settings later and adds more receptionists. It has no Pantheon, account, billing or metering concerns. Under D20 to D23 the core of Cardea is a conversational screener on calls and in meetings, and the conversation engine must be extractable; S0 therefore delivers only what the next epic ("conversation engine and phone calls", E2) needs underneath it and what keeps an install safe: two packages with an enforced boundary, the adapter mechanism, the settings model, the wizard framework, a memory interface with a built-in adapter, the receptionist store and the safety rails. It merges to `dev` with no release; `package.json` files carry `0.1.0-dev.0`, and the first release (0.1.0) is cut at the end of E2, when a wizard-set-up receptionist can take and screen a real call (D23). S0 contains no telephony, voice, calendar or email adapter. Words: **capability** (a kind of external service or store), **adapter** (one interchangeable implementation of a capability), **scope** (what an adapter is created for; a receptionist in the application), **engine package** (`@cardea/conversation`), **operator listener** (port 8752), **public listener**, knowledge visibility **public** or **private**.
+
+Epics named below: **E2** conversation engine and phone calls (ends in the first release); **E3** joining meetings as a screener; **E4** memory and knowledge graph, response rules, receptionist types and lifecycle; **UI** a later operator-UI epic; **Pantheon** the separate tie-in (D9). Items marked "moved to" are removed from S0; their ids stay so references do not break.
 
 ### R0.1 Running service
-A TypeScript HTTP service on `CARDEA_PORT` (default 8752) with install, build, lint, typecheck and test commands and a local `scripts/verify` gate. **Value:** something to build on that anyone can run.
+A TypeScript HTTP service on `CARDEA_PORT` (default 8752) with install, build, lint, typecheck and test commands and a local `scripts/verify` that CI also runs. **Value:** something to build on that anyone can run.
 - Given the service is started, when `GET /health` is called, then it returns `{"status":"ok","service":"cardea","version":"<semver>"}`.
 - Given a fresh checkout, when the documented test command runs, then it passes with no network access.
-- Given no `CARDEA_HOST` setting, when the service starts outside a container, then it binds `127.0.0.1`.
+- Given no `CARDEA_HOST` setting, when the service starts, then it binds `127.0.0.1`.
 
 ### R0.2 Receptionist model and store
-A receptionist is a separate unit with its own persona, policy, identities, records and (later) knowledge. Each receptionist has its own SQLite database file under an instance home outside the repo, plus a small registry database. Per-receptionist tables in S0: `profile`, `audit_log`, `schema_migrations`, `settings` (R0.15) and a `meta` row; the registry holds slug, status, path, schema level, a system audit and a service heartbeat only. There is no `jobs` table (moved to S1, which defines it). Each later epic adds its own forward-only migrations. **Value:** one install can run several receptionists that cannot read each other, and deletion and backup are per receptionist.
+A receptionist is a separate unit with its own profile, settings, records and (later) knowledge. Each receptionist has its own SQLite database file under an instance home outside the repo, plus a small registry database. Per-receptionist tables in S0: `profile`, `audit_log`, `schema_migrations`, `settings` and `adapter_kv` (R0.15, R0.8) and a `meta` row; the registry holds slug, status, path, schema level and a system audit only. There is no `jobs` table (moved to E2, which defines it). Each later epic adds its own forward-only migrations. **Value:** one install can run several receptionists that cannot read each other.
 - Given an empty instance home, when migrations run, then the registry and each receptionist database exist and running them again changes nothing.
 - Given two receptionists, when records are read or written through the handle for A, then no record of B is returned or changed, including by id.
-- Given a receptionist is removed, when its directory is deleted, then no other receptionist's data changes and the registry no longer lists it.
 - Given a migration fails for one receptionist, when the service starts, then that receptionist is reported blocked and the others start.
-- Given any state change, when it commits, then an `audit_log` row records it with typed columns only and no secret or message body; creation and removal are also recorded in the registry's system audit (opaque id and timestamp).
-- Given a slug that is not `[a-z0-9-]{1,32}` without a leading hyphen, is reserved, or resolves outside `receptionists/` (`../x`, `a/b`, `..`, uppercase, unicode, NUL, symlink), when it enters through the CLI, YAML, a registry read or a route, then it is rejected and no path is built; a slug not in the registry is never turned into a path.
+- Given any state change, when it commits, then an `audit_log` row records it with typed columns only and no secret or message body; creation is also recorded in the registry's system audit (opaque id and timestamp).
+- Given a slug that is not `[a-z0-9-]{1,32}` without a leading hyphen, is reserved, or resolves outside `receptionists/` (`../x`, `a/b`, `..`, uppercase, unicode, NUL, symlink), when it enters through the CLI, an answers file or a registry read, then it is rejected and no path is built; a slug not in the registry is never turned into a path. (The same check on a route parameter moves to E2, the first route that takes a slug.)
 - Given a receptionist file whose `application_id` or `meta` receptionist id does not match, when it is opened, then the open fails.
-- Given the default policy, when a receptionist is created, then its rollout mode is `shadow` with unknown-sender automation off and the verdict fallback is `HOLD_FOR_REVIEW`.
+- Moved to E4: removal of a receptionist and its system audit row (receptionist lifecycle).
+- Moved to E2: the default policy (rollout mode `shadow`, unknown-sender automation off, `HOLD_FOR_REVIEW` fallback), defined with the screening rules.
 
 ### R0.3 First-run path
-`cardea init` (the wizard of R0.16: interactive, `--answers` file, flag-driven `--yes`, and `--example`), `cardea doctor` and `cardea start`. **Value:** a new user reaches a running receptionist in a few commands and knows what to do next.
+`cardea init` (the wizard of R0.16: interactive, `--answers` file, and flag-driven `--yes`), `cardea doctor`, `cardea start` and `cardea token`. **Value:** a new user reaches a running receptionist in a few commands and knows what to do next.
 - Given a clean checkout and no instance home, when `init` runs with a receptionist name, a brand name and a one-line description, then it creates the home (mode 0700), the registry, that receptionist, a 256-bit generated operator token in a 0600 file, and prints what it created, the resolved home and the one next command, without printing the token.
-- Given `token show`, when the operator confirms, then the token is printed; given `token rotate`, then the old token stops working.
+- Given `token show`, when the operator confirms, then the token is printed, or with `--header-file` written to a 0600 file so it never appears in a process listing; given `token rotate`, then the old token stops working and an audit row is written.
 - Given the simplest path (a name, a brand and a one-line description, every other answer accepted as its default), when `init` runs, then a working receptionist exists with the built-in memory adapter and no network, key or account is needed.
 - Given a secret, when `init` needs it, then it is read from stdin, a `--*-file` option, a `*_FILE` variable or the environment, never from a flag, and is not echoed.
-- Given `init --example`, when it runs, then a demo receptionist for a fake brand exists using only `example.com` data.
 - Given an existing home, when `init` runs again, then nothing is overwritten and it says what already exists.
 - Given a missing or unsupported requirement (Node below 24.15, home inside this checkout or any git work tree, port in use, loose mode on a secret or database file, orphan registry row or directory), when `doctor` runs, then it names the problem, prints the fix and exits non-zero; absent optional items (no LLM key, no calendar) and a missing FTS5 are notes or warnings, not failures.
 - Given Node below 24.15, when `npm ci` or the `cardea` command runs, then it fails at once naming the required version.
 - Given an initialized home, when `start` runs, then every healthy receptionist is loaded, `GET /api/v1/status` lists each with its state, and the console prints the URL and one line per receptionist.
-- Given a service already running on the same home, when `start` runs again, then it refuses.
+- Given a service already running on the same port, when `start` runs again, then it refuses (the bind fails; there is no heartbeat row).
+- Cut: `init --example` (the wizard's defaults serve the first-run path).
 
 ### R0.4 More receptionists
-`cardea receptionist add` (the same wizard as `init`), `list`, `remove` and `backup`. The service reads the registry per request, so `add` is live without a restart. **Value:** the operator adds a receptionist for another brand or use without touching the first.
+`cardea receptionist add` (the same wizard as `init`) and `list`. The service reads the registry per request, so `add` is live without a restart. **Value:** the operator adds a receptionist for another brand or use without touching the first.
 - Given a running install, when `receptionist add personal` runs with a brand and description, then a second receptionist exists and the first is unchanged.
 - Given two receptionists that share one brand name, when records are written to each, then each sees only its own.
 - Given two receptionists with different memory adapters, when either's settings or adapter are changed, then the other's settings, adapter and data are unchanged.
-- Given `backup studio`, when it runs (also while the service is running), then a consistent copy (`VACUUM INTO`) of that receptionist's database is written, mode 0600, outside the repo, and no other receptionist's data or `secrets.env` is included; the documentation says it is unencrypted and holds personal data.
-- Given `remove studio`, when the typed slug matches and the service is not running, then the registry row is marked `removing`, the handle is closed, the directory is deleted, the row is deleted and a system audit row is written; given the service is running, it refuses. The documentation states this is not secure erase.
+- Moved to E4: `receptionist backup` and `remove` (receptionist lifecycle, with export and deletion by person). Until then removal is by hand and documented as not secure erase.
 
 ### R0.5 Configuration and secrets
-Per-receptionist YAML seeds the receptionist once; the database is authoritative afterwards. Secrets are environment variables or 0600 files outside the repo and are never stored in the database; only an adapter of the `llm` capability may fall back from a receptionist's secret to the install-wide file, and `doctor` lists each receptionist that does. The documentation states that 0600 files protect against other local users only and that nothing is encrypted at rest. **Value:** the core stays generic and a reload cannot loosen policy.
+Secrets are environment variables or 0600 files outside the repo and are never stored in the database. The wizard's answers file is the one scripted path; there is no per-receptionist YAML seed (cut). The documentation states that 0600 files protect against other local users only and that nothing is encrypted at rest. **Value:** the core stays generic and secrets stay out of settings.
 - Given no receptionists, when the service starts, then it starts healthy and reports zero receptionists.
-- Given a receptionist config with a missing required field, when it loads, then startup fails with a message naming the field.
-- Given a config that omits policy fields, when it loads, then the policy is `HOLD_FOR_REVIEW`.
-- Given an instance home whose realpath is inside this checkout or any git work tree, or a config value shaped like a token, when it loads, then it is rejected.
+- Given an answers file with a missing required field, an inline secret value or a token-shaped value, when it loads, then it is rejected with a message naming the field; secrets are accepted only as `*_FILE` references.
+- Given an instance home whose realpath is inside this checkout or any git work tree, when it loads, then it is rejected.
 - Given a secret or database file readable by group or others, when `start` or `doctor` runs, then it fails (blocking).
+- Moved to E2: "a config that omits policy fields loads as `HOLD_FOR_REVIEW`" (policy is defined with the screening rules).
 
-### R0.6 Standalone connectors
-The `secrets` capability (real adapter `secrets.local`), the `Secret` wrapper, `TemplateReply` and a zero-tool LLM type (a type, no adapter). The adapter mechanism that carries them is R0.14. Contracts for `telephony`, `stt`, `tts`, `calendar` and `email` land with the epic that implements their first adapter; telemetry, notifications and approvals are not capabilities of S0. A Pantheon seam is documentation, not code. **Value:** Cardea works with nothing else installed and later adapters follow the same pattern.
+### R0.6 Secrets and trust types
+The `secrets` capability (real adapter `secrets.local`), the `Secret` wrapper and a no-tools marker type for the future `llm` contract. The adapter mechanism that carries them is R0.14. **Value:** Cardea works with nothing else installed and later adapters follow the same pattern.
 - Given nothing is configured and the network is unreachable, when the service starts, then it starts healthy.
-- Given an adapter, when it is created, then it takes a `ReceptionistRef` (id, display name, scoped secret resolver, its own directory) and never the store handle, and a creation or call failure returns `unavailable` instead of throwing.
+- Given an adapter, when it is created, then it takes a scope (id, display name, a secret resolver limited to its own declared names, its own directory, and for a first-party adapter that asks for it a key-value storage port) and never the store, the registry or the resolver, and a creation or call failure returns `unavailable` instead of throwing.
 - Given a secret, when it is logged, serialized or inspected, then it reads `[redacted]`.
-- Given the LLM interface, when `completeStructured` is called, then it accepts no tool definitions and no secrets.
+- Given the documentation, when it is read, then it states the invariant that an LLM call that reads untrusted text has no tools and no internal records, and the engine exports the marker type that the E2 `llm` contract must use.
+- Moved to E2 (screening): `TemplateReply`, `renderTemplate` and the guest templates; the `llm` contract (`completeStructured` or a streaming equivalent).
 
 ### R0.7 Listeners and trust boundary
 An operator listener serves `/health`, `/api/v1/status` and the operator API behind a bearer token; an optional public listener is off by default and serves no routes in S0. **Value:** the boundary exists before any public route does.
 - Given a request to an operator route other than `/health` without the token, when it arrives, then it is rejected with 401.
-- Given `/public/*` or `/webhooks/*`, when requested on the internal listener, then it returns 404; and operator routes return 404 on the public listener.
+- Given `/public/*` or `/webhooks/*`, when requested on the operator listener, then it returns 404; and operator routes return 404 on the public listener.
 - Given both listeners configured to one port, when the service starts, then it refuses.
-- Given the public module and the visitor-facing module, when their imports are checked, then they cannot reach connectors, the store, `SystemStore` or another receptionist's handle.
-- Given a request, when a receptionist is resolved, then it is derived server-side from the route and a credential looked up through the registry, never from a body or client claim, and a webhook or session signature made for A fails against B.
-- Given repeated failed authentication, when it is logged, then the token is not in the log; the token is compared in constant time and is not accepted on any visitor-facing route.
+- Given the public listener, when `CARDEA_PUBLIC_PORT` is set, then a system audit row and a startup log line record it, and the public listener's source imports no store, registry or adapter module.
+- Given `http/` and `adapters/`, when their imports are checked, then they cannot reach `SystemStore`.
+- Given repeated failed authentication, when it is logged, then the token is not in the log; the token is compared in constant time and is not accepted on a public route. The CLI and filesystem are the only write path (no write routes).
+- Moved to E2 (first public route): the visitor-facing module and its import boundary; the rule that a receptionist is derived server-side from the route and a credential looked up through the registry, with a signature made for A failing against B; the route-parameter slug test.
 
 ### R0.8 Knowledge interface (the `memory` capability)
-The `memory` contract has `put`, `get` by key and `public()`, marked unstable until the graph epic. Two adapters implement it: `memory.builtin` (in-memory in S0; the graph epic replaces its body and keeps the id) and `memory.file` (a JSON file in the adapter's own directory). Entries are `public` or `private`, default `private`. `public()` returns a `PublicKnowledgeReader` whose methods return an allowlisted `PublicEntry` shape that cannot carry private data; the visitor-facing path receives only that reader. Public profile fields are display name and blurb only. **Value:** the next epic can build each receptionist's knowledge graph on a boundary that is already tested, and a person can already choose a different memory.
+The `memory` contract has `put`, `get` by key and `public()`, marked unstable until E2 defines the conversation engine's memory needs and E4 builds the graph. One adapter implements it in S0: `memory.builtin`, in the engine package, persisted per receptionist through the storage port (E4 replaces its body and keeps the id). Entries are `public` or `private`, default `private`. `public()` returns a `PublicKnowledgeReader` whose methods return an allowlisted `PublicEntry` shape that cannot carry private data; the visitor-facing path receives only a guarded reader. Public profile fields are display name and blurb only. **Value:** E2 and E4 build on a boundary that is already tested, and a person can already choose a different memory.
 - Given two receptionists with knowledge, when the public projection is requested for A, then only A's `public` entries are returned, with no edges to private entries and no neighbour properties.
-- Given an entry with no visibility, when it is written, then it is `private`.
-- Given each memory adapter, when the conformance suite runs, then both pass the same tests (default private, no cross-receptionist read, public projection only).
-- The graph's schema, FTS5 (a requirement from that epic; a `doctor` warning here), a separate public index or a filter before matching, ingest and deletion by person belong to the graph epic. Syncing or adapting to other memory products is a later adapter.
+- Given an entry with no visibility, or stored with a missing or tampered visibility, when it is written or read, then it is `private`.
+- Given every memory adapter (`memory.builtin` and the engine's test-only second adapter), when the conformance suite runs, then both pass the same tests (default private, no cross-receptionist read, public projection only).
+- Given a public reader, when a result is returned, then it is strict-parsed against `PublicEntry` at runtime; the reader is fetched per request, never held from startup; a hostile adapter that returns an extra field is stripped or rejected; a failed, unavailable or disposed adapter yields an empty reader and never the previous adapter; an adapter without visibility support yields an empty public reader.
+- The graph's schema, FTS5 (a requirement from E4; a `doctor` warning here), a separate public index or a filter before matching, ingest and deletion by person belong to E4. Syncing or adapting to other memory products is a later adapter. Moved to E4: a shipped second memory adapter (`memory.file`).
 
 ### R0.9 Logging, audit and personal-data hygiene
-One redaction path for logs, errors and audit writes, and a scan of the whole tracked tree. **Value:** nothing personal or secret reaches the repo or the logs.
+One redaction path for logs, errors and audit writes, and a strict scan of the whole tracked tree. **Value:** nothing personal or secret reaches the repo or the logs.
 - Given a logged request with a fake secret and body, when the output is searched, then neither appears.
-- Given the repository, when the scan runs over every tracked file, then it finds only placeholder values (emails on `example.com`, `example.org` or `.test`, allowlisted hosts, no host paths, calendar URLs or token prefixes); while the scrub is pending (D15) the `/pantheon/` and `/home/` host-path pattern is excused only for the files in `scripts/scan-allow.txt`; once the scrub slice is done the allowlist is empty and the rule is strict, so a host path anywhere in a tracked file, `.pHive/` and `CLAUDE.md` included, fails the scan.
+- Given the repository, when the scan runs over every tracked file, then it finds only placeholder values (emails on `example.com`, `example.org` or `.test`, allowlisted hosts, no host paths or other absolute machine paths, calendar URLs or token prefixes, and no entry from the operator-local denylist `CARDEA_SCAN_DENYLIST` kept outside the repo). There is no allowlist: the host-path scrub (D15) is applied to `.pHive/`, `CLAUDE.md` and the docs in the first guards slice, and a pre-commit check stops new host paths in `.pHive/`.
 
 ### R0.10 Container
-A Dockerfile and compose file with a data volume, for local container runs and CI, not a deployment. **Value:** the same first-run path works in Docker.
-- Given the image, when the container runs, then it is non-root, its health check passes and its data lives on the volume.
-- Given the compose file, when it is read, then the port is published on `127.0.0.1` only, one container uses a `/data` volume, and the base image is pinned by digest.
+Moved to E2 (hosting slice, before the first release): the Dockerfile, compose file and their tests. A real call needs a reachable instance, and nothing in S0 needs the container. D13 still names the Dockerfile; only the slice moved.
 
-### R0.11 CI, branch rule and release gate (D11, D12, D14)
-One CI workflow on pull requests to `dev` and `main`, a guard for the branch rule, a release gate that is tested without releasing, and `scripts/verify` as the gate of record. S0 creates no tag and no GitHub release; the `release.yml` workflow that creates one moves to the graph epic. **Value:** every change is tested before it merges, and the first release is reproducible.
-- Given a pull request to `dev` or `main`, when CI runs, then it runs `scripts/verify` (lint, typecheck, build, tests, the scan, `npm audit`, a Docker build, the smoke); the workflow has read-only permissions, every action is pinned by full SHA, and it never uses `pull_request_target`.
+### R0.11 CI, branch rule and release dry run (D11, D12, D14, D23)
+One CI workflow on pull requests and pushes to `dev` and `main`, a guard for the branch rule, a dry-run release job, and `scripts/verify` as the one script CI and the local gate share. S0 creates no tag and no GitHub release. **Value:** every change is tested before it merges, and the first real release is not the first run of its workflow.
+- Given a pull request or a push to `dev` or `main`, when CI runs, then it runs `scripts/verify` (lint, typecheck, build, tests, the scan, the docs-check, `npm audit`, the smoke); the workflow has read-only permissions, every action is pinned by full SHA, it never uses `pull_request_target` and `persist-credentials` is false; a workflow-lint test enforces this for every workflow.
 - Given the first code pull request, when it is open, then Actions is shown to run on this repository; if it cannot, work stops for the operator.
-- Given `scripts/release-gate` and a tag that is not annotated, whose commit is not on `main`, is not the merge commit of a merged PR, has no green `ci` check, does not equal `v` plus the `package.json` version, or carries a `-dev` version, when the gate runs against a test repository, then it fails; given a valid tag it passes. The gate creates nothing.
-- Given `npm pack`, when the tarball is listed, then it holds only `dist/`, `package.json`, the lockfile, `LICENSE` and the README.
-- Given branch protection is unavailable, when a commit is pushed directly to `dev` or `main`, then a guard check fails and opens an issue (detection only); the documentation says the pre-push hook is bypassable and the interim is an accepted risk until the repository is public (D14).
-- Given every PR, when it opens, then its description carries the local `scripts/verify` output.
-- Given the version in `package.json`, when S0 is complete, then it is a `-dev` pre-release and `GET /health` reports it.
+- Given branch protection is unavailable, when a commit is pushed directly to `dev` or `main`, then a guard check fails and opens an issue (detection only); a commit counts as merged when the API associates it with a merged PR; the guard also requires a green `ci` on the PR head SHA; the guard is a script tested with a stubbed `gh`, with `issues: write`, `pull-requests: read` and `contents: read` only and inputs passed through `env`; the documentation says the pre-push hook is bypassable and the interim is an accepted risk until the repository is public (D14).
+- Given every PR, when it opens, then its description carries the local `scripts/verify` output; CI is the gate of record.
+- Given the dry-run release workflow (`workflow_dispatch`, `contents: read` only), when it runs, then it runs `verify`, packs both packages, checks that each tarball holds only `dist/`, `package.json`, `LICENSE` and the README, and uploads them as an artifact; it cannot create a release.
+- Given the version in the package files, when S0 is complete, then it is a `-dev` pre-release and `GET /health` reports it.
+- Moved to E2 (first-release slice): `scripts/release-gate` and its tests, `release.yml`, the tag and GitHub release.
 
 ### R0.12 Open-source readiness gate
 The pieces that must exist before the repository's visibility changes or the first release is pulled by anyone else. **Value:** nothing personal or secret goes public.
-- Given every branch and tag, when the history scan runs, then it finds no secret or personal data, and author emails are noreply or rewritten.
-- Given the repository, when S0 is complete, then an MIT LICENSE and SECURITY.md exist, and `.pHive/` and the Pantheon notes in `CLAUDE.md` ship with host paths and personal data scrubbed (D15).
-- Given the history scan script, when it runs, then it covers every branch and tag; running it clean is a gate before the repository goes public, and going public is not part of S0.
+- Given the repository, when S0 is complete, then an MIT LICENSE exists, and `.pHive/` and the Pantheon notes in `CLAUDE.md` ship with host paths and personal data scrubbed (D15).
+- Moved to E2 (first-release slice): SECURITY.md; the history scan over every branch and tag; author emails noreply or rewritten; the decision to publish from a fresh squashed or filtered history, because the scrub fixes the current tree only and `dev` history keeps the old host paths. Going public is not part of S0.
 
-### R0.13 Documentation reconciliation (first slice)
-Done in the first slices (F0 and F1 of the vertical plan), not at the end. **Value:** the first thing a newcomer reads matches the product.
-- Given the docs slice (F1), when it is complete, then README.md, KICKOFF.md, the Pantheon wording in CLAUDE.md, `docs/deep-dive/01` (`brand_id`, "Postgres-ready", shared domain reputation), `docs/deep-dive/03` (hosted multi-tenant read as the wrapper product), `.pHive/CONTEXT.md` (rollout mode per receptionist, "cross the edge"), the project profile and the team config carry no stale Pantheon-first or Postgres statement.
-- Given the adapter slice that adds `memory.file`, when it is complete, then `docs/adapters.md` explains how to write an adapter with `memory.file` as the worked example, and the README's first-run section matches the wizard.
+### R0.13 Documentation reconciliation
+Done in the guards slice, not at the end. **Value:** the first thing a newcomer reads matches the product.
+- Given the guards slice, when it is complete, then README.md, KICKOFF.md (order per D20 to D23), the Pantheon wording in CLAUDE.md, `docs/deep-dive/01` (`brand_id`, "Postgres-ready", shared domain reputation, the adapter section), `docs/deep-dive/03` (hosted multi-tenant read as the wrapper product), `.pHive/CONTEXT.md` (rollout mode per receptionist, the package layout), the project profile and the team config carry no stale Pantheon-first or Postgres statement.
+- Given the settings and memory slice, when it is complete, then `docs/adapters.md` explains the capabilities, the descriptor, the scope, the secret key format, the rules (adapters are trusted in-process code; import-boundary tests are lint, not a sandbox; no dynamic loading; old adapter data stays at rest unencrypted) and how to write an adapter with the engine's test adapter as the worked example, and the README's first-run section matches the wizard.
 
 ### R0.14 Adapter mechanism (D17)
-A closed list of capabilities (`secrets`, `memory`, `llm`, `stt`, `tts`, `telephony`, `calendar`, `email`), an adapter descriptor, a registry, a per-receptionist resolver and a conformance harness. Adapters are registered in code; nothing is loaded from disk or the network. **Value:** every external service can be wrapped and swapped the same way, and later epics add adapters without changing the core.
-- Given the registry, when it is built, then an adapter whose id does not start with its capability, whose id repeats, that has settings or secrets but no wizard steps, that has no `doctor` check, or that sets `needsStorage` without being first-party, is rejected naming the adapter.
-- Given an adapter descriptor, when it is read, then it declares id, capability, settings schema, required secrets, wizard steps, a `doctor` check and a factory that takes a receptionist handle.
-- Given `adapters list`, when it runs, then every capability is listed with its adapters, and a capability with none says "not available in this version".
-- Given a receptionist and a capability, when the resolver is asked for it, then it returns the adapter named in that receptionist's settings, created once and reused until the settings revision changes; given creation fails, then it returns `unavailable` with a reason.
-- Given two receptionists, when each resolves `memory`, then each gets an instance bound to its own receptionist and neither can reach the other's data or secrets.
-- Given the import graph, when the boundary tests run, then adapters cannot import the store, settings, HTTP or each other, and the visitor-facing module cannot import the registry, the resolver, adapters or the store.
-- Given `memory.builtin` and `memory.file`, when a receptionist's memory adapter is swapped, then the swap takes effect on a running service without a restart and the other adapter's data is left untouched.
-- Given an adapter `doctor` check that throws or exceeds five seconds, when `doctor` runs, then it reports a warning for that adapter and the run completes; no adapter check uses the network unless `doctor --online` is given.
+A closed list of capabilities, an adapter descriptor, a registry, a resolver and a conformance harness, owned by the engine package so any product that uses it can register its own adapters. Reserved ids: `secrets`, `memory`, `llm`, `stt`, `tts` (declared by the engine) and `numbers`, `calls`, `meetings`, `calendar`, `email` (reserved by the application); only `secrets` and `memory` have contracts and adapters in S0. Adapters are registered in code; nothing is loaded from disk or the network. **Value:** every external service can be wrapped and swapped the same way, and later epics add adapters without changing the core.
+- Given the registry, when it is built, then an adapter whose id does not start with its capability, whose id repeats, that has settings or secrets but no wizard steps, that has no `doctor` check, that sets `needsStorage` without being first-party, or whose secret spec uses the reserved operator-token name, is rejected naming the adapter.
+- Given an adapter descriptor, when it is read, then it declares id, capability, settings schema and version, required secrets, wizard steps, a `doctor` check and a factory that takes a scope; it may carry the reserved `lifecycle` and `routes` fields, which have no behaviour in S0.
+- Given `adapters list`, when it runs, then every reserved capability is listed with its adapters, and a capability with none says "not available in this version".
+- Given a receptionist and a capability, when the resolver is asked for it, then it returns the adapter named in that receptionist's settings, created once and reused until the settings revision changes (the replaced instance is disposed); given creation fails, then it returns `unavailable` with a reason.
+- Given two receptionists, when each resolves `memory`, then each gets an instance bound to its own scope and neither can reach the other's data or secrets.
+- Given a secret spec, when an adapter resolves a name, then the key is `<receptionist>/<adapter-id>/<NAME>`, a name the adapter did not declare is refused, two adapters cannot read each other's secrets, the install-level default is used only when the spec allows it and `doctor` lists every use, and the scope and `doctor` context expose no registry, resolver, other capability or other scope.
+- Given `memory.builtin` and the engine's test-only second adapter, when a receptionist's memory adapter is swapped, then the swap takes effect on a running service without a restart and the other adapter's data is left untouched.
+- Given an adapter `doctor` check that throws, when `doctor` runs, then it reports a warning for that adapter and the run completes; no adapter check uses the network. (Cut: doctor timeouts and `--online`.)
 
 ### R0.15 Settings model (D16, D18, D19)
-Each receptionist's settings record its type (`incoming-calls`, `full`, `internal-call-centre`), capability level (`basic`, `responding`), response rules (`may_respond`, default false) and, for each capability, the adapter and its settings or `null`. They live in the receptionist's own database, are validated on every write, are audited, and can be changed after setup from the CLI. **Value:** a person can choose and change what a receptionist uses, and the model already says what a basic, a full and an internal receptionist are.
-- Given a new receptionist, when it is created, then its type, level and response rules are set from the chosen type, `may_respond` is false, `memory` is `memory.builtin` and every other capability is `null`.
+Each receptionist's settings record its type (a string validated against a preset table in code: `incoming-calls`, `full`, `internal-call-centre`), capability level (`basic`, `responding`), response rules (own version, `may_respond` default false, unknown keys preserved) and, for each reserved capability except `secrets`, the adapter and its settings or `null`. They live in the receptionist's own database, are validated on every write, are audited, and can be changed after setup from the CLI. **Value:** a person can choose and change what a receptionist uses, and the model already says what a basic, a full and an internal receptionist are.
+- Given a new receptionist, when it is created, then its type, level and response rules are set from the chosen type, `may_respond` is false whatever the type, `memory` is `memory.builtin` and every other capability is `null`.
 - Given `settings set` with an unknown key, an adapter that does not belong to the capability, or settings the adapter's schema rejects, when it runs, then it fails naming the problem and nothing changes.
-- Given a settings change, when it commits, then one `audit_log` row records the key and the new adapter id or level and no setting value or secret.
+- Given a change that raises `level` or sets `may_respond` to true, when it runs without an explicit confirmation, then it is refused.
+- Given a settings change, when it commits, then one `audit_log` row records the key, the from and to values for level, `may_respond`, type and adapter ids, and the actor (the CLI and the OS user), and no setting value or secret.
 - Given a change from the CLI, when the service is running, then the next request for that receptionist sees it.
-- Given a receptionist of type `internal-call-centre`, when it is created, then the wizard requires a memory adapter choice and its settings can name an adapter other than the built-in.
-- Given a type that requires a capability with no adapter in this version, when `doctor` runs, then it lists a note, and `start` is not blocked.
+- Given a receptionist of type `internal-call-centre`, when it is created through the wizard, then the wizard requires a memory adapter choice and its settings can name an adapter other than the built-in.
 - Given stored settings that name an adapter this version does not know, when the service starts, then that receptionist is reported blocked and the others start.
 - Given `settings show`, when it runs, then it prints every setting and the adapter per capability and no secret value.
+- Cut: the `doctor` note for a type that requires a capability with no adapter (added as each adapter arrives).
 
 ### R0.16 Wizard framework (D16)
 One setup flow assembled from core steps and the steps each chosen adapter contributes, with an interactive front end and a scripted one, used by `init`, `receptionist add` and `settings wizard`. **Value:** setup stays simple as capabilities grow, and a later UI can render the same plan.
 - Given the wizard, when it builds its plan, then it asks identity, type, one adapter choice for each capability the type asks about that has an adapter, each chosen adapter's own steps, a review and a verify, in that order.
 - Given a capability with no adapter in this version, when the plan is built, then it is shown as unavailable and skipped, not asked.
-- Given an adapter step with a `secret` field, when it is answered, then the value is read without echo, stored through the `secrets` adapter, and appears in no settings row, answers file, log or audit row.
-- Given `--answers <file>` or `--yes`, when the wizard runs, then it asks nothing on a terminal and the same validation applies as in interactive mode.
-- Given a failure during apply, when the wizard stops, then nothing it created remains and the message names the step.
+- Given an adapter step with a `secret` field, when it is answered, then the value is read without echo, stored through the `secrets` adapter, and appears in no settings row, answers file, log or audit row; an answers file may name a secret only as a `*_FILE` reference.
+- Given `--answers <file>` or `--yes`, when the wizard runs, then it asks nothing on a terminal and the same validation applies as in interactive mode; no CLI flag accepts a secret.
+- Given a failure during apply, or a secret-write failure after the database commit, when the wizard stops, then nothing it created remains (no receptionist, no partial secrets) and the message names the step.
 - Given `settings wizard <slug> memory`, when it runs, then only the memory steps run, the receptionist's other settings are unchanged, and the result is audited.
 - Given the answers for the simplest path, when the wizard is run by a test with scripted input, then it finishes and a following `doctor` and `start` succeed.
+- Given a test-only adapter of the reserved capability `numbers` (a settings schema, a secret field, a conditional step and a `doctor` check) registered in a test registry, when the wizard runs with scripted answers, then its steps appear in the plan, its settings and secret are stored, `settings show` and `doctor` report it, and no code under the wizard, settings, CLI or HTTP layers names a capability id except through the id list and the preset table. This is the test that E2's "bind a phone number" is an adapter with its steps and nothing else.
+
+### R0.17 Package boundary (D22)
+The repository is npm workspaces with two packages: `packages/conversation` (`@cardea/conversation`, the extractable engine) and `apps/receptionist` (`@cardea/receptionist`, the application). In S0 the engine holds the adapter mechanism, the memory interface with `memory.builtin`, `Secret`, the guarded public reader, the no-tools marker, the conformance harness and test adapters (export `./testing`); the turn loop, memory needs and model adapter contracts come in E2. **Value:** other products can plug the conversation engine in without the receptionist around it, and the boundary is enforced from the first slice, not promised.
+- Given the repository, when the engine's import-boundary test runs, then every import in the engine package is relative, `zod` or an allowlisted Node built-in; the engine's dependency list is exactly `zod`; and nothing in it names the application, `fastify`, `pino`, `node:sqlite`, `node:http`, `node:readline` or `node:fs`.
+- Given the application, when its imports are checked, then it reaches the engine only through its package entries (`@cardea/conversation` and `@cardea/conversation/testing`), never a deep path.
+- Given a test inside the engine package, when it builds a registry and a resolver for a toy capability and adapter with a scope that is not a receptionist, then it works while importing nothing from `apps/`, so a product that reuses the engine can register its own adapters.
+- Given the wizard extension test of R0.16, when it passes, then a new capability is added by an adapter alone.
 
 ### Deferred: Pantheon tie-in (D9)
-Not part of S0 or v1. Also deferred beyond S0: adapters for telephony (phone number providers), speech-to-text, text-to-speech, LLM providers, calendar and email, and the real knowledge graph behind `memory.builtin`. Recorded for the later Pantheon epic: entry in `pantheon.gods.yaml`, port reservation in `PORTS.md`, a compose profile and caller-registry entry, Portunus secrets through core-api, Heimdall lane selection, and Pantheon adapters for memory, contacts, approvals and notifications behind the S0 mechanism. These live in `pantheon-v2` and need the operator's go-ahead there.
+Not part of S0 or v1. Also deferred beyond S0, with the epic that takes each: adapters for `numbers`, `calls`, `stt`, `tts`, `llm` and `calendar`, the conversation engine's turn loop, screening, forwarding and booking fallback, the container, and the release gate and first release (E2); `meetings` (E3); the real knowledge graph behind `memory.builtin`, response-rule fields, further receptionist types and receptionist lifecycle (E4); `email`, Retrofit Shield (S1) and the web chat front desk (S2) after E4. Recorded for the later Pantheon epic: entry in `pantheon.gods.yaml`, port reservation in `PORTS.md`, a compose profile and caller-registry entry, Portunus secrets through core-api, Heimdall lane selection, and Pantheon adapters for memory, contacts, approvals and notifications behind the S0 mechanism. These live in `pantheon-v2` and need the operator's go-ahead there.
 
 ## S1: Retrofit Shield and briefing sync
+
+*Order changed under D20 to D23: this section now follows the foundation (S0), the conversation engine and phone calls epic, the meetings epic and the memory epic; its requirements are unchanged.*
 
 ### R1.1 Cal.com webhook receiver
 `POST /webhooks/v1/calcom` for `BOOKING_CREATED`, `BOOKING_RESCHEDULED` and `BOOKING_CANCELLED`. **Value:** every Cal.com booking is seen.
@@ -187,6 +199,8 @@ Write to the host-only companion calendar and email the operator, per brand sett
 - Given a cold-vendor verdict on an existing booking, when the briefing is delivered, then it carries a warning banner and `cardea.booking.warning` is emitted.
 
 ## S2: Chat-first front desk
+
+*Order changed under D20 to D23: this section now follows the foundation (S0), the conversation engine and phone calls epic, the meetings epic and the memory epic; its requirements are unchanged.*
 
 ### R2.1 Public intake API
 `POST /public/v1/intake/sessions`, `.../messages`, `.../verify`, receptionist-scoped, rate-limited, bot-protected. **Value:** a narrow, safe public surface.
