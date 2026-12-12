@@ -102,6 +102,8 @@ The code lives in two npm workspaces: the engine `packages/conversation` (`@card
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
+Cardea is MIT-licensed (`LICENSE`). Pull requests follow `.github/pull_request_template.md`: the ticket, the tail of `npm run verify`, the gate summary and the demonstration output; `.env.example` lists the settings by name only.
+
 Set `TMPDIR` to a scratch directory outside the repository before running the tests (`export TMPDIR=/path/to/scratch`): they copy the engine source, the repository and the scripts into temp directories to prove the checks fail on planted violations.
 
 Before opening a PR:
