@@ -1,0 +1,236 @@
+id: f3-listeners-auth
+epic: cardea-s0-foundation
+title: Operator and public listeners, bearer auth, status route and the import boundaries around them
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: W4
+action_id: F3A-01
+description: |
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+
+  WHAT. Build the two HTTP listeners as separate Fastify instances, the bearer-token hook, the `GET /api/v1/status` route, listener configuration and
+  validation, and the two import-boundary tests. The public listener exists but is off unless `CARDEA_PUBLIC_PORT` is set, owns no route and serves a
+  fixed 404. WHY. R0.7: operator and public traffic must never share a listener, a token or a code path, and the public file must be unable to reach
+  the store, registry, capability or adapter modules, so that later epics can mount adapter routes only through an injected hook.
+
+  IN SCOPE. `src/http/public.ts`, `src/http/auth.ts`, `src/http/routes/status.ts`, `src/http/listeners.ts` (startup sequence, new file chosen by this story),
+  `src/core/listen-config.ts`, a token reader in `src/home/token.ts`, the `public_listener_enabled` system audit kind in `src/log/audit.ts`, the tests and the
+  route snapshot. OUT OF SCOPE. `src/core/main.ts` wiring and the `start` command (story f3-start-status), `token rotate` and `token show` (f3-token-cmds),
+  `doctor` (f3-doctor), any public route, the receptionist-binding lookup, raw-body access, websocket upgrade (next epic), the container (F3b).
+
+  INTERFACES (copied from the outline).
+  ```ts
+  // GET /api/v1/status  (bearer)  ->  { receptionists: [{ slug, brand, state: "ready"|"blocked", reason? }] }
+  // public listener: createPublicServer(opts: { mount?(app: FastifyInstance): void }): FastifyInstance
+  //   no routes of its own; imports no store, registry, capability or adapter module; the mount hook is injected by the composition root
+  ```
+  Choices made by this story where the outline gives no signature (recorded under design_decisions):
+  ```ts
+  type ListenAddress = { host: string; port: number }
+  resolveListenConfig(env: NodeJS.ProcessEnv): { operator: ListenAddress; public?: ListenAddress }   // throws a named error on any invalid value
+  createTokenReader(tokenFilePath: string): () => Promise<string>   // re-reads when the file's mtime changes; never caches for the life of the process
+  registerStatusRoute(app: FastifyInstance, deps: { listReceptionists(): Promise<StatusEntry[]> }): void   // deps injected by the composition root, so http/ imports no store
+  startListeners(opts: { config; readToken; listReceptionists; audit(row): Promise<void>; log }): Promise<{ operator: FastifyInstance; public?: FastifyInstance }>
+  ```
+  Environment: `CARDEA_HOST` (default `127.0.0.1`, may be `0.0.0.0`), `CARDEA_PORT` (default 8752), `CARDEA_PUBLIC_PORT` (unset by default), `CARDEA_PUBLIC_HOST`
+  (default `127.0.0.1`, separate from `CARDEA_HOST`).
+
+  BEHAVIOUR NOTES. The operator listener serves `/health` (no token) and `/api/v1/status` (bearer), GET only; every other path is 404; `/public/*` and `/webhooks/*`
+  are 404 on the operator listener, and operator routes are 404 on the public listener. The public instance has zero routes, every path and method returns 404 with one
+  fixed body and no `server` or version header. Authentication compares SHA-256 digests of both sides with `timingSafeEqual` (unequal lengths never throw); only the
+  `Bearer` scheme is accepted; a token in a query string or a cookie is 401 and is never logged; failed authentication is logged without the token; a bearer token is not
+  accepted on the public listener. When the public listener is enabled, `startListeners` writes the `system_audit` row and the startup log line before it calls `listen`,
+  and a failed audit write aborts startup. Startup refuses when both listeners resolve to the same port, when a wildcard address (`0.0.0.0` or `::`) on one listener meets the
+  same port on a specific address on the other, and when a port value is not an integer from 1 to 65535 (the error names the variable).
+acceptance_criteria:
+- 'B3.1 — Given a request to an operator route other than `/health` without the token, When it is made,
+  Then the response is 401. Test: `test/http/auth.test.ts` > "401 without the token".'
+- 'B3.2 — Given repeated failed authentication, When the log is inspected, Then it holds no token; the
+  compare is constant-time (helper test); and a bearer token is not accepted on a public route. Tests:
+  `test/http/auth.test.ts` > "failed auth is logged without the token"; "bearer is not accepted on the
+  public listener".'
+- 'B3.3 — Given `/public/*` or `/webhooks/*` on the operator listener, or an operator route on the public
+  listener, When requested, Then the response is 404. Test: `test/http/listeners.test.ts` > "wrong listener
+  returns 404".'
+- 'B3.4 — Given both listeners set to one port, When the service starts, Then it refuses. Test: `test/http/listeners.test.ts`
+  > "refuses one port for both".'
+- 'B3.5 — Given `CARDEA_PUBLIC_PORT`, When the service starts, Then a `system_audit` row and a startup
+  log line record it, and the public listener''s source imports no store, registry, capability or adapter
+  module (the test fails on any specifier that resolves to `store/`, `adapters/`, `capabilities`, the
+  registry or the resolver). Tests: `test/http/listeners.test.ts` > "enabling the public listener is audited";
+  `test/boundary/public-imports.test.ts` > "public listener imports nothing it must not"; "public module
+  cannot import capabilities or the registry".'
+- 'B3.6 — Given `http/` and `adapters/`, When the boundary test parses their imports, Then neither can
+  import `SystemStore`. Test: `test/boundary/store-imports.test.ts` > "http and adapters cannot reach
+  SystemStore".'
+- 'B3.15 — Given `CARDEA_PUBLIC_HOST` unset, Then the public listener binds `127.0.0.1`; given both listeners
+  resolving to the same port after defaults, Then startup refuses; given a wildcard address on one listener
+  and the same port on a specific address on the other, Then startup refuses; given a port that is not
+  an integer from 1 to 65535, Then startup refuses naming the variable. Tests: `test/http/listeners.test.ts`
+  > "public host defaults to loopback"; "refuses equal ports after resolution"; "refuses wildcard against
+  specific on one port"; "validates port values".'
+- 'B3.17 — Given the public Fastify instance, Then it has zero routes and every path and method returns
+  404 with one fixed body and no `server` or version header; given the operator listener, Then its route
+  inventory equals `test/http/operator-routes.snapshot.json` (`/health` and `/api/v1/status`, GET only);
+  given the public listener is enabled, Then the audit row and log line are written before `listen` is
+  called and a failed audit write aborts startup. Tests: `test/http/public-empty.test.ts` > "public instance
+  has zero routes and a fixed 404"; `test/http/status.test.ts` > "operator route inventory matches the
+  snapshot"; `test/http/listeners.test.ts` > "audit is written before listen; a failed write aborts".'
+- 'B3.18 — Given the compare helper, Then both sides are hashed with SHA-256 and compared with `timingSafeEqual`
+  and unequal lengths do not throw; given a scheme other than `Bearer`, Then 401; given a token in a query
+  string or a cookie, Then 401 and the token is not logged; given the token file changed on disk (a rotation
+  simulated by rewriting the file), Then the next request on a running server is checked against the new
+  token because the reader re-reads when the modification time changes. Tests: `test/http/auth.test.ts`
+  > "compare hashes then timingSafeEqual and never throws"; "only the Bearer scheme is accepted"; "token
+  in a query string or cookie is rejected"; "rotate takes effect on a running service".'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.7 (all bullets). Tests live in `describe("R0.7 listeners and trust boundary",
+  ...)`.'
+- 'Security review per the plan audit: the public listener module imports no store, registry, capability
+  or adapter module, has zero routes and one fixed 404, and bearer comparison is hash-then-`timingSafeEqual`
+  with the token never logged.'
+metric:
+  applies: false
+  justification: Security substrate for the service; the story is proven by pass/fail tests (B3.1 to B3.18),
+    and no quantity moves that a number could falsify.
+steps:
+- id: s1
+  description: Write failing tests first for B3.1 to B3.6, B3.15, B3.17 and B3.18 in the named files,
+    including the route snapshot and the two boundary tests that parse imports with the TypeScript compiler
+    API.
+  agent: tester
+- id: s2
+  description: Implement `listen-config.ts` (defaults, validation, same-port and wildcard-versus-specific
+    refusal), `auth.ts` (SHA-256 then `timingSafeEqual`, Bearer only, header only, no token in logs),
+    and `createTokenReader` in `home/token.ts` (mtime-based re-read).
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: 'Implement `public.ts` (`createPublicServer({ mount })`, zero routes, fixed 404 with no
+    `server` header), `routes/status.ts` with injected `listReceptionists`, `listeners.ts` (`startListeners`:
+    audit row and log line before `listen`, abort on audit failure), and the `public_listener_enabled`
+    kind in `log/audit.ts`.'
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the new environment variables to the notes that `.env.example` and the README service
+    section will carry (the final text is written by f3-start-status); add JSDoc to each exported function
+    stating the trust rule it enforces.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm run verify` and paste the tail of the output into the story episode.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: 'Review for the trust boundary: confirm the public module imports nothing it must not,
+    that no operator route is reachable on the public listener, and that no token can reach a log line.'
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/http/public.ts
+  - apps/receptionist/src/http/auth.ts
+  - apps/receptionist/src/http/routes/status.ts
+  - apps/receptionist/src/http/listeners.ts
+  - apps/receptionist/src/core/listen-config.ts
+  - apps/receptionist/src/home/token.ts
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/test/http/auth.test.ts
+  - apps/receptionist/test/http/listeners.test.ts
+  - apps/receptionist/test/http/status.test.ts
+  - apps/receptionist/test/http/public-empty.test.ts
+  - apps/receptionist/test/http/operator-routes.snapshot.json
+  - apps/receptionist/test/boundary/store-imports.test.ts
+  - apps/receptionist/test/boundary/public-imports.test.ts
+  tech_stack:
+  - typescript
+  - fastify 5
+  - zod
+  - vitest
+  - node:crypto
+design_decisions:
+- decision: '`startListeners` lives in a new `src/http/listeners.ts` and takes `audit`, `readToken` and
+    `listReceptionists` as injected functions.'
+  rationale: The outline's file list has no home for the startup sequence. Injection keeps `http/` free
+    of store imports (B3.6) and lets B3.5 and B3.17 test audit-before-listen with a fake sink. Bound by
+    D9, D13.
+- decision: The operator port variable is `CARDEA_PORT` with default 8752.
+  rationale: The outline fixes the port 8752 and the public variables but not the operator variable's
+    name; it mirrors `CARDEA_HOST`.
+- decision: '`main.ts` is not touched by this story.'
+  rationale: Part 10 serialises every story that touches the composition root; f3-start-status owns that
+    edit, so this story stays free of it.
+- decision: The public listener has no mount default; `mount` is optional and the composition root passes
+    a no-op in this epic.
+  rationale: Keeps B3.5 valid when the next epic injects adapter routes (outline, route templates and
+    mounting).
+risks:
+- severity: high
+  description: A later import in `http/public.ts` quietly reaches the store or an adapter.
+  mitigation: '`public-imports.test.ts` resolves every specifier and fails on `store/`, `adapters/`, `capabilities`,
+    the registry or the resolver.'
+- severity: med
+  description: Operator and public listeners start on overlapping wildcard and specific addresses and
+    one silently loses the bind.
+  mitigation: B3.15 refuses wildcard against specific on one port after default resolution.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F3a: behaviours B3.1 to B3.6, B3.15, B3.17, B3.18'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9 and D13 (standalone first, stack)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Environment variable notes are handed to f3-start-status for the README and `.env.example`.
+- concern: trust-boundary
+  applies: true
+  note: Operator and public listeners are separate Fastify instances; the public file imports no store,
+    registry, capability or adapter module and serves nothing; bearer only from the header; token never
+    logged.
+- concern: guest-leak-prevention
+  applies: true
+  note: The public listener returns one fixed 404 body with no server or version header, so nothing internal
+    can reach a guest.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: false
+  note: Adds no example data beyond what the checklist already covers.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated guest reply.
+- concern: receptionist-scoping
+  applies: true
+  note: '`SystemStore` is unreachable from `http/` and `adapters/` (B3.6); the status route gets receptionist
+    data only through an injected function.'
+- concern: easy-standalone-setup
+  applies: true
+  note: New environment variables have safe defaults and a startup error names the variable that is invalid.
+- concern: pr-and-release-process
+  applies: true
+  note: New tests run through `npm run verify`, which CI also runs.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: No sibling god or external provider is called.
+- concern: engine-boundary
+  applies: false
+  note: Does not touch packages/conversation and adds no adapter contract.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: Introduces no new capability, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the conversation engine, voice runtime, prompts, limits or monitor.

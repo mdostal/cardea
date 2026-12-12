@@ -1,0 +1,163 @@
+id: f0-sqlite-redact
+epic: cardea-s0-foundation
+title: Add the node:sqlite adapter proof and secret and body redaction for logs
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- f0-workspaces-boundary
+wave: W0
+action_id: F0-03
+parallel_allowed: true
+parallel_rationale: bounded-slice
+files_to_modify:
+- file: apps/receptionist/src/store/sqlite.ts
+  change: create
+- file: apps/receptionist/src/log/redact.ts
+  change: create
+- file: apps/receptionist/src/log/logger.ts
+  change: create
+- file: apps/receptionist/test/store/sqlite.test.ts
+  change: create
+- file: apps/receptionist/test/log/redact.test.ts
+  change: create
+description: |
+  Objective: `openSqlite` is the only place that imports `node:sqlite`, reports the SQLite version and FTS5 support, and nothing secret or body-shaped reaches a log record.
+
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, workflow lint, verify script and CI." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+
+  IN SCOPE
+  - `apps/receptionist/src/store/sqlite.ts`: the only `node:sqlite` import in the repository. Exports `openSqlite`.
+  - `apps/receptionist/src/log/redact.ts` exporting `redact`; `apps/receptionist/src/log/logger.ts` exporting `createLogger` (a pino logger whose serializers and `redact` option route every record through `redact`). `createLogger` is not wired into `core/main.ts` here; f0-verify-ci wires it.
+  - Tests: `apps/receptionist/test/store/sqlite.test.ts`, `apps/receptionist/test/log/redact.test.ts`.
+
+  OUT OF SCOPE (do not build): the Promise-returning `Store`, WAL, `busy_timeout`, `foreign_keys` pragmas, migrations (F2); any audit writer; editing `core/main.ts` or `scripts/verify`.
+
+  INTERFACES (copied in full)
+  ```ts
+  openSqlite(path: string): { sqliteVersion: string; hasFts5: boolean; exec/prepare/close }   // sync driver; the Promise Store comes in F2
+  redact(value: unknown): unknown      // removes Secret values, authorization, cookie, x-*-signature, bodies
+  createLogger(opts?: { level?: string; destination?: NodeJS.WritableStream }): Logger   // pino; every record passes redact()
+  ```
+  `sqliteVersion` comes from `select sqlite_version()`; `hasFts5` from `pragma_compile_options` containing `ENABLE_FTS5`. `redact` replaces a `Secret` (from `@cardea/conversation`) with `[redacted]` at any depth, and removes (replaces with `[redacted]`) any key named `authorization`, `cookie`, `body`, `rawBody`, `payload` or matching `x-*-signature`, case-insensitively, without mutating its input.
+acceptance_criteria:
+- 'B0.10 — Given a log record holding a fake secret, an authorization header and a body, When it passes
+  `redact()` and the logger, Then none of them appears in the output. Test: `apps/receptionist/test/log/redact.test.ts`
+  > "fake secret and body never reach the log".'
+- 'B0.11 — Given `openSqlite`, Then `sqlite_version()` and FTS5 (`pragma_compile_options`) are reported,
+  and the same assertion passes on the CI Node. Test: `apps/receptionist/test/store/sqlite.test.ts` >
+  "reports sqlite version and FTS5".'
+- '`rg "node:sqlite" apps packages --glob ''!**/dist/**''` matches only `apps/receptionist/src/store/sqlite.ts`
+  and its test.'
+- '`npm run verify` passes (once f0-verify-ci has landed).'
+- 'Requirements covered: R0.1, R0.9. Security review per the plan audit: `redact` never mutates its input,
+  handles nested and circular values without throwing, and a `Secret` is never revealed by the logger.'
+metric:
+  applies: false
+  justification: Substrate for logging and the SQLite adapter; the claims are pass or fail tests, with
+    no quantity worth measuring at this stage.
+steps:
+- id: s1
+  description: 'Write failing tests: redact.test.ts (nested Secret, headers in any case, x-*-signature,
+    body keys, circular input, input not mutated, full pino output assertion) and sqlite.test.ts (version
+    string non-empty, FTS5 true, a virtual FTS5 table can be created in an in-memory database).'
+  agent: tester
+- id: s2
+  description: Implement store/sqlite.ts, log/redact.ts and log/logger.ts until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add a short comment block at the top of sqlite.ts naming it the only node:sqlite import
+    (D13) and why.
+  agent: technical-writer
+  depends_on:
+  - s2
+- id: s4
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/store/sqlite.ts
+  - apps/receptionist/src/log/redact.ts
+  - apps/receptionist/src/log/logger.ts
+  - apps/receptionist/test/store/sqlite.test.ts
+  - apps/receptionist/test/log/redact.test.ts
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - node:sqlite
+  - pino
+design_decisions:
+- decision: createLogger lives here but is wired into core/main.ts by f0-verify-ci.
+  rationale: This story must not touch core/main.ts so it can run beside f0-health-node-check without
+    a file clash.
+- decision: Redacted keys are replaced with the string [redacted], not deleted.
+  rationale: A reader of a log line can see that a field existed without seeing its value; tests assert
+    both the absence of the value and the marker.
+- decision: node:sqlite is imported in exactly one file (D13).
+  rationale: The stability label may change and Node 28 may rename it; one adapter file keeps the change
+    local (outline risk 9).
+risks:
+- severity: medium
+  description: node:sqlite moves (stability label, Node 28 rename).
+  mitigation: One adapter file; CI asserts sqlite_version() and FTS5 on the CI Node; engines floor 24.15.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F0 behaviours B0.10, B0.11; Part 5 risk 9
+cross_cutting:
+- concern: documentation
+  applies: false
+  note: The story changes no user-facing behaviour, workflow, configuration or document set.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: false
+  note: The story adds no required setting, secret, account, migration, command or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
+    with its output pasted in the PR, and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: SQLite is local and file based; no Pantheon service is involved.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

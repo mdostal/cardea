@@ -1,0 +1,265 @@
+id: f4-engine-types
+epic: cardea-s0-foundation
+title: 'Engine types: descriptor, scope, transport, turn, wizard, doctor, selector and safety ports'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: W6
+action_id: F4-01
+description: |
+  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, squash merge by the operator after CI is green and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). Squash message: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
+
+  WHAT. Create the types-only core of the adapter mechanism in `packages/conversation`, with a minimal `createRegistry` that checks `descriptorVersion`, and move the shared doctor and wizard
+  types up from the application. WHY. R0.14 and R0.17: every later F4 story, and the next epic's adapters, compile against these types; they must exist with no `node:` import beyond the
+  allowlist and with the engine boundary tests still passing.
+
+  IN SCOPE (engine, under `packages/conversation/`). `src/capabilities/descriptor.ts` (RouteTemplate, AdapterDescriptor), `src/capabilities/scope.ts` (Scope, ScopeStorage), `src/capabilities/secrets.ts`
+  (types `Secret` and `ScopedSecrets` only), `src/capabilities/registry.ts` (skeleton `createRegistry` that validates `descriptorVersion` and offers `byCapability`), `src/transport.ts`, `src/turn.ts`,
+  `src/wizard-types.ts`, `src/doctor-types.ts`, `src/selector.ts`, `src/safety-types.ts` (the three types of B4.28), `src/index.ts` exports, and tests `test/{registry,transport-types,turn-types,conformance,selector-types,safety-types}.test.ts`
+  (the last file `conformance.test.ts` is created here for B4.20 and extended by f4-conformance-testing).
+  IN SCOPE (application). `src/core/doctor.ts` imports `DoctorFinding` and `DoctorContext` from `@cardea/conversation` and drops its local definitions; test `test/boundary/engine-entry.test.ts`.
+  OUT OF SCOPE. Registry rules beyond `descriptorVersion`, the resolver, secret key grammar, the safety behaviour tests B4.29 to B4.36 (f4-safety-types), any `Transport` implementation, any adapter.
+
+  Capability ids (D30 to D32): the engine declares `secrets`, `memory`, `llm`, `stt`, `tts`; the application reserves `channel`, `numbers`, `voice_runtime`, `calendar`, `email`; the earlier ids `calls` and `meetings` do not exist. `channel` is one capability with two kinds, `message` and `live`.
+
+  INTERFACES (copied from the outline).
+  ```ts
+  interface RouteTemplate { kind: "http" | "ws"; method: "GET" | "POST"; pathSuffix: string; rawBody?: true }   // types only
+  interface AdapterDescriptor<C extends string> {
+    descriptorVersion: 1;                                                     // the registry rejects any other value; no adapter lives outside this repository
+    id: `${C}.${string}`; capability: C; title: string; summary: string; firstParty: boolean; needsStorage?: boolean;
+    routes?: readonly RouteTemplate[];                                        // static templates only; rejected in this version
+    settingsVersion: number; settingsSchema: ZodObject<any>;                  // strict
+    secrets: { name: string; purpose: string; required: boolean; receptionistOnly?: boolean }[];
+    wizardSteps: WizardStep[];  doctor(ctx: DoctorContext): Promise<DoctorFinding[]>;
+    create(scope: Scope, settings: unknown): Promise<unknown>;                // one singleton instance per receptionist and revision
+  }
+  interface Scope { id: string; displayName: string; secrets: ScopedSecrets; dir: string; storage?: ScopeStorage }   // a frozen object of closures; no list, no registry, no resolver
+  interface ScopedSecrets { get(name: string): Promise<Secret | undefined>; set(name: string, value: Secret): Promise<void>; delete(name: string): Promise<void> }   // declared names only
+  ```
+  ```ts
+  interface Transport { readonly inbound: AsyncIterable<Uint8Array>; send(frame: Uint8Array): Promise<void>; close(): Promise<void>; readonly signal: AbortSignal;
+                        terminate(sessionId: string, reasonCode: string, opts?: { speak?: string }): Promise<void> }   // types only; no node: import; terminate is idempotent, cuts audio at once and completes within 500 ms (B4.32)
+  ```
+  ```ts
+  type ChannelKind = "message" | "live";   type ChannelFeature = "text" | "audio" | "dtmf" | "threads" | "can_join_meeting";
+  interface ChannelTraits { kind: ChannelKind; features: readonly ChannelFeature[] }    // the application adds it to the descriptor of a `channel` adapter
+  interface ContactRef { readonly contactId: string; readonly assurance: "claimed" | "carrier_attested" | "verified" }   // opaque id, never a channel session id; assurance is set by the channel adapter only, never by the model or from content (B4.35)
+  type ContentPart = ({ type: "text"; text: string } | { type: "audio"; frame: Uint8Array; format: string } | { type: "dtmf"; digits: string }) & { origin: "party" | "tool" | "memory" | "system_notice" };   // B4.29
+  interface Turn { sessionId: string; contact: ContactRef; modality: "text" | "audio" | "dtmf"; parts: readonly (ContentPart & { origin: "party" })[] }   // a Turn cannot carry trusted text
+  interface Reply { sessionId: string; parts: readonly ContentPart[] }
+  type ReplyEvent = { type: "reply"; reply: Reply } | { type: "partial"; sessionId: string; parts: readonly ContentPart[] } | { type: "interrupt"; sessionId: string } | { type: "end"; sessionId: string; reason: string }   // partial and interrupt for live channels; every event passes the OutputGuard first (B4.31)
+  type TurnHandler = (turn: Turn, signal: AbortSignal) => AsyncIterable<ReplyEvent>        // the engine is the brain, called per turn
+  ```
+  ```ts
+  // registry skeleton in this story; full rules in f4-registry-resolver
+  createRegistry(opts: { capabilities: readonly string[]; adapters: readonly AdapterDescriptor<string>[] }): Registry   // throws naming the adapter
+  // D34 selection hook, types and one function
+  type AdapterSelector<C extends string> = (ctx: { scopeId: string; capability: C; sessionId: string }) => { adapterId: string } | undefined
+  defaultSelector(configuredAdapterId: string): AdapterSelector<string>      // always returns the configured adapter
+  ```
+  Types the outline names without a body, chosen by this story (see design_decisions): `WizardStep`, `WizardField`, `Answers`, `DoctorContext`, `ScopeStorage`, `Secret`, and for B4.28:
+  `ConversationLimits` (required numeric members `maxTurns`, `maxDurationMs`, `maxRepeatedReplies`, `maxOutputCharsPerTurn`, `maxSilenceMs`, `maxTokensPerTurn`, `maxToolCalls`, `maxDtmfPerMinute`, `maxCostUnits`),
+  `GuardVerdict = { verdict: "allow" | "refuse" | "end" | "handoff" | "restart"; reason: GuardReasonCode }` with a closed `GuardReasonCode` union, and the port
+  `ConversationMonitor { observe(event: MonitorEvent): GuardVerdict | undefined }` that runs outside the model.
+  Transport's `terminate` is declared here with its rules in the comment; its behavioural test is B4.32 in f4-safety-types.
+
+  Engine rule (B0.4, B0.6, B0.15): the engine imports only relative modules, `zod`, `node:crypto` and `node:events`; it uses no `process`, `globalThis`, `fetch`, `eval`, `Function`, `require`, `WebSocket`, `XMLHttpRequest`, no `import(` and no `import.meta`; its only dependency is the `zod` peer.
+acceptance_criteria:
+- 'B4.18 — Given a descriptor with `descriptorVersion` other than 1 or missing, When `createRegistry`
+  is called, Then it rejects it naming the adapter. Test: `packages/conversation/test/registry.test.ts`
+  > "unknown descriptor version is rejected".'
+- 'B4.19 — Given `src/transport.ts`, Then it compiles with no import of any `node:` module, an object
+  literal can implement `Transport` with an async generator and an `AbortController`, and the engine boundary
+  test (B0.4, B0.6) still passes. Test: `test/transport-types.test.ts` > "Transport is implementable with
+  web globals only".'
+- 'B4.20 — Given the engine entry, Then `DoctorFinding`, `DoctorContext`, `WizardStep`, `WizardField`
+  and `Answers` are exported from `@cardea/conversation`, the application''s `doctor.ts` imports the first
+  two from there, and no local copy remains. Tests: `packages/conversation/test/conformance.test.ts` >
+  "shared types are exported from the engine"; `apps/receptionist/test/boundary/engine-entry.test.ts`
+  > "doctor uses the engine''s finding type".'
+- 'B4.25 — Given `src/turn.ts` and the channel types, Then a `message` traits object and a `live` traits
+  object compile with their feature sets, a `Turn` for each modality and a `ReplyEvent` stream with `partial`
+  and `interrupt` events compile and can be produced by an async generator, a `live` channel can be written
+  against `Transport` and `TurnHandler` with web globals only, and the engine boundary tests still pass.
+  Tests: `test/turn-types.test.ts` > "message and live channel traits compile"; "turn and reply events
+  are implementable with web globals only".'
+- 'B4.27 — Given two test adapters of one toy capability registered side by side with one configured active,
+  Then the registry lists both under the capability and the default selector returns only the configured
+  adapter id; and given the reserved `AdapterSelector` type with its default, Then a custom selector object
+  compiles against the type. Tests: `test/registry.test.ts` > "two adapters side by side, one active";
+  `test/selector-types.test.ts` > "default selector returns the configured adapter". (The resolver half
+  is proved again by B4.34 in f4-registry-resolver; the CLI listing of alternatives is asserted in f4-adapters-cli-doctor.)'
+- 'B4.28 — Given the engine entry, Then `ConversationLimits`, `GuardVerdict` and `ConversationMonitor`
+  are exported from `@cardea/conversation`, a monitor object literal that returns each of the four non-allow
+  verdicts compiles, no `node:` import is added, and the engine boundary test still passes. Test: `test/safety-types.test.ts`
+  > "conversation safety types compile and are exported".'
+- The engine boundary tests (B0.4, B0.5, B0.6, B0.15) pass with every new file.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.14 (descriptor, descriptor version), R0.17 (engine stays extractable: no `node:`
+  import beyond the allowlist).'
+- 'Security review per the plan audit: `Scope` and `ScopedSecrets` expose no registry, resolver, enumeration
+  or other scope, `Secret` never serialises its value, and the engine adds no ambient host access.'
+metric:
+  applies: false
+  justification: Types-only story; its outcome is that the engine compiles and its boundary tests pass,
+    which pass/fail tests already prove.
+steps:
+- id: s1
+  description: Write failing tests first for B4.18, B4.19, B4.20, B4.25, B4.27 and B4.28 in the named
+    files, using object literals and async generators as the proof that the types are implementable with
+    web globals only.
+  agent: tester
+- id: s2
+  description: Fix the exact bodies of the types the outline leaves open (WizardStep, WizardField, Answers,
+    DoctorContext, ScopeStorage, Secret, GuardReasonCode, MonitorEvent) and record them in the design
+    decisions before code is written.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the type files, the registry skeleton with the `descriptorVersion` check naming
+    the adapter, `defaultSelector`, and the `src/index.ts` exports; keep every import inside the engine
+    allowlist.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Switch the application's `core/doctor.ts` to import `DoctorFinding` and `DoctorContext`
+    from the engine and delete the local definitions; add `engine-entry.test.ts`.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write TSDoc on every exported type stating its rule (origin, assurance, terminate, selector
+    fallback); no separate docs file in this story.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s6
+  description: Run `npm run verify` and `npm test -w @cardea/conversation`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+  - s5
+- id: s7
+  description: Review that the engine imports nothing outside the allowlist and that no type leaks a registry,
+    resolver or other scope.
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/capabilities/descriptor.ts
+  - packages/conversation/src/capabilities/scope.ts
+  - packages/conversation/src/capabilities/secrets.ts
+  - packages/conversation/src/capabilities/registry.ts
+  - packages/conversation/src/transport.ts
+  - packages/conversation/src/turn.ts
+  - packages/conversation/src/wizard-types.ts
+  - packages/conversation/src/doctor-types.ts
+  - packages/conversation/src/selector.ts
+  - packages/conversation/src/safety-types.ts
+  - packages/conversation/src/index.ts
+  - packages/conversation/test/registry.test.ts
+  - packages/conversation/test/transport-types.test.ts
+  - packages/conversation/test/turn-types.test.ts
+  - packages/conversation/test/conformance.test.ts
+  - packages/conversation/test/selector-types.test.ts
+  - packages/conversation/test/safety-types.test.ts
+  - apps/receptionist/src/core/doctor.ts
+  - apps/receptionist/test/boundary/engine-entry.test.ts
+  tech_stack:
+  - typescript
+  - zod (peer)
+  - vitest
+design_decisions:
+- decision: The registry skeleton, `Scope`, `ScopedSecrets` and `Secret` types are created here, and the
+    full registry rules, scope factory and secret enforcement come in later stories.
+  rationale: B4.18 and B4.27 are assigned to this story and need a `createRegistry` to test; f4-secrets-local
+    depends only on this story and so needs the secret and scope types to exist. D22, D33.
+- decision: '`WizardStep = { id: string; title: string; fields: readonly WizardField[] }`; `WizardField
+    = { name: string; label: string; kind: "text" | "secret" | "choice" | "boolean"; required: boolean;
+    choices?: readonly string[] }`; `Answers = Readonly<Record<string, string | boolean | undefined>>`.'
+  rationale: The outline moves these up from F6 without giving bodies; F6 may extend them with an amendment
+    in the same PR (outline, risk 1).
+- decision: '`DoctorContext = { scopeId: string; displayName: string; dir: string; hasSecret(name: string):
+    Promise<boolean>; env(name: string): string | undefined }`, a frozen object of closures.'
+  rationale: Adapter doctors need a read-only view with no registry, resolver or enumeration (B4.4); injected
+    `env` keeps the engine free of `process`.
+- decision: '`Secret` is a class-free wrapper with `reveal()`; `toString`, `toJSON` and inspect output
+    return `[secret]`.'
+  rationale: No secret reaches a log, audit row or `adapters show` output even by accident (B4.9).
+- decision: '`GuardReasonCode` is a closed union: limit_turns, limit_duration, limit_repeat, limit_output,
+    limit_silence, limit_tokens, limit_tool_calls, limit_dtmf, limit_cost, policy_violation, extraction_attempt,
+    override_attempt, loop_detected, operator_kill.'
+  rationale: B4.28 requires a closed reason-code union; these map to the nine limits and the catalogue's
+    categories. D38, D42.
+- decision: '`defaultSelector` and `AdapterSelector` live in `src/selector.ts` and the selector context
+    carries no caller content.'
+  rationale: 'D34 and the delta audit (B4.34): selection must not be steerable by guest content.'
+risks:
+- severity: high
+  description: Descriptor, scope or key shape is wrong and the next epic's adapters force a rewrite of
+    the mechanism (risk 1).
+  mitigation: Every descriptor field is used by a test-only adapter in later F4 stories before the shape
+    freezes; `descriptorVersion` allows a recorded change; the security plan audit gates the F4 PR.
+- severity: med
+  description: The engine boundary erodes when types need web globals (risk 13).
+  mitigation: B0.6 AST test checks identifiers; AbortSignal and AbortController are web globals not on
+    the banned list, and the allowlist widens only in a reviewed change in the same PR.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F4: Interfaces, channel and turn types, B4.18 to B4.20, B4.25, B4.27,
+    B4.28'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D16 to D19, D22, D29, D33, D34, D38, D42 (decisions this phase rests on)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: TSDoc on exported types; the first part of `docs/adapters.md` is written in f4-adapters-doc.
+- concern: trust-boundary
+  applies: true
+  note: '`Turn.parts` accepts only `origin: "party"`, so untrusted text cannot be typed as trusted rules;
+    `Secret` never serialises its value.'
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: No receptionist word in the engine; test data uses toy capability names.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated guest reply.
+- concern: receptionist-scoping
+  applies: true
+  note: '`Scope` is the per-receptionist handle; it has no list or enumeration method.'
+- concern: easy-standalone-setup
+  applies: false
+  note: No new required setting, secret, account, migration or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: Engine and application tests run in `npm run verify` and CI.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Nothing Pantheon is referenced; the types are provider-neutral.
+- concern: engine-boundary
+  applies: true
+  note: All new files sit in `packages/conversation` and import only the allowlist; the boundary tests
+    run unchanged.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: 'The reuse brief was read: Cardea writes the adapter mechanism itself and wraps voice, model and
+    chat clients behind it later; no dependency is added (zod peer only).'
+- concern: conversation-safety
+  applies: true
+  note: Declares `ConversationLimits`, `GuardVerdict` and `ConversationMonitor` and the origin-tagged
+    `ContentPart` that the later safety stories test (D38, D42).

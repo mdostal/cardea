@@ -1,0 +1,194 @@
+id: f5-safety-settings
+epic: cardea-s0-foundation
+title: Reserved safety block, rules hash, protected recording and safety changes, no write path from the
+  engine
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f5-settings-model
+- f4-safety-types
+wave: W7
+action_id: F5-02
+description: "Phase F5 (wave W7) pull request: branch feat/cardea-s0-f5-settings-memory, PR to dev, squashed\
+  \ by the operator after CI is green. Squash message (COMMIT REPRESENTS): Add per-receptionist settings\
+  \ and the memory interface with its built-in adapter, and prove adapter swapping with a test adapter.\
+  \ Phase goal: each receptionist records a type, a level, response rules and an adapter per capability;\
+  \ a person can show and change them; memory is served by memory.builtin persisted in the receptionist's\
+  \ own file; a swap between two memory adapters on a running service is proven; an install-level public_base_url\
+  \ setting exists; an F2 home is upgraded in place. Conventions: `cardea` means `npm run cardea --`;\
+  \ the CLI entry is apps/receptionist/dist/cli/main.js built from apps/receptionist/src/cli/main.ts;\
+  \ engine paths are under packages/conversation/ and application paths under apps/receptionist/ (all\
+  \ proposals until the slice creates them); tests are vitest with no network, CARDEA_TEST=1, and TMPDIR\
+  \ and CARDEA_HOME set to a scratch directory outside the repository. Every behaviour is written as a\
+  \ failing vitest it() first, named to mirror its Given/When/Then, inside a describe named for the requirement,\
+  \ for example describe(\"R0.15 settings\", ...). \nThis story adds the reserved safety settings block,\
+  \ the shipped fixed-rules text with its hash, the protected-change rules for the recording and safety\
+  \ blocks, and two boundary tests that keep settings and operations out of reach of the visitor-facing\
+  \ model (D26, D41, D42).\n\nIn scope: packages/conversation/src/trust/rules-default.ts (the shipped,\
+  \ versioned fixed-rules text, and a function that composes the text and returns its SHA-256 hash); apps/receptionist/src/settings/safety.ts\
+  \ (the reserved safety block and the rules_hash use); apps/receptionist/test/settings/{safety,recording-protected}.test.ts;\
+  \ apps/receptionist/test/boundary/{no-settings-write-from-engine,no-operations-from-model}.test.ts;\
+  \ settings set support for safety.* and recording.* keys as protected, audited changes with typed confirmation\
+  \ at the CLI; the audit row type session_started reserves a field rules_hash (E2 writes it; this story\
+  \ only reserves the field in the audit type from F4).\nOut of scope: the monitor, the 37-case adversarial\
+  \ catalogue and any live conversation (next epic); making these changes approval_required over API and\
+  \ MCP (f6b-approvals, B6b.19); wiring into apps/receptionist/src/core/main.ts.\nDecision recorded: the\
+  \ engine function is `composeRules(rules: {version:number,text:string}, operatorSegments: string[]):\
+  \ {text:string, hash:string}` exported by packages/conversation/src/trust/rules-default.ts together\
+  \ with `FIXED_RULES: {version:number,text:string}`; the hash is the SHA-256 hex of the composed text.\n\
+  \nInterfaces (copied from the outline):\nsafety: { rules_version: number, operator_segments: string[]\
+  \ }   // reserved; protected; nothing from a call writes here (B5.24)\nrecording: { audio_default: boolean\
+  \ | null, per_call_override: boolean, announce: boolean }   // reserved, no effect (D26)\nThe only conversation-side\
+  \ recording control is the RecordingControl.stop port (B4.36, built in f4-safety-types). A change to\
+  \ the recording or safety block is a protected, audited change: typed confirmation at the CLI in this\
+  \ phase, approval_required from F6b. The settings module is the only writer of settings; no engine module\
+  \ and no module outside settings/ and operations/ can write to settings.\n"
+acceptance_criteria:
+- 'B5.24 — Given the reserved safety block (rules_version, operator_segments), when the fixed rules are
+  composed with the operator segments, then the text is versioned in shipped code (rules-default.ts),
+  the operator''s segments live in settings, the composed text has a SHA-256 rules_hash exposed by a function
+  the engine can call and the audit row type session_started reserves a field for; a change to the block
+  needs the typed confirmation in the CLI and writes one audit row holding the old and new hash and no
+  text; and an import-boundary test fails if any engine module or any module outside settings/ and operations/
+  can write to settings. Tests: test/settings/safety.test.ts > "rules hash is stable and audited with
+  old and new hash", "safety change needs confirmation"; test/boundary/no-settings-write-from-engine.test.ts
+  > "no write path from the engine to settings".'
+- 'B5.27 — Given the recording block and the safety block, when either is changed, then the change is
+  protected and audited (typed confirmation at the CLI), the only conversation-side recording control
+  is the RecordingControl.stop port (B4.36); and given the operations registry, the engine''s model-facing
+  types and the modules a visitor-facing model can reach, then no operation is reachable from them (a
+  boundary test lists the reachable modules and fails on any import of operations/, settings/ or control/).
+  Tests: test/settings/recording-protected.test.ts > "recording changes are protected and audited"; test/boundary/no-operations-from-model.test.ts
+  > "no operation is reachable from the visitor-facing model".'
+- Each boundary test fails when a violating import is planted (a planted-violation case is part of each
+  test).
+- 'Requirements covered: R0.15.'
+- 'Security review per the plan audit: a call can never write settings, the recording or safety block;
+  changes to them need a typed confirmation at a terminal (approval_required over API and MCP from F6b);
+  audit holds hashes not rule text.'
+- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+metric:
+  applies: false
+  justification: Protective boundary tests have no numeric target beyond pass or fail, which the acceptance
+    criteria already state.
+steps:
+- id: s1
+  description: Write the failing tests for B5.24 and B5.27, including planted-violation cases for both
+    boundary tests.
+  agent: tester
+- id: s2
+  description: Implement rules-default.ts (FIXED_RULES, composeRules) and settings/safety.ts, and mark
+    safety.* and recording.* as protected changes in the settings service with audit rows.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Review the two boundary tests for the reachable-module list and the planted failure.
+  agent: reviewer
+  depends_on:
+  - s2
+- id: s4
+  description: Document the protected blocks in docs/adapters.md notes only if f5-adapters-doc has not
+    yet run; otherwise leave to that story.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify.
+  agent: tester
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/trust/rules-default.ts
+  - apps/receptionist/src/settings/safety.ts
+  - apps/receptionist/src/settings/service.ts
+  - apps/receptionist/test/settings/safety.test.ts
+  - apps/receptionist/test/settings/recording-protected.test.ts
+  - apps/receptionist/test/boundary/no-settings-write-from-engine.test.ts
+  - apps/receptionist/test/boundary/no-operations-from-model.test.ts
+  tech_stack:
+  - typescript
+  - node 24.15+
+  - vitest
+  - zod
+  - node:sqlite
+  - biome
+design_decisions:
+- decision: composeRules(rules, operatorSegments) returns { text, hash } with a SHA-256 hex hash, exported
+    from the engine.
+  rationale: The outline requires a hash function the engine can call; the exact signature is chosen here.
+    D38, D42.
+- decision: Boundary tests use the TypeScript compiler API import graph with a planted-violation fixture.
+  rationale: Same lint-not-sandbox approach as the engine boundary test; stated limits in docs. D22, D42.
+- decision: Typed confirmation at the CLI now; approval_required is added by f6b-approvals without changing
+    this story's tests.
+  rationale: D41 sequencing across phases.
+risks:
+- severity: high
+  description: The conversation-safety work in the next epic is built without the contract it needs.
+  mitigation: Types and stated rules land here and in F4; the monitor and catalogue are acceptance conditions
+    for the next epic.
+- severity: high
+  description: Secret scoping or the guarded reader has a hole (adapter reads another's data, a disposed
+    adapter keeps serving, an extra field leaks).
+  mitigation: Adversarial tests (two receptionists, hostile adapter, tampered visibility) and the security:impl-audit
+    after F5.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phase F5 and Part 10
+- path: .pHive/cross-cutting-concerns.yaml
+  relevant_excerpt: Concerns checked per story
+- path: docs/research/conversation-safety-test-catalogue.md
+  relevant_excerpt: Next-epic adversarial catalogue and monitor requirements
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Protected-block behaviour noted for docs/adapters.md and the settings docs.
+- concern: trust-boundary
+  applies: true
+  note: No call-reachable module can write settings; the safety rules are fixed text outside any turn
+    content.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story does not touch this concern.
+- concern: identity-isolation
+  applies: false
+  note: This story does not touch this concern.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example domains; no host path, address
+    or secret in the diff.
+- concern: conservative-automation
+  applies: true
+  note: Protected changes need typed confirmation; every change is audited with old and new hash.
+- concern: receptionist-scoping
+  applies: true
+  note: Safety and recording blocks are per receptionist; a change on one leaves others untouched.
+- concern: easy-standalone-setup
+  applies: false
+  note: This story does not touch this concern.
+- concern: pr-and-release-process
+  applies: true
+  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
+    run verify passes first and CI runs the same script.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Terminal confirmation is the only implementation; ApprovalsPort for a later Pantheon service is
+    reserved in F6b.
+- concern: engine-boundary
+  applies: true
+  note: rules-default.ts lives in the engine and imports nothing from the application; the settings write
+    path stays in the application.
+- concern: operation-parity
+  applies: true
+  note: Settings operations stay thin; the boundary test proves none is reachable from the model.
+- concern: reuse-before-build
+  applies: false
+  note: This story does not touch this concern.
+- concern: conversation-safety
+  applies: true
+  note: Layer 1 fixed rules and their hash, and the protected-change rule keeping rules out of reach of
+    the other party.

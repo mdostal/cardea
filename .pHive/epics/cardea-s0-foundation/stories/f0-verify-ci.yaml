@@ -1,0 +1,185 @@
+id: f0-verify-ci
+epic: cardea-s0-foundation
+title: Add scripts/verify, the CI workflow, the workflow lint test and the Actions proof
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f0-workspaces-boundary
+wave: W0
+action_id: F0-04
+description: |
+  Objective: one script runs every local check, one GitHub Actions job named `ci` runs that same script, and a lint test keeps every workflow hardened.
+
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, workflow lint, verify script and CI." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Open the draft PR early in the phase, as soon as `ci.yml` exists, so the Actions proof does not wait for the rest. If Actions cannot run on this account, stop and tell the operator (assumption C9, decision D28: the local `verify` and the pre-push hook then gate PRs).
+
+  IN SCOPE
+  - `scripts/verify` (bash, `set -euo pipefail`, stops at the first failure): `npm ci`, lint (Biome), typecheck (`tsc -b`), build (`npm run build`, before test), test (`vitest`, all workspaces, no network), and ends with the line `VERIFY OK <commit> <date>`. Later phases add scan (F1a), docs-check (F1b), smoke (F2), container-check (F3b), audit (F7).
+  - `.github/workflows/ci.yml`: one job named `ci` (stable, so it can become a required check). Triggers: `pull_request` to `dev` and `main`, `push` to `dev` and `main` (read-only, no secrets), `workflow_dispatch`. `permissions: contents: read`; `persist-credentials: false` on checkout; every action pinned by a 40-hex SHA (resolve from the GitHub API at write time and add the version as a comment); `timeout-minutes` on every job; Node 24; install with `npm ci --ignore-scripts`; never `pull_request_target`; no secrets; the job runs `scripts/verify` (the script runs `npm ci`; so the workflow does not run a second install unless it is the same `--ignore-scripts` form).
+  - `test/workflows/lint.test.ts` (reads every file under `.github/workflows`; the guard and release-dry-run entries are added by their own stories).
+  - `apps/receptionist/src/core/main.ts`: wire `createLogger` from `log/logger.ts` in place of the plain pino default.
+  - `.gitignore` (add `coverage/`, `*.tsbuildinfo`; keep `.env.*` and `!.env.example` if present) and `README.md` (quickstart for exactly the demonstration commands below; developer notes say to set `TMPDIR` to a scratch directory outside the repository before running tests).
+
+  OUT OF SCOPE (do not build): scan, docs-check, smoke, container-check, audit-check; guard workflow; release workflow; any `npm publish`, `gh release`, `git push` or `git tag` command.
+
+  WORKFLOW LINT RULES (B1.4, copied in full). Given every file under `.github/workflows`, when linted: each has an entry in the test's per-workflow permission table and matches it exactly (`ci`: `contents: read`; `guard`, when F1b adds it: `contents: read`, `issues: write`, `pull-requests: read`; `release-dry-run`, when F7 adds it: `contents: read`); a workflow with no entry fails the test; every action is pinned by a 40-hex SHA; `timeout-minutes` is present on every job; `persist-credentials` is false; no secret is referenced; and none of these appear: `pull_request_target`, `workflow_run`, `issue_comment`, `id-token: write`, `docker://` actions, `${{ github.event.* }}` or `github.head_ref` inside a `run` step, and the commands `npm publish`, `gh release`, `git push`, `git tag`. `ci.yml` installs with `npm ci --ignore-scripts`.
+
+  Demonstration (from a clean clone):
+  ```
+  npm ci && npm run build
+  cardea version                                   # 0.1.0-dev.0
+  cardea start &                                   # 127.0.0.1:8752
+  curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
+  npm test -w @cardea/conversation -- boundary     # passes
+  npm test -- workflows                            # workflow lint
+  npm run verify                                   # VERIFY OK <commit> <date>
+  ```
+acceptance_criteria:
+- 'B0.12 — Given a draft PR, When CI runs, Then `ci` runs `verify` and goes green; if Actions cannot run,
+  work stops for the operator. Evidence: the green check URL pasted in the PR description (manual).'
+- 'B1.4 — Given every file under `.github/workflows`, When linted, Then each workflow matches its row
+  of the per-workflow permission table exactly and a workflow with no row fails; every action is pinned
+  by a 40-hex SHA; `timeout-minutes` is on every job; `persist-credentials` is false; no secret is referenced;
+  none of `pull_request_target`, `workflow_run`, `issue_comment`, `id-token: write`, `docker://`, `${{
+  github.event.* }}` or `github.head_ref` in a `run` step, `npm publish`, `gh release`, `git push`, `git
+  tag` appears. Tests: `test/workflows/lint.test.ts` > "every workflow passes the hardening rules"; "permissions
+  match the per-workflow table"; "ci installs with --ignore-scripts". Each rule has a planted-violation
+  case on an in-memory workflow that fails.'
+- '`scripts/verify` stops at the first failing step (a deliberately failing step in a scratch copy shows
+  no later step runs) and ends with `VERIFY OK <commit> <date>` on success.'
+- '`npm run verify` passes locally and `ci` is green on the PR head SHA.'
+- 'Requirements covered: R0.1, R0.11. Security review per the plan audit: workflows are read-only, SHA-pinned,
+  secret-free and never use pull_request_target or untrusted event fields in a run step.'
+metric:
+  applies: true
+  name: verify.duration_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 240
+  window: story integrate step
+  source:
+    kind: manual
+    ref: On a clean clone run `time npm run verify` once on the CI runner (job duration) and once locally;
+      record both in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write the failing lint.test.ts (every rule above with a planted violation, plus the real
+    ci.yml passing) and a small script test that scripts/verify exits non-zero when a stubbed step fails.
+  agent: tester
+- id: s2
+  description: Write scripts/verify and .github/workflows/ci.yml; resolve each action SHA from the GitHub
+    API; wire createLogger into core/main.ts; update .gitignore and README quickstart.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Open the draft PR as soon as ci.yml exists and record the green check URL; if Actions cannot
+    run, stop and report to the operator.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Check the README quickstart reads exactly as the demonstration commands and the developer
+    note about TMPDIR is present.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run npm run verify from the repository root with TMPDIR set to a scratch directory outside
+    the repository; fix every failure; paste the tail of the output (ending VERIFY OK) into the phase
+    PR description. Until f0-verify-ci lands, run the individual commands named in the acceptance criteria
+    instead.
+  agent: backend-developer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - scripts/verify
+  - .github/workflows/ci.yml
+  - test/workflows/lint.test.ts
+  - apps/receptionist/src/core/main.ts
+  - .gitignore
+  - README.md
+  tech_stack:
+  - TypeScript 5 (strict, NodeNext)
+  - Node 24.15+
+  - vitest
+  - Biome
+  - Zod 4
+  - bash
+  - GitHub Actions
+design_decisions:
+- decision: scripts/verify runs build before test and ends with VERIFY OK <commit> <date>.
+  rationale: 'Concern pr-and-release-process: CI runs the same script, so every check added later reaches
+    CI by construction (D11).'
+- decision: The workflow lint test holds one per-workflow permission table that guard (F1b) and release-dry-run
+    (F7) extend.
+  rationale: A new workflow with no row fails the test, so a workflow cannot be added unreviewed.
+- decision: This story touches core/main.ts only to wire createLogger.
+  rationale: Part 10 lists it as serialised for scripts/verify; the logger wiring is the smallest place
+    to join f0-sqlite-redact to the service.
+risks:
+- severity: high
+  description: GitHub Actions unavailable or no minutes on this account.
+  mitigation: Draft PR proves it first; stop for the operator; local verify stays the gate; fallback D28.
+- severity: low
+  description: Action SHAs go stale.
+  mitigation: Dependabot for github-actions is added in F1a.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Delivery process, CI and Phase F0; Part 5 risk 3
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D11, D14, D28
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README quickstart lists exactly the demonstration commands; developer notes say to set TMPDIR
+    outside the repository.
+- concern: trust-boundary
+  applies: false
+  note: The story handles no guest text, scraped page or LLM call; nothing untrusted enters it.
+- concern: guest-leak-prevention
+  applies: false
+  note: The story produces no guest-facing output and writes to no calendar.
+- concern: identity-isolation
+  applies: false
+  note: The story sends no email, writes no calendar event and sets no sender, reply-to or organizer.
+- concern: generic-core
+  applies: true
+  note: Fixtures, examples and test data use placeholder names and example.com, example.org or .test domains
+    only; no real address, host path or secret appears in the diff.
+- concern: conservative-automation
+  applies: false
+  note: The story adds no policy rule, verdict path, automated guest reply or external dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: The story adds no table, query, route, job, cache or knowledge read or write.
+- concern: easy-standalone-setup
+  applies: true
+  note: A fresh clone runs npm ci, build, version, start and verify with no Pantheon service and no network
+    beyond npm.
+- concern: pr-and-release-process
+  applies: true
+  note: This story creates the verify script and the ci job; every later check is added to scripts/verify
+    so CI runs it too.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: The story calls no sibling god and no external provider.
+- concern: engine-boundary
+  applies: false
+  note: The story does not touch packages/conversation and adds no adapter contract or capability.
+- concern: operation-parity
+  applies: false
+  note: The story adds, changes or removes no CLI command, setting, adapter step or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: The story introduces no new capability, adapter, protocol client or library that the reuse brief
+    does not already settle.
+- concern: conversation-safety
+  applies: false
+  note: The story touches no conversation engine behaviour, voice runtime, model adapter, prompt, limit
+    or monitor.

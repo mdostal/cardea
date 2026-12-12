@@ -1,0 +1,146 @@
+id: f4-paper-calls-adapter
+epic: cardea-s0-foundation
+title: Paper phone-channel adapter in docs/adapters.md with its gap list
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- f4-engine-types
+parallel_allowed: true
+parallel_rationale: bounded-slice
+wave: W6
+action_id: F4-03
+description: |
+  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, squash merge by the operator after CI is green and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). Squash message: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
+
+  WHAT. Write a half-page paper adapter in `docs/adapters.md`: a Twilio-shaped phone `channel` adapter of kind `live`, written against the F4 types, with a list of the gaps it found. WHY. Risk 2 and risk 18:
+  "add a phone number by adding an adapter" is easy to overclaim; the paper adapter tests the descriptor, route templates, secrets, drain rule and `Transport` against a real-shaped provider before the shape freezes, and its gaps
+  are input to the security plan audit and to the next epic's planning.
+
+  IN SCOPE. `docs/adapters.md` (create the file with a title and this section if it does not exist yet; f4-adapters-doc writes the rest later) and `scripts/docs-check.mjs` (add the check for this section).
+  OUT OF SCOPE. Any code, any real provider call, the other required statements of `docs/adapters.md` (f4-adapters-doc). The story touches only these two files, so it may run beside f4-registry-resolver, which touches neither.
+
+  CONTENT OF THE SECTION. Heading "Paper adapter: phone channel (Twilio-shaped)". A short descriptor sketch using the F4 types: `id: "channel.phone-example"`, `capability: "channel"`, channel traits `{ kind: "live", features: ["audio", "dtmf"] }`,
+  `routes` as route templates (`{ kind: "http", method: "POST", pathSuffix: "/voice/inbound" }` and `{ kind: "ws", method: "GET", pathSuffix: "/voice/media", rawBody: true }`), declared secrets (`ACCOUNT_ID`, `AUTH_SECRET`, with `receptionistOnly` stated for the second),
+  a settings schema (a number id, not a number), wizard steps, a `doctor` that makes no network call, and a `create(scope, settings)` that returns one singleton instance per receptionist. A paragraph on the drain rule (`dispose()` waits for live sessions) and on
+  `Transport` (the media stream as `inbound` and `send`, `terminate` for the kill path). Then a bulleted gap list. The gaps must include at least: route mounting by the core (the registry rejects `routes` in this version); a receptionist-binding lookup keyed by an opaque route id;
+  raw-body access for provider signature checks; websocket upgrade; a `Transport` implementation; in-memory per-call state; provider signature verification; how a bought number is bound to a receptionist by the separate `numbers` capability;
+  the `voice_runtime` composition above the adapter; contact assurance (carrier attestation) set by this adapter. Every gap names which piece of the next epic owns it. The text uses placeholder identifiers and `example.com` style values only.
+acceptance_criteria:
+- 'B4.23 — Given `docs/adapters.md`, Then it holds a half-page paper phone-channel adapter (a `channel`
+  adapter of kind `live`): a Twilio-shaped adapter written against the F4 types (descriptor, route templates,
+  secrets, drain rule, `Transport`) with a list of the gaps it found, naming at least the nine gaps listed
+  in the story. Test: docs-check > "adapters.md has the paper phone-channel adapter and its gap list"
+  (a case in `scripts/docs-check.mjs` that looks for the heading and for each required gap phrase).'
+- The section uses only placeholder identifiers; the scan (F1a) and docs-check pass.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.14 (adapter shape proven on paper), R0.13 (docs).'
+metric:
+  applies: true
+  name: adapters_doc.paper_adapter_gaps_listed
+  direction: up
+  unit: count
+  baseline: null
+  target: 9
+  window: story integrate step
+  source:
+    kind: manual
+    ref: count the bullets under the gap list heading of the paper adapter section in docs/adapters.md
+  verify_at: story integrate step
+  owner: technical-writer
+steps:
+- id: s1
+  description: 'Write the failing docs-check case first: the heading, the descriptor fields it must mention,
+    and one phrase per required gap.'
+  agent: tester
+- id: s2
+  description: Write the paper adapter section against the F4 type shapes in the description, then the
+    gap list with an owner for each gap; keep it to about half a page.
+  agent: technical-writer
+  depends_on:
+  - s1
+- id: s3
+  description: Read the section against the descriptor, scope, route-template and `Transport` types and
+    record, in the story episode, every gap that is not on the list so the plan audit sees it.
+  agent: architect
+  depends_on:
+  - s2
+- id: s4
+  description: Run `npm run verify` and record the tail.
+  agent: tester
+  depends_on:
+  - s3
+context:
+  codebase: .
+  key_files:
+  - docs/adapters.md
+  - scripts/docs-check.mjs
+  tech_stack:
+  - markdown
+  - node (docs-check script)
+design_decisions:
+- decision: The section creates `docs/adapters.md` if it does not exist and f4-adapters-doc later adds
+    the remaining sections without removing it.
+  rationale: The two stories can then be ordered either way; the file list in the outline gives `docs/adapters.md`
+    to the phase, not to one story.
+- decision: The paper adapter declares the provider's secrets by neutral names and shows no real account
+    value.
+  rationale: Concern generic-core (D8, D9).
+- decision: At least nine gaps are required, and the docs-check case lists them.
+  rationale: Makes the gap list a testable input to the plan audit rather than prose that can shrink silently.
+risks:
+- severity: high
+  description: The paper adapter shows the mechanism cannot carry a phone channel and the gap is found
+    only in the next epic (risk 2 and risk 18).
+  mitigation: The gap list is the point of the story and is read by the security plan audit before F4
+    merges.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F4: B4.23; Part 5 risks 2 and 18'
+- path: docs/research
+  relevant_excerpt: reuse research notes for the voice runtime comparison
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Adds a section to `docs/adapters.md` and a docs-check case.
+- concern: trust-boundary
+  applies: false
+  note: No untrusted text, prompt construction or OSINT is handled here.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Placeholder identifiers and example values only; no real provider account, number or domain.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated guest reply.
+- concern: receptionist-scoping
+  applies: false
+  note: No table, query, route, job, cache or knowledge read or write is added.
+- concern: easy-standalone-setup
+  applies: false
+  note: No new required setting, secret, account, migration or setup step.
+- concern: pr-and-release-process
+  applies: true
+  note: docs-check runs in `npm run verify` and CI.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: The paper adapter is a provider adapter behind a connector interface; nothing Pantheon.
+- concern: engine-boundary
+  applies: true
+  note: The section states what stays in the engine (types, `Transport`) and what the core must add; it
+    changes no code.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: 'The reuse brief was read: the paper adapter wraps a hosted carrier and a voice framework rather
+    than building real-time media itself; the gap list marks what Cardea must still write.'
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the conversation engine, voice runtime, prompts, limits or monitor.

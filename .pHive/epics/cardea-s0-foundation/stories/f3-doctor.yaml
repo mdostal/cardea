@@ -1,0 +1,174 @@
+id: f3-doctor
+epic: cardea-s0-foundation
+title: 'doctor command: checks, exit codes and the public base URL rule'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: W4
+action_id: F3A-03
+description: |
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+
+  WHAT. Build `runDoctor`, the `doctor.run` operation and the `cardea doctor [--json]` command. WHY. R0.3 and R0.5: a new operator must be told, by name and with the fix,
+  every problem that would stop a receptionist from starting, and a loose file mode is a blocking failure, never a warning.
+
+  IN SCOPE. `src/core/doctor.ts`, `src/operations/ops/doctor.ts`, `src/cli/commands/doctor.ts`, registration of the operation and command, `test/core/doctor.test.ts`. OUT OF SCOPE.
+  Adapter and settings findings (F4 and F5), the engine-hosted `DoctorFinding` type (it moves to the engine in F4 story f4-engine-types), starting the service.
+
+  INTERFACES (copied from the outline).
+  ```ts
+  interface DoctorFinding { level: "ok" | "note" | "warn" | "fail"; message: string; fix?: string }   // moves to the engine in F4
+  runDoctor(ctx: { home: HomePath; env: NodeJS.ProcessEnv }): Promise<DoctorFinding[]>   // exit non-zero if any fail
+  ```
+  Commands: `cardea doctor [--json]` (`--json` is the machine form). `doctor.run` is an operation with scope `read`; the command is a thin wrapper (B2.18).
+
+  CHECKS. Node version; FTS5 (warning); `foreign_keys`; home writable and not in a git tree; modes of `.db`, `-wal`, `-shm`, `secrets.env` (loose is a blocking `fail`, never a warning);
+  port free; orphan registry row and orphan directory; non-loopback bind (a note that the port must not be published to the internet; a `warn` when `CARDEA_HOST` is `0.0.0.0` and
+  `CARDEA_IN_CONTAINER` is not `1`); `CARDEA_PUBLIC_BASE_URL` when the public listener is on (`fail` if it is set and is not an `https` URL without credentials, query or fragment; `warn` if unset);
+  missing hooks (note). Absent optional items ("no LLM key", "no calendar") are notes. Every `fail` and `warn` names the problem and the fix.
+  Port and listener values come from `resolveListenConfig` in `src/core/listen-config.ts` (created by f3-listeners-auth, which runs first in the phase order). Env: `CARDEA_PUBLIC_PORT`,
+  `CARDEA_PUBLIC_HOST`, `CARDEA_PUBLIC_BASE_URL` (F5 later stores the same value as an install-level setting; the next epic's `numbers.bind` needs it).
+acceptance_criteria:
+- 'B3.10 — Given `doctor` cases (Node, FTS5, `foreign_keys`, home in a checkout, loose modes on each file
+  kind, port in use, orphan row, orphan directory), When `doctor` runs on each, Then each names the problem
+  and the fix, blocking ones exit non-zero, and optional absences are notes. Test: `test/core/doctor.test.ts`,
+  one test per case.'
+- 'B3.19 — Given the public listener on and `CARDEA_PUBLIC_BASE_URL` unset, Then `doctor` warns; given
+  a value that is not an `https` URL, or holds credentials, a query or a fragment, Then `doctor` fails
+  naming the fix. Test: `test/core/doctor.test.ts` > "public base url is checked when the public listener
+  is on".'
+- '`cardea doctor --json` prints the findings as a JSON array and exits non-zero when any finding has
+  level `fail`.'
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3 (doctor), R0.5 (loose modes are blocking).'
+- 'Security review per the plan audit: a loose mode on `secrets.env` or a database file is a `fail`, and
+  no finding message or JSON field contains a secret value or the token.'
+metric:
+  applies: true
+  name: doctor.distinct_failure_cases_tested
+  direction: up
+  unit: count
+  baseline: null
+  target: 10
+  window: story integrate step
+  source:
+    kind: manual
+    ref: count the `it(` blocks in test/core/doctor.test.ts that assert a fail or warn finding (cases
+      listed in B3.10 plus B3.19)
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write failing tests first, one per B3.10 case and the B3.19 case, building each broken
+    home under a scratch directory made by `mktemp -d` below `TMPDIR` (never the host's home).
+  agent: tester
+- id: s2
+  description: Implement the checks in `core/doctor.ts` behind `runDoctor`, returning findings with level,
+    message and fix; run each check independently so one failure does not hide another.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add the `doctor.run` operation and the thin `cli/commands/doctor.ts` with `--json` and
+    the exit code rule; register both.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Prepare the README doctor section text (what each level means, that loose modes block)
+    for f3-start-status to commit.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm run verify` and record the tail of the output.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that findings carry the fix text and never a secret, and that a loose mode can never
+    be downgraded to a warning.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/core/doctor.ts
+  - apps/receptionist/src/operations/ops/doctor.ts
+  - apps/receptionist/src/cli/commands/doctor.ts
+  - apps/receptionist/test/core/doctor.test.ts
+  tech_stack:
+  - typescript
+  - commander
+  - zod
+  - node:sqlite
+  - vitest
+design_decisions:
+- decision: '`DoctorFinding` is defined locally in `core/doctor.ts` in this story.'
+  rationale: The outline moves it to the engine in F4 (B4.20); defining it locally now and replacing the
+    definition there keeps F3a free of engine API changes.
+- decision: Port and bind checks call `resolveListenConfig` from f3-listeners-auth rather than re-parsing
+    environment variables.
+  rationale: One parser means doctor and start can never disagree; the phase runs the stories in table
+    order so the file exists. D9.
+- decision: Each check is an independent function and one throwing check yields a `fail` finding naming
+    the check.
+  rationale: A doctor that dies on the first broken thing cannot name every blocking problem (R0.3).
+risks:
+- severity: med
+  description: Checks run against the real host home or a real port during tests.
+  mitigation: Every test builds a home under `mktemp -d` in `TMPDIR`, sets `CARDEA_HOME`, and uses an
+    ephemeral port it binds itself (B2.15 rule).
+- severity: low
+  description: FTS5 availability differs between Node builds.
+  mitigation: FTS5 is a warning by design and CI asserts it on the CI Node (B0.2).
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F3a: doctor checks, B3.10, B3.19'
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README doctor section and the meaning of each finding level.
+- concern: trust-boundary
+  applies: true
+  note: No untrusted text is processed; findings must never contain a secret value.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: false
+  note: Adds no example data beyond what the checklist already covers.
+- concern: conservative-automation
+  applies: true
+  note: A failing or throwing check degrades to a named finding and the run continues; nothing is auto-fixed.
+- concern: receptionist-scoping
+  applies: true
+  note: Orphan row and orphan directory checks compare the registry and `receptionists/` per receptionist
+    without reading across receptionists' data.
+- concern: easy-standalone-setup
+  applies: true
+  note: Every finding names the problem and the fix; optional absences are notes, so a fresh clone with
+    no keys passes.
+- concern: pr-and-release-process
+  applies: true
+  note: Tests run in `npm run verify` and CI.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: No sibling god or external provider is called.
+- concern: engine-boundary
+  applies: false
+  note: Does not touch packages/conversation and adds no adapter contract.
+- concern: operation-parity
+  applies: true
+  note: '`doctor.run` is a registered read-scope operation; the command is a thin wrapper.'
+- concern: reuse-before-build
+  applies: false
+  note: Introduces no new capability, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the conversation engine, voice runtime, prompts, limits or monitor.
