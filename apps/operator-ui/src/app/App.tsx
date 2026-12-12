@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { type BaseLocationHook, Router } from 'wouter';
+import { ApprovalsProvider } from './approvals';
 import { Shell } from './Shell';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
 
@@ -14,11 +15,13 @@ export function App({ services, location }: AppProps) {
   const selection = useMemo<Selection>(() => ({ slug, select: setSlug }), [slug]);
   return (
     <ServicesProvider services={services}>
-      <SelectionProvider selection={selection}>
-        <Router hook={location}>
-          <Shell />
-        </Router>
-      </SelectionProvider>
+      <ApprovalsProvider>
+        <SelectionProvider selection={selection}>
+          <Router hook={location}>
+            <Shell />
+          </Router>
+        </SelectionProvider>
+      </ApprovalsProvider>
     </ServicesProvider>
   );
 }

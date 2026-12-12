@@ -1,0 +1,122 @@
+// The approvals queue (D41): what waits for approval, when it expires and the exact terminal command
+// that approves it. This screen is read-only. It has no approve or reject control and makes no call
+// that approves: approval happens only at a terminal on the machine that runs Cardea.
+import { useState } from 'react';
+import { type ApprovalItem, useApprovals } from '../app/approvals';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { StatusLine } from '../components/StatusLine';
+import { UntrustedText } from '../components/UntrustedText';
+
+export const TERMINAL_HINT = 'To approve, at a terminal on the machine that runs Cardea:';
+
+/** The exact command shown and copied for an approval. */
+export function approveCommand(id: string): string {
+  return `cardea approve ${id}`;
+}
+
+const SURFACES: Record<string, string> = {
+  api: 'the operator API (this app or another API client)',
+  mcp: 'an MCP client',
+  cli: 'the terminal',
+};
+
+export function surfaceLabel(surface: string): string {
+  return SURFACES[surface] ?? surface;
+}
+
+/** `m:ss` (or `h:mm:ss`) left until `expiresAt`; never negative. */
+export function countdown(expiresAt: number, now: number): string {
+  const total = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function CopyCommand({ command }: { command: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  return (
+    <div className="approval-command">
+      <code data-testid="approve-command">{command}</code>
+      <Button
+        variant="secondary"
+        aria-label="Copy the command"
+        onClick={async () => setState((await copyText(command)) ? 'copied' : 'failed')}
+      >
+        Copy
+      </Button>
+      {state === 'copied' ? <span className="small muted">Copied</span> : null}
+      {state === 'failed' ? <span className="small muted">Select the command and copy it</span> : null}
+    </div>
+  );
+}
+
+function ApprovalRow({ item, now }: { item: ApprovalItem; now: number }) {
+  const left = countdown(item.expiresAt, now);
+  return (
+    <li className="card approval" data-approval-id={item.id}>
+      <p>
+        <code className="approval-id">{item.id}</code>
+        {item.operation ? <span className="small muted"> {item.operation}</span> : null}
+      </p>
+      {item.untrustedSummary ? (
+        <UntrustedText
+          text={item.untrustedSummary.text}
+          source="summary"
+          truncated={item.untrustedSummary.truncated}
+          label="Described change, untrusted data"
+        />
+      ) : (
+        <p className="approval-summary">{item.summary}</p>
+      )}
+      <p className="small muted">
+        Asked from: <span data-testid="approval-surface">{surfaceLabel(item.surface)}</span> · expires in{' '}
+        <time dateTime={new Date(item.expiresAt).toISOString()} data-testid="approval-countdown">
+          {left}
+        </time>
+      </p>
+      <p className="small">{TERMINAL_HINT}</p>
+      <CopyCommand command={approveCommand(item.id)} />
+    </li>
+  );
+}
+
+export function Approvals() {
+  const { items, now, loaded, failed } = useApprovals();
+  return (
+    <section aria-labelledby="screen-title">
+      <h1 id="screen-title">Approvals</h1>
+      <p className="small muted">
+        Some changes (turning on responding, raising the level, adapters, tokens, the fixed rules, the recording
+        default, secrets) take effect only after a person approves them at a terminal. This page shows what waits; it
+        cannot approve.
+      </p>
+      {failed ? <StatusLine tone="warn">Approvals unavailable; trying again shortly</StatusLine> : null}
+      <h2>
+        Waiting for approval <span className="muted">({items.length})</span>
+      </h2>
+      {items.length === 0 ? (
+        loaded ? (
+          <EmptyState title="Nothing waits for approval" />
+        ) : null
+      ) : (
+        <ul className="approvals">
+          {items.map((item) => (
+            <ApprovalRow key={item.id} item={item} now={now} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

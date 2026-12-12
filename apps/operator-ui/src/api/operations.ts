@@ -16,8 +16,22 @@ export interface ReceptionistSummary {
   level: string;
 }
 
+/** One entry of `approvals.list` (the operation behind `cardea approvals list`, f6b-approvals). */
+export interface PendingApprovalEntry {
+  id: string;
+  /** The described change: `describe(input)` or a fixed text from the operation name and typed fields. */
+  summary: string;
+  /** The surface that asked: `api`, `mcp` or `cli`. */
+  surface: string;
+  /** ISO 8601 time, or milliseconds since the epoch. */
+  expires_at: string | number;
+  operation?: string;
+  receptionist_slug?: string | null;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
 }
 
 export type OperationName = keyof Operations;
