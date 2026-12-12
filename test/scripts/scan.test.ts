@@ -272,6 +272,13 @@ describe('scripts/scan.mjs', () => {
     expect(result.stdout).toBe('staged.md:2 host-path\n');
   });
 
+  it('repository passes with no allowlist', () => {
+    // The scan of this repository itself, with no denylist: every tracked file is clean.
+    const result = scan(repoRoot);
+    expect(result.stdout).toBe('');
+    expect(result.status).toBe(0);
+  });
+
   it("the scan's own files and the pass fixtures are clean", () => {
     const files: Record<string, string> = {};
     const read = (path: string) => readFileSync(path, 'utf8');

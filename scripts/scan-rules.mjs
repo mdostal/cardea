@@ -44,24 +44,29 @@ const GENERIC_ROOTS = [
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 /**
- * Host roots from the prefix table of scripts/scrub-host-paths.mjs (owned by the
- * scrub story). The scrub exports `PREFIX_TABLE`, an array of `{ from, to }`
- * (a bare string is accepted too). Until that script exists the list is empty
- * and only the generic roots apply.
+ * Host-root rules from the prefix table of scripts/scrub-host-paths.mjs. The
+ * scrub exports `PREFIX_TABLE`, an array of `{ from, to }` (a bare string is
+ * accepted too), and `prefixPattern(from)`, the pattern it rewrites with, so the
+ * scan and the scrub match the same text. A table without `prefixPattern` falls
+ * back to the path-root anchor of the generic rules. Without the script the list
+ * is empty and only the generic roots apply.
  */
-async function loadHostRoots() {
+async function loadHostRootRules() {
   const scrub = new URL('./scrub-host-paths.mjs', import.meta.url);
   if (!existsSync(fileURLToPath(scrub))) return [];
-  const { PREFIX_TABLE = [] } = await import(pathToFileURL(fileURLToPath(scrub)).href);
-  return PREFIX_TABLE.map((entry) => (typeof entry === 'string' ? entry : entry.from)).filter(
-    (root) => typeof root === 'string' && root.length > 1,
-  );
+  const { PREFIX_TABLE = [], prefixPattern } = await import(pathToFileURL(fileURLToPath(scrub)).href);
+  return PREFIX_TABLE.map((entry) => (typeof entry === 'string' ? entry : entry.from))
+    .filter((root) => typeof root === 'string' && root.length > 1)
+    .map((root) => ({
+      rule: 'host-path',
+      pattern: typeof prefixPattern === 'function' ? prefixPattern(root) : new RegExp(`${ANCHOR}${escapeRegExp(root)}`),
+    }));
 }
 
 const pathRules = [
-  ...GENERIC_ROOTS,
-  ...(await loadHostRoots()).map((root) => ({ rule: 'host-path', source: escapeRegExp(root) })),
-].map(({ rule, source }) => ({ rule, pattern: new RegExp(`${ANCHOR}${source}`) }));
+  ...GENERIC_ROOTS.map(({ rule, source }) => ({ rule, pattern: new RegExp(`${ANCHOR}${source}`) })),
+  ...(await loadHostRootRules()),
+];
 
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
 

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Pre-commit check: refuses the commit when the staged content fails the
+# personal-data scan or holds a host path the scrub would rewrite.
+# Install with `npm run hooks:install` (sets core.hooksPath to scripts/hooks).
+# It is a convenience for the developer, not a control: `git commit --no-verify`
+# skips it, and `npm run verify` runs the full scan anyway.
+set -euo pipefail
+
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$(git rev-parse --show-toplevel)"
+
+if ! node "$scripts/scan.mjs" --staged; then
+  echo 'pre-commit: the personal-data scan found the hits above in the staged content; commit refused.' >&2
+  exit 1
+fi
+
+# Staged paths go to the scrub as an argument array after `--`, never through
+# the shell, so a path holding shell syntax or a leading dash stays a path.
+files=()
+while IFS= read -r -d '' path; do
+  files+=("$path")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [ "${#files[@]}" -gt 0 ] && ! node "$scripts/scrub-host-paths.mjs" --check -- "${files[@]}"; then
+  echo 'pre-commit: the files above hold host paths; run `npm run scrub:host-paths` and stage the result. Commit refused.' >&2
+  exit 1
+fi
