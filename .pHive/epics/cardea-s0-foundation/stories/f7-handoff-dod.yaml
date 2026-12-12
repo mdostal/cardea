@@ -1,0 +1,174 @@
+id: f7-handoff-dod
+epic: cardea-s0-foundation
+title: Write the epic 2 handoff, record the source layout and check the definition of done
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- f7-pack-install-dryrun
+wave: W10
+action_id: F7-02
+description: |
+  Phase F7 (release dry run, handoff and definition of done). PR: branch `feat/cardea-s0-f7-handoff`, one PR to `dev`, squashed by the operator after `ci` is green; this story is the last one in the last phase PR. Phase goal: the next epic has a written handoff, the source layout is recorded and the definition of done is checked. It closes R0.13 final check.
+
+  Story: write `docs/handoff-epic-2.md`, record the source layout in `.pHive/CONTEXT.md`, add the fresh-clone walkthrough to `docs/contributing.md`, read `docs/adapters.md` and the README against the code one last time, make docs-check require the handoff headings, and prepare the definition-of-done checklist for the PR description.
+
+  In scope:
+  - `docs/handoff-epic-2.md` with exactly these headings (docs-check requires each heading text): "What the next epic builds", "What it can rely on", "What it must not assume", "Three suites before contracts", "Dockerfile notes", "Voice runtime and recording notes". Content comes from the handoff text below (copied from the outline's Part 9): "What the next epic builds" is the bullet list of work the core still owes (not things the foundation provides), including that the monitor and the adversarial catalogue are both required for that epic's acceptance (`docs/research/conversation-safety-test-catalogue.md`); "Three suites before contracts" is the rule that for each of `numbers`, `channel`, `stt`, `tts` and `llm` the conformance suite (built with `defineConformance`) is written against three providers first and the contract freezes only after all three pass (D25); "Dockerfile notes" holds the Dockerfile bullets and the F3b notes (the image is Node-only here; E2 adds a second runtime and supervised process); "Voice runtime and recording notes" holds the voice runtime adapter and recording bullets. The document uses no host paths and no personal data.
+  - `scripts/docs-check.mjs` and `test/scripts/docs-check.test.ts`: add the six headings as required statements of `docs/handoff-epic-2.md` (test "handoff has its required sections").
+  - `.pHive/CONTEXT.md`: record the source layout (packages/conversation, apps/receptionist directory tree by folder with one line each: `src/core`, `src/http`, `src/cli`, `src/operations`, `src/control`, `src/store`, `src/home`, `src/log`, `src/settings`, `src/adapters`, `src/wizard` as they exist after F6b; read the tree and write what exists).
+  - `docs/contributing.md`: add the fresh-clone walkthrough to the manual checks (clone, `npm ci`, `npm run verify`, `init`, `receptionist add`, `start`, README timed read-through reference).
+  - Final read: compare `docs/adapters.md` and `README.md` to the code and fix any drift found (record each fix in the PR description).
+  - Definition-of-done checklist for the PR description (B7.5): every item below checked, including the statement that the foundation reaches no user-visible milestone and that `start` says "this version cannot take calls".
+
+  Out of scope (do NOT do): new application code, `release.yml`, a tag, a GitHub release, SECURITY.md, the `dev` to `main` PR.
+
+  Definition of done (copied from the outline, to be checked in the PR description):
+  **Definition of done** (checked in F7): every phase merged by its own PR (eleven PRs) with `verify` output in the description and `ci` green on the PR head SHA, and `ci` also green on the push to `dev`; `npm run verify` green on `dev` from a fresh clone including smoke and container check; every requirement R0.1 to R0.18 that stays in S0 has a passing BDD spec whose name mirrors its Given/When/Then; the engine boundary and AST tests, the registry reuse proof, the two-adapter memory conformance, the swap on a running service, the drain-on-dispose test, the three-adapter `numbers` extension test, the operations parity test and the F6b control-surface security tests pass; the security review items are tested (Part 3); a person who did not write the README follows it from a fresh clone, timed, recorded in the F6 PR; docs reconciled and `LICENSE`, `docs/adapters.md`, `docs/handoff-epic-2.md` exist; the scan is strict with no allowlist and the scrub is done; package files are `0.1.0-dev.0`, both tarballs install into an empty directory and `cardea version` runs, there is no tag, no GitHub release, no `release.yml`, no `dev` to `main` PR, the dry-run job succeeded once and the audit exceptions file has no expired entry. The definition of done states plainly that the foundation reaches no user-visible milestone: it cannot take a call, and `start` says so ("this version cannot take calls"). After planning, epics and stories are filed as tickets in the operator's agent platform and built there, and operator questions go through its approvals surface (D37).
+
+  Handoff text to turn into `docs/handoff-epic-2.md` (copied from the outline, Part 9):
+  ### Handoff Points
+
+  - F0 to F3b merged and green, with the container check → unblocks → E2's hosting slice (compose and guide on the existing Dockerfile, with the notes recorded in F3b).
+  - F4 merged with the audit complete → unblocks → E2's first adapters (`llm`, `stt`, `tts`, `numbers`, the phone `channel` adapter and the voice runtime adapter), each with three providers (D24).
+  - F6 merged with the three-adapter extension test → unblocks → E2's "bind a phone number" wizard step as three adapters.
+  - F6b merged → unblocks → driving a receptionist from a chat (an MCP client, or Pantheon later) and every later epic's commands appearing on all three surfaces through the parity test.
+  - F7 merged with `docs/handoff-epic-2.md` → unblocks → E2 planning (the first thing planned after this epic merges, using the same horizontal and vertical method).
+
+  **What the next epic builds, on top of this foundation.** The handoff document states these as work the core still owes, not as things the foundation provides.
+  - **The voice runtime adapter (D31).** The foundation builds nothing here beyond the reserved `voice_runtime` id, the `Turn`, `Reply` and event types, and this handoff. E2 builds the adapter against two frameworks together: Pipecat (a Python sidecar process supervised inside the container) and LiveKit Agents (TypeScript). The conversation engine stays the brain and is called once per turn by the runtime. Open design question for E2, not a foundation deliverable: expose the engine as an OpenAI-compatible chat endpoint, so any voice runtime that can talk to an LLM endpoint can use Cardea as its brain. Speech-to-speech connectors and hosted voice platforms can be added later as further voice runtimes.
+  - **Dockerfile.** The image gains a second runtime and a supervised second process in E2 (Python for Pipecat); the foundation image stays Node-only and the notes in F3b say so.
+  - **Recording (D26, D42).** The foundation stores and validates the `recording` block per receptionist (`audio_default`, unset until the wizard asks explicitly with "record" preselected; `per_call_override`; `announce`, always true when audio recording is on) with no effect, and changes to it are protected and audited. E2 implements it: the per-call toggle by the operator through the CLI, API and MCP, and by being told during a call. Rule: a caller's request to stop recording is honoured; a caller's request can never turn recording on or change any other setting (guest input is data); the only conversation-side control is the monotonic `RecordingControl.stop` port. Every recording state change is audited; consent wording and retention per place are checked before the first real call.
+  - **Adapter comparison (D34).** Several adapters of one capability are registered side by side, one active. The foundation reserves the `AdapterSelector` hook (B4.27). E2 builds the A/B runner that routes a share of sessions to a second adapter and the comparison metrics (latency to first audio, interruption handling, task success, safety score, cost per minute). TypeScript is preferred; a non-TypeScript framework (Pipecat) appears only behind an adapter as a supervised process.
+  - **Conversation safety (D38, D41, D42).** Three layers. (1) Fixed rules stated up front that the other party cannot change: by type, `TrustedRules` come only from a `RulesProvider` fed by shipped code and operator settings, and everything else (caller speech, meeting chat, invite text, memory, tool results) is `origin`-tagged data (B4.29, B4.33). (2) Hard limits in code outside the model: memory scope, tool access (`maxToolCalls` default 0) and required finite budgets (`ConversationLimits`: turns, duration, repeated replies, output length, silence, tokens, DTMF rate, cost; per-receptionist concurrency and per-contact rate reserved), with an `OutputGuard` before anything reaches `Transport`, forwarding only to operator-configured `targetId`s, a `terminate` kill path and contact assurance set by the channel (B4.30 to B4.32, B4.35). (3) A monitor (`ConversationMonitor`) that watches a live conversation and can end it, hand it off or restart it, returning a `GuardVerdict`. The foundation reserves these types and rules (B4.28 to B4.36), keeps the fixed rules and recording block protected and audited (B5.24, B5.27), gates private memory on assurance and treats transcript and summary memory as data (B5.25, B5.26), and already enforces scope on the memory read path (B5.17, B5.18, B5.20). **E2 implements the monitor per the monitor requirements and the adversarial catalogue, and both are required for E2's acceptance.** The monitor observes the turn stream, audio and silence timing, DTMF, counters, guard verdicts and tool-call attempts, never sees the rules text or secrets, has no tools or memory, and acts through `terminate` and the engine; deterministic checks run inline on every turn, any model-based scoring is optional with a 300 ms budget and off the audio path; a verdict reaches the voice runtime before the next audio chunk and a kill lands within 500 ms; it fails closed (scripted safe line, then end with a take-message offer, and a health check refuses the call at session start); a restart is a fresh session that receives only the contact assurance and a typed summary as `origin: "system_notice"`, one restart per call; every verdict is audited with reason code, counters and session id and no content text. The full requirements, the 37-case catalogue (override and persona, extraction, loop and nonsense, tools and actions, voice-specific, memory poisoning, resource abuse) and how it is run against every voice runtime and model pair are in `docs/research/conversation-safety-test-catalogue.md`.
+  - **Call outcomes and the first slice (D35, D39).** A call ends by forwarding to the operator or by taking a message. E2's first slice is the local talk-to-it channel; no carrier work comes before it.
+  - **Library choices (D33), named here only.** Model providers through the Vercel AI SDK behind Cardea's own `llm` adapter; text channels through the Vercel Chat SDK behind the `channel` adapter (E4); mem0 and a generic MCP memory server as the first external memory adapters (E5); the A2A SDK for A2A exposure (E4). Existing receptionist projects are studied, not forked.
+  - **Operations.** Every new command is an operation and appears on the CLI, the API and MCP or on the exclusion list, with a reason per surface; an operation that changes safety-critical state is `approval_required` (D41); a secure secret-input path over MCP (elicitation) is needed before secrets are entered through a chat.
+  - Public route injection and mounting: the composition root calls `createPublicServer({ mount })` and mounts handlers that adapters describe with static route templates; the handler is resolved per request through the resolver, so a swap takes effect on the next request. The registry stops rejecting `routes` in that epic, in a reviewed change.
+  - Receptionist binding: a core function that looks up the receptionist from an opaque route id (never the slug, never a client claim) plus the provider's signature check; raw-body access for signature checks; websocket upgrade for media.
+  - Drain-on-dispose in every real adapter: one singleton instance per receptionist owns its sessions, and `dispose()` stops new work and lets live sessions finish.
+  - `Transport` implementations in the application for the phone `channel` adapter (and later meeting joins): audio frames in and out as `AsyncIterable<Uint8Array>` with an `AbortSignal`.
+  - In-memory call state: `node:sqlite` is synchronous, so no store or audit write happens in the audio path; per-call state lives in memory and is written once at call end.
+  - All three contract suites are written before any contract freezes: for each of `numbers`, `channel`, `stt`, `tts` and `llm`, the conformance suite (built with `defineConformance`) is written against three providers first, and the contract is frozen only after all three pass (D25: all three built, one live call to release).
+  - Dockerfile follow-ups from F3b: local model weights on the volume and a writable cache path, a sized tmpfs for audio, egress to providers, and a published loopback port behind a proxy or a tunnel for webhooks.
+  - **Channels epic (E4).** A2A exposure (Agent Card, tasks; not in the foundation), Slack through the Chat SDK, contact identity linking by operator approval or verified proof (never by caller-id alone), shared memory across voice and text.
+
+  **What the next epic can rely on.** The safety contract types and the protected `safety` and `recording` blocks (B4.29 to B4.36, B5.24 to B5.27); the approval-required class with terminal approval and `ApprovalsPort`, the `untrusted` envelope and the `read_sensitive` scope (F6b); the registry, descriptor (version 1), scope, secret grammar and `secrets.local`; the resolver with its revision and drain behaviour; the settings model, the `recording` block and the install-level `public_base_url`; the wizard framework and the three-adapter extension proof; the operations registry with the CLI, API and MCP surfaces and the parity test; the guarded public reader and `PublicEntry` (optional `./public` entry); the `memory` contract (unstable, keyed on contact) with `memory.builtin`; `Transport`, `Turn` and `Reply` types; the empty public listener with its mount injection; the container image and `container-check`; `ci`, `scripts/verify` and the guard.
+
+  **What it must not assume.** `KnowledgeStore`-style methods beyond `put` and `get`, a jobs table, any public route, an `llm` contract, a voice runtime, a channel adapter of either kind, any recording behaviour, a compose file or published image, a second memory or secrets adapter, an A2A route, that `node:sqlite` is imported anywhere but `src/store/sqlite.ts`, that `dev` history is free of host paths, that a `:slug` route parameter has been tested (the slug check for routes moves to that epic), and that the engine may use any built-in beyond `node:crypto` and `node:events` without a reviewed change.
+acceptance_criteria:
+- B7.5 — Given the definition of done above, then every item is checked in the PR description, including the statement that the foundation reaches no user-visible milestone and that `start` says "this version cannot take calls".
+- B7.9 — Given `docs/handoff-epic-2.md`, then it holds the sections named in Part 9 (what the next epic builds, what it can rely on, what it must not assume, the three-suites-before-contracts rule, the Dockerfile notes, the voice runtime and recording notes) and docs-check finds each heading. [docs-check > "handoff has its required sections"]
+- '`.pHive/CONTEXT.md` lists the source layout and `docs/contributing.md` has the fresh-clone walkthrough.'
+- 'Requirements covered: R0.13.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+metric:
+  applies: false
+  justification: A documentation story whose output is checked by docs-check headings and a checklist; there is no runtime quantity to measure.
+steps:
+- id: step-1
+  description: Write the failing docs-check test 'handoff has its required sections' for the six headings.
+  agent: tester
+- id: step-2
+  description: Write `docs/handoff-epic-2.md` with the six headings from the handoff text; extend `scripts/docs-check.mjs`.
+  agent: technical-writer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Record the source layout in `.pHive/CONTEXT.md` and add the fresh-clone walkthrough to `docs/contributing.md`.
+  agent: technical-writer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Read `docs/adapters.md` and `README.md` against the code, fix drift, and prepare the definition-of-done checklist for the PR description.
+  agent: technical-writer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-4
+- id: step-6
+  description: Review the handoff for accuracy against the code and for the absence of host paths and personal data.
+  agent: reviewer
+  depends_on:
+  - step-5
+context:
+  codebase: .
+  key_files:
+  - docs/handoff-epic-2.md
+  - .pHive/CONTEXT.md
+  - docs/contributing.md
+  - docs/adapters.md
+  - README.md
+  - scripts/docs-check.mjs
+  - test/scripts/docs-check.test.ts
+  tech_stack:
+  - markdown
+  - node 24
+  - vitest
+design_decisions:
+- decision: The handoff headings are fixed as the six texts listed and docs-check matches them exactly.
+  rationale: B7.9 requires docs-check to find each heading; Part 9 names the sections but not their exact titles.
+- decision: The source layout in `.pHive/CONTEXT.md` is written from the tree as it exists at the time, not from the plan.
+  rationale: The record must match the code the next epic will build on.
+- decision: 'Binding decisions: D23, D24, D25, D31, D37, D38, D41, D42.'
+  rationale: They shape the handoff content; recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: medium
+  description: The handoff overstates what the foundation provides (risk 2).
+  mitigation: The 'What the next epic builds' section is written as work the core still owes; the 'must not assume' section lists what does not exist.
+- severity: low
+  description: Docs drift from code between F6b and F7.
+  mitigation: The final read compares adapters.md and the README with the code and fixes each difference.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 9 handoff text and the definition of done
+- path: docs/research/conversation-safety-test-catalogue.md
+  relevant_excerpt: the 37-case catalogue the next epic must pass
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D23 to D42
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: 'Core: handoff, source layout, contributing walkthrough, final read of adapters.md and the README; docs-check enforces the handoff headings.'
+- concern: trust-boundary
+  applies: false
+  note: This story neither reads nor passes outside text to a model or an output.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story produces no guest-facing output and touches no public route.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: false
+  note: This story adds no policy rule, verdict path, automated guest reply or pipeline dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: The fresh-clone walkthrough in `docs/contributing.md` is the standalone path with no Pantheon services.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; CI runs the same script; any new check is added to `scripts/verify` so CI inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: The handoff states that Pantheon connectors (Consus, Portunus, Mnemosyne, Heimdall) are later, separate work and nothing runs on them.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: false
+  note: This story adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: true
+  note: The handoff states that the monitor and the adversarial catalogue are both required for the next epic's acceptance (D38, D42); no code changes.

@@ -1,0 +1,232 @@
+id: f4-registry-resolver
+epic: cardea-s0-foundation
+title: Capability registry rules, scope factory and resolver with the drain rule
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f4-engine-types
+wave: W6
+action_id: F4-04
+description: |
+  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, squash merge by the operator after CI is green and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). Squash message: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
+
+  WHAT. Complete the engine's `createRegistry` (all build rules), add the capability ids, a frozen `Scope` factory, and `createResolver` (create once, reuse, rebuild on a revision change, dispose the old instance with a drain rule,
+  `unavailable` instead of a throw, selector fallback). Add the test-only adapters the tests need. WHY. R0.14: the mechanism is the one thing the next epic builds directly on; it must be proved with test-only adapters that exercise every
+  descriptor field, and the resolver must keep serving open sessions on an old instance while new work goes to the new one.
+
+  IN SCOPE (engine, under `packages/conversation/`). `src/capabilities/ids.ts` (the five engine ids), `src/capabilities/registry.ts` (extend the skeleton), `src/capabilities/scope.ts` (add `createScope` and `createDoctorContext`, frozen objects of closures),
+  `src/capabilities/resolver.ts`, `src/testing/test-adapters.ts` (secret-bearing adapter, failing adapter, draining adapter, a toy capability; exported through `src/testing/index.ts`), `src/index.ts`, tests
+  `test/{registry,handle-exposure,resolver,reuse-proof,selector-types}.test.ts` (extending files created by f4-engine-types). OUT OF SCOPE. Secret key grammar and secret enforcement (f4-secrets-local),
+  `defineConformance` (f4-conformance-testing), the application's capability list and static adapter list (f4-adapters-cli-doctor), route mounting.
+
+  Capability ids (D30 to D32): the engine declares `secrets`, `memory`, `llm`, `stt`, `tts`; the application reserves `channel`, `numbers`, `voice_runtime`, `calendar`, `email`; the earlier ids `calls` and `meetings` do not exist. `channel` is one capability with two kinds, `message` and `live`.
+
+  INTERFACES (copied from the outline; the descriptor, scope and secrets types already exist from f4-engine-types).
+  ```ts
+  interface RouteTemplate { kind: "http" | "ws"; method: "GET" | "POST"; pathSuffix: string; rawBody?: true }   // types only
+  interface AdapterDescriptor<C extends string> {
+    descriptorVersion: 1;                                                     // the registry rejects any other value; no adapter lives outside this repository
+    id: `${C}.${string}`; capability: C; title: string; summary: string; firstParty: boolean; needsStorage?: boolean;
+    routes?: readonly RouteTemplate[];                                        // static templates only; rejected in this version
+    settingsVersion: number; settingsSchema: ZodObject<any>;                  // strict
+    secrets: { name: string; purpose: string; required: boolean; receptionistOnly?: boolean }[];
+    wizardSteps: WizardStep[];  doctor(ctx: DoctorContext): Promise<DoctorFinding[]>;
+    create(scope: Scope, settings: unknown): Promise<unknown>;                // one singleton instance per receptionist and revision
+  }
+  interface Scope { id: string; displayName: string; secrets: ScopedSecrets; dir: string; storage?: ScopeStorage }   // a frozen object of closures; no list, no registry, no resolver
+  interface ScopedSecrets { get(name: string): Promise<Secret | undefined>; set(name: string, value: Secret): Promise<void>; delete(name: string): Promise<void> }   // declared names only
+  ```
+  ```ts
+  createRegistry(opts: { capabilities: readonly string[]; adapters: readonly AdapterDescriptor<string>[] }): Registry   // throws naming the adapter
+  createResolver(opts: { registry; choose(scopeId, cap): { adapterId; settings; revision } | null; scopeFor(scopeId): Scope }): Resolver
+  // resolver.get(scopeId, cap): Promise<{ ok: true; instance } | { ok: false; reason: string }>   never throws
+  type AdapterSelector<C extends string> = (ctx: { scopeId: string; capability: C; sessionId: string }) => { adapterId: string } | undefined
+  ```
+  Registry rules (B4.1, B4.15, B4.16 part): reject, naming the adapter, an id whose prefix is not `<capability>.`, a duplicate id, an adapter whose settings schema has fields or which declares secrets but has no wizard steps, an adapter with no `doctor`,
+  `needsStorage` on a non-first-party adapter, a secret spec that uses the reserved operator-token name `OPERATOR_TOKEN`, any descriptor whose `routes` is not `undefined` ("routes not supported in this version"), and a `secrets.*` adapter with `firstParty` false.
+  Resolver (B4.5, B4.17, B4.34): creates once and reuses; a revision change rebuilds and calls `dispose()` on the old instance without awaiting it in the `get` path, so open sessions keep receiving and sending and `dispose()` resolves only after the last
+  session closes (the drain rule: one singleton instance per receptionist owns its sessions); a creation failure returns `{ ok: false, reason }`; two scopes get separate instances. Selector: the resolver takes optional `selector` and `onSelect(scopeId, capability, sessionId, adapterId)`;
+  it uses the selector's id only when that id is in the receptionist's configured set, otherwise the configured adapter; a non-selected adapter is neither created nor given its secrets; every selection is reported once through `onSelect` (the application turns that into an `adapter_selected` audit row in f4-adapters-cli-doctor).
+  Several adapters of one capability can be registered side by side with exactly one active.
+
+  Engine rule (B0.4, B0.6, B0.15): the engine imports only relative modules, `zod`, `node:crypto` and `node:events`; it uses no `process`, `globalThis`, `fetch`, `eval`, `Function`, `require`, `WebSocket`, `XMLHttpRequest`, no `import(` and no `import.meta`; its only dependency is the `zod` peer.
+acceptance_criteria:
+- 'B4.1 — Given the registry, When built with a wrong id prefix, a duplicate id, settings with no wizard
+  steps, no `doctor`, `needsStorage` on a non-first-party adapter, or a spec using the reserved operator-token
+  name, Then each is rejected naming the adapter. Tests: `packages/conversation/test/registry.test.ts`,
+  six tests, one per rule.'
+- 'B4.4 — Given the scope and the `doctor` context, Then they expose no registry, resolver, other capability
+  or other scope, are frozen objects of closures with no `list` or enumeration method, and a hostile adapter
+  that tries to reach them fails (type test and runtime key check). Tests: `test/handle-exposure.test.ts`
+  > "scope and doctor context expose nothing else"; "hostile adapter cannot reach the registry".'
+- 'B4.5 — Given a resolver, Then it creates once and reuses; a revision change rebuilds and disposes the
+  old instance; a creation failure returns `unavailable` with a reason; two scopes get separate instances.
+  Tests: `test/resolver.test.ts` > four tests with those names.'
+- 'B4.6 — Given a registry built inside the engine package for a toy capability with a non-receptionist
+  scope, Then it works while importing nothing from `apps/`. Test: `test/reuse-proof.test.ts` > "another
+  product can build its own registry".'
+- 'B4.15 — Given an adapter descriptor with `routes` set to anything but `undefined`, Then `createRegistry`
+  throws "routes not supported in this version" naming the adapter. Test: `test/registry.test.ts` > "routes
+  are rejected in this version".'
+- 'B4.17 — Given a test adapter whose instance holds an open session and a revision change, When the resolver
+  replaces it, Then the old instance''s `dispose()` is called and stays pending, the open session keeps
+  receiving and sending, new `get` calls return the new instance, and `dispose()` resolves only after
+  the last session closes. Test: `test/resolver.test.ts` > "a disposed-while-busy instance keeps serving
+  open sessions after a revision change".'
+- 'B4.34 — Given a resolver with a configured adapter and a side-by-side set, When an `AdapterSelector`
+  returns an id, Then the resolver uses it only if it is in that receptionist''s configured set and otherwise
+  falls back to the configured adapter; the selector context holds `scopeId`, `capability` and `sessionId`
+  and no caller content; an adapter that is not selected is not instantiated and its secrets are not read
+  (a spy on the scoped secrets proves it); every selection is reported through a callback. Tests: `test/selector-types.test.ts`
+  > "selector result outside the configured set falls back"; `test/resolver.test.ts` > "a non-active adapter
+  is neither instantiated nor given its secrets"; "each selection is reported once".'
+- The registry rule "a `secrets.*` adapter with `firstParty` false is rejected" is implemented and tested
+  here (`registry.test.ts` > "non-first-party secrets adapter is rejected"), completing that part of B4.16,
+  whose other cases are owned by f4-secrets-local and f4-adapters-cli-doctor.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.14 (registry rules, descriptor, resolver, per-receptionist isolation, reuse
+  proof), R0.6 bullet 2 (isolation by scope), R0.17 bullet 3 (engine reusable).'
+- 'Security review per the plan audit: the scope and doctor context are frozen closures with no registry,
+  resolver, list or other-scope access; a disposed instance keeps serving only its open sessions; a non-selected
+  adapter is never created and never reads secrets.'
+metric:
+  applies: false
+  justification: Mechanism story proven by pass/fail tests; the quantity that matters (adapters added
+    with no core change) is measured by the F6 extension proof.
+steps:
+- id: s1
+  description: Write failing tests first for B4.1, B4.4, B4.5, B4.6, B4.15, B4.17 and B4.34 using the
+    test-only adapters, including a hostile adapter, a spy on scoped secrets, and a draining adapter with
+    a controllable session counter.
+  agent: tester
+- id: s2
+  description: Review the rule list and the resolver contract against the design discussion sections 9.4
+    and 9.11 and the security plan audit scope (secret scoping, drain rule, reader wrapping); record any
+    amendment.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement `ids.ts`, the full registry rules, `createScope` and `createDoctorContext` (frozen
+    closures), `createResolver` with revision caching, non-awaited dispose, `unavailable` results and
+    selector fallback with the `onSelect` callback, and the test-only adapters.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add TSDoc stating each registry rule, the drain rule and the selector fallback; the long-form
+    text goes into `docs/adapters.md` in f4-adapters-doc.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm run verify` and `npm test -w @cardea/conversation`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review for any path by which an adapter reaches the registry, resolver, another capability
+    or another scope, and for a dispose that can drop a live session.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/capabilities/ids.ts
+  - packages/conversation/src/capabilities/registry.ts
+  - packages/conversation/src/capabilities/scope.ts
+  - packages/conversation/src/capabilities/resolver.ts
+  - packages/conversation/src/testing/test-adapters.ts
+  - packages/conversation/src/testing/index.ts
+  - packages/conversation/src/index.ts
+  - packages/conversation/test/registry.test.ts
+  - packages/conversation/test/handle-exposure.test.ts
+  - packages/conversation/test/resolver.test.ts
+  - packages/conversation/test/reuse-proof.test.ts
+  - packages/conversation/test/selector-types.test.ts
+  tech_stack:
+  - typescript
+  - zod (peer)
+  - vitest
+design_decisions:
+- decision: The reserved operator-token secret name is `OPERATOR_TOKEN`; the registry rejects any secret
+    spec using it and the scoped handle refuses it.
+  rationale: The outline names the rule but not the value; the name matches the key grammar `NAME` and
+    is easy to test (D9).
+- decision: '"Settings with no wizard steps" means an adapter whose settings schema has fields or which
+    declares secrets must supply at least one wizard step; an adapter with an empty schema and no secrets
+    still needs one informational step.'
+  rationale: 'Concern easy-standalone-setup: every adapter must have wizard steps and a doctor check or
+    the registry refuses to build.'
+- decision: '`test-adapters.ts` is created here, not in f4-conformance-testing.'
+  rationale: The resolver and handle tests in this story need the secret-bearing, failing and draining
+    adapters; f4-conformance-testing adds `defineConformance` on top.
+- decision: The resolver does not await `dispose()` of a replaced instance in the `get` path.
+  rationale: 'The drain rule: old instance finishes its sessions while new work goes to the new one (architect
+    3, B4.17).'
+- decision: Selector fallback is silent to the caller and reported through `onSelect`.
+  rationale: The delta audit requires each selection to be auditable without exposing caller content (B4.34).
+risks:
+- severity: high
+  description: Descriptor, scope or key shape is wrong and the next epic forces a rewrite (risk 1).
+  mitigation: Test-only adapters exercise every descriptor field; reuse proof; `descriptorVersion`; `security:plan-audit`
+    before F4 merges.
+- severity: high
+  description: A disposed adapter keeps serving or a hostile adapter reaches another scope (risk 5).
+  mitigation: B4.4 and B4.17 tests with hostile and busy adapters.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F4: Interfaces, lifetime rule, side-by-side adapters, B4.1, B4.4, B4.5,
+    B4.6, B4.15, B4.17, B4.34'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D16 to D19, D22, D29, D33, D34, D38, D42 (decisions this phase rests on)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: TSDoc now; the `docs/adapters.md` text is written in f4-adapters-doc.
+- concern: trust-boundary
+  applies: true
+  note: Adapters get a frozen scope and doctor context; no registry, resolver or other scope is reachable.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: false
+  note: Adds no example data beyond what the checklist already covers.
+- concern: conservative-automation
+  applies: true
+  note: A creation failure returns `unavailable` with a reason instead of throwing.
+- concern: receptionist-scoping
+  applies: true
+  note: One instance per scope and revision; two scopes never share an instance; a selector cannot name
+    an adapter outside the receptionist's configured set.
+- concern: easy-standalone-setup
+  applies: true
+  note: The registry refuses an adapter with no wizard steps or no doctor, so every adapter is reachable
+    from the wizard and doctor.
+- concern: pr-and-release-process
+  applies: true
+  note: Engine tests run in `npm run verify` and CI.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: The mechanism has no Pantheon dependency; a non-receptionist scope works (reuse proof).
+- concern: engine-boundary
+  applies: true
+  note: The reuse proof builds a registry with a non-receptionist scope and imports nothing from `apps/`;
+    the boundary tests run unchanged.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: 'The reuse brief was read: no library covers a per-scope typed adapter registry with a drain rule,
+    so it is written here; no dependency added.'
+- concern: conversation-safety
+  applies: true
+  note: The selector context carries no caller content and a non-selected adapter reads no secrets, so
+    a live party cannot steer which adapter or secret is used.

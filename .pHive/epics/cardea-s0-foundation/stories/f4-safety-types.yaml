@@ -1,0 +1,237 @@
+id: f4-safety-types
+epic: cardea-s0-foundation
+title: 'Conversation-safety contract: trusted rules, limits, output guard, kill path, contact assurance'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f4-engine-types
+wave: W6
+action_id: F4-02
+description: |
+  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, squash merge by the operator after CI is green and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). Squash message: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
+
+  WHAT. Add the reserved conversation-safety contract to the engine (D38, D42): trusted rules by type, origin-tagged tool and memory parts, required finite limits with defaults and a validator,
+  the `OutputGuard` port with a test pipeline, the `Action` type, the kill path (`Transport.terminate`, a session-level signal, the `voice_runtime` contract type), contact-assurance rules, and
+  the narrow `RecordingControl` port. WHY. The next epic builds the call loop on this contract; the three layers (fixed rules, limits enforced in code outside the model, a monitor that can end, hand off or restart)
+  must exist as types and tested rules before any real conversation does. The monitor requirements and the 37-case adversarial catalogue are next-epic work, kept in `docs/research/conversation-safety-test-catalogue.md`.
+
+  IN SCOPE (engine, under `packages/conversation/`). `src/rules.ts` (`TrustedRules` brand, `RulesProvider`, `rulesHash`), additions to `src/safety-types.ts` (`ModelInput`, `Action`, `OutputGuard`, `GuardContext`, `ConversationLimits` defaults,
+  `defaultLimits`, `validateLimits`, `LimitCounter`, `RecordingControl`, reserved `maxConcurrentSessions` and per-contact session rate types), helpers `toolPart` and `memoryPart`, `src/session.ts` (`SessionContext`, `runTurnWithSession`),
+  `src/voice-runtime.ts` (reserved `voice_runtime` contract type with `terminate`), `src/testing/guard-pipeline.ts` (the test pipeline, exported through `src/testing/index.ts`), `src/index.ts` exports, tests
+  `test/{trusted-rules,limits,output-guard,terminate-types,contact-assurance}.test.ts`, and a short section "Contact assurance" in `docs/adapters.md` stating that only the channel adapter sets `assurance`, never the model.
+  OUT OF SCOPE. The monitor implementation, any real runtime, the 37 adversarial cases, settings for the safety block (f5-safety-settings), any approval flow.
+
+  INTERFACES (copied from the outline).
+  ```ts
+  type ContentPart = ({ type: "text"; text: string } | { type: "audio"; frame: Uint8Array; format: string } | { type: "dtmf"; digits: string }) & { origin: "party" | "tool" | "memory" | "system_notice" };   // B4.29
+  interface Turn { sessionId: string; contact: ContactRef; modality: "text" | "audio" | "dtmf"; parts: readonly (ContentPart & { origin: "party" })[] }   // a Turn cannot carry trusted text
+  interface ContactRef { readonly contactId: string; readonly assurance: "claimed" | "carrier_attested" | "verified" }   // set by the channel adapter only, never by the model or from content (B4.35)
+  type ModelInput = { rules: TrustedRules; context: readonly ContentPart[] }   // TrustedRules is a branded type whose only producer is a RulesProvider fed from shipped code and operator settings
+  type GuardVerdict = { verdict: "allow" | "refuse" | "end" | "handoff" | "restart"; reason: GuardReasonCode }
+  type OutputGuard = (event: ReplyEvent, ctx: GuardContext) => GuardVerdict | ReplyEvent      // applied to every `reply` and `partial` before anything reaches Transport
+  // ReplyEvent gains { type: "end"; sessionId: string; reason: string } (already in the union)
+  type Action = { type: "forward"; targetId: OperatorTargetId } | { type: "take_message" } | { type: "end" }   // targetId is an operator-configured id, never a model-supplied number
+  interface RecordingControl { stop(sessionId: string): Promise<void> }                      // monotonic stop only; no start, setting or retention member
+  // Transport.terminate(sessionId, reasonCode, opts?: { speak?: string }): Promise<void>   idempotent, cuts audio at once, completes within 500 ms
+  // ConversationLimits members, all required and finite: maxTurns, maxDurationMs, maxRepeatedReplies, maxOutputCharsPerTurn, maxSilenceMs, maxTokensPerTurn, maxToolCalls (default 0), maxDtmfPerMinute, maxCostUnits
+  ```
+  Choices made here (see design_decisions): `LimitCounter` is a port type `{ note(event: LimitEvent): GuardVerdict | undefined }` read by the engine, never by `Transport`; `validateLimits(limits)` throws on `Infinity`, `NaN` or a negative value;
+  `SessionContext = { sessionId: string; signal: AbortSignal }` and `runTurnWithSession(handler, turn, ctx)` aborts the in-flight turn when either the per-turn or the session signal fires; `guardPipeline(source, guard, ctx, { lookahead })` releases a `partial`
+  only after a small lookahead buffer was checked. `rulesHash(rules)` uses `node:crypto` (allowlisted) to hash the rules text.
+
+  Engine rule (B0.4, B0.6, B0.15): the engine imports only relative modules, `zod`, `node:crypto` and `node:events`; it uses no `process`, `globalThis`, `fetch`, `eval`, `Function`, `require`, `WebSocket`, `XMLHttpRequest`, no `import(` and no `import.meta`; its only dependency is the `zod` peer.
+acceptance_criteria:
+- 'B4.29 — Given `ContentPart`, `Turn`, `ModelInput` and `TrustedRules`, Then every part carries `origin`
+  of `party`, `tool`, `memory` or `system_notice`, `Turn.parts` accepts only `origin: "party"`, `ModelInput`
+  is `{ rules: TrustedRules; context: readonly ContentPart[] }`, and `TrustedRules` can be produced only
+  by a `RulesProvider`; a type test with `@ts-expect-error` shows that a `Turn`, a memory value, a tool
+  result and a string literal cannot be assigned to `TrustedRules`. Tests: `test/trusted-rules.test.ts`
+  > "only a RulesProvider produces TrustedRules"; "a Turn cannot carry trusted text".'
+- 'B4.30 — Given `ConversationLimits`, Then every member is required and finite, `defaultLimits` holds
+  a finite number for each (with `maxToolCalls` default 0), a type test fails on an optional member and
+  a runtime check fails on `Infinity`, `NaN` or a negative value, the limits are read by the engine counter
+  type `LimitCounter` and not by `Transport`, and the per-receptionist `maxConcurrentSessions` and per-contact
+  session rate are reserved as types for core. Tests: `test/limits.test.ts` > "no optional or unlimited
+  member"; "defaults are finite"; "engine counter owns enforcement".'
+- 'B4.31 — Given the `OutputGuard` port, Then a test pipeline applies it to every `reply` and `partial`
+  event before the event reaches a `Transport` stand-in, a `partial` is released only after a small lookahead
+  buffer has been checked (no partial audio ahead of the guard), `{ type: "end"; reason }` compiles as
+  a `ReplyEvent`, `Action` is exactly `forward`, `take_message` and `end`, and a `forward` action holds
+  a `targetId` string typed as an operator-configured id with no field that takes a phone number. Tests:
+  `test/output-guard.test.ts` > "guard runs before transport"; "no partial ahead of the guard"; "forward
+  carries a target id, not a number".'
+- 'B4.32 — Given `Transport` and the reserved `voice_runtime` contract type, Then both declare `terminate(sessionId,
+  reasonCode, { speak? })`, a toy transport proves it idempotent (a second call resolves with no second
+  effect), cuts the audio stream at once and resolves within 500 ms on a fake clock, and a session-level
+  `AbortSignal` aborts the in-flight turn as well as the per-turn one. Tests: `test/terminate-types.test.ts`
+  > "terminate is idempotent and fast on a toy transport"; "session signal aborts the turn".'
+- 'B4.33 — Given a tool result, Then the engine''s helper produces a part with `origin: "tool"` and the
+  type does not allow `origin: "party"` or a rules value for it; given a memory value, Then its part is
+  `origin: "memory"`. Tests: `test/trusted-rules.test.ts` > "tool results are origin tool"; "memory values
+  are origin memory".'
+- 'B4.35 — Given `ContactRef`, Then `assurance` is `claimed`, `carrier_attested` or `verified`, is read-only,
+  and no engine export is a function that produces or raises a `ContactRef` from text, memory or a tool
+  result (an export test); the rule "only the channel adapter sets it, never the model" is stated on the
+  type and in `docs/adapters.md`. Tests: `test/contact-assurance.test.ts` > "assurance is read-only and
+  set by the channel only"; "no export raises assurance from content".'
+- 'B4.36 — Given the `RecordingControl` port, Then its only member is `stop(sessionId)`, a type test shows
+  it has no start, setting or retention member, and the `Action` and tool types contain no recording or
+  settings variant. Test: `test/output-guard.test.ts` > "recording control can only stop".'
+- The engine boundary tests (B0.4, B0.5, B0.6, B0.15) pass, and `src/testing` imports no `vitest` (B4.22
+  rule, checked by f4-conformance-testing).
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.14, R0.17 (types and stated rules only; no behaviour beyond compiling, export
+  and the tested rules).'
+- 'Security review per the plan audit: the model cannot reach trusted rules from any turn, memory or tool
+  content; limits cannot be unbounded; no partial reaches transport ahead of the guard; the kill path
+  is idempotent and fast; assurance cannot be raised from content; recording can only be stopped.'
+metric:
+  applies: false
+  justification: Reserved safety types and stated rules with pass/fail tests; the measurable adversarial
+    pass rate belongs to the next epic's catalogue run.
+steps:
+- id: s1
+  description: Write failing tests first for B4.29 to B4.33, B4.35 and B4.36, including the `@ts-expect-error`
+    cases, a fake clock for the 500 ms terminate bound, and the export-name scan for the assurance rule.
+  agent: tester
+- id: s2
+  description: Confirm the shapes in the description (LimitCounter, SessionContext, guard pipeline, OperatorTargetId
+    brand) against the three-layer rule in `docs/research/conversation-safety-test-catalogue.md` and record
+    any change in design_decisions.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement `rules.ts` (brand with a non-exported unique symbol, `createRulesProvider`, `rulesHash`),
+    the additions to `safety-types.ts`, `toolPart` and `memoryPart`, `session.ts`, `voice-runtime.ts`,
+    `testing/guard-pipeline.ts` and the index exports.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the "Contact assurance" section to `docs/adapters.md` (only the channel adapter sets
+    assurance, never the model, never from content; private records need `carrier_attested`) and TSDoc
+    on every exported safety type.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm run verify` and `npm test -w @cardea/conversation`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: 'Review each rule against its test: brand cannot be forged, limits cannot be optional,
+    guard precedes transport, terminate is idempotent, nothing raises assurance.'
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - packages/conversation/src/rules.ts
+  - packages/conversation/src/safety-types.ts
+  - packages/conversation/src/session.ts
+  - packages/conversation/src/voice-runtime.ts
+  - packages/conversation/src/testing/guard-pipeline.ts
+  - packages/conversation/src/testing/index.ts
+  - packages/conversation/src/turn.ts
+  - packages/conversation/src/transport.ts
+  - packages/conversation/src/index.ts
+  - packages/conversation/test/trusted-rules.test.ts
+  - packages/conversation/test/limits.test.ts
+  - packages/conversation/test/output-guard.test.ts
+  - packages/conversation/test/terminate-types.test.ts
+  - packages/conversation/test/contact-assurance.test.ts
+  - docs/adapters.md
+  tech_stack:
+  - typescript
+  - zod (peer)
+  - node:crypto
+  - vitest
+design_decisions:
+- decision: '`TrustedRules` is a branded type with a module-private unique symbol, produced only by `createRulesProvider({
+    shipped, operatorSettings })`.'
+  rationale: A type test can show no `Turn`, memory value, tool result or literal is assignable; matches
+    D42 "trusted rules by type".
+- decision: '`LimitCounter` is a type only (`note(event) => GuardVerdict | undefined`); enforcement runs
+    in the engine''s turn loop in the next epic, not in `Transport` or a runtime.'
+  rationale: B4.30 requires the counter to be engine-owned, and the outline says types and stated rules
+    only for F4.
+- decision: The guard pipeline sits in `src/testing/guard-pipeline.ts`, exported from the testing entry,
+    not in the main engine entry.
+  rationale: The outline calls it a test pipeline; the engine proper stays types only until the next epic.
+- decision: The session-level signal is carried in a `SessionContext` and combined with the per-turn signal
+    by `runTurnWithSession`.
+  rationale: B4.32 needs both signals to abort an in-flight turn; the handler signature `(turn, signal)`
+    stays as the outline fixes it.
+- decision: '`OperatorTargetId` is a branded string, and `Action.forward` has no phone-number field.'
+  rationale: 'B4.31: a model-supplied number must be unrepresentable (D38).'
+- decision: The contact-assurance export test scans exported value names for `contact` and `assurance`
+    and also asserts `assurance` is `readonly` with `@ts-expect-error`.
+  rationale: A cheap, durable form of the "no export raises assurance" check without a brittle full-API
+    snapshot.
+risks:
+- severity: high
+  description: The next epic ships without the monitor and the catalogue this contract serves (risk 24).
+  mitigation: Types and stated rules land here; the monitor requirements and the 37 cases are written
+    down and are acceptance conditions for the next epic (outline Part 9).
+- severity: med
+  description: Memory keyed on a contact is a spoofing target (risk 23).
+  mitigation: Assurance is set only by the channel adapter; B4.35 and, in F5, B5.25 enforce it.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F4: Reserved conversation-safety contract; B4.29 to B4.33, B4.35, B4.36'
+- path: docs/research/conversation-safety-test-catalogue.md
+  relevant_excerpt: the 37-case catalogue and monitor requirements that the next epic must pass
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D16 to D19, D22, D29, D33, D34, D38, D42 (decisions this phase rests on)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Adds the "Contact assurance" section to `docs/adapters.md` and TSDoc on safety types.
+- concern: trust-boundary
+  applies: true
+  note: Origin-tagged parts and the `TrustedRules` brand keep untrusted turn, memory and tool text from
+    becoming rules.
+- concern: guest-leak-prevention
+  applies: true
+  note: The output guard runs on every reply and partial before transport; a `forward` action cannot carry
+    a model-supplied number.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: No receptionist word and no personal data in types or tests.
+- concern: conservative-automation
+  applies: true
+  note: A guard verdict of refuse, end, handoff or restart is part of the contract; limits are finite
+    by construction.
+- concern: receptionist-scoping
+  applies: false
+  note: No table, query, route, job, cache or knowledge read or write is added.
+- concern: easy-standalone-setup
+  applies: false
+  note: No new required setting, secret, account, migration or setup step.
+- concern: pr-and-release-process
+  applies: false
+  note: Applies through the phase PR only.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: No sibling god or external provider is called.
+- concern: engine-boundary
+  applies: true
+  note: All files in `packages/conversation`, allowlisted imports only, no vitest import in `src/testing`.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: 'The reuse brief was read: Cardea owns the safety rules and limits and wraps voice frameworks
+    later behind the reserved `voice_runtime` contract; no dependency is added.'
+- concern: conversation-safety
+  applies: true
+  note: 'This story is the reserved three-layer contract: fixed rules by type, limits in code, the monitor
+    port and kill path (D38, D42).'

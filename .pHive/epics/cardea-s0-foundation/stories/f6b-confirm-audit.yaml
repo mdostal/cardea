@@ -1,0 +1,180 @@
+id: f6b-confirm-audit
+epic: cardea-s0-foundation
+title: Add the confirm field, may_respond rule, write-only secrets and per-call audit of surface, client and token
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f6b-api-guards
+- f6b-approvals
+wave: W9
+action_id: F6B-08
+description: |
+  Phase F6b (control surfaces: operator API and MCP server over the operations layer). PR: branch `feat/cardea-s0-f6b-control-surfaces`, one PR to `dev`, squashed by the operator after `ci` is green and `npm run verify` output is pasted in the description; this story is one commit series inside it. Phase goal: everything the CLI can do is also an operator HTTP API call under `/api/v1/` and an MCP tool, generated from the one operations registry that F2 created, behind the operator token, on the operator listener only; a parity test keeps the three surfaces in step so a later epic's new command appears on all three or is excluded on purpose (D27). No UI, no OAuth, no A2A exposure (that is the channels epic). All application code lives under `apps/receptionist/`; paths below are relative to the repository root unless they start with `src/` or `test/`, which are relative to `apps/receptionist/`.
+
+  Story: finish the write path: low-risk writes need a `confirm` string over API and MCP, `may_respond` can never be raised by a script, no operation returns or accepts a secret value, and every call is audited with its surface, client and token id, including denied calls. Why: R0.5 and R0.15 require that nothing sensitive is changed or leaked silently, and the operator needs to know which surface did what. This story carries the phase's `security:impl-audit` (scope: secret fields, answers files, settings confirmation, swap behaviour and the control surfaces).
+
+  In scope:
+  - Confirmation (B6b.7): operations outside the approval class that declare `confirm` accept `confirm: string` in their API and MCP input; it must equal `describe(input)` exactly; a missing or different value returns `confirm_required` (HTTP 409) naming the exact string, and nothing changes; with the exact string the operation runs. The input schema extension is generated in the surface layer, not hand-written per operation. Parameterised over every operation that declares `confirm` (test enumerates the registry).
+  - `may_respond` (B6b.8): setting it true through `--yes`, an answers file, a non-TTY CLI, or an API or MCP call (with or without a `confirm` holding the exact string) leaves the stored value false; over API and MCP the call creates a pending approval (from `f6b-approvals`) and takes effect only through `cardea approve <id>` at a terminal; the approval is audited. Fix any F5 or F6 path that currently honours `--yes` or an answers file for it.
+  - Write-only secrets (B6b.9): a test iterates every operation's output schema and asserts no field is typed as a secret (the `Secret` type of F0 and a sentinel check), runs every operation with a sentinel secret planted in the environment and the vault and asserts the sentinel appears in no API response, MCP result, log line or audit row; `token show` has no API route and no MCP tool and the exclusion list says why.
+  - Audit of the surface (B6b.10): migrations `src/store/migrations/registry/0003_audit_via.sql` and `src/store/migrations/receptionist/0003_audit_via.sql` add `via` (default `cli`), `client` and `token_id` columns to `system_audit` and `audit_log`; an F5 home upgrades in place and old rows read `cli`; `src/log/audit.ts` writes `via` on every audit row; every successful mutating operation over the CLI, the API or MCP writes one audit row with `via`, the actor and no value or secret (one test per mutating operation, generated from the registry). The approval audit kinds from `f6b-approvals` get their `requesting_surface` copied into `via`.
+  - Denied calls (B6b.28): every row holds `via`, `client` (the MCP `clientInfo` name, capped in length at 64 characters) and `token_id`; a denied call (401 after a valid shape, 403, `confirm_required`, `unsupported_surface`) is audited as `denied` with a rate limit on denied rows (default 60 per minute per token or address; the rows beyond the limit are dropped and counted in one summary row per minute) so a flood cannot fill the log.
+  - Tests: `test/control/{confirm,may-respond,secrets-write-only,audit-via,audit-denied}.test.ts` and `test/store/migration-0003.test.ts`.
+  - Docs: `docs/control-surfaces.md` confirm field, `may_respond` rule, write-only secrets and audit sections.
+
+  Out of scope (do NOT do): the approval store or port (done), the untrusted envelope, parity test, any new operation. Out of scope for all F6b stories: any UI, OAuth 2.1 and protected-resource metadata for remote MCP clients, an external approvals service behind `ApprovalsPort` (Consus in Pantheon mode), a secure secret-input path over MCP (elicitation), per-token user names and token listing, and A2A exposure (channels epic, D30).
+
+  Confirmation (low-risk writes only). An operation outside the class that asks for confirmation in the CLI declares `confirm: { required(input), describe(input), scriptable }`; over the API and MCP its input carries `confirm: string`, which must equal `describe(input)` exactly, and a missing or different value returns `confirm_required` naming the string. An LLM client can echo that string, which is why the protected class does not use it.
+
+  Secrets. No operation returns a secret value, and none accepts one inline: secret fields in wizard answers are `*_FILE` references read on the server host under the F6 file rules. A secure secret-input path over MCP (elicitation) is next-epic work, because a secret typed into a chat passes through a model.
+
+  F6b interfaces, copied in full:
+  createApiPlugin(ops: OperationRegistry, deps): FastifyPluginAsync          // POST /api/v1/operations/<name>, body = input, response = output; GET /api/v1/status kept as a generated alias
+  createMcpServer(ops: OperationRegistry, deps, opts: { scope: "read" | "write" | "full" /* default read */ }): McpServerHandle   // one tool per operation; description and schemas come from the operation
+  // error body, every surface: { error: { code: "unauthorized" | "forbidden" | "confirm_required" | "invalid_input" | "rate_limited" | "unsupported_surface" ; message: string } }   // message is a fixed string or built from code, never from outside text
+  // approval_required operations answer 202 { data: { pending_approval: { id, summary, expires_at } }, untrusted: {} } and change nothing until `cardea approve <id>` at a terminal
+  // envelope for outside text (B6b.17): { data, untrusted: { "<json path>": { text, source, truncated } } }
+  // scopes: read (list, show, check, doctor, status, version), read_sensitive (transcripts, caller records, audit detail), write (settings set, receptionist add, wizard), admin (the approval_required class, below)
+  // Operation gains: surfaces: { cli, api, mcp }; class?: "approval_required"; slugArg?: string; output fields marked untrusted(schema, { source }); a byte cap on its output
+acceptance_criteria:
+- 'B6b.7 — Given a low-risk write operation that asks for confirmation in the CLI (for example `settings.set` of `type` or `response_rules`; the protected class is B6b.19), when it is called over the API or MCP without `confirm` or with a string that differs from `describe(input)`, then `confirm_required` names the exact string and nothing changes; with the exact string it runs. Named tests: [`control/confirm.test.ts` > "confirm field must equal the described change"; "missing confirm changes nothing"] (parameterised over every operation that declares `confirm`)'
+- 'B6b.8 — Given `may_respond` set to true, when it is attempted through `--yes`, an answers file, a non-TTY CLI, or an API or MCP call (with or without a `confirm` field holding the exact string), then the stored value stays false; over the API and MCP the call creates a pending approval (B6b.20) and takes effect only through `cardea approve <id>` at a terminal, and the approval is audited. Named tests: [`control/may-respond.test.ts` > "yes flag, answers file and a confirm string cannot raise may_respond"; "api and mcp create a pending approval only"]'
+- 'B6b.9 — Given every operation''s output schema and a sentinel-secret run of every operation, then no output schema has a field typed as a secret and the sentinel appears in no API response, MCP result, log line or audit row; given `token show`, then no API route and no MCP tool of that name exists and the exclusion list says why. Named tests: [`control/secrets-write-only.test.ts` > "no operation returns a secret"; "token show is not exposed"]'
+- 'B6b.10 — Given every mutating operation (one test per operation, from the registry), when it succeeds over the CLI, the API or MCP, then one audit row is written with `via` equal to `cli`, `api` or `mcp` and the actor, and no value or secret; given the registry `0003` migrations, then an F5 home upgrades in place and old rows read `cli`. Named tests: [`control/audit-via.test.ts` > "each mutating operation audits its surface" (parameterised); `store/migration-0003.test.ts` > "upgrades an F5 home; old rows read cli"]'
+- 'B6b.28 — Given any call, then its audit row holds `via`, `client` (the MCP `clientInfo` name, capped in length) and `token_id`, and a denied call (401 after a valid shape, 403, `confirm_required`, `unsupported_surface`) is audited as `denied` with a rate limit on denied rows so a flood cannot fill the log; the registry `0003` migrations add the columns and upgrade an F5 home in place. Named tests: [`control/audit-denied.test.ts` > "rows carry via, client and token id"; "denied calls are audited and rate limited"; `store/migration-0003.test.ts` > "adds client and token_id columns"]'
+- 'Requirements covered: R0.5, R0.15, R0.18.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+- 'security review per the plan audit: confirm applies to low-risk writes only and cannot approve a class member, `may_respond` cannot be raised by `--yes`, an answers file, a non-TTY CLI or a confirm string, no secret appears in any output, log or audit row, and denied calls are audited with a rate limit so a flood cannot fill the log; the `security:impl-audit` for F6b runs after this story is merged into the phase branch.'
+metric:
+  applies: true
+  name: control.mutating_operations_without_surface_audit_row
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm test -- control audit-via`; the parameterised test lists any operation missing a row and the count must be 0.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: Write the failing tests `confirm` (parameterised over every operation that declares `confirm`), `may-respond`, `secrets-write-only`, `audit-via` (parameterised over every mutating operation), `audit-denied` and `store/migration-0003`.
+  agent: tester
+- id: step-2
+  description: Add migrations `0003_audit_via.sql` for the registry and receptionist files and extend `log/audit.ts` with `via`, `client` and `token_id`.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Implement the `confirm` input extension and `confirm_required` handling in the surface layer; make `may_respond` unreachable by script paths; add the denied-call audit and its rate limit.
+  agent: backend-developer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Write the confirm, `may_respond`, secrets and audit sections of `docs/control-surfaces.md`.
+  agent: technical-writer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Run the F6b security review pass over secrets, confirmation and audit (bearer and Host checks, scopes, confirm field, write-only secrets, audit of the surface) and record findings for the phase PR.
+  agent: reviewer
+  depends_on:
+  - step-4
+- id: step-6
+  description: Run `npm run verify` and fix failures.
+  agent: tester
+  depends_on:
+  - step-5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/store/migrations/registry/0003_audit_via.sql
+  - apps/receptionist/src/store/migrations/receptionist/0003_audit_via.sql
+  - apps/receptionist/src/log/audit.ts
+  - apps/receptionist/src/control/api/plugin.ts
+  - apps/receptionist/src/control/mcp/server.ts
+  - apps/receptionist/src/control/approvals/gate.ts
+  - apps/receptionist/src/operations/ops/settings.ts
+  - apps/receptionist/src/core/main.ts
+  - docs/control-surfaces.md
+  - apps/receptionist/test/control/confirm.test.ts
+  - apps/receptionist/test/control/may-respond.test.ts
+  - apps/receptionist/test/control/secrets-write-only.test.ts
+  - apps/receptionist/test/control/audit-via.test.ts
+  - apps/receptionist/test/control/audit-denied.test.ts
+  - apps/receptionist/test/store/migration-0003.test.ts
+  tech_stack:
+  - typescript
+  - node 24
+  - fastify 5
+  - zod 4
+  - vitest
+  - biome
+  - node:sqlite
+design_decisions:
+- decision: '`confirm_required` uses HTTP 409 and its message is built from the code plus the exact `describe(input)` string, which is operator-derived text, never outside text.'
+  rationale: B6b.7 requires the response to name the exact string; operations whose `describe` could include outside text must pass it through the same cap and strip rules (the untrusted helper) before it is placed in the message.
+- decision: Denied-call audit is limited to 60 rows per minute per token or address; excess rows are counted into one summary row per minute.
+  rationale: B6b.28 requires a rate limit on denied rows but gives no number; 60 keeps evidence of an attack without filling the log.
+- decision: The MCP `clientInfo` name is capped at 64 characters and stored as typed text after stripping control characters.
+  rationale: B6b.28 requires a cap; the value comes from outside, so it is treated as untrusted data.
+- decision: 'Binding decisions: D41, D27, D38 (settings protection), D11.'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: high
+  description: A client echoes a confirm string to raise `may_respond` (risk 21).
+  mitigation: '`may_respond` is in the approval class; `confirm` is ignored for it; the test asserts the stored value stays false.'
+- severity: medium
+  description: The 0003 migration fails on an F5 home.
+  mitigation: '`migration-0003.test.ts` upgrades an F5-built home in place; a failed migration blocks only that receptionist (Part 3b).'
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: B6b.7 to B6b.10, B6b.28 and Part 3b migration
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D41
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/control-surfaces.md` confirm, may_respond, secrets and audit sections.'
+- concern: trust-boundary
+  applies: true
+  note: '`confirm` strings and `clientInfo` are outside-influenced; they are capped and stripped and never become instructions.'
+- concern: guest-leak-prevention
+  applies: true
+  note: Audit rows hold typed columns only; no guest text or dossier field is written.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Fixtures and examples use placeholder names and example domains; no secret, token, real address or host path enters the diff.
+- concern: conservative-automation
+  applies: true
+  note: '`may_respond` and other class members degrade to hold: nothing changes without a terminal approval; denied and approved changes are audited with the surface.'
+- concern: receptionist-scoping
+  applies: true
+  note: Audit rows live in the receptionist file for receptionist operations and in the registry for system operations; a test asserts no cross-receptionist write.
+- concern: easy-standalone-setup
+  applies: true
+  note: Migrations run automatically on start; an F5 home upgrades in place; no new required setting.
+- concern: pr-and-release-process
+  applies: true
+  note: Run `npm run verify` locally before opening the phase PR to `dev`; CI runs the same script; any new check is added to `scripts/verify` so CI inherits it.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Secrets never enter LLM context; no Pantheon service is used.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: true
+  note: The confirm, audit and denied-call rules are applied once in the surface layer for API and MCP, and the audit test is generated from the registry so each new mutating operation is covered.
+- concern: reuse-before-build
+  applies: false
+  note: This story adds no new capability, adapter, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

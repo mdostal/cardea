@@ -1,0 +1,175 @@
+id: f7-pack-install-dryrun
+epic: cardea-s0-foundation
+title: Add the release dry-run workflow, tarball contents check, install test and audit exceptions
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f6b-parity-docs
+wave: W10
+action_id: F7-01
+description: |
+  Phase F7 (release dry run, handoff and definition of done). PR: branch `feat/cardea-s0-f7-handoff`, one PR to `dev`, squashed by the operator after `ci` is green and `npm run verify` output is pasted in the description; this story is one commit series inside it. Phase goal: the release path can be exercised without releasing; the next epic has a written handoff; the source layout is recorded. It closes the R0.11 pack and version bullets, the R0.1 version and the pack-and-install test closes the open tarball question of the earlier plan. All application code is under `apps/receptionist/` and the engine under `packages/conversation/`.
+
+  Story: add the dry-run workflow, the pack-contents and install tests, the `npm audit` exception mechanism and the version check. `scripts/verify` and `test/workflows/lint.test.ts` are modified, so this story is serialised with any other story touching them.
+
+  In scope:
+  - `.github/workflows/release-dry-run.yml`: `workflow_dispatch` only; `permissions: contents: read` (no `contents: write`); every action pinned by a 40-hex SHA; `timeout-minutes` on every job; `persist-credentials: false` on checkout; Node 24; `npm ci --ignore-scripts`; runs `npm run verify` with `CARDEA_REQUIRE_CONTAINER=1`; runs `npm pack` for `@cardea/conversation` and `@cardea/receptionist` into a scratch directory; checks both file lists against the allowlist; uploads a short-lived artifact (`retention-days: 1`) holding the tarballs' file lists. It has no `npm publish`, `gh release`, `git push` or `git tag` step and references no secret.
+  - `packages/conversation/package.json` and `apps/receptionist/package.json`: a `files` allowlist of exactly `dist/`, `package.json`, `LICENSE`, `README.md` (npm adds `package.json`, `LICENSE` and `README.md` automatically; the test compares the file list `npm pack --dry-run --json` returns, with the three automatic files, to the allowlist). Both package versions are `0.1.0-dev.0`; the application pins the exact engine version `0.1.0-dev.0`. Each package needs a `LICENSE` file or the pack check copies none: create `LICENSE` and `README.md` files in each package directory only if missing (copy the root licence text from F1a; the README is two sentences naming the package).
+  - `test/scripts/pack.test.ts` (root `test/`): B7.1 tarball contents equal the allowlist and hold no `.pHive`, `test`, `scripts` or `.env*`; B7.4 version is a `-dev` pre-release in every package file and equals `0.1.0-dev.0`; B7.6 both tarballs install into an empty directory and `cardea version` runs and prints `0.1.0-dev.0`; B7.7 the F1a scan rules pass over the unpacked tarballs (run `scripts/scan.mjs` against the unpacked directories; if the F1a scan has no root option, add a `--root <dir>` option and test it).
+  - `test/workflows/lint.test.ts`: add the dry-run entry to the permission table and the case "dry-run cannot write, publish or use secrets" (B7.2).
+  - `scripts/audit-exceptions.json` and `scripts/audit-check.mjs`; `scripts/verify` runs `audit-check` as the `npm audit --omit=dev` step. The exception file is `{ "exceptions": [ { "advisory": "<GHSA id>", "reason": "<text>", "expires": "YYYY-MM-DD" } ] }` and starts with an empty list. `audit-check.mjs` runs `npm audit --omit=dev --json`, ignores only the advisories listed and unexpired, fails on any remaining advisory of severity high or critical (lower severities are printed, not failures), and fails naming the entry on an expired exception. The script accepts `--input <file>` (a saved `npm audit` JSON) and `--today <date>` so the test needs no network. Test file `scripts/audit-check.test.ts`.
+  - `docs/contributing.md` is NOT edited here (the handoff story does it).
+
+  B7.3 evidence (manual): run the dry-run job once by hand on the branch with `gh workflow run release-dry-run.yml --ref feat/cardea-s0-f7-handoff`; it succeeds and the artifact lists the allowed files; paste the run link and the file list in the PR description.
+
+  Out of scope (do NOT do): `release.yml`, `scripts/release-gate`, a tag, a GitHub release, version `0.1.0`, SECURITY.md, a history scan, compose and image publishing, the `dev` to `main` PR (all the next epic's hosting and first-release slices). The application depends on the exact engine version, so installing both tarballs works.
+
+  Demonstrate:
+  gh workflow run release-dry-run.yml --ref feat/cardea-s0-f7-handoff    # succeeds; artifact: dist/, package.json, LICENSE, README only
+  npm pack --dry-run -w @cardea/conversation -w @cardea/receptionist
+  npm test -- pack workflows
+  npm run verify
+acceptance_criteria:
+- 'B7.1 — Given each tarball, then its file list equals the allowlist and holds no `.pHive`, `test`, `scripts` or `.env*`. Named tests: [`pack.test.ts` > "tarball contents equal the allowlist"]'
+- 'B7.2 — Given the dry-run workflow, then it is `workflow_dispatch` only, has `contents: read` and no `contents: write`, uses SHA-pinned actions, has no `npm publish`, `gh release`, `git push` or `git tag` step, and references no secret. Named tests: [`lint.test.ts` > "dry-run cannot write, publish or use secrets"]'
+- B7.3 — Given the dry-run job run once by hand on the branch, then it succeeds and the artifact lists the allowed files. [manual evidence in the PR]
+- 'B7.4 — Given the version in all package files, then it is `0.1.0-dev.0` and `GET /health` reports it. Named tests: [`http/health.test.ts` already; plus `pack.test.ts` > "version is a -dev pre-release"]'
+- 'B7.6 — Given `npm pack` of both packages, when the two tarballs are installed into an empty directory, then `cardea version` runs and prints `0.1.0-dev.0`. Named tests: [`pack.test.ts` > "both tarballs install into an empty directory and cardea version runs"]'
+- 'B7.7 — Given the unpacked tarballs, when the scan rules of F1a run over them, then they exit 0. Named tests: [`pack.test.ts` > "scan rules pass over the unpacked tarballs"]'
+- 'B7.8 — Given the audit exception file, when it holds an entry past its expiry date, then `verify` fails naming the entry; given an unexpired entry, then it suppresses only its advisory. Named tests: [`scripts/audit-check.test.ts` > "expired exception fails verify"; "exception suppresses only its advisory"]'
+- 'Requirements covered: R0.1, R0.11.'
+- '`npm run verify` passes (lint, typecheck, build, test, scan, docs-check, smoke) on the story branch.'
+- 'security review per the plan audit: the dry-run workflow has `contents: read` only, SHA-pinned actions, no publish, release, push or tag step and no secret, and tarballs hold no `.pHive`, tests, scripts or `.env*`.'
+metric:
+  applies: true
+  name: release.tarball_files_outside_allowlist
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm pack --dry-run --json -w @cardea/conversation -w @cardea/receptionist` and count entries outside dist/, package.json, LICENSE, README.md; the value must be 0.
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: step-1
+  description: 'Write the failing tests: `pack.test.ts` (contents, version, install and run, scan over unpacked tarballs), the `lint.test.ts` dry-run cases, and `scripts/audit-check.test.ts` (expired exception fails verify naming the entry; an unexpired exception suppresses only its advisory).'
+  agent: tester
+- id: step-2
+  description: Add the `files` allowlists, package LICENSE and README files if missing, and set versions to `0.1.0-dev.0` with the exact engine pin.
+  agent: backend-developer
+  depends_on:
+  - step-1
+- id: step-3
+  description: Implement `scripts/audit-check.mjs` and the empty exception file, and add `audit-check` to `scripts/verify`; add a `--root` option to the scan only if needed.
+  agent: backend-developer
+  depends_on:
+  - step-2
+- id: step-4
+  description: Write `.github/workflows/release-dry-run.yml` pinned by SHA (look up SHAs with `gh api` at build time and record the date).
+  agent: backend-developer
+  depends_on:
+  - step-3
+- id: step-5
+  description: Run the dry-run job once by hand and record the run link and the file list; run `npm run verify`.
+  agent: tester
+  depends_on:
+  - step-4
+- id: step-6
+  description: Review the workflow permissions, pinning and absence of write steps and secrets.
+  agent: reviewer
+  depends_on:
+  - step-5
+context:
+  codebase: .
+  key_files:
+  - .github/workflows/release-dry-run.yml
+  - test/scripts/pack.test.ts
+  - test/workflows/lint.test.ts
+  - scripts/audit-exceptions.json
+  - scripts/audit-check.mjs
+  - scripts/audit-check.test.ts
+  - scripts/verify
+  - scripts/scan.mjs
+  - packages/conversation/package.json
+  - apps/receptionist/package.json
+  tech_stack:
+  - typescript
+  - node 24
+  - npm workspaces
+  - github actions
+  - vitest
+design_decisions:
+- decision: The install test (B7.6) runs `npm install --offline --ignore-scripts` of both tarballs into an empty directory in `$TMPDIR`, relying on the npm cache that `npm ci` filled earlier in `verify`; if the cache lacks a package the test fails with a message saying so.
+  rationale: Vitest must not use the network (Part 3), yet an install needs the dependency tree; the cache from the same verify run is the only offline source. CI runs `npm ci` first.
+- decision: '`audit-check` fails on high or critical advisories not covered by an unexpired exception; lower severities are printed only.'
+  rationale: B7.8 names expiry and suppression but not the severity floor; high and critical is the common release bar and keeps `verify` from failing on noise.
+- decision: The exception file is JSON with `advisory`, `reason` and `expires` per entry and starts empty.
+  rationale: B7.8 requires a reason and an expiry per entry; an empty start means no suppression until a reviewed change adds one.
+- decision: 'The dry-run uploads only file lists as the artifact, with `retention-days: 1`.'
+  rationale: The outline says short-lived artifact listing the allowed files; the tarballs themselves are not needed and keeping them short-lived limits exposure.
+- decision: 'Binding decisions: D11, D14, D28 (CI fallback), D12 and D23 (no release in this epic).'
+  rationale: Recorded in docs/deep-dive/02-decisions-and-open-questions.md.
+risks:
+- severity: low
+  description: A tarball install cannot resolve the workspace dependency (risk 16).
+  mitigation: The application pins the exact engine version and the test packs and installs both into an empty directory.
+- severity: medium
+  description: GitHub Actions is unavailable, so B7.3 cannot be shown (risk 3).
+  mitigation: 'If the account cannot run Actions, record the D28 fallback in the PR: local `verify` and the pre-push hook gate the PR, and the dry-run evidence is deferred to the operator.'
+- severity: low
+  description: Action SHAs or tool versions drift (risk 15).
+  mitigation: Pin from `gh api` at build time; Dependabot already covers actions.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Phase F7 and risks 3, 15 and 16
+- path: test/workflows/lint.test.ts
+  relevant_excerpt: workflow lint cases from F0
+- path: scripts/scan.mjs
+  relevant_excerpt: strict scan from F1a
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/contributing.md` and `.pHive/CONTEXT.md` are updated by `f7-handoff-dod`; this story''s PR notes carry the dry-run evidence.'
+- concern: trust-boundary
+  applies: false
+  note: This story neither reads nor passes outside text to a model or an output.
+- concern: guest-leak-prevention
+  applies: false
+  note: This story produces no guest-facing output and touches no public route.
+- concern: identity-isolation
+  applies: false
+  note: This story sends no email and writes no calendar; no outreach or protected identity is referenced.
+- concern: generic-core
+  applies: true
+  note: Tarballs hold no `.pHive`, tests, scripts or `.env*`; the scan runs over the unpacked tarballs; no host path or personal data in the workflow or fixtures.
+- concern: conservative-automation
+  applies: false
+  note: This story adds no policy rule, verdict path, automated guest reply or pipeline dependency call.
+- concern: receptionist-scoping
+  applies: false
+  note: This story adds no table, query or knowledge access keyed by receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: '`npm run verify` stays the one command; the install test proves a packed install runs `cardea version`.'
+- concern: pr-and-release-process
+  applies: true
+  note: 'Core: the dry run cannot write (`contents: read` only), cannot publish and uses no secret; `verify` gains `audit-check`, which CI inherits because it runs the same script.'
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: This story calls no sibling god or external provider.
+- concern: engine-boundary
+  applies: false
+  note: No change under packages/conversation; the engine boundary test must keep passing unchanged.
+- concern: operation-parity
+  applies: false
+  note: This story adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: Uses `npm pack`, `npm audit` and the existing scan; the only new code is the small exception filter.
+- concern: conversation-safety
+  applies: false
+  note: This story does not touch the conversation engine, a voice runtime, prompts, limits or the monitor.

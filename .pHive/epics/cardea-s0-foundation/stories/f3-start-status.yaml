@@ -1,0 +1,211 @@
+id: f3-start-status
+epic: cardea-s0-foundation
+title: start command, composition root wiring and the status operation
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- f3-listeners-auth
+wave: W4
+action_id: F3A-04
+description: |
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+
+  WHAT. Wire the listeners into the composition root and add `cardea start`. `start` requires an initialized home, loads every healthy receptionist from the registry (a blocked
+  receptionist degrades alone and is reported, the rest start), prints the URL and one line per receptionist, serves `/api/v1/status` behind the token, and prints
+  "Not connected to any channel yet: this version cannot take calls". Also add the `status.get` operation, register the `token` and `doctor` commands next to `start` in
+  the CLI entry, extend the F2 smoke check, and write the README service section and `.env.example` notes. WHY. R0.3, R0.5, R0.6: `start` must work with nothing configured and the
+  network off, and a newcomer must not be left wondering why nothing answers a call.
+
+  IN SCOPE. `src/core/main.ts` (loads receptionists from the registry per request; accepts `CARDEA_HOST=0.0.0.0`; it is the only place that will later call `mount`, and passes a no-op now),
+  `src/cli/main.ts`, `src/cli/commands/start.ts`, `src/operations/ops/status.ts` (`status.get`), `src/log/audit.ts` (wire the `public_listener_enabled` row to the real audit sink),
+  `scripts/verify` and the F2 smoke step (extended with start, 401 and 200 checks), `README.md`, `.env.example`, tests. OUT OF SCOPE. Any channel, adapter or settings in the status
+  output (F4, F5), public routes, the container (F3b), the F6b control routes.
+
+  INTERFACES (copied from the outline).
+  ```ts
+  // GET /api/v1/status  (bearer)  ->  { receptionists: [{ slug, brand, state: "ready"|"blocked", reason? }] }
+  ```
+  Commands: `cardea start` (requires an initialized home; refuses with the bind error when the port is in use). `status.get` is a read-scope operation returning the same shape. `start` is not an
+  operation (the F6b parity exclusion list names it with a reason: it owns the process).
+  Output of `start`: the operator URL, one line per receptionist (`slug`, brand, `ready` or `blocked: <reason>`), and the line "Not connected to any channel yet: this version cannot take calls".
+  Demonstration (from the outline), run with `CARDEA_HOME` set to a fresh directory made by `mktemp -d` below `TMPDIR`:
+  ```
+  cardea doctor
+  cardea token show --header-file "$CARDEA_HOME/auth.hdr"
+  cardea start &                                  # URL and one line per receptionist
+  curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status       # 401
+  curl -s -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/status              # studio, personal: ready
+  cardea start                                    # refuses: port in use
+  CARDEA_PUBLIC_PORT=8752 cardea start            # refuses: one port for both
+  chmod 644 "$CARDEA_HOME/secrets.env"; cardea doctor    # fails with the fix
+  ```
+  README service section and `.env.example` document: `CARDEA_HOST`, `CARDEA_PORT`, `CARDEA_PUBLIC_PORT` (unset by default), `CARDEA_PUBLIC_HOST` (default `127.0.0.1`), `CARDEA_PUBLIC_BASE_URL` (unset by default),
+  `token show --header-file`, `token rotate`, `doctor`; `.env.example` lists names only, no values.
+acceptance_criteria:
+- 'B3.7 — Given nothing configured and the network off, When `start` runs, Then it starts healthy, and
+  with no receptionists it reports zero. Test: `test/http/status.test.ts` > "starts healthy with nothing
+  configured".'
+- 'B3.8 — Given an initialized home with two receptionists, When `start` runs, Then it prints the URL
+  and one line per receptionist and `/api/v1/status` lists both as ready. Test: `test/http/status.test.ts`
+  > "lists every healthy receptionist".'
+- 'B3.9 — Given a service already on the port, When `start` runs again, Then the bind fails and it refuses.
+  Test: `test/http/listeners.test.ts` > "second start refuses on the bind".'
+- 'B3.14 — Given `start` with no channel adapters, When it prints, Then its output says calls are not
+  available yet. Test: `test/cli/start.test.ts` > "start says no channel is connected yet".'
+- A receptionist whose store is blocked appears as `blocked` with a reason while the others are `ready`
+  (test in `test/http/status.test.ts`).
+- The extended smoke step starts the service, sees 401 without the token and 200 with it, and stops it;
+  `scripts/verify` still ends `VERIFY OK <commit> <date>`.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.3 (start, Node check, port in use), R0.5 (zero receptionists healthy), R0.6
+  first bullet.'
+- 'Security review per the plan audit: `start` binds to loopback by default, the public listener stays
+  off and audited when on, the composition root is the only place that hands `mount` to the public server,
+  and the token is read only through the token reader.'
+metric:
+  applies: true
+  name: service.start_to_health_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 5
+  window: story integrate step
+  source:
+    kind: manual
+    ref: time from launching `cardea start` against a home with two receptionists to the first 200 from
+      /health, on a developer laptop, run three times and take the median
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: Write failing tests first for B3.7, B3.8, B3.9 and B3.14, the blocked-receptionist case,
+    and the extended smoke assertions; use ephemeral ports and a `mktemp -d` home below `TMPDIR`.
+  agent: tester
+- id: s2
+  description: 'Wire `core/main.ts`: resolve the listen config, build both servers through `startListeners`
+    with the real audit sink and token reader, list receptionists from the registry per request, report
+    a blocked receptionist without stopping the rest, pass a no-op `mount`.'
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add `cli/commands/start.ts` and the `status.get` operation; register `start`, `token` and
+    `doctor` in `cli/main.ts` and make `start` refuse an uninitialized home with a message naming `cardea
+    init`.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Extend the F2 smoke step and `scripts/verify` with the start, 401 and 200 checks; keep
+    verify's stop-at-first-failure rule.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write the README service section and the `.env.example` entries (names only), including
+    the "this version cannot take calls" sentence and the loopback publishing rule.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `npm run verify`, then the demonstration commands, and record the tails.
+  agent: tester
+  depends_on:
+  - s5
+- id: s7
+  description: Review the composition root for the trust boundary, per-receptionist isolation of a blocked
+    receptionist, and that no new file is written outside the home.
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/core/main.ts
+  - apps/receptionist/src/cli/main.ts
+  - apps/receptionist/src/cli/commands/start.ts
+  - apps/receptionist/src/operations/ops/status.ts
+  - apps/receptionist/src/log/audit.ts
+  - scripts/verify
+  - README.md
+  - .env.example
+  - apps/receptionist/test/http/status.test.ts
+  - apps/receptionist/test/http/listeners.test.ts
+  - apps/receptionist/test/cli/start.test.ts
+  tech_stack:
+  - typescript
+  - fastify 5
+  - commander
+  - vitest
+  - bash
+design_decisions:
+- decision: This story owns every edit to `src/core/main.ts`, `src/cli/main.ts` and `scripts/verify` in
+    the phase.
+  rationale: Part 10 serialises stories that touch the composition root and the verify script; the other
+    F3a stories export modules only.
+- decision: A blocked receptionist is reported with state `blocked` and a reason, and never prevents the
+    service from starting.
+  rationale: 'Concern conservative-automation and R0.5: one broken receptionist degrades alone. Bound
+    by D10.'
+- decision: The smoke extension reuses the F2 smoke step instead of adding a new verify step.
+  rationale: Keeps verify's stage list stable and runs the same commands as the demonstration (D11).
+risks:
+- severity: med
+  description: Tests collide on port 8752 on a shared machine.
+  mitigation: Tests bind ephemeral ports; the smoke step picks a free port and sets `CARDEA_PORT`.
+- severity: med
+  description: '`CARDEA_HOST=0.0.0.0` is set outside a container and exposes the operator listener.'
+  mitigation: The doctor `warn` from f3-doctor and the README loopback publishing rule.
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F3a: Demonstrate block, B3.7, B3.8, B3.9, B3.14'
+- path: README.md
+  relevant_excerpt: service section to be written by this story
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README service section and `.env.example`; docs-check (F1b) must still pass.
+- concern: trust-boundary
+  applies: true
+  note: The composition root is the only module that hands `mount` to the public server; the public listener
+    stays off by default and audited when on.
+- concern: guest-leak-prevention
+  applies: true
+  note: The public listener serves nothing; the status route is operator-only and bearer-protected.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: false
+  note: Adds no example data beyond what the checklist already covers.
+- concern: conservative-automation
+  applies: true
+  note: A blocked receptionist degrades alone; `start` says plainly that calls are not available.
+- concern: receptionist-scoping
+  applies: true
+  note: One receptionist is resolved at a time per request; a blocked receptionist is isolated from the
+    others.
+- concern: easy-standalone-setup
+  applies: true
+  note: '`start` works with nothing configured and no network; its errors name the fix; README and `.env.example`
+    are updated.'
+- concern: pr-and-release-process
+  applies: true
+  note: Smoke extension joins `npm run verify`, which CI runs.
+- concern: standalone-and-pantheon-modes
+  applies: false
+  note: No sibling god or external provider is called.
+- concern: engine-boundary
+  applies: false
+  note: Does not touch packages/conversation and adds no adapter contract.
+- concern: operation-parity
+  applies: true
+  note: '`status.get` is a registered operation; `start` goes on the F6b exclusion list with the reason
+    "owns the process"; the command modules stay thin.'
+- concern: reuse-before-build
+  applies: false
+  note: Introduces no new capability, protocol client or dependency.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the conversation engine, voice runtime, prompts, limits or monitor.

@@ -1,0 +1,54 @@
+epic_id: cardea-s0-foundation
+phase: planned
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+escalations:
+- trigger: security:plan-audit
+  placement: pre-exec
+  severity: moderate
+  stories:
+  - f0-verify-ci
+  - f1-scan-rules
+  - f1-guard-hooks
+  - f2-slug-paths
+  - f2-home-token
+  - f3-listeners-auth
+  - f3-token-cmds
+  - f3-dockerfile
+  - f4-safety-types
+  - f4-registry-resolver
+  - f4-secrets-local
+  - f5-safety-settings
+  - f5-guarded-reader
+  - f6-apply-rollback
+  - f6b-mcp-spike
+  - f6b-api-from-operations
+  - f6b-api-guards
+  - f6b-mcp-server
+  - f6b-approvals
+  - f6b-untrusted-envelope
+  - f6b-scopes-tokens
+  - f6b-confirm-audit
+  - f6b-listener-isolation
+  - f6b-parity-docs
+  reason: 'architect: new public listener and an unauthenticated Google Calendar watch endpoint contradict the settled two-public-paths rule; brand-config secrets and selector scoping need per-scope design
+    | security-reviewer: S0 fixes the structures (scope type, listener isolation, secrets and log hygiene) that every later trust-boundary guarantee rests on, and the draft defers them | tpm: two-listener
+    boundary unverified for edge reachability; connector methods carry no account or brand scope; audit secret rejection is name-based only; C1 adds a third public endpoint'
+  raised_by: architect, security-reviewer, tpm
+  note: 're-scoped 2026-12-11 after the direction change (D8-D11): path traversal and receptionist binding, secret handling in the CLI, public vs private knowledge capability, release gate without branch
+    protection, history scan before going public | 2026-12-12: plan audit run twice on the structured outline (initial and delta for D25-D42); all must-fix findings applied; diff-only pass due before F4
+    merges'
+  raised_at: '2026-12-11T00:00:00Z'
+  status: passed
+- trigger: security:impl-audit
+  placement: post-exec
+  severity: minor
+  stories:
+  - f5-swap-proof
+  - f6-apply-rollback
+  - f6b-parity-docs
+  reason: 'architect: audit_log and jobs.payload_json / last_error secret and body hygiene needs an implementation audit'
+  raised_by: architect
+  raised_at: '2026-12-11T00:00:00Z'
+story_count: 54

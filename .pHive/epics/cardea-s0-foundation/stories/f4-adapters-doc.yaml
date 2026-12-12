@@ -1,0 +1,165 @@
+id: f4-adapters-doc
+epic: cardea-s0-foundation
+title: docs/adapters.md first part and the docs-check statements; plan-audit gate
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- f4-engine-types
+- f4-safety-types
+- f4-paper-calls-adapter
+- f4-registry-resolver
+- f4-secrets-local
+- f4-conformance-testing
+- f4-adapters-cli-doctor
+wave: W6
+action_id: F4-08
+description: |
+  Phase F4 (wave W6). Branch `feat/cardea-s0-f4-adapter-mechanism`, pull request to `dev`, squash merge by the operator after CI is green and after the `security:plan-audit` gate is complete (the gate sits on f4-adapters-doc, before the F4 PR merges). Squash message: "Add the adapter mechanism, the Transport port and the secrets contract to the conversation engine package and the secrets.local adapter in the application." No release, no tag. Paths under `src/` and `test/` belong to `packages/conversation/` when the story says engine, and to `apps/receptionist/` when it says application. The F4 stories run one after another in the table order of Part 10 (engine-types, safety-types, paper-calls-adapter, registry-resolver, secrets-local, conformance-testing, adapters-cli-doctor, adapters-doc); every one of them edits the engine's `src/index.ts`, so only f4-paper-calls-adapter may run beside another story.
+
+  WHAT. Write the first part of `docs/adapters.md` (capabilities, descriptor, scope, key grammar, trusted in-process code, no dynamic loading, who mounts routes, what the boundary tests are and are not, secure-erase limits, where adapters live),
+  add the required statements to `scripts/docs-check.mjs`, and update the README. This is the last story of F4 and the place where the `security:plan-audit` gate sits: the F4 pull request does not merge until that audit is complete.
+  WHY. R0.13 and R0.14: the next epic's author, and any later adapter author, needs one document that states the contract and the limits plainly, and docs-check must keep the limits from being edited out.
+
+  IN SCOPE. `docs/adapters.md` (the file already holds the paper phone-channel adapter from f4-paper-calls-adapter and the "Contact assurance" section from f4-safety-types; keep both and add the sections below around them), `scripts/docs-check.mjs`, `README.md`.
+  OUT OF SCOPE. Settings and memory text (F5), the wizard worked example (F6), the control-surface text (F6b), any code.
+
+  SECTIONS TO WRITE. (1) Capabilities: the ten ids and what each means (engine five, application five, `channel` with kinds `message` and `live`), and that `calls` and `meetings` do not exist. (2) The descriptor, with `descriptorVersion`, route templates as types only, and `routes` rejected in this version.
+  (3) Scope and the scoped handle, the key grammar and the encoding, declared names only, install default and `receptionistOnly`. (4) The lifetime rule: one singleton instance per receptionist and revision, and `dispose()` must drain. (5) Side-by-side adapters and the reserved selection hook (D34).
+  (6) Conformance harness and how to write a suite. (7) The conversation-safety contract in a short paragraph (the three layers; types and stated rules only in this epic; the monitor and the 37 cases are next-epic acceptance conditions).
+  (8) The limits, stated verbatim where docs-check requires them (below).
+
+  REQUIRED STATEMENTS (B4.24) checked by docs-check, each as an exact phrase: "core mounts adapter routes; the public module never sees adapters", "no dynamic loading", "lint, not a sandbox", "not secure erase", "trusted in-process code" and "no adapters outside this repository".
+  Also required by B4.14 and B4.35: the phrase "no dynamic loading" and the sentence that only the channel adapter sets contact assurance. The README gains a short Adapters section that links to `docs/adapters.md` and repeats the three limits an operator must know: 0600 files protect against other local users only, nothing is encrypted at rest, environment variables show in `/proc` and `docker inspect`.
+acceptance_criteria:
+- 'B4.24 — Given `docs/adapters.md`, Then docs-check finds "core mounts adapter routes; the public module
+  never sees adapters", "no dynamic loading", "lint, not a sandbox", "not secure erase", "trusted in-process
+  code" and "no adapters outside this repository". Test: docs-check > "adapters.md carries the required
+  statements" (a case in `scripts/docs-check.mjs`, run by `npm run verify`).'
+- '`docs/adapters.md` still holds the paper phone-channel adapter and its gap list (docs-check case from
+  f4-paper-calls-adapter passes) and the contact-assurance statement.'
+- Every capability id named in the document is one of the ten, and the document never uses `calls` or
+  `meetings` as a capability id.
+- The README Adapters section exists and links to `docs/adapters.md`; the scan (F1a) finds no personal
+  data or host path in either file.
+- The `security:plan-audit` gate is recorded in the story episode as complete, widened to adapter secret
+  scoping and key encoding, the drain rule, reader wrapping, adapter route templates and the conversation-safety
+  design of D38 (the three layers, the reserved limits, verdict and monitor types, and the existing scope
+  enforcement of the memory read path), before the F4 pull request merges.
+- '`npm run verify` passes.'
+- 'Requirements covered: R0.13 (docs), R0.14 (documented adapter contract).'
+- 'Security review per the plan audit: the document states the limits (trusted in-process code, lint not
+  a sandbox, not secure erase, no dynamic loading, no adapters outside this repository) and docs-check
+  fails if any is removed.'
+metric:
+  applies: false
+  justification: Documentation story whose outcome is a docs-check pass; no measurable quantity moves.
+steps:
+- id: s1
+  description: 'Write the failing docs-check cases first: the six required statements, the contact-assurance
+    sentence, and the ten capability ids with no `calls` or `meetings`.'
+  agent: tester
+- id: s2
+  description: Write the sections above in `docs/adapters.md`, preserving the paper adapter and contact-assurance
+    sections, and the README Adapters section.
+  agent: technical-writer
+  depends_on:
+  - s1
+- id: s3
+  description: Read the document against the code of every earlier F4 story and fix any statement the
+    code does not support; list in the story episode anything the document admits is not built.
+  agent: architect
+  depends_on:
+  - s2
+- id: s4
+  description: Run `npm run verify` and record the tail.
+  agent: tester
+  depends_on:
+  - s3
+- id: s5
+  description: Run the `security:plan-audit` with the security reviewer on the F4 branch as a whole and
+    record the findings and their resolution before the PR is marked ready.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  codebase: .
+  key_files:
+  - docs/adapters.md
+  - scripts/docs-check.mjs
+  - README.md
+  tech_stack:
+  - markdown
+  - node (docs-check script)
+design_decisions:
+- decision: This story depends on every other F4 story (as Part 10 states) and carries the plan-audit
+    gate.
+  rationale: The audit needs the whole mechanism in view and the outline sets it before the F4 PR merges
+    (Delivery process, Gates).
+- decision: The required statements are checked as exact phrases.
+  rationale: A phrase check is the cheapest way to stop a limit being softened later (D14 interim honesty
+    about limits).
+- decision: The document restates, in plain terms, that the safety contract here is types and stated rules.
+  rationale: Prevents the document from implying a monitor or a runtime exists before the next epic builds
+    them (D38).
+risks:
+- severity: high
+  description: The mechanism is documented as stronger than it is (boundary tests as a sandbox, 0600 as
+    encryption).
+  mitigation: The six required statements and the README limits are checked by docs-check.
+- severity: med
+  description: The plan audit finds a descriptor or key-shape problem late.
+  mitigation: Audit runs on the whole F4 branch before merge; F4 and F5 may amend the descriptor with
+    a recorded change in the same PR (risk 1).
+references:
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: 'Part 2, Phase F4: docs/adapters.md, B4.24; Delivery process, Gates'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D16 to D19, D22, D29, D33, D34, D38, D42 (decisions this phase rests on)
+- path: docs/adapters.md
+  relevant_excerpt: the paper phone-channel adapter and contact-assurance sections to keep
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: 'This story is the documentation: `docs/adapters.md`, README Adapters section and docs-check statements.'
+- concern: trust-boundary
+  applies: true
+  note: States the limits of the secrets and adapter trust model plainly; no untrusted text is processed.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Examples use placeholder names and example values only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated guest reply.
+- concern: receptionist-scoping
+  applies: true
+  note: Documents per-receptionist instances, scoped secrets and the install default rule.
+- concern: easy-standalone-setup
+  applies: true
+  note: The README Adapters section is part of the first-run reading path.
+- concern: pr-and-release-process
+  applies: true
+  note: docs-check runs in `npm run verify` and CI; the plan audit gates the F4 merge.
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: States that adapters are repository-local, standalone first, with Pantheon as a later connector.
+- concern: engine-boundary
+  applies: true
+  note: Documents what lives in the engine and what the application and core add.
+- concern: operation-parity
+  applies: false
+  note: Adds, changes or removes no CLI command, setting or operator action.
+- concern: reuse-before-build
+  applies: true
+  note: 'The reuse brief was read: the document points to the brief for wrap-versus-build choices and
+    repeats none of its dated figures.'
+- concern: conversation-safety
+  applies: true
+  note: Documents the three-layer contract as types and rules in this epic, with the monitor and catalogue
+    as next-epic conditions.
