@@ -1,0 +1,163 @@
+// The registry, `<home>/instance.db`: which receptionists exist, their state, the instance id and
+// the install-level audit. It never opens a receptionist's file; receptionist-store.ts does that.
+import { lstatSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  type AuditActor,
+  type AuditKind,
+  newOpaqueId,
+  recordReceptionistCreated,
+  writeSystemAudit,
+} from '../log/audit.js';
+import { migrate } from './migrate.js';
+import { type HomePath, parseSlug, type Slug } from './slug.js';
+import { openStore, type Store, StoreOpenError } from './sqlite.js';
+
+export const INSTANCE_DB = 'instance.db';
+
+/** `pragma application_id` of instance.db ("CRG1"); a different file at that path fails the open. */
+export const REGISTRY_APPLICATION_ID = 0x43524731;
+
+/** The registry migrations, next to this module in `src/` and, after `build`, in `dist/`. */
+export const REGISTRY_MIGRATIONS = fileURLToPath(new URL('./migrations/registry/', import.meta.url));
+
+export type ReceptionistState = 'ready' | 'blocked';
+
+export interface ReceptionistRow {
+  id: string;
+  slug: Slug;
+  brand: string;
+  blurb: string;
+  state: ReceptionistState;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface SystemAuditEntry {
+  id: string;
+  kind: AuditKind;
+  at: string;
+  receptionistId: string | null;
+}
+
+export interface SystemStore {
+  readonly home: HomePath;
+  /** Generated on the first open and stored in the registry `meta`; every receptionist file carries it too. */
+  readonly instanceId: string;
+  /** Registry migrations this open applied (empty when the registry was already current). */
+  readonly applied: readonly string[];
+  listReceptionists(): Promise<ReceptionistRow[]>;
+  getReceptionist(slug: Slug): Promise<ReceptionistRow | undefined>;
+  /**
+   * Records a receptionist whose file is already built and migrated: the `audit_log` row in its
+   * file, then the registry row and the `system_audit` row in one registry transaction.
+   */
+  registerReceptionist(
+    receptionist: Store,
+    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
+  ): Promise<void>;
+  /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
+  setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
+  listSystemAudit(): Promise<SystemAuditEntry[]>;
+  close(): Promise<void>;
+}
+
+interface RawRow {
+  id: string;
+  slug: string;
+  brand: string;
+  blurb: string;
+  state: ReceptionistState;
+  last_error: string | null;
+  created_at: string;
+}
+
+const SELECT_ROW = 'select id, slug, brand, blurb, state, last_error, created_at from receptionists';
+
+// A registry read is a slug entry point: the stored slug goes through parseSlug again.
+function toRow(raw: RawRow): ReceptionistRow {
+  const parsed = parseSlug(raw.slug);
+  if (!parsed.ok) {
+    throw new StoreOpenError('bad_registry_slug', `the registry holds an invalid slug (${parsed.reason})`);
+  }
+  return {
+    id: raw.id,
+    slug: parsed.slug,
+    brand: raw.brand,
+    blurb: raw.blurb,
+    state: raw.state,
+    lastError: raw.last_error,
+    createdAt: raw.created_at,
+  };
+}
+
+/** Opens `<home>/instance.db`, creating and migrating it when needed. The home must already exist. */
+export async function openSystemStore(home: HomePath, opts: { migrationsDir?: string } = {}): Promise<SystemStore> {
+  let stat: ReturnType<typeof lstatSync> | undefined;
+  try {
+    stat = lstatSync(home);
+  } catch {
+    stat = undefined;
+  }
+  if (stat === undefined || stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new StoreOpenError('bad_home', `${home} is not a directory; run cardea init to create the instance home`);
+  }
+
+  const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
+  let instanceId: string;
+  let applied: string[];
+  try {
+    ({ applied } = await migrate(store, opts.migrationsDir ?? REGISTRY_MIGRATIONS));
+    instanceId = await store.transaction(async (tx) => {
+      await tx.run("insert into meta (key, value) values ('instance_id', ?) on conflict (key) do nothing", [
+        newOpaqueId(),
+      ]);
+      const row = await tx.get<{ value: string }>("select value from meta where key = 'instance_id'");
+      return row?.value ?? '';
+    });
+  } catch (error) {
+    await store.close();
+    throw error;
+  }
+
+  return {
+    home,
+    instanceId,
+    applied,
+    listReceptionists: async () =>
+      (await store.all<RawRow>(`${SELECT_ROW} order by created_at, slug`)).map((raw) => toRow(raw)),
+    getReceptionist: async (slug) => {
+      const raw = await store.get<RawRow>(`${SELECT_ROW} where slug = ?`, [slug]);
+      return raw === undefined ? undefined : toRow(raw);
+    },
+    registerReceptionist: (receptionist, input) =>
+      recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, (tx) =>
+        tx
+          .run(
+            "insert into receptionists (id, slug, brand, blurb, state, created_at) values (?, ?, ?, ?, 'ready', ?)",
+            [input.id, input.slug, input.brand, input.blurb, new Date().toISOString()],
+          )
+          .then(() => undefined),
+      ),
+    setReceptionistState: (id, state, lastError) =>
+      store.transaction(async (tx) => {
+        const before = await tx.get<{ state: ReceptionistState }>('select state from receptionists where id = ?', [id]);
+        if (before === undefined) throw new Error(`no receptionist with id ${id} in the registry`);
+        await tx.run('update receptionists set state = ?, last_error = ? where id = ?', [state, lastError, id]);
+        if (before.state !== state) {
+          await writeSystemAudit(tx, {
+            kind: state === 'blocked' ? 'receptionist_blocked' : 'receptionist_ready',
+            receptionistId: id,
+          });
+        }
+      }),
+    listSystemAudit: async () =>
+      (
+        await store.all<{ id: string; kind: AuditKind; at: string; receptionist_id: string | null }>(
+          'select id, kind, at, receptionist_id from system_audit order by at, rowid',
+        )
+      ).map((row) => ({ id: row.id, kind: row.kind, at: row.at, receptionistId: row.receptionist_id })),
+    close: () => store.close(),
+  };
+}

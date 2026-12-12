@@ -2,7 +2,7 @@
 // still change and a later Node may rename it; keeping the import here makes that a one-file change.
 // `openSqlite` is the sync driver proof; `openStore` is the Promise-returning Store everything else uses.
 import { closeSync, constants as fsConstants, lstatSync, openSync } from 'node:fs';
-import { DatabaseSync, type SQLInputValue, constants as sqliteConstants, type StatementSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue, type StatementSync, constants as sqliteConstants } from 'node:sqlite';
 
 export interface SqliteHandle {
   /** From `select sqlite_version()`. */
