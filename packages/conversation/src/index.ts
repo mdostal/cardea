@@ -29,15 +29,32 @@ export {
   type SecretBackend,
 } from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
-export type {
-  ConversationLimits,
-  ConversationMonitor,
-  GuardReasonCode,
-  GuardVerdict,
-  MonitorEvent,
+export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
+export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export {
+  type Action,
+  type ContactSessionRate,
+  type ConversationLimits,
+  type ConversationMonitor,
+  createOperatorTargets,
+  defaultLimits,
+  type GuardContext,
+  type GuardReasonCode,
+  type GuardVerdict,
+  type LimitCounter,
+  type LimitEvent,
+  type ModelInput,
+  type MonitorEvent,
+  type OperatorTargetId,
+  type OperatorTargets,
+  type OutputGuard,
+  type ReceptionistSessionLimits,
+  type RecordingControl,
+  validateLimits,
 } from './safety-types.js';
 export { Secret } from './secret.js';
 export { type AdapterSelector, defaultSelector, type SelectorContext } from './selector.js';
+export { runTurnWithSession, type SessionContext } from './session.js';
 export type { Transport } from './transport.js';
 export type {
   ChannelFeature,
@@ -51,4 +68,5 @@ export type {
   Turn,
   TurnHandler,
 } from './turn.js';
+export { TERMINATE_DEADLINE_MS, type TerminateOptions, type VoiceRuntimeContract } from './voice-runtime.js';
 export type { Answers, WizardField, WizardStep } from './wizard-types.js';

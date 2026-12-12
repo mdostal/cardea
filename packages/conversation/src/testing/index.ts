@@ -1,5 +1,6 @@
-// Test helpers for engine consumers: test-only adapters and fakes. The
-// conformance harness lands here in f4-conformance-testing.
+// Test helpers for engine consumers: test-only adapters, fakes and guard pipeline.
+// Imports no test framework.
+export { type GuardPipelineOptions, guardPipeline } from './guard-pipeline.js';
 export {
   type DrainingInstance,
   type DrainingSession,
