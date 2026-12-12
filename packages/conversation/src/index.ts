@@ -44,6 +44,23 @@ export {
   type TurnDecision,
   TurnDecisionSchema,
 } from './loop/actions.js';
+export {
+  type Conversation,
+  type ConversationConfig,
+  type ConversationMemory,
+  createConversation,
+  DEFAULT_MODEL_TIMEOUT_MS,
+  MEMORY_PART_MAX_CHARS,
+  type ScriptedLines,
+} from './loop/conversation.js';
+export {
+  costUnits,
+  createLimitCounter,
+  type EngineLimitCounter,
+  type LimitTotals,
+  normaliseReply,
+} from './loop/limit-counter.js';
+export { buildModelInput, type SystemNoticePart, systemNotice } from './loop/model-input.js';
 export type {
   ActionGate,
   Clock,
