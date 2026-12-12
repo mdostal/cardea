@@ -63,7 +63,10 @@ describe('.env.example', () => {
 
   it('names the instance settings', () => {
     for (const name of ['CARDEA_HOME', 'CARDEA_HOST', 'CARDEA_PORT']) {
-      expect(lines.some((line) => new RegExp(`^#\\s*${name}=?$`).test(line.trim())), name).toBe(true);
+      expect(
+        lines.some((line) => new RegExp(`^#\\s*${name}=?$`).test(line.trim())),
+        name,
+      ).toBe(true);
     }
   });
 });
