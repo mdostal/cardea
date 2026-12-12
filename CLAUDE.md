@@ -19,3 +19,7 @@ Cardea is Pantheon's pre-booking receptionist and calendar gatekeeper god. Read 
 - **Conversation safety (D38)**: the receptionist takes no overrides from the other party, leaks nothing beyond its own receptionist's memory and knowledge, and cannot be looped. Three layers: fixed rules the other party cannot change, hard limits in code outside the model (memory scope, tool access, budgets), and a monitor that can end, hand off or restart a live conversation. A standing adversarial suite runs against every voice runtime and model combination.
 - **Process (D11, D43)**: feature branch → PR to `dev` → PR from `dev` to `main` per epic, then a full release. Every PR names its ticket in the body. Run `scripts/verify` locally and record the result in the PR; a reviewer agent posts the verdict and the review closer merges with a merge commit (the operator does not merge; where a story says "squashed by the operator", read "merged by the review closer"). While GitHub Actions cannot run on this private repo, the local `verify` result is the gate (D28). No direct commits to `dev` or `main`. Raise operator questions on the ticket as `needs-operator`.
 - Agent scratch lives under `/pantheon/scratch/cardea/`.
+
+## Pantheon Ways of Working
+
+Follow `.claude/rules/pantheon-ways-of-working.md` (local tests before every PR, Pantheon local integration merge gate, GitHub Actions is optional final backup/insurance only — never block on GHA, Multica + Mnemosyne + Portunus rules).
