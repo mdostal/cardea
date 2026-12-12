@@ -1,0 +1,178 @@
+// B2.18: every CLI command is a thin wrapper over a registered operation (or a written exclusion),
+// and a command module imports nothing that holds logic. This test runs unchanged in every phase:
+// a command module lives in src/cli/commands/ and exports `registerCommands(program)`.
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Command } from 'commander';
+import { afterAll, describe, expect, it } from 'vitest';
+import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
+import { operationOf, registerOperationCommand } from '../../src/operations/commander.js';
+import { COMMAND_EXCLUSIONS, type CommandExclusion } from '../../src/operations/exclusions.js';
+import { operations } from '../../src/operations/index.js';
+import { initOperation } from '../../src/operations/ops/init.js';
+
+const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
+
+const scratch: string[] = [];
+afterAll(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+});
+
+function commandModules(src: string): string[] {
+  const dir = join(src, 'cli', 'commands');
+  return existsSync(dir) ? listSourceFiles(dir) : [];
+}
+
+function inside(dir: string, path: string): boolean {
+  const rel = relative(dir, path);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/** Imports of command modules that are not commander, operations/, cli/output or cli/prompt. */
+function commandImportFindings(src: string): string[] {
+  const allowed = (from: string, specifier: string): boolean => {
+    if (specifier === 'commander') return true;
+    if (!specifier.startsWith('./') && !specifier.startsWith('../')) return false;
+    const target = resolve(dirname(from), specifier);
+    const bare = target.slice(0, target.length - extname(target).length);
+    return (
+      inside(join(src, 'operations'), target) ||
+      bare === join(src, 'cli', 'output') ||
+      bare === join(src, 'cli', 'prompt') ||
+      inside(join(src, 'cli', 'prompt'), target)
+    );
+  };
+  return commandModules(src).flatMap((file) =>
+    collectModuleReferences(parseFile(file))
+      .filter((ref) => !allowed(file, ref.specifier))
+      .map((ref) => `${relative(src, ref.file)}:${ref.line} imports ${ref.specifier}`),
+  );
+}
+
+function leaves(command: Command, path: string[] = []): { path: string; command: Command }[] {
+  if (command.commands.length === 0) return path.length === 0 ? [] : [{ path: path.join(' '), command }];
+  return command.commands.flatMap((sub) => leaves(sub, [...path, sub.name()]));
+}
+
+/** Commands of `program` that wrap no registered operation and are not excluded; stale exclusions too. */
+function programFindings(program: Command, exclusions: readonly CommandExclusion[]): string[] {
+  const findings: string[] = [];
+  const all = leaves(program);
+  for (const { path, command } of all) {
+    const name = operationOf(command);
+    if (exclusions.some((e) => e.command === path)) continue;
+    if (name === undefined) findings.push(`${path}: wraps no operation and is not in exclusions.ts`);
+    else if (operations.get(name) === undefined) findings.push(`${path}: wraps ${name}, which is not registered`);
+  }
+  for (const e of exclusions) {
+    if (e.reason.trim() === '') findings.push(`exclusion ${e.command}: has no reason`);
+    if (!all.some((leaf) => leaf.path === e.command)) findings.push(`exclusion ${e.command}: names no command`);
+  }
+  return findings;
+}
+
+/** Loads every command module of `src` into one program and checks it. */
+async function commandFindings(src: string, exclusions: readonly CommandExclusion[]): Promise<string[]> {
+  const program = new Command('cardea');
+  const findings: string[] = [];
+  for (const file of commandModules(src)) {
+    const mod = (await import(pathToFileURL(file).href)) as { registerCommands?: (program: Command) => void };
+    if (typeof mod.registerCommands !== 'function') {
+      findings.push(`${relative(src, file)}: exports no registerCommands(program)`);
+    } else {
+      mod.registerCommands(program);
+    }
+  }
+  return [...findings, ...programFindings(program, exclusions)];
+}
+
+/** A fake application source tree in TMPDIR with one command module. */
+function plantedSrc(name: string, contents: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-commands-'));
+  scratch.push(dir);
+  const src = join(dir, 'src');
+  mkdirSync(join(src, 'cli', 'commands'), { recursive: true });
+  writeFileSync(join(src, 'cli', 'commands', name), contents);
+  return src;
+}
+
+describe('CLI commands are thin wrappers (B2.18)', () => {
+  it('every command wraps an operation', async () => {
+    expect(await commandFindings(appSrc, COMMAND_EXCLUSIONS)).toEqual([]);
+  });
+
+  it('fails on a command that wraps no operation', async () => {
+    const rogue = plantedSrc(
+      'rogue.mjs',
+      "export function registerCommands(program) {\n  program.command('rogue').action(() => {});\n}\n",
+    );
+    expect(await commandFindings(rogue, [])).toEqual(['rogue: wraps no operation and is not in exclusions.ts']);
+    expect(await commandFindings(rogue, [{ command: 'rogue', reason: 'prints the version' }])).toEqual([]);
+
+    const noExport = plantedSrc('bare.mjs', 'export const nothing = 1;\n');
+    expect(await commandFindings(noExport, [])).toEqual([
+      `${join('cli', 'commands', 'bare.mjs')}: exports no registerCommands(program)`,
+    ]);
+  });
+
+  it('accepts a command made by registerOperationCommand and flags stale exclusions', () => {
+    const program = new Command('cardea');
+    registerOperationCommand(program, initOperation, { name: 'init' });
+    program.command('receptionist').command('wipe');
+    expect(programFindings(program, [])).toEqual(['receptionist wipe: wraps no operation and is not in exclusions.ts']);
+    expect(programFindings(program, [{ command: 'receptionist wipe', reason: 'test' }])).toEqual([]);
+    expect(programFindings(program, [{ command: 'gone', reason: 'test' }])).toEqual([
+      'receptionist wipe: wraps no operation and is not in exclusions.ts',
+      'exclusion gone: names no command',
+    ]);
+  });
+
+  it('command modules hold no logic imports', () => {
+    expect(commandImportFindings(appSrc)).toEqual([]);
+  });
+
+  it('accepts commander, operations/, cli/output and cli/prompt', () => {
+    const src = plantedSrc(
+      'ok.ts',
+      [
+        "import { Command } from 'commander';",
+        "import { operations } from '../../operations/index.js';",
+        "import { registerOperationCommand } from '../../operations/commander.js';",
+        "import { formatOutput } from '../output.js';",
+        "import { ask } from '../prompt.js';",
+        "import type { Thing } from '../prompt/types.js';",
+        '',
+      ].join('\n'),
+    );
+    expect(commandImportFindings(src)).toEqual([]);
+  });
+
+  it.each([
+    '../../store/sqlite.js',
+    '../../core/init.js',
+    '../../home/resolve.js',
+    '../../http/operator.js',
+    '../../log/logger.js',
+    '../outputs.js',
+    'node:fs',
+    'zod',
+  ])('fails on a planted command module that imports %s', (specifier) => {
+    const src = plantedSrc('planted.ts', `import { x } from '${specifier}';\nexport const y = x;\n`);
+    expect(commandImportFindings(src)).toEqual([`${join('cli', 'commands', 'planted.ts')}:1 imports ${specifier}`]);
+  });
+
+  it('sees type-only, dynamic and re-export imports too', () => {
+    const src = plantedSrc(
+      'sneaky.ts',
+      [
+        "import type { Store } from '../../store/sqlite.js';",
+        "export * from '../../core/main.js';",
+        "export const load = () => import('../../home/token.js');",
+        '',
+      ].join('\n'),
+    );
+    expect(commandImportFindings(src)).toHaveLength(3);
+  });
+});
