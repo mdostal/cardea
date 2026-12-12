@@ -17,6 +17,9 @@ export const TALK_TOKEN_TTL_MS = 10 * 60 * 1000;
 
 /** The one body every refused request gets, whatever the reason; it names nothing about the token. */
 export const REFUSED_BODY = 'This talk link is not valid. Run `cardea talk --voice` for a new one.\n';
+/** The page's inert JSON slot for the room credential; `null` until the server fills it. */
+const CONFIG_OPEN = '<script type="application/json" id="talk-config">';
+const CONFIG_SLOT = `${CONFIG_OPEN}null</script>`;
 const NOT_FOUND_BODY = 'Not found.\n';
 
 /** What the page needs to join its room; the access token is a LiveKit room credential. */
@@ -87,6 +90,7 @@ export async function startTalkServer(opts: TalkServerOptions): Promise<TalkServ
   const clock = opts.clock ?? { now: () => Date.now() };
   const ttlMs = opts.ttlMs ?? TALK_TOKEN_TTL_MS;
   const html = readFileSync(opts.assets.html, 'utf8');
+  if (!html.includes(CONFIG_SLOT)) throw new Error('the talk page has no config slot');
   const script = readFileSync(opts.assets.js);
   const client = readFileSync(opts.assets.client);
   const grants = new Map<string, Grant>();
@@ -132,7 +136,7 @@ export async function startTalkServer(opts: TalkServerOptions): Promise<TalkServ
       res,
       200,
       'text/html; charset=utf-8',
-      html.replace('{{TALK_CONFIG}}', () => config),
+      html.replace(CONFIG_SLOT, () => `${CONFIG_OPEN}${config}</script>`),
     );
   };
 

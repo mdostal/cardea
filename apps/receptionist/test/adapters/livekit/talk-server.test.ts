@@ -70,7 +70,7 @@ describe('livekit talk server', () => {
     expect(first.headers['cache-control']).toBe('no-store');
     expect(first.headers['referrer-policy']).toBe('no-referrer');
     expect(first.body).toContain('"accessToken":"header.payload\\u003c/script\\u003e.signature"');
-    expect(first.body).not.toContain('{{TALK_CONFIG}}');
+    expect(first.body).not.toContain('id="talk-config">null<');
     expect(joined).toEqual(['talk-example-1']);
 
     // Second use of the same link.
