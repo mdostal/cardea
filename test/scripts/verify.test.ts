@@ -39,12 +39,12 @@ function runVerify(failOn?: string) {
 }
 
 describe('scripts/verify', () => {
-  it('runs every step in order and ends with VERIFY OK <commit> <date>', () => {
+  it('runs every step in order and ends with VERIFY OK <commit>', () => {
     const { status, stdout, calls } = runVerify();
     expect(status).toBe(0);
     expect(calls).toEqual(STEPS);
     const last = stdout.trim().split('\n').at(-1);
-    expect(last).toMatch(/^VERIFY OK 0123456789ab \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(last).toMatch(/^VERIFY OK 0123456789ab$/);
   });
 
   it.each(STEPS.map((step, index) => [step, index] as const))('stops at a failing "npm %s"', (step, index) => {
