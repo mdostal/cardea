@@ -4,8 +4,8 @@
 // restart with capped exponential backoff and the new address is reported through onUrlChange.
 //
 // The child runs in its own process group (stop ends the whole group) with a minimal environment: no
-// variable of the parent reaches it, and HOME points at a directory of Cardea's own so an operator's
-// own .cloudflared directory (configuration or credentials ) is never picked up.
+// variable of the parent reaches it, and HOME points at a directory of Cardea's own so the operator's
+// .cloudflared directory (configuration and credentials) is never picked up.
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
