@@ -8,7 +8,9 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 
 /** How long a talk link stays usable. */
 export const TALK_TOKEN_TTL_MS = 10 * 60 * 1000;
@@ -44,6 +46,20 @@ interface Grant {
   slug: string;
   room: string;
   expiresAt: number;
+}
+
+/**
+ * The page files under `apps/receptionist/web/` (the same depth from `src/` and `dist/`) and the
+ * `livekit-client` UMD bundle's path in `node_modules`. The bundle is resolved as a file to serve, never
+ * imported here.
+ */
+export function talkAssets(): TalkServerOptions['assets'] {
+  const web = fileURLToPath(new URL('../../../../web/', import.meta.url));
+  return {
+    html: `${web}talk.html`,
+    js: `${web}talk.js`,
+    client: createRequire(import.meta.url).resolve('livekit-client'),
+  };
 }
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -112,7 +128,12 @@ export async function startTalkServer(opts: TalkServerOptions): Promise<TalkServ
       .replaceAll('<', '\\u003c')
       .replaceAll('>', '\\u003e')
       .replaceAll('&', '\\u0026');
-    return send(res, 200, 'text/html; charset=utf-8', html.replace('{{TALK_CONFIG}}', () => config));
+    return send(
+      res,
+      200,
+      'text/html; charset=utf-8',
+      html.replace('{{TALK_CONFIG}}', () => config),
+    );
   };
 
   const server = createServer((req, res) => {
