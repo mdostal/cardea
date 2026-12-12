@@ -5,6 +5,7 @@
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
+import { untrustedPaths } from '../control/untrusted.js';
 import { resolveHome } from '../home/resolve.js';
 import { createOperationContext } from './context.js';
 import { OperationError } from './registry.js';
@@ -101,6 +102,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     .option('--json', 'print the result as JSON')
     .option('-y, --yes', 'confirm without asking, where the operation allows a script to confirm');
   operationNames.set(command, operation.name);
+  const untrusted = untrustedPaths(operation.output).map((p) => p.path);
 
   command.action(async (...args: unknown[]) => {
     const self = args.at(-1) as Command;
@@ -125,7 +127,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       const home = resolveHome({ flag: opts.home, env: runtime.env });
       const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
       const output = await runtime.registry.invoke(ctx, operation.name, input, { confirmed });
-      runtime.stdout(formatOutput(output, { json: opts.json === true }));
+      runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
     } catch (error) {
       const message =
         error instanceof ZodError ? issueText(error, labels) : error instanceof Error ? error.message : String(error);
