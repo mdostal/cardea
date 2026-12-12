@@ -42,7 +42,7 @@ async function list(cli: ReturnType<typeof adapterCli>): Promise<{ capabilities:
 
 const rowsOf = (rows: ListRow[], capability: string) => rows.filter((row) => row.capability === capability);
 
-/** A toy capability beside the ten, with `toy.two` active and `toy.one` configured beside it. */
+/** A toy capability beside the eleven, with `toy.two` active and `toy.one` configured beside it. */
 const TOY_CAPABILITIES = [...CAPABILITY_IDS, 'toy'];
 const toyChoice = (_scopeId: string, capability: string): ResolverChoice | null =>
   capability === 'toy' ? { adapterId: 'toy.two', settings: {}, revision: 1, sideBySide: { 'toy.one': {} } } : null;
@@ -62,11 +62,11 @@ async function auditRows(home: HomePath, slug: string): Promise<Record<string, u
 }
 
 describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
-  it('lists all ten capabilities', async () => {
+  it('lists all eleven capabilities', async () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(10);
+    expect(capabilities).toHaveLength(11);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
     // Every capability appears, and only `secrets` has an adapter in use.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -96,14 +96,14 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, email$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, email, translation$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active$/m);
     expect(plain.out).toMatch(/^memory\s+-\s+-\s+not available in this version$/m);
 
-    // With `secrets.local` alone, as the mechanism first shipped: nine capabilities have nothing.
+    // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(10);
+    expect(only.adapters).toHaveLength(11);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -132,8 +132,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(await runtime.resolver.get('studio', 'toy')).toMatchObject({ ok: true, adapterId: 'toy.two' });
   });
 
-  it('reserved capability ids are the agreed ten', async () => {
-    expect([...APPLICATION_CAPABILITY_IDS]).toEqual(['channel', 'numbers', 'voice_runtime', 'calendar', 'email']);
+  it('reserved capability ids are the agreed eleven', async () => {
+    expect([...APPLICATION_CAPABILITY_IDS]).toEqual(['channel', 'numbers', 'voice_runtime', 'calendar', 'email', 'translation']);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
       'secrets',
@@ -146,8 +146,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'voice_runtime',
       'calendar',
       'email',
+      'translation',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(10);
+    expect(new Set(CAPABILITY_IDS).size).toBe(11);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);
@@ -161,7 +162,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       for (const row of rows) expect(row.state, `${id} ${row.adapter}`).toBe(NOT_AVAILABLE);
     }
 
-    // The registry refuses an adapter of an id that is not one of the ten.
+    // The registry refuses an adapter of an id that is not one of the eleven.
     for (const gone of ['calls', 'meetings']) {
       const adapter = { ...toyAdapter('toy.x'), capability: gone, id: `${gone}.x` } as AdapterDescriptor<string>;
       expect(() => createAdapterMechanism({ env: {}, adapters: [secretsLocal, adapter] })).toThrow(
