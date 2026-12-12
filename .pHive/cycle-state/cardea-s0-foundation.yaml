@@ -1,0 +1,21 @@
+epic_id: cardea-s0-foundation
+phase: planning
+git_flow:
+  base_branch: dev
+  branch_strategy: per-epic
+escalations:
+- trigger: security:plan-audit
+  placement: pre-exec
+  severity: moderate
+  stories: [receptionist-model-and-slug-paths, init-secrets-and-backup, operator-token, listeners-and-binding, knowledge-seam, ci-and-release-workflows, open-source-readiness]   # topic areas; backfilled to story ids at decomposition
+  reason: 'architect: new public listener and an unauthenticated Google Calendar watch endpoint contradict the settled two-public-paths rule; brand-config secrets and selector scoping need per-scope design | security-reviewer: S0 fixes the structures (scope type, listener isolation, secrets and log hygiene) that every later trust-boundary guarantee rests on, and the draft defers them | tpm: two-listener boundary unverified for edge reachability; connector methods carry no account or brand scope; audit secret rejection is name-based only; C1 adds a third public endpoint'
+  raised_by: architect, security-reviewer, tpm
+  note: 're-scoped 2026-12-11 after the direction change (D8-D11): path traversal and receptionist binding, secret handling in the CLI, public vs private knowledge capability, release gate without branch protection, history scan before going public'
+  raised_at: '2026-12-11T00:00:00Z'
+- trigger: security:impl-audit
+  placement: post-exec
+  severity: minor
+  stories: [audit-log-hygiene, jobs-payload-hygiene]
+  reason: 'architect: audit_log and jobs.payload_json / last_error secret and body hygiene needs an implementation audit'
+  raised_by: architect
+  raised_at: '2026-12-11T00:00:00Z'

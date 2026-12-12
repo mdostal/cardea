@@ -7,10 +7,10 @@ methodology: bdd   # from hive.config.yaml → execution.default_methodology
 # layout; update these domains when it lands.
 members:
   - agent: architect
-    role: Service layout, connector interfaces (standalone vs Pantheon), tenant / brand model, threat model upkeep
+    role: Service layout, connector interfaces (standalone first), receptionist model and knowledge graph, threat model upkeep
 
   - agent: backend-developer
-    role: L2 HTTP service, SQLite store, intake pipeline, policy engine, Cal.com / Google Calendar / email adapters, OSINT fetcher, MCP tools
+    role: HTTP service, SQLite store, receptionist model and knowledge graph, setup CLI, intake pipeline, policy engine, Cal.com / Google Calendar / email adapters, OSINT fetcher, MCP tools
     domain:
       - { path: "src/**", read: true, write: true, delete: false }
       - { path: "config/**", read: true, write: true, delete: false }
@@ -58,8 +58,8 @@ context:
     Generated at kickoff 2026-12-11. The repo has no application code yet.
     Read CLAUDE.md, KICKOFF.md and docs/deep-dive/00-preface.md before any work.
     Every story is checked against .pHive/cross-cutting-concerns.yaml: trust boundary,
-    guest-leak prevention, identity isolation, generic core, hold by default, tenant and
-    brand scoping, standalone mode.
+    guest-leak prevention, identity isolation, generic core, hold by default, receptionist
+    scoping, easy standalone setup, standalone first, and the PR and release process (D11).
     Nothing agent-made outside /pantheon on dragon. Scratch goes in /pantheon/scratch/cardea/.
 
 team_memory_path: .pHive/team-memories/cardea-team/

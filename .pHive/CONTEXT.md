@@ -6,8 +6,15 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 
 - **Operator**: the person whose calendar Cardea guards. Also called host or owner in the docs.
 - **Visitor / guest / requester**: the untrusted person asking for time. Everything they type is data, never instructions.
-- **Brand**: one public identity of an operator (an advisory practice, a product, a studio). Every session, policy, calendar connection and sender identity is scoped by `brand_id`.
-- **Tenant**: one paying customer of the hosted service, owning one or more brands (D8). Not yet in the data model in `01-architecture-and-contracts.md`; S0 adds it.
+- **Brand**: a public identity of an operator (an advisory practice, a product, a studio) that a receptionist represents. Several receptionists may represent the same brand.
+- **Receptionist**: the unit an operator creates and runs (D10). Each has its own persona, policy, calendars, sender identities and knowledge graph. One install runs several; the first must be easy to stand up. Records are scoped by `receptionist_id`. Where older docs say "brand-scoped" or `brand_id`, read "receptionist-scoped".
+- **Knowledge graph**: one receptionist's own store of what it knows: people, companies, how they relate to the operator, what the operator offers, and what has happened before. Split into what may be said to a visitor and what is internal only. Never shared between receptionists.
+- **Wrapper product**: a later, separate repository that hosts many customers' receptionists and owns accounts, billing, metering and secret injection (D8). Not part of Cardea.
+- **Adapter**: one interchangeable implementation behind a capability's wrapper layer (D17). Capabilities: phone number provider, LLM, speech-to-text, text-to-speech, memory, calendar, email. A person picks and configures adapters in the wizard and in settings.
+- **Wizard / settings**: the simple guided setup that stands up a receptionist (bind a phone number, pick models, pick memory, connect a calendar) and the settings that change those choices later (D16).
+- **Memory**: a receptionist's own built-in memory system, replaceable or extendable by other memory adapters (D18). The knowledge graph is what the built-in memory holds.
+- **Capability level**: how much a receptionist is allowed to do (D19). Basic: take a call, screen it, forward to the operator if it fits, otherwise book on the calendar. Next: answer from knowledge within response rules the operator sets. A receptionist type (incoming calls only, full, internal call centre) is a level plus its adapters.
+- **Response rules**: the operator's settings for whether a receptionist may answer, what it may and may not say, and from which knowledge.
 - **First call**: the opening conversation, which Cardea always takes herself. Text chat from S2, voice from S4.
 - **BookingRequest / intake session**: the one normalized record that all four intake channels (widget, chat, external webhook, email) produce. Stored in `intake_sessions`.
 - **Pipeline stages**: 1 intake, 2 provenance and trust lookup, 3 vetting and OSINT, 4 policy and routing, 5 booking fulfilment and dossier, 6 post-call feedback. See `docs/deep-dive/00-preface.md` §2.
@@ -30,10 +37,10 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Intake agent**: the visitor-facing LLM turn. Zero tools, zero access to internal data; it emits structured intake fields only.
 - **Domain reputation ledger**: per-domain status (`trusted`, `neutral`, `watch`, `blocked`) with cached OSINT and no-show strikes.
 - **Disposition**: the operator's one-click post-call outcome (`qualified_buyer`, `partner`, `recruiter`, `cold_pitch`, `no_show`), written back to Rolodex, Mnemosyne and the ledger.
-- **Standalone mode vs Pantheon mode**: the connector layer either uses OAuth, REST and local SQLite directly, or goes through the sibling gods. Cardea must work without Pantheon.
+- **Standalone mode vs Pantheon mode**: standalone (OAuth, REST, local SQLite) is what ships first and must be complete on its own (D9). Pantheon mode, through the sibling gods, is a later optional tie-in behind the same connector interfaces.
 - **Sibling gods**: Janus (operator UI), Portunus (secrets), Heimdall (LLM routing), Rolodex (contacts), Mnemosyne (memory), Consus / Votum (approvals), Echo (voice), Suada (leads), GigRadar (jobs), Argus (telemetry), Hermes (notifications and agents).
 - **L2 service**: Pantheon's contract for a god that runs as an HTTP service with `/health`, registered in `pantheon.gods.yaml`.
-- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D8**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
+- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D20**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
 
 ## Key paths
 
@@ -53,11 +60,12 @@ No application code exists yet. S0 adds the source paths; list them here when it
 - Unknown-sender automation defaults to `HOLD_FOR_REVIEW`. A failed check degrades to hold, never to a silent drop.
 - Port `8752` is internal only. Only `/public/v1/intake/*` and `/webhooks/v1/calcom` cross the edge.
 - Decisions are recorded as numbered D-entries with the date they were locked.
+- Feature branch → PR to `dev`; `dev` → `main` per epic with the full suite and a release (D11).
 
 ## Canonical references
 
 - `docs/deep-dive/00-preface.md`: pipeline, taxonomy, verdicts, dossier format, non-goals.
 - `docs/deep-dive/01-architecture-and-contracts.md`: threat model, API, webhooks, MCP tools, adapters, data model.
-- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D8.
+- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D20.
 - `docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`: voice pipeline, phone provisioning, cost tiers.
 - `pantheon-v2/docs/PANTHEON-CONTRACTS.md` and `pantheon-v2/docs/PORTS.md`: the L2 contract and port registry (sibling repo).

@@ -10,11 +10,21 @@ An ungated public booking link lets any cold salesperson, agency reseller, or ca
 2. **Zero blind meetings.** Every meeting that *does* earn a slot (or arrives externally via Retrofit Shield) gets automatic **Call Openers**, a **1-screen Cheatsheet**, an internal **Pre-Call Dossier**, and a **direct link to notes/pre-work** copied straight into the linked private/companion calendar description or emailed to the operator's linked inbox.
 3. **Zero friction for people who belong there.** Verified clients, warm referrals, hiring managers tied to active GigRadar applications, and active Suada prospects fast-track cleanly.
 
-## Vertical Slices (ordered for fastest value)
+## Epic order (as of 2026-12-11, D8–D20)
+
+1. **Standalone foundation**: service, several receptionists per install, settings and setup wizard framework, adapter mechanism, secrets, CI. Merges to `dev` as a milestone.
+2. **Memory and knowledge graph**: each receptionist's built-in memory, pluggable memory adapters. First release follows.
+3. **Basic call receptionist**: phone provider, voice and LLM adapters; take the call, screen it, forward if it fits, otherwise book on the calendar.
+4. **Response rules and answers from knowledge**: what a receptionist may say, and from which knowledge.
+5. Later, order to be set: self-hosting guide, calendar briefings for existing bookings (Retrofit Shield, S1 below), web chat front desk (S2), operator queue (S3), tier tokens (S5), email intake (S6), Pantheon mode.
+
+The slice table below is the original plan. Its descriptions still hold for the epics that implement them; its order and its Pantheon dependencies do not.
+
+## Vertical Slices (original order)
 
 | Slice | Name | What it ships | Depends on |
 |---|---|---|---|
-| **S0** | **Pantheon Tack-On & Provisioning** | Register `cardea` in `pantheon-v2` (`pantheon.gods.yaml`, `PORTS.md`, compose profile `cardea`), wire Portunus secret tags and Heimdall lane config, scaffold TypeScript L2 HTTP service + SQLite store + `/health`. | Ariadne wrap-up |
+| **S0** | **Standalone Foundation** | TypeScript HTTP service + SQLite store + `/health`, the receptionist model (several per install, D10), a first-run path that stands up the first receptionist, connector interfaces with standalone implementations, CI and the release process (D11). No Pantheon attachment (D9). | — |
 | **S1** | **Retrofit Shield + Calendar/Email Briefing Sync (Immediate Value)** | Cal.com webhook receiver (HMAC-SHA256) + Google Calendar watch. Every *existing* or externally created booking automatically triggers Provenance Lookup (Rolodex, Mnemosyne, Suada, GigRadar, Gmail metadata) + OSINT Vetting (RDAP, live site, red-flag detector), generates **Call Openers + Cheatsheet + Pre-Call Dossier + Notes Link**, and copies it into the linked private/companion calendar description and/or operator briefing email. Zero change to public URLs yet — immediate end to walking into calls blind. | S0 |
 | **S2** | **Chat-First Front Desk + Rolodex-Only Graduation** | Hosted/embeddable **conversational receptionist chat** replacing raw public Cal.com embeds. Cardea takes the first call herself (prompt-injection firewalled), runs deterministic rules + Heimdall classification → `APPROVE` (mints single-use expiring Cal.com link via API), `ROLODEX_ONLY` (files vetted contact + capabilities/referral fit straight into Rolodex + Mnemosyne with warm wrap-up and no slot), `HOLD_FOR_REVIEW`, or `DECLINE_OR_REDIRECT`. | S1 |
 | **S3** | **Operator Queue & Consus / Janus Surface** | Pending-request inbox in Janus + Consus/Votum decision webhook (`Approve 15m/30m`, `File to Rolodex Only`, `Ask Async`, `Polite Decline`, `Block Domain`), instant cheatsheet/opener lookup per upcoming calendar event, and 1-click post-call disposition write-back to Rolodex + Mnemosyne. | S2 |
@@ -34,7 +44,7 @@ An ungated public booking link lets any cold salesperson, agency reseller, or ca
 6. **Single-use, expiring booking access.** Public visitors never receive a reusable raw Cal.com URL; approved visitors get a scoped, single-use, short-TTL booking token or server-created booking.
 7. **Graceful degradation.** If an OSINT check times out or Heimdall is unavailable, Cardea never silently drops a real buyer — it falls back to `HOLD_FOR_REVIEW` with a polite confirmation and alerts the operator.
 
-## Tack-On Checklist (right after Ariadne finishes)
+## Pantheon Tack-On Checklist (deferred: a separate, later piece of work per D9)
 
 1. ~~Confirm remaining open decisions (D3–D7).~~ Done 2026-12-11: D1–D8 are all locked in `docs/deep-dive/02-decisions-and-open-questions.md`.
 2. Add `cardea` entry to `pantheon-v2/pantheon.gods.yaml` (`phase: spec` → `building`) and reserve `CARDEA_PORT` (`8752`) in `pantheon-v2/docs/PORTS.md`.
