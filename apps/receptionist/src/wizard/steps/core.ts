@@ -1,9 +1,11 @@
-// The wizard's own steps (R0.16): identity, type, review, apply and verify, and the table of
-// receptionist types. Identity and type ask; review, apply and verify have nothing to answer and are
+// The wizard's own steps (R0.16): identity, type, review, apply and verify, and the receptionist
+// types as setup sees them. Identity and type ask; review, apply and verify have nothing to answer and are
 // carried out by the runner in that order once every other step is answered.
 import type { Answers } from '@cardea/conversation';
 import { CAPABILITY_IDS } from '../../capabilities.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
+import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
+import { TYPE_IDS } from '../../settings/schema.js';
 import type { CapabilityAsk, CoreWizardStep, PlanStep, TypePreset } from '../plan.js';
 
 export const IDENTITY_STEP_ID = 'identity';
@@ -17,19 +19,16 @@ export const BRAND_KEY = 'brand';
 export const BLURB_KEY = 'blurb';
 export const TYPE_KEY = 'type';
 
-/** The adapter a new receptionist remembers with unless the operator chooses another. */
-const BUILT_IN_MEMORY = 'memory.builtin';
-
 /**
  * What a type asks about: every capability but `secrets` (protected values always go to the local
  * secrets file). Memory is required; the others may stay without an adapter, which is what Enter
  * gives. A capability with no adapter in this build is reported as not available and skipped.
  */
-function asks(memoryDefault: string | undefined): readonly CapabilityAsk[] {
+function asks(memoryDefault: string | null): readonly CapabilityAsk[] {
   return Object.freeze(
     CAPABILITY_IDS.filter((capability) => capability !== 'secrets').map((capability): CapabilityAsk => {
       if (capability !== 'memory') return { capability, required: false };
-      return memoryDefault === undefined
+      return memoryDefault === null
         ? { capability, required: true }
         : { capability, required: true, default: memoryDefault };
     }),
@@ -37,36 +36,20 @@ function asks(memoryDefault: string | undefined): readonly CapabilityAsk[] {
 }
 
 /**
- * The receptionist types (D17). Until the settings model lands (f5-settings-model) this table is the
- * wizard's own; it then reads the settings presets instead.
+ * The receptionist types (D17), read from the settings model's presets: the id, the title, the
+ * level and the memory adapter a new receptionist of the type starts on. A preset with no memory
+ * adapter (B6.7) asks for one and has no default. Every type takes calls, so every type is asked
+ * the recording question.
  */
-export const TYPE_PRESETS: readonly TypePreset[] = Object.freeze([
-  {
-    id: 'incoming-calls',
-    title: 'Takes incoming calls: screens, takes a message or forwards.',
-    level: 'basic',
-    asks: asks(BUILT_IN_MEMORY),
-    records: true,
-  },
-  {
-    id: 'full',
-    title: 'Takes calls and may answer on its own once you turn responding on.',
-    level: 'responding',
-    asks: asks(BUILT_IN_MEMORY),
-    records: true,
-  },
-  {
-    id: 'internal-call-centre',
-    title: 'An internal call centre: responding, with a memory you choose.',
-    level: 'responding',
-    // Memory is asked and not defaulted (B6.7): the operator decides where a call centre's memory lives.
-    asks: asks(undefined),
-    records: true,
-  },
-] as const);
+export const TYPE_PRESETS: readonly TypePreset[] = Object.freeze(
+  TYPE_IDS.map((id): TypePreset => {
+    const preset = SETTINGS_PRESETS[id];
+    return { id: preset.type, title: preset.title, level: preset.level, asks: asks(preset.memory), records: true };
+  }),
+);
 
 /** The type Enter gives. */
-export const DEFAULT_TYPE = 'incoming-calls';
+export const DEFAULT_TYPE: string = SETTINGS_DEFAULT_TYPE;
 
 /** The preset the answers name, or the default type's while the type is not answered yet. */
 export function presetOf(answers: Answers): TypePreset {
