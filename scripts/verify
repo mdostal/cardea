@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs every local check in order and stops at the first failure.
+# CI runs this same script (job `ci` in .github/workflows/ci.yml).
+# Later phases add scan (F1a), docs-check (F1b), smoke (F2),
+# container-check (F3b) and audit (F7).
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() {
+  printf '\n== verify: %s ==\n' "$1"
+}
+
+step install
+npm ci --ignore-scripts
+
+step lint
+npm run lint
+
+step typecheck
+npm run typecheck
+
+step build
+npm run build
+
+step test
+npm test
+
+commit="$(git rev-parse --short=12 HEAD)"
+date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf '\nVERIFY OK %s %s\n' "$commit" "$date"
