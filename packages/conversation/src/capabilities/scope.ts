@@ -1,3 +1,4 @@
+import type { DoctorContext } from '../doctor-types.js';
 import type { ScopedSecrets } from './secrets.js';
 
 /**
@@ -24,4 +25,75 @@ export interface Scope {
   /** The adapter's own directory under this receptionist. */
   readonly dir: string;
   readonly storage?: ScopeStorage;
+}
+
+/** A frozen, prototype-less object holding exactly the given own properties. */
+function sealed<T extends object>(fields: T): T {
+  return Object.freeze(Object.assign(Object.create(null) as T, fields));
+}
+
+/**
+ * Wraps a secrets handle in fresh closures, so the adapter cannot reach the
+ * backing object (its class, fields or other methods) through the scope.
+ */
+function wrapSecrets(secrets: ScopedSecrets): ScopedSecrets {
+  return sealed<ScopedSecrets>({
+    get: (name) => secrets.get(name),
+    set: (name, value) => secrets.set(name, value),
+    delete: (name) => secrets.delete(name),
+  });
+}
+
+function wrapStorage(storage: ScopeStorage): ScopeStorage {
+  return sealed<ScopeStorage>({
+    get: (key) => storage.get(key),
+    set: (key, value) => storage.set(key, value),
+    delete: (key) => storage.delete(key),
+  });
+}
+
+/**
+ * Builds the handle one adapter is created with in one scope. The result and
+ * its `secrets` and `storage` are frozen, prototype-less objects of closures
+ * over the given handles: no list or enumeration method, no registry, no
+ * resolver, no other capability and no other scope is reachable from them.
+ * `storage` is set only when given.
+ */
+export function createScope(opts: {
+  id: string;
+  displayName: string;
+  dir: string;
+  secrets: ScopedSecrets;
+  storage?: ScopeStorage;
+}): Scope {
+  const fields: { -readonly [K in keyof Scope]: Scope[K] } = {
+    id: opts.id,
+    displayName: opts.displayName,
+    dir: opts.dir,
+    secrets: wrapSecrets(opts.secrets),
+  };
+  if (opts.storage !== undefined) fields.storage = wrapStorage(opts.storage);
+  return sealed<Scope>(fields);
+}
+
+/**
+ * Builds the read-only view an adapter's `doctor` gets of one scope: a
+ * frozen, prototype-less object of closures. It says whether a declared
+ * secret is set, never its value, and reads environment variables through the
+ * host's `env`, so the engine never touches `process`.
+ */
+export function createDoctorContext(opts: {
+  scopeId: string;
+  displayName: string;
+  dir: string;
+  hasSecret(name: string): Promise<boolean>;
+  env(name: string): string | undefined;
+}): DoctorContext {
+  return sealed<DoctorContext>({
+    scopeId: opts.scopeId,
+    displayName: opts.displayName,
+    dir: opts.dir,
+    hasSecret: (name) => opts.hasSecret(name),
+    env: (name) => opts.env(name),
+  });
 }

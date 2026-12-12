@@ -2,6 +2,18 @@
 
 Every external capability in Cardea (phone numbers, channels, speech, the LLM, memory, the calendar) sits behind an adapter written against the types in `packages/conversation` (R0.14). The other sections of this document come with the rest of phase F4.
 
+## Contact assurance
+
+A `ContactRef` names the other party in a conversation and carries `assurance`: how sure Cardea is about who that party is.
+
+- `claimed`: the party said who they are, or the channel offers nothing better. This is the floor.
+- `carrier_attested`: the carrier vouched for the caller's number (for example a STIR/SHAKEN "A" attestation).
+- `verified`: the party proved who they are through a step the channel adapter ran, such as a one-time code to a known address.
+
+The rule: only the channel adapter sets `assurance`, never the model. It is set once, when the adapter builds the `ContactRef` from what the channel itself reports, and it is read-only after that. Nothing the other party says, no memory entry and no tool result can raise it: those arrive as origin-tagged content parts (`party`, `memory`, `tool`), and the engine exports no function that turns content into a `ContactRef` or changes its assurance.
+
+Anything private, such as a contact's own records or a forward to a personal number, needs at least `carrier_attested`. A `claimed` contact gets only what the receptionist would tell anyone.
+
 ## Paper adapter: phone channel (Twilio-shaped)
 
 This adapter is written on paper only: no code, no provider call. It checks the F4 types against a real-shaped phone provider before they freeze; the gaps it found feed the security plan audit and the planning of the next epic (`cardea-s1-conversation-calls`). All identifiers and hosts are placeholders.
