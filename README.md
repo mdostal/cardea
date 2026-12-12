@@ -92,6 +92,22 @@ Without the `PATH` change, `npm run -s cardea -- <command>` runs the same CLI.
 
 `CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
 
+## First run
+
+`cardea init` creates the instance home, the registry, the operator token and the first receptionist; `cardea receptionist add` adds another and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
+
+```sh
+export CARDEA_HOME="$(mktemp -d)"
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."   # exists, changes nothing
+cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar."
+cardea receptionist list                         # studio, personal: slug, brand, state
+ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 files
+CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b   # refused
+```
+
+`init` prints the resolved home, what it created, what already existed and one next command; it never prints the operator token, and no command takes a secret as a flag. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).

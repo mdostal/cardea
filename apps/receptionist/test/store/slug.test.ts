@@ -7,6 +7,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import {
   containedReceptionistDir,
+  containedWorkDir,
+  ensureReceptionistsRoot,
   type HomePath,
   isStrictlyInside,
   makeReceptionistDirExclusive,
@@ -242,6 +244,58 @@ describe('makeReceptionistDirExclusive', () => {
     const dir = join(home, 'receptionists', 'studio') as ReceptionistDir;
     expect(makeReceptionistDirExclusive(dir).ok).toBe(false);
     expect(fs.existsSync(join(home, 'receptionists'))).toBe(false);
+  });
+});
+
+describe('ensureReceptionistsRoot and containedWorkDir', () => {
+  it('creates the receptionists directory once, with mode 0700, and never the home', () => {
+    const home = fs.mkdtempSync(join(tmpdir(), 'cardea-home-')) as HomePath;
+    scratch.push(home);
+    expect(ensureReceptionistsRoot(home)).toEqual({ ok: true, created: true });
+    expect(fs.statSync(join(home, 'receptionists')).mode & 0o777).toBe(0o700);
+    expect(ensureReceptionistsRoot(home)).toEqual({ ok: true, created: false });
+
+    const missing = join(home, 'no-such-home') as HomePath;
+    expect(ensureReceptionistsRoot(missing).ok).toBe(false);
+    expect(fs.existsSync(missing)).toBe(false);
+  });
+
+  it('refuses a symlink or a file at the receptionists path', () => {
+    const linked = fs.mkdtempSync(join(tmpdir(), 'cardea-home-')) as HomePath;
+    const outside = fs.mkdtempSync(join(tmpdir(), 'cardea-outside-'));
+    scratch.push(linked, outside);
+    fs.symlinkSync(outside, join(linked, 'receptionists'));
+    expect(ensureReceptionistsRoot(linked)).toEqual({ ok: false, reason: expect.stringContaining('is a symlink') });
+
+    const filed = fs.mkdtempSync(join(tmpdir(), 'cardea-home-')) as HomePath;
+    scratch.push(filed);
+    fs.writeFileSync(join(filed, 'receptionists'), '');
+    expect(ensureReceptionistsRoot(filed)).toEqual({ ok: false, reason: expect.stringContaining('not a directory') });
+  });
+
+  it('names a fresh work directory next to the slug directory and creates nothing', () => {
+    const home = freshHome();
+    const first = containedWorkDir(home, slug('studio'));
+    const second = containedWorkDir(home, slug('studio'));
+    if (!first.ok || !second.ok) throw new Error('work directory refused');
+    expect(relative(join(home, 'receptionists'), first.dir)).toMatch(/^\.tmp-studio-[0-9a-f]{16}$/);
+    expect(second.dir).not.toBe(first.dir);
+    expect(fs.readdirSync(join(home, 'receptionists'))).toEqual([]);
+    expect(makeReceptionistDirExclusive(first.dir)).toEqual({ ok: true });
+    expect(fs.statSync(first.dir).mode & 0o777).toBe(0o700);
+  });
+
+  it('refuses a work directory for a bad slug or a symlinked receptionists directory', () => {
+    const home = freshHome();
+    expect(containedWorkDir(home, '../escape' as Slug).ok).toBe(false);
+    const linked = fs.mkdtempSync(join(tmpdir(), 'cardea-home-')) as HomePath;
+    const outside = fs.mkdtempSync(join(tmpdir(), 'cardea-outside-'));
+    scratch.push(linked, outside);
+    fs.symlinkSync(outside, join(linked, 'receptionists'));
+    expect(containedWorkDir(linked, slug('studio'))).toEqual({
+      ok: false,
+      reason: expect.stringContaining('is a symlink'),
+    });
   });
 });
 
