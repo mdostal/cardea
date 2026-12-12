@@ -71,6 +71,7 @@ export function adapterCli(home: HomePath, opts: AdapterMechanismOptions = {}): 
     initInstance: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     createReceptionist: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     listReceptionists: vi.fn(async () => []),
+    receptionistStatus: vi.fn(async () => []),
     ...mechanism.services,
   };
   return {

@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from '../../src/core/listen-config.js';
+import { startService } from '../../src/core/main.js';
+import { createOperatorToken } from '../../src/home/token.js';
 import { type Listeners, type StartListenersOptions, startListeners } from '../../src/http/listeners.js';
 import { PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
 import { writeSystemAudit } from '../../src/log/audit.js';
@@ -220,6 +222,61 @@ describe('R0.7 listeners and trust boundary', () => {
       start({ config: { operator: { host: LOOPBACK, port: operatorPort }, public: { host: LOOPBACK, port: taken } } }),
     ).rejects.toThrow(/EADDRINUSE/);
     expect(await listening(operatorPort)).toBe(false);
+  });
+
+  it('second start refuses on the bind', async () => {
+    const home = makeHome();
+    await (await openSystemStore(home)).close();
+    createOperatorToken(home);
+    const log = captureLogger().log;
+
+    const first = await startService({ home, logger: log, config: { operator: { host: LOOPBACK, port: 0 } } });
+    track(first.listeners.operator);
+    const port = portOf(first.listeners.operator);
+
+    // The same home and the same port, as a second `cardea start` would ask for.
+    const second = startService({ home, logger: log, env: { CARDEA_PORT: String(port) } });
+    await expect(second).rejects.toThrow(
+      new RegExp(`^Cardea did not start: port ${port} on 127\\.0\\.0\\.1 is already in use \\(EADDRINUSE\\)`),
+    );
+    await expect(second).rejects.toThrow(/CARDEA_PORT/);
+
+    // The first service is untouched.
+    expect((await fetch(`${first.operatorUrl}/health`)).status).toBe(200);
+  });
+
+  it('the composition root writes the audit row when the public listener is on, and none when it is off', async () => {
+    const home = makeHome();
+    await (await openSystemStore(home)).close();
+    const { log, text } = captureLogger();
+    const audit = async () => {
+      const registry = await openSystemStore(home);
+      try {
+        return (await registry.listSystemAudit()).map((row) => row.kind);
+      } finally {
+        await registry.close();
+      }
+    };
+
+    const off = await startService({ home, logger: log, config: { operator: { host: LOOPBACK, port: 0 } } });
+    track(off.listeners.operator);
+    expect(off.publicUrl).toBeUndefined();
+    expect(await audit()).toEqual([]);
+
+    const on = await startService({ home, logger: log, config: BOTH });
+    track(on.listeners.operator);
+    track(on.listeners.public);
+    expect(await audit()).toEqual(['public_listener_enabled']);
+    expect(text()).toContain('public listener enabled');
+    expect(on.publicUrl).toBe(`http://${LOOPBACK}:${portOf(on.listeners.public)}`);
+    // Nothing is mounted: the public listener answers every path with its one 404.
+    for (const path of ['/', '/health', '/api/v1/status']) {
+      const response = await fetch(`${on.publicUrl}${path}`);
+      expect({ status: response.status, body: await response.text() }).toEqual({
+        status: 404,
+        body: PUBLIC_NOT_FOUND_BODY,
+      });
+    }
   });
 
   it('public host defaults to loopback', async () => {
