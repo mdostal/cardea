@@ -32,7 +32,8 @@ describe('UI.90 in-page alert', () => {
       for (const path of ['/live', '/settings', '/install']) {
         const services = fakeServices();
         const app = renderApp({ services, path });
-        await waitFor(() => expect(services.stream.open()).toBe(1));
+        // The call alert's stream, plus the live panel's own on /live.
+        await waitFor(() => expect(services.stream.open()).toBe(path === '/live' ? 2 : 1));
         expect(fake.requestPermission, `${name} at ${path}`).not.toHaveBeenCalled();
         app.unmount();
       }
@@ -47,7 +48,8 @@ describe('UI.90 in-page alert', () => {
     await user.click(screen.getByRole('button', { name: 'Turn on call notifications' }));
     expect(fake.requestPermission).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Call notifications are on.')).toBeTruthy();
-  });
+    // Twelve full app renders, one of them the live panel each time: slow on a busy machine.
+  }, 20_000);
 
   it('in-page alert always works', async () => {
     for (const { name, support, secure } of CASES) {

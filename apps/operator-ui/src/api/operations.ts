@@ -16,8 +16,20 @@ export interface ReceptionistSummary {
   level: string;
 }
 
+/**
+ * One finished call as `calls.list` returns it (`s1-call-records-ops`). Ids, times and the outcome
+ * only; caller-derived text stays in the envelope's `untrusted` field.
+ */
+export interface CallSummary {
+  id: string;
+  started_at: string;
+  ended_at?: string;
+  outcome: { kind: 'forwarded' | 'message_taken' | 'ended'; why?: string; reached?: 'yes' | 'no' | 'unknown' };
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
 }
 
 export type OperationName = keyof Operations;

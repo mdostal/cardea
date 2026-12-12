@@ -20,6 +20,10 @@ export interface StreamEvent {
   data: Record<string, unknown>;
   /** Every piece of free text, shown only through `UntrustedText`. */
   untrusted: Untrusted;
+  /** The channel the session runs on (ids only), when the frame carries it. */
+  channel?: { id: string; kind: string };
+  /** `false` after a recording stop: shown live, never written with the call. */
+  stored?: boolean;
 }
 
 export interface EventStreamOptions {
@@ -61,7 +65,7 @@ export function parseFrame(id: string, type: string, payload: string): StreamEve
     return null;
   }
   if (!isObject(body)) return null;
-  return {
+  const event: StreamEvent = {
     seq,
     type,
     sessionId: typeof body.sessionId === 'string' ? body.sessionId : '',
@@ -69,6 +73,12 @@ export function parseFrame(id: string, type: string, payload: string): StreamEve
     data: isObject(body.data) ? body.data : {},
     untrusted: isObject(body.untrusted) ? (body.untrusted as Untrusted) : {},
   };
+  const channel = body.channel;
+  if (isObject(channel) && typeof channel.id === 'string' && typeof channel.kind === 'string') {
+    event.channel = { id: channel.id, kind: channel.kind };
+  }
+  if (body.stored === false) event.stored = false;
+  return event;
 }
 
 export function openEventStream(options: EventStreamOptions): EventStreamHandle {
