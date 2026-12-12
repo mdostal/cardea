@@ -79,15 +79,15 @@ Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fa
 
 ```sh
 npm ci && npm run build
-npx cardea version                               # 0.1.0-dev.0
-npx cardea start &                               # 127.0.0.1:8752
+npm run -s cardea -- version                     # 0.1.0-dev.0
+npm run -s cardea -- start &                     # 127.0.0.1:8752
 curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
 npm test -w @cardea/conversation -- boundary     # passes
 npm test -- workflows                            # workflow lint
 npm run verify                                   # VERIFY OK <commit> <date>
 ```
 
-`npm ci` links the `cardea` command into `node_modules/.bin`; `npx cardea` runs it from there (`npm run cardea -- <command>` works too).
+`npm run cardea -- <command>` runs the `cardea` CLI from the build; `npm ci` also links it as `node_modules/.bin/cardea`.
 
 `CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
 
