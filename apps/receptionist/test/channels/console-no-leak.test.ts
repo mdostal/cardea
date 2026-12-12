@@ -6,7 +6,7 @@ import { createScreeningPolicy } from '../../src/screening/index.js';
 import { baseConfig, FICTIONAL_E164, FICTIONAL_NUMBER } from '../screening/fixtures.js';
 import { conversationFixture, runScriptedConversation } from '../support/scripted-conversation.js';
 
-const SECRET_SENTINEL = 'sk-cardea-sentinel-0000';
+const SECRET_SENTINEL = 'CARDEA-SECRET-SENTINEL-0000';
 
 function windows(text: string, size: number): string[] {
   const words = text
