@@ -124,6 +124,40 @@ can go in the header. Each frame's `id` is its `seq`. On `reset`, or when the co
 reconnects with `Last-Event-ID` set to the highest `seq` seen. `createEventStore` keeps one entry per
 `seq` in order, however the frames arrived; `useEvents` reads it from React.
 
+Besides `data`, `untrusted`, `at` and `sessionId`, a frame may carry `channel` (`phone` or `message`)
+and `stored` (`false` when the line is not kept, for example after recording stopped).
+
+## Live panel
+
+`/live` (`src/screens/LivePanel.tsx`, pieces in `src/live/`) shows the call that is happening now.
+
+- **Reducer**: `reduceEvents` (`src/live/reduce.ts`) is a pure function from the stored events to one
+  view per session: sorted by `seq`, one copy of each, unknown event types ignored. A resume after a
+  drop therefore never doubles a line.
+- **Header**: a running timer (`role="timer"`, stopped at the call's end), the caller through
+  `UntrustedText` inline, the short call id, the channel, the recording state and the monitor line
+  ("monitor ok" or the last verdict in words).
+- **Transcript**: an `ol` with `role="log"` and `aria-live="polite"`. Caller lines go through
+  `UntrustedText` ("Caller, untrusted data"); Cardea's and the operator's lines are plain text nodes.
+  Decisions, forwards, messages, recording and takeover changes show as short event lines. A line the
+  stream marks `stored: false` carries a "not stored" tag. The log follows new lines while it is at the
+  bottom; once the operator scrolls up, a "New lines" button brings it back.
+- **Labels, never numbers**: forward progress names the target by its label ("putting through to
+  front-desk"). A target that looks like a number is shown as "the forward target"; internal scores
+  are never shown. The words for each server code live in `src/live/text.ts`.
+- **Outcome card**: when the call ends, a card says how: forwarded (and whether it was answered),
+  message taken (with why and a link to the message) or ended.
+- **Quiet**: with no call live, the panel reads `calls.list` (limit 1) and shows the last call's time
+  and outcome, or "No call in progress.", with a link to the talk page.
+- **Several calls**: when two or more are live, a "Live call" select switches between them.
+
+The UI imports the receptionist's event types only as types, and only in tests
+(`test/support/recorded.ts`, which replays the recorded fixtures). `test/live/contract.test.ts` checks
+that every handled type is a server type and that the fixtures parse with the server schema;
+`test/build/no-server-import.test.ts` checks that nothing in `src` imports server code. The metric
+`ui.live_event_to_paint_ms` (`test/live/paint-metric.test.tsx`) reports the p95 from an event arriving
+to its line painting over 200 events; the target is 100 ms.
+
 ## Development against a running listener
 
 ```
