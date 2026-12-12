@@ -37,6 +37,9 @@ function plantedCopy(fileName: string, contents: string): string {
 }
 
 const bareBuiltins = builtinModules.filter((name) => !name.startsWith('node:'));
+const prefixedBuiltins = [
+  ...new Set(builtinModules.map((name) => (name.startsWith('node:') ? name : `node:${name}`))),
+].filter((name) => name !== 'node:crypto' && name !== 'node:events');
 
 const BANNED_SPECIFIERS = [
   'apps/receptionist/src/core/version.js',
@@ -50,7 +53,13 @@ const BANNED_SPECIFIERS = [
   'node:readline',
   'node:fs',
   'node:path',
+  '/abs/apps/receptionist/src/core/version.js',
+  'file:///abs/apps/receptionist/src/core/version.js',
+  '.',
+  '..',
+  'zod/v4/core',
   ...bareBuiltins,
+  ...prefixedBuiltins,
 ];
 
 // Every syntactic form that names a module, so a re-export or a type-only import cannot slip past.
@@ -65,6 +74,11 @@ const IMPORT_FORMS: Array<[string, (spec: string) => string]> = [
   ['import equals require', (s) => `import x = require('${s}');\nexport { x };\n`],
   ['import type node', (s) => `export type T = import('${s}').X;\n`],
   ['ambient module', (s) => `declare module '${s}' {}\n`],
+  ['export as default from', (s) => `export { default } from '${s}';\n`],
+  ['export namespace from', (s) => `export * as ns from '${s}';\n`],
+  ['import with attributes', (s) => `import x from '${s}' with { type: 'json' };\nexport { x };\n`],
+  ['template-literal dynamic import', (s) => `export const m = import(\`${s}\`);\n`],
+  ['escaped specifier', (s) => `export * from '${s.replace('f', '\\u0066')}';\n`],
 ];
 
 describe('engine boundary (lint, not a sandbox)', () => {
