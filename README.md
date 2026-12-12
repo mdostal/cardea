@@ -86,3 +86,15 @@ npm test
 ```
 
 Set `TMPDIR` to a scratch directory outside the repository before running the tests: they copy the engine source into temp directories to prove the boundary checks fail on planted imports.
+
+### Run the service
+
+```sh
+npm run build
+npm run cardea -- version          # prints 0.1.0-dev.0
+npm run cardea -- start &          # operator service on 127.0.0.1:8752
+curl -s http://127.0.0.1:8752/health
+# {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
+```
+
+`CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
