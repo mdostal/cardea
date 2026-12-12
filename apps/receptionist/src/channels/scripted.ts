@@ -47,11 +47,37 @@ const ConvoScriptSchema = z.strictObject({
 
 export type ConvoScript = z.infer<typeof ConvoScriptSchema>;
 
+/**
+ * Drops a comma that ends a flow sequence or mapping (`, ]`, `, }`): YAML flow
+ * style allows it, and the repository formatter writes it. Commas inside
+ * strings are kept.
+ */
+function withoutTrailingCommas(text: string): string {
+  let out = '';
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i] as string;
+    if (inString) {
+      out += ch;
+      if (ch === '\\') out += text[++i] ?? '';
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') {
+      inString = true;
+      out += ch;
+    } else if (ch === ',' && /^\s*[\]}]/.test(text.slice(i + 1))) {
+      // dropped
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 /** Parses a fixture's text; a fixture that does not match the format fails naming the field. */
 export function parseConvoScript(text: string, source = 'fixture'): ConvoScript {
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(withoutTrailingCommas(text));
   } catch {
     throw new Error(`${source}: not a conversation fixture; write it in YAML flow style (JSON-compatible)`);
   }

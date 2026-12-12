@@ -5,6 +5,7 @@ import { version } from '../core/version.js';
 import { bindCliRuntime, type CliRuntime } from '../operations/commander.js';
 import { registerCommands as registerInit } from './commands/init.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
+import { registerCommands as registerTalk } from './commands/talk.js';
 
 export function createProgram(runtime: CliRuntime): Command {
   const program = new Command('cardea').description('Cardea, the AI receptionist.');
@@ -32,5 +33,6 @@ export function createProgram(runtime: CliRuntime): Command {
 
   registerInit(program);
   registerReceptionist(program);
+  registerTalk(program);
   return program;
 }
