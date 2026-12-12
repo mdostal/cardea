@@ -76,6 +76,7 @@ export const CASES = [
       'not secure erase',
       'trusted in-process code',
       'no adapters outside this repository',
+      'unencrypted at rest',
       'only the channel adapter sets `assurance`, never the model',
     ],
   },
