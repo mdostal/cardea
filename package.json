@@ -1,6 +1,7 @@
 {
   "name": "cardea",
   "version": "0.1.0-dev.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "workspaces": [

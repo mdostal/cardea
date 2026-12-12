@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { appEngineEntryFindings, lockstepFindings, readJson } from '../../../../test/support/source-scan.js';
+import {
+  appEngineEntryFindings,
+  lockstepFindings,
+  readJson,
+  sharedTypeCopyFindings,
+} from '../../../../test/support/source-scan.js';
 
 const appDir = fileURLToPath(new URL('../..', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
@@ -48,6 +53,27 @@ describe('application to engine boundary', () => {
   ])('fails on a planted deep path: %s', (specifier) => {
     const { src, engine } = plantedApp(`export * from '${specifier}';\n`);
     expect(appEngineEntryFindings(src, engine)).not.toEqual([]);
+  });
+
+  it("doctor uses the engine's finding type", () => {
+    expect(sharedTypeCopyFindings(join(appDir, 'src'))).toEqual([]);
+
+    // The scan accepts the doctor importing the shared types from the engine entry.
+    const { src } = plantedApp(
+      "import type { DoctorContext, DoctorFinding } from '@cardea/conversation';\nexport type Run = (ctx: DoctorContext) => Promise<DoctorFinding[]>;\n",
+    );
+    expect(sharedTypeCopyFindings(src)).toEqual([]);
+  });
+
+  it.each([
+    "export interface DoctorFinding { level: 'ok'; message: string }\n",
+    'export type DoctorContext = { scopeId: string };\n',
+    'interface WizardStep { id: string }\nexport type S = WizardStep;\n',
+    "import type { DoctorFinding } from './doctor-types.js';\nexport type F = DoctorFinding;\n",
+    "export type { Answers } from '../wizard/answers.js';\n",
+  ])('fails on a planted local copy: %s', (contents) => {
+    const { src } = plantedApp(contents);
+    expect(sharedTypeCopyFindings(src)).not.toEqual([]);
   });
 
   it('application pins the exact engine version', () => {
