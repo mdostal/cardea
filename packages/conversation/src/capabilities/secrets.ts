@@ -67,7 +67,9 @@ export function createScopedSecrets(opts: ScopedSecretsOptions): ScopedSecrets {
   const declared = new Map<string, SecretDeclaration>();
   for (const spec of opts.specs) {
     if (spec.name === OPERATOR_TOKEN_SECRET_NAME) {
-      throw new Error(`adapter ${adapterId}: secret name ${OPERATOR_TOKEN_SECRET_NAME} is reserved for the operator token`);
+      throw new Error(
+        `adapter ${adapterId}: secret name ${OPERATOR_TOKEN_SECRET_NAME} is reserved for the operator token`,
+      );
     }
     // Checks the name against the grammar; throws naming the rule.
     secretKey(scopeId, adapterId, spec.name);
@@ -99,7 +101,8 @@ export function createScopedSecrets(opts: ScopedSecretsOptions): ScopedSecrets {
 
   const set = async (name: string, value: Secret): Promise<void> => {
     const spec = declarationOf(name);
-    if (!(value instanceof Secret)) throw new Error(`adapter ${adapterId}: secret ${spec.name} must be set as a Secret`);
+    if (!(value instanceof Secret))
+      throw new Error(`adapter ${adapterId}: secret ${spec.name} must be set as a Secret`);
     const plain = value.reveal();
     assertSecretValue(plain);
     await backend.write(secretKey(scopeId, adapterId, spec.name), plain);
