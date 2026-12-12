@@ -1,0 +1,160 @@
+// The only place a receptionist slug becomes a filesystem path (R0.2, B2.6, B2.6b).
+// Every entry point (the CLI, the F6 answers file, a registry read, the `.tmp-*` work
+// directory and orphan adoption) calls parseSlug and then containedReceptionistDir; the
+// source-scan test in test/store/slug.test.ts fails if any other module joins the
+// receptionists directory name with a variable.
+import { lstatSync, mkdirSync, realpathSync, rmdirSync, type Stats } from 'node:fs';
+import { isAbsolute, join, relative, sep } from 'node:path';
+
+/** Branded instance home path. f2-home-token declares it in home/resolve.ts; until then this structural alias stands in. */
+export type HomePath = string & { __brand: 'HomePath' };
+
+/** `[a-z0-9-]{1,32}`, no leading hyphen, not reserved. Only parseSlug produces one. */
+export type Slug = string & { __brand: 'Slug' };
+
+/** A receptionist directory that passed the contained join. Only containedReceptionistDir produces one. */
+export type ReceptionistDir = string & { __brand: 'ReceptionistDir' };
+
+export type SlugResult = { ok: true; slug: Slug } | { ok: false; reason: string };
+export type DirResult = { ok: true; dir: ReceptionistDir } | { ok: false; reason: string };
+
+/** The directory under the instance home that holds one directory per receptionist. */
+export const RECEPTIONISTS_DIR = 'receptionists';
+
+export const SLUG_MAX_LENGTH = 32;
+
+/** Names that never become a slug. `_install` is the install-level secret scope (F4). */
+export const RESERVED_SLUGS: readonly string[] = [
+  '_install',
+  '.',
+  '..',
+  'tmp',
+  'instance',
+  'adapters',
+  'default',
+  'admin',
+  'system',
+  'all',
+  'null',
+  'undefined',
+];
+
+/** Prefix of the create-then-rename work directories; no slug may start with it. */
+export const RESERVED_SLUG_PREFIX = '.tmp-';
+
+const SLUG_PATTERN = /^[a-z0-9-]+$/;
+const FIX = 'use 1 to 32 characters from a-z, 0-9 and "-", not starting with "-"';
+
+/** Quotes an input for an error message: truncated, with NUL and other control characters escaped, never raw. */
+function show(input: string): string {
+  const clipped = input.length > 40 ? `${input.slice(0, 40)}…` : input;
+  return JSON.stringify(clipped).replace(
+    /\p{C}/gu,
+    (ch) => `\\u{${(ch.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}}`,
+  );
+}
+
+export function parseSlug(input: string): SlugResult {
+  if (typeof input !== 'string') return { ok: false, reason: `slug must be a string; ${FIX}` };
+  if (input.length === 0) return { ok: false, reason: `slug is empty; ${FIX}` };
+  if (RESERVED_SLUGS.includes(input) || input.startsWith(RESERVED_SLUG_PREFIX)) {
+    return { ok: false, reason: `slug ${show(input)} is a reserved name; choose another name (${FIX})` };
+  }
+  if (input.length > SLUG_MAX_LENGTH) {
+    return { ok: false, reason: `slug ${show(input)} is ${input.length} characters long; ${FIX}` };
+  }
+  if (!SLUG_PATTERN.test(input)) {
+    return { ok: false, reason: `slug ${show(input)} contains a character other than a-z, 0-9 and "-"; ${FIX}` };
+  }
+  if (input.startsWith('-')) return { ok: false, reason: `slug ${show(input)} starts with "-"; ${FIX}` };
+  return { ok: true, slug: input as Slug };
+}
+
+/** True when `child` lies strictly below `parent`; both must already be real paths. */
+export function isStrictlyInside(parent: string, child: string): boolean {
+  const rel = relative(parent, child);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+function lstatOrUndefined(path: string): Stats | undefined {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+/**
+ * The one contained join: `<home>/receptionists/<slug>`. Refuses a symlinked or missing
+ * receptionists directory, a symlinked or non-directory entry, and a result whose realpath
+ * leaves the realpath of `<home>/receptionists/`. With `mustExist`, a missing entry fails.
+ */
+export function containedReceptionistDir(home: HomePath, slug: Slug, opts: { mustExist?: boolean } = {}): DirResult {
+  // Re-parse: a cast string must not slip past the brand.
+  const parsed = parseSlug(slug);
+  if (!parsed.ok) return parsed;
+  const root = join(home, RECEPTIONISTS_DIR);
+  const dir = join(root, parsed.slug);
+  try {
+    const rootStat = lstatOrUndefined(root);
+    if (rootStat === undefined) {
+      return { ok: false, reason: `${root} does not exist; run cardea init to create the instance home` };
+    }
+    if (rootStat.isSymbolicLink()) {
+      return { ok: false, reason: `${root} is a symlink; replace it with a real directory (Cardea refuses symlinks)` };
+    }
+    if (!rootStat.isDirectory()) {
+      return { ok: false, reason: `${root} is not a directory; move it aside and run cardea init` };
+    }
+    const entry = lstatOrUndefined(dir);
+    if (entry === undefined && opts.mustExist) {
+      return { ok: false, reason: `${dir} does not exist; check the slug with cardea receptionist list` };
+    }
+    if (entry?.isSymbolicLink()) {
+      return { ok: false, reason: `${dir} is a symlink; replace it with a real directory (Cardea refuses symlinks)` };
+    }
+    if (entry !== undefined && !entry.isDirectory()) {
+      return { ok: false, reason: `${dir} is not a directory; move it aside` };
+    }
+    const realRoot = realpathSync(root);
+    const realDir = entry === undefined ? join(realRoot, parsed.slug) : realpathSync(dir);
+    if (!isStrictlyInside(realRoot, realDir)) {
+      return { ok: false, reason: `${dir} resolves to ${realDir}, outside ${realRoot}; remove the entry` };
+    }
+    return { ok: true, dir: dir as ReceptionistDir };
+  } catch (error) {
+    return { ok: false, reason: `cannot check ${dir}: ${(error as Error).message}` };
+  }
+}
+
+/**
+ * Creates a receptionist directory with an exclusive, non-recursive mkdir (mode 0700): it fails
+ * if anything already exists at the path. Re-checks containment afterwards and removes the
+ * directory again if the receptionists directory was swapped meanwhile.
+ */
+export function makeReceptionistDirExclusive(dir: ReceptionistDir): { ok: true } | { ok: false; reason: string } {
+  try {
+    mkdirSync(dir, { recursive: false, mode: 0o700 });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EEXIST') return { ok: false, reason: `${dir} already exists; choose another slug or remove it` };
+    return { ok: false, reason: `cannot create ${dir}: ${(error as Error).message}` };
+  }
+  try {
+    const root = join(dir, '..');
+    const rootStat = lstatSync(root);
+    const realDir = realpathSync(dir);
+    if (
+      rootStat.isSymbolicLink() ||
+      !isStrictlyInside(realpathSync(root), realDir) ||
+      lstatSync(dir).isSymbolicLink()
+    ) {
+      rmdirSync(dir);
+      return { ok: false, reason: `${dir} left the receptionists directory while it was created; check ${root}` };
+    }
+  } catch (error) {
+    return { ok: false, reason: `cannot check ${dir} after creating it: ${(error as Error).message}` };
+  }
+  return { ok: true };
+}
