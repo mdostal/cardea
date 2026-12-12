@@ -17,7 +17,7 @@
 export const INSTALL_SCOPE = '_install';
 
 /** The reserved name of the operator token. No adapter may declare, read, set or delete it. */
-export const OPERATOR_TOKEN_SECRET_NAME = 'OPERATOR_TOKEN';
+export const RESERVED_OPERATOR_TOKEN_NAME = 'OPERATOR_TOKEN';
 
 /** Prefix of every encoded secret name. */
 export const SECRET_ENV_PREFIX = 'CARDEA_SECRET__';

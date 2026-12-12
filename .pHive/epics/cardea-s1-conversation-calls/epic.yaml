@@ -137,3 +137,36 @@ weekend_slice:   # planned 2026-12-12; plan: docs/first-receptionist-plan.md; st
     conversation-monitor: "s1-safety-minimum (deterministic monitor only)"
     adversarial-suite: "s1-safety-minimum (21 of 37 cases; the rest stay later)"
     call-transport-and-state: "s1-carrier-speech-runtime and s1-call-outcomes"
+
+operator_ui:   # planned 2026-12-12; plan: docs/operator-ui-plan.md; stories: stories/ui-*.yaml; proposed decisions D46 to D48 are listed at the end of the plan
+  goal: >-
+    The operator watches a live call as it happens in a small web app served on the operator listener (a narrow side
+    panel at the computer, an installed app on a phone), with caller text marked as untrusted data, and can take over:
+    say a line, take the conversation, put the call through, end it, stop or start recording. One conversation event
+    stream feeds it on every channel and is stored with the call and readable through operations. The same app shows
+    calls and messages, runs the wizard and settings, lets the operator talk to the receptionist and lists pending approvals.
+  out_of_scope: "Native mobile apps, push notifications off the network, multi-operator presence, call audio in the browser, approving in the browser"
+  plan_doc: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  logo: .pHive/brand/logo/README.md
+  tracks:
+    E: {name: "Events on the server: event model and bus, storage and operations, the SSE stream", stories: [ui-event-model, ui-event-store-ops, ui-sse-stream]}
+    T: {name: "Takeover: operations, panel controls, recording toggle", stories: [ui-takeover-ops, ui-takeover-controls, ui-recording-toggle]}
+    S: {name: "App and screens: shell and tokens, sign-in, live panel, calls and messages, talk, wizard and settings, approvals, installable app and alert", stories: [ui-shell-tokens, ui-auth-session, ui-live-panel, ui-calls-messages, ui-talk-page, ui-wizard-settings, ui-approvals-queue, ui-pwa-icons-notify]}
+    O: {name: "Optional, last: translation", stories: [ui-translation]}
+  critical_path_to_live_takeover: [s1-contracts, ui-event-model, ui-takeover-ops, ui-takeover-controls]   # in the app: ui-shell-tokens, ui-live-panel; ui-sse-stream and ui-auth-session connect the two
+  stories:
+    - {id: ui-event-model, track: E, wave: UI-W0, complexity: medium, depends_on: [s1-contracts], needs_foundation: [f4-engine-types, f4-safety-types], start_now: "after s1-contracts"}
+    - {id: ui-event-store-ops, track: E, wave: UI-W2, complexity: medium, depends_on: [ui-event-model, s1-call-records-ops], needs_foundation: [f2-store-migrate, f2-operations-layer, f6b-api-from-operations, f6b-mcp-server, f6b-untrusted-envelope], start_now: "no (needs foundation store and operations)"}
+    - {id: ui-sse-stream, track: E, wave: UI-W1, complexity: medium, depends_on: [ui-event-model], needs_foundation: [f3-listeners-auth, f6b-api-guards, f6b-scopes-tokens, f6b-untrusted-envelope, f6b-listener-isolation], start_now: "after ui-event-model (mount gated)"}
+    - {id: ui-shell-tokens, track: S, wave: UI-W0, complexity: large, depends_on: [], needs_foundation: [], start_now: "yes"}
+    - {id: ui-auth-session, track: S, wave: UI-W1, complexity: medium, depends_on: [ui-shell-tokens], needs_foundation: [f3-listeners-auth, f3-token-cmds, f2-operations-layer, f6b-scopes-tokens, f6b-api-guards, f6b-parity-docs], start_now: "after ui-shell-tokens (server half gated)"}
+    - {id: ui-live-panel, track: S, wave: UI-W1, complexity: medium, depends_on: [ui-shell-tokens, ui-event-model], needs_foundation: [], start_now: "after in-epic dependencies"}
+    - {id: ui-takeover-ops, track: T, wave: UI-W1, complexity: large, depends_on: [ui-event-model, s1-console-channel, s1-carrier-speech-runtime], needs_foundation: [f2-operations-layer, f6b-confirm-audit, f6b-parity-docs, f4-safety-types], start_now: "after in-epic dependencies (operations gated)"}
+    - {id: ui-takeover-controls, track: T, wave: UI-W2, complexity: medium, depends_on: [ui-live-panel, ui-takeover-ops], needs_foundation: [], start_now: "after ui-live-panel on the fake client; merges after ui-takeover-ops"}
+    - {id: ui-recording-toggle, track: T, wave: UI-W3, complexity: small, depends_on: [ui-takeover-ops, ui-takeover-controls, s1-recording-minimum], needs_foundation: [f2-operations-layer, f6b-confirm-audit], start_now: "after in-epic dependencies"}
+    - {id: ui-calls-messages, track: S, wave: UI-W1, complexity: medium, depends_on: [ui-shell-tokens, s1-call-records-ops], needs_foundation: [f6b-untrusted-envelope], start_now: "after ui-shell-tokens on the fake client; merges after s1-call-records-ops"}
+    - {id: ui-talk-page, track: S, wave: UI-W1, complexity: medium, depends_on: [ui-shell-tokens, ui-event-model, s1-console-channel], needs_foundation: [f2-operations-layer], start_now: "after in-epic dependencies (operations gated)"}
+    - {id: ui-wizard-settings, track: S, wave: UI-W1, complexity: large, depends_on: [ui-shell-tokens], needs_foundation: [f6-wizard-plan-runner, f6-settings-wizard-cmd, f5-settings-model, f6b-approvals, f2-operations-layer], start_now: "after ui-shell-tokens on fixtures (wizard.next gated)"}
+    - {id: ui-approvals-queue, track: S, wave: UI-W1, complexity: small, depends_on: [ui-shell-tokens], needs_foundation: [f6b-approvals, f2-operations-layer], start_now: "after ui-shell-tokens on the fake client"}
+    - {id: ui-pwa-icons-notify, track: S, wave: UI-W1, complexity: medium, depends_on: [ui-shell-tokens], needs_foundation: [], start_now: "after ui-shell-tokens (icon exports at once)"}
+    - {id: ui-translation, track: O, wave: UI-W3, complexity: medium, depends_on: [ui-event-model, ui-live-panel, s1-llm-ai-sdk], needs_foundation: [f4-registry-resolver, f5-settings-model, f6-wizard-plan-runner], start_now: "optional, last"}

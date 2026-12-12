@@ -9,7 +9,7 @@ import {
   INSTALL_SCOPE,
   isAdapterId,
   isSecretScope,
-  OPERATOR_TOKEN_SECRET_NAME,
+  RESERVED_OPERATOR_TOKEN_NAME,
   type SecretKey,
   secretKey,
 } from './secret-keys.js';
@@ -66,9 +66,9 @@ export function createScopedSecrets(opts: ScopedSecretsOptions): ScopedSecrets {
   if (!isAdapterId(adapterId)) throw new Error('scoped secrets: adapterId must match [a-z]+\\.[a-z0-9-]+');
   const declared = new Map<string, SecretDeclaration>();
   for (const spec of opts.specs) {
-    if (spec.name === OPERATOR_TOKEN_SECRET_NAME) {
+    if (spec.name === RESERVED_OPERATOR_TOKEN_NAME) {
       throw new Error(
-        `adapter ${adapterId}: secret name ${OPERATOR_TOKEN_SECRET_NAME} is reserved for the operator token`,
+        `adapter ${adapterId}: secret name ${RESERVED_OPERATOR_TOKEN_NAME} is reserved for the operator token`,
       );
     }
     // Checks the name against the grammar; throws naming the rule.
@@ -78,8 +78,8 @@ export function createScopedSecrets(opts: ScopedSecretsOptions): ScopedSecrets {
 
   /** The declaration of `name`, or a refusal that names the adapter and the rule (never a value). */
   const declarationOf = (name: string): SecretDeclaration => {
-    if (name === OPERATOR_TOKEN_SECRET_NAME) {
-      throw new Error(`adapter ${adapterId}: ${OPERATOR_TOKEN_SECRET_NAME} is reserved for the operator token`);
+    if (name === RESERVED_OPERATOR_TOKEN_NAME) {
+      throw new Error(`adapter ${adapterId}: ${RESERVED_OPERATOR_TOKEN_NAME} is reserved for the operator token`);
     }
     const spec = typeof name === 'string' ? declared.get(name) : undefined;
     if (spec === undefined) {

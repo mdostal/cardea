@@ -54,15 +54,13 @@ describe('conversation safety types', () => {
     expectTypeOf<ConversationLimits>().toEqualTypeOf<Required<ConversationLimits>>();
 
     // Types only: the safety ports add no runtime export.
-    // Later stories add other runtime exports, so check the safety names rather than the whole list.
-    for (const name of [
+    const safetyNames = [
       'ConversationLimits',
       'ConversationMonitor',
       'GuardReasonCode',
       'GuardVerdict',
       'MonitorEvent',
-    ]) {
-      expect(Object.keys(engine)).not.toContain(name);
-    }
+    ];
+    for (const name of safetyNames) expect(Object.keys(engine)).not.toContain(name);
   });
 });

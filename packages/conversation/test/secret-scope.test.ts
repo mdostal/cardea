@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   createScopedSecrets,
   encodeSecretKey,
-  OPERATOR_TOKEN_SECRET_NAME,
   parseSecretKey,
+  RESERVED_OPERATOR_TOKEN_NAME,
   Secret,
   type SecretBackend,
   type SecretDeclaration,
@@ -71,14 +71,14 @@ describe('scoped secrets (B4.2, B4.3, B4.16)', () => {
       createScopedSecrets({
         scopeId: 'studio',
         adapterId: 'llm.alpha',
-        specs: [{ name: OPERATOR_TOKEN_SECRET_NAME, purpose: 'x', required: true }],
+        specs: [{ name: RESERVED_OPERATOR_TOKEN_NAME, purpose: 'x', required: true }],
         backend,
       }),
     ).toThrow(/reserved for the operator token/);
     const alpha = createScopedSecrets({ scopeId: 'studio', adapterId: 'llm.alpha', specs: alphaSpecs, backend });
-    await expect(alpha.get(OPERATOR_TOKEN_SECRET_NAME)).rejects.toThrow(/reserved/);
-    await expect(alpha.set(OPERATOR_TOKEN_SECRET_NAME, Secret.of('x'))).rejects.toThrow(/reserved/);
-    await expect(alpha.delete(OPERATOR_TOKEN_SECRET_NAME)).rejects.toThrow(/reserved/);
+    await expect(alpha.get(RESERVED_OPERATOR_TOKEN_NAME)).rejects.toThrow(/reserved/);
+    await expect(alpha.set(RESERVED_OPERATOR_TOKEN_NAME, Secret.of('x'))).rejects.toThrow(/reserved/);
+    await expect(alpha.delete(RESERVED_OPERATOR_TOKEN_NAME)).rejects.toThrow(/reserved/);
     expect(calls).toEqual([]);
   });
 

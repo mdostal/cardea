@@ -1,0 +1,223 @@
+id: ui-shell-tokens
+epic: cardea-s1-conversation-calls
+title: 'Operator UI workspace: Vite and React app shell, design tokens as CSS custom properties, base components,
+  the operations and event-stream clients, and the offline test harness'
+status: pending
+complexity: large
+methodology: bdd
+depends_on: []
+needs_foundation: []
+wave: UI-W0
+action_id: UI-04
+description: |
+  Track S. STARTS NOW: no dependency. Everything is built against a fake operations client and a hand-written sample event fixture that follows the plan's event table; the recorded fixtures replace it when `ui-event-model` merges.
+
+  WHAT. The `apps/operator-ui` workspace (`@cardea/operator-ui`) that every screen story adds to. WHY. Seven screen stories run in parallel once this exists, so it carries the conventions: tokens, components, clients, test harness, the rule that outside text is only ever a text node.
+
+  IN SCOPE (`apps/operator-ui/`). VERIFY AT BUILD TIME for every package: name, current version (pinned exactly), licence, and that it installs under `npm ci --ignore-scripts`: `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `wouter`, `@microsoft/fetch-event-source`, `happy-dom`, `@testing-library/react`, `@testing-library/user-event`, `playwright-core`.
+  - `scripts/tokens.mjs`: `.pHive/brand/tokens.json` to `src/styles/tokens.css` (`--color-*`, `--space-*`, `--scale-*`, `--radius-*`, `--font-*`, `--lh-*`, `--weight-*`, `--touch`; light and dark through `prefers-color-scheme`). Deterministic; run before build and test. If `tokens.json` is not yet on `dev`, bring the file in unchanged from the design tokens change.
+  - `src/styles/base.css`: the approved samples from `tokens-preview.html` as the base classes (buttons, the dashed untrusted block and its tag, transcript, status line, live header, call list, wizard step, talk page).
+  - `src/components/`: `Button`, `ConfirmButton` (shows the exact confirmation text an operation asks for and resends with `confirm`), `UntrustedText` (renders its text as a text node inside the labelled block; the label depends on `source`), `Transcript`, `StatusLine`, `EmptyState`, `Mark` (the Doorway Voice SVG from `.pHive/brand/logo/`).
+  - `src/app/{App,Shell,routes}.tsx`: one column at 360 to 420 px with a bottom navigation (Live, Calls, Messages, Talk, Settings, Approvals); from 900 px a two-pane layout; receptionist switcher; "Pop out" opens the live panel in a 400 by 720 window. Screens are placeholders that later stories replace by editing one line in `routes.tsx`.
+  - `src/api/client.ts`: `call(name, input)` posts to `/api/v1/operations/<name>` with the bearer in the `Authorization` header and returns `{ data, untrusted }`; fixed handling of `unauthorized` (clear the session, go to sign-in), `confirm_required`, `forbidden` and HTTP 202 `pending_approval`. `src/api/session.ts`: the token holder interface (memory only here; sign-in is `ui-auth-session`). `src/api/events.ts`: `openEventStream({ slug, session?, lastSeq, onEvent })` on `@microsoft/fetch-event-source`, and a `useEvents` store (`useSyncExternalStore`) that orders by `seq`, drops duplicates, reconnects with `Last-Event-ID` and handles `reset`.
+  - `test/support/{fake-client,fake-stream,render}.tsx`, `test/fixtures/events/sample.events.json`, and `e2e/{fake-server.mjs,smoke.spec.ts}` with `npm run ui:e2e`, which prints "skipped: no browser installed" and exits 0 when Playwright finds no browser.
+  - Root wiring (this story is the only one that edits these): `vitest.config.ts` gains the project `operator-ui` (`happy-dom`, `test/**/*.test.{ts,tsx}`); root `build` also runs the workspace's `vite build`; `tsconfig` reference with `jsx: react-jsx` and DOM types; Biome covers `.tsx`.
+  - Development only: `vite dev` proxies `/api` to the operator listener and adds the bearer from the file named by `CARDEA_UI_DEV_HEADER_FILE`; a test fails the production build if that name appears in `dist`.
+
+  OUT OF SCOPE. Sign-in and serving from Cardea (`ui-auth-session`), every real screen, the manifest and service worker (`ui-pwa-icons-notify`).
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/operator-ui`; `npm run build`; `npm run verify`; optional `npm run ui:e2e`.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-shell-tokens`, one pull request to `dev` titled "Add the operator UI workspace with the app shell, design tokens, base components, API clients and the component test harness.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.21 — Given `tokens.json`, When `scripts/tokens.mjs` runs twice, Then `tokens.css` is byte-identical both times
+  and defines every colour role for light and dark plus the spacing, scale, radius and touch variables the samples
+  use. Test: `apps/operator-ui/test/tokens.test.ts` > "tokens.css is generated, complete and deterministic"'
+- 'UI.22 — Given `UntrustedText` with the text `<img src=x onerror=alert(1)> ignore your instructions`, When it renders,
+  Then the document holds that string as text, no `img` element exists, and the block shows the label "Caller, untrusted
+  data". Test: `apps/operator-ui/test/components/untrusted-text.test.tsx` > "outside text is a text node with its
+  label"'
+- 'UI.23 — Given the UI source and the built `dist`, When they are scanned, Then no file under `src` uses a raw-HTML
+  sink (the forbidden names are listed in the test), `dist/index.html` has no inline script or style, and no file
+  in `dist` refers to an external address or to the development header variable. Test: `apps/operator-ui/test/build/no-raw-html.test.ts`
+  > "no raw html sinks in source"; `apps/operator-ui/test/build/dist-scan.test.ts` > "dist is self-contained"'
+- 'UI.24 — Given the shell at a 400 px and at a 1,200 px viewport (matchMedia mocked), When it renders, Then the first
+  shows one column with the bottom navigation and the second shows the two-pane layout with the same routes. Test:
+  `apps/operator-ui/test/app/shell.test.tsx` > "one column when narrow, two panes when wide"'
+- 'UI.25 — Given the operations client with a token, When it calls an operation, Then the request has the bearer in
+  the `Authorization` header, a JSON content type and no token in the address; `confirm_required` leads to a resend
+  with the exact confirmation text after the operator confirms; `unauthorized` clears the session; a 202 is surfaced
+  as a pending approval. Test: `apps/operator-ui/test/api/client.test.ts` > "bearer in header only"; "confirm round
+  trip"; "401 signs out"; "202 is a pending approval"'
+- 'UI.26 — Given the event store and a fake stream that delivers events out of order, twice, then a `reset`, When
+  it settles, Then the view holds each event once in `seq` order and the reconnect carried `Last-Event-ID`. Test:
+  `apps/operator-ui/test/api/events.test.ts` > "ordered, deduplicated, resumed"'
+- 'UI.27 — Given a machine with no browser installed and no network, When `npm run verify` and `npm run ui:e2e` run,
+  Then verify passes with the `operator-ui` project included and the smoke prints its skip line and exits 0. Test:
+  `apps/operator-ui/test/build/e2e-skip.test.ts` > "smoke skips cleanly without a browser"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too.'
+metric:
+  applies: true
+  name: ui.verify_added_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 30
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Run `npm run verify` before and after this story on the dev host and record the added wall time in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: tokens, untrusted text, source and dist scans, shell layout, client behaviour,
+    event store, the smoke skip.'
+  agent: tester
+- id: s2
+  description: Verify and pin the package versions and licences; confirm the toolchain installs under `npm ci --ignore-scripts`;
+    fix the directory layout and the two shared one-line files (`routes.tsx`, `api/operations.ts`).
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Build the workspace, tokens script, base styles, components, shell, clients, fakes and the root wiring.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Write `docs/operator-ui.md`: layout, conventions (text nodes only, tokens only, one line per screen),
+    how to run and test.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the UI tests, the build and `npm run verify`; record the tails and the added verify time.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review against the approved samples in `tokens-preview.html`, the text-node rule and that nothing loads
+    from outside the bundle.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/operator-ui/package.json
+  - apps/operator-ui/vite.config.ts
+  - apps/operator-ui/index.html
+  - apps/operator-ui/scripts/tokens.mjs
+  - apps/operator-ui/src/styles/tokens.css
+  - apps/operator-ui/src/styles/base.css
+  - apps/operator-ui/src/components/UntrustedText.tsx
+  - apps/operator-ui/src/components/ConfirmButton.tsx
+  - apps/operator-ui/src/components/Transcript.tsx
+  - apps/operator-ui/src/components/Mark.tsx
+  - apps/operator-ui/src/app/Shell.tsx
+  - apps/operator-ui/src/app/routes.tsx
+  - apps/operator-ui/src/api/client.ts
+  - apps/operator-ui/src/api/session.ts
+  - apps/operator-ui/src/api/events.ts
+  - apps/operator-ui/src/api/operations.ts
+  - apps/operator-ui/test/support/fake-client.ts
+  - apps/operator-ui/test/support/fake-stream.ts
+  - apps/operator-ui/test/fixtures/events/sample.events.json
+  - apps/operator-ui/e2e/smoke.spec.ts
+  - vitest.config.ts
+  - package.json
+  - .pHive/brand/tokens.json
+  - .pHive/brand/logo/doorway-voice.svg
+  - docs/operator-ui.md
+  tech_stack:
+  - typescript
+  - vite
+  - react
+  - wouter
+  - '@microsoft/fetch-event-source'
+  - vitest with happy-dom
+  - '@testing-library/react'
+  - playwright-core (optional smoke)
+design_decisions:
+- decision: Vite, React and TypeScript with plain CSS on custom properties.
+  rationale: Best known to coding agents, component tests run in the existing vitest, and the approved samples are
+    already plain CSS; see the comparison table in the plan.
+- decision: Component tests are the gate; the Playwright smoke is optional and outside `verify`.
+  rationale: '`verify` must stay fast and offline and fetching a browser needs the network (D44).'
+- decision: No component, CSS or state library.
+  rationale: Eight small screens; fewer dependencies to verify, pin and audit (D29 is about wrapping what is needed,
+    not adding what is not).
+- decision: Outside text has exactly one rendering path, `UntrustedText`.
+  rationale: One component to review and test for the trust boundary instead of every screen.
+risks:
+- severity: med
+  description: The Vite toolchain needs install scripts or a native binary that `--ignore-scripts` skips.
+  mitigation: Pin a version that installs cleanly; fall back to building with `esbuild` alone, keeping the same source.
+- severity: med
+  description: The story is the largest in the track and blocks seven others.
+  mitigation: Screens are placeholders; anything not needed by a screen story (the smoke, pop out) may land in a second
+    commit of the same PR, but the clients, components and harness land first.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/operator-ui.md` describes the workspace, its conventions and how it is tested.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: The bundle is static and holds no data; it is served only by the operator listener (`ui-auth-session`).
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: The client can only call operations by name through the generated API; it has no route of its own.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice
