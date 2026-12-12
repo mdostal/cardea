@@ -7,8 +7,8 @@ import {
   type OperationRegistry,
 } from './types.js';
 
-/** Lower-case segments of a-z, 0-9 and "-", joined by dots: `init`, `receptionist.add`. */
-const OPERATION_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+/** Lower-case segments of a-z, 0-9, "-" and "_", joined by dots: `init`, `receptionist.add`, `messages.mark_read`. */
+const OPERATION_NAME = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/;
 
 /** A failure the caller can fix; the message names the fix and never holds a secret. */
 export class OperationError extends Error {

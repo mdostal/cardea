@@ -1,0 +1,362 @@
+// Calls and messages in a receptionist's own SQLite file (s1-call-records-ops, D35, D10).
+// Every call is written once, at call end, in ONE transaction: the call row, its turns, the
+// message taken (if any) and the `call_recorded` audit row. Nothing is written while the call is
+// live, so the audio path never waits on the disk. Only `messages.read_at` changes afterwards.
+// Caller-derived columns are untrusted data; this module stores and returns them as text and
+// never interprets them.
+import type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from '../contracts/index.js';
+import { type AuditActor, writeAudit } from '../log/audit.js';
+import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../operations/types.js';
+import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
+import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
+import type { CallRecord, CallRecordPort } from './ports.js';
+
+/** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
+export interface CallFacts {
+  startedAt: string;
+  channelId: string;
+  runtimeId: string;
+  modelId: string;
+  rulesHash: string;
+  counters: Record<string, number>;
+  /** `off`: no transcript is kept. `stopped`: kept up to `transcriptStoppedAtTurn` only. */
+  recordingState: 'on' | 'off' | 'stopped';
+  transcriptStoppedAtTurn?: number;
+  turns: readonly StoredTurn[];
+}
+
+/** One whole call as written at call end. */
+export interface CallWrite {
+  callId: string;
+  contactId: string;
+  outcome: CallOutcome;
+  endedAt: string;
+  facts: CallFacts;
+  message?: MessageRecord;
+  summary?: string;
+  memory?: CallMemoryNote;
+}
+
+/** Facts for a call the host did not describe (a bare `CallRecordPort.save`). */
+export const UNKNOWN_CALL_FACTS: CallFacts = Object.freeze({
+  startedAt: '',
+  channelId: 'unknown',
+  runtimeId: 'unknown',
+  modelId: 'unknown',
+  rulesHash: 'unknown',
+  counters: {},
+  recordingState: 'off',
+  turns: [],
+});
+
+/** The turns a call may keep: none when recording is off, only those before the stop when stopped. */
+export function keptTurns(facts: CallFacts): StoredTurn[] {
+  if (facts.recordingState === 'off') return [];
+  const stop = facts.recordingState === 'stopped' ? (facts.transcriptStoppedAtTurn ?? 0) : Number.POSITIVE_INFINITY;
+  return facts.turns.filter((turn) => turn.idx < stop);
+}
+
+async function insertMessage(tx: Store, message: MessageRecord, callId: string | null): Promise<void> {
+  await tx.run(
+    `insert into messages (id, call_id, contact_id, caller_name, callback_number, reason, note, summary,
+       summary_provenance, created_at, read_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      message.id,
+      callId,
+      message.contactId,
+      message.callerName ?? null,
+      message.callbackNumber ?? null,
+      message.reason ?? null,
+      message.note ?? null,
+      message.summary,
+      'summary',
+      message.createdAt,
+      message.readAt ?? null,
+    ],
+  );
+}
+
+/**
+ * Writes one call in a single transaction: call, kept turns, message (linked to the call) and a
+ * `call_recorded` audit row carrying ids and the outcome kind only, never text.
+ */
+export async function recordCall(store: ReceptionistStore, call: CallWrite, actor: AuditActor = 'system'): Promise<void> {
+  const facts = call.facts;
+  const turns = keptTurns(facts);
+  await store.transaction(async (tx) => {
+    await tx.run(
+      `insert into calls (id, contact_id, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
+         outcome_kind, outcome_json, counters_json, recording_state, transcript_stopped_at_turn, summary, memory_note)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        call.callId,
+        call.contactId,
+        facts.startedAt || call.endedAt,
+        call.endedAt,
+        facts.channelId,
+        facts.runtimeId,
+        facts.modelId,
+        facts.rulesHash,
+        call.outcome.kind,
+        JSON.stringify(call.outcome),
+        JSON.stringify(facts.counters),
+        facts.recordingState,
+        facts.recordingState === 'stopped' ? (facts.transcriptStoppedAtTurn ?? 0) : null,
+        call.summary ?? null,
+        call.memory ?? null,
+      ],
+    );
+    for (const turn of turns) {
+      await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
+        call.callId,
+        turn.idx,
+        turn.role,
+        turn.text,
+      ]);
+    }
+    if (call.message) await insertMessage(tx, call.message, call.callId);
+    await writeAudit(tx, {
+      kind: 'call_recorded',
+      actor,
+      receptionistId: store.receptionistId,
+      at: call.endedAt,
+      subjectId: call.callId,
+      outcomeKind: call.outcome.kind,
+      runtimeId: facts.runtimeId,
+      modelId: facts.modelId,
+    });
+  });
+}
+
+/**
+ * The `OutcomeSink` for a receptionist's file: `record` is the one write per call. `facts` hands
+ * over what the host gathered in memory for the session; `now` stamps `endedAt`.
+ */
+export function createSqliteOutcomeSink(
+  store: ReceptionistStore,
+  deps: { facts(sessionId: string): CallFacts; now(): string },
+): OutcomeSink {
+  return {
+    async record(entry) {
+      await recordCall(store, {
+        callId: entry.sessionId,
+        contactId: entry.contactId,
+        outcome: entry.outcome,
+        endedAt: deps.now(),
+        facts: deps.facts(entry.sessionId),
+        ...(entry.message ? { message: entry.message } : {}),
+        ...(entry.summary !== undefined ? { summary: entry.summary } : {}),
+        ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
+      });
+    },
+  };
+}
+
+interface MessageRow {
+  id: string;
+  call_id: string | null;
+  contact_id: string;
+  caller_name: string | null;
+  callback_number: string | null;
+  reason: string | null;
+  note: string | null;
+  summary: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+interface CallRow {
+  id: string;
+  contact_id: string;
+  started_at: string;
+  ended_at: string;
+  channel_id: string;
+  runtime_id: string;
+  model_id: string;
+  rules_hash: string;
+  outcome_json: string;
+  counters_json: string;
+  recording_state: 'on' | 'off' | 'stopped';
+  transcript_stopped_at_turn: number | null;
+  summary: string | null;
+  memory_note: string | null;
+  message_id: string | null;
+}
+
+const MESSAGE_COLUMNS =
+  'id, call_id, contact_id, caller_name, callback_number, reason, note, summary, created_at, read_at';
+const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
+  c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
+  c.memory_note, (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
+
+const toStoredMessage = (row: MessageRow): StoredMessage => ({
+  id: row.id,
+  callId: row.call_id,
+  contactId: row.contact_id,
+  callerName: row.caller_name,
+  callbackNumber: row.callback_number,
+  reason: row.reason,
+  note: row.note,
+  summary: row.summary,
+  createdAt: row.created_at,
+  readAt: row.read_at,
+});
+
+const toStoredCall = (row: CallRow): StoredCall => ({
+  id: row.id,
+  contactId: row.contact_id,
+  startedAt: row.started_at,
+  endedAt: row.ended_at,
+  channelId: row.channel_id,
+  runtimeId: row.runtime_id,
+  modelId: row.model_id,
+  rulesHash: row.rules_hash,
+  outcome: JSON.parse(row.outcome_json) as CallOutcome,
+  counters: JSON.parse(row.counters_json) as Record<string, number>,
+  recordingState: row.recording_state,
+  transcriptStoppedAtTurn: row.transcript_stopped_at_turn,
+  summary: row.summary,
+  memory: row.memory_note,
+  messageId: row.message_id,
+});
+
+const toMessageRecord = (m: StoredMessage): MessageRecord => ({
+  id: m.id,
+  contactId: m.contactId,
+  ...(m.callerName === null ? {} : { callerName: m.callerName }),
+  ...(m.callbackNumber === null ? {} : { callbackNumber: m.callbackNumber }),
+  ...(m.reason === null ? {} : { reason: m.reason }),
+  ...(m.note === null ? {} : { note: m.note }),
+  summary: m.summary,
+  summaryProvenance: 'summary',
+  createdAt: m.createdAt,
+  ...(m.readAt === null ? {} : { readAt: m.readAt }),
+});
+
+/** Reads and the one later write (`read_at`) over one receptionist's file. */
+export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAccess {
+  return {
+    async listMessages({ unreadOnly, limit }) {
+      const rows = await store.all<MessageRow>(
+        `select ${MESSAGE_COLUMNS} from messages ${unreadOnly ? 'where read_at is null' : ''}
+           order by created_at desc, id desc limit ?`,
+        [limit],
+      );
+      return rows.map(toStoredMessage);
+    },
+    async getMessage(id) {
+      const row = await store.get<MessageRow>(`select ${MESSAGE_COLUMNS} from messages where id = ?`, [id]);
+      return row ? toStoredMessage(row) : undefined;
+    },
+    async markMessageRead(id, at, audit) {
+      return store.transaction(async (tx) => {
+        const row = await tx.get<{ read_at: string | null }>('select read_at from messages where id = ?', [id]);
+        if (row === undefined) return undefined;
+        if (row.read_at !== null) return { readAt: row.read_at, changed: false };
+        await tx.run('update messages set read_at = ? where id = ? and read_at is null', [at, id]);
+        await writeAudit(tx, {
+          kind: 'message_read',
+          actor: audit.actor,
+          receptionistId: store.receptionistId,
+          at,
+          subjectId: id,
+        });
+        return { readAt: at, changed: true };
+      });
+    },
+    async listCalls({ limit }) {
+      const rows = await store.all<CallRow>(`${CALL_SELECT} order by c.ended_at desc, c.id desc limit ?`, [limit]);
+      return rows.map(toStoredCall);
+    },
+    async getCall(id) {
+      const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
+      if (row === undefined) return undefined;
+      const turns = await store.all<StoredTurn>(
+        'select idx, role, text from call_turns where call_id = ? order by idx',
+        [id],
+      );
+      return { call: toStoredCall(row), turns };
+    },
+  };
+}
+
+/** `MessageStorePort` over a receptionist's file. A message saved alone has no call link. */
+export class SqliteMessageStore implements MessageStorePort {
+  readonly #access: CallRecordsAccess;
+
+  constructor(private readonly store: ReceptionistStore) {
+    this.#access = createCallRecordsAccess(store);
+  }
+
+  async save(record: MessageRecord): Promise<void> {
+    await this.store.transaction((tx) => insertMessage(tx, record, null));
+  }
+
+  async get(id: string): Promise<MessageRecord | undefined> {
+    const message = await this.#access.getMessage(id);
+    return message ? toMessageRecord(message) : undefined;
+  }
+
+  async list(opts: { unreadOnly?: boolean; limit?: number } = {}): Promise<MessageRecord[]> {
+    const rows = await this.#access.listMessages({ unreadOnly: opts.unreadOnly === true, limit: opts.limit ?? -1 });
+    return rows.map(toMessageRecord);
+  }
+
+  async markRead(id: string, at: string): Promise<void> {
+    await this.#access.markMessageRead(id, at, { actor: 'system' });
+  }
+}
+
+/**
+ * `CallRecordPort` over a receptionist's file. `save` writes the whole call in one transaction
+ * through `recordCall`, with the facts the host gathered (or `UNKNOWN_CALL_FACTS`).
+ */
+export class SqliteCallStore implements CallRecordPort {
+  readonly #access: CallRecordsAccess;
+
+  constructor(
+    private readonly store: ReceptionistStore,
+    private readonly facts: (callId: string) => CallFacts = () => UNKNOWN_CALL_FACTS,
+  ) {
+    this.#access = createCallRecordsAccess(store);
+  }
+
+  async save(record: CallRecord): Promise<void> {
+    await recordCall(this.store, {
+      callId: record.callId,
+      contactId: record.contactId,
+      outcome: record.outcome,
+      endedAt: record.endedAt,
+      facts: this.facts(record.callId),
+      ...(record.summary !== undefined ? { summary: record.summary } : {}),
+      ...(record.memory !== undefined ? { memory: record.memory } : {}),
+    });
+  }
+
+  async get(callId: string): Promise<CallRecord | undefined> {
+    const found = await this.#access.getCall(callId);
+    return found ? toCallRecord(found.call) : undefined;
+  }
+
+  async list(opts: { limit?: number } = {}): Promise<CallRecord[]> {
+    return (await this.#access.listCalls({ limit: opts.limit ?? -1 })).map(toCallRecord);
+  }
+}
+
+function toCallRecord(call: StoredCall): CallRecord {
+  return {
+    callId: call.id,
+    contactId: call.contactId,
+    outcome: call.outcome,
+    ...(call.messageId === null ? {} : { messageId: call.messageId }),
+    ...(call.summary === null ? {} : { summary: call.summary }),
+    ...(call.memory === null ? {} : { memory: call.memory as CallMemoryNote }),
+    endedAt: call.endedAt,
+  };
+}
+
+/** `OperationServices.callRecords` over the open receptionist handles of one home. */
+export function callRecordsFromStores(stores: ReceptionistStores): (slug: Slug) => Promise<CallRecordsAccess> {
+  return async (slug) => createCallRecordsAccess(await stores.get(slug));
+}

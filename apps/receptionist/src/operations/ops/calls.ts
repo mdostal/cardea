@@ -1,0 +1,116 @@
+// The calls a receptionist recorded (s1-call-records-ops). `calls.list` and `calls.show` need only
+// `read`: outcome, ids and counters are not caller text. The transcript and summary are caller
+// derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
+// them as marked untrusted data when it does.
+import { z } from 'zod';
+import { OperationError } from '../registry.js';
+import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
+import { slugField } from './fields.js';
+import { limitField, recordIdField, summaryText } from './records.js';
+import { untrusted } from '../../control/untrusted.js';
+
+const outcomeOutput = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('forwarded'),
+    targetId: z.string(),
+    mode: z.enum(['cold', 'warm', 'simulated']),
+    reached: z.enum(['yes', 'no', 'unknown']),
+  }),
+  z.strictObject({ kind: z.literal('message_taken'), messageId: z.string(), why: z.string() }),
+  z.strictObject({ kind: z.literal('ended'), why: z.string() }),
+]);
+
+const callFields = {
+  id: z.string(),
+  started_at: z.string(),
+  ended_at: z.string(),
+  channel_id: z.string(),
+  runtime_id: z.string(),
+  model_id: z.string(),
+  outcome: outcomeOutput,
+  message_id: z.string().nullable(),
+  recording_state: z.enum(['on', 'off', 'stopped']),
+};
+
+function base(call: StoredCall) {
+  return {
+    id: call.id,
+    started_at: call.startedAt,
+    ended_at: call.endedAt,
+    channel_id: call.channelId,
+    runtime_id: call.runtimeId,
+    model_id: call.modelId,
+    outcome: call.outcome,
+    message_id: call.messageId,
+    recording_state: call.recordingState,
+  };
+}
+
+const listInput = z.strictObject({ slug: slugField, limit: limitField });
+const listOutput = z.strictObject({ calls: z.array(z.strictObject(callFields)) });
+
+/** Lists one receptionist's calls, newest first, without any caller text. */
+export const callsListOperation: Operation<typeof listInput, typeof listOutput> = {
+  name: 'calls.list',
+  description: "List a receptionist's calls, newest first, with how each ended.",
+  input: listInput,
+  output: listOutput,
+  scopes: ['read'],
+  async handler(ctx, { slug, limit }) {
+    const records = await ctx.services.callRecords(ctx.home, slug);
+    return { calls: (await records.listCalls({ limit })).map(base) };
+  },
+};
+
+const showInput = z.strictObject({ slug: slugField, id: recordIdField });
+const showOutput = z.strictObject({
+  call: z.strictObject({
+    ...callFields,
+    rules_hash: z.string(),
+    counters: z.record(z.string(), z.number()),
+    transcript_stopped_at_turn: z.number().int().nullable(),
+    memory: z.string().nullable(),
+    /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
+    sensitive_withheld: z.boolean(),
+    summary: summaryText().nullable(),
+    transcript: z
+      .array(
+        z.strictObject({
+          idx: z.number().int(),
+          role: z.enum(['party', 'assistant', 'operator']),
+          text: untrusted(z.string(), { source: 'party' }),
+        }),
+      )
+      .nullable(),
+  }),
+});
+
+/** Shows one call. The transcript and summary need `read_sensitive`; without it they are withheld. */
+export const callsShowOperation: Operation<typeof showInput, typeof showOutput> = {
+  name: 'calls.show',
+  description: 'Show one call: outcome, counters and, with read_sensitive, the summary and transcript.',
+  input: showInput,
+  output: showOutput,
+  scopes: ['read'],
+  async handler(ctx, { slug, id }) {
+    const records = await ctx.services.callRecords(ctx.home, slug);
+    const found = await records.getCall(id);
+    if (found === undefined) {
+      throw new OperationError(`There is no such call for receptionist ${slug}; run cardea calls list ${slug}.`);
+    }
+    const { call, turns } = found;
+    const sensitive = maySeeSensitive(ctx);
+    return {
+      call: {
+        ...base(call),
+        rules_hash: call.rulesHash,
+        counters: call.counters,
+        transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
+        memory: call.memory,
+        sensitive_withheld: !sensitive,
+        summary: sensitive ? call.summary : null,
+        transcript: sensitive && call.recordingState !== 'off' ? turns.map((t) => ({ ...t })) : null,
+      },
+    };
+  },
+};
