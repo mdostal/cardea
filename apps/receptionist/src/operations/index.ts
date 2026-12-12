@@ -3,6 +3,13 @@
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { initOperation } from './ops/init.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import {
+  settingsAdapterOperation,
+  settingsInstallSetOperation,
+  settingsInstallShowOperation,
+  settingsSetOperation,
+  settingsShowOperation,
+} from './ops/settings.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -12,6 +19,11 @@ export const ALL_OPERATIONS = [
   adaptersListOperation,
   adaptersShowOperation,
   adaptersCheckOperation,
+  settingsShowOperation,
+  settingsSetOperation,
+  settingsAdapterOperation,
+  settingsInstallShowOperation,
+  settingsInstallSetOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

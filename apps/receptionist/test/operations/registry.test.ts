@@ -10,6 +10,7 @@ import { ALL_OPERATIONS, operations } from '../../src/operations/index.js';
 import { ConfirmationRequiredError, createOperationRegistry, OperationError } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import type { Slug } from '../../src/store/slug.js';
+import { unusedSettingsServices } from '../support/settings-stubs.js';
 
 const opsDir = fileURLToPath(new URL('../../src/operations/ops', import.meta.url));
 const SECRET_NAME = /token|secret|key|pass|credential/i;
@@ -32,6 +33,7 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
     listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
+    ...unusedSettingsServices,
     ...overrides,
   };
 }

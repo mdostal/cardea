@@ -309,7 +309,11 @@ describe('cardea receptionist add and list', () => {
     );
     for (const row of rows) {
       const store = await stores.get(row.slug);
-      expect(await store.all('select kind, actor, receptionist_id from audit_log')).toEqual([
+      // The values seeded from the type preset (B5.16) come first, written by the system.
+      const seeded = (kind: string) => ({ kind, actor: 'system', receptionist_id: row.id });
+      expect(await store.all('select kind, actor, receptionist_id from audit_log order by rowid')).toEqual([
+        ...Array.from({ length: 5 }, () => seeded('settings_changed')),
+        seeded('adapter_changed'),
         { kind: 'receptionist_created', actor: 'operator', receptionist_id: row.id },
       ]);
     }
