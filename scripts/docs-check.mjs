@@ -8,7 +8,7 @@
 //   node scripts/docs-check.mjs [repository-root]
 //
 // F1b (f1-docs-reconcile) adds the required security statements and the stale
-// strings; F4 stories add the docs/adapters.md cases.
+// strings; F4 and F5 stories add the docs/adapters.md cases.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -60,6 +60,36 @@ export const CASES = [
       '`voice_runtime` composition',
       'contact assurance',
       'carrier attestation',
+    ],
+  },
+  {
+    // B5.13 (f5-memory-contract-builtin): the no-tools invariant.
+    name: 'adapters.md states the no-tools invariant',
+    file: 'docs/adapters.md',
+    section: 'No-tools invariant',
+    required: [
+      'offers the model no tools',
+      '`NoToolsMarker`',
+      '__noTools: true',
+      '`LlmRequest.noTools`',
+      'no tool and no tool choice',
+      'origin: "memory"',
+      'never as part of the fixed rules',
+      'The model cannot write memory',
+    ],
+  },
+  {
+    // B5.23 (f5-memory-contract-builtin): memory is keyed on contact and receptionist.
+    name: 'adapters.md states how memory is keyed and guarded',
+    file: 'docs/adapters.md',
+    section: 'Memory: `memory.builtin`',
+    required: [
+      'Keyed on the contact, never on a session',
+      'No method takes or stores a channel session id',
+      'Private by default',
+      '`carrier_attested`',
+      '<adapter-id>/<key>',
+      'only `PublicEntry`',
     ],
   },
 ];

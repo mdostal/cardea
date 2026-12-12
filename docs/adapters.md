@@ -14,6 +14,28 @@ The rule: only the channel adapter sets `assurance`, never the model. It is set 
 
 Anything private, such as a contact's own records or a forward to a personal number, needs at least `carrier_attested`. A `claimed` contact gets only what the receptionist would tell anyone.
 
+## No-tools invariant
+
+A model call that carries untrusted text offers the model no tools. Untrusted text is anything Cardea did not write itself or get from the operator's settings: what the other party said, a transcript, a call summary, a memory value, a tool result, a scraped page.
+
+- The engine exports the marker type `NoToolsMarker` (`{ readonly __noTools: true }`, defined in `packages/conversation/src/trust/no-tools.ts`). `LlmRequest.noTools` is a required field of that type, so a call site cannot leave it out, and an `llm` adapter that receives it must send the provider no tool and no tool choice.
+- The turn loop sets the marker on every model call, and `ConversationLimits.maxToolCalls` defaults to 0.
+- What comes out of memory is data. Every value read for a conversation reaches the model as an `origin: "memory"` context part, whatever its provenance (`operator`, `transcript`, `summary` or `external`), and never as part of the fixed rules. A stored sentence that reads like an instruction is still only text the model was shown.
+- The model cannot write memory. The turn loop holds a read-only view (`ConversationMemory`, which has `get` and nothing else); only post-call code and the operator hold a handle with `put`.
+
+An adapter that needs the model to act (to book, to forward, to look something up) does not get a tool. The model returns a decision as structured output, and code outside the model checks it and carries it out.
+
+## Memory: `memory.builtin`
+
+The `memory` contract (`MemoryCapability`: `put`, `get`, `entry`, `public()`) is in the engine and is marked unstable until the knowledge-graph epic. `memory.builtin` is the adapter that ships with it (`@cardea/conversation/public`); it has no settings and no secrets, and keeps its records in the receptionist's own file. Every memory adapter passes the conformance suite `memoryConformance` from `@cardea/conversation/testing`, which holds these rules:
+
+- **One receptionist, one memory.** An instance reads and writes only the receptionist it was created for. Its storage is a `ScopeStorage` whose keys are stored as `<adapter-id>/<key>` in that receptionist's file, so an adapter addresses only its own prefix and has no way to list keys.
+- **Keyed on the contact, never on a session.** A record about a person is stored under the contact. No method takes or stores a channel session id: the same contact reached first on a call and later by message has one memory.
+- **Private by default.** `visibility` is `private` unless a write says `public`. A stored visibility that is missing or is not exactly `public` is read as `private`, and a record about a contact is always private.
+- **Private records need assurance.** A private record about a contact can be written and read only when `contact.assurance` is `carrier_attested` or `verified`. A refused `put` throws `MemoryRefusedError` and stores nothing; a refused read returns nothing. Only a channel adapter sets assurance; no stored value can raise it.
+- **Provenance is kept.** `provenance` defaults to `external` and comes back as it was stored; a transcript never turns into the operator's word.
+- **The public reader returns only `PublicEntry`.** `public()` lists the scope-wide records that were put as `public` and pass the closed `PublicEntry` schema (`id`, `kind`, `title`, `body`, `updated_at`); anything with an extra field, a wrong type or a contact is left out.
+
 ## Paper adapter: phone channel (Twilio-shaped)
 
 This adapter is written on paper only: no code, no provider call. It checks the F4 types against a real-shaped phone provider before they freeze; the gaps it found feed the security plan audit and the planning of the next epic (`cardea-s1-conversation-calls`). All identifiers and hosts are placeholders.
