@@ -120,7 +120,7 @@ The pass was weighted toward the operator's words in `direction-change.md` items
 ## Convention violations
 
 - **C1** — Draft proposes a whole-tree scan that fails on files already tracked, which contradicts running it as a gate from F0.
-  - Draft location: line 108 ("Over the whole tracked tree (`git ls-files`): ... `/home/`, `/pantheon/` and `/Users/` paths"), line 116 (F0 includes the scan in `scripts/verify` and CI)
+  - Draft location: line 108 ("Over the whole tracked tree (`git ls-files`): ... `home`, `/pantheon/` and `Users` paths"), line 116 (F0 includes the scan in `scripts/verify` and CI)
   - Convention: `generic-core` concern ("No secret, token, real address or host path in the diff"); CLAUDE.md "Core stays generic". Tracked files containing `/pantheon/` paths today: `CLAUDE.md`, `.pHive/CONTEXT.md`, `.pHive/project-profile.yaml`, `.pHive/teams/cardea-team.yaml`. The draft itself and the research brief (in `.pHive/epics/`, not yet tracked) cite `/pantheon/scratch/...` and `/pantheon/code`.
   - Question for planner: Are the operator's host paths in `CLAUDE.md` and `.pHive/` removed, allowlisted, or kept out of the published tree, and is `.pHive/` (planning records naming this host and sibling private repos) part of what "someone pulling this down" receives?
 
