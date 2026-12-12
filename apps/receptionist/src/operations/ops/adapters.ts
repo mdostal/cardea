@@ -25,7 +25,7 @@ const listOutput = z.strictObject({
 export const adaptersListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'adapters.list',
   description:
-    'List the ten capabilities with their adapters: the active one, the alternatives beside it, or "not available in this version".',
+    'List the eleven capabilities with their adapters: the active one, the alternatives beside it, or "not available in this version".',
   input: listInput,
   output: listOutput,
   scopes: ['read'],

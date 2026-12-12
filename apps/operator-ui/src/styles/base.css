@@ -404,6 +404,19 @@ select.field {
   display: block;
 }
 
+/* a line's translation (ui-translation), under the line, quieter than the line itself */
+.transcript .translation {
+  margin: var(--space-1) 0 0;
+  font-size: var(--scale-xs);
+  color: var(--color-muted);
+}
+
+.translation-switch {
+  display: block;
+  margin: 0 0 var(--space-2);
+  font-size: var(--scale-xs);
+}
+
 .tag.not-stored {
   display: inline-flex;
   margin: var(--space-1) 0 0;
