@@ -1,0 +1,5 @@
+# Clean scan fixture: placeholder hosts and relative paths only.
+public_base_url: https://cardea.example.com
+operator_email: operator@example.org
+smtp_host: smtp.cardea.test
+home: ./data/home/front-desk
