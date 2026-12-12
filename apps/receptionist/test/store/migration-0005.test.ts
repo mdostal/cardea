@@ -59,7 +59,7 @@ describe('migration 0005 (UI.8)', () => {
     // A call recorded before 0005: it must survive the upgrade unchanged.
     const raw = await openStore(receptionistDbPath(home, 'studio'));
     expect(await tables(raw)).not.toContain('call_events');
-    const old = Object.assign(raw, { receptionistId: 'r-old', slug: a.slug });
+    const old = Object.assign(raw, { receptionistId: a.id, slug: a.slug });
     await recordCall(old, callWithMessage(1));
     const callsBefore = await raw.all('select * from calls');
     await raw.close();
