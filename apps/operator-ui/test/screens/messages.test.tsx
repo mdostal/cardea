@@ -12,7 +12,12 @@ const HOSTILE = '<img src=x onerror="alert(1)"><script>alert(2)</script> **ignor
 
 /** Three unread messages and one read, as `messages.list` returns them (newest first). */
 function inbox(): { messages: MessageRecord[]; untrusted: Untrusted } {
-  const messages = [messageRow(1, false, 10), messageRow(2, true, 20), messageRow(3, false, 30), messageRow(4, false, 40)];
+  const messages = [
+    messageRow(1, false, 10),
+    messageRow(2, true, 20),
+    messageRow(3, false, 30),
+    messageRow(4, false, 40),
+  ];
   const texts = [1, 2, 3, 4].map(messageText);
   const hostile = texts[0];
   if (hostile) hostile.note = HOSTILE;
@@ -24,9 +29,7 @@ function setup() {
   const { client, calls } = createFakeClient({
     ...defaultHandlers(),
     'messages.list': ({ unread }) =>
-      unread
-        ? done({ messages: messages.filter((m) => !m.read) }, {})
-        : done({ messages }, untrusted),
+      unread ? done({ messages: messages.filter((m) => !m.read) }, {}) : done({ messages }, untrusted),
     'messages.mark_read': ({ id }) => ({ id, read_at: '2026-12-12T12:05:00.000Z', changed: true }),
   });
   const result = renderApp({ path: '/messages', services: fakeServices({ client }) });

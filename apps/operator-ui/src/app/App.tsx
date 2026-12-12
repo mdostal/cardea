@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { type BaseLocationHook, Router } from 'wouter';
 import { Shell } from './Shell';
-import { UnreadProvider } from './unread';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
+import { UnreadProvider } from './unread';
 
 export interface AppProps {
   services: Services;

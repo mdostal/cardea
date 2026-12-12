@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { CallOutcome } from '../../src/api/operations';
 import { Calls } from '../../src/screens/Calls';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { push } from '../support/live';
@@ -10,13 +11,14 @@ import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
 
 const DAY = 24 * 60;
+const NOT_REACHED: CallOutcome = { kind: 'forwarded', targetId: 'front-desk', mode: 'cold', reached: 'no' };
 
 // Five calls with the three outcome kinds, out of order; the last one is two days old.
 const CALLS = [
   callRow(1, taken('m-1'), 30, 95),
   callRow(2, FORWARDED, 5, 61),
   callRow(3, ENDED, 50, 300),
-  callRow(4, { ...FORWARDED, reached: 'no' }, 15, 42),
+  callRow(4, NOT_REACHED, 15, 42),
   callRow(5, taken('m-5'), 2 * DAY, 125),
 ];
 

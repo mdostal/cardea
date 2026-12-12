@@ -3,25 +3,22 @@
 // registered, every input they send must parse with its input schema, every answer they read must be
 // an answer the output schema accepts once its untrusted fields are put back, and every untrusted
 // field they read must be one the schema marks.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { Route, Router } from 'wouter';
-import { memoryLocation } from 'wouter/memory-location';
+import { Route } from 'wouter';
 import { untrustedPaths } from '../../../receptionist/src/control/untrusted.ts';
+import INDEX from '../../../receptionist/src/operations/index.ts?raw';
 import { callsListOperation, callsShowOperation } from '../../../receptionist/src/operations/ops/calls.ts';
 import {
   messagesListOperation,
   messagesMarkReadOperation,
   messagesShowOperation,
 } from '../../../receptionist/src/operations/ops/messages.ts';
-import INDEX from '../../../receptionist/src/operations/index.ts?raw';
 import { createOperationRegistry } from '../../../receptionist/src/operations/registry.ts';
 import type { CallResult } from '../../src/api/client';
 import type { Untrusted } from '../../src/api/operations';
-import { type Selection, SelectionProvider, ServicesProvider } from '../../src/app/services';
-import { UnreadProvider } from '../../src/app/unread';
 import { CallsScreen } from '../../src/screens/Calls';
 import { Messages } from '../../src/screens/Messages';
 import { createFakeClient, type Handlers } from '../support/fake-client';
@@ -38,6 +35,7 @@ import {
   taken,
 } from '../support/records';
 import { fakeServices } from '../support/render';
+import { renderScreen } from '../support/screens';
 
 // The registry index also loads operations whose packages this project does not resolve, so the
 // screens' operations are built into a registry the same way the index does, and the test checks the
@@ -83,7 +81,10 @@ function recordingHandlers(log: Exchange[]): Handlers {
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
     'messages.list': () => done({ messages: MESSAGES }, MESSAGES_UNTRUSTED),
     'messages.show': () =>
-      done({ message: { id: 'm-1', call_id: 'c-0001', created_at: NOW.toISOString(), read: false, read_at: null } }, MESSAGE_UNTRUSTED),
+      done(
+        { message: { id: 'm-1', call_id: 'c-0001', created_at: NOW.toISOString(), read: false, read_at: null } },
+        MESSAGE_UNTRUSTED,
+      ),
     'messages.mark_read': () => done({ id: 'm-1', read_at: NOW.toISOString(), changed: true }),
   };
   return Object.fromEntries(
@@ -98,35 +99,12 @@ function recordingHandlers(log: Exchange[]): Handlers {
   ) as Handlers;
 }
 
-const selection: Selection = { slug: 'front-desk', select: () => {} };
-
 async function exercise(): Promise<Exchange[]> {
   const log: Exchange[] = [];
-  const { client, calls } = createFakeClient(recordingHandlers(log));
+  const { client, calls: made } = createFakeClient(recordingHandlers(log));
   const services = fakeServices({ client });
-  const mount = (path: string) => {
-    const location = memoryLocation({ path });
-    return render(
-      createElement(
-        ServicesProvider,
-        { services },
-        createElement(
-          SelectionProvider,
-          { selection },
-          createElement(
-            UnreadProvider,
-            null,
-            createElement(
-              Router,
-              { hook: location.hook },
-              createElement(Route, { path: '/calls/:id?' }, createElement(CallsScreen, { now: () => NOW })),
-              createElement(Route, { path: '/messages' }, createElement(Messages)),
-            ),
-          ),
-        ),
-      ),
-    );
-  };
+  const calls = createElement(Route, { path: '/calls/:id?' }, createElement(CallsScreen, { now: () => NOW }));
+  const mount = (path: string, screen = calls) => renderScreen(screen, { services, path });
 
   mount('/calls');
   await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(3));
@@ -135,7 +113,7 @@ async function exercise(): Promise<Exchange[]> {
   await screen.findByRole('list', { name: 'Transcript' });
   await screen.findByLabelText('Caller');
   cleanup();
-  mount('/messages');
+  mount('/messages', createElement(Messages));
   const list = await screen.findByRole('list', { name: 'Messages' });
   await userEvent.setup().click(within(list).getByRole('button', { name: 'Mark read' }));
   await waitFor(() => expect(log.some((e) => e.name === 'messages.mark_read')).toBe(true));
@@ -143,7 +121,7 @@ async function exercise(): Promise<Exchange[]> {
   cleanup();
 
   // Every call the screens made was answered by a recorded handler, apart from operations not yet on the server.
-  const unanswered = calls.filter((c) => !log.some((e) => e.input === c.input));
+  const unanswered = made.filter((c) => !log.some((e) => e.input === c.input));
   expect(unanswered.map((c) => c.name).filter((name) => !(PENDING as readonly string[]).includes(name))).toEqual([]);
   return log;
 }
@@ -191,7 +169,8 @@ describe('UI.67 calls and messages contract', () => {
   it('screens match the operations', async () => {
     for (const name of USED) expect(operations.get(name), name).toBeDefined();
     const listed = INDEX.slice(INDEX.indexOf('ALL_OPERATIONS'));
-    for (const id of Object.keys(SCREEN_OPERATIONS)) expect(listed, `${id} is in the registry index`).toContain(`  ${id},`);
+    for (const id of Object.keys(SCREEN_OPERATIONS))
+      expect(listed, `${id} is in the registry index`).toContain(`  ${id},`);
 
     const log = await exercise();
     expect(new Set(log.map((e) => e.name))).toEqual(new Set(USED));
@@ -215,7 +194,10 @@ describe('UI.67 calls and messages contract', () => {
 
     // Operations the screens use once the server has them; until then the screen hides what they feed.
     for (const name of PENDING) {
-      if (operations.get(name)) expect(operations.get(name)?.input.safeParse({ slug: 'front-desk', call_id: 'c-0001', limit: 500 }).success).toBe(true);
+      if (operations.get(name))
+        expect(
+          operations.get(name)?.input.safeParse({ slug: 'front-desk', call_id: 'c-0001', limit: 500 }).success,
+        ).toBe(true);
     }
   });
 });

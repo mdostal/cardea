@@ -41,7 +41,10 @@ const newestFirst = (a: Item, b: Item) => Date.parse(b.message.created_at) - Dat
 
 /** Unread first, newest first within each group. */
 export function inboxOrder(items: readonly Item[]): Item[] {
-  return [...items.filter((i) => !i.message.read).sort(newestFirst), ...items.filter((i) => i.message.read).sort(newestFirst)];
+  return [
+    ...items.filter((i) => !i.message.read).sort(newestFirst),
+    ...items.filter((i) => i.message.read).sort(newestFirst),
+  ];
 }
 
 function MessageCard({
@@ -61,7 +64,12 @@ function MessageCard({
   return (
     <li className={message.read ? 'message read' : 'message unread'} data-message={message.id}>
       <p className="message-h">
-        {message.read ? null : <span className="dot" aria-label="Unread" />}
+        {message.read ? null : (
+          <>
+            <span className="dot" aria-hidden="true" />
+            <span className="sr-only">Unread</span>
+          </>
+        )}
         <time dateTime={message.created_at}>{when(message.created_at)}</time>
         {message.call_id ? (
           <span className="small muted">
@@ -78,7 +86,9 @@ function MessageCard({
           ) : null;
         })}
       </div>
-      {summary ? <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} /> : null}
+      {summary ? (
+        <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
+      ) : null}
       {message.read ? null : (
         <Button variant="secondary" disabled={busy} onClick={() => onRead(message.id)}>
           Mark read

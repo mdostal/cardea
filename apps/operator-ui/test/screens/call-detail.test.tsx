@@ -32,7 +32,13 @@ const EVENTS: CallEvent[] = [
     at: ROW.started_at,
     data: { targetId: 'front-desk', mode: 'cold' },
   },
-  { seq: 3, type: 'forward.result', sessionId: 'c-0007', at: ROW.ended_at, data: { targetId: 'front-desk', reached: 'yes' } },
+  {
+    seq: 3,
+    type: 'forward.result',
+    sessionId: 'c-0007',
+    at: ROW.ended_at,
+    data: { targetId: 'front-desk', reached: 'yes' },
+  },
 ];
 
 function setup(withEvents: boolean) {
@@ -55,7 +61,8 @@ function setup(withEvents: boolean) {
     <Route path="/calls/:id?">
       <CallsScreen />
     </Route>,
-    { services: fakeServices({ client }), path: '/calls/c-0007' });
+    { services: fakeServices({ client }), path: '/calls/c-0007' },
+  );
   return { calls, ...result };
 }
 
@@ -71,7 +78,11 @@ describe('UI.63 call detail', () => {
     const blocks = within(transcript)
       .getAllByRole('listitem')
       .map((li) => li.querySelector('.untrusted') as HTMLElement);
-    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual(['Cardea', 'Caller, untrusted data', 'Cardea']);
+    expect(blocks.map((b) => b.querySelector('.tag')?.textContent)).toEqual([
+      'Cardea',
+      'Caller, untrusted data',
+      'Cardea',
+    ]);
     expect(blocks[1]?.dataset.source).toBe('party');
     expect(blocks[1]?.textContent).toContain(HOSTILE);
     expect(blocks[1]?.textContent).toContain('(shortened)');
@@ -89,7 +100,9 @@ describe('UI.63 call detail', () => {
     expect(summary?.getAttribute('data-source')).toBe('summary');
 
     // Outcome, short rules hash, counters, where it ran and the recording state.
-    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toMatch(/^Outcome: /);
+    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByRole('heading').textContent).toMatch(
+      /^Outcome: /,
+    );
     const facts = container.querySelector('.call-facts') as HTMLElement;
     expect(facts.textContent).toContain('3f9a1c7e…');
     expect(facts.textContent).not.toContain('3f9a1c7e5b2d4a60');

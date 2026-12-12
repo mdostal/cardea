@@ -62,7 +62,9 @@ function LiveRow({ view, now }: { view: SessionView; now: Date }) {
         <span className="dot" aria-hidden="true" />
         <time>{start === null ? '' : when(new Date(start).toISOString(), now)}</time>
         <span className="who">
-          {caller ? <UntrustedText inline text={caller.text} source={caller.source} truncated={caller.truncated} /> : null}
+          {caller ? (
+            <UntrustedText inline text={caller.text} source={caller.source} truncated={caller.truncated} />
+          ) : null}
         </span>
         <span className="badge info">live</span>
         <span className="duration">{start === null ? '' : clock(now.getTime() - start)}</span>
@@ -93,6 +95,13 @@ export function Calls({ now = systemNow }: CallsProps) {
   const [outcome, setOutcome] = useState<OutcomeFilter>('all');
   const [today, setToday] = useState(false);
   const live = useLive(slug);
+  // Another receptionist: start again from the first page.
+  const [listed, setListed] = useState(slug);
+  if (listed !== slug) {
+    setListed(slug);
+    setCalls(null);
+    setLimit(PAGE);
+  }
   const time = now();
 
   useEffect(() => {
@@ -109,11 +118,6 @@ export function Calls({ now = systemNow }: CallsProps) {
       current = false;
     };
   }, [client, slug, limit]);
-
-  useEffect(() => {
-    setCalls(null);
-    setLimit(PAGE);
-  }, [slug]);
 
   const shown = useMemo(() => {
     const day = now();
@@ -141,7 +145,11 @@ export function Calls({ now = systemNow }: CallsProps) {
         </label>
         <label>
           <span className="small muted">When </span>
-          <select className="field" value={today ? 'today' : 'any'} onChange={(e) => setToday(e.target.value === 'today')}>
+          <select
+            className="field"
+            value={today ? 'today' : 'any'}
+            onChange={(e) => setToday(e.target.value === 'today')}
+          >
             <option value="any">Any time</option>
             <option value="today">Today</option>
           </select>

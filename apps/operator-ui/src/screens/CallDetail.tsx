@@ -84,7 +84,8 @@ function useCall(slug: string | null, id: string): Loaded {
                 withheld: result.data.call.sensitive_withheld,
               }
             : { kind: 'failed' },
-        (error: unknown) => (error instanceof OperationError && error.code === 'forbidden' ? fromList() : Promise.reject(error)),
+        (error: unknown) =>
+          error instanceof OperationError && error.code === 'forbidden' ? fromList() : Promise.reject(error),
       )
       .then(
         (next) => live && setLoaded(next),
@@ -124,7 +125,10 @@ function useEventLines(slug: string | null, id: string, enabled: boolean): Event
 }
 
 /** The caller's name and number from the message the call left, both outside text. */
-function useCaller(slug: string | null, messageId: string | null): { name?: Untrusted[string]; number?: Untrusted[string] } {
+function useCaller(
+  slug: string | null,
+  messageId: string | null,
+): { name?: Untrusted[string]; number?: Untrusted[string] } {
   const { client } = useServices();
   const [caller, setCaller] = useState<{ name?: Untrusted[string]; number?: Untrusted[string] }>({});
   useEffect(() => {
@@ -197,12 +201,14 @@ export function CallDetail({ id }: { id: string }) {
         </span>
       </h1>
       {caller.name || caller.number ? (
-        <div className="call-caller" aria-label="Caller">
-          {caller.name ? <UntrustedText inline text={caller.name.text} source="party" truncated={caller.name.truncated} /> : null}
+        <section className="call-caller" aria-label="Caller">
+          {caller.name ? (
+            <UntrustedText inline text={caller.name.text} source="party" truncated={caller.name.truncated} />
+          ) : null}
           {caller.number ? (
             <UntrustedText inline text={caller.number.text} source="party" truncated={caller.number.truncated} />
           ) : null}
-        </div>
+        </section>
       ) : null}
       <section aria-label="Outcome" className={`call-outcome ${outcomeTone(call.outcome)}`}>
         <h2>Outcome: {outcome.title.toLowerCase()}</h2>
@@ -238,9 +244,13 @@ export function CallDetail({ id }: { id: string }) {
           {record?.transcript === null ? <p className="muted">No transcript was stored for this call.</p> : null}
           <Transcript events={turns} />
           {record?.transcript_stopped_at_turn != null ? (
-            <p className="small muted">Recording stopped at turn {record.transcript_stopped_at_turn}; later turns were not stored.</p>
+            <p className="small muted">
+              Recording stopped at turn {record.transcript_stopped_at_turn}; later turns were not stored.
+            </p>
           ) : null}
-          {summary ? <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} /> : null}
+          {summary ? (
+            <UntrustedText text={summary.text} source="summary" truncated={summary.truncated} label={SUMMARY_LABEL} />
+          ) : null}
         </>
       )}
       {lines && lines.length > 0 ? (

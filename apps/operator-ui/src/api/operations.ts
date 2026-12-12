@@ -86,7 +86,10 @@ export interface Operations {
   'calls.events': { input: { slug: string; call_id: string; limit?: number }; output: { events: CallEvent[] } };
   'messages.list': { input: { slug: string; unread?: boolean; limit?: number }; output: { messages: MessageRecord[] } };
   'messages.show': { input: { slug: string; id: string }; output: { message: MessageRecord } };
-  'messages.mark_read': { input: { slug: string; id: string }; output: { id: string; read_at: string; changed: boolean } };
+  'messages.mark_read': {
+    input: { slug: string; id: string };
+    output: { id: string; read_at: string; changed: boolean };
+  };
 }
 
 /**
