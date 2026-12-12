@@ -4,6 +4,7 @@ import {
   decodeSecretKey,
   encodeSecretKey,
   INSTALL_SCOPE,
+  isAdapterId,
   parseSecretKey,
   SECRET_ENV_PREFIX,
   secretKey,
@@ -27,6 +28,11 @@ describe('secret key grammar and encoding (B4.11)', () => {
       ['a1/x.y/N', 'a/x.y1/N'],
       ['ab/x.y/N', 'a-b/x.y/N'],
       ['a/x.y-p/N', 'a/x.y/P_N'],
+      ['a/x.y_z/N', 'a/x.y-z/N'],
+      ['a/x.y_z/N', 'a/x.y.z/N'],
+      ['a/x_y.z/N', 'a/x.y_z/N'],
+      ['a/x.y_u/N', 'a/x.y/U_N'],
+      ['a/x.y_/N', 'a/x.y/N'],
     ];
     for (const [left, right] of pairs) {
       const a = encodeOrUndefined(left);
@@ -37,6 +43,30 @@ describe('secret key grammar and encoding (B4.11)', () => {
     expect(encodeOrUndefined('a/b-x/y.N')).toBeUndefined();
     expect(encodeOrUndefined('a-b/x.y-z/N')).not.toBe(encodeOrUndefined('a-b/x.y/Z_N'));
     expect(encodeSecretKey(parseSecretKey('a-b/x.y/N'))).toBe(`${SECRET_ENV_PREFIX}A_HB__X_PY__N`);
+    expect(encodeSecretKey(parseSecretKey('a/voice_runtime.carrier_speech/N'))).toBe(
+      `${SECRET_ENV_PREFIX}A__VOICE_URUNTIME_PCARRIER_USPEECH__N`,
+    );
+  });
+
+  it('accepts an underscore in the capability and the name part of an adapter id (B4.26)', () => {
+    for (const id of ['voice_runtime.carrier_speech', 'voice_runtime.livekit', 'a_b_c.d', 'x.y_', 'x._y', 'x.y__z']) {
+      expect(isAdapterId(id), id).toBe(true);
+    }
+    for (const id of [
+      '_voice.x',
+      'voice_.x',
+      'voice__runtime.x',
+      'voice-runtime.x',
+      'Voice_runtime.x',
+      'voice_runtime1.x',
+      'voice_runtime',
+      'voice_runtime.',
+      'voice_runtime.Carrier',
+      'voice_runtime.a.b',
+      'voice_runtime.a/b',
+    ]) {
+      expect(isAdapterId(id), id).toBe(false);
+    }
   });
 
   it('install scope cannot collide with a slug', () => {
@@ -59,6 +89,10 @@ describe('secret key grammar and encoding (B4.11)', () => {
       'a-b-c/x.y-z-1/N1_B2_C3',
       '0/a.0/A',
       `${'a'.repeat(32)}/memory.sqlite/SIGNING_SECRET`,
+      'studio/voice_runtime.carrier_speech/TOKEN',
+      '_install/a_b.c_-_d/N',
+      'a/x.y__z/N',
+      'a/x._y_/N',
     ];
     for (const raw of keys) {
       const key = parseSecretKey(raw);
@@ -76,6 +110,10 @@ describe('secret key grammar and encoding (B4.11)', () => {
       `${SECRET_ENV_PREFIX}_HSTUDIO__SECRETS_PLOCAL__PROBE`,
       `${SECRET_ENV_PREFIX}STUDIO__SECRETS_PLOCAL__PRO__BE`,
       `${SECRET_ENV_PREFIX}STUDIO___PSECRETS__PROBE`,
+      `${SECRET_ENV_PREFIX}STUDIO__VOICE_RUNTIME_PX__PROBE`,
+      `${SECRET_ENV_PREFIX}STUDIO__VOICE_URUNTIME_PX_Q__PROBE`,
+      `${SECRET_ENV_PREFIX}STUDIO__VOICE_URUNTIME_PX_u__PROBE`,
+      `${SECRET_ENV_PREFIX}_U__X_PY__PROBE`,
     ]) {
       expect(decodeSecretKey(name), name).toBeUndefined();
     }
@@ -98,16 +136,31 @@ describe('secret key grammar and encoding (B4.11)', () => {
 
   it.each([
     ['newline in value', 'a\nb'],
+    ['trailing newline in value', 'ab\n'],
+    ['carriage return in value', 'a\rb'],
     ['NUL in value', 'a\0b'],
-    ['= in value', 'a=b'],
-    ['/ in value', 'a/b'],
   ])('forbidden characters are rejected: %s', (_label, value) => {
-    expect(() => assertSecretValue(value)).toThrow(/newline, NUL/);
+    expect(() => assertSecretValue(value)).toThrow(/newline, carriage return or NUL/);
     try {
       assertSecretValue(value);
     } catch (error) {
       expect((error as Error).message).not.toContain(value);
     }
+  });
+
+  // PANT-2344: provider keys are base64-like, so `=`, `/` and `+` belong in a value.
+  it.each([
+    ['= in value', 'a=b'],
+    ['/ in value', 'a/b'],
+    ['base64-like value', 'placeholder/value==with+chars'],
+    ['spaces, quotes and #', ' "a b" # \'c\' '],
+    ['empty value', ''],
+  ])('a single-line value is accepted: %s', (_label, value) => {
+    expect(() => assertSecretValue(value)).not.toThrow();
+  });
+
+  it('a value that is not a string is rejected', () => {
+    expect(() => assertSecretValue(undefined as unknown as string)).toThrow(/must be a string/);
   });
 
   it('rejects grammar failures in every component', () => {

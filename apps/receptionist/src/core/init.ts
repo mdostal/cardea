@@ -7,11 +7,13 @@
 // or opens the receptionist. The operator token is never read out, printed or logged here.
 import { closeSync, constants, lstatSync, renameSync, type Stats } from 'node:fs';
 import { join } from 'node:path';
+import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, readOperatorToken } from '../home/token.js';
 import { newOpaqueId } from '../log/audit.js';
 import type {
+  CallRecordsAccess,
   CreateResult,
   InitItem,
   InitResult,
@@ -22,6 +24,7 @@ import {
   createReceptionistDatabase,
   RECEPTIONIST_APPLICATION_ID,
   RECEPTIONIST_DB,
+  ReceptionistStores,
 } from '../store/receptionist-store.js';
 import {
   containedReceptionistDir,
@@ -239,9 +242,36 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
   }
 }
 
+/**
+ * One receptionist's messages and call records (s1-call-records-ops). The registry and the
+ * receptionist handles of a home stay open for the life of the process, one set per home, and only
+ * the named receptionist's own file is opened (D10).
+ */
+export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> {
+  const homes = new Map<HomePath, Promise<(slug: Slug) => Promise<CallRecordsAccess>>>();
+  return {
+    callRecords: async (home, slug) => {
+      if (!isInitialised(home)) throw new Error(notInitialised(home));
+      let records = homes.get(home);
+      if (records === undefined) {
+        records = openSystemStore(home).then((registry) =>
+          callRecordsFromStores(new ReceptionistStores(home, registry)),
+        );
+        homes.set(home, records);
+        records.catch(() => homes.delete(home));
+      }
+      return (await records)(slug);
+    },
+  };
+}
+
 /** The instance and receptionist functions of `ctx.services`; cli/main.ts joins them with the adapter services. */
-export const coreServices: Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'listReceptionists'> = {
+export const coreServices: Pick<
+  OperationServices,
+  'initInstance' | 'createReceptionist' | 'listReceptionists' | 'callRecords'
+> = {
   initInstance,
   createReceptionist: (home, input) => createReceptionist(home, input),
   listReceptionists,
+  ...createCallRecordsService(),
 };

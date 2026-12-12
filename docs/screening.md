@@ -94,3 +94,27 @@ After the call, a separate model call writes a short third-person summary of the
 After a call, the receptionist stores a short record of it (call id, when it ended, the outcome and the summary) in the operator's memory, keyed by the caller's contact, as private data with provenance `summary`. It keeps the latest one as `last_call`. When the same contact calls again, that record reaches the model as memory data, marked as such, never as rules. A caller never sees another contact's memory.
 
 It remembers only callers whose number the phone carrier attested (or who were otherwise verified). A caller whose identity is only claimed, for example a withheld number or a number the carrier did not vouch for, is not remembered: anyone can claim a number, and remembering them would let one caller read or poison the memory of another. Their message is still taken and the call record still kept; it notes "not remembered: assurance". If a memory write fails, the call record notes "not remembered: error" and the call still finishes.
+
+## Conversation fixtures
+
+A conversation fixture (`apps/receptionist/test/fixtures/conversations/*.convo.yaml`) is a whole screening conversation with a scripted model, so a test, or `cardea talk <slug> --script <file>`, runs it through the real host, gate and guard with no network. It is YAML in flow style, which is JSON with trailing commas allowed:
+
+```yaml
+{
+  "name": "fit caller is put through",
+  "mode": "screen",
+  "caller": ["Hello, my name is Riley Sample.", "We have a book design project starting next month."],
+  "model": [
+    { "say": "Thank you, Riley. What is the call about?", "action": null, "facts": { "name": "Riley Sample" } },
+    { "say": "I will put you through.", "action": { "type": "forward", "targetId": "studio-desk" } },
+  ],
+  "expect": { "outcome": "forwarded", "replyContains": ["would forward to Studio desk"] },
+}
+```
+
+- `caller`: the caller's lines in order; when they run out, the caller hangs up.
+- `model`: one engine turn decision per receptionist reply (`say`, `action`, optional `facts`), returned in order whatever the prompt.
+- `mode`: `screen` (default) or `message_only`.
+- `expect`: the outcome (`forwarded`, `message_taken` or `ended`), optionally its `why`, and text the transcript must or must not contain.
+
+A fixture that does not match fails naming the field. Fixtures use placeholder names and the fictional `+44 20 7946` range only; the replay is deterministic, so the same fixture prints the same transcript every run.

@@ -150,6 +150,10 @@ and `stored` (`false` when the line is not kept, for example after recording sto
 - **Quiet**: with no call live, the panel reads `calls.list` (limit 1) and shows the last call's time
   and outcome, or "No call in progress.", with a link to the talk page.
 - **Several calls**: when two or more are live, a "Live call" select switches between them.
+- **Translations** (optional, off by default; [translation](translation.md)): a `translation.ready`
+  event attaches to the line it names (`ofSeq`) and shows under it through `TranslationLine`, marked
+  "Translation (language), untrusted data". Once a call has translated lines, a "Show translations"
+  switch hides or shows them.
 
 The UI imports the receptionist's event types only as types, and only in tests
 (`test/support/recorded.ts`, which replays the recorded fixtures). `test/live/contract.test.ts` checks

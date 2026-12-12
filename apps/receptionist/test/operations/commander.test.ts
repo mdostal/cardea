@@ -27,6 +27,9 @@ function services(): OperationServices {
     listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
+    callRecords: vi.fn(async () => {
+      throw new Error('callRecords is not used here');
+    }),
   };
 }
 

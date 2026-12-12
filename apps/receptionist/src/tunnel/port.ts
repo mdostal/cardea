@@ -1,6 +1,6 @@
 // The public-address port (D45, s1-tunnel). The carrier must reach Cardea over https and wss; a
 // TunnelProvider gives the install one public base URL for its local listener. It is an internal port,
-// not a registry capability (B4.26 fixes the ten capability ids); the install setting
+// not a registry capability (B4.26 fixes the capability ids); the install setting
 // `tunnel.provider` selects the implementation.
 
 export const TUNNEL_PROVIDER_IDS = ['cloudflared', 'own_url'] as const;

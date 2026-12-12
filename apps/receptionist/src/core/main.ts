@@ -119,7 +119,7 @@ export interface AdapterMechanismOptions {
   env?: Env;
   /** Where a failed audit write is reported. Without it the failure is dropped. */
   logger?: Logger;
-  /** Test seams. Production uses the ten capability ids, the static adapter list and this version's choice. */
+  /** Test seams. Production uses the eleven capability ids, the static adapter list and this version's choice. */
   capabilities?: readonly string[];
   adapters?: readonly AdapterDescriptor<string>[];
   choose?: ChooseAdapter;

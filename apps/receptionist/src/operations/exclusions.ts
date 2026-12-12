@@ -14,4 +14,6 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       'owns the process: it runs the listeners until it is stopped, so there is nothing for the API or MCP to call',
   },
+  // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
+  { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
 ];
