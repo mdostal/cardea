@@ -12,6 +12,8 @@ const output = z.strictObject({
   receptionist: z.string(),
   created: z.array(initItem),
   existed: z.array(initItem),
+  // Present only when a re-run adopted what a crashed run left behind.
+  recovered: z.array(initItem).optional(),
   next: z.string(),
 });
 
@@ -31,6 +33,7 @@ export const initOperation: Operation<typeof input, typeof output> = {
       receptionist: result.slug,
       created: [...result.created],
       existed: [...result.existed],
+      ...(result.recovered === undefined ? {} : { recovered: [...result.recovered] }),
       next: 'cardea receptionist list',
     };
   },

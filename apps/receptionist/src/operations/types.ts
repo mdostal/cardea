@@ -18,8 +18,16 @@ export type OperationVia = 'cli' | 'api' | 'mcp';
 /** Something the instance home holds; `init` says which ones it created and which already existed. */
 export type InitItem = 'home' | 'registry' | 'operator token' | 'receptionist';
 
+/** `recovered` is present only when `init` adopted something a crashed run left behind. */
 export type InitResult =
-  | { ok: true; home: HomePath; slug: Slug; created: readonly InitItem[]; existed: readonly InitItem[] }
+  | {
+      ok: true;
+      home: HomePath;
+      slug: Slug;
+      created: readonly InitItem[];
+      existed: readonly InitItem[];
+      recovered?: readonly InitItem[];
+    }
   | { ok: false; reason: string };
 
 export type CreateResult = { ok: true; slug: Slug; recovered: boolean } | { ok: false; reason: string };
