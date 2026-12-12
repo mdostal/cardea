@@ -146,6 +146,13 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(programFindings(program, [])).toEqual([]);
   });
 
+  it('talk is a documented exclusion', () => {
+    expect(COMMAND_EXCLUSIONS).toContainEqual({
+      command: 'talk',
+      reason: 'interactive terminal session, not a request/response operation',
+    });
+  });
+
   it('command modules hold no logic imports', () => {
     expect(commandImportFindings(appSrc)).toEqual([]);
   });

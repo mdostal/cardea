@@ -9,6 +9,7 @@ import { registerCommands as registerCalls } from './commands/calls.js';
 import { registerCommands as registerInit } from './commands/init.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
+import { registerCommands as registerTalk } from './commands/talk.js';
 
 export function createProgram(runtime: CliRuntime): Command {
   const program = new Command('cardea').description('Cardea, the AI receptionist.');
@@ -38,5 +39,6 @@ export function createProgram(runtime: CliRuntime): Command {
   registerAdapters(program);
   registerMessages(program);
   registerCalls(program);
+  registerTalk(program);
   return program;
 }

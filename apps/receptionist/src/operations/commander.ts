@@ -61,6 +61,13 @@ export function bindCliRuntime(program: Command, runtime: CliRuntime): void {
   runtimes.set(root(program), runtime);
 }
 
+/** The run-time dependencies bound to the program `command` belongs to; for commands listed in exclusions.ts. */
+export function cliRuntimeOf(command: Command): CliRuntime {
+  const runtime = runtimes.get(root(command));
+  if (runtime === undefined) throw new Error('cliRuntimeOf: bindCliRuntime was not called on the program');
+  return runtime;
+}
+
 /** The operation a command wraps, or undefined for a command registerOperationCommand did not create. */
 export function operationOf(command: Command): string | undefined {
   return operationNames.get(command);
