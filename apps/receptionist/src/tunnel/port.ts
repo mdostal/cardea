@@ -30,7 +30,6 @@ export interface TunnelProvider {
 
 export type TunnelErrorCode =
   | 'timeout'
-  | 'stopped'
   | 'invalid_own_url'
   | 'unsupported_platform'
   | 'checksum_mismatch'
