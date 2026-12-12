@@ -1,0 +1,4 @@
+{
+  "files": [],
+  "references": [{ "path": "./packages/conversation" }, { "path": "./apps/receptionist" }]
+}

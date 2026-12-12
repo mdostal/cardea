@@ -110,7 +110,10 @@ describe('engine boundary (lint, not a sandbox)', () => {
     ['import( expression', "export const planted = import('zod');\n"],
     ['import( with a computed specifier', 'const m = "zo" + "d";\nexport const planted = import(m);\n'],
     ['renamed global object', 'const g = globalThis;\nexport const planted = g;\n'],
-    ['computed property on a global', "declare const g: Record<string, unknown>;\nexport const planted = g['process'];\n"],
+    [
+      'computed property on a global',
+      "declare const g: Record<string, unknown>;\nexport const planted = g['process'];\n",
+    ],
     ['destructured global', 'export const { fetch: planted } = { fetch: 1 };\n'],
     ['unicode-escaped identifier', 'export const planted = typeof \\u0070rocess;\n'],
     ['new Function', "export const planted = new Function('return 1');\n"],
@@ -148,15 +151,24 @@ describe('engine boundary (lint, not a sandbox)', () => {
 
   type Plant = (manifest: Record<string, unknown>, lock: { packages: Record<string, Record<string, unknown>> }) => void;
   const DEPENDENCY_PLANTS: Array<[string, Plant]> = [
-    ['dependencies', (m) => void (m.dependencies = { 'left-pad': '1.3.0' })],
-    ['devDependencies', (m) => void (m.devDependencies = { ...(m.devDependencies as object), typescript: '5.9.3' })],
-    ['peerDependencies', (m) => void (m.peerDependencies = { ...(m.peerDependencies as object), 'left-pad': '^1' })],
-    ['optionalDependencies', (m) => void (m.optionalDependencies = { 'left-pad': '1.3.0' })],
-    ['bundledDependencies', (m) => void (m.bundledDependencies = ['left-pad'])],
-    ['bundleDependencies', (m) => void (m.bundleDependencies = ['left-pad'])],
-    ['overrides', (m) => void (m.overrides = { 'left-pad': '1.3.0' })],
-    ['nested overrides', (m) => void (m.overrides = { zod: { 'left-pad': '1.3.0' } })],
-    ['lockfile subtree package', (_m, l) => void (l.packages['packages/conversation/node_modules/left-pad'] = { version: '1.3.0' })],
+    ['dependencies', (m) => Object.assign(m, { dependencies: { 'left-pad': '1.3.0' } })],
+    [
+      'devDependencies',
+      (m) => Object.assign(m, { devDependencies: { ...(m.devDependencies as object), typescript: '5.9.3' } }),
+    ],
+    [
+      'peerDependencies',
+      (m) => Object.assign(m, { peerDependencies: { ...(m.peerDependencies as object), 'left-pad': '^1' } }),
+    ],
+    ['optionalDependencies', (m) => Object.assign(m, { optionalDependencies: { 'left-pad': '1.3.0' } })],
+    ['bundledDependencies', (m) => Object.assign(m, { bundledDependencies: ['left-pad'] })],
+    ['bundleDependencies', (m) => Object.assign(m, { bundleDependencies: ['left-pad'] })],
+    ['overrides', (m) => Object.assign(m, { overrides: { 'left-pad': '1.3.0' } })],
+    ['nested overrides', (m) => Object.assign(m, { overrides: { zod: { 'left-pad': '1.3.0' } } })],
+    [
+      'lockfile subtree package',
+      (_m, l) => Object.assign(l.packages, { 'packages/conversation/node_modules/left-pad': { version: '1.3.0' } }),
+    ],
     [
       'lockfile engine entry',
       (_m, l) => {
@@ -175,7 +187,10 @@ describe('engine boundary (lint, not a sandbox)', () => {
     plant(manifest, lock);
     writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest));
     writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(lock));
-    const findings = engineDependencyFindings(readJson(join(dir, 'package.json')), readJson(join(dir, 'package-lock.json')));
+    const findings = engineDependencyFindings(
+      readJson(join(dir, 'package.json')),
+      readJson(join(dir, 'package-lock.json')),
+    );
     expect(findings).not.toEqual([]);
   });
 

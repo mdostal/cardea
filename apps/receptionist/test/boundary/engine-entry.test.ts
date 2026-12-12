@@ -58,12 +58,20 @@ describe('application to engine boundary', () => {
 
     // Lockstep: bumping only one side fails.
     expect(lockstepFindings({ ...engine, version: '0.1.0-dev.99' }, app)).not.toEqual([]);
-    const bumpedApp = { ...app, dependencies: { ...(app.dependencies as object), '@cardea/conversation': '0.1.0-dev.99' } };
+    const bumpedApp = {
+      ...app,
+      dependencies: { ...(app.dependencies as object), '@cardea/conversation': '0.1.0-dev.99' },
+    };
     expect(lockstepFindings(engine, bumpedApp)).not.toEqual([]);
-    const ranged = { ...app, dependencies: { ...(app.dependencies as object), '@cardea/conversation': `^${String(engine.version)}` } };
+    const ranged = {
+      ...app,
+      dependencies: { ...(app.dependencies as object), '@cardea/conversation': `^${String(engine.version)}` },
+    };
     expect(lockstepFindings(engine, ranged)).not.toEqual([]);
-    const workspace = { ...app, dependencies: { ...(app.dependencies as object), '@cardea/conversation': 'workspace:*' } };
+    const workspace = {
+      ...app,
+      dependencies: { ...(app.dependencies as object), '@cardea/conversation': 'workspace:*' },
+    };
     expect(lockstepFindings(engine, workspace)).not.toEqual([]);
   });
 });
-

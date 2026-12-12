@@ -15,7 +15,15 @@ export interface Finding {
 export interface ModuleReference {
   file: string;
   line: number;
-  kind: 'import' | 'export' | 'import-equals' | 'dynamic-import' | 'require' | 'import-type' | 'ambient-module' | 'reference';
+  kind:
+    | 'import'
+    | 'export'
+    | 'import-equals'
+    | 'dynamic-import'
+    | 'require'
+    | 'import-type'
+    | 'ambient-module'
+    | 'reference';
   specifier: string;
 }
 
@@ -58,7 +66,13 @@ export function listSourceFiles(dir: string): string[] {
 export function parseFile(file: string): ts.SourceFile {
   const ext = extname(file);
   const kind =
-    ext === '.tsx' ? ts.ScriptKind.TSX : ext === '.js' || ext === '.mjs' || ext === '.cjs' ? ts.ScriptKind.JS : ext === '.jsx' ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+    ext === '.tsx'
+      ? ts.ScriptKind.TSX
+      : ext === '.js' || ext === '.mjs' || ext === '.cjs'
+        ? ts.ScriptKind.JS
+        : ext === '.jsx'
+          ? ts.ScriptKind.JSX
+          : ts.ScriptKind.TS;
   return ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, kind);
 }
 
@@ -90,7 +104,11 @@ export function collectModuleReferences(sf: ts.SourceFile): ModuleReference[] {
       add('import-equals', literalText(node.moduleReference.expression) ?? '<non-literal>', node.getStart(sf));
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       add('dynamic-import', literalText(node.arguments[0]) ?? '<non-literal>', node.getStart(sf));
-    } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ts.idText(node.expression) === 'require') {
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      ts.idText(node.expression) === 'require'
+    ) {
       add('require', literalText(node.arguments[0]) ?? '<non-literal>', node.getStart(sf));
     } else if (ts.isImportTypeNode(node)) {
       const arg = ts.isLiteralTypeNode(node.argument) ? literalText(node.argument.literal) : undefined;
@@ -145,7 +163,11 @@ export function engineAmbientFindings(srcDir: string): Finding[] {
         add(node, 'names a host global', ts.idText(node));
       } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
         // Catches computed access such as x['process'] and {['fetch']: f}.
-        if (ENGINE_BANNED_GLOBALS.includes(node.text) && !ts.isImportDeclaration(node.parent) && !ts.isExportDeclaration(node.parent)) {
+        if (
+          ENGINE_BANNED_GLOBALS.includes(node.text) &&
+          !ts.isImportDeclaration(node.parent) &&
+          !ts.isExportDeclaration(node.parent)
+        ) {
           add(node, 'names a host global in a string', node.text);
         }
       } else if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
@@ -226,8 +248,10 @@ export function engineDependencyFindings(manifest: Json, lockfile: Json): string
     if (keysOf(manifest[field]).length > 0) findings.push(`package.json ${field} is not empty`);
   }
   const peers = keysOf(manifest.peerDependencies);
-  if (peers.length !== 1 || peers[0] !== 'zod') findings.push(`package.json peerDependencies is ${JSON.stringify(peers)}, not ["zod"]`);
-  if (keysOf(manifest.devDependencies).some((name) => name !== 'zod')) findings.push('package.json devDependencies holds more than zod');
+  if (peers.length !== 1 || peers[0] !== 'zod')
+    findings.push(`package.json peerDependencies is ${JSON.stringify(peers)}, not ["zod"]`);
+  if (keysOf(manifest.devDependencies).some((name) => name !== 'zod'))
+    findings.push('package.json devDependencies holds more than zod');
 
   const packages = (lockfile.packages ?? {}) as Record<string, Json>;
   const entry = packages[ENGINE_LOCK_PATH];
@@ -246,7 +270,8 @@ export function engineManifestShapeFindings(manifest: Json): string[] {
   const findings: string[] = [];
   const exportsField = (manifest.exports ?? {}) as Record<string, Record<string, unknown>>;
   const keys = Object.keys(exportsField);
-  if (keys.join(',') !== '.,./testing') findings.push(`exports keys are ${JSON.stringify(keys)}, not [".","./testing"]`);
+  if (keys.join(',') !== '.,./testing')
+    findings.push(`exports keys are ${JSON.stringify(keys)}, not [".","./testing"]`);
   for (const key of ['.', './testing']) {
     const conditions = exportsField[key];
     if (!conditions || typeof conditions !== 'object') {
