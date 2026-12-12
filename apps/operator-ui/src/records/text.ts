@@ -4,6 +4,10 @@ import type { CallOutcome } from '../api/operations';
 import type { Outcome } from '../live/reduce';
 import { clock, outcomeText, words } from '../live/text';
 
+/** A page of `calls.list` and its largest size (the operation's `limit` cap). */
+export const PAGE = 50;
+export const MAX_PAGE = 500;
+
 /** Shown in place of transcript and message text when the token lacks `read_sensitive`. */
 export const WITHHELD = 'This device may not read transcripts';
 

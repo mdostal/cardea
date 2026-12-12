@@ -17,16 +17,15 @@ import { clock } from '../live/text';
 import {
   duration,
   isToday,
+  MAX_PAGE,
   OUTCOME_FILTERS,
   type OutcomeFilter,
   outcomeLine,
   outcomeTone,
+  PAGE,
   when,
 } from '../records/text';
 import { CallDetail } from './CallDetail';
-
-export const PAGE = 50;
-export const MAX_PAGE = 500;
 
 const systemNow = () => new Date();
 

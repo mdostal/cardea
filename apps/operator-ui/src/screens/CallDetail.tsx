@@ -19,10 +19,10 @@ import { Transcript } from '../components/Transcript';
 import { UntrustedText } from '../components/UntrustedText';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
-import { MAX_PAGE } from './Calls';
 import {
   counterLabel,
   duration,
+  MAX_PAGE,
   outcomeDetail,
   outcomeTone,
   shortHash,
@@ -220,10 +220,10 @@ export function CallDetail({ id }: { id: string }) {
             <dt>Rules</dt>
             <dd title={record.rules_hash}>{shortHash(record.rules_hash)}</dd>
             {Object.entries(record.counters).map(([name, value]) => (
-              <span key={name} className="counter">
+              <div key={name} className="counter">
                 <dt>{counterLabel(name)}</dt>
                 <dd>{value}</dd>
-              </span>
+              </div>
             ))}
           </>
         ) : null}
