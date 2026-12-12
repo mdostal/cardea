@@ -1,6 +1,6 @@
 id: f1-licence-template
 epic: cardea-s0-foundation
-title: Add the MIT licence, the PR template, Dependabot config and .env.example
+title: Add the MIT licence, the PR template and .env.example
 status: pending
 complexity: small
 methodology: bdd
@@ -8,27 +8,25 @@ depends_on: []
 wave: W1
 action_id: F1A-02
 description: |
-  Objective: the repository carries an MIT licence that its three manifests agree with, a pull request template that asks for the local verify output, and an `.env.example` that lists names only.
+  Objective: the repository carries an MIT licence that its three manifests agree with, a pull request template that asks for the ticket, the local verify output and the gate summary, and an `.env.example` that lists names only.
 
-  This story belongs to phase F1A. Branch `feat/cardea-s0-f1a-scan-scrub`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the personal-data scan with host-path scrub, MIT licence, PR template and pre-commit check." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+  This story belongs to phase F1A. Branch `feat/cardea-s0-f1a-scan-scrub`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the personal-data scan with host-path scrub, MIT licence, PR template and pre-commit check." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
 
   IN SCOPE
   - `LICENSE` (MIT text, copyright line uses the project name and the year only, no personal name or address).
   - `package.json` root, `packages/conversation/package.json` and `apps/receptionist/package.json`: add `"license": "MIT"` to each.
-  - `.github/pull_request_template.md`: sections for what changed, the phase and story ids, the tail of `npm run verify` (pasted), the slice's demonstration commands and their output, a checklist (verify green, CI green, no personal data, docs updated, the `.pHive/` scrub diff read by a person where it applies, squash author email is the noreply address).
-  - `.github/dependabot.yml`: ecosystem `github-actions` only (weekly). The docker ecosystem is added in F3b.
+  - `.github/pull_request_template.md`: sections for what changed, a `Ticket: PANT-<n>` line, the phase and story ids, the tail of `npm run verify` (pasted), the gate summary block (the `pantheon-gate` markers, filled by `scripts/gate-summary` or the build lane), the slice's demonstration commands and their output, a checklist (verify passed locally, gate summary current, no personal data, docs updated, the `.pHive/` scrub diff read by a person where it applies). The template is a markdown file; it is not a workflow.
   - `.env.example`: setting names only, no values (CARDEA_HOME, CARDEA_HOST, CARDEA_PORT as commented names).
   - `test/scripts/licence.test.ts`.
 
-  OUT OF SCOPE (do not build): the scan and scrub (other F1a stories); SECURITY.md; a release workflow; the docker Dependabot ecosystem.
+  OUT OF SCOPE (do not build): the scan and scrub (other F1a stories); SECURITY.md; any workflow file or Dependabot configuration (nothing depends on GitHub Actions, D44).
 acceptance_criteria:
 - 'B1.15 — Given `LICENSE` and the three `package.json` files, Then the licence text is MIT and each manifest''s
   `license` field is `MIT`. Test: `test/scripts/licence.test.ts` > "licence file and manifests agree"
   (the outline names scan.test.ts; the test lives in its own file so this story shares no file with f1-scan-rules).'
-- '`.github/pull_request_template.md` contains the verify-output, demonstration-output and scrub-diff-read
-  checklist items (asserted by a string test in the same test file).'
+- '`.github/pull_request_template.md` contains the ticket line, the verify-output, gate-summary, demonstration-output
+  and scrub-diff-read items (asserted by a string test in the same test file).'
 - '`.env.example` has no line with a value after an equals sign (asserted by the same test file).'
-- '`.github/dependabot.yml` lists exactly the `github-actions` ecosystem.'
 - '`npm run verify` passes.'
 - 'Requirements covered: R0.11 (PR-description bullet), R0.12 (licence and shipping bullets).'
 metric:
@@ -37,10 +35,10 @@ metric:
 steps:
 - id: s1
   description: Write the failing licence.test.ts (B1.15, template checklist items, .env.example has names
-    only, Dependabot ecosystem).
+    only).
   agent: tester
 - id: s2
-  description: Create LICENSE, the template, dependabot.yml and .env.example and add the license field
+  description: Create LICENSE, the template and .env.example and add the license field
     to the three manifests.
   agent: backend-developer
   depends_on:
@@ -66,12 +64,11 @@ context:
   - packages/conversation/package.json
   - apps/receptionist/package.json
   - .github/pull_request_template.md
-  - .github/dependabot.yml
   - .env.example
   - test/scripts/licence.test.ts
   tech_stack:
   - MIT
-  - GitHub templates
+  - Markdown templates
   - vitest
 design_decisions:
 - decision: The licence test is its own file, test/scripts/licence.test.ts.
@@ -86,7 +83,7 @@ design_decisions:
 risks:
 - severity: low
   description: The PR template is ignored.
-  mitigation: The guard (F1b) checks the merged PR and a green ci; the template is a prompt, not a control.
+  mitigation: The review closer (D43) checks the ticket and the gate summary and F1b adds scripts/check-pr-body; the template is a prompt, not a control.
 references:
 - path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
   relevant_excerpt: Part 2 Phase F1a
@@ -121,8 +118,7 @@ cross_cutting:
   note: .env.example lists the settings by name, with no values.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

@@ -10,7 +10,7 @@ action_id: F0-01
 description: |
   Objective: a person can build two npm workspace packages, and any import, ambient host access or extra dependency in the engine package is a failing test.
 
-  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, workflow lint, verify script and CI." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, verify script, gate summary and a no-workflows test." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
 
   Why: every later line lands on one side of the package boundary (D22, concern engine-boundary), so the boundary exists as a failing test before any engine code beyond `Secret`.
 
@@ -23,7 +23,7 @@ description: |
   - `apps/receptionist/test/boundary/engine-entry.test.ts`.
   - Pin tool versions from `npm view` at install time (Fastify 5, Zod 4, TypeScript, Biome, vitest, pino, commander) and record the resolved versions in the commit message.
 
-  OUT OF SCOPE (do not build): `/health`, the CLI program and Node check (f0-health-node-check), SQLite and redaction (f0-sqlite-redact), `scripts/verify`, CI and workflow lint (f0-verify-ci), any engine code beyond `Secret`, any adapter, home, store or token.
+  OUT OF SCOPE (do not build): `/health`, the CLI program and Node check (f0-health-node-check), SQLite and redaction (f0-sqlite-redact), `scripts/verify`, `scripts/gate-summary` and the no-workflows test (f0-verify-ci), any engine code beyond `Secret`, any adapter, home, store or token.
 
   WORKSPACE RESOLUTION. The engine `exports` point at `dist` with a `types` condition, so `tsc -b` in the application resolves built declarations through the project reference; `verify` builds before it tests; vitest aliases the engine to `src` so a single package test runs without a build. The container runtime stage (F3b) will need both manifests, the lockfile and the engine `dist/`.
 
@@ -214,8 +214,7 @@ cross_cutting:
   note: engines.node >=24.15 with engine-strict=true so install fails at once naming the version.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

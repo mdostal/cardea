@@ -8,7 +8,7 @@ depends_on: []
 wave: W4
 action_id: F3A-02
 description: |
-  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
+  Phase F3a (wave W4). Branch `feat/cardea-s0-f3a-service`, pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title: "Run the service: start and status behind a bearer token, an empty public listener that is off, doctor and token commands." No release, no tag. All paths below are relative to the repository root; paths that start with `src/` or `test/` are under `apps/receptionist/`. Stories inside this phase run one after another in the order of Part 10 of the outline (listeners-auth, token-cmds, doctor, start-status); none is marked parallel because they share the audit module, the operations list and the CLI entry.
 
   WHAT. Add `cardea token show [--header-file <path>]` and `cardea token rotate`. `token.rotate` is an operation in the operations registry (`src/operations/ops/token.ts`);
   the command module `src/cli/commands/token.ts` stays a thin wrapper (B2.18). `token show` is not an operation: F6b's parity exclusion list will name it with the reason
@@ -154,7 +154,7 @@ cross_cutting:
     fix.'
 - concern: pr-and-release-process
   applies: true
-  note: Tests run in `npm run verify` and CI.
+  note: Tests run in `npm run verify` and the Pantheon gate.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: No sibling god or external provider is called.

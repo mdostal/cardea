@@ -27,7 +27,7 @@ A solo operator with a public booking link pays 30 minutes of focus for every st
 
 ### MVP Scope
 **In v1 (S0–S2):**
-- S0 standalone foundation: a running service, a first-run path (`init`, `doctor`, `start`) that stands up the first receptionist, several separate receptionists per install (D10), standalone connectors, CI and release (D11). The knowledge graph that makes each receptionist useful is recommended as the next epic, before S1; first-run setup (brand, description, later offers and FAQs) is part of scope.
+- S0 standalone foundation: a running service, a first-run path (`init`, `doctor`, `start`) that stands up the first receptionist, several separate receptionists per install (D10), standalone connectors, the local verify gate and release (D11, D44). The knowledge graph that makes each receptionist useful is recommended as the next epic, before S1; first-run setup (brand, description, later offers and FAQs) is part of scope.
 - S1 Retrofit Shield: every existing or external booking gets provenance lookup, vetting, openers, cheatsheet and dossier, delivered to a host-only companion calendar and the operator's inbox. Ends blind calls with no change to public links.
 - S2 Chat-first front desk: visitors chat with Cardea instead of seeing a calendar; verdicts mint a single-use link, file to Rolodex, hold for the operator, or redirect. Ends wasted slots.
 
@@ -63,7 +63,7 @@ A solo operator with a public booking link pays 30 minutes of focus for every st
 - D8 Cardea is a standalone receptionist, not a hosted multi-customer service: run and test locally, then the operator self-hosts; a separate wrapper product may host customers later.
 - D9 standalone first; the Pantheon tie-in is separate, later work.
 - D10 several receptionists per install, each with its own knowledge graph; a brand is what a receptionist represents.
-- D11 feature branch to `dev` by PR with CI; `dev` to `main` per epic with the full suite, then a tag and GitHub release.
+- D11 feature branch to `dev` by PR, tested locally and gated through Pantheon, no GitHub Actions (D43, D44); `dev` to `main` per epic with the full suite, then a tag and GitHub release.
 - Hive: project type `consumer-app`, has a UI, ships by GitHub release, BDD, metrics on.
 
 ### Open Questions

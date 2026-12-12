@@ -143,17 +143,21 @@ concerns:
       - "A clear error names any missing setting"
 
   - id: pr-and-release-process
-    name: PR to dev, tested locally, CI green
+    name: PR to dev, tested locally, gated by Pantheon, merged by the review closer
     description: >
       Feature branch to dev by pull request; dev to main per epic with the full suite, then a
-      full release (D11). No direct commits to dev or main.
+      full release (D11). No GitHub Actions and no CI (D44). The developer runs scripts/verify
+      before the PR and records it; the Pantheon gate re-runs it on merge and the build lane writes
+      a gate summary into the PR body; the review closer merges with a merge commit only on an
+      approved reviewer verdict and a passing, current summary; the operator never merges (D43).
+      Every PR body names its PANT-<n> ticket. No direct commits to dev or main.
     applies_when: Every story
     planning_prompt: >
-      Which checks prove this story locally before the PR, and does CI run the same checks?
+      Which checks prove this story locally before the PR, and are they all in scripts/verify so the Pantheon gate runs the same checks?
     implementation_checklist:
       - "The full local verify script passes before the PR is opened"
-      - "PR targets dev; CI passes"
-      - "New checks are added to both the local verify script and CI"
+      - "PR targets dev; the PR body names the ticket and carries the verify result and a current gate summary"
+      - "New checks are added to scripts/verify, the one gate; no workflow file is added"
 
   - id: standalone-and-pantheon-modes
     name: Standalone first, Pantheon later behind connectors

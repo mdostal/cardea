@@ -9,17 +9,17 @@ depends_on:
 wave: W5
 action_id: F3B-01
 description: |
-  Phase F3b (wave W5). Branch `feat/cardea-s0-f3b-container`, pull request to `dev`, squash merge by the operator after CI is green. Squash message: "Add a hardened Dockerfile and a local container check to verify and CI." The Dockerfile and the local container run belong to this epic (D24); compose, the hosting guide and image publishing belong to the next epic. No release, no tag. Stories in this phase run in order: f3-dockerfile, then f3-container-check-ci.
+  Phase F3b (wave W5). Branch `feat/cardea-s0-f3b-container`, pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title: "Add a hardened Dockerfile and a local container check to verify." The Dockerfile and the local container run belong to this epic (D24); compose, the hosting guide and image publishing belong to the next epic. No release, no tag. Stories in this phase run in order: f3-dockerfile, then f3-container-check-ci.
 
-  WHAT. Add the repository's `Dockerfile` and `.dockerignore`, a vitest lint of both that needs no container engine, the README container section and the Dependabot `docker` ecosystem.
+  WHAT. Add the repository's `Dockerfile` and `.dockerignore`, a vitest lint of both that needs no container engine, and the README container section.
   WHY. R0.10 and D24: the same service must run from a container built from this repository, with no published port, no secret in any layer and no more privilege than it needs.
 
-  IN SCOPE. `Dockerfile`, `.dockerignore`, `apps/receptionist/test/container/dockerfile.test.ts`, `.github/dependabot.yml` (add the `docker` ecosystem), `README.md` (container run, one container per volume,
-  the publishing sentence), `.env.example`. OUT OF SCOPE. `scripts/container-check`, the CI variable `CARDEA_REQUIRE_CONTAINER` and the verify step (story f3-container-check-ci), compose, a hosting guide, image publishing,
+  IN SCOPE. `Dockerfile`, `.dockerignore`, `apps/receptionist/test/container/dockerfile.test.ts`, `README.md` (container run, one container per volume,
+  the publishing sentence), `.env.example`. OUT OF SCOPE. `scripts/container-check`, the verify step (story f3-container-check-ci), compose, a hosting guide, image publishing,
   a reverse proxy, local model weights and the cache path (next epic). Interfaces: none new; the Dockerfile is the artefact.
 
   DOCKERFILE REQUIREMENTS (from the outline).
-  - Base image `node:24-slim` pinned by the multi-arch index digest (`@sha256:...`) in both stages. The story records in a Dockerfile comment how the digest was obtained (for example `docker buildx imagetools inspect node:24-slim`); Dependabot refreshes it.
+  - Base image `node:24-slim` pinned by the multi-arch index digest (`@sha256:...`) in both stages. The story records in a Dockerfile comment how the digest was obtained (for example `docker buildx imagetools inspect node:24-slim`); it is refreshed by hand.
   - Multi-stage. The build stage runs `npm ci --ignore-scripts` and `npm run build`. The runtime stage copies both package manifests, the lockfile and the built `dist/` of both packages (the application's dependency on the engine is an installed package) and runs `npm ci --omit=dev --ignore-scripts`.
   - Explicit numeric non-root user `USER 10001:10001`. `/data` is created and owned by that user in the image so a first-use named volume inherits the owner (a bind mount does not; the README says to use a named volume or `chown 10001`).
   - Run with a read-only root and tmpfs `/tmp`, all capabilities dropped and no privilege gain: `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges`; `TMPDIR=/tmp`.
@@ -49,8 +49,6 @@ acceptance_criteria:
   runtime `npm ci` has `--omit=dev --ignore-scripts`; and the README publishes a port only in the form
   `-p 127.0.0.1:8752:8752`. Tests: `dockerfile.test.ts` > "dockerignore lists secret files"; "no secret-shaped
   ARG or ENV"; "no COPY of a secret"; "README publishes only to loopback".'
-- '`.github/dependabot.yml` has a `docker` ecosystem entry for the repository root and the workflow lint
-  test (B1.4) still passes.'
 - '`npm run verify` passes (the lint tests run without a container engine).'
 - 'Requirements covered: R0.10 (Dockerfile, `.dockerignore`).'
 - 'Security review per the plan audit: no secret in any layer, build argument or COPY; numeric non-root
@@ -67,7 +65,7 @@ steps:
   agent: tester
 - id: s2
   description: Write the `Dockerfile` and `.dockerignore` to the requirements above, obtain the base digest
-    from the registry and record how in a comment, and add the `docker` ecosystem to `dependabot.yml`.
+    from the registry and record how in a comment.
   agent: backend-developer
   depends_on:
   - s1
@@ -95,7 +93,6 @@ context:
   key_files:
   - Dockerfile
   - .dockerignore
-  - .github/dependabot.yml
   - README.md
   - .env.example
   - apps/receptionist/test/container/dockerfile.test.ts
@@ -111,7 +108,7 @@ design_decisions:
 - decision: The image stays Node-only and its comments reserve space for a second runtime and a supervisor.
   rationale: Outline requirement for the Pipecat sidecar in the next epic (D31); nothing is built now.
 - decision: The base image digest is the multi-arch index digest, not a single-platform digest.
-  rationale: The same Dockerfile must build on arm and amd64 hosts and on CI.
+  rationale: The same Dockerfile must build on arm and amd64 hosts and on the gate host.
 risks:
 - severity: med
   description: The container engine on a developer host emulates Docker and differs in HEALTHCHECK metadata
@@ -155,7 +152,7 @@ cross_cutting:
     and the chown note are in the README.
 - concern: pr-and-release-process
   applies: true
-  note: Lint tests join `npm run verify`; Dependabot refreshes the pinned digest.
+  note: Lint tests join `npm run verify`; the pinned digest is refreshed by hand.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: The image needs no Pantheon service.

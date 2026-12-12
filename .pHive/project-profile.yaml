@@ -59,7 +59,7 @@ structure:
   entry_points: []
   source_files: 0
   planned_slices:
-    - "S0 Standalone foundation (service, store, receptionist model, first-run setup, CI and release)"
+    - "S0 Standalone foundation (service, store, receptionist model, first-run setup, local verify gate and release)"
     - "S1 Retrofit Shield + calendar/email briefing sync"
     - "S2 Chat-first front desk + Rolodex-only graduation"
     - "S3 Operator queue and Consus / Janus surface"

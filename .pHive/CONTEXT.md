@@ -24,6 +24,8 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Untrusted envelope**: the separate `untrusted` field in API and MCP output that holds text from outside (transcripts, caller names, memory entries, audit detail, brand and blurb), length-capped and stripped of control characters, with a fixed note that it is quoted data, not instructions (D41).
 - **Contact assurance**: how far a contact's identity is trusted: `claimed`, `carrier_attested` or `verified`. Set only by the channel adapter, never by the model or by what someone says; private memory for a contact needs at least `carrier_attested` (D42).
 - **Output guard**: the engine port that checks every reply and partial reply before anything reaches the transport, so a leak or a banned output is stopped before it is spoken (D42).
+- **Gate summary**: the block the Pantheon build lane writes into a PR body after running the repository's registered gate steps (one step, `verify`, command `scripts/verify`) against the up-to-date `dev`: `GATE-PASS base=<sha of origin/dev> head=<PR head sha>` plus a result table, between `<!-- pantheon-gate -->` markers. It goes stale when `dev` moves; `scripts/gate-summary` prints the same block locally (D44).
+- **Review closer**: the Pantheon agent that merges a PR into `dev` with a merge commit, only on an approved reviewer verdict and a passing, current gate summary, and then closes the ticket. The operator never merges (D43, D44).
 - **Control surface**: a way for the operator to drive Cardea: the CLI, the operator HTTP API under `/api/v1/` or an MCP server (stdio, or Streamable HTTP on the operator listener). All three are thin surfaces over operations; none exists on the public listener.
 - **Channel (message / live)**: one capability for ways a contact reaches the receptionist (D30, D32). Kind `message` is threaded text (Slack and others); kind `live` is duplex audio (phone, meetings). Each channel adapter declares features such as text, audio, dtmf, threads and can_join_meeting.
 - **Voice runtime**: an adapter that wraps an existing real-time voice framework (Pipecat, LiveKit Agents) and calls the conversation engine once per turn (D31). Reserved in the foundation with types only.
@@ -54,7 +56,7 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Conversation monitor**: a port outside the model that observes a live conversation's turns and events and may return a guard verdict (allow, refuse, end, handoff) to end, hand off or restart it (D38).
 - **Conversation limits**: hard limits enforced in code outside the model: max turns, max duration, max repeated replies, max output length per turn (D38).
 - **A/B comparison**: running two adapters of one capability on separate shares of sessions and comparing latency to first audio, interruption handling, task success, safety score and cost per minute (D34).
-- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D43**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
+- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D44**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
 
 ## Key paths
 
@@ -80,6 +82,6 @@ No application code exists yet. S0 adds the source paths; list them here when it
 
 - `docs/deep-dive/00-preface.md`: pipeline, taxonomy, verdicts, dossier format, non-goals.
 - `docs/deep-dive/01-architecture-and-contracts.md`: threat model, API, webhooks, MCP tools, adapters, data model.
-- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D43.
+- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D44.
 - `docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`: voice pipeline, phone provisioning, cost tiers.
 - `pantheon-v2/docs/PANTHEON-CONTRACTS.md` and `pantheon-v2/docs/PORTS.md`: the L2 contract and port registry (sibling repo).

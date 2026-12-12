@@ -11,7 +11,7 @@ action_id: F0-02
 description: |
   Objective: a person runs `cardea version`, then `cardea start`, and `GET /health` returns the fixed shape with the real package version; an older Node fails at once with the required version named.
 
-  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, workflow lint, verify script and CI." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, verify script, gate summary and a no-workflows test." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
 
   IN SCOPE
   - `apps/receptionist/src/cli/node-version.ts` exporting `checkNodeVersion`.
@@ -20,7 +20,7 @@ description: |
   - `apps/receptionist/src/http/operator.ts` exporting `createOperatorServer`; `apps/receptionist/src/http/routes/health.ts`.
   - Tests: `apps/receptionist/test/cli/node-version.test.ts`, `apps/receptionist/test/http/health.test.ts`.
 
-  OUT OF SCOPE (do not build): any home, receptionist, token, auth, `doctor`, public listener (F1a to F3a); SQLite and redaction (f0-sqlite-redact); CI; `start` ignores any home in this slice (F3a changes that and the README says so).
+  OUT OF SCOPE (do not build): any home, receptionist, token, auth, `doctor`, public listener (F1a to F3a); SQLite and redaction (f0-sqlite-redact); `start` ignores any home in this slice (F3a changes that and the README says so).
 
   INTERFACES (copied in full)
   ```ts
@@ -136,8 +136,7 @@ cross_cutting:
   note: A Node below the minimum fails at once with a message naming the required version.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

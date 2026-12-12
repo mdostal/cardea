@@ -19,8 +19,7 @@ files_to_modify:
   change: add the may_respond test case only
 wave: W8
 action_id: F6-02
-description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, squashed by\
-  \ the operator after CI is green. Squash message (COMMIT REPRESENTS): Add the wizard framework: setup\
+description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add the wizard framework: setup\
   \ assembled from adapter-contributed steps, with interactive and scripted front ends and a test that\
   \ a new capability is added by an adapter alone. Phase goal: init and receptionist add are a wizard\
   \ (three questions, Enter through the rest, or an answers file); adapters contribute their own steps;\
@@ -65,7 +64,7 @@ acceptance_criteria:
 - 'Security review per the plan audit: answers accept *_FILE references only for secrets, with the 0600
   regular-file, no-symlink, outside-work-tree and size-cap rules; YAML is safe-loaded with tags, aliases,
   anchors and unknown keys rejected; scripted runs cannot raise may_respond.'
-- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
 metric:
   applies: false
   justification: Validation story; pass or fail of the rejection cases is the acceptance gate and there
@@ -153,8 +152,7 @@ cross_cutting:
   note: A clear error names the field and reason; answers.example.yaml shows the format.
 - concern: pr-and-release-process
   applies: true
-  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
-    run verify passes first and CI runs the same script.
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: Reads only local files; secrets are handed to secrets.local by apply.

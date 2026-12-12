@@ -7,8 +7,7 @@ methodology: bdd
 depends_on: []
 wave: W8
 action_id: F6-01
-description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, squashed by\
-  \ the operator after CI is green. Squash message (COMMIT REPRESENTS): Add the wizard framework: setup\
+description: "Phase F6 (wave W8) pull request: branch feat/cardea-s0-f6-wizard, PR to dev, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title (COMMIT REPRESENTS): Add the wizard framework: setup\
   \ assembled from adapter-contributed steps, with interactive and scripted front ends and a test that\
   \ a new capability is added by an adapter alone. Phase goal: init and receptionist add are a wizard\
   \ (three questions, Enter through the rest, or an answers file); adapters contribute their own steps;\
@@ -67,7 +66,7 @@ acceptance_criteria:
 - 'Requirements covered: R0.16.'
 - 'Security review per the plan audit: secret fields use the muted password prompt; no flag accepts a
   secret; a scripted run cannot skip the recording question.'
-- '`npm run verify` passes (ends VERIFY OK <commit> <date>).'
+- '`npm run verify` passes (ends VERIFY OK <commit>).'
 metric:
   applies: false
   justification: Framework story; the timed clone-to-receptionist measurement is carried by f6-readme-readthrough.
@@ -154,8 +153,7 @@ cross_cutting:
   note: Three answers, then Enter through the rest; works with no Pantheon service.
 - concern: pr-and-release-process
   applies: true
-  note: Work lands on the phase branch and merges by the phase PR to dev (squash); the full local npm
-    run verify passes first and CI runs the same script.
+  note: Work lands on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary); the full local npm run verify passes first and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: Wizard uses only local adapters and the secrets.local implementation.

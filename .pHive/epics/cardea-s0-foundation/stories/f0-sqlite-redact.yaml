@@ -24,7 +24,7 @@ files_to_modify:
 description: |
   Objective: `openSqlite` is the only place that imports `node:sqlite`, reports the SQLite version and FTS5 support, and nothing secret or body-shaped reaches a log record.
 
-  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, workflow lint, verify script and CI." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+  This story belongs to phase F0. Branch `feat/cardea-s0-f0-skeleton`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Walking skeleton: workspaces with an enforced engine boundary, TypeScript service with /health, SQLite adapter proof, redaction, verify script, gate summary and a no-workflows test." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
 
   IN SCOPE
   - `apps/receptionist/src/store/sqlite.ts`: the only `node:sqlite` import in the repository. Exports `openSqlite`.
@@ -45,7 +45,7 @@ acceptance_criteria:
   `redact()` and the logger, Then none of them appears in the output. Test: `apps/receptionist/test/log/redact.test.ts`
   > "fake secret and body never reach the log".'
 - 'B0.11 — Given `openSqlite`, Then `sqlite_version()` and FTS5 (`pragma_compile_options`) are reported,
-  and the same assertion passes on the CI Node. Test: `apps/receptionist/test/store/sqlite.test.ts` >
+  and the same assertion passes on the gate host Node. Test: `apps/receptionist/test/store/sqlite.test.ts` >
   "reports sqlite version and FTS5".'
 - '`rg "node:sqlite" apps packages --glob ''!**/dist/**''` matches only `apps/receptionist/src/store/sqlite.ts`
   and its test.'
@@ -110,7 +110,7 @@ design_decisions:
 risks:
 - severity: medium
   description: node:sqlite moves (stability label, Node 28 rename).
-  mitigation: One adapter file; CI asserts sqlite_version() and FTS5 on the CI Node; engines floor 24.15.
+  mitigation: One adapter file; the test asserts sqlite_version() and FTS5 on the gate host Node; engines floor 24.15.
 references:
 - path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
   relevant_excerpt: Part 2 Phase F0 behaviours B0.10, B0.11; Part 5 risk 9
@@ -142,8 +142,7 @@ cross_cutting:
   note: The story adds no required setting, secret, account, migration, command or setup step.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: SQLite is local and file based; no Pantheon service is involved.

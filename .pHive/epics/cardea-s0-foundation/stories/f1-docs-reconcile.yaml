@@ -11,7 +11,7 @@ action_id: F1B-02
 description: |
   Objective: what a newcomer reads matches the product (standalone first, adapters, several receptionists, no accounts), the required safety statements are present, the stale strings are gone, and a script keeps it so.
 
-  This story belongs to phase F1B. Branch `feat/cardea-s0-f1b-guard-docs`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Align the docs with the standalone product, add the branch guard and pre-push hook, and check required statements." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
+  This story belongs to phase F1B. Branch `feat/cardea-s0-f1b-guard-docs`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Align the docs with the standalone product, add the pre-push hook and the PR-body check, and check required statements." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main.
 
   IN SCOPE
   - `scripts/docs-check.mjs`: reads the files named below; fails (exit 1, printing file and statement) when a required statement is missing or a stale string is present.
@@ -125,7 +125,7 @@ design_decisions:
 risks:
 - severity: medium
   description: Docs drift again after this story because nothing checks meaning.
-  mitigation: docs-check enforces the load-bearing statements and stale strings in verify and CI; the
+  mitigation: docs-check enforces the load-bearing statements and stale strings in verify; the
     final F7 reconciliation re-reads the whole set.
 references:
 - path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
@@ -161,8 +161,7 @@ cross_cutting:
   note: README first-run wording matches the standalone product.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: true
   note: Pantheon wording becomes 'optional later tie-in' in README, KICKOFF and CLAUDE.md.

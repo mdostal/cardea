@@ -11,7 +11,7 @@ action_id: F1A-03
 description: |
   Objective: the host-path scrub rewrites known host prefixes to placeholders deterministically, is applied to the whole repository in a diff that contains nothing else, and then `npm run scan` exits 0 with no allowlist.
 
-  This story belongs to phase F1A. Branch `feat/cardea-s0-f1a-scan-scrub`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the personal-data scan with host-path scrub, MIT licence, PR template and pre-commit check." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. The scrub diff is the bulk of the PR and must be a separate commit from the script and tests, so a person can read it as mechanical (B1.11).
+  This story belongs to phase F1A. Branch `feat/cardea-s0-f1a-scan-scrub`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the personal-data scan with host-path scrub, MIT licence, PR template and pre-commit check." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. The scrub diff is the bulk of the PR and must be a separate commit from the script and tests, so a person can read it as mechanical (B1.11).
 
   IN SCOPE
   - `scripts/scrub-host-paths.mjs`: a deterministic map from known host prefixes (the prefix table lives at the top of the file and is also read by the scan's `host-path` rule) to placeholders. Default mode rewrites files in place; `--check` lists offending files (one per line) and exits 1 when any exist; a second run changes nothing. Accepts optional file arguments (used by the hook for staged files).
@@ -22,7 +22,7 @@ description: |
   - Apply the scrub to every file under `.pHive/`, `CLAUDE.md` and `docs/` that it rewrites (the diff holds no other change).
   - Tests: `test/scripts/scrub.test.ts`; add the repository-wide case to `test/scripts/scan.test.ts`.
 
-  OUT OF SCOPE (do not build): the guard, the pre-push hook, docs reconciliation (F1b); history scan, SECURITY.md and any history rewrite (the next epic; `dev` history keeps host paths until then).
+  OUT OF SCOPE (do not build): the pre-push hook, the PR-body check, docs reconciliation (F1b); history scan, SECURITY.md and any history rewrite (the next epic; `dev` history keeps host paths until then).
 
   INTERFACES (copied in full)
   ```
@@ -128,7 +128,7 @@ design_decisions:
 risks:
 - severity: medium
   description: The scrub misses or breaks a file, or Hive later writes new host paths.
-  mitigation: Strict scan with no allowlist in CI; pre-commit check; human read of the diff; idempotent
+  mitigation: Strict scan with no allowlist in verify; pre-commit check; human read of the diff; idempotent
     scrub with --check (outline risk 8).
 references:
 - path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
@@ -161,8 +161,7 @@ cross_cutting:
   note: The story adds no required setting, secret, account, migration, command or setup step.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.

@@ -22,7 +22,7 @@ The canonical design is `docs/deep-dive/01-architecture-and-contracts.md` (topol
 - **Standalone first.** Connector interfaces keep one standalone implementation each, real or a deterministic fake. Pantheon implementations (Rolodex, Mnemosyne, Consus, Portunus, Heimdall, Argus) are a later, separate epic behind the same interfaces (D9).
 - **Knowledge.** Each receptionist's knowledge graph lives in its own database file, with a `public` or `internal` visibility on every entry. The visitor-facing agent never queries it; it receives only a public projection. S0 delivers the `KnowledgeStore` interface, the visibility type and the leak-test pattern; the graph itself is recommended as the next epic, before Retrofit Shield (open decision A1).
 - **Background work.** A `jobs` table in each receptionist's database (claim, retry, lock expiry) serves calendar watch renewal and delivery retries. The worker runs when the first slice needs it.
-- **Process.** Feature branch to `dev` by pull request, tested locally with `scripts/verify` and in CI; `dev` to `main` per epic with the full suite; then a tag and GitHub release (D11).
+- **Process.** Feature branch to `dev` by pull request, tested locally with `scripts/verify` and gated by the Pantheon gate before the review closer merges it (D43, D44; no GitHub Actions); `dev` to `main` per epic with the full suite; then a tag and GitHub release (D11).
 
 ## Components
 

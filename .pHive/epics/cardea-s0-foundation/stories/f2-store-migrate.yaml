@@ -12,7 +12,7 @@ action_id: F2-03
 description: |
   Objective: each receptionist has its own SQLite file opened through its own handle, a forward-only migration runner builds the registry and receptionist schemas, a failed migration blocks one receptionist only, and an audit row records each state change with typed columns.
 
-  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by squash after CI is green. Squash commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
+  This story belongs to phase F2. Branch `feat/cardea-s0-f2-home-store`, one pull request to `dev`, merged by the review closer after the Pantheon gate; the PR body names the ticket and carries the gate summary. PR title and merge commit message of the phase: "Add the instance home, registry and per-receptionist SQLite store with migrations, init and receptionist add and list." Each story is one commit series inside that branch; the phase PR is the unit that merges. No release, tag or direct commit to dev or main. Phase F2 goal: one command creates an instance home, a registry, a first receptionist in its own SQLite file and an operator token; a second can be added; both are listed; re-running init changes nothing.
 
   IN SCOPE
   - `apps/receptionist/src/store/sqlite.ts` (MODIFY, still the only `node:sqlite` import): a Promise-returning `Store` wrapping the synchronous driver (`exec`, `get`, `all`, `run`, `transaction`, `close`); every connection sets `PRAGMA journal_mode=WAL`, `busy_timeout` and `foreign_keys=ON`. Files and directories are created through the home helpers (`openPrivate`, `mkdirPrivate`, mode at open); if f2-home-token has not merged, use `node:fs` with an explicit mode and the same umask.
@@ -135,8 +135,8 @@ risks:
   mitigation: Handles are bound to one file; isolation tests by id; the F2 security:plan-audit scope names
     this story.
 - severity: medium
-  description: node:sqlite behaviour differs on the CI Node.
-  mitigation: B0.11 asserts version and FTS5 on CI.
+  description: node:sqlite behaviour differs on the gate host Node.
+  mitigation: B0.11 asserts version and FTS5 on the gate host.
 references:
 - path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
   relevant_excerpt: Part 2 Phase F2 B2.1 to B2.5, B2.7; Part 3b migration
@@ -171,8 +171,7 @@ cross_cutting:
   note: Migrations run automatically; a failure names the file and the fix.
 - concern: pr-and-release-process
   applies: true
-  note: Built on the phase branch and merged by the phase PR to dev (squash). npm run verify passes locally
-    with its output pasted in the PR, and CI runs the same script.
+  note: Built on the phase branch; the phase PR is merged by the review closer after the Pantheon gate (the PR body names the ticket and carries the gate summary). npm run verify passes locally with its output pasted in the PR, and the gate runs the same script.
 - concern: standalone-and-pantheon-modes
   applies: false
   note: The story calls no sibling god and no external provider.
