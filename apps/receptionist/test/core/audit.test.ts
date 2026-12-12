@@ -33,6 +33,14 @@ describe('audit (B2.5)', () => {
       // Set only on adapter_selected rows (0002_adapter_selected.sql); both are checked ids.
       ['session_id', 'TEXT'],
       ['adapter_id', 'TEXT'],
+      // Set only on settings_changed and adapter_changed rows (0003_settings.sql); ids and closed values.
+      ['setting_key', 'TEXT'],
+      ['from_value', 'TEXT'],
+      ['to_value', 'TEXT'],
+      ['surface', 'TEXT'],
+      ['os_user', 'TEXT'],
+      ['confirmed_via', 'TEXT'],
+      ['seeded', 'INTEGER'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -45,6 +53,13 @@ describe('audit (B2.5)', () => {
         receptionist_id: a.id,
         session_id: null,
         adapter_id: null,
+        setting_key: null,
+        from_value: null,
+        to_value: null,
+        surface: null,
+        os_user: null,
+        confirmed_via: null,
+        seeded: null,
       },
     ]);
 

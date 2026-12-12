@@ -46,7 +46,7 @@ describe('migrations (B2.1, B2.4)', () => {
   it('empty home migrates; re-run is a no-op', async () => {
     const home = makeHome();
     const first = await openSystemStore(home);
-    expect(first.applied).toEqual(['0001_registry.sql']);
+    expect(first.applied).toEqual(['0001_registry.sql', '0002_install_settings.sql']);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
     const firstLoad = new ReceptionistStores(home, first);
@@ -105,12 +105,12 @@ describe('migrations (B2.1, B2.4)', () => {
 
     for (const s of [a.slug, c.slug]) {
       const versions = await (await stores.get(s)).all<{ version: string }>('select version from schema_migrations');
-      expect(versions.map((v) => v.version)).toEqual(['0001', '0002', '0099']);
+      expect(versions.map((v) => v.version)).toEqual(['0001', '0002', '0003', '0099']);
     }
     const bravo = await open(receptionistDbPath(home, 'bravo'));
     expect(
       (await bravo.all<{ version: string }>('select version from schema_migrations')).map((v) => v.version),
-    ).toEqual(['0001', '0002']);
+    ).toEqual(['0001', '0002', '0003']);
     expect((await registry.listSystemAudit()).filter((e) => e.kind === 'receptionist_blocked')).toEqual([
       expect.objectContaining({ receptionistId: b.id }),
     ]);
