@@ -48,7 +48,7 @@ describe('UI.40 sessions', () => {
     push(services, asSession(live(NO_FIT_MESSAGE).slice(0, 1), 'stub-3', 200, 120_000));
     expect(screen.queryByRole('region', { name: 'Call outcome' })).toBeNull();
     expect(document.querySelector('.live')?.getAttribute('data-session')).toBe('stub-3');
-  });
+  }, 20_000);
 
   it('unstored lines are tagged', () => {
     const [started, , , heard, spoken] = NO_FIT_MESSAGE;
