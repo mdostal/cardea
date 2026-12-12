@@ -283,6 +283,7 @@ describe('B2.6b every entry point uses the contained join', () => {
       "join(home, 'receptionists', slug)",
       'join(home, "receptionists")',
       'path.resolve(home, `receptionists`, name)',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: planted source text, not a template
       '`${home}/receptionists/${slug}`',
       "home + '/receptionists/' + slug",
       'join(home, RECEPTIONISTS_DIR, slug)',

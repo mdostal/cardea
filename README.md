@@ -104,6 +104,8 @@ Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
 Set `TMPDIR` to a scratch directory outside the repository before running the tests (`export TMPDIR=/path/to/scratch`): they copy the engine source, the repository and the scripts into temp directories to prove the checks fail on planted violations.
 
+Slugs become paths only through `apps/receptionist/src/store/slug.ts`: call `parseSlug`, then `containedReceptionistDir` (which refuses symlinks and anything that resolves outside `<home>/receptionists/`), and create a directory with `makeReceptionistDirExclusive`. `test/store/slug.test.ts` fails if any other module joins the `receptionists` directory name with a variable.
+
 Before opening a PR:
 
 1. Run `scripts/verify` (or `scripts/gate-summary`, which also merges `origin/dev`) and push.
