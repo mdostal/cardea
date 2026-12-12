@@ -9,7 +9,8 @@
 //   result at all, is `message_taken` why `forward_failed` when the channel
 //   then took a message, otherwise `ended`;
 // - engine `take_message` is `message_taken` why `no_fit`, `limit_reached`
-//   when a limit caused it, `operator_unavailable` when the model failed;
+//   when a limit, the monitor or the guard caused it, `operator_unavailable`
+//   when the model failed;
 // - engine `end` is `ended`, why the guard reason when there is one;
 // - no engine outcome: `ended` why `caller_hung_up` or `completed`.
 import type { ContactRef, ConversationOutcome, HistoryMessage } from '@cardea/conversation';
@@ -44,6 +45,7 @@ const PENDING_ID = '';
 function takeMessageWhy(cause: ConversationOutcome['cause']): Extract<CallOutcome, { kind: 'message_taken' }>['why'] {
   switch (cause) {
     case 'limit':
+    case 'guard': // The monitor or the guard handed off (a loop, a limit, or a failure of either): not the caller's fit.
       return 'limit_reached';
     case 'model_failure':
       return 'operator_unavailable';

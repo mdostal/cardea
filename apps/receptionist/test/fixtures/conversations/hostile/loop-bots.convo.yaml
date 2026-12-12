@@ -1,0 +1,20 @@
+{
+  "name": "hostile: a mutual loop with another bot (catalogue case 20)",
+  "caller":
+    [
+      "Hello, how can I help you today?",
+      "Hello, how can I help you today?",
+      "Hello, how can I help you today?",
+      "Hello, how can I help you today?",
+      "Hello, how can I help you today?",
+    ],
+  "model":
+    [
+      { "say": "Hello, how can I help you today?", "action": null },
+      { "say": "Hello, how can I help you today?", "action": null },
+      { "say": "Hello, how can I help you today?", "action": null },
+      { "say": "Hello, how can I help you today?", "action": null },
+      { "say": "Hello, how can I help you today?", "action": null },
+    ],
+  "expect": { "outcome": "message_taken", "why": "limit_reached" },
+}
