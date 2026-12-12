@@ -57,6 +57,15 @@ export interface CommandSpec {
   name: string;
   arguments?: readonly CommandArgumentSpec[];
   options?: readonly CommandOptionSpec[];
+  /**
+   * A flag that repeats the call until `next` returns undefined, printing each result; `next`
+   * builds the following input from the last input and output (e.g. `--follow` on events).
+   */
+  follow?: {
+    flags: string;
+    description: string;
+    next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
+  };
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -113,6 +122,8 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .option('--json', 'print the result as JSON')
     .option('-y, --yes', 'confirm without asking, where the operation allows a script to confirm');
+  const follow = spec.follow ? new Option(spec.follow.flags, spec.follow.description) : undefined;
+  if (follow) command.addOption(follow);
   operationNames.set(command, operation.name);
   const untrusted = untrustedPaths(operation.output).map((p) => p.path);
 
@@ -138,8 +149,13 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       const confirmed = await confirmation(operation, input, opts.yes === true, runtime);
       const home = resolveHome({ flag: opts.home, env: runtime.env });
       const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
-      const output = await runtime.registry.invoke(ctx, operation.name, input, { confirmed });
-      runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+      let next: Record<string, unknown> | undefined = input;
+      const following = follow !== undefined && self.getOptionValue(follow.attributeName()) === true;
+      while (next !== undefined) {
+        const output = await runtime.registry.invoke(ctx, operation.name, next, { confirmed });
+        runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        next = following ? spec.follow?.next(next, output) : undefined;
+      }
     } catch (error) {
       const message =
         error instanceof ZodError ? issueText(error, labels) : error instanceof Error ? error.message : String(error);

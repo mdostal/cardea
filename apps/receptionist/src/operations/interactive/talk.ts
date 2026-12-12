@@ -9,14 +9,15 @@
 // CARDEA_TALK_BASE_URL). No flag ever takes a secret. `--script <file>`
 // replays a conversation fixture instead and needs no model.
 import { createInterface } from 'node:readline';
-import { type ConversationLimits, defaultLimits, type LlmAdapter, Secret } from '@cardea/conversation';
+import { type ConversationLimits, firstNumberLimits, type LlmAdapter, Secret } from '@cardea/conversation';
 import { createAiSdkLlm, type LlmProviderId } from '../../adapters/llm/ai-sdk.js';
 import { createConsoleChannel } from '../../channels/console/adapter.js';
 import { printingOutcomeSink } from '../../channels/console/render.js';
 import type { ConsoleTimers } from '../../channels/console/session.js';
-import { createConversationHost, type HostMode, unsafeDevGuard } from '../../channels/host.js';
-import { consoleDevSalt, consoleLeakShield, loadConvoScript, scriptedLlm } from '../../channels/scripted.js';
+import { createConversationHost, type HostMode } from '../../channels/host.js';
+import { consoleDevSalt, loadConvoScript, scriptedLlm } from '../../channels/scripted.js';
 import type { CallOutcome, ScreeningConfig } from '../../contracts/index.js';
+import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
 import { parseSlug } from '../../store/slug.js';
 
@@ -48,20 +49,18 @@ export interface TalkIo {
 }
 
 /**
- * The limits for a terminal session: the engine's defaults, but a person
- * typing gets a minute before the silence limit, and a real model's token use
- * fits the cost budget (cost units are input tokens plus four times output).
+ * The limits for a terminal session: the engine's limits for a first live
+ * number, but a person typing gets a minute before the silence limit.
  */
 export const TALK_LIMITS: Readonly<ConversationLimits> = Object.freeze({
-  ...defaultLimits,
+  ...firstNumberLimits,
   maxSilenceMs: 60_000,
-  maxCostUnits: 50_000,
 });
 
 const PROVIDERS: readonly LlmProviderId[] = ['openai', 'anthropic', 'google', 'openai-compatible'];
 
 /** The model for a typed session, from the environment only; never from a flag. */
-export function talkModelFromEnv(env: NodeJS.ProcessEnv): { llm: LlmAdapter; secrets: string[] } {
+export function talkModelFromEnv(env: NodeJS.ProcessEnv): { llm: LlmAdapter; secrets: string[]; names: string[] } {
   const provider = env.CARDEA_TALK_PROVIDER;
   const model = env.CARDEA_TALK_MODEL;
   const key = env.CARDEA_TALK_API_KEY;
@@ -81,7 +80,12 @@ export function talkModelFromEnv(env: NodeJS.ProcessEnv): { llm: LlmAdapter; sec
       ...(key ? { apiKey: Secret.of(key) } : {}),
       ...(env.CARDEA_TALK_BASE_URL ? { baseUrl: env.CARDEA_TALK_BASE_URL } : {}),
     });
-    return { llm, secrets: key ? [key] : [] };
+    // The model's name and address are the operator's business; the guard keeps them out of replies.
+    return {
+      llm,
+      secrets: key ? [key] : [],
+      names: [model, ...(env.CARDEA_TALK_BASE_URL ? [env.CARDEA_TALK_BASE_URL] : [])],
+    };
   } catch (error) {
     throw new TalkError(
       `cardea talk cannot use that model: ${(error as Error).message}; set CARDEA_TALK_API_KEY in the environment`,
@@ -129,20 +133,29 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
   }
 
   const script = opts.script === undefined ? undefined : await loadConvoScript(opts.script);
-  const model = script ? { llm: scriptedLlm(script.model), secrets: [] } : undefined;
-  const { llm, secrets } = model ?? (io.llm ? { llm: io.llm, secrets: [] } : talkModelFromEnv(io.env));
+  const model = script ? { llm: scriptedLlm(script.model), secrets: [], names: [] } : undefined;
+  const { llm, secrets, names } =
+    model ?? (io.llm ? { llm: io.llm, secrets: [], names: [] } : talkModelFromEnv(io.env));
 
-  const shield = consoleLeakShield(config, secrets);
+  const clock = { now: () => Date.now() };
+  // The same guard and monitor as a call: built from the operator's config, the model key and the number table.
+  const safety = createSafetyFactories({
+    limits: TALK_LIMITS,
+    clock,
+    secrets: () => secrets,
+    internalNames: () => names,
+  });
   const labels = new Map(config.forwardTargets.map((t) => [t.id, t.label]));
   let nextId = 0;
   const host = createConversationHost({
     loadConfig: async () => config,
     llm: async () => llm,
     ...(script ? {} : { summaryLlm: async () => llm }),
-    clock: { now: () => Date.now() },
+    clock,
     newId: () => `talk-${Date.now().toString(36)}-${(++nextId).toString(36)}`,
-    outcomeSink: printingOutcomeSink(io.write, (id) => labels.get(id), shield.leaks),
-    guardFactory: (info) => unsafeDevGuard('talk', info, shield.protectedTexts),
+    outcomeSink: printingOutcomeSink(io.write, (id) => labels.get(id), safety.withholds(config)),
+    guardFactory: safety.guardFactory,
+    monitorFactory: safety.monitorFactory,
     limits: TALK_LIMITS,
   });
 
