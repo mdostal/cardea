@@ -152,7 +152,13 @@ export function Messages() {
   return (
     <section aria-labelledby="screen-title" className="messages-screen">
       <h1 id="screen-title">
-        Messages {count ? <span className="badge info">Unread {count}</span> : null}
+        Messages
+        {count ? (
+          <>
+            {' '}
+            <span className="badge info">Unread {count}</span>
+          </>
+        ) : null}
       </h1>
       {loaded.kind === 'withheld' ? <p className="withheld">{WITHHELD}</p> : null}
       {loaded.kind === 'failed' ? <StatusLine tone="warn">Messages unavailable</StatusLine> : null}
