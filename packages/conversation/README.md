@@ -21,7 +21,38 @@ Today the package exports:
   - `DecisionAction` (`forward` to a target id, `take_message` with an optional capped message, `end` with a reason) and `TurnDecision`, with the strict Zod schemas `ActionSchema` and `TurnDecisionSchema` and their caps in `DECISION_CAPS`. A forward carries an id and never a number; any extra field is rejected;
   - the loop types `Clock`, `ConversationState`, `ConversationCounters`, `ConversationOutcome`, `ActionGate` and `TargetRef`.
 
+- The S1 turn loop (see "Turn loop" below): `createConversation` with `ConversationConfig`, `ConversationMemory`, `ScriptedLines` and `Conversation`; the limit counter `createLimitCounter` (an `EngineLimitCounter` with `LimitTotals`), `costUnits` and `normaliseReply`; `buildModelInput` and `systemNotice`; `MEMORY_PART_MAX_CHARS` (2,000) and `DEFAULT_MODEL_TIMEOUT_MS` (8,000).
+
 The `@cardea/conversation/testing` entry exports `guardPipeline`, a test pipeline that runs the `OutputGuard` on every reply and partial before a Transport stand-in sees it, holding partials in a small lookahead window.
+
+## Turn loop
+
+`createConversation(config, { sessionId, contact })` returns a `Conversation` whose `handler` is a `TurnHandler`. It takes text and DTMF turns; a turn with an audio part is rejected with a `TypeError`, and a turn for another session throws. Each turn yields one `reply` event and, when the turn ends the session, one `end` event. The rules:
+
+- **Tool-free.** Every `llm.generate` call carries the `NoToolsMarker` and the `TurnDecisionSchema`, and nothing else the model could call. The model decides only a reply, an optional `DecisionAction` and caller-stated facts.
+- **Rules are immutable.** `ModelInput.rules` is the configured `TrustedRules` object on every call, the same object with the same `rulesHash`. Party text, memory and engine notices go only into `context`, each tagged with its origin (`party`, `memory`, `system_notice`); history holds party and assistant lines only.
+- **Memory is this contact's, read once, as data.** The `memoryKeys` are read at creation for this contact only; each value becomes one `origin: "memory"` part of at most 2,000 characters. A failed read is left out.
+- **Guard before output.** The `OutputGuard` sees the whole reply before any event leaves the engine. `allow` lets it through; `refuse` swaps in the scripted refusal line and drops the action; `end`, `handoff` and `restart` close the conversation with a scripted line (`restart` is treated as a hand-off); a replacement text reply is used as given. A guard that throws, or returns anything else, fails closed: the refusal line, a `take_message` outcome with cause `guard`, and no more turns. Scripted lines come from the operator's `ScriptedLines` and do not pass through the guard.
+- **Targets are ids.** A `forward` survives only when its `targetId` is one of `allowedTargets`; otherwise it becomes `take_message` and `counters.forwardsDowngraded` goes up. The optional `ActionGate` runs next and may downgrade, and its result is checked against the same list, so a gate cannot add a target. The model sees the target ids and labels in a system notice, never a number.
+- **Model failure.** A malformed answer gets one repair call with a notice asking for the required format. A failed call (any `LlmError`, or any other error, counted as `unavailable`) speaks the apology line; a second failure in a row ends with the hand-off line, a `take_message` outcome and cause `model_failure`. A success resets the run.
+- **Abort.** When the per-turn signal or the session signal fires during a turn, the model call is abandoned and the turn emits nothing and records nothing. `end(cause)` aborts the session signal; after the end, the handler yields nothing.
+- **Interrupt.** `noteInterrupted(heard)` replaces the last assistant line in history with what the caller actually heard (or removes it when nothing was heard).
+
+Limits are counted in code, outside the model, by the limit counter. Each breach ends the conversation with the scripted limit line, a `take_message` outcome, cause `limit` and the verdict `{ verdict: "end", reason }`:
+
+| Limit | Counted as | Reason |
+| --- | --- | --- |
+| `maxTurns` | party turns, breached on the turn past the limit | `limit_turns` |
+| `maxDurationMs` | time since creation, by the injected `Clock` | `limit_duration` |
+| `maxRepeatedReplies` | replies whose normalised text (lower case, runs of non-letters and non-digits to one space, trimmed) was already said in this session | `limit_repeat` |
+| `maxOutputCharsPerTurn` | characters of one reply | `limit_output` |
+| `maxSilenceMs` | time since the last activity, checked by `tick()` when no turn is running | `limit_silence` |
+| `maxTokensPerTurn` | output tokens of one model call; also sent as `maxOutputTokens` | `limit_tokens` |
+| `maxCostUnits` | input tokens plus four times output tokens, summed over the session (a proxy until the cost study, D40) | `limit_cost` |
+| `maxDtmfPerMinute` | DTMF digits in a sliding 60-second window | `limit_dtmf` |
+| `maxToolCalls` | tool calls; the loop makes none, so any call breaches the default of 0 | `limit_tool_calls` |
+
+A value equal to its limit is allowed; the next one breaches. `tick()` is for the channel's timer: it checks duration and silence and asks the monitor, and when it ends the conversation the line to speak is in `outcome().finalLine`. The `ConversationMonitor`, when configured, observes every turn, every DTMF part, every reply and, from `tick()`, silence; a terminal verdict closes the conversation with cause `guard`, and a `refuse` speaks the refusal line.
 
 ## Entries
 

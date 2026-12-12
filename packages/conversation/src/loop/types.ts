@@ -18,6 +18,8 @@ export interface ConversationCounters {
   costUnits: number;
   repeatedReplies: number;
   modelFailures: number;
+  /** Model-proposed forwards to an id the operator did not configure, each downgraded to `take_message` (D42). */
+  forwardsDowngraded: number;
 }
 
 /**
@@ -38,6 +40,12 @@ export interface ConversationOutcome {
   action: DecisionAction;
   cause: 'decision' | 'guard' | 'limit' | 'model_failure' | 'caller_ended';
   verdict?: GuardVerdict;
+  /**
+   * The scripted line the engine closed with, when it closed with one. A
+   * conversation ended by `tick` has no turn to yield it from, so the channel
+   * speaks it from here.
+   */
+  finalLine?: string;
 }
 
 /**
