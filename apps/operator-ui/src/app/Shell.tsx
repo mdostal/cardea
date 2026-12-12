@@ -87,9 +87,9 @@ export function Shell() {
   const main = (
     <main className="shell-main">
       <Switch>
-        {routes.map(({ path, Screen }) => (
+        {routes.map(({ path, screen }) => (
           <Route key={path} path={path}>
-            <Screen />
+            {screen}
           </Route>
         ))}
         <Route>

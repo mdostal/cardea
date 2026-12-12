@@ -122,7 +122,11 @@
       "at": "2026-12-12T10:47:14.200Z",
       "data": { "turn": 2, "by": "model" },
       "untrusted": {
-        "text": { "text": "I will take that message. Thank you for calling.", "source": "assistant", "truncated": false }
+        "text": {
+          "text": "I will take that message. Thank you for calling.",
+          "source": "assistant",
+          "truncated": false
+        }
       }
     },
     {

@@ -31,6 +31,15 @@
   --scale-3xl: 30px;
   --scale-4xl: 38px;
   --scale-5xl: 48px;
+  --role-caption: 12px;
+  --role-small: 14px;
+  --role-body: 16px;
+  --role-lead: 18px;
+  --role-h4: 20px;
+  --role-h3: 24px;
+  --role-h2: 30px;
+  --role-h1: 38px;
+  --role-display: 48px;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;

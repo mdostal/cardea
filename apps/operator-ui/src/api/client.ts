@@ -148,7 +148,11 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
         if (!isObject(approval) || typeof approval.id !== 'string') {
           throw new OperationError('bad_response', message('bad_response', ''), 202);
         }
-        return { kind: 'pending_approval', approval: approval as unknown as PendingApproval, untrusted: untrustedOf(body) };
+        return {
+          kind: 'pending_approval',
+          approval: approval as unknown as PendingApproval,
+          untrusted: untrustedOf(body),
+        };
       }
       return { kind: 'done', data: body.data, untrusted: untrustedOf(body) };
     }
