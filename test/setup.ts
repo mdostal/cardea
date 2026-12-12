@@ -1,2 +1,30 @@
-// Runs before every test file in every vitest project.
+// Runs before every test file in every vitest project. Tests never touch the real data directory:
+// TMPDIR points at a scratch directory for the file and every test gets a fresh CARDEA_HOME inside it.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeEach } from 'vitest';
+
 process.env.CARDEA_TEST = '1';
+
+const originalTmpdir = process.env.TMPDIR;
+const scratch = mkdtempSync(join(tmpdir(), 'cardea-test-'));
+process.env.TMPDIR = scratch;
+process.env.CARDEA_HOME = mkdtempSync(join(scratch, 'home-'));
+
+beforeEach(() => {
+  process.env.CARDEA_HOME = mkdtempSync(join(scratch, 'home-'));
+});
+
+afterEach(() => {
+  const home = process.env.CARDEA_HOME;
+  if (home !== undefined && home.startsWith(scratch)) rmSync(home, { recursive: true, force: true });
+});
+
+afterAll(() => {
+  rmSync(scratch, { recursive: true, force: true });
+  // The worker process may run another test file next; give it back the TMPDIR it started with.
+  if (originalTmpdir === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = originalTmpdir;
+  delete process.env.CARDEA_HOME;
+});
