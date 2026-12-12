@@ -1,0 +1,17 @@
+// Contact ids (s1-contracts, D10, D32): identity and memory are keyed on the
+// contact and the receptionist, never on a channel session.
+import { createHmac } from 'node:crypto';
+
+/** The channels a contact id is derived for. */
+export type ContactIdKind = 'phone' | 'console' | 'voice-local';
+
+/**
+ * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the
+ * receptionist's salt, over `kind:normalised`. Stable per receptionist,
+ * different across receptionists, opaque: it never contains the number and
+ * is never a channel session id.
+ */
+export function deriveContactId(salt: string, kind: ContactIdKind, normalised: string): string {
+  const digest = createHmac('sha256', salt).update(`${kind}:${normalised}`, 'utf8').digest('hex');
+  return `ct_${digest.slice(0, 24)}`;
+}
