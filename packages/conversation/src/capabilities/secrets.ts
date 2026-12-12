@@ -5,6 +5,7 @@
 import { Secret } from '../secret.js';
 import type { SecretDeclaration } from './descriptor.js';
 import {
+  ADAPTER_ID_GRAMMAR,
   assertSecretValue,
   INSTALL_SCOPE,
   isAdapterId,
@@ -63,7 +64,7 @@ export function createScopedSecrets(opts: ScopedSecretsOptions): ScopedSecrets {
   if (!isSecretScope(scopeId)) {
     throw new Error('scoped secrets: scopeId must be a receptionist slug or "_install"');
   }
-  if (!isAdapterId(adapterId)) throw new Error('scoped secrets: adapterId must match [a-z]+\\.[a-z0-9-]+');
+  if (!isAdapterId(adapterId)) throw new Error(`scoped secrets: adapterId must match ${ADAPTER_ID_GRAMMAR}`);
   const declared = new Map<string, SecretDeclaration>();
   for (const spec of opts.specs) {
     if (spec.name === RESERVED_OPERATOR_TOKEN_NAME) {
