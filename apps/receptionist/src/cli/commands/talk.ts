@@ -3,6 +3,7 @@
 // secret: a typed session reads its model from the environment (see README, "cardea talk").
 import type { Command } from 'commander';
 import { cliRuntimeOf } from '../../operations/commander.js';
+import { runTalk } from '../../operations/interactive/talk.js';
 import { formatError } from '../output.js';
 
 interface TalkFlags {
@@ -22,7 +23,6 @@ export function registerCommands(program: Command): void {
     .action(async (slug: string | undefined, flags: TalkFlags, self: Command) => {
       const runtime = cliRuntimeOf(self);
       try {
-        const { runTalk } = await import('../../operations/interactive/talk.js');
         // The session prints its transcript, then the one-line outcome and a taken message's fields.
         await runTalk(
           { slug, caller: flags.caller, script: flags.script, config: flags.config },
