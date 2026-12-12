@@ -1,8 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { openSqlite } from '../../src/store/sqlite.js';
+
+const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -43,5 +47,18 @@ describe('openSqlite', () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe('node:sqlite containment (D13)', () => {
+  it('only store/sqlite.ts imports node:sqlite', () => {
+    const srcDirs = ['apps/receptionist/src', 'packages/conversation/src'].map((dir) => join(repoRoot, dir));
+    const importers = srcDirs
+      .flatMap((dir) => listSourceFiles(dir))
+      .filter((file) =>
+        collectModuleReferences(parseFile(file)).some((ref) => ref.specifier.replace(/^node:/, '') === 'sqlite'),
+      )
+      .map((file) => relative(repoRoot, file));
+    expect(importers).toEqual([join('apps', 'receptionist', 'src', 'store', 'sqlite.ts')]);
   });
 });

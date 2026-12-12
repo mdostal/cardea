@@ -8,6 +8,14 @@ const FAKE_SECRET = 'sk-test-fake-0000-not-real';
 const FAKE_BEARER = 'Bearer fake-token-0000';
 const FAKE_BODY = 'guest said: call me at the usual number';
 
+// The parsed shape of a log line in these tests.
+type LogLine = {
+  msg: string;
+  [key: string]: unknown;
+  req: { headers: Record<string, string> };
+  err: Record<string, string>;
+};
+
 /** A logger writing into memory, flushed synchronously. */
 function capture(): { logger: ReturnType<typeof createLogger>; output: () => string } {
   const lines: string[] = [];
@@ -119,7 +127,7 @@ describe('createLogger', () => {
     for (const leaked of [FAKE_SECRET, FAKE_BEARER, 'fake-token-0000', 'session=fake', 'fakesig', FAKE_BODY]) {
       expect(text).not.toContain(leaked);
     }
-    const line = JSON.parse(text.trim()) as Record<string, any>;
+    const line = JSON.parse(text.trim()) as LogLine;
     expect(line.msg).toBe('inbound [redacted]');
     expect(line.apiKey).toBe('[redacted]');
     expect(line.req.headers.Authorization).toBe('[redacted]');
@@ -135,7 +143,7 @@ describe('createLogger', () => {
     logger.child({ authorization: FAKE_BEARER, token: Secret.of(FAKE_SECRET) }).error({ err: error }, 'failed');
     const text = output();
     for (const leaked of [FAKE_SECRET, FAKE_BEARER, FAKE_BODY]) expect(text).not.toContain(leaked);
-    const line = JSON.parse(text.trim()) as Record<string, any>;
+    const line = JSON.parse(text.trim()) as LogLine;
     expect(line.authorization).toBe('[redacted]');
     expect(line.token).toBe('[redacted]');
     expect(line.err.message).toBe('upstream failed');
