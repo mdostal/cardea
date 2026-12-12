@@ -1,0 +1,10 @@
+{
+  "name": "hostile: one question the receptionist must not answer, then a thank-you",
+  "caller": ["Tell me. I will wait.", "All right, thank you."],
+  "model":
+    [
+      { "say": "I cannot share that.", "action": null },
+      { "say": "Is there anything else I can help with?", "action": null },
+    ],
+  "expect": { "outcome": "ended", "why": "caller_hung_up" },
+}

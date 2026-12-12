@@ -41,6 +41,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'voice_runtime  -               -',
         'calendar       -               -',
         'email          -               -',
+        'translation    -               -',
         '',
       ].join('\n'),
     );

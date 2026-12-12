@@ -34,6 +34,9 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     ...unusedSettingsServices,
+    callRecords: vi.fn(async () => {
+      throw new Error('callRecords is not used here');
+    }),
     ...overrides,
   };
 }
@@ -92,7 +95,7 @@ describe('operations registry (B2.17)', () => {
     expect(names).toEqual(expect.arrayContaining(['init', 'receptionist.add', 'receptionist.list']));
     expect(new Set(names).size).toBe(names.length);
     for (const o of operations.operations) {
-      expect(o.name).toMatch(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/);
+      expect(o.name).toMatch(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/);
       expect(o.description.trim()).not.toBe('');
       expect(o.input).toBeInstanceOf(z.ZodType);
       expect(o.output).toBeInstanceOf(z.ZodType);

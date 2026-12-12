@@ -8,4 +8,7 @@ export interface CommandExclusion {
   reason: string;
 }
 
-export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [];
+export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
+  // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
+  { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
+];

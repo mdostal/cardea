@@ -7,8 +7,8 @@ import {
   type OperationRegistry,
 } from './types.js';
 
-/** Lower-case segments of a-z, 0-9 and "-", joined by dots: `init`, `receptionist.add`. */
-const OPERATION_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+/** Lower-case segments of a-z, 0-9, "-" and "_", joined by dots: `init`, `receptionist.add`, `messages.mark_read`. */
+const OPERATION_NAME = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/;
 
 /** A failure the caller can fix; the message names the fix and never holds a secret. */
 export class OperationError extends Error {
@@ -43,11 +43,11 @@ function check(op: AnyOperation): void {
     throw invalid(op, 'needs Zod input and output schemas');
   }
   if (!Array.isArray(op.scopes) || op.scopes.length === 0) {
-    throw invalid(op, 'has an empty scope list; declare read, write or admin');
+    throw invalid(op, 'has an empty scope list; declare read, read_sensitive, write or admin');
   }
   for (const scope of op.scopes) {
     if (!(OPERATION_SCOPES as readonly string[]).includes(scope)) {
-      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, write or admin`);
+      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, read_sensitive, write or admin`);
     }
   }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');

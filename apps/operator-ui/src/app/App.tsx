@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { type BaseLocationHook, Router } from 'wouter';
 import { Shell } from './Shell';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
+import { UnreadProvider } from './unread';
 
 export interface AppProps {
   services: Services;
@@ -15,9 +16,11 @@ export function App({ services, location }: AppProps) {
   return (
     <ServicesProvider services={services}>
       <SelectionProvider selection={selection}>
-        <Router hook={location}>
-          <Shell />
-        </Router>
+        <UnreadProvider>
+          <Router hook={location}>
+            <Shell />
+          </Router>
+        </UnreadProvider>
       </SelectionProvider>
     </ServicesProvider>
   );

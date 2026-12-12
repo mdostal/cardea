@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -81,9 +81,14 @@ describe('migrations (B2.1, B2.4)', () => {
     const b = await addReceptionist(home, registry, 'bravo');
     const c = await addReceptionist(home, registry, 'charlie');
 
-    // A planted next migration that collides with a table only bravo's file has.
+    // A planted 0099, after every shipped migration, that collides with a table only bravo's file has.
     const migrations = scratchDir();
     cpSync(RECEPTIONIST_MIGRATIONS, migrations, { recursive: true });
+    const shipped = readdirSync(RECEPTIONIST_MIGRATIONS)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => f.slice(0, 4))
+      .sort();
+    expect(shipped).toEqual(['0001', '0002', '0003', '0004', '0005']);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
     await planted.exec('create table notes (other integer)');
@@ -104,13 +109,17 @@ describe('migrations (B2.1, B2.4)', () => {
     expect((await registry.getReceptionist(a.slug))?.state).toBe('ready');
 
     for (const s of [a.slug, c.slug]) {
-      const versions = await (await stores.get(s)).all<{ version: string }>('select version from schema_migrations');
-      expect(versions.map((v) => v.version)).toEqual(['0001', '0002', '0003', '0099']);
+      const versions = await (await stores.get(s)).all<{ version: string }>(
+        'select version from schema_migrations order by version',
+      );
+      expect(versions.map((v) => v.version)).toEqual([...shipped, '0099']);
     }
     const bravo = await open(receptionistDbPath(home, 'bravo'));
     expect(
-      (await bravo.all<{ version: string }>('select version from schema_migrations')).map((v) => v.version),
-    ).toEqual(['0001', '0002', '0003']);
+      (await bravo.all<{ version: string }>('select version from schema_migrations order by version')).map(
+        (v) => v.version,
+      ),
+    ).toEqual(shipped);
     expect((await registry.listSystemAudit()).filter((e) => e.kind === 'receptionist_blocked')).toEqual([
       expect.objectContaining({ receptionistId: b.id }),
     ]);

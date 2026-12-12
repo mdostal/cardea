@@ -3,6 +3,9 @@
 // everything from `reduceEvents`, so a reconnect or a replay is the same as watching live. With no
 // call, it says "Quiet" with the last call's time and outcome from `calls.list`.
 //
+// When translation is on (ui-translation) and the call has translated lines, a switch shows or hides
+// them; it changes only what this screen draws.
+//
 // The controls (say, take over, forward, end) come with ui-live-controls; their slot is reserved
 // here and the outcome card takes its place when the call ends.
 import { useEffect, useMemo, useState } from 'react';
@@ -16,6 +19,7 @@ import { OutcomeCard } from '../live/OutcomeCard';
 import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { outcomeText } from '../live/text';
+import { toOutcome } from '../records/text';
 
 function useLiveStream(store: EventStore, slug: string | null) {
   const { openStream } = useServices();
@@ -28,14 +32,9 @@ function useLiveStream(store: EventStore, slug: string | null) {
 }
 
 function lastCallLine(call: CallSummary): string {
-  const ended = Date.parse(call.ended_at ?? call.started_at);
+  const ended = Date.parse(call.ended_at || call.started_at);
   const when = Number.isNaN(ended) ? '' : new Date(ended).toLocaleString();
-  const { title } = outcomeText({
-    outcome: call.outcome.kind,
-    why: call.outcome.why,
-    reached: call.outcome.reached,
-    endedAt: null,
-  });
+  const { title } = outcomeText(toOutcome(call.outcome));
   return when ? `Last call ${when}: ${title.toLowerCase()}.` : `Last call: ${title.toLowerCase()}.`;
 }
 
@@ -86,6 +85,8 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   const [chosen, setChosen] = useState<string | null>(null);
   const view = selectSession(state, chosen);
   const live = liveSessions(state);
+  const [showTranslations, setShowTranslations] = useState(true);
+  const translated = view?.lines.some((line) => line.kind !== 'event' && line.translation) ?? false;
 
   return (
     <section aria-labelledby="screen-title" className="live-screen">
@@ -94,7 +95,17 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
         <div className="live" data-session={view.session.id}>
           <SessionSwitcher live={live} selected={view.session.id} onSelect={setChosen} />
           <LiveHeader key={view.session.id} view={view} now={now} />
-          <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} />
+          {translated ? (
+            <label className="translation-switch">
+              <input
+                type="checkbox"
+                checked={showTranslations}
+                onChange={(event) => setShowTranslations(event.target.checked)}
+              />{' '}
+              Show translations
+            </label>
+          ) : null}
+          <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
           {view.outcome ? <OutcomeCard outcome={view.outcome} /> : <div data-slot="controls" />}
         </div>
       ) : (

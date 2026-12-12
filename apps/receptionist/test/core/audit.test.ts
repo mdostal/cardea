@@ -41,6 +41,10 @@ describe('audit (B2.5)', () => {
       ['os_user', 'TEXT'],
       ['confirmed_via', 'TEXT'],
       ['seeded', 'INTEGER'],
+      ['subject_id', 'TEXT'],
+      ['outcome_kind', 'TEXT'],
+      ['runtime_id', 'TEXT'],
+      ['model_id', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -60,6 +64,10 @@ describe('audit (B2.5)', () => {
         os_user: null,
         confirmed_via: null,
         seeded: null,
+        subject_id: null,
+        outcome_kind: null,
+        runtime_id: null,
+        model_id: null,
       },
     ]);
 

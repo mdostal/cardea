@@ -5,6 +5,7 @@
 // closed list, so a secret, a body or text from outside has nowhere to go; a row with any other
 // field is refused.
 import { randomUUID } from 'node:crypto';
+import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
 import type { Store } from '../store/sqlite.js';
 
@@ -23,12 +24,16 @@ export const ADAPTER_CHANGED = 'adapter_changed';
 /** An install-level setting changed; the only settings kind `system_audit` holds. */
 export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 
+/** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
+export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
+
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   ADAPTER_SELECTED,
   SETTINGS_CHANGED,
   ADAPTER_CHANGED,
   INSTALL_SETTING_CHANGED,
+  ...RECORD_AUDIT_KINDS,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -48,14 +53,14 @@ export const NO_ADAPTER = 'none';
 
 const opaqueId = z.uuid();
 
+/** A record or adapter id (a call, message, runtime or model id): no spaces, no free text. */
+const typedId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
+
 /** A session id: an id, never free text (the shape of an event id). */
 const sessionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
 
-/** An adapter id, `<capability>.<name>`: lower case, digits, "-" and "_" only. */
-const adapterId = z
-  .string()
-  .max(64)
-  .regex(/^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/);
+/** An adapter id, `<capability>.<name>`, under the engine's adapter id grammar. */
+const adapterId = z.string().max(64).refine(isAdapterId);
 
 const capabilityId = z.string().regex(/^[a-z][a-z_]{0,31}$/);
 
@@ -124,6 +129,15 @@ const auditRow = z
       capability: capabilityId,
       from: adapterOrNone,
       to: adapterOrNone,
+    }),
+    z.strictObject({
+      kind: z.enum(RECORD_AUDIT_KINDS),
+      ...base,
+      /** The call or message the row is about (migration 0004). */
+      subjectId: typedId,
+      outcomeKind: z.enum(['forwarded', 'message_taken', 'ended']).optional(),
+      runtimeId: typedId.optional(),
+      modelId: typedId.optional(),
     }),
   ])
   .superRefine((row, ctx) => {
@@ -199,6 +213,14 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
         r.confirmedVia ?? null,
         r.seeded === true ? 1 : null,
       ],
+    );
+    return;
+  }
+  if (r.kind === 'call_recorded' || r.kind === 'message_read') {
+    // The typed record columns exist from receptionist migration 0004 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null],
     );
     return;
   }
