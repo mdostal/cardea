@@ -94,19 +94,30 @@ Without the `PATH` change, `npm run -s cardea -- <command>` runs the same CLI.
 
 ## First run
 
-`cardea init` creates the instance home, the registry, the operator token and the first receptionist; `cardea receptionist add` adds another and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
+`cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
 
 ```sh
 export CARDEA_HOME="$(mktemp -d)"
-cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
-cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."   # exists, changes nothing
-cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar."
+cardea init                                      # asks: slug, brand, blurb, then Enter through the rest
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio   # exists, changes nothing
+cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
 cardea receptionist list                         # studio, personal: slug, brand, state
+cardea settings show studio                      # type, level, recording choice, the adapter of each capability
 ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 files
-CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b   # refused
+CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b --record-audio   # refused
 ```
 
-`init` prints the resolved home, what it created, what already existed and one next command; it never prints the operator token, and no command takes a secret as a flag. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
+The wizard asks, in order: the identity, the type of receptionist, one adapter for each capability the type uses that has an adapter in this version (Enter means none, or the built-in one where there is one), whatever the chosen adapters need, and whether to record call audio. It then shows a review and creates nothing before you confirm. A capability with no adapter yet is listed as "not available in this version" and skipped. Setup never turns responding on: a new receptionist does not answer on its own until you turn that on yourself afterwards.
+
+Two ways to run it without typing at a terminal:
+
+- `--yes` asks nothing. The flags are the answers (`--receptionist` or the `<slug>` argument, `--brand`, `--blurb`, `--type`, and `--record-audio` or `--no-record-audio`); every other question takes its default. The recording question has no default, so a script must pass one of the two flags; without it the run stops, names the field and creates nothing.
+- Answers piped in, one per line, are read as if typed, and an empty line is Enter: `{ printf 'studio\nExample Studio\nDesign consulting.\n'; yes ''; } | cardea init`. If the input ends before the last question, setup is cancelled and nothing is created.
+
+A protected value (a provider key, for example) is typed at the wizard's masked prompt in a terminal and stored only in `secrets.env` in the home (mode 0600): never in settings, the audit, a log or any output. No flag takes one, an answer may not hold one, and one is never read from piped input. If anything fails while a receptionist is being created, nothing of that run remains: the receptionist is removed and so are the protected values that run stored, while values that were there before are left as they were; the message names the step that failed. If the process is killed part way, the half-made receptionist shows as `blocked` (`setup_incomplete`), never `ready`; the next `cardea init`, or `cardea receptionist add` with the same slug, removes it before creating anything. A receptionist whose adapter requires a protected value that is missing is reported by the adapter check as a failure ("required secret missing") with the fix.
+
+`init` prints the resolved home, what it created, what already existed, the capabilities that have no adapter yet, anything the check after setup found wrong, and one next command; it never prints the operator token. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
 
 ## Operator UI
 
