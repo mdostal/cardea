@@ -1,0 +1,174 @@
+// The operations client: every call is `POST /api/v1/operations/<name>` with the input as the JSON
+// body and the bearer in the `Authorization` header (never in the address, never in a cookie).
+// The answer is the F6b envelope `{ data, untrusted }`; outside text stays in `untrusted` and is
+// shown only through `UntrustedText`.
+//
+// Fixed handling, the same for every screen:
+// - `unauthorized` (401): the session is cleared and `onUnauthorized` runs (the shell goes to sign-in).
+// - `confirm_required`: the confirmation text is shown to the operator by `confirm`; when they accept,
+//   the call is sent again once with `confirm` set to that exact text.
+// - `forbidden` (403) and any other error: an `OperationError` with the code.
+// - HTTP 202: the operation is approval-required (D41); nothing changed and the result is a pending
+//   approval to finish at a terminal with `cardea approve <id>`.
+import type { OperationInput, OperationName, OperationOutput, Untrusted } from './operations';
+import type { Session } from './session';
+
+export interface PendingApproval {
+  id: string;
+  summary: string;
+  expires_at: string;
+}
+
+export type CallResult<O> =
+  | { kind: 'done'; data: O; untrusted: Untrusted }
+  | { kind: 'pending_approval'; approval: PendingApproval; untrusted: Untrusted };
+
+export type ErrorCode =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'confirm_required'
+  | 'invalid_input'
+  | 'rate_limited'
+  | 'unsupported_surface'
+  | 'confirm_declined'
+  | 'network'
+  | 'bad_response';
+
+export class OperationError extends Error {
+  constructor(
+    readonly code: ErrorCode | (string & {}),
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'OperationError';
+  }
+}
+
+/** Shows the exact confirmation text to the operator; resolves true when they accept it. */
+export type Confirm = (text: string) => Promise<boolean>;
+
+export interface CallOptions {
+  confirm?: Confirm;
+  signal?: AbortSignal;
+}
+
+export interface OperationsClient {
+  call<N extends OperationName>(
+    name: N,
+    input: OperationInput<N>,
+    options?: CallOptions,
+  ): Promise<CallResult<OperationOutput<N>>>;
+}
+
+export interface ClientOptions {
+  session: Session;
+  /** Base address of the operator listener; empty means the page's own origin. */
+  base?: string;
+  fetch?: typeof fetch;
+  onUnauthorized?: () => void;
+  /** Used when a call passes no `confirm` of its own; without either, `confirm_required` is an error. */
+  confirm?: Confirm;
+}
+
+interface ErrorBody {
+  error?: { code?: unknown; message?: unknown; confirm?: unknown };
+}
+
+const MESSAGES: Record<string, string> = {
+  unauthorized: 'Signed out. Sign in again with a pairing code from the terminal.',
+  forbidden: 'This session is not allowed to do that.',
+  confirm_declined: 'Not confirmed; nothing changed.',
+  network: 'The operator listener did not answer.',
+  bad_response: 'The operator listener sent an answer the UI does not understand.',
+};
+
+const message = (code: string, fallback: string) => MESSAGES[code] ?? fallback;
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function untrustedOf(body: Record<string, unknown>): Untrusted {
+  return isObject(body.untrusted) ? (body.untrusted as Untrusted) : {};
+}
+
+export function createOperationsClient(options: ClientOptions): OperationsClient {
+  const doFetch = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const base = options.base ?? '';
+
+  function signOut(status: number): never {
+    options.session.clear();
+    options.onUnauthorized?.();
+    throw new OperationError('unauthorized', message('unauthorized', ''), status);
+  }
+
+  async function send(name: string, input: unknown, signal: AbortSignal | undefined) {
+    const token = options.session.token();
+    if (!token) signOut(0);
+    try {
+      return await doFetch(`${base}/api/v1/operations/${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify(input),
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal,
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new OperationError('network', message('network', ''), 0);
+    }
+  }
+
+  async function call(name: string, input: unknown, callOptions: CallOptions = {}, confirmed = false) {
+    const response = await send(name, input, callOptions.signal);
+    const body = await readJson(response);
+
+    if (response.status === 401) signOut(401);
+
+    if (response.ok) {
+      if (!isObject(body)) throw new OperationError('bad_response', message('bad_response', ''), response.status);
+      if (response.status === 202) {
+        const data = isObject(body.data) ? body.data : {};
+        const approval = data.pending_approval;
+        if (!isObject(approval) || typeof approval.id !== 'string') {
+          throw new OperationError('bad_response', message('bad_response', ''), 202);
+        }
+        return { kind: 'pending_approval', approval: approval as unknown as PendingApproval, untrusted: untrustedOf(body) };
+      }
+      return { kind: 'done', data: body.data, untrusted: untrustedOf(body) };
+    }
+
+    const error = isObject(body) ? (body as ErrorBody).error : undefined;
+    const code = typeof error?.code === 'string' ? error.code : 'bad_response';
+    const serverMessage = typeof error?.message === 'string' ? error.message : '';
+
+    if (code === 'confirm_required' && !confirmed) {
+      // The registry names the exact text in the error (B6b.7); `confirm` is preferred when present.
+      const text = typeof error?.confirm === 'string' ? error.confirm : serverMessage;
+      const ask = callOptions.confirm ?? options.confirm;
+      if (!ask || !text) throw new OperationError('confirm_required', serverMessage, response.status);
+      if (!(await ask(text))) throw new OperationError('confirm_declined', message('confirm_declined', ''), 0);
+      const withConfirm = { ...(isObject(input) ? input : {}), confirm: text };
+      return call(name, withConfirm, callOptions, true);
+    }
+
+    throw new OperationError(code, message(code, serverMessage || code), response.status);
+  }
+
+  return { call: call as OperationsClient['call'] };
+}
