@@ -1,0 +1,199 @@
+id: s1-numbers-twilio
+epic: cardea-s1-conversation-calls
+title: 'numbers.twilio: connect the account, search, buy or pick a number and bind its voice webhook'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s1-contracts
+needs_foundation:
+- f4-registry-resolver
+- f4-secrets-local
+- f4-conformance-testing
+- f5-settings-model
+- f6-wizard-plan-runner
+wave: S1-W1
+action_id: S1-11
+description: |
+  Track C. STARTS NOW once s1-contracts is on `dev`: the client and adapter are plain code behind a fake REST client; the descriptor and wizard steps need the foundation types (descriptor seam alias until they merge).
+
+  WHAT. A `NumbersAdapter` for Twilio through the official Node SDK (VERIFY AT BUILD TIME: package `twilio`, its HTTP client injection option, the resources for available numbers, incoming numbers and pricing). WHY. D16, D24: a number is set up in the wizard, never beforehand (D45). One carrier is built for the weekend; the contract suite is written so the second and third carriers prove the contract later (D24, D25).
+
+  IN SCOPE (application, `apps/receptionist/src/adapters/numbers/twilio/`).
+  - `client.ts`: `createTwilioClient({ accountSid: Secret; authToken: Secret; httpClient? })`, the only file importing `twilio`; maps SDK errors to a named `NumbersError` (kinds auth, not_found, quota, unavailable) with no credential in any message.
+  - `adapter.ts`: `createTwilioNumbers(client): NumbersAdapter`:
+    - `connect()` fetches the account and returns `{ accountLabel, trial }`; a trial account is reported so the wizard can warn (calls only to verified numbers, a spoken notice).
+    - `search({ country, areaCode?, contains?, limit })` returns at most `limit` (cap 10) `NumberOffer`s with voice capability; the monthly price is included when the pricing resource returns it, else omitted (the wizard then says "price shown by the carrier at purchase").
+    - `buy(offerId, confirm: { e164: string })` refuses unless `confirm.e164` equals the offer's number (the typed confirmation), then creates the incoming number.
+    - `list()` returns numbers on the account; `bind(numberId, { voiceUrl, statusUrl? })` sets the voice URL (POST) and the status callback; binding the same URLs again is a no-op.
+  - `descriptor.ts`: id `numbers.twilio`, strict settings (`country`, `numberId`, `e164`, both optional until bound), secrets `ACCOUNT_SID` and `AUTH_TOKEN` (receptionist-only), wizard steps `account` (text and secret fields, help line printing the carrier's sign-up and credentials pages for an operator with no account yet), `number` (choice `search_and_buy`, `use_existing`, `skip`, plus country and area code fields) and an offline `doctor`. The actual search, selection and purchase prompts are driven by the wizard's pre-apply and apply stages in s1-wizard-e2e through the adapter methods above; the plan itself stays static data.
+  - `test/support/fake-twilio-http.ts`: a fake HTTP client with canned JSON for account, available numbers, pricing, incoming numbers create and update, and error responses.
+  - `test/conformance/numbers.suite.ts`: `numbersConformance(factory)` and `test/support/fake-numbers.ts` (an in-memory second implementation so the suite provably runs against two).
+
+  OUT OF SCOPE. Other carriers, number release, porting, regulatory bundles, buying outside search, any wizard runner change (s1-wizard-e2e).
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- numbers`; `npm run verify`. MANUAL (recorded in the PR, uses the credentials the wizard asks for in s1-wizard-e2e, or environment variables for this check only): `connect` and `search` against a real account without buying; record whether the account is a trial and what pricing the API returned.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-numbers-twilio`, one pull request to `dev` titled "Add the numbers adapter for Twilio: connect, search, buy, list and bind, with wizard steps and a numbers contract suite.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.78 — Given the fake client, When `connect` runs for a full account and a trial account, Then `trial` is false
+  and true and the account label contains no credential. Test: `apps/receptionist/test/adapters/numbers/connect.test.ts`
+  > "trial accounts are reported"'
+- 'S1.79 — Given canned available-number responses, When `search` runs with a country, an area code and `limit:
+  50`, Then offers map to `NumberOffer`, at most 10 are returned, and the request carried the voice capability filter.
+  Test: `apps/receptionist/test/adapters/numbers/search.test.ts` > "offers are mapped and capped"'
+- 'S1.80 — Given an offer, When `buy` is called with a wrong confirmation, no confirmation and the exact number,
+  Then the first two throw without a create call, and the third creates exactly one incoming number and returns
+  it. Test: `apps/receptionist/test/adapters/numbers/buy.test.ts` > "purchase needs the typed number"'
+- 'S1.81 — Given an owned number, When `bind` runs twice with the same URLs and once with new ones, Then the first
+  makes one update, the second none, and the third one more; the update sets the voice URL method to POST. Test:
+  `apps/receptionist/test/adapters/numbers/bind.test.ts` > "bind is idempotent"'
+- 'S1.82 — Given auth, not-found, quota and 503 responses, When the adapter runs, Then each maps to a `NumbersError`
+  kind and no message or log line contains the sentinel SID or token. Test: `apps/receptionist/test/adapters/numbers/errors.test.ts`
+  > "errors are named and secret-free"'
+- 'S1.83 — Given the numbers conformance suite, When it runs against the Twilio adapter over the fake client and
+  against the in-memory fake, Then one suite executes twice and a broken adapter fails only its own run. Test: `apps/receptionist/test/adapters/numbers/conformance.test.ts`
+  > "one suite runs against two numbers adapters"'
+- 'S1.84 — Given the descriptor, When validated, Then settings are strict, the two secrets are declared receptionist-only,
+  the account step has secret-typed fields and the offline `doctor` reports missing credentials as a failure naming
+  the fix without any network call. Test: `apps/receptionist/test/adapters/numbers/descriptor.test.ts` > "descriptor
+  is complete and offline"'
+- The manual connect and search result (trial or full, pricing returned or not) is recorded in the PR; `npm run
+  verify` passes and its tail is pasted in the PR.
+metric:
+  applies: false
+  justification: Adapter whose behaviour is pass or fail under the contract suite; operator effort is measured in
+    s1-wizard-e2e.
+steps:
+- id: s1
+  description: Write failing tests first against the fake HTTP client and the shared suite.
+  agent: tester
+- id: s2
+  description: Read the SDK and the carrier's number-search, pricing and incoming-number documentation at build
+    time; record the resource names, the pricing availability and the trial-account behaviour in the design decisions.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the client wrapper, the adapter and the in-memory fake.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the descriptor, wizard steps and help text (where to find the sign-up and credential pages, what
+    a trial account limits).
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `npm test -w @cardea/receptionist -- numbers` and `npm run verify`; do the manual connect and
+    search and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that no credential can reach a log or message and that purchase cannot happen without the
+    typed number.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/adapters/numbers/twilio/client.ts
+  - apps/receptionist/src/adapters/numbers/twilio/adapter.ts
+  - apps/receptionist/src/adapters/numbers/twilio/descriptor.ts
+  - apps/receptionist/test/support/fake-twilio-http.ts
+  - apps/receptionist/test/support/fake-numbers.ts
+  - apps/receptionist/test/conformance/numbers.suite.ts
+  - apps/receptionist/test/adapters/numbers/connect.test.ts
+  - apps/receptionist/test/adapters/numbers/search.test.ts
+  - apps/receptionist/test/adapters/numbers/buy.test.ts
+  - apps/receptionist/test/adapters/numbers/bind.test.ts
+  - apps/receptionist/test/adapters/numbers/errors.test.ts
+  - apps/receptionist/test/adapters/numbers/conformance.test.ts
+  - apps/receptionist/test/adapters/numbers/descriptor.test.ts
+  tech_stack:
+  - typescript
+  - twilio Node SDK (verify at build time)
+  - zod
+  - vitest
+design_decisions:
+- decision: Search, selection and purchase happen through adapter methods driven by the wizard's pre-apply and apply
+    stages, not as dynamic plan steps.
+  rationale: The foundation plan builder is pure and static (B6.1); live search results cannot be plan data. s1-wizard-e2e
+    adds the staged actions without changing the foundation plan builder.
+- decision: Purchase requires the typed number as confirmation inside the adapter.
+  rationale: A purchase spends money; the adapter itself refuses an unconfirmed buy, whichever surface calls it
+    (D41 spirit).
+- decision: Account SID and auth token are the weekend's credentials.
+  rationale: Simplest for the wizard; an API key pair is better practice and is a follow-up. Both are receptionist-only
+    secrets held in `secrets.local`.
+- decision: The contract suite is written before the contract freezes and run against two implementations.
+  rationale: 'D24 and D25: three carriers are built later and must pass the same suite; running it against a second
+    fake now keeps the suite honest.'
+risks:
+- severity: med
+  description: A new carrier account is on trial or in review and cannot buy a number at once.
+  mitigation: '`connect` reports it; the wizard offers to use an existing number or continue without a phone path
+    (plan risk 2).'
+- severity: low
+  description: The pricing resource differs by country or is unavailable.
+  mitigation: Price is optional in `NumberOffer`; the typed confirmation applies regardless.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  relevant_excerpt: 'Section 2: carriers and numbers; Twilio Node SDK'
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Wizard help strings and an adapter docs section naming what the account step does and what a trial limits.
+- concern: trust-boundary
+  applies: true
+  note: Credentials go only to `secrets.local` through the wizard; no caller text is involved.
+- concern: guest-leak-prevention
+  applies: false
+  note: No guest-facing output and no calendar write.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use the reserved fictional number range and sentinel credentials.
+- concern: conservative-automation
+  applies: true
+  note: A purchase needs the typed number; trial status is surfaced; every API failure is a named error, not a retry
+    loop.
+- concern: receptionist-scoping
+  applies: true
+  note: Credentials are receptionist-only secrets; settings and bindings are per receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: Adds the account and number wizard steps; the help text prints where to sign up if there is no account (D45).
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone provider API; credentials from `secrets.local`.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`numbers.search`, `numbers.buy` and `numbers.bind` are declared as operations in s1-wizard-e2e, where buy
+    and bind are approval-required over API and MCP; no command is added here.'
+- concern: reuse-before-build
+  applies: true
+  note: Wraps the official Twilio SDK per the reuse brief behind one wrapper file; builds the contract, suite and
+    steps.
+- concern: conversation-safety
+  applies: false
+  note: Does not touch the engine, a runtime, a model adapter, a prompt, limits or the monitor.
+parallel_allowed: true
+parallel_rationale: bounded-slice

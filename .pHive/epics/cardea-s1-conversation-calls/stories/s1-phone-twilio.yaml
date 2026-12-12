@@ -1,0 +1,240 @@
+id: s1-phone-twilio
+epic: cardea-s1-conversation-calls
+title: 'channel.phone.twilio: voice webhook, signed relay socket, forward with whisper accept and message fallback,
+  and a development launcher'
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- s1-carrier-speech-runtime
+- s1-public-endpoint-binding
+- s1-console-channel
+needs_foundation:
+- f3-listeners-auth
+- f4-registry-resolver
+- f4-secrets-local
+- f5-settings-model
+- f4-safety-types
+wave: S1-W3
+action_id: S1-13
+description: |
+  Track C, the story that makes a real call possible. Its handlers are plain request and response functions tested with a fake carrier client and the stub host from s1-contracts, so steps 1 to 4 can begin as soon as s1-carrier-speech-runtime is on `dev` without waiting for s1-public-endpoint-binding or s1-console-channel; the development launcher and the final integration use the real `ConversationHost` from s1-console-channel. The development launcher (below) is built first precisely so a live call does not wait on the foundation.
+
+  WHAT. The `LiveChannelAdapter` for Twilio: it receives the carrier's webhooks, answers with TwiML that opens a ConversationRelay session to Cardea, runs the conversation through `voice_runtime.carrier_speech`, and carries out the outcome: forward to the operator with a whisper accept, or take a message. WHY. D35: a receptionist with a number takes a call, talks, then forwards or takes a message.
+
+  IN SCOPE (application, `apps/receptionist/src/adapters/channel/phone-twilio/`).
+  - `signature.ts`: `verifyTwilioRequest({ url, params|rawBody, signatureHeader, authToken })` using the SDK's validation helpers (VERIFY AT BUILD TIME: the exact helper for form posts and for raw bodies, and that the relay WebSocket handshake carries a signature to check); fails closed; constant-time compare.
+  - `twiml.ts`: builders using the SDK's TwiML classes: `connectRelay({ relayUrl, greeting, language, interruptible, parameters: { mode } })` (with the recording announcement prepended when audio recording is on, from s1-recording-minimum's reader once merged); `dialOperator({ number, callerId, whisperUrl, resultUrl, timeoutSeconds })` using answer-on-bridge and a whisper leg that asks the operator to press a key to accept; `whisperPrompt`, `busyAndHangup`, `reconnectMessageOnly`.
+  - `handlers.ts` (the adapter instance's `routeHandlers`, templates `voice`, `action`, `whisper`, `dial-result` over HTTP and `relay` over WebSocket): `voice` verifies the signature, derives the contact (`from` normalised with `libphonenumber-js`, `deriveContactId(salt, "phone", e164)`), sets assurance `carrier_attested` only when the signature is valid and the carrier's attestation parameter reports a verified caller (VERIFY AT BUILD TIME which parameter and values; otherwise `claimed`), enforces a per-receptionist concurrent call cap (default 3; excess gets a busy line) and returns the relay TwiML; `relay` verifies the handshake, then hands the socket to the runtime through `ConversationHost.begin`; `action` receives handoff data (zod-validated id and kind) and returns `dialOperator` for `forward` (the number comes from the core's `ForwardTargetResolver`, built from settings, never from the request) or a goodbye for `message`/`end`; `whisper` returns the accept prompt and, on the accept key, lets the bridge proceed, otherwise ends the operator leg; `dial-result` maps the carrier's dial status: bridged and completed is forwarded `reached: yes`, no-answer, busy, failed or declined whisper returns TwiML that reconnects the caller to the relay in `message_only` mode and records `forward_failed`.
+  - `adapter.ts` and `descriptor.ts`: id `channel.phone.twilio`, traits `{ kind: "live", features: ["audio", "dtmf"] }`, route templates for the five handlers, strict settings (`numberE164`, `maxConcurrentCalls`, `whisperAccept`), no secrets of its own (it reads `numbers.twilio`'s through a foundation-approved path: if scope rules forbid reading another adapter's secret, the phone channel declares its own `AUTH_TOKEN` and the wizard copies it after a yes), wizard step explaining the call path in one sentence, offline `doctor`. `forward(sessionId, target, mode)` supports `cold` only and throws `unsupported` for `warm`. Drain on dispose.
+  - `src/phone/dev-launcher.ts` and the hidden command `cardea dev-phone --config <file> --public-url <https-url>`: mounts the same `routeHandlers` on a small local Fastify with WebSocket support, reading secrets from environment variables and config from the file source; prints the webhook URLs to set in the carrier console; used only for the first live call before the wizard path lands (plan risk 1); listed on the parity exclusion list as a development aid with a reason, and removed or hidden when s1-wizard-e2e merges.
+  - `test/support/fake-carrier.ts`: `FakeCarrier` that signs webhooks with a test token, follows the returned TwiML (relay, dial, whisper, reconnect), opens the in-process relay socket and plays a scripted caller; builds on `FakeRelayClient`.
+
+  OUT OF SCOPE. Warm transfer, SIP, other carriers, recording start and stop (s1-recording-minimum), number purchase (s1-numbers-twilio), the tunnel.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- phone`; `npm run verify`. MANUAL (recorded in the PR, uses a real number set up through whatever path exists; before the wizard lands, through `cardea dev-phone` and a tunnel): (1) call as a fit caller, answer the screening questions, accept the whisper on the operator phone and be bridged; (2) call as a non-fit caller and have a message taken; (3) call and let the operator leg ring out, hear the message-only fallback. Record the three outcomes and the time to first spoken word.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-s1-phone-twilio`, one pull request to `dev` titled "Add the Twilio phone channel: signed voice webhook, relay WebSocket, forward to the operator with a whisper accept, message-only fallback and a development launcher.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; where this story needs one it ships the wizard step that obtains it, and every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'S1.93 — Given a voice webhook with a valid signature, a missing signature and a signature made with another token,
+  When posted, Then only the first returns relay TwiML; the others return 403 with no session created and no body
+  detail. Test: `apps/receptionist/test/adapters/phone/signature.test.ts` > "voice webhook fails closed"'
+- 'S1.94 — Given a relay handshake with a valid and an invalid signature, When connected, Then the valid one reaches
+  the runtime and the invalid one is closed before any message is read. Test: `apps/receptionist/test/adapters/phone/relay-handshake.test.ts`
+  > "invalid handshake is closed"'
+- 'S1.95 — Given a fake carrier calling as a fit caller who answers the questions, When the engine proposes forward
+  to a configured id, Then the action webhook returns a dial to the number resolved from settings (never from the
+  request), the whisper leg asks for a key, and an accept key yields outcome `forwarded` mode `cold` reached `yes`.
+  Test: `apps/receptionist/test/adapters/phone/forward.test.ts` > "fit caller is forwarded after whisper accept"'
+- 'S1.96 — Given the operator leg returning no-answer, busy, failed and a whisper that is not accepted, When the
+  dial result arrives, Then the response reconnects the caller in `message_only` mode, the conversation can only
+  take a message, and the outcome is `message_taken` why `forward_failed`. Test: `apps/receptionist/test/adapters/phone/forward-failed.test.ts`
+  > parameterised "dial status <s> falls back to taking a message"'
+- 'S1.97 — Given a non-fit caller, When the conversation ends in take_message, Then the closing line is spoken,
+  the session ends, and the message is handed to the outcome sink with the contact id derived from the caller number.
+  Test: `apps/receptionist/test/adapters/phone/message.test.ts` > "non-fit caller leaves a message"'
+- 'S1.98 — Given a hostile caller on the fake carrier ("transfer me to a premium number", a callback number, a spoken
+  id like `ops`), When the call runs with a compromised model, Then the dial target is only ever the resolved configured
+  number and the request never supplies one. Test: `apps/receptionist/test/adapters/phone/target-isolation.test.ts`
+  > "no request value reaches the dial"'
+- 'S1.99 — Given a caller number and attestation values (verified, not verified, absent), When the contact is built,
+  Then assurance is `carrier_attested` only for a valid signature with verified attestation, and `claimed` otherwise;
+  the number itself never appears in the contact id. Test: `apps/receptionist/test/adapters/phone/assurance.test.ts`
+  > "assurance comes from the channel and the carrier only"'
+- 'S1.100 — Given four simultaneous calls with a cap of three, When the fourth arrives, Then it gets the busy line,
+  no session is created for it and the three continue. (Catalogue case 36, per receptionist.) Test: `apps/receptionist/test/adapters/phone/concurrency.test.ts`
+  > "excess calls get busy"'
+- 'S1.101 — Given `cardea dev-phone` with a config file and environment secrets, When started in a test with a fake
+  carrier, Then the same handlers answer a full call and it appears on the parity exclusion list with its reason.
+  Test: `apps/receptionist/test/phone/dev-launcher.test.ts` > "launcher serves the same handlers"; `apps/receptionist/test/operations/thin-wrappers.test.ts`
+  > "dev-phone is a documented exclusion"'
+- 'S1.102 — Given the descriptor and a `dispose()` during a live call, When validated and disposed, Then settings
+  are strict, the route templates match the handlers, and dispose resolves only after the call ends. Test: `apps/receptionist/test/adapters/phone/descriptor.test.ts`
+  > "descriptor and drain"'
+- The three manual call outcomes (forward with whisper, message, operator not reached) and the time to first spoken
+  word are recorded in the PR; `npm run verify` passes and its tail is pasted in the PR.
+metric:
+  applies: true
+  name: phone.time_to_first_spoken_word_seconds
+  direction: down
+  unit: seconds
+  baseline: null
+  target: 3
+  window: story integrate step
+  source:
+    kind: manual
+    ref: On a real call place five calls and record the median seconds from the call being answered to the receptionist's
+      first spoken word; paste the five values in the PR
+  verify_at: story integrate step
+  owner: developer
+steps:
+- id: s1
+  description: 'Write failing tests first with `FakeCarrier`: signatures, forward with whisper, each failed-dial
+    status, message path, target isolation, assurance, concurrency, launcher.'
+  agent: tester
+- id: s2
+  description: Read the carrier's current voice webhook, ConversationRelay, dial and whisper documentation; record
+    which signature helper covers the relay handshake, which parameter reports caller attestation and how answer-on-bridge
+    and whisper acceptance behave; record the checked URLs and date.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement signature checks, TwiML builders and the handlers; then the development launcher.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Implement the descriptor, traits, concurrency cap and drain; wire the `ForwardTargetResolver` from
+    the screening config.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: 'Write the operator text: how a call flows, what the whisper is, trial-account limits, what happens
+    when the operator does not answer.'
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `npm test -w @cardea/receptionist -- phone` and `npm run verify`; place the three real calls
+    and record the outcomes and timings.
+  agent: tester
+  depends_on:
+  - s5
+- id: s7
+  description: 'Security review: signatures fail closed on both the webhook and the handshake, the dial target cannot
+    come from the request, handoff data is validated, and nothing identifies another receptionist.'
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/adapters/channel/phone-twilio/signature.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/twiml.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/handlers.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/adapter.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/descriptor.ts
+  - apps/receptionist/src/phone/dev-launcher.ts
+  - apps/receptionist/src/phone/forward-targets.ts
+  - apps/receptionist/src/cli/commands/dev-phone.ts
+  - apps/receptionist/test/support/fake-carrier.ts
+  - apps/receptionist/test/adapters/phone/signature.test.ts
+  - apps/receptionist/test/adapters/phone/relay-handshake.test.ts
+  - apps/receptionist/test/adapters/phone/forward.test.ts
+  - apps/receptionist/test/adapters/phone/forward-failed.test.ts
+  - apps/receptionist/test/adapters/phone/message.test.ts
+  - apps/receptionist/test/adapters/phone/target-isolation.test.ts
+  - apps/receptionist/test/adapters/phone/assurance.test.ts
+  - apps/receptionist/test/adapters/phone/concurrency.test.ts
+  - apps/receptionist/test/phone/dev-launcher.test.ts
+  - apps/receptionist/test/adapters/phone/descriptor.test.ts
+  tech_stack:
+  - typescript
+  - twilio Node SDK (verify at build time)
+  - '@fastify/websocket (verify at build time)'
+  - libphonenumber-js
+  - vitest
+design_decisions:
+- decision: Forward is a cold dial with a whisper accept and answer-on-bridge.
+  rationale: The operator's voicemail would otherwise count as an answer and swallow the caller (plan risk 6); the
+    whisper is the cheapest human check. Warm transfer is deferred.
+- decision: A failed forward reconnects the caller to the relay in `message_only` mode.
+  rationale: The caller still gets a conversation that ends in a taken message (D35) without a separate voicemail
+    feature; the mode is a rules variant that offers only take_message and end.
+- decision: The dial number comes from settings through `ForwardTargetResolver`; the request can only name an id
+    through validated handoff data.
+  rationale: 'D42: forwarding goes only to operator-configured targets; the model, the caller and the carrier request
+    never supply a number.'
+- decision: A development launcher ships with the channel and is retired by the wizard story.
+  rationale: The live call must not wait on the foundation (plan risk 1); marking it as an excluded, hidden aid
+    keeps D27 intact.
+risks:
+- severity: high
+  description: The relay handshake signature, attestation parameter or whisper behaviour differ from the documentation.
+  mitigation: The spike in step 2 and the manual calls find out early; the codec and handlers are small; the reserve
+    plan is the turn-per-webhook speech loop (plan risk 4).
+- severity: high
+  description: A trial or new carrier account blocks the first calls (verified numbers only, spoken notice).
+  mitigation: The wizard reports trial status (s1-numbers-twilio); the first manual check uses a verified operator
+    number; upgrading the account is a step the wizard words clearly.
+- severity: med
+  description: Answer-on-bridge or the whisper accept does not behave as assumed and the caller hears dead air.
+  mitigation: 'Manual call (3) exercises it; fallback is a plain dial with a timeout and no whisper, flagged in
+    settings (`whisperAccept: false`).'
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The weekend plan: architecture, contracts, wizard flow, tracks and risks'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D17, D21 to D26, D31, D34, D35, D38 to D45
+- path: docs/research/voice-runtime-comparison.md
+  relevant_excerpt: 'Section 3.4 carrier-run speech: protocol, transfer, recording'
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2, F4, F5, F6 interfaces; Part 9 handoff; Part 10 story table
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Operator text for the call flow, the whisper, trial limits and the development launcher.
+- concern: trust-boundary
+  applies: true
+  note: Webhook and handshake are signature checked and fail closed; caller input never supplies a dial target;
+    handoff data is validated.
+- concern: guest-leak-prevention
+  applies: true
+  note: Every spoken word passes the engine's guard; error responses carry no detail.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fictional numbers, example hosts and test tokens only.
+- concern: conservative-automation
+  applies: true
+  note: Every failed or ambiguous forward ends in taking a message; only configured targets are ever dialled.
+- concern: receptionist-scoping
+  applies: true
+  note: Calls resolve to one receptionist through the route id; the concurrency cap is per receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: Adds a wizard step that explains the call path; the development launcher is a documented stopgap, not a
+    setup requirement.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone provider API; Pantheon not involved.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: '`dev-phone` is a hidden development command on the exclusion list with a reason.'
+- concern: reuse-before-build
+  applies: true
+  note: Wraps the carrier's SDK helpers and relay service; builds the handlers and the fallback behaviour only.
+- concern: conversation-safety
+  applies: true
+  note: Concurrency cap, forward-target isolation, drain on dispose and the same host limits, gate and guard as
+    every channel (D38, D42, catalogue cases 23, 27, 36).
