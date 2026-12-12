@@ -27,11 +27,12 @@ import { parseArgs } from 'node:util';
 const S = '/';
 
 /**
- * Known host roots and their placeholders, most specific first. `from` matches
+ * Known host roots and their placeholders, most specific first. A placeholder
+ * reads as a variable and is safe in Markdown, HTML and YAML alike. `from` matches
  * as a whole path segment at a path root: not after a word character, dot,
  * slash or hyphen, and not followed by a word character or hyphen.
  */
-export const PREFIX_TABLE = [{ from: `${S}${'pantheon'}`, to: '<pantheon-root>' }];
+export const PREFIX_TABLE = [{ from: `${S}${'pantheon'}`, to: '$PANTHEON_ROOT' }];
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
@@ -44,7 +45,7 @@ const REWRITES = PREFIX_TABLE.map(({ from, to }) => ({ pattern: prefixPattern(fr
 
 /** The text with every prefix-table root replaced by its placeholder. */
 export function scrubText(text) {
-  return REWRITES.reduce((result, { pattern, to }) => result.replace(pattern, to), text);
+  return REWRITES.reduce((result, { pattern, to }) => result.replace(pattern, () => to), text);
 }
 
 function fail(message) {
