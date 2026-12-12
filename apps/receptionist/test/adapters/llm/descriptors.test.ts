@@ -50,7 +50,9 @@ describe('llm descriptors', () => {
       const valid = compatible ? { model, baseUrl: 'http://127.0.0.1:11434/v1' } : { model };
       expect(descriptor.settingsSchema.safeParse(valid).success).toBe(true);
       expect(descriptor.settingsSchema.safeParse({ ...valid, extra: true }).success).toBe(false);
-      expect(descriptor.settingsSchema.safeParse({ ...valid, apiKey: 'cardea-sentinel-in-settings' }).success).toBe(false);
+      expect(descriptor.settingsSchema.safeParse({ ...valid, apiKey: 'cardea-sentinel-in-settings' }).success).toBe(
+        false,
+      );
 
       // It declares its secret, required except on the compatible endpoint.
       expect(descriptor.secrets).toEqual([expect.objectContaining({ name: LLM_KEY_SECRET, required: !compatible })]);
