@@ -56,7 +56,7 @@ describe('audit (B2.5)', () => {
     const bad: unknown[] = [
       { kind: 'receptionist_created', actor: 'operator', receptionistId: a.id, body: 'hello' },
       { kind: 'receptionist_created', actor: 'operator', receptionistId: a.id, note: secret },
-      { kind: 'receptionist_created', actor: 'operator', receptionistId: new Secret(secret) },
+      { kind: 'receptionist_created', actor: 'operator', receptionistId: Secret.of(secret) },
       { kind: 'receptionist_created', actor: 'operator', receptionistId: secret },
       { kind: 'caller_said', actor: 'operator', receptionistId: a.id },
       { kind: 'receptionist_created', actor: 'Alice Example', receptionistId: a.id },
