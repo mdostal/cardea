@@ -1,6 +1,31 @@
-// The application's adapter descriptors, one line each. The composition into
-// the registry and the wizard is s1-wizard-e2e.
+// The application's adapter descriptors, one line each, and the static list the composition root
+// builds the registry from (R0.14, B4.14). An adapter is added by importing it here and naming it in
+// `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
+import type { AdapterDescriptor } from '@cardea/conversation';
+import { anthropicLlm } from './llm/anthropic.js';
+import { googleLlm } from './llm/google.js';
+import { openaiLlm } from './llm/openai.js';
+import { openaiCompatibleLlm } from './llm/openai-compatible.js';
+import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
+import { secretsLocal } from './secrets-local.js';
+import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
+
 export { anthropicLlm } from './llm/anthropic.js';
 export { googleLlm } from './llm/google.js';
 export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
+
+/**
+ * Every adapter of this build, in the order `adapters list` shows them. `secrets.local` is the only
+ * one a receptionist can use before the settings document exists (F5); the others are registered so
+ * the registry checks them and `adapters list` and `adapters show` can describe them.
+ */
+export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
+  secretsLocal,
+  openaiLlm,
+  anthropicLlm,
+  googleLlm,
+  openaiCompatibleLlm,
+  numbersTwilioDescriptor(),
+  carrierSpeechDescriptor,
+]);

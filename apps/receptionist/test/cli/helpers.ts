@@ -2,7 +2,7 @@
 // with stdout, stderr and the exit code captured. The home is whatever `env.CARDEA_HOME` names.
 import { vi } from 'vitest';
 import { createProgram } from '../../src/cli/program.js';
-import { coreServices } from '../../src/core/init.js';
+import { cliServices } from '../../src/cli/services.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 
@@ -18,7 +18,7 @@ export async function cardea(env: NodeJS.ProcessEnv, ...argv: string[]): Promise
   let exitCode = 0;
   const runtime: CliRuntime = {
     registry: operations,
-    services: coreServices,
+    services: cliServices(),
     env,
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),

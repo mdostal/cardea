@@ -156,6 +156,28 @@ To add an operation: define it under `src/operations/ops/`, list it in `ALL_OPER
 
 Never put logic in a command. A command module may import only `commander`, `src/operations/`, `src/cli/output` and `src/cli/prompt`. `test/operations/thin-wrappers.test.ts` fails on any other import, and on any command that wraps no registered operation unless it is listed with a reason in `src/operations/exclusions.ts`.
 
+### Adapters
+
+Every outside capability sits behind an adapter. There are ten capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar` and `email` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
+
+```sh
+cardea adapters list                   # the ten capabilities, each with its adapters
+cardea adapters show secrets.local     # settings fields, declared names, wizard steps, doctor
+cardea adapters check studio secrets   # <slug> <capability>: the doctor findings and a probe round trip
+cardea doctor                          # includes the adapter findings and each install-default use
+```
+
+- `adapters list` prints one row per adapter under its capability. `active` is the adapter in use, `alternative` is one registered beside it, and "not available in this version" means no receptionist can use that capability yet: either the build has no adapter for it, or its adapters are registered but cannot be chosen until receptionist settings exist. In this version only `secrets` is available, and it is always `secrets.local`; no command or setting changes that.
+- `adapters show <adapter>` prints what the adapter declares: its settings fields, the names and purposes of the secrets it uses, its wizard steps and its doctor check. It never prints a value.
+- `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability with no adapter is reported as "not available in this version" and is not an error; a failing finding exits non-zero and names the fix.
+- Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.
+
+The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`; the `doctor` command and the loading of command modules by the `cardea` binary arrive with the first-run and service commands, so until then the adapter commands run through `registerCommands` in `apps/receptionist/src/cli/commands/adapters.ts`, as the tests do.
+
+Each time the resolver selects an adapter for a session it writes an `adapter_selected` row to that receptionist's `audit_log`, with the session id and the adapter id.
+
+Two tests keep the mechanism static and isolated (`apps/receptionist/test/boundary/`): no file under `src/adapters/` imports from `core/`, `http/`, `cli/`, `home/` or `store/` or names the registry or the resolver (the one written exception is `secrets.local`, which opens its file with the private mode from `home/guards`), no module but `core/main.ts` calls `createRegistry` or `createResolver`, and nothing under `src/` loads a module with `import(` or `require(`, finds adapters by listing a directory or reads an adapter path from the environment. The CLI entry's own `import(` calls, which wait for the Node version check, are the one exception: literal paths, none of them an adapter. To add an adapter, import its descriptor in `src/adapters/index.ts` and name it in `ADAPTERS`.
+
 Before opening a PR:
 
 1. Run `scripts/verify` (or `scripts/gate-summary`, which also merges `origin/dev`) and push.

@@ -81,10 +81,10 @@ describe('migrations (B2.1, B2.4)', () => {
     const b = await addReceptionist(home, registry, 'bravo');
     const c = await addReceptionist(home, registry, 'charlie');
 
-    // A planted 0002 that collides with a table only bravo's file has.
+    // A planted next migration that collides with a table only bravo's file has.
     const migrations = scratchDir();
     cpSync(RECEPTIONIST_MIGRATIONS, migrations, { recursive: true });
-    writeFileSync(join(migrations, '0002_notes.sql'), 'create table notes (id text primary key) strict;\n');
+    writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
     await planted.exec('create table notes (other integer)');
     await planted.close();
@@ -94,7 +94,7 @@ describe('migrations (B2.1, B2.4)', () => {
     const result = await stores.loadAll();
     expect(result.ready).toEqual([a.slug, c.slug]);
     expect(result.blocked).toEqual([
-      { slug: b.slug, lastError: expect.stringMatching(/^migration_failed: 0002_notes\.sql/) },
+      { slug: b.slug, lastError: expect.stringMatching(/^migration_failed: 0099_notes\.sql/) },
     ]);
 
     const row = await registry.getReceptionist(b.slug);
@@ -105,12 +105,12 @@ describe('migrations (B2.1, B2.4)', () => {
 
     for (const s of [a.slug, c.slug]) {
       const versions = await (await stores.get(s)).all<{ version: string }>('select version from schema_migrations');
-      expect(versions.map((v) => v.version)).toEqual(['0001', '0002']);
+      expect(versions.map((v) => v.version)).toEqual(['0001', '0002', '0099']);
     }
     const bravo = await open(receptionistDbPath(home, 'bravo'));
     expect(
       (await bravo.all<{ version: string }>('select version from schema_migrations')).map((v) => v.version),
-    ).toEqual(['0001']);
+    ).toEqual(['0001', '0002']);
     expect((await registry.listSystemAudit()).filter((e) => e.kind === 'receptionist_blocked')).toEqual([
       expect.objectContaining({ receptionistId: b.id }),
     ]);

@@ -23,6 +23,9 @@ function services(): OperationServices {
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
     ]),
+    listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
+    showAdapter: vi.fn(async () => undefined),
+    checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
   };
 }
 
