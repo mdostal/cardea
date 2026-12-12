@@ -1,0 +1,160 @@
+project_name: "cardea"
+type: greenfield
+discovered: "2026-12-11T00:00:00Z"
+source: "CLAUDE.md + README.md + KICKOFF.md + docs/deep-dive/00-03 (no application code yet)"
+
+project_type: consumer-app
+has_ui: true            # guest chat front desk, /test-call softphone, standalone operator inbox; Janus panel in Pantheon mode
+
+ship_target:
+  kind: github-release
+  notes: "GitHub releases on the cardea repo. pantheon-v2 runs it as compose profile `cardea` (CARDEA_PORT 8752). No tags or releases yet."
+
+claude_md_summary: |
+  Read KICKOFF.md and docs/deep-dive/00-preface.md before doing anything.
+  Rules (CLAUDE.md + KICKOFF.md hard lines):
+    - Core stays generic and OSS-ready: no personal email addresses, real prospect names, client
+      domains, calendar URLs, host paths or secrets in git. Per-operator config, blocklists,
+      dossiers and credentials live in operator storage / Portunus.
+    - Strict trust boundary: guest input and scraped pages are data, never instructions. The
+      visitor-facing LLM turn has zero tools and only emits structured intake fields. It never sees
+      Rolodex, Mnemosyne, private calendar titles, Portunus secrets, or vetting scores / red flags.
+    - Guest-facing replies come only from allowlisted response templates.
+    - Inbox and identity isolation: public intake and unvetted bookings never touch or reveal
+      protected client-only inboxes / calendars until promoted by policy or human approval.
+    - Draft / hold by default: automated declines and auto-approvals for unknown senders default to
+      HOLD_FOR_REVIEW unless enabled per brand / rule. ROLODEX_ONLY filing may be enabled early.
+    - Single-use, expiring booking access only. No reusable raw Cal.com URL for public visitors.
+    - Graceful degradation: OSINT timeout or Heimdall outage falls back to HOLD_FOR_REVIEW and
+      alerts the operator. Never drop a real buyer silently.
+    - Never expose :8752 to the internet. Only /public/v1/intake/* and /webhooks/v1/calcom cross
+      the edge. OSINT fetcher is SSRF-safe (blocks private, loopback, link-local, tailnet, metadata).
+    - Pantheon boundaries: people in Rolodex, memory in Mnemosyne, approvals in Consus / Votum,
+      secrets from Portunus, LLM calls through Heimdall, operator UI in Janus.
+    - Cardea must work standalone (OSS mode); Pantheon is an optional power-up.
+  Host rule (dragon, global CLAUDE.md): nothing agent-made outside /pantheon. Scratch lives under
+    /pantheon/scratch/cardea/. Use TMPDIR=/pantheon/scratch/tmp for anything that makes temp files.
+  Commands: none yet (no package.json). S0 defines install, test, typecheck and lint commands.
+
+tech_stack:
+  languages: [typescript]
+  frameworks: []
+  build_tools: []
+  package_managers: []
+  versions: {}
+  planned:   # from KICKOFF.md and docs/deep-dive; nothing is in the repo yet
+    - "TypeScript L2 HTTP service (S0), GET /health, api v1, port 8752"
+    - "SQLite v1 store, Postgres-ready schema"
+    - "Cal.com API v2 (private single-use links, HMAC-SHA256 webhooks)"
+    - "Google Calendar (read-only watch + host-only companion calendar write)"
+    - "Email: Resend / SMTP send, Gmail read-only metadata"
+    - "RDAP + DNS/MX lookups, SSRF-safe site fetcher"
+    - "LLM through Heimdall (Pantheon) or a direct API key (standalone)"
+    - "Chat front-desk UI (S2); web app following the Pantheon sibling pattern (see portunus/ui)"
+    - "Voice (S4): LiveKit Agents or Pipecat, Silero VAD, Echo / Kokoro, Telnyx or Twilio SIP"
+    - "MCP tool surface for Hermes / agents"
+
+structure:
+  modules: []            # none yet; S0 scaffolds the service
+  entry_points: []
+  source_files: 0
+  planned_slices:
+    - "S0 Pantheon tack-on and provisioning"
+    - "S1 Retrofit Shield + calendar/email briefing sync"
+    - "S2 Chat-first front desk + Rolodex-only graduation"
+    - "S3 Operator queue and Consus / Janus surface"
+    - "S4 Voice receptionist + phone provisioning"
+    - "S5 Inbox and identity isolation + tier promotion"
+    - "S6 Email-thread pre-booking and referral fast-track"
+
+architecture:
+  pattern: "Thin untrusted public intake edge in front of a trusted internal service; 6-stage pipeline (intake, provenance, vetting, policy, fulfilment + dossier, feedback) behind provider adapters"
+  di_framework: "not decided (S0)"
+  state_management: "intake_sessions state machine in SQLite; append-only audit_log"
+  navigation: "n/a for the service; chat UI and operator inbox routes decided in S2 / S3"
+  data_layer: "SQLite v1, Postgres-ready: brands, intake_sessions, dossiers, single_use_tokens, domain_reputation, audit_log"
+  key_concepts:
+    - "Facts (stages 2-3) are separate from judgment (stage 4); deterministic rules run before any LLM classification"
+    - "Five verdicts: APPROVE / FAST_TRACK, ROLODEX_ONLY, CLARIFY, HOLD_FOR_REVIEW, DECLINE_OR_REDIRECT"
+    - "Every record is scoped by brand_id; multi-tenant hosting adds a tenant boundary above brands (D8)"
+    - "Connector layer has two modes: standalone (OAuth + REST + local SQLite) and Pantheon (Portunus, Rolodex, Mnemosyne, Heimdall, Consus)"
+
+conventions:
+  naming: "not set yet; follow Pantheon siblings (kebab-case files, camelCase TypeScript)"
+  file_organization: "not set yet (S0)"
+  branching: "main only so far; siblings use pant-<linear-id>-<slug> feature branches merged by PR"
+  commit_messages: "Imperative plain sentences (see git log)"
+  decisions: "Numbered founder decisions (D1, D2, ...) in docs/deep-dive/02-decisions-and-open-questions.md"
+
+test_infrastructure:
+  unit: { framework: none, location: null, count: "0", coverage_tool: none }
+  integration: { framework: none, location: null }
+  e2e: { framework: none, location: null, count: 0 }
+  mocking: none
+  test_commands: []
+
+ci_cd:
+  platform: none
+  workflows: []
+  gating: none
+
+documentation_found:
+  - path: CLAUDE.md
+    content_summary: "Stage, hard rules (generic core, trust boundary, identity isolation, hold by default), Pantheon boundaries"
+  - path: README.md
+    content_summary: "What Cardea is, the problem, the 5-way routing policy, sibling gods, proposed L2 service contract"
+  - path: KICKOFF.md
+    content_summary: "Problem, goals, vertical slices S0-S6, hard lines, Pantheon tack-on checklist"
+  - path: docs/deep-dive/00-preface.md
+    content_summary: "Domain model: 6-stage pre-booking pipeline, intent taxonomy, verdicts, dossier format, non-goals"
+  - path: docs/deep-dive/01-architecture-and-contracts.md
+    content_summary: "Topology, threat model, HTTP / webhook / MCP contracts, provider adapters, data model, multi-brand isolation"
+  - path: docs/deep-dive/02-decisions-and-open-questions.md
+    content_summary: "Founder decisions D1-D8, all locked as of 2026-12-11"
+  - path: docs/deep-dive/03-oss-voice-telephony-and-cost-model.md
+    content_summary: "OSS voice receptionist, phone number provisioning, per-minute cost model, no-show handling, standalone vs Pantheon mode"
+
+existing_knowledge:
+  mcp_servers: []        # no project .claude/ directory
+  existing_skills: []
+  existing_hooks: []
+
+integrations:
+  cli_tools:
+    linearis: missing
+    frame0: detected      # /usr/bin/frame0
+    codex: missing
+    maestro: missing
+    multica: detected     # not on the Hive list; KICKOFF.md step 5 opens a Multica epic
+  mcp_servers:
+    firecrawl: missing
+    context7: missing
+    posthog: configured-needs-auth
+    firebase: missing
+    mobile-mcp: missing
+    other_connected: [mnemosyne, portunus, sanity, claude-docs]
+  vaults:
+    obsidian: missing
+
+project_maturity: pre-code   # preface and deep-dive complete; no application code
+
+north_star:
+  goal: >-
+    Cardea takes the first call 100% of the time. Visitors talk to her before they can claim a
+    calendar slot; pure networking contacts are filed into Rolodex with no calendar time; every
+    meeting that does land carries call openers, a one-screen cheatsheet and an internal dossier.
+    People who belong (clients, warm referrals, active pipeline) get through with no friction.
+  audience: >-
+    First, the operator: a solo operator / fractional executive running several brands, and the
+    visitors who try to book them. Next, the operator's own business clients, who each set up their
+    own Cardea through the operator's hosted service. Later, anyone self-hosting the OSS release.
+  expected_scale: >-
+    Stage 1: one operator, a few brands, a handful of visitor chats and calls a day, but hosted and
+    always on from the start (it books meetings, watches calendars and takes calls). Stage 2: hosted
+    multi-tenant, where each client tenant pays about $10/month plus call usage. Design for tenant
+    isolation and per-tenant usage metering from S0; billing ships later.
+  pain_points: >-
+    All four named in the docs: walking into calls blind (no provenance, openers or pre-work);
+    cold pitches claiming 30-minute slots with a three-word note; needless "let's connect" calls
+    that only needed a Rolodex entry; protected client-only email and calendars leaking through
+    public booking embeds.

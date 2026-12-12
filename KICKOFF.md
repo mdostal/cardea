@@ -14,7 +14,7 @@ An ungated public booking link lets any cold salesperson, agency reseller, or ca
 
 | Slice | Name | What it ships | Depends on |
 |---|---|---|---|
-| **S0** | **Pantheon Tack-On & Provisioning** | Register `cardea` in `pantheon-v2` (`pantheon.gods.yaml`, `PORTS.md`, compose profile `cardea`), wire Portunus secret tags and Heimdall lane config, scaffold TypeScript L2 HTTP service + SQLite store + `/health`. | Ariadne wrap-up; remaining decisions in `02-decisions-and-open-questions.md` |
+| **S0** | **Pantheon Tack-On & Provisioning** | Register `cardea` in `pantheon-v2` (`pantheon.gods.yaml`, `PORTS.md`, compose profile `cardea`), wire Portunus secret tags and Heimdall lane config, scaffold TypeScript L2 HTTP service + SQLite store + `/health`. | Ariadne wrap-up |
 | **S1** | **Retrofit Shield + Calendar/Email Briefing Sync (Immediate Value)** | Cal.com webhook receiver (HMAC-SHA256) + Google Calendar watch. Every *existing* or externally created booking automatically triggers Provenance Lookup (Rolodex, Mnemosyne, Suada, GigRadar, Gmail metadata) + OSINT Vetting (RDAP, live site, red-flag detector), generates **Call Openers + Cheatsheet + Pre-Call Dossier + Notes Link**, and copies it into the linked private/companion calendar description and/or operator briefing email. Zero change to public URLs yet — immediate end to walking into calls blind. | S0 |
 | **S2** | **Chat-First Front Desk + Rolodex-Only Graduation** | Hosted/embeddable **conversational receptionist chat** replacing raw public Cal.com embeds. Cardea takes the first call herself (prompt-injection firewalled), runs deterministic rules + Heimdall classification → `APPROVE` (mints single-use expiring Cal.com link via API), `ROLODEX_ONLY` (files vetted contact + capabilities/referral fit straight into Rolodex + Mnemosyne with warm wrap-up and no slot), `HOLD_FOR_REVIEW`, or `DECLINE_OR_REDIRECT`. | S1 |
 | **S3** | **Operator Queue & Consus / Janus Surface** | Pending-request inbox in Janus + Consus/Votum decision webhook (`Approve 15m/30m`, `File to Rolodex Only`, `Ask Async`, `Polite Decline`, `Block Domain`), instant cheatsheet/opener lookup per upcoming calendar event, and 1-click post-call disposition write-back to Rolodex + Mnemosyne. | S2 |
@@ -36,7 +36,7 @@ An ungated public booking link lets any cold salesperson, agency reseller, or ca
 
 ## Tack-On Checklist (right after Ariadne finishes)
 
-1. Confirm remaining open decisions (D3–D7) in `docs/deep-dive/02-decisions-and-open-questions.md` (D1 `cardea` and D2 chat-first + Rolodex-only are already locked).
+1. ~~Confirm remaining open decisions (D3–D7).~~ Done 2026-12-11: D1–D8 are all locked in `docs/deep-dive/02-decisions-and-open-questions.md`.
 2. Add `cardea` entry to `pantheon-v2/pantheon.gods.yaml` (`phase: spec` → `building`) and reserve `CARDEA_PORT` (`8752`) in `pantheon-v2/docs/PORTS.md`.
 3. Provision secrets in **Portunus** under tag `god:cardea` (`calcom_api_key`, `calcom_webhook_secret`, `gcal_oauth`, `gmail_readonly_oauth`, `gmail_send_oauth`, `resend_api_key`).
 4. Add `cardea` compose service (internal network) + allowlisted public intake routes in `pantheon-v2/docker/edge/routes.map` (or thin server proxy in the operator's web property).

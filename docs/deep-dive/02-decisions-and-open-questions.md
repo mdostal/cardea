@@ -1,4 +1,4 @@
-# Cardea — Locked Decisions & Open Questions for Kickoff
+# Cardea — Locked Decisions
 
 ## Locked by Founder (2026-12-07)
 
@@ -11,9 +11,18 @@
 7. **Inbox/identity isolation:** Public front-desk traffic and unvetted bookings never touch or reveal protected client-only identities.
 8. **Single-use booking access:** Public visitors do not receive reusable raw Cal.com URLs once Slice S2 is active.
 
+9. **D3 — Rollout mode for unknown requesters (LOCKED 2026-12-11).** `shadow` in S1 (dossiers only, no gating). `hold` + `ROLODEX_ONLY` for the first 2 weeks of S2. Per-rule `active` automation only after the false-positive rate is zero.
+10. **D4 — Briefing delivery (LOCKED 2026-12-11): both, configurable per brand.** Openers + cheatsheet + notes link go to a host-only companion Google Calendar (`Cardea Briefings`, zero guests) and to the operator's linked inbox. Internal red flags never go into a guest-visible invite description.
+11. **D5 — Public edge hosting (LOCKED 2026-12-11): marketing site proxy.** `book.<brand>` renders the Cardea chat UI and server-proxies turns to Cardea over a signed token / Pantheon edge. Cardea still exposes the canonical `/public/v1/intake/*` API, so the Pantheon Edge Funnel path keeps working.
+12. **D6 — Cal.com single-use links (LOCKED 2026-12-11): API v2 private links** (`maxUsageCount: 1` + expiry) in S2. Server-side slot proxying and booking stays an optional later addition for inline slot picking in the chat.
+13. **D7 — Static tier URLs (LOCKED 2026-12-11).** `/book/clients` and `/book/internal` keep working through S1–S2, then are replaced by Cardea-minted signed invite tokens in S5.
+14. **D8 — Deployment and commercial path (LOCKED 2026-12-11).** The first deployment is a single operator running Cardea for their own brands. It must still be a hosted, always-on service from day one (it takes calls, books meetings and watches calendars). The next stage is a hosted multi-tenant offering: a client of the operator's business sets up their own Cardea through the operator and pays a flat monthly fee (target about $10/month) plus pass-through call usage. Tenant isolation, per-tenant usage metering and billing hooks are therefore design constraints from S0, even though billing itself ships later.
+
 ---
 
-## Remaining Decisions to Settle at Kickoff (Minerva / Consus)
+## Decision History (D3–D7 as presented at kickoff)
+
+The options below were open until 2026-12-11. All five were locked at the recommendation.
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|

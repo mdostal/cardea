@@ -1,0 +1,65 @@
+name: cardea-team
+description: Builds Cardea's service, intake pipeline, provider adapters, chat front desk and operator surfaces
+lead: team-lead
+methodology: bdd   # from hive.config.yaml → execution.default_methodology
+
+# Source paths below are provisional: no application code exists yet. S0 fixes the
+# layout; update these domains when it lands.
+members:
+  - agent: architect
+    role: Service layout, connector interfaces (standalone vs Pantheon), tenant / brand model, threat model upkeep
+
+  - agent: backend-developer
+    role: L2 HTTP service, SQLite store, intake pipeline, policy engine, Cal.com / Google Calendar / email adapters, OSINT fetcher, MCP tools
+    domain:
+      - { path: "src/**", read: true, write: true, delete: false }
+      - { path: "config/**", read: true, write: true, delete: false }
+      - { path: "migrations/**", read: true, write: true, delete: false }
+      - { path: "package.json", read: true, write: true, delete: false }
+
+  - agent: frontend-developer
+    role: Chat front-desk UI (S2), operator inbox and test-call page, following the Pantheon sibling UI pattern
+    tool_access: [frame0]
+    domain:
+      - { path: "ui/**", read: true, write: true, delete: false }
+
+  - agent: ui-designer
+    role: Guest chat flow, response-template wording, operator decision card and dossier layout
+    tool_access: [frame0]
+
+  - agent: tester
+    role: Unit and integration tests, BDD specs, prompt-injection and guest-leak regression tests
+    domain:
+      - { path: "test/**", read: true, write: true, delete: false }
+      - { path: "ui/e2e/**", read: true, write: true, delete: false }
+
+  - agent: technical-writer
+    role: Keep README, KICKOFF, docs/deep-dive and .env.example current
+    domain:
+      - { path: "docs/**", read: true, write: true, delete: false }
+      - { path: "README.md", read: true, write: true, delete: false }
+      - { path: "KICKOFF.md", read: true, write: true, delete: false }
+
+  - agent: reviewer
+    role: Code review, with extra attention to the trust boundary, guest-leak prevention, identity isolation and personal data in diffs
+
+context:
+  tech_stack:
+    language: typescript
+    service: L2 HTTP service on port 8752 (internal), api v1
+    storage: SQLite v1, Postgres-ready
+    ui_planned: web app following the Pantheon sibling pattern (see portunus/ui)
+  lint_commands: []      # none configured; S0 adds typecheck and a linter
+  test_commands: []      # none configured; S0 adds the test command (run with TMPDIR=/pantheon/scratch/tmp)
+  commit_granularity: medium
+  pr_style: single-commit
+  review_depth: standard
+  notes: |
+    Generated at kickoff 2026-12-11. The repo has no application code yet.
+    Read CLAUDE.md, KICKOFF.md and docs/deep-dive/00-preface.md before any work.
+    Every story is checked against .pHive/cross-cutting-concerns.yaml: trust boundary,
+    guest-leak prevention, identity isolation, generic core, hold by default, tenant and
+    brand scoping, standalone mode.
+    Nothing agent-made outside /pantheon on dragon. Scratch goes in /pantheon/scratch/cardea/.
+
+team_memory_path: .pHive/team-memories/cardea-team/
