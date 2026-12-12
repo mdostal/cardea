@@ -17,6 +17,7 @@ From the repository root (Node 24.15 or newer):
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
+| `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
 | `npm run dev -w @cardea/operator-ui` | Vite development server with the API proxy |
 
 ## Layout
@@ -24,10 +25,13 @@ From the repository root (Node 24.15 or newer):
 ```
 apps/operator-ui/
   scripts/tokens.mjs      brand tokens -> src/styles/tokens.css (generated, do not edit)
+  scripts/icons.mjs       the Doorway Voice mark -> the icons in public/ (generated, checked in)
+  public/                 icons, manifest.webmanifest and notify-sw.js, copied into dist as they are
   src/styles/base.css     base classes from the approved samples; tokens only, no literal values
   src/components/         Button, ConfirmButton, UntrustedText, Transcript, StatusLine, EmptyState, Mark
   src/api/                session, operations (types), client, events (stream and store)
   src/app/                App, Shell, routes (one line per screen), services, media
+  src/notify/             notification permission, the call-start notification, the banner, the switch
   src/screens/            screens; placeholders until their story lands
   test/                   Vitest tests; test/support has the fakes and render helpers
   e2e/                    fake operator listener and the browser smoke
@@ -44,11 +48,58 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
+switcher, "Install", "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
 Approvals). From 900 px it is two panes, navigation on the left. The switcher lists receptionists with
 `receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window.
 
-A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`.
+A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
+page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".
+
+## Install it
+
+`public/manifest.webmanifest` names the app Cardea, with `start_url` and `scope` `/ui/`, `display:
+standalone`, Threshold Teal as theme colour and Paper as background, and the 192, 512 and maskable 512
+icons. `vite-plugin-pwa` generates `sw.js`, which precaches the built shell (HTML, scripts, styles,
+icons, manifest) and nothing else: it has no runtime caching rule, so an `/api/` request always goes
+to the network and no answer or event is ever stored in a browser cache. Its one route serves
+`index.html` for navigations outside `/api/`. A new version is downloaded in the background and takes
+over the next time the app is opened. `registerSW.js` registers it from a file, as the CSP forbids
+inline script.
+
+The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
+offer into an "Install Cardea" button. Browsers install apps and allow notifications only in a secure
+context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
+install. **A phone on the network needs an https address of the operator's own** (a reverse proxy
+with a certificate, or a private tunnel) in front of the operator listener; Cardea has no certificate
+helper. Over plain http the page says so, shows no install button, and everything else works,
+including the in-page alert.
+
+The icons come from `.pHive/brand/logo/doorway-voice.svg` and `doorway-voice-on-dark.svg` through
+`scripts/icons.mjs` (rasterised with `@resvg/resvg-wasm`, so the bytes are the same on every machine).
+The geometry is copied, never redrawn. `test/pwa/icons.test.ts` fails when a checked-in icon differs
+from a fresh run, so after changing a logo file run `npm run icons -w @cardea/operator-ui`.
+
+## Call alerts
+
+`CallAlerts` (in the shell, above every screen) reads the event stream of the selected receptionist.
+On `session.started`:
+
+- **In-page alert, always**: an accent banner ("A call has started on front-desk.", a link to the live
+  panel, Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
+  `session.ended` arrives. No permission is needed.
+- **Notification, when allowed**: "Cardea: a call has started", the receptionist's slug as the body,
+  the app icon and the single-colour badge. Nothing from the event's `untrusted` field is read, so
+  caller text never reaches a lock screen. One per call: a repeated `session.started` for the same
+  session shows none, and a call older than two minutes (a replay on load) lights the banner only.
+  Clicking it focuses the window on the live panel. Where the page cannot construct a notification
+  (Chrome on Android) the service worker shows it, and `public/notify-sw.js` handles the click.
+- **Tone, optional**: a short chime made with Web Audio (no audio file), off until turned on.
+
+The browser's permission prompt opens only from the "Turn on call notifications" button
+(`src/notify/AlertSwitch.tsx`, on the install page; the settings screen and the empty live panel embed
+it when their stories land), never on load. Denied, plain http and no Notification API each show a
+line saying why, and the banner still works. Alerts arrive while the app is open or in the
+background with its stream connected; push to a closed app is out of scope.
 
 ## Outside text and safety rules
 

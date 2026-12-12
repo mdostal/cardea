@@ -1,0 +1,267 @@
+[
+  {
+    "seq": 1,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:00.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "session.started",
+    "data": {
+      "contactId": "ct_0123456789abcdef01234567",
+      "assurance": "carrier_attested",
+      "mode": "screen",
+      "runtimeId": "fake-runtime",
+      "modelId": "fake-model",
+      "rulesHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "controls": ["say", "take", "release", "forward_now", "end"]
+    },
+    "untrusted": {
+      "caller": {
+        "text": "Sam Placeholder",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:00.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "runtime.signal",
+    "data": {
+      "signal": "first_audio",
+      "ms": 380
+    }
+  },
+  {
+    "seq": 3,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:00.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "runtime.signal",
+    "data": {
+      "signal": "silence",
+      "ms": 2500
+    }
+  },
+  {
+    "seq": 4,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:01.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "turn.heard",
+    "data": {
+      "turn": 1,
+      "modality": "text"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Hello, I would like to talk about a business offer.",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:01.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "reply.spoken",
+    "data": {
+      "turn": 1,
+      "by": "model"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Hello, thanks for calling. How can I help?",
+        "source": "assistant",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:03.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "turn.heard",
+    "data": {
+      "turn": 2,
+      "modality": "text"
+    },
+    "untrusted": {
+      "text": {
+        "text": "It is a partnership idea for your company.",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:03.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "reply.spoken",
+    "data": {
+      "turn": 2,
+      "by": "model"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Thanks. They are not taking those calls right now; may I take a message?",
+        "source": "assistant",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:04.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "turn.heard",
+    "data": {
+      "turn": 3,
+      "modality": "text"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Sure, please ask them to call me back at 555-0123.",
+        "source": "party",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:04.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "reply.spoken",
+    "data": {
+      "turn": 3,
+      "by": "model"
+    },
+    "untrusted": {
+      "text": {
+        "text": "Got it, I will pass your message on. Goodbye.",
+        "source": "assistant",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:04.500Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "action.decided",
+    "data": {
+      "action": "take_message",
+      "cause": "decision"
+    }
+  },
+  {
+    "seq": 11,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "message.taken",
+    "data": {
+      "messageId": "msg-0001",
+      "why": "no_fit"
+    },
+    "untrusted": {
+      "callerName": {
+        "text": "Sam Placeholder",
+        "source": "party",
+        "truncated": false
+      },
+      "callbackNumber": {
+        "text": "555-0123",
+        "source": "party",
+        "truncated": false
+      },
+      "reason": {
+        "text": "partnership idea",
+        "source": "party",
+        "truncated": false
+      },
+      "note": {
+        "text": "Reach at sam@example.com",
+        "source": "party",
+        "truncated": false
+      },
+      "summary": {
+        "text": "Caller proposed a partnership and asked for a call back.",
+        "source": "summary",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "seq": 12,
+    "scopeId": "rc-events-test",
+    "sessionId": "stub-1",
+    "at": "2026-12-12T10:00:05.000Z",
+    "channel": {
+      "id": "phone-test",
+      "kind": "live"
+    },
+    "type": "session.ended",
+    "data": {
+      "outcome": "message_taken",
+      "why": "no_fit",
+      "messageId": "msg-0001",
+      "endedBy": "engine",
+      "durationMs": 5000,
+      "turns": 3
+    }
+  }
+]

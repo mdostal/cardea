@@ -1,0 +1,290 @@
+// The conversation event model (ui-event-model, proposed D47): one stream of
+// typed events for every conversation on every channel. The live view,
+// takeover, persistence and translation are subscribers of this one stream.
+//
+// The trust rule: `data` holds ids, enums, numbers and booleans only. Every
+// piece of free text (the party's words, the receptionist's reply, an
+// operator line, a summary, a translation, a caller label) travels under
+// `untrusted` as `{ text, source, truncated }`, stripped of control and
+// bidirectional characters and capped (D41). `dataSchemaFindings` enforces
+// the rule on every schema below and a test runs it at build time.
+import { z } from 'zod';
+
+/** The longest untrusted text an event carries, in characters (code points). */
+export const UNTRUSTED_TEXT_MAX = 2000;
+
+/** Where a piece of untrusted text came from. */
+export const UNTRUSTED_SOURCES = ['party', 'assistant', 'operator', 'summary', 'translation'] as const;
+export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
+
+/** Free text from outside, marked as data. */
+export interface UntrustedText {
+  text: string;
+  source: UntrustedSource;
+  truncated: boolean;
+}
+
+// C0 and C1 control characters except tab and newline, and the Unicode
+// bidirectional marks, embeddings, overrides and isolates.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
+const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]/g;
+
+/**
+ * Marks outside text as data: strips control and bidirectional characters,
+ * caps it at 2,000 characters (never splitting a surrogate pair) and records
+ * whether it was cut.
+ */
+export function untrustedText(text: string, source: UntrustedSource): UntrustedText {
+  const clean = text.replace(STRIPPED, '');
+  const chars = Array.from(clean);
+  if (chars.length <= UNTRUSTED_TEXT_MAX) return { text: clean, source, truncated: false };
+  return { text: chars.slice(0, UNTRUSTED_TEXT_MAX).join(''), source, truncated: true };
+}
+
+/**
+ * The shape of an id in `data`: no spaces, no free text. The pattern object
+ * is shared so `dataSchemaFindings` can tell an id from a free-text string.
+ */
+export const EVENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
+
+/** An id field: the only string a `data` schema may declare besides enums and literals. */
+export const eventId = () => z.string().regex(EVENT_ID_PATTERN);
+
+const count = () => z.number().int().nonnegative();
+
+const untrustedSchema = (source: UntrustedSource) =>
+  z.strictObject({
+    text: z.string().max(UNTRUSTED_TEXT_MAX),
+    source: z.literal(source),
+    truncated: z.boolean(),
+  });
+
+/** The untrusted envelope of one event type: named fields, each with its one allowed source. */
+const untrusted = <S extends Record<string, z.ZodType>>(shape: S) => z.strictObject(shape).partial();
+
+const GUARD_REASONS = [
+  'limit_turns',
+  'limit_duration',
+  'limit_repeat',
+  'limit_output',
+  'limit_silence',
+  'limit_tokens',
+  'limit_tool_calls',
+  'limit_dtmf',
+  'limit_cost',
+  'policy_violation',
+  'extraction_attempt',
+  'override_attempt',
+  'loop_detected',
+  'operator_kill',
+] as const;
+
+/** The takeover controls an operator may be offered for a session. */
+export const SESSION_CONTROLS = ['say', 'take', 'release', 'forward_now', 'end', 'stop_recording'] as const;
+
+const by = z.enum(['model', 'operator']);
+
+/**
+ * One `data` schema per event type, and the untrusted fields it may carry.
+ * Schemas are strict: an unknown field is rejected.
+ */
+export const EVENT_SCHEMAS = {
+  'session.started': {
+    data: z.strictObject({
+      contactId: eventId(),
+      assurance: z.enum(['claimed', 'carrier_attested', 'verified']),
+      mode: z.enum(['screen', 'message_only']),
+      runtimeId: eventId().optional(),
+      modelId: eventId().optional(),
+      rulesHash: eventId().optional(),
+      controls: z.array(z.enum(SESSION_CONTROLS)),
+    }),
+    untrusted: untrusted({ caller: untrustedSchema('party') }),
+  },
+  'turn.heard': {
+    data: z.strictObject({ turn: count(), modality: z.enum(['text', 'audio', 'dtmf']) }),
+    untrusted: untrusted({ text: untrustedSchema('party') }),
+  },
+  'reply.spoken': {
+    data: z.strictObject({ turn: count(), by }),
+    untrusted: untrusted({ text: z.union([untrustedSchema('assistant'), untrustedSchema('operator')]) }),
+  },
+  'action.decided': {
+    data: z.strictObject({
+      action: z.enum(['forward', 'take_message', 'end']),
+      targetId: eventId().optional(),
+      endReason: z.enum(['completed', 'caller_request', 'no_fit']).optional(),
+      cause: z.enum(['decision', 'guard', 'limit', 'model_failure', 'caller_ended']),
+      /** Absent when the host cannot tell; the `LiveConversation` contract carries only the gated action. */
+      downgraded: z.boolean().optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'guard.verdict': {
+    data: z.strictObject({
+      verdict: z.enum(['allow', 'refuse', 'end', 'handoff', 'restart']),
+      reason: z.enum(GUARD_REASONS),
+      turn: count(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'runtime.signal': {
+    data: z.strictObject({
+      signal: z.enum(['first_audio', 'barge_in', 'silence', 'ended']),
+      ms: z.number().nonnegative().optional(),
+      endedBy: z.enum(['caller', 'engine', 'carrier', 'error']).optional(),
+    }),
+    untrusted: untrusted({ heard: untrustedSchema('party') }),
+  },
+  'forward.attempted': {
+    data: z.strictObject({ targetId: eventId(), mode: z.enum(['cold', 'warm']), by }),
+    untrusted: untrusted({}),
+  },
+  'forward.result': {
+    data: z.strictObject({
+      targetId: eventId(),
+      mode: z.enum(['cold', 'warm', 'simulated']),
+      reached: z.enum(['yes', 'no', 'unknown']),
+      /** The channel threw instead of returning a result. */
+      failed: z.boolean(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'message.taken': {
+    data: z.strictObject({
+      messageId: eventId(),
+      why: z.enum(['no_fit', 'forward_failed', 'operator_unavailable', 'limit_reached', 'caller_chose']),
+    }),
+    untrusted: untrusted({
+      callerName: untrustedSchema('party'),
+      callbackNumber: untrustedSchema('party'),
+      reason: untrustedSchema('party'),
+      note: untrustedSchema('party'),
+      summary: untrustedSchema('summary'),
+    }),
+  },
+  'recording.state': {
+    data: z.strictObject({
+      from: z.enum(['recording', 'stopped']),
+      to: z.enum(['recording', 'stopped']),
+      reason: z.enum(['caller_request', 'operator']),
+    }),
+    untrusted: untrusted({}),
+  },
+  'takeover.state': {
+    data: z.strictObject({
+      mode: by,
+      action: z.enum(['take', 'release', 'say', 'forward_now', 'end']),
+      operatorSessionId: eventId(),
+    }),
+    untrusted: untrusted({}),
+  },
+  'translation.ready': {
+    data: z.strictObject({ ofSeq: z.number().int().positive(), language: eventId() }),
+    untrusted: untrusted({ text: untrustedSchema('translation') }),
+  },
+  'session.ended': {
+    data: z.strictObject({
+      outcome: z.enum(['forwarded', 'message_taken', 'ended']),
+      why: z
+        .enum([
+          ...GUARD_REASONS,
+          'caller_hung_up',
+          'completed',
+          'no_fit',
+          'forward_failed',
+          'operator_unavailable',
+          'limit_reached',
+          'caller_chose',
+        ])
+        .optional(),
+      targetId: eventId().optional(),
+      reached: z.enum(['yes', 'no', 'unknown']).optional(),
+      messageId: eventId().optional(),
+      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result']),
+      durationMs: z.number().nonnegative(),
+      turns: count(),
+      callId: eventId().optional(),
+    }),
+    untrusted: untrusted({}),
+  },
+} as const;
+
+export type ConversationEventType = keyof typeof EVENT_SCHEMAS;
+export const CONVERSATION_EVENT_TYPES = Object.keys(EVENT_SCHEMAS) as ConversationEventType[];
+
+type Schemas = typeof EVENT_SCHEMAS;
+export type EventData<T extends ConversationEventType> = z.infer<Schemas[T]['data']>;
+export type EventUntrusted<T extends ConversationEventType> = z.infer<Schemas[T]['untrusted']>;
+
+/** Where a session's events go: its receptionist and channel. */
+export interface SessionRef {
+  scopeId: string;
+  sessionId: string;
+  channel: { id: string; kind: 'message' | 'live' };
+}
+
+/** An event before the bus numbers and stamps it. */
+export type NewConversationEvent = {
+  [T in ConversationEventType]: SessionRef & { type: T; data: EventData<T>; untrusted?: EventUntrusted<T> };
+}[ConversationEventType];
+
+/** A published event. `seq` is per receptionist (`scopeId`) and strictly increasing; `at` is ISO 8601. */
+export type ConversationEvent = NewConversationEvent & { seq: number; at: string };
+
+const envelope = {
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  sessionId: eventId(),
+  at: z.iso.datetime(),
+  channel: z.strictObject({ id: eventId(), kind: z.enum(['message', 'live']) }),
+};
+
+/** The schema of a whole event: the envelope plus the per-type `data` and `untrusted`. */
+export const ConversationEventSchema = z.discriminatedUnion(
+  'type',
+  CONVERSATION_EVENT_TYPES.map((type) =>
+    z.strictObject({
+      ...envelope,
+      type: z.literal(type),
+      data: EVENT_SCHEMAS[type].data,
+      untrusted: EVENT_SCHEMAS[type].untrusted.optional(),
+    }),
+  ) as unknown as [z.ZodObject, ...z.ZodObject[]],
+);
+
+/**
+ * Walks a `data` schema and names every place that could hold free text.
+ * Allowed: objects, arrays, optional and nullable wrappers, unions, enums,
+ * literals, numbers, booleans, and strings built with `eventId()`.
+ */
+export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
+  const def = (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
+  switch (def.type) {
+    case 'object':
+      return Object.entries(def.shape as Record<string, z.ZodType>).flatMap(([key, value]) =>
+        dataSchemaFindings(value, `${path}.${key}`),
+      );
+    case 'optional':
+    case 'nullable':
+    case 'default':
+    case 'readonly':
+      return dataSchemaFindings(def.innerType as z.ZodType, path);
+    case 'array':
+      return dataSchemaFindings(def.element as z.ZodType, `${path}[]`);
+    case 'union':
+      return (def.options as z.ZodType[]).flatMap((option) => dataSchemaFindings(option, path));
+    case 'enum':
+    case 'literal':
+    case 'number':
+    case 'boolean':
+      return [];
+    case 'string': {
+      const checks = (def.checks ?? []) as { _zod: { def: { format?: string; pattern?: RegExp } } }[];
+      const isId = checks.some((c) => c._zod.def.format === 'regex' && c._zod.def.pattern === EVENT_ID_PATTERN);
+      return isId ? [] : [`${path}: free-text string`];
+    }
+    default:
+      return [`${path}: ${def.type} is not allowed in data`];
+  }
+}
