@@ -559,7 +559,7 @@ select.field {
   margin: 0 auto 0 0;
 }
 
-.call-alert a {
+.call-alert .open-live {
   color: inherit;
   font-weight: var(--weight-bold);
 }

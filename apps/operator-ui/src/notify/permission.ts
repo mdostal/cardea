@@ -10,14 +10,14 @@
  */
 export type NotificationState = 'unsupported' | 'insecure' | NotificationPermission;
 
-export function notificationState(win: Window = window): NotificationState {
+export function notificationState(win: Window & typeof globalThis = window): NotificationState {
   if (!('Notification' in win) || typeof win.Notification !== 'function') return 'unsupported';
   if (!win.isSecureContext) return 'insecure';
   return win.Notification.permission;
 }
 
 /** Opens the browser's permission prompt. Call it from a click handler only. */
-export async function askPermission(win: Window = window): Promise<NotificationState> {
+export async function askPermission(win: Window & typeof globalThis = window): Promise<NotificationState> {
   const state = notificationState(win);
   if (state !== 'default') return state;
   try {

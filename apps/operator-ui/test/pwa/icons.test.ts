@@ -74,7 +74,11 @@ function decodeRgba(bytes: Buffer): { width: number; pixels: Uint8Array } {
       const c = x >= 4 && y > 0 ? (pixels[(y - 1) * stride + x - 4] as number) : 0;
       const p = a + b - c;
       const paeth =
-        Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c;
+        Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c)
+          ? a
+          : Math.abs(p - b) <= Math.abs(p - c)
+            ? b
+            : c;
       const predictor = [0, a, b, (a + b) >> 1, paeth][filter] as number;
       pixels[y * stride + x] = (value + predictor) & 0xff;
     }
@@ -112,7 +116,10 @@ describe('UI.86 icon exports', () => {
     // Mark on Paper with no transparency; the maskable icon on Threshold Teal; the badge one colour.
     for (const file of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) {
       const { pixels } = decodeRgba(fresh.get(file) as Buffer);
-      expect(pixels.filter((_, index) => index % 4 === 3).every((alpha) => alpha === 255), file).toBe(true);
+      expect(
+        pixels.filter((_, index) => index % 4 === 3).every((alpha) => alpha === 255),
+        file,
+      ).toBe(true);
       expect(hex(pixels, 0)).toBe(PAPER);
     }
     const maskable = decodeRgba(fresh.get('icon-maskable-512.png') as Buffer).pixels;
@@ -120,7 +127,8 @@ describe('UI.86 icon exports', () => {
     const badge = decodeRgba(fresh.get('badge-96.png') as Buffer).pixels;
     expect(badge[3]).toBe(0);
     const colours = new Set<string>();
-    for (let index = 0; index < badge.length / 4; index++) if (badge[index * 4 + 3] === 255) colours.add(hex(badge, index));
+    for (let index = 0; index < badge.length / 4; index++)
+      if (badge[index * 4 + 3] === 255) colours.add(hex(badge, index));
     expect([...colours]).toHaveLength(1);
   });
 
@@ -140,12 +148,14 @@ describe('UI.86 icon exports', () => {
     expect(paths[0]).toContain(ARCH);
     expect(paths[0]).toContain('fill="none"');
     expect(rects).toHaveLength(3);
-    rects.forEach((rect, index) => expect(rect).toContain(BARS[index]));
+    for (const [index, rect] of rects.entries()) expect(rect).toContain(BARS[index]);
     // The accent is the middle bar only, in both schemes.
     expect(rects.map((rect) => /class="(\w+)"/.exec(rect)?.[1])).toEqual(['bar', 'voice', 'bar']);
     expect(favicon).toContain(`.voice{fill:${light.colours.voice}}`);
     expect(favicon).toMatch(
-      new RegExp(`@media \\(prefers-color-scheme: dark\\)\\{[^}]*stroke:${dark.colours.arch}.*fill:${dark.colours.voice}`),
+      new RegExp(
+        `@media \\(prefers-color-scheme: dark\\)\\{[^}]*stroke:${dark.colours.arch}.*fill:${dark.colours.voice}`,
+      ),
     );
     // No transform, gradient, filter or animation on the favicon mark.
     expect(favicon).not.toMatch(/transform|Gradient|filter|animate/);

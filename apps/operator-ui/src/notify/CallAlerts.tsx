@@ -71,7 +71,9 @@ export function CallAlerts() {
       <p>
         <strong>{shown.length === 1 ? 'A call has started' : `${shown.length} calls in progress`}</strong> on {slug}.
       </p>
-      <Link href={LIVE_PATH}>Open the live panel</Link>
+      <Link href={LIVE_PATH} className="open-live">
+        Open the live panel
+      </Link>
       <Button variant="secondary" onClick={() => setDismissed(new Set([...dismissed, ...shown]))}>
         Dismiss
       </Button>

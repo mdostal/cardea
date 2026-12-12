@@ -92,15 +92,14 @@ export function InstallHint() {
             operator listener.
           </p>
           <p>
-            Over plain http this page works as it is: when a call starts, the banner shows and the tab title
-            changes.
+            Over plain http this page works as it is: when a call starts, the banner shows and the tab title changes.
           </p>
         </>
       )}
       <h2>Call alerts</h2>
       <p>
-        When a call starts on the selected receptionist, a banner shows above every screen and the tab title changes.
-        A notification says only that a call has started and on which receptionist, never who is calling.
+        When a call starts on the selected receptionist, a banner shows above every screen and the tab title changes. A
+        notification says only that a call has started and on which receptionist, never who is calling.
       </p>
       <AlertSwitch />
     </section>

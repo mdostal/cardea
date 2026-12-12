@@ -81,7 +81,7 @@ export function noticeOptions(slug: string, sessionId: string, doc: Document = d
  * construct a notification itself (Chrome on Android), the service worker shows it and
  * `notify-sw.js` brings the app to the front on click.
  */
-export function showCallNotification(notice: CallNotice, win: Window = window): boolean {
+export function showCallNotification(notice: CallNotice, win: Window & typeof globalThis = window): boolean {
   if (notificationState(win) !== 'granted') return false;
   const options = noticeOptions(notice.slug, notice.sessionId, win.document);
   try {
@@ -102,7 +102,7 @@ export function showCallNotification(notice: CallNotice, win: Window = window): 
 }
 
 /** A short two-note chime made with Web Audio; silent where audio is unavailable or blocked. */
-export function playTone(win: Window = window) {
+export function playTone(win: Window & typeof globalThis = window) {
   const Context = (win as Window & { AudioContext?: typeof AudioContext }).AudioContext;
   if (!Context) return;
   try {
