@@ -80,3 +80,15 @@ Four `llm` adapters ship in the application, all through the Vercel AI SDK behin
 - What the model sees. The fixed rules are the system message and nothing else is. What the other party said, memory, tool results and notices go into user messages as labelled, JSON-encoded data blocks.
 - Failures. Every failure is an `LlmError`: `auth` (no key, 401 or 403), `rate_limit` (429), `unavailable` (5xx or no connection), `timeout` (no answer in time, or the call was cancelled) and `invalid_output` (an answer that does not match the schema). Messages never carry the key, the request or the provider's own text.
 - Doctor. It checks only that the key is set, with no network call, and says how to fix a missing one.
+
+## Numbers: `numbers.twilio`
+
+The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` Node SDK in one file, `apps/receptionist/src/adapters/numbers/twilio/client.ts`, behind Cardea's `NumbersAdapter` contract. Nothing is arranged beforehand (D45): the setup wizard asks for everything.
+
+- **Account step.** Asks for the Account SID and Auth Token, both prompted without echo and kept as secrets of this receptionist only (`ACCOUNT_SID`, `AUTH_TOKEN`). The help line prints where to sign up when there is no account yet and where the credentials are shown. `connect` fetches the account and reports whether it is on trial.
+- **What a trial limits.** A trial account calls only verified numbers, callers first hear a trial notice, and it may own a single number. The wizard warns and offers to use an existing number or to skip the phone path; upgrading the account removes the limits.
+- **Number step.** `search_and_buy`, `use_existing` or `skip`, with a country and an optional area code. A search returns at most 10 local numbers with voice; the monthly price is shown when Twilio's pricing resource reports one, otherwise the price is shown by the carrier at purchase. A purchase spends money, so `buy` refuses, before any call to Twilio, unless the operator types the offer's number back exactly.
+- **Bind.** Points the number's voice webhook (POST) and status callback at Cardea's public address; binding the same addresses again changes nothing.
+- **Errors.** Every Twilio failure becomes a `NumbersError` of kind `auth`, `not_found`, `quota` or `unavailable` with a message Cardea writes itself; the carrier's message, which can echo the account SID, is never copied, and no credential reaches a message or a log line.
+- **Doctor.** Offline: it reports missing credentials as a failure naming the wizard step that sets them, and makes no network call.
+- **Contract suite.** `apps/receptionist/test/conformance/numbers.suite.ts` runs against this adapter (over a fake HTTP client) and an in-memory fake; later carriers run it unchanged (D24, D25).

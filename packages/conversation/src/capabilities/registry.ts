@@ -3,8 +3,10 @@
 // composition root builds it and hands it to the resolver.
 import type { AdapterDescriptor } from './descriptor.js';
 
-/** The reserved name of the operator token. No adapter may declare a secret with this name. */
-export const RESERVED_OPERATOR_TOKEN_NAME = 'OPERATOR_TOKEN';
+import { RESERVED_OPERATOR_TOKEN_NAME } from './secret-keys.js';
+
+// Defined with the secret key grammar; re-exported here where the registry rule uses it.
+export { RESERVED_OPERATOR_TOKEN_NAME };
 
 export interface Registry {
   /** The declared capability ids, in the order given. */
