@@ -2,16 +2,17 @@
 // timers (s1-carrier-speech-runtime). Unlike the stub host it keeps the
 // history each model call saw and every `Turn` as given, so tests can check
 // origins and what an interrupt left in the history. Test-only.
+
+import { fileURLToPath } from 'node:url';
 import type { ConversationOutcome, GuardVerdict, HistoryMessage, ReplyEvent, Turn } from '@cardea/conversation';
 import type { RelayTimers } from '../../src/adapters/voice-runtime/carrier-speech/session.js';
-import type { CallOutcome, EndHow, LiveConversation } from '../../src/contracts/index.js';
-import { fileURLToPath } from 'node:url';
 import {
   type ConvoScript,
   runScriptedConversation as runScripted,
   type ScriptedRunOverrides,
   type ScriptedRunResult,
 } from '../../src/channels/scripted.js';
+import type { CallOutcome, EndHow, LiveConversation } from '../../src/contracts/index.js';
 import { baseConfig } from '../screening/fixtures.js';
 
 /** What the fake model answers for one call: a line to say, and optionally an outcome that ends the conversation. */

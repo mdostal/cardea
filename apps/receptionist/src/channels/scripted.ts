@@ -25,10 +25,12 @@ import {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import type { CallOutcome, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import { createScreeningPolicy } from '../screening/index.js';
 import { createConsoleChannel } from './console/adapter.js';
 import { printingOutcomeSink } from './console/render.js';
 import type { ConsoleTimers } from './console/session.js';
 import { createConversationHost, type HostMode, unsafeDevGuard } from './host.js';
+import { createLeakCheck } from './leak.js';
 
 const ConvoScriptSchema = z.strictObject({
   name: z.string().min(1),
@@ -100,6 +102,28 @@ export function consoleDevSalt(slug: string): string {
   return `cardea-console-dev:${slug}`;
 }
 
+/** The numbers a config's targets carry, when it is the full setup; the contract shape carries none. */
+export function targetNumbers(config: ScreeningConfig): string[] {
+  return config.forwardTargets.flatMap((t) => {
+    const e164 = (t as { e164?: unknown }).e164;
+    return typeof e164 === 'string' ? [e164] : [];
+  });
+}
+
+/**
+ * What a console session must never print, for its guard and its printed
+ * outcome: both rules variants, the target numbers and the secrets.
+ */
+export function consoleLeakShield(
+  config: ScreeningConfig,
+  secrets: readonly string[],
+): { protectedTexts: { numbers: string[]; secrets: readonly string[] }; leaks: (text: string) => boolean } {
+  const protectedTexts = { numbers: targetNumbers(config), secrets };
+  const rulesTexts = [config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text);
+  const check = createLeakCheck({ rulesTexts, ...protectedTexts });
+  return { protectedTexts, leaks: (text) => check.leaks(text) };
+}
+
 export interface ScriptedRunOverrides {
   /** The receptionist's screening config; forward targets may carry numbers, which never reach the transcript. */
   config: ScreeningConfig;
@@ -115,6 +139,8 @@ export interface ScriptedRunOverrides {
   write?(line: string): void;
   /** Also gets the outcome; the transcript sink prints it either way. */
   outcomeSink?: OutcomeSink;
+  /** Secrets the session holds; no reply or printed field may carry one. */
+  secrets?: readonly string[];
 }
 
 export interface ScriptedRunResult {
@@ -143,7 +169,8 @@ export async function runScriptedConversation(
   let nextId = 0;
   let message: MessageRecord | undefined;
   const labels = new Map(overrides.config.forwardTargets.map((t) => [t.id, t.label]));
-  const printer = printingOutcomeSink(write, (id) => labels.get(id));
+  const shield = consoleLeakShield(overrides.config, overrides.secrets ?? []);
+  const printer = printingOutcomeSink(write, (id) => labels.get(id), shield.leaks);
 
   const host = createConversationHost({
     loadConfig: async () => overrides.config,
@@ -157,7 +184,7 @@ export async function runScriptedConversation(
         await overrides.outcomeSink?.record(entry);
       },
     },
-    guardFactory: () => unsafeDevGuard('test'),
+    guardFactory: (info) => unsafeDevGuard('test', info, shield.protectedTexts),
     limits: overrides.limits ?? defaultLimits,
   });
 

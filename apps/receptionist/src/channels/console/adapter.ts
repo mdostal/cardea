@@ -2,7 +2,12 @@
 // runs one conversation in the terminal. The caller is whoever types; their
 // label is a claim, so the contact's assurance is `claimed`.
 import type { ContactRef } from '@cardea/conversation';
-import { type CallOutcome, type ConversationHost, deriveContactId, type MessageChannelAdapter } from '../../contracts/index.js';
+import {
+  type CallOutcome,
+  type ConversationHost,
+  deriveContactId,
+  type MessageChannelAdapter,
+} from '../../contracts/index.js';
 import { type ConsoleSessionIo, runConsoleSession } from './session.js';
 
 export interface ConsoleChannelOptions extends Omit<ConsoleSessionIo, 'signal'> {

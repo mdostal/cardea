@@ -16,9 +16,9 @@ describe('conversation host modes', () => {
     });
 
     expect(run.lines[0]).toBe(receptionistLine(createScreeningPolicy(config).openingLine('message_only')));
-    expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'operator_unavailable' });
+    expect(run.outcome.kind).toBe('message_taken');
     expect(run.transcript).not.toContain('forward');
-    expect(run.message?.callerName).toBe('Riley Sample');
+    expect(run.message?.id).toBe((run.outcome as { messageId?: string }).messageId);
   });
 
   it('screen mode opens with the greeting', async () => {

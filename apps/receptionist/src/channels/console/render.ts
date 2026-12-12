@@ -18,6 +18,7 @@ export function outcomeLines(
   outcome: CallOutcome,
   message: MessageRecord | undefined,
   labelOf: (targetId: string) => string | undefined,
+  withhold: (text: string) => boolean = () => false,
 ): string[] {
   switch (outcome.kind) {
     case 'forwarded': {
@@ -34,7 +35,9 @@ export function outcomeLines(
           ['note', message.note],
           ['summary', message.summary],
         ];
-        for (const [key, value] of fields) if (value !== undefined) lines.push(`  ${key}: ${inert(value)}`);
+        for (const [key, value] of fields) {
+          if (value !== undefined) lines.push(`  ${key}: ${withhold(value) ? '(withheld)' : inert(value)}`);
+        }
       }
       return lines;
     }
@@ -43,14 +46,19 @@ export function outcomeLines(
   }
 }
 
-/** The outcome sink of this story: it prints. s1-call-outcomes supplies the one that stores. */
+/**
+ * The outcome sink of this story: it prints. A stored field that `withhold`
+ * flags (rules text, a target's number, a secret) prints as `(withheld)`:
+ * the model writes the message fields, so they are checked like its replies.
+ */
 export function printingOutcomeSink(
   write: (line: string) => void,
   labelOf: (targetId: string) => string | undefined,
+  withhold?: (text: string) => boolean,
 ): OutcomeSink {
   return {
     async record({ outcome, message }) {
-      for (const line of outcomeLines(outcome, message, labelOf)) write(line);
+      for (const line of outcomeLines(outcome, message, labelOf, withhold)) write(line);
     },
   };
 }
