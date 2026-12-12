@@ -86,8 +86,11 @@ run npm ci
 step "npm run build"
 run npm run build
 
-PATH="$clone/node_modules/.bin:$PATH"
-export PATH
+# npm ci does not link the workspace's `cardea` bin onto node_modules/.bin, so this runs
+# the CLI the way the README does without the PATH change.
+cardea() {
+  npm run -s cardea -- "$@"
+}
 
 # The README "First run" commands, word for word (keep them in step).
 step "cardea init"
