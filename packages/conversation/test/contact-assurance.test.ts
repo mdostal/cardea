@@ -29,11 +29,16 @@ describe('contact assurance (B4.35)', () => {
   it('no export raises assurance from content', () => {
     // Export snapshot: the full runtime surface. A new export is a reviewed change to this list.
     expect(Object.keys(engine).sort()).toEqual([
+      'ENGINE_CAPABILITY_IDS',
+      'RESERVED_OPERATOR_TOKEN_NAME',
       'Secret',
       'TERMINATE_DEADLINE_MS',
+      'createDoctorContext',
       'createOperatorTargets',
       'createRegistry',
+      'createResolver',
       'createRulesProvider',
+      'createScope',
       'defaultLimits',
       'defaultSelector',
       'memoryPart',
@@ -42,7 +47,16 @@ describe('contact assurance (B4.35)', () => {
       'toolPart',
       'validateLimits',
     ]);
-    expect(Object.keys(testing).sort()).toEqual(['guardPipeline']);
+    expect(Object.keys(testing).sort()).toEqual([
+      'TOY_CAPABILITY',
+      'drainingAdapter',
+      'failingAdapter',
+      'guardPipeline',
+      'secretBearingAdapter',
+      'spySecrets',
+      'testScope',
+      'toyAdapter',
+    ]);
 
     const names = [...Object.keys(engine), ...Object.keys(testing)];
     expect(names.filter((name) => /contact|assurance|verify|attest|identif/i.test(name))).toEqual([]);

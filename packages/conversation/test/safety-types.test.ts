@@ -55,5 +55,14 @@ describe('conversation safety types', () => {
 
     // The full runtime export list is snapshotted in contact-assurance.test.ts.
     expect(Object.keys(engine)).toContain('validateLimits');
+    // Types only: the safety ports add no runtime export.
+    const safetyNames = [
+      'ConversationLimits',
+      'ConversationMonitor',
+      'GuardReasonCode',
+      'GuardVerdict',
+      'MonitorEvent',
+    ];
+    for (const name of safetyNames) expect(Object.keys(engine)).not.toContain(name);
   });
 });
