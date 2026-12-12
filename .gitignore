@@ -13,6 +13,7 @@ build/
 .pHive/scratch/
 .pHive/cache/
 coverage/
+*.tsbuildinfo
 
 # Hive runtime state (same rules as ariadne and portunus)
 **/.pHive/agent-complete/
