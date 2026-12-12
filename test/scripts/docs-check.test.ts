@@ -1,0 +1,147 @@
+// B1.7 (f1-docs-reconcile): the required safety statements stay in the docs that carry them and the
+// stale strings stay out of the newcomer docs. Runs scripts/docs-check.mjs on the repository and on
+// temp copies of the checked documents with one statement removed or one stale string planted.
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const script = join(repoRoot, 'scripts', 'docs-check.mjs');
+
+/** Every document docs-check reads (the files it requires statements in and the stale-string scope). */
+const CHECKED = [
+  'README.md',
+  'KICKOFF.md',
+  'CLAUDE.md',
+  'docs/deep-dive',
+  'docs/contributing.md',
+  'docs/adapters.md',
+  'packages/conversation/README.md',
+  '.pHive/CONTEXT.md',
+  '.pHive/project-profile.yaml',
+];
+
+/** The required statements of B1.7 and the file that must carry each. */
+const REQUIRED: Array<{ file: string; statement: string }> = [
+  { file: 'README.md', statement: 'not secure erase' },
+  { file: 'README.md', statement: 'unencrypted at rest' },
+  { file: 'README.md', statement: 'trusted in-process code' },
+  { file: 'README.md', statement: 'no dynamic loading' },
+  { file: 'packages/conversation/README.md', statement: 'lint, not a sandbox' },
+  { file: 'docs/contributing.md', statement: 'bypassable' },
+];
+
+/** The stale strings, split so this file never reads as stale itself. */
+const STALE = [`Postgres${'-'}ready`, `queued to ${'tack'} into`];
+
+/** Where a planted stale string must be caught. */
+const STALE_SCOPE = [
+  'README.md',
+  'KICKOFF.md',
+  'CLAUDE.md',
+  'docs/deep-dive/01-architecture-and-contracts.md',
+  'docs/deep-dive/03-oss-voice-telephony-and-cost-model.md',
+  '.pHive/CONTEXT.md',
+  '.pHive/project-profile.yaml',
+];
+
+const scratch: string[] = [];
+afterAll(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+});
+
+function docsCheck(root?: string): { status: number | null; stdout: string; stderr: string } {
+  const args = root === undefined ? [script] : [script, root];
+  const run = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+}
+
+/** A fresh temp copy of every checked document. */
+function copyDocs(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-docs-check-'));
+  scratch.push(dir);
+  for (const path of CHECKED) {
+    const from = join(repoRoot, path);
+    if (!existsSync(from)) continue;
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    cpSync(from, join(dir, path), { recursive: true });
+  }
+  return dir;
+}
+
+function edit(dir: string, path: string, change: (text: string) => string): void {
+  const file = join(dir, path);
+  writeFileSync(file, change(readFileSync(file, 'utf8')));
+}
+
+/** Removes every occurrence of `phrase`, whatever its case. */
+function without(phrase: string): (text: string) => string {
+  const pattern = new RegExp(phrase.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), 'gi');
+  return (text) => text.replace(pattern, '');
+}
+
+describe('docs-check', () => {
+  it('required statements present, stale strings absent', () => {
+    // The repository itself passes.
+    const repo = docsCheck();
+    expect(repo.stderr).toBe('');
+    expect(repo.status).toBe(0);
+
+    // So does an untouched copy of the checked documents.
+    const intact = docsCheck(copyDocs());
+    expect(intact.stderr).toBe('');
+    expect(intact.status).toBe(0);
+
+    // Each required statement, removed from the file that carries it, fails and is named.
+    for (const { file, statement } of REQUIRED) {
+      const dir = copyDocs();
+      edit(dir, file, without(statement));
+      const run = docsCheck(dir);
+      expect(run.status, `${file} without "${statement}"`).toBe(1);
+      expect(run.stderr).toContain(file);
+      expect(run.stderr).toContain(`"${statement}"`);
+    }
+
+    // Each stale string, planted in each file of the scope, fails and is named.
+    for (const file of STALE_SCOPE) {
+      for (const stale of STALE) {
+        const dir = copyDocs();
+        edit(dir, file, (text) => `${text}\nThe store is ${stale} for now.\n`);
+        const run = docsCheck(dir);
+        expect(run.status, `${file} with "${stale}"`).toBe(1);
+        expect(run.stderr).toContain(file);
+        expect(run.stderr.toLowerCase()).toContain(`"${stale.toLowerCase()}"`);
+      }
+    }
+  });
+
+  it('reads the security statements only inside the README "Security notes" section', () => {
+    const dir = copyDocs();
+    edit(dir, 'README.md', (text) => text.replace(/^## Security notes$/m, '## Security remarks'));
+    const run = docsCheck(dir);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('README.md: missing heading "Security notes"');
+  });
+
+  it('a stale string in a new deep-dive file is caught', () => {
+    const dir = copyDocs();
+    writeFileSync(join(dir, 'docs', 'deep-dive', '09-new.md'), `# New\n\n${STALE[0]} schema.\n`);
+    const run = docsCheck(dir);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('docs/deep-dive/09-new.md');
+  });
+
+  it('planning history under .pHive/epics and .pHive/planning is not checked', () => {
+    const dir = copyDocs();
+    for (const sub of ['epics', 'planning']) {
+      mkdirSync(join(dir, '.pHive', sub), { recursive: true });
+      writeFileSync(join(dir, '.pHive', sub, 'old.md'), `${STALE[0]} and ${STALE[1]}.\n`);
+    }
+    const run = docsCheck(dir);
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+  });
+});
