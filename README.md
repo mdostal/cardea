@@ -160,6 +160,14 @@ Never put logic in a command. A command module may import only `commander`, `src
 
 Every outside capability sits behind an adapter. There are ten capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar` and `email` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
 
+[`docs/adapters.md`](docs/adapters.md) is the contract for adapter authors: the capabilities, the descriptor, the scope and its secrets, the key grammar, the lifetime rule, the conformance harness and the limits. Adapters are trusted in-process code, and there are no adapters outside this repository.
+
+Three limits an operator must know about adapter secrets (`secrets.local`):
+
+- Mode 0600 on `secrets.env` and on a `_FILE` file protects against other local users only, not against root or anything that runs as the same user.
+- Nothing is encrypted at rest. Deleting a secret is not secure erase.
+- A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`.
+
 ```sh
 cardea adapters list                   # the ten capabilities, each with its adapters
 cardea adapters show secrets.local     # settings fields, declared names, wizard steps, doctor
