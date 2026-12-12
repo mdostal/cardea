@@ -9,7 +9,25 @@ export {
   type ResolverOptions,
 } from './capabilities/resolver.js';
 export { createDoctorContext, createScope, type Scope, type ScopeStorage } from './capabilities/scope.js';
-export type { ScopedSecrets } from './capabilities/secrets.js';
+export {
+  assertSecretValue,
+  decodeSecretKey,
+  encodeSecretKey,
+  INSTALL_SCOPE,
+  isAdapterId,
+  isSecretName,
+  isSecretScope,
+  parseSecretKey,
+  SECRET_ENV_PREFIX,
+  type SecretKey,
+  secretKey,
+} from './capabilities/secret-keys.js';
+export {
+  createScopedSecrets,
+  type ScopedSecrets,
+  type ScopedSecretsOptions,
+  type SecretBackend,
+} from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
 export {
   type HistoryMessage,
