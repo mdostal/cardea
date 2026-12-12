@@ -1,0 +1,78 @@
+// @vitest-environment node
+// The browser cannot approve (D41): no approve operation name or route appears in the UI source, the
+// client's operation list or the built bundle. Showing the text `cardea approve <id>` is allowed.
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const src = join(root, 'src');
+let outDir = '';
+
+/** An operation name ending in a decision verb, e.g. `approvals.approve`, `approval.reject`, `approve`. */
+const DECIDING_NAME = /^(?:[a-z_]+\.)*(?:approve|reject|accept|deny|apply|decide)$/;
+
+/** How an approve call could look in source or bundle text. */
+const FORBIDDEN = [
+  /operations\/[a-z_.%0-9]*(?:approve|reject|deny)/i, // a route
+  /["'`](?:[a-z_]+\.)*(?:approve|reject|deny)["'`]/i, // an operation name as a literal
+  /\bapprovals?\.(?:approve|reject|accept|deny|apply|decide)\b/i, // a dotted operation name
+  /ApprovalsPort/,
+];
+
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)],
+  );
+}
+
+function scan(dir: string): string[] {
+  const found: string[] = [];
+  for (const file of files(dir)) {
+    const text = readFileSync(file, 'utf8');
+    for (const pattern of FORBIDDEN) {
+      const match = pattern.exec(text);
+      if (match) found.push(`${relative(dir, file)}: ${match[0]}`);
+    }
+  }
+  return found;
+}
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), 'operator-ui-approve-scan-'));
+  const nodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await build({
+      root,
+      configFile: join(root, 'vite.config.ts'),
+      mode: 'production',
+      logLevel: 'silent',
+      build: { outDir, emptyOutDir: true },
+    });
+  } finally {
+    process.env.NODE_ENV = nodeEnv;
+  }
+}, 120_000);
+
+describe('UI.83 no approve call', () => {
+  it('the browser cannot approve', () => {
+    // The client's operation list: every name in `Operations`.
+    const operations = readFileSync(join(src, 'api', 'operations.ts'), 'utf8');
+    const body = /export interface Operations \{([\s\S]*?)\n\}/.exec(operations)?.[1] ?? '';
+    const names = [...body.matchAll(/^\s*'([^']+)':/gm)].map((match) => match[1] as string);
+    expect(names).toContain('approvals.list');
+    expect(names.filter((name) => DECIDING_NAME.test(name))).toEqual([]);
+
+    // The source and the built bundle.
+    expect(scan(src)).toEqual([]);
+    const bundle = files(outDir).filter((file) => file.endsWith('.js'));
+    expect(bundle.length).toBeGreaterThan(0);
+    expect(scan(outDir)).toEqual([]);
+    // The terminal command is text, and it is in the bundle.
+    expect(bundle.some((file) => readFileSync(file, 'utf8').includes('cardea approve '))).toBe(true);
+  });
+});
