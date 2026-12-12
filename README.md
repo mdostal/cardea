@@ -108,6 +108,23 @@ CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blu
 
 `init` prints the resolved home, what it created, what already existed and one next command; it never prints the operator token, and no command takes a secret as a flag. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
 
+## Talk to a receptionist (`cardea talk`)
+
+`cardea talk <slug>` holds one text conversation with a receptionist in the terminal: you type as the caller, the receptionist answers, and the conversation goes through the same host, engine, forwarding gate and guard as a phone call. It never dials: a forward ends as `would forward to <label>`. Ctrl-D or Ctrl-C hangs up. When the conversation ends it prints one outcome line (`message taken (no fit)`, `would forward to Studio desk`, `ended (caller hung up)`) and, for a taken message, the stored fields. A field that would show the fixed rules, a target's number or the model key prints as `(withheld)`.
+
+```sh
+cardea talk studio --config ./screening.json                       # type as the caller
+cardea talk studio --config ./screening.json --caller "Riley"       # memory follows the caller label
+cardea talk studio --config ./screening.json \
+  --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # replay a fixture, no model
+```
+
+- `--config <file>`: the screening settings as JSON, with the fields in `docs/screening.md` ("What the operator sets"). Required until the setup wizard stores them per receptionist.
+- `--caller <label>`: who you are playing (default `console`). The contact is a claim, so it is never remembered.
+- `--script <file>`: replays a conversation fixture (format in `docs/screening.md`) instead of reading the terminal, and needs no model.
+
+No flag takes a secret. Until the setup wizard sets up the model, a typed session reads it from the environment, for this check only: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A terminal session allows 60 seconds of silence before the silence limit takes a message, and a larger cost budget than a scripted run. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).
