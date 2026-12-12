@@ -1,6 +1,14 @@
 export type { AdapterDescriptor, RouteTemplate, SecretDeclaration } from './capabilities/descriptor.js';
-export { createRegistry, type Registry } from './capabilities/registry.js';
-export type { Scope, ScopeStorage } from './capabilities/scope.js';
+export { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from './capabilities/ids.js';
+export { createRegistry, RESERVED_OPERATOR_TOKEN_NAME, type Registry } from './capabilities/registry.js';
+export {
+  createResolver,
+  type ResolveResult,
+  type Resolver,
+  type ResolverChoice,
+  type ResolverOptions,
+} from './capabilities/resolver.js';
+export { createDoctorContext, createScope, type Scope, type ScopeStorage } from './capabilities/scope.js';
 export type { ScopedSecrets } from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
 export type {
