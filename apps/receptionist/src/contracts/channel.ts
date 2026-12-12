@@ -28,6 +28,12 @@ export interface LiveConversation {
   tick(): GuardVerdict | undefined;
   outcome(): ConversationOutcome | undefined;
   finish(how: EndHow): Promise<CallOutcome>;
+  /**
+   * The caller spoke over the last reply and heard only `heardText` of it
+   * (s1-carrier-speech-runtime). The next model call's history keeps the heard
+   * part, not the whole reply. Optional until the engine turn loop provides it.
+   */
+  noteInterrupted?(heardText: string): void;
 }
 
 /** What every channel adapter has: its traits, a run loop over the host, and disposal. */
