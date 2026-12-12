@@ -4,7 +4,12 @@
 // timeout. A translation that repeats the instruction is refused, so the rules never reach an event.
 import { createRulesProvider, type LlmAdapter, type TrustedRules } from '@cardea/conversation';
 import { z } from 'zod';
-import { LANGUAGE_CODE, type TranslateRequest, type TranslateResult, type Translator } from '../../../contracts/index.js';
+import {
+  LANGUAGE_CODE,
+  type TranslateRequest,
+  type TranslateResult,
+  type Translator,
+} from '../../../contracts/index.js';
 
 export const TRANSLATION_LLM_ID = 'translation.llm';
 

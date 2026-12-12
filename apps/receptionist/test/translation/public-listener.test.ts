@@ -27,7 +27,12 @@ function publicFiles(src: string): string[] {
 /** The `.ts` file a relative specifier names (`./x.js` → `./x.ts`, `./dir` → `./dir/index.ts`). */
 function sourceOf(from: string, spec: string): string | undefined {
   const base = resolve(dirname(from), spec);
-  const candidates = [base.replace(/\.js$/, '.ts'), base.replace(/\.js$/, '.tsx'), `${base}.ts`, join(base, 'index.ts')];
+  const candidates = [
+    base.replace(/\.js$/, '.ts'),
+    base.replace(/\.js$/, '.tsx'),
+    `${base}.ts`,
+    join(base, 'index.ts'),
+  ];
   return candidates.find((candidate) => existsSync(candidate));
 }
 

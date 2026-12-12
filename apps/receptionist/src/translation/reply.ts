@@ -11,7 +11,7 @@ import type { LiveConversation, Translator } from '../contracts/index.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
 import type { EventingHost } from '../events/instrument.js';
 import { type EventData, untrustedText } from '../events/types.js';
-import { TRANSLATION_TIMEOUT_MS, type TimerPort } from './subscriber.js';
+import { type TimerPort, TRANSLATION_TIMEOUT_MS } from './subscriber.js';
 
 export interface ReplyTranslationSettings {
   translateReplies: boolean;
@@ -114,12 +114,7 @@ export function withReplyTranslation(host: EventingHost, deps: ReplyTranslationD
         signal: AbortSignal,
       ): Promise<ReplyEvent> {
         const original = textOf(event);
-        const record = (
-          spoken: 'translation' | 'original',
-          lang: string,
-          fallback?: Fallback,
-          text?: string,
-        ): void => {
+        const record = (spoken: 'translation' | 'original', lang: string, fallback?: Fallback, text?: string): void => {
           const ref = deps.bus.session(inner.sessionId);
           if (!ref) return;
           emitSafely(deps.bus, {

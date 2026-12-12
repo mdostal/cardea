@@ -32,7 +32,9 @@ async function speak(opts: {
   const wrapped = withReplyTranslation(host, {
     bus,
     settings: { ...SETTINGS, ...opts.settings },
-    translatorFor: () => opts.translator ?? scriptedTranslator((req) => ({ text: `[${req.to}] ${req.text}`, detected: req.to === 'en' ? 'de' : 'en' })),
+    translatorFor: () =>
+      opts.translator ??
+      scriptedTranslator((req) => ({ text: `[${req.to}] ${req.text}`, detected: req.to === 'en' ? 'de' : 'en' })),
     guard,
     limits: defaultLimits,
     voiceSupports: opts.voiceSupports ?? (() => true),
@@ -87,7 +89,10 @@ describe('translated replies', () => {
 
     // A guard that shortens the translation: the shortened text is spoken.
     const shortened = await speak({
-      guard: (_e, ctx) => ({ type: 'reply', reply: { sessionId: ctx.sessionId, parts: [{ type: 'text', text: 'Danke.', origin: 'system_notice' }] } }),
+      guard: (_e, ctx) => ({
+        type: 'reply',
+        reply: { sessionId: ctx.sessionId, parts: [{ type: 'text', text: 'Danke.', origin: 'system_notice' }] },
+      }),
     });
     expect(shortened.spoken).toEqual(['Danke.']);
     expect(shortened.translated[0]?.untrusted?.text?.text).toBe('Danke.');
@@ -110,12 +115,22 @@ describe('translated replies', () => {
     const hung = await speak({ translator: failing, timeoutMs: 20 });
     expect(hung.guarded).toHaveLength(0);
     expect(hung.spoken).toEqual([ORIGINAL]);
-    expect(hung.translated[0]?.data).toEqual({ turn: 1, language: 'de', spoken: 'original', fallback: 'translation_failed' });
+    expect(hung.translated[0]?.data).toEqual({
+      turn: 1,
+      language: 'de',
+      spoken: 'original',
+      fallback: 'translation_failed',
+    });
 
     // The caller's language could not be told: spoken as it is.
     const unknown = await speak({ translator: scriptedTranslator(() => Promise.reject(new Error('down'))) });
     expect(unknown.spoken).toEqual([ORIGINAL]);
-    expect(unknown.translated[0]?.data).toEqual({ turn: 1, language: 'und', spoken: 'original', fallback: 'translation_failed' });
+    expect(unknown.translated[0]?.data).toEqual({
+      turn: 1,
+      language: 'und',
+      spoken: 'original',
+      fallback: 'translation_failed',
+    });
   });
 
   it('a fixed caller language skips detection', async () => {

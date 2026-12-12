@@ -7,8 +7,8 @@ import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
 import type { Line, SpokenLine } from './reduce';
-import { eventLineText } from './text';
 import { TranslationLine } from './TranslationLine';
+import { eventLineText } from './text';
 
 /** How close to the bottom (px) still counts as "at the end". */
 const NEAR_END = 24;

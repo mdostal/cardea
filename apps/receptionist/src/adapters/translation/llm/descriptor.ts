@@ -29,7 +29,12 @@ export const TRANSLATION_WIZARD_STEP: WizardStep = {
   title: 'Languages',
   help: 'Optional, and off unless you turn it on. Translation uses the model you already chose, so there is nothing else to set up. Each translated line is one more model call.',
   fields: [
-    { name: 'operatorLanguage', label: 'The language you read calls in (for example en)', kind: 'text', required: false },
+    {
+      name: 'operatorLanguage',
+      label: 'The language you read calls in (for example en)',
+      kind: 'text',
+      required: false,
+    },
     {
       name: 'translateTranscript',
       label: 'Show each line of a call translated into your language',
@@ -53,7 +58,8 @@ export const TRANSLATION_WIZARD_STEP: WizardStep = {
     for (const name of ['operatorLanguage', 'callerLanguage'] as const) {
       const value = answers[name];
       if (value === undefined || value === '' || (name === 'callerLanguage' && value === 'auto')) continue;
-      if (typeof value !== 'string' || !LANGUAGE_CODE.test(value)) return `${name}: use a language code such as en or de`;
+      if (typeof value !== 'string' || !LANGUAGE_CODE.test(value))
+        return `${name}: use a language code such as en or de`;
     }
     return undefined;
   },
@@ -71,7 +77,8 @@ export const translationLlmDescriptor: AdapterDescriptor<'translation'> = {
   id: TRANSLATION_LLM_ID,
   capability: 'translation',
   title: 'Translation with your model',
-  summary: 'Optional and off by default: translates call lines for you, and replies for the caller, with the model you already use.',
+  summary:
+    'Optional and off by default: translates call lines for you, and replies for the caller, with the model you already use.',
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: TranslationSettingsSchema,

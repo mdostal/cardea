@@ -28,7 +28,10 @@ async function replyTimes(turns: number, translate: boolean) {
   for (let i = 0; i < turns; i++) {
     clock.advance(1000);
     const start = clock.now();
-    for await (const event of conversation.handler(callerTurn(conversation.sessionId, `Guten Tag ${i}`), new AbortController().signal)) {
+    for await (const event of conversation.handler(
+      callerTurn(conversation.sessionId, `Guten Tag ${i}`),
+      new AbortController().signal,
+    )) {
       if (event.type === 'reply') times.push(clock.now() - start);
     }
     // Let any translation of this turn finish before the next, as a slow model would between turns.
@@ -54,7 +57,10 @@ describe('transcript translation', () => {
     });
     const conversation = await host.begin(BEGIN);
     const out = [];
-    for await (const event of conversation.handler(callerTurn(conversation.sessionId, 'Guten Tag'), new AbortController().signal)) {
+    for await (const event of conversation.handler(
+      callerTurn(conversation.sessionId, 'Guten Tag'),
+      new AbortController().signal,
+    )) {
       out.push(event);
     }
     // The turn finished while both translations were still held.
@@ -112,7 +118,10 @@ describe('transcript translation', () => {
       translatorFor: () => translator,
     });
     const conversation = await host.begin(BEGIN);
-    for await (const _ of conversation.handler(callerTurn(conversation.sessionId, 'Hallo'), new AbortController().signal)) {
+    for await (const _ of conversation.handler(
+      callerTurn(conversation.sessionId, 'Hallo'),
+      new AbortController().signal,
+    )) {
       // drain
     }
     await subscriber.idle();
@@ -129,7 +138,10 @@ describe('transcript translation', () => {
       translatorFor: () => scriptedTranslator((req) => ({ text: req.text, detected: 'en' })),
     });
     const conversation = await host.begin(BEGIN);
-    for await (const _ of conversation.handler(callerTurn(conversation.sessionId, 'Hi there'), new AbortController().signal)) {
+    for await (const _ of conversation.handler(
+      callerTurn(conversation.sessionId, 'Hi there'),
+      new AbortController().signal,
+    )) {
       // drain
     }
     await subscriber.idle();

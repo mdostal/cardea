@@ -8,7 +8,10 @@ import { BEGIN, callerTurn, capturingLlm, eventedHost, scriptedTranslator } from
 
 const REPLIES = ['Thanks for calling.', 'I will pass that on.'];
 
-async function run(translator: Parameters<typeof startTranscriptTranslation>[0]['translatorFor'] | undefined, timeoutMs?: number) {
+async function run(
+  translator: Parameters<typeof startTranscriptTranslation>[0]['translatorFor'] | undefined,
+  timeoutMs?: number,
+) {
   const { bus, events, host } = eventedHost(REPLIES);
   const subscriber = translator
     ? startTranscriptTranslation({
@@ -22,8 +25,12 @@ async function run(translator: Parameters<typeof startTranscriptTranslation>[0][
   const conversation = await host.begin(BEGIN);
   const replies: string[] = [];
   for (const words of ['Hallo, ist Frau Beispiel da?', 'Bitte um Rückruf.']) {
-    for await (const event of conversation.handler(callerTurn(conversation.sessionId, words), new AbortController().signal)) {
-      if (event.type === 'reply') replies.push(event.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join(''));
+    for await (const event of conversation.handler(
+      callerTurn(conversation.sessionId, words),
+      new AbortController().signal,
+    )) {
+      if (event.type === 'reply')
+        replies.push(event.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join(''));
     }
   }
   await subscriber?.idle();
@@ -46,7 +53,10 @@ describe('translation failures', () => {
     };
     for (const [name, make] of Object.entries(failures)) {
       const result = await run(() => make(), 20);
-      expect(result.events.filter((e) => e.type === 'translation.ready'), name).toHaveLength(0);
+      expect(
+        result.events.filter((e) => e.type === 'translation.ready'),
+        name,
+      ).toHaveLength(0);
       expect(result.stats, name).toEqual({ translated: 0, failed: 4, pending: 0 });
       expect(result.replies, name).toEqual(baseline.replies);
       expect(result.shape, name).toEqual(baseline.shape);
@@ -82,7 +92,10 @@ describe('translation failures', () => {
         ),
     });
     const conversation = await host.begin(BEGIN);
-    for await (const _ of conversation.handler(callerTurn(conversation.sessionId, 'Hallo'), new AbortController().signal)) {
+    for await (const _ of conversation.handler(
+      callerTurn(conversation.sessionId, 'Hallo'),
+      new AbortController().signal,
+    )) {
       // drain
     }
     await new Promise((resolve) => setTimeout(resolve, 5));

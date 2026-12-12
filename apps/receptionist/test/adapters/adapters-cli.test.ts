@@ -133,7 +133,14 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
   });
 
   it('reserved capability ids are the agreed eleven', async () => {
-    expect([...APPLICATION_CAPABILITY_IDS]).toEqual(['channel', 'numbers', 'voice_runtime', 'calendar', 'email', 'translation']);
+    expect([...APPLICATION_CAPABILITY_IDS]).toEqual([
+      'channel',
+      'numbers',
+      'voice_runtime',
+      'calendar',
+      'email',
+      'translation',
+    ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
       'secrets',
