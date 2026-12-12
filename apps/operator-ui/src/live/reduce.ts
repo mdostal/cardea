@@ -294,13 +294,11 @@ export function liveSessions(state: LiveState): SessionView[] {
 }
 
 /**
- * The session the panel shows: the operator's choice while it is live (or when nothing else is),
- * else the newest live session, else the last session that ended (its outcome card stays until the
- * next call), else none.
+ * The session the panel shows: the operator's choice while it is live, else the newest live session,
+ * else the latest call (its outcome card stays until the next call), else none.
  */
 export function selectSession(state: LiveState, chosen: string | null): SessionView | null {
   const live = liveSessions(state);
-  const picked = chosen ? state.sessions.find((view) => view.session.id === chosen) : undefined;
-  if (picked && (picked.outcome === null || live.length === 0)) return picked;
-  return live.at(-1) ?? state.sessions.at(-1) ?? null;
+  const picked = chosen ? live.find((view) => view.session.id === chosen) : undefined;
+  return picked ?? live.at(-1) ?? state.sessions.at(-1) ?? null;
 }

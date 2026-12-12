@@ -34,7 +34,7 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
   const ms = elapsed(view, time);
   const { session, verdict, recording } = view;
   const monitor =
-    verdict && verdict.verdict !== 'allow' ? `monitor: ${words(verdict.verdict, VERDICTS)}` : 'monitor ok';
+    verdict && verdict.verdict !== 'allow' ? words(verdict.verdict, VERDICTS) : 'monitor ok';
   return (
     <header className="live-h">
       <div className="live-title">

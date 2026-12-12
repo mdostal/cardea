@@ -41,5 +41,8 @@ export const SAMPLE_RECEPTIONISTS = [
 ];
 
 export function defaultHandlers(): Handlers {
-  return { 'receptionist.list': () => ({ receptionists: SAMPLE_RECEPTIONISTS }) };
+  return {
+    'receptionist.list': () => ({ receptionists: SAMPLE_RECEPTIONISTS }),
+    'calls.list': () => ({ calls: [] }),
+  };
 }
