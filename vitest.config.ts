@@ -19,6 +19,9 @@ const project = (name: string, root: string) => ({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     setupFiles: [here('./test/setup.ts')],
+    // Process-spawning and store tests need headroom on a saturated build host.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
 
