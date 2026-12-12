@@ -1,7 +1,7 @@
 // Where the two listeners bind (R0.7). The operator listener and the public listener never share a
 // port, so traffic from outside cannot land on the operator API by a configuration slip.
 //
-// Environment (notes for the README service section and `.env.example`, written by f3-start-status):
+// Environment (also in the README service section and `.env.example`):
 //   CARDEA_HOST         operator listener address; default 127.0.0.1; may be 0.0.0.0 (in a container)
 //   CARDEA_PORT         operator listener port; default 8752
 //   CARDEA_PUBLIC_PORT  public listener port; unset by default, and the public listener is off while unset

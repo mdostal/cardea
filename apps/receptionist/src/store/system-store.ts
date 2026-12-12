@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   type AuditActor,
   newOpaqueId,
+  type PUBLIC_LISTENER_ENABLED,
   recordReceptionistCreated,
   type SystemAuditKind,
   writeSystemAudit,
@@ -59,6 +60,8 @@ export interface SystemStore {
   ): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
   setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
+  /** Writes an install-level `system_audit` row: one that names no receptionist. */
+  recordInstallAudit(kind: typeof PUBLIC_LISTENER_ENABLED): Promise<void>;
   listSystemAudit(): Promise<SystemAuditEntry[]>;
   close(): Promise<void>;
 }
@@ -152,6 +155,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
           });
         }
       }),
+    recordInstallAudit: (kind) => writeSystemAudit(store, { kind }),
     listSystemAudit: async () =>
       (
         await store.all<{ id: string; kind: SystemAuditKind; at: string; receptionist_id: string | null }>(

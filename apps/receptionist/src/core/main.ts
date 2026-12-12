@@ -1,11 +1,14 @@
+import type { AddressInfo } from 'node:net';
 import { type AdapterDescriptor, createRegistry, createResolver, type Registry } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { ADAPTERS } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
-import { createOperatorServer } from '../http/operator.js';
+import { createTokenReader, secretsPath } from '../home/token.js';
+import { type Listeners, startListeners } from '../http/listeners.js';
 import { createLogger, type Logger } from '../log/logger.js';
-import type { AdapterServices } from '../operations/types.js';
+import type { AdapterServices, ReceptionistStatus } from '../operations/types.js';
 import type { HomePath } from '../store/slug.js';
+import { openSystemStore } from '../store/system-store.js';
 import {
   type AdapterCoreOptions,
   type ChooseAdapter,
@@ -17,32 +20,98 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import type { AdapterFinding } from './doctor.js';
-import { version } from './version.js';
-
-export const DEFAULT_HOST = '127.0.0.1';
-export const DEFAULT_PORT = 8752;
+import { isInitialised, notInitialised } from './init.js';
+import { type ListenConfig, resolveListenConfig } from './listen-config.js';
+import { receptionistStatus } from './status.js';
 
 type Env = Record<string, string | undefined>;
 
-/** Reads `CARDEA_HOST` (default loopback) and `CARDEA_PORT` (default 8752). */
-export function operatorConfig(env: Env): { host: string; port: number } {
-  const host = env.CARDEA_HOST || DEFAULT_HOST;
-  const raw = env.CARDEA_PORT;
-  if (raw === undefined || raw === '') return { host, port: DEFAULT_PORT };
-  const port = Number(raw);
-  if (!/^\d+$/.test(raw) || port > 65535) {
-    throw new Error(`CARDEA_PORT must be a whole number from 0 to 65535; got ${JSON.stringify(raw)}.`);
-  }
-  return { host, port };
+export interface StartServiceOptions {
+  /** The instance home; it must already hold an instance (`cardea init`). */
+  home: HomePath;
+  /** Where `CARDEA_HOST`, `CARDEA_PORT`, `CARDEA_PUBLIC_PORT` and `CARDEA_PUBLIC_HOST` are read from. */
+  env?: Env;
+  logger?: Logger;
+  /** Test seam: listen here instead of where the environment says (port 0 is an ephemeral port). */
+  config?: ListenConfig;
 }
 
-/** The composition root: builds the logger and the operator server, then listens. */
-export async function startOperatorService(opts: { env?: Env; logger?: Logger } = {}): Promise<FastifyInstance> {
-  const { host, port } = operatorConfig(opts.env ?? process.env);
+/** The running service: where it listens, what it loaded, and how to stop it. */
+export interface StartedService {
+  /** The address of the operator listener, as bound. */
+  readonly operatorUrl: string;
+  /** The address of the public listener; absent while it is off. */
+  readonly publicUrl?: string;
+  /** Every receptionist as it loaded at startup: ready, or blocked with the reason. */
+  readonly receptionists: readonly ReceptionistStatus[];
+  readonly listeners: Listeners;
+  close(): Promise<void>;
+}
+
+function urlOf(server: FastifyInstance): string {
+  const { address, port, family } = server.server.address() as AddressInfo;
+  return `http://${family === 'IPv6' ? `[${address}]` : address}:${port}`;
+}
+
+/** A bind that failed because the port is taken, as a message that names the fix; anything else unchanged. */
+function bindError(error: unknown): unknown {
+  const { code, address, port } = error as { code?: unknown; address?: unknown; port?: unknown };
+  if (code !== 'EADDRINUSE') return error;
+  return new Error(
+    `Cardea did not start: port ${String(port)} on ${String(address)} is already in use (EADDRINUSE). ` +
+      'Stop the service that holds it, or set CARDEA_PORT (CARDEA_PUBLIC_PORT for the public listener) to a free port.',
+    { cause: error },
+  );
+}
+
+/**
+ * The composition root of the service. It refuses a home that holds no instance, loads every
+ * receptionist (one that cannot open is reported as blocked and the rest still start), then starts
+ * the listeners. Trust rules: the operator listener binds loopback unless `CARDEA_HOST` says
+ * otherwise; the public listener is off unless `CARDEA_PUBLIC_PORT` is set, and turning it on is
+ * written to `system_audit` before any socket opens; the operator token reaches the listener only
+ * through the token reader, which reads the secrets file on demand; the status route gets the
+ * receptionists through a function that reads the registry on every request; and this is the only
+ * place that hands `mount` to the public server. Nothing is mounted in this version.
+ */
+export async function startService(opts: StartServiceOptions): Promise<StartedService> {
+  const { home } = opts;
+  if (!isInitialised(home)) throw new Error(notInitialised(home));
+  const config = opts.config ?? resolveListenConfig(opts.env ?? process.env);
   const logger = opts.logger ?? createLogger();
-  const server = createOperatorServer({ version, host, port, logger });
-  await server.listen({ host, port });
-  return server;
+
+  const receptionists = await receptionistStatus(home);
+  let listeners: Listeners;
+  try {
+    listeners = await startListeners({
+      config,
+      readToken: createTokenReader(secretsPath(home)),
+      listReceptionists: () => receptionistStatus(home),
+      audit: async ({ kind }) => {
+        const registry = await openSystemStore(home);
+        try {
+          await registry.recordInstallAudit(kind);
+        } finally {
+          await registry.close();
+        }
+      },
+      log: logger,
+      // The public listener serves nothing in this version; a later epic mounts its routes here.
+      mount: () => {},
+    });
+  } catch (error) {
+    throw bindError(error);
+  }
+
+  return {
+    operatorUrl: urlOf(listeners.operator),
+    ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
+    receptionists,
+    listeners,
+    async close() {
+      await Promise.all([listeners.operator.close(), listeners.public?.close()]);
+    },
+  };
 }
 
 export interface AdapterMechanismOptions {

@@ -8,4 +8,10 @@ export interface CommandExclusion {
   reason: string;
 }
 
-export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [];
+export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
+  {
+    command: 'start',
+    reason:
+      'owns the process: it runs the listeners until it is stopped, so there is nothing for the API or MCP to call',
+  },
+];
