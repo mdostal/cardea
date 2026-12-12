@@ -30,6 +30,10 @@ describe('audit (B2.5)', () => {
       ['actor', 'TEXT'],
       ['at', 'TEXT'],
       ['receptionist_id', 'TEXT'],
+      ['subject_id', 'TEXT'],
+      ['outcome_kind', 'TEXT'],
+      ['runtime_id', 'TEXT'],
+      ['model_id', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -40,6 +44,10 @@ describe('audit (B2.5)', () => {
         actor: 'operator',
         at: expect.stringMatching(ISO),
         receptionist_id: a.id,
+        subject_id: null,
+        outcome_kind: null,
+        runtime_id: null,
+        model_id: null,
       },
     ]);
 

@@ -23,6 +23,9 @@ function services(): OperationServices {
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
     ]),
+    callRecords: vi.fn(async () => {
+      throw new Error('callRecords is not used here');
+    }),
   };
 }
 

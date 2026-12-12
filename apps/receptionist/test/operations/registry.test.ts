@@ -29,6 +29,9 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
       { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
     ]),
+    callRecords: vi.fn(async () => {
+      throw new Error('callRecords is not used here');
+    }),
     ...overrides,
   };
 }
@@ -87,7 +90,7 @@ describe('operations registry (B2.17)', () => {
     expect(names).toEqual(expect.arrayContaining(['init', 'receptionist.add', 'receptionist.list']));
     expect(new Set(names).size).toBe(names.length);
     for (const o of operations.operations) {
-      expect(o.name).toMatch(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/);
+      expect(o.name).toMatch(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/);
       expect(o.description.trim()).not.toBe('');
       expect(o.input).toBeInstanceOf(z.ZodType);
       expect(o.output).toBeInstanceOf(z.ZodType);
