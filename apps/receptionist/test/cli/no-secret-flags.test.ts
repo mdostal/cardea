@@ -3,7 +3,7 @@
 import { Command } from 'commander';
 import { describe, expect, it } from 'vitest';
 import { createProgram } from '../../src/cli/program.js';
-import { coreServices } from '../../src/core/init.js';
+import { cliServices } from '../../src/cli/services.js';
 import { operations } from '../../src/operations/index.js';
 
 const SECRET_NAME = /token|secret|key|pass|credential/i;
@@ -30,7 +30,7 @@ function secretFlagFindings(program: Command): string[] {
 function program(): Command {
   return createProgram({
     registry: operations,
-    services: coreServices,
+    services: cliServices(),
     env: {},
     stdout: () => undefined,
     stderr: () => undefined,
