@@ -1,0 +1,67 @@
+// Channel contracts (s1-contracts, D30, D32): one adapter capability, two
+// kinds. A channel turns its sessions into engine turns through the
+// `ConversationHost`; identity is the contact, never the channel session.
+import type { ChannelTraits, ContactRef, ConversationOutcome, GuardVerdict, TurnHandler } from '@cardea/conversation';
+import type { CallOutcome } from './outcome.js';
+
+/** Starts one engine conversation for a channel session. */
+export interface ConversationHost {
+  begin(init: {
+    channelSessionRef: string;
+    contact: ContactRef;
+    mode?: 'screen' | 'message_only';
+  }): Promise<LiveConversation>;
+}
+
+/** How the channel saw a conversation end; `finish` maps it, with the engine outcome, to one `CallOutcome`. */
+export type EndHow = { by: 'engine' } | { by: 'caller_hung_up' } | { by: 'forward_result'; result: ForwardResult };
+
+/**
+ * One running conversation as a channel drives it. `handler` takes each turn;
+ * `tick` is polled for silence and duration limits; `signal` aborts when the
+ * conversation ends from either side.
+ */
+export interface LiveConversation {
+  readonly sessionId: string;
+  readonly handler: TurnHandler;
+  readonly signal: AbortSignal;
+  tick(): GuardVerdict | undefined;
+  outcome(): ConversationOutcome | undefined;
+  finish(how: EndHow): Promise<CallOutcome>;
+}
+
+/** What every channel adapter has: its traits, a run loop over the host, and disposal. */
+export interface ChannelAdapterBase {
+  readonly traits: ChannelTraits;
+  run(host: ConversationHost, signal: AbortSignal): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+/** A text channel (kind `message`). */
+export interface MessageChannelAdapter extends ChannelAdapterBase {
+  readonly traits: ChannelTraits & { kind: 'message' };
+}
+
+/**
+ * A forward target resolved by core from the operator's settings. It holds
+ * the number to dial and is passed only to a channel, never on a
+ * model-facing path; the model only ever sees `TargetRef` (id and label).
+ */
+export interface ResolvedTarget {
+  id: string;
+  label: string;
+  e164: string;
+}
+
+/** What a forward attempt achieved. `simulated` is a channel with no real transfer (the console). */
+export interface ForwardResult {
+  targetId: string;
+  mode: 'cold' | 'warm' | 'simulated';
+  reached: 'yes' | 'no' | 'unknown';
+}
+
+/** A live channel (kind `live`): a phone call or a meeting. It alone can forward. */
+export interface LiveChannelAdapter extends ChannelAdapterBase {
+  readonly traits: ChannelTraits & { kind: 'live' };
+  forward(sessionId: string, target: ResolvedTarget, mode: 'cold' | 'warm'): Promise<ForwardResult>;
+}
