@@ -1,6 +1,7 @@
 // The adapter operations (R0.14): list the capabilities and their adapters, show one adapter, and
 // check the adapter one receptionist uses for a capability. All three have scope `read`;
 // `adapters.check` writes and deletes only the adapter's declared probe name. No output holds a value.
+import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
 import { NOT_AVAILABLE } from '../../capabilities.js';
 import { OperationError } from '../registry.js';
@@ -43,11 +44,10 @@ export const adaptersListOperation: Operation<typeof listInput, typeof listOutpu
   },
 };
 
-// Looser than the secret key grammar on purpose: a registered id such as one under `voice_runtime` holds "_".
 const adapterIdField = z
   .string()
   .max(64)
-  .regex(/^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/, 'an adapter id looks like secrets.local; run cardea adapters list');
+  .refine(isAdapterId, 'an adapter id looks like secrets.local; run cardea adapters list');
 
 const showInput = z.strictObject({ adapter: adapterIdField });
 

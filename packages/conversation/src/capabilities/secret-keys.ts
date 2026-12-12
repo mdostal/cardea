@@ -3,12 +3,13 @@
 // A key is `<scope>/<adapter-id>/<NAME>`. The scope is a receptionist slug
 // (`[a-z0-9-]{1,32}`, no leading hyphen) or the reserved `_install`; slugs hold
 // no underscore, so `_install` cannot collide with one. The adapter id matches
-// `[a-z]+\.[a-z0-9-]+` and NAME matches `[A-Z][A-Z0-9]*(_[A-Z0-9]+)*`.
+// `[a-z]+(_[a-z]+)*\.[a-z0-9_-]+` (a capability id such as `voice_runtime` holds
+// `_`, B4.26) and NAME matches `[A-Z][A-Z0-9]*(_[A-Z0-9]+)*`.
 //
 // The environment variable and `secrets.env` line name is
 // `CARDEA_SECRET__<scope>__<adapter>__<NAME>`. Inside the scope and adapter
-// components `-` is written `_H`, `.` is written `_P`, `_install` is written
-// `_X` and every other character is upper-cased. `_` appears there only as the
+// components `-` is written `_H`, `.` is written `_P`, `_` is written `_U`,
+// `_install` is written `_X` and every other character is upper-cased. `_` appears there only as the
 // start of one of these escapes, and NAME never holds `__`, so the `__`
 // separators are unambiguous and the encoding is injective; decoding re-encodes
 // and compares, so only the one canonical name decodes.
@@ -23,7 +24,10 @@ export const RESERVED_OPERATOR_TOKEN_NAME = 'OPERATOR_TOKEN';
 export const SECRET_ENV_PREFIX = 'CARDEA_SECRET__';
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const ADAPTER_ID_PATTERN = /^[a-z]+\.[a-z0-9-]+$/;
+const ADAPTER_ID_PATTERN = /^[a-z]+(?:_[a-z]+)*\.[a-z0-9_-]+$/;
+
+/** The adapter id grammar as shown in error messages. */
+export const ADAPTER_ID_GRAMMAR = '[a-z]+(_[a-z]+)*.[a-z0-9_-]+';
 const NAME_PATTERN = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
 // A newline, carriage return, NUL, `=` or `/` would split a `secrets.env` line or a key.
 const FORBIDDEN = /[\n\r\0=/]/;
@@ -73,7 +77,7 @@ export function secretKey(scope: string, adapterId: string, name: string): Secre
   if (!isSecretScope(scope)) {
     throw new Error('secret scope must be a receptionist slug ([a-z0-9-]{1,32}, no leading "-") or "_install"');
   }
-  if (!isAdapterId(adapterId)) throw new Error('secret adapter id must match [a-z]+\\.[a-z0-9-]+');
+  if (!isAdapterId(adapterId)) throw new Error(`secret adapter id must match ${ADAPTER_ID_GRAMMAR}`);
   if (!isSecretName(name)) {
     throw new Error('secret name must match [A-Z][A-Z0-9]*(_[A-Z0-9]+)* (no double or trailing underscore)');
   }
@@ -105,6 +109,7 @@ function encodeComponent(component: string): string {
   for (const ch of component) {
     if (ch === '-') out += '_H';
     else if (ch === '.') out += '_P';
+    else if (ch === '_') out += '_U';
     else out += ch.toUpperCase();
   }
   return out;
@@ -119,6 +124,7 @@ function decodeComponent(encoded: string): string | undefined {
       const next = encoded[i + 1];
       if (next === 'H') out += '-';
       else if (next === 'P') out += '.';
+      else if (next === 'U') out += '_';
       else return undefined;
       i++;
     } else if (/^[A-Z0-9]$/.test(ch)) {
