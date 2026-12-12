@@ -1,0 +1,474 @@
+// The conversation turn loop (s1-engine-turn-loop, D31). Every channel and
+// voice runtime calls `handler` once per turn. The rules in this file hold in
+// code, outside the model (D38, D42):
+// - tool-free: every model call carries the no-tools marker and no tool field;
+// - rules immutable: `ModelInput.rules` is the configured `TrustedRules`
+//   object on every call; party, memory and engine text reach the model only
+//   as origin-tagged context parts or as history;
+// - guard before output: a model reply passes the `OutputGuard`, then the
+//   limit counter, before the one `reply` event leaves; there are no partials;
+// - targets are ids: a forward survives only to an id in `allowedTargets`,
+//   anything else becomes `take_message`.
+// The engine knows `forward`, `take_message` and `end` only as generic
+// actions. Screening belongs to the application's `ActionGate`.
+import { type HistoryMessage, type LlmAdapter, LlmError, type LlmResponse } from '../llm.js';
+import { memoryPart } from '../parts.js';
+import type { TrustedRules } from '../rules.js';
+import {
+  type ConversationLimits,
+  type ConversationMonitor,
+  type GuardContext,
+  type GuardVerdict,
+  type OutputGuard,
+  validateLimits,
+} from '../safety-types.js';
+import type { NoToolsMarker } from '../seam/foundation-types.js';
+import type { ContactRef, ContentPart, ReplyEvent, Turn, TurnHandler } from '../turn.js';
+import { ActionSchema, DECISION_CAPS, type DecisionAction, type TurnDecision, TurnDecisionSchema } from './actions.js';
+import { costUnits, createLimitCounter } from './limit-counter.js';
+import { buildModelInput, systemNotice } from './model-input.js';
+import type {
+  ActionGate,
+  Clock,
+  ConversationCounters,
+  ConversationOutcome,
+  ConversationState,
+  TargetRef,
+} from './types.js';
+
+/** The most characters one memory value may bring into the model's context. */
+export const MEMORY_PART_MAX_CHARS = 2000;
+
+/** How long one model call may take unless the config says otherwise; the adapter enforces it. */
+export const DEFAULT_MODEL_TIMEOUT_MS = 8000;
+
+const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
+
+const REPAIR_NOTICE = 'The previous answer did not match the required format. Answer again in the required format.';
+
+/** The operator's fixed lines. The engine speaks them as written, without the model and without the guard. */
+export interface ScriptedLines {
+  /** After the first model failure in a row. */
+  apology: string;
+  /** When a limit is breached; the conversation then ends. */
+  limit: string;
+  /** In place of a reply the guard or the monitor refused. */
+  refusal: string;
+  /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
+  handoff: string;
+}
+
+/** Read-only memory for one contact. The engine never writes memory. */
+export interface ConversationMemory {
+  get(key: string, opts: { contact: ContactRef }): Promise<unknown | undefined>;
+}
+
+/** Everything one conversation needs; all time comes from `clock`. */
+export interface ConversationConfig {
+  rules: TrustedRules;
+  limits: ConversationLimits;
+  llm: LlmAdapter;
+  guard: OutputGuard;
+  clock: Clock;
+  /** The only ids a forward may name. Labels reach the model as data. */
+  allowedTargets: readonly TargetRef[];
+  gate?: ActionGate;
+  monitor?: ConversationMonitor;
+  memory?: ConversationMemory;
+  /** The memory keys read for this contact when the conversation starts. */
+  memoryKeys?: readonly string[];
+  scriptedLines: ScriptedLines;
+  /** Texts the guard protects (for example the rules text); passed through for guards that use them. */
+  protectedTexts?: readonly string[];
+  /** Per model call; defaults to `DEFAULT_MODEL_TIMEOUT_MS`. */
+  modelTimeoutMs?: number;
+}
+
+/** One live conversation with one contact. */
+export interface Conversation {
+  readonly sessionId: string;
+  readonly handler: TurnHandler;
+  /** Aborts when the conversation ends; aborting it stops an in-flight model call. */
+  readonly signal: AbortSignal;
+  /** Checks silence and duration; the channel or runtime polls it. Returns the breach verdict, once. */
+  tick(): GuardVerdict | undefined;
+  /** The caller cut the last reply short; history keeps only what was heard. */
+  noteInterrupted(heardText: string): void;
+  outcome(): ConversationOutcome | undefined;
+  state(): Readonly<ConversationState>;
+  /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
+  end(cause: ConversationOutcome['cause']): ConversationOutcome;
+}
+
+const ABORTED = Symbol('aborted');
+
+/** Resolves with the promise, or with `ABORTED` as soon as the signal fires; the abandoned promise is silenced. */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | typeof ABORTED> {
+  if (signal.aborted) {
+    promise.catch(() => {});
+    return Promise.resolve(ABORTED);
+  }
+  let onAbort = (): void => {};
+  const aborted = new Promise<typeof ABORTED>((resolve) => {
+    onAbort = () => resolve(ABORTED);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  promise.catch(() => {});
+  return Promise.race([promise, aborted]).finally(() => signal.removeEventListener('abort', onAbort));
+}
+
+const TAKE_MESSAGE: DecisionAction = Object.freeze({ type: 'take_message', message: Object.freeze({}) });
+const END_NO_FIT: DecisionAction = Object.freeze({ type: 'end', reason: 'no_fit' });
+
+/** The history line for a party turn: its text, with DTMF digits marked as keypad input. */
+function partyLine(turn: Turn): string {
+  return turn.parts
+    .map((part) => (part.type === 'text' ? part.text : part.type === 'dtmf' ? `[keypad ${part.digits}]` : ''))
+    .filter((text) => text.length > 0)
+    .join(' ');
+}
+
+function memoryText(key: string, value: unknown): string | undefined {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  if (typeof text !== 'string') return undefined;
+  return `${key}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
+}
+
+/**
+ * Creates a conversation for one contact. Reads the configured memory keys
+ * for this contact only, once, before the first turn; memory values reach the
+ * model only as `origin: "memory"` context parts.
+ */
+export async function createConversation(
+  cfg: ConversationConfig,
+  init: { sessionId: string; contact: ContactRef },
+): Promise<Conversation> {
+  const { sessionId, contact } = init;
+  const limits = validateLimits(cfg.limits);
+  const counter = createLimitCounter(limits);
+  const lines = Object.freeze({ ...cfg.scriptedLines });
+  const allowed = new Set(cfg.allowedTargets.map((target) => target.id));
+  const guardContext: GuardContext = Object.freeze({ sessionId, contact, limits });
+  const timeoutMs = cfg.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS;
+  const session = new AbortController();
+
+  const memoryParts: ContentPart[] = [];
+  if (cfg.memory) {
+    for (const key of cfg.memoryKeys ?? []) {
+      let value: unknown;
+      try {
+        value = await cfg.memory.get(key, { contact });
+      } catch {
+        continue; // A memory that cannot be read is left out; the conversation runs without it.
+      }
+      if (value === undefined) continue;
+      const text = memoryText(key, value);
+      if (text !== undefined) memoryParts.push(memoryPart(text));
+    }
+  }
+  const targetsNotice = systemNotice(
+    cfg.allowedTargets.length === 0
+      ? 'No forward targets are configured.'
+      : `Forward target ids: ${cfg.allowedTargets.map((t) => `${t.id} (${t.label})`).join('; ')}`,
+  );
+
+  const startedAt = cfg.clock.now();
+  let lastActivity = startedAt;
+  let activeTurns = 0;
+  let turns = 0;
+  let consecutiveFailures = 0;
+  let current: ConversationOutcome | undefined;
+  const history: HistoryMessage[] = [];
+  const facts: Record<string, string> = {};
+  const counters: ConversationCounters = {
+    dtmf: 0,
+    outputChars: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    costUnits: 0,
+    repeatedReplies: 0,
+    modelFailures: 0,
+    forwardsDowngraded: 0,
+  };
+
+  const state = (): Readonly<ConversationState> =>
+    Object.freeze({
+      turns,
+      counters: Object.freeze({ ...counters }),
+      facts: Object.freeze({ ...facts }),
+      history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
+      ended: current !== undefined,
+    });
+
+  const finish = (
+    action: DecisionAction,
+    cause: ConversationOutcome['cause'],
+    verdict?: GuardVerdict,
+    finalLine?: string,
+  ): ConversationOutcome => {
+    current ??= Object.freeze({
+      action,
+      cause,
+      ...(verdict ? { verdict } : {}),
+      ...(finalLine !== undefined ? { finalLine } : {}),
+    });
+    return current;
+  };
+
+  const replyEvent = (text: string): ReplyEvent => ({
+    type: 'reply',
+    // The engine's own words; `system_notice` is the origin for text the engine produced.
+    reply: { sessionId, parts: [{ type: 'text', text, origin: 'system_notice' }] },
+  });
+
+  /** A verdict that closes the conversation: the line to speak and the action to record. */
+  const closing = (verdict: GuardVerdict): { line: string; action: DecisionAction } | undefined => {
+    switch (verdict.verdict) {
+      case 'end':
+        return { line: lines.limit, action: END_NO_FIT };
+      case 'handoff':
+      case 'restart': // No session factory in this slice: a restart degrades to a message (D38).
+        return { line: lines.handoff, action: TAKE_MESSAGE };
+      default:
+        return undefined;
+    }
+  };
+
+  const merge = (...verdicts: (GuardVerdict | undefined)[]): GuardVerdict | undefined =>
+    verdicts.find((v) => v !== undefined && v.verdict !== 'allow');
+
+  /** Validates a proposed action: forward only to a configured id, then the gate, then the same check again. */
+  const validate = (proposed: DecisionAction): DecisionAction => {
+    const check = (action: DecisionAction): DecisionAction => {
+      if (!ActionSchema.safeParse(action).success) return TAKE_MESSAGE;
+      if (action.type === 'forward' && !allowed.has(action.targetId)) {
+        counters.forwardsDowngraded += 1;
+        return TAKE_MESSAGE;
+      }
+      return action;
+    };
+    const action = check(proposed);
+    if (!cfg.gate) return action;
+    try {
+      return check(cfg.gate(action, state()));
+    } catch {
+      return TAKE_MESSAGE; // A failing gate never lets an action through unchecked.
+    }
+  };
+
+  async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+    const now = cfg.clock.now();
+    lastActivity = now;
+    turns += 1;
+    const party = partyLine(turn);
+
+    /** Ends the conversation with a scripted line: one reply, then the end event. */
+    function* close(
+      line: string,
+      action: DecisionAction,
+      cause: ConversationOutcome['cause'],
+      verdict?: GuardVerdict,
+    ): Generator<ReplyEvent> {
+      finish(action, cause, verdict, line);
+      history.push({ role: 'party', text: party }, { role: 'assistant', text: line });
+      yield replyEvent(line);
+      yield { type: 'end', sessionId, reason: verdict?.reason ?? cause };
+    }
+
+    /** Speaks a scripted line and keeps the conversation going. */
+    function* say(line: string): Generator<ReplyEvent> {
+      history.push({ role: 'party', text: party }, { role: 'assistant', text: line });
+      yield replyEvent(line);
+    }
+
+    // 1. Count the turn, the elapsed time and the DTMF digits; ask the monitor.
+    const limitVerdicts: (GuardVerdict | undefined)[] = [
+      counter.note({ type: 'turn' }),
+      counter.note({ type: 'elapsed', ms: now - startedAt }),
+    ];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = [cfg.monitor?.observe({ type: 'turn', sessionId, turn })];
+    for (const part of turn.parts) {
+      if (part.type !== 'dtmf') continue;
+      monitorVerdicts.push(cfg.monitor?.observe({ type: 'dtmf', sessionId, digits: part.digits }));
+      for (const _digit of part.digits) {
+        counters.dtmf += 1;
+        limitVerdicts.push(counter.note({ type: 'dtmf', atMs: now }));
+      }
+    }
+    const limitBreach = merge(...limitVerdicts);
+    if (limitBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', limitBreach);
+    const monitorVerdict = merge(...monitorVerdicts);
+    if (monitorVerdict) {
+      const closes = closing(monitorVerdict);
+      if (closes) return yield* close(closes.line, closes.action, 'guard', monitorVerdict);
+      return yield* say(lines.refusal);
+    }
+
+    // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
+    const context: ContentPart[] = [...memoryParts, targetsNotice, ...turn.parts];
+    let response: LlmResponse<TurnDecision> | undefined;
+    let failure: LlmError | undefined;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const parts = attempt === 0 ? context : [...context, systemNotice(REPAIR_NOTICE)];
+      try {
+        const result = await abortable(
+          cfg.llm.generate({
+            input: buildModelInput(cfg.rules, parts),
+            history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
+            schema: TurnDecisionSchema,
+            maxOutputTokens: limits.maxTokensPerTurn,
+            timeoutMs,
+            signal,
+            noTools: NO_TOOLS,
+          }),
+          signal,
+        );
+        if (result === ABORTED || signal.aborted) return;
+        // Parsed again here: an adapter's word that the value passed the schema is not enough.
+        const parsed = TurnDecisionSchema.safeParse(result.value);
+        if (!parsed.success) throw new LlmError('invalid_output', true, 'the answer did not match the decision schema');
+        response = { ...result, value: parsed.data };
+        failure = undefined;
+        break;
+      } catch (error) {
+        if (signal.aborted) return;
+        failure = error instanceof LlmError ? error : new LlmError('unavailable', false, 'the model adapter failed');
+        if (failure.kind !== 'invalid_output') break; // Only a malformed answer earns the one repair retry.
+      }
+    }
+    if (!response) {
+      counters.modelFailures += 1;
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= 2) return yield* close(lines.handoff, TAKE_MESSAGE, 'model_failure');
+      return yield* say(lines.apology);
+    }
+    consecutiveFailures = 0;
+
+    // 3. Count usage: output tokens per turn, cost units over the conversation.
+    const { usage } = response;
+    const units = costUnits(usage);
+    counters.inputTokens += usage.inputTokens;
+    counters.outputTokens += usage.outputTokens;
+    counters.costUnits += units;
+    const usageBreach = merge(
+      counter.note({ type: 'tokens', count: usage.outputTokens }),
+      counter.note({ type: 'cost', units }),
+    );
+    if (usageBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', usageBreach);
+
+    const decision = response.value;
+    for (const [key, value] of Object.entries(decision.facts ?? {})) {
+      if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
+    }
+
+    // 4. Validate the action, then run the guard on the whole reply before anything leaves.
+    let action = decision.action ? validate(decision.action) : null;
+    let text: string;
+    try {
+      const guarded = cfg.guard(replyEvent(decision.say), guardContext);
+      if ('verdict' in guarded) {
+        if (guarded.verdict === 'allow') text = decision.say;
+        else {
+          const closes = closing(guarded);
+          if (closes) return yield* close(closes.line, closes.action, 'guard', guarded);
+          text = lines.refusal; // A refused reply is replaced, and its action is dropped.
+          action = null;
+        }
+      } else if (guarded.type === 'reply' && guarded.reply.parts.every((part) => part.type === 'text')) {
+        text = guarded.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
+      } else {
+        throw new TypeError('a guard replaced a reply with something other than a text reply');
+      }
+    } catch {
+      return yield* close(lines.refusal, TAKE_MESSAGE, 'guard', { verdict: 'end', reason: 'policy_violation' });
+    }
+
+    // 5. Count the reply (repeats, output characters) and show it to the monitor.
+    const replyBreach = counter.note({ type: 'reply', text });
+    counters.repeatedReplies = counter.totals().repeats;
+    if (replyBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', replyBreach);
+    const event = replyEvent(text);
+    const seen = merge(cfg.monitor?.observe({ type: 'reply', sessionId, event }));
+    if (seen) {
+      const closes = closing(seen);
+      if (closes) return yield* close(closes.line, closes.action, 'guard', seen);
+      return yield* say(lines.refusal);
+    }
+
+    // 6. One reply; when an action ends the session, the end event names it.
+    counters.outputChars += text.length;
+    history.push({ role: 'party', text: party }, { role: 'assistant', text });
+    if (action) finish(action, 'decision');
+    yield event;
+    if (action) yield { type: 'end', sessionId, reason: `action:${action.type}` };
+  }
+
+  async function* handle(turn: Turn, turnSignal: AbortSignal): AsyncGenerator<ReplyEvent> {
+    if (turn.sessionId !== sessionId) throw new Error('the turn belongs to another session');
+    if (turn.modality === 'audio' || turn.parts.some((part) => part.type === 'audio')) {
+      throw new TypeError('the turn loop takes text and DTMF only; the voice runtime transcribes audio first');
+    }
+    if (current) return;
+    const signal = AbortSignal.any([session.signal, turnSignal]);
+    if (signal.aborted) return;
+    activeTurns += 1;
+    try {
+      yield* runTurn(turn, signal);
+    } finally {
+      activeTurns -= 1;
+      lastActivity = cfg.clock.now();
+      // Aborted only after the end event left, so a session-signal wrapper does not swallow it.
+      if (current) session.abort();
+    }
+  }
+
+  const tick = (): GuardVerdict | undefined => {
+    if (current) return undefined;
+    const now = cfg.clock.now();
+    const idle = activeTurns === 0; // Silence is not counted while a turn is being answered.
+    const silentMs = now - lastActivity;
+    const breach =
+      counter.note({ type: 'elapsed', ms: now - startedAt }) ??
+      (idle ? counter.note({ type: 'silence', ms: silentMs }) : undefined);
+    if (breach) {
+      finish(TAKE_MESSAGE, 'limit', breach, lines.limit);
+      history.push({ role: 'assistant', text: lines.limit });
+      session.abort();
+      return breach;
+    }
+    const seen = idle ? cfg.monitor?.observe({ type: 'silence', sessionId, silentMs }) : undefined;
+    const closes = seen && closing(seen);
+    if (!seen || !closes) return undefined;
+    finish(closes.action, 'guard', seen, closes.line);
+    history.push({ role: 'assistant', text: closes.line });
+    session.abort();
+    return seen;
+  };
+
+  const noteInterrupted = (heardText: string): void => {
+    lastActivity = cfg.clock.now();
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      if (history[i]?.role !== 'assistant') continue;
+      if (heardText.trim().length === 0) history.splice(i, 1);
+      else history[i] = { role: 'assistant', text: heardText };
+      return;
+    }
+  };
+
+  const end = (cause: ConversationOutcome['cause']): ConversationOutcome => {
+    const outcome = finish(cause === 'caller_ended' ? { type: 'end', reason: 'caller_request' } : TAKE_MESSAGE, cause);
+    session.abort();
+    return outcome;
+  };
+
+  return Object.freeze({
+    sessionId,
+    handler: (turn: Turn, signal: AbortSignal) => handle(turn, signal),
+    signal: session.signal,
+    tick,
+    noteInterrupted,
+    outcome: () => current,
+    state,
+    end,
+  });
+}
