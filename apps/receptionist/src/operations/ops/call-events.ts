@@ -130,7 +130,9 @@ function toOutputEvent(event: CallEvent & { stored: boolean }): EventsOutput['ev
   const text: Partial<Record<UntrustedSource, { field: string; text: string; truncated: boolean }[]>> = {};
   for (const [field, value] of Object.entries(event.untrusted ?? {})) {
     if (value === undefined) continue;
-    (text[value.source] ??= []).push({ field, text: value.text, truncated: value.truncated });
+    const quoted = text[value.source] ?? [];
+    quoted.push({ field, text: value.text, truncated: value.truncated });
+    text[value.source] = quoted;
   }
   return {
     seq: event.seq,
