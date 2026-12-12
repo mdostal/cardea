@@ -37,7 +37,7 @@ async function run(
   // Drop wall-clock fields so runs compare on content.
   const shape = events
     .filter((e) => e.type !== 'translation.ready')
-    .map((e) => ({ type: e.type, seq: e.seq, data: e.data, text: e.untrusted?.text?.text }));
+    .map((e) => ({ type: e.type, seq: e.seq, data: e.data, untrusted: e.untrusted }));
   return { events, replies, shape, stats: subscriber?.stats() };
 }
 
