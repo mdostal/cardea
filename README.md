@@ -87,7 +87,9 @@ npm test -- workflows                            # workflow lint
 npm run verify                                   # VERIFY OK <commit> <date>
 ```
 
-`npm ci` links the `cardea` command into `node_modules/.bin`; `npx cardea` runs it from there.
+`npm ci` links the `cardea` command into `node_modules/.bin`; `npx cardea` runs it from there (`npm run cardea -- <command>` works too).
+
+`CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
 
 ## Development
 
