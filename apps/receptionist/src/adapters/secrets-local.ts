@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import {
   type AdapterDescriptor,
   assertSecretValue,
+  type DoctorContext,
   encodeSecretKey,
   type SecretBackend,
   type SecretKey,
@@ -205,7 +206,7 @@ export const secretsLocal: AdapterDescriptor<'secrets'> = Object.freeze({
       fields: Object.freeze([]),
     }),
   ]),
-  async doctor(ctx) {
+  async doctor(ctx: DoctorContext) {
     const probe = await ctx.hasSecret('PROBE');
     return [
       {
