@@ -61,7 +61,8 @@ function readPrivateFile(path: string, opts: { noFollow?: boolean } = {}): strin
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return undefined;
-    if (code === 'ELOOP') throw new Error(`Refusing to read secrets from ${path}: it is a symlink; replace it with a file.`);
+    if (code === 'ELOOP')
+      throw new Error(`Refusing to read secrets from ${path}: it is a symlink; replace it with a file.`);
     throw new Error(`Cannot read secrets from ${path}: ${code ?? 'error'}`);
   }
   try {
