@@ -72,7 +72,9 @@ describe('migration 0005 (UI.8)', () => {
     expect(versions.map((v) => v.version)).toContain('0005');
     expect(await store.all('select * from calls')).toEqual(callsBefore);
     expect(await store.all('select * from call_events')).toEqual([]);
-    const columns = await store.all<{ name: string; pk: number }>("select name, pk from pragma_table_info('call_events')");
+    const columns = await store.all<{ name: string; pk: number }>(
+      "select name, pk from pragma_table_info('call_events')",
+    );
     expect(columns).toEqual([
       { name: 'call_id', pk: 1 },
       { name: 'seq', pk: 2 },

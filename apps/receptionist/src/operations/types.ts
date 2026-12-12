@@ -4,6 +4,7 @@
 import type { DoctorFinding } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallOutcome } from '../contracts/outcome.js';
+import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
@@ -159,6 +160,11 @@ export interface OperationServices extends AdapterServices {
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
+  /**
+   * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
+   * Absent in a process that runs no calls (the CLI): it then has no live sessions.
+   */
+  liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
 }
 
 export interface OperationContext {
