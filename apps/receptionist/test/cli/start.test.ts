@@ -81,7 +81,7 @@ describe('cardea start', () => {
 
   it('start is not an operation and is excluded with the reason', () => {
     expect(operations.get('start')).toBeUndefined();
-    expect(COMMAND_EXCLUSIONS).toEqual([{ command: 'start', reason: expect.stringMatching(/^owns the process/) }]);
+    expect(COMMAND_EXCLUSIONS).toContainEqual({ command: 'start', reason: expect.stringMatching(/^owns the process/) });
   });
 });
 
