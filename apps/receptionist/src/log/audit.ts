@@ -3,6 +3,7 @@
 // checked against an id grammar. There is no free-text column, so a secret, a body or text from
 // outside has nowhere to go; a row with any other field is refused.
 import { randomUUID } from 'node:crypto';
+import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
 import type { Store } from '../store/sqlite.js';
 
@@ -23,11 +24,8 @@ const opaqueId = z.uuid();
 /** A session id: an id, never free text (the shape of an event id). */
 const sessionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
 
-/** An adapter id, `<capability>.<name>`: lower case, digits, "-" and "_" only. */
-const adapterId = z
-  .string()
-  .max(64)
-  .regex(/^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/);
+/** An adapter id, `<capability>.<name>`, under the engine's adapter id grammar. */
+const adapterId = z.string().max(64).refine(isAdapterId);
 
 const auditRow = z.discriminatedUnion('kind', [
   z.strictObject({
