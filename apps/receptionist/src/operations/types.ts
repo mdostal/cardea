@@ -1,6 +1,7 @@
 // The operations layer (D27, R0.18). Every operator action is one `Operation` in one registry; the CLI,
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
+import type { DoctorFinding } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
@@ -29,12 +30,69 @@ export interface ReceptionistSummary {
   state: ReceptionistState;
 }
 
+/** One row of `adapters list`: an adapter under its capability, or a capability that has none. */
+export interface AdapterListEntry {
+  capability: string;
+  /** Null for a capability with no adapter in this build. */
+  adapter: string | null;
+  title: string | null;
+  /** `active` is the one in use, `alternative` is registered beside it, `unavailable` cannot be used yet. */
+  state: 'active' | 'alternative' | 'unavailable';
+}
+
+export interface AdapterListing {
+  /** Every capability id, the engine's first. */
+  capabilities: readonly string[];
+  adapters: AdapterListEntry[];
+}
+
+/** What `adapters show` prints of one adapter: names and descriptions only, never a value. */
+export interface AdapterDetails {
+  adapter: string;
+  capability: string;
+  title: string;
+  summary: string;
+  firstParty: boolean;
+  settingsVersion: number;
+  settings: { field: string; type: string; required: boolean }[];
+  /** The names the adapter declared for its protected values, with their purpose. */
+  declared: { name: string; purpose: string; required: boolean; receptionistOnly: boolean }[];
+  wizardSteps: { step: string; title: string; fields: string[] }[];
+}
+
+export interface AdapterCheckFinding {
+  level: DoctorFinding['level'];
+  message: string;
+  fix?: string;
+}
+
+export type AdapterCheckResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      capability: string;
+      /** The adapter in use, or null when the capability has none for this receptionist. */
+      adapter: string | null;
+      /** `skipped` when the adapter declares no probe name or the capability has no adapter. */
+      probe: 'ok' | 'failed' | 'skipped';
+      findings: AdapterCheckFinding[];
+    }
+  | { ok: false; reason: string };
+
+/** The adapter functions of the core (f4-adapters-cli-doctor), built by the composition root. */
+export interface AdapterServices {
+  listAdapters(home: HomePath): Promise<AdapterListing>;
+  showAdapter(home: HomePath, adapterId: string): Promise<AdapterDetails | undefined>;
+  /** Runs the adapter's doctor and, where it declares the probe name, a set, read and delete of it. */
+  checkAdapter(home: HomePath, input: { slug: Slug; capability: string }): Promise<AdapterCheckResult>;
+}
+
 /**
  * The core functions operation handlers call. Declared here and supplied by `core/` (f2-init-commands),
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
-export interface OperationServices {
+export interface OperationServices extends AdapterServices {
   initInstance(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<InitResult>;
   createReceptionist(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<CreateResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
