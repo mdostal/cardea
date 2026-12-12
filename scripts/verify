@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every local check in order and stops at the first failure.
 # The Pantheon gate runs it as step `verify`; scripts/gate-summary wraps it.
-# Later phases add docs-check (F1b), smoke (F2),
+# Later phases add smoke (F2),
 # container-check (F3b) and audit (F7).
 set -euo pipefail
 
@@ -48,6 +48,9 @@ npm test
 
 step scan
 npm run scan
+
+step docs-check
+npm run docs-check
 
 commit="$(git rev-parse --short=12 HEAD)"
 printf '\nVERIFY OK %s\n' "$commit"
