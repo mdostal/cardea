@@ -1,0 +1,342 @@
+// Applies a finished wizard run (R0.16, R0.5; B6.3, B6.5, B6.16, B6.17): creates the receptionist
+// the answers describe and stores its protected values.
+//
+// Order. Everything is worked out from the answers first, and anything that cannot be stored is
+// refused before a file is touched. Then the receptionist is created by the create path of
+// core/init.ts: its profile, its settings (the type's, with the recording answer and the chosen
+// adapters on top) and their audit rows are written in one transaction in its own file, and the
+// registry row commits it. Only then are the protected values written, through the `secrets.local`
+// backend into `secrets.env`, and the receptionist is marked ready.
+//
+// A protected value goes to `secrets.env` and nowhere else: it is never an answer, a setting, an
+// audit column, a log line or part of a reason.
+//
+// Failure. Whatever fails, nothing of this run remains: a failed create removes its own directory;
+// a failure after the registry row puts back or deletes exactly the values this run wrote (values
+// that were there before, and other receptionists' values, are left) and removes the receptionist.
+//
+// A process that dies between the registry row and the last protected value leaves a receptionist
+// that is `blocked` with `setup_incomplete`, never `ready`, and a `setup.pending` file naming the
+// values that run was creating. The next setup run removes it and those values before it creates
+// anything: `init` removes every unfinished one, `receptionist add` the one with its own slug.
+import {
+  type AdapterDescriptor,
+  type Answers,
+  assertSecretValue,
+  parseSecretKey,
+  type Registry,
+  type Secret,
+  type SecretKey,
+  secretKey,
+} from '@cardea/conversation';
+import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import {
+  createReceptionist,
+  discardUnfinished,
+  type FaultPoint,
+  finishSetup,
+  initInstance,
+  ProcessKilled,
+  type ReceptionistInput,
+  unfinishedSetups,
+} from '../core/init.js';
+import type { HomePath } from '../home/resolve.js';
+import type { AuditActor } from '../log/audit.js';
+import { blurbField, brandField } from '../operations/ops/fields.js';
+import type { InitItem, OperationVia } from '../operations/types.js';
+import { type AdapterChoice, TYPE_IDS, type TypeId } from '../settings/schema.js';
+import { osUserName } from '../settings/service.js';
+import { parseSlug, type Slug } from '../store/slug.js';
+import {
+  adapterChoiceKey,
+  adapterFieldKey,
+  buildWizardPlan,
+  NO_ADAPTER,
+  type PlanField,
+  SECRET_PROVIDED,
+} from './plan.js';
+import type { WizardApplyInput } from './runner.js';
+import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY, TYPE_KEY } from './steps/core.js';
+import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+
+/** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
+export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets';
+
+/** A hook apply calls at each fault point. A test fault throws at the point it names. */
+export interface ApplyFaults {
+  /** `field` is set at `at-secret-write`: the answers key of the value about to be written. */
+  hit(point: ApplyFaultPoint, field?: string): void | Promise<void>;
+}
+
+export interface ApplyContext {
+  home: HomePath;
+  /** The adapter registry of this build, from the composition root. */
+  registry: Registry;
+  /** `init` creates what the instance is missing and its first receptionist; `add` adds a receptionist. */
+  mode: 'init' | 'add';
+  /** Who runs setup and through which surface, for the audit rows of the choices. */
+  by: { actor: AuditActor; via: OperationVia };
+  faults?: ApplyFaults;
+  /** The OS account recorded with the choices. Test seam; production reads it from the OS. */
+  osUser?: () => string;
+}
+
+export type ApplyResult =
+  | {
+      ok: true;
+      slug: Slug;
+      /** What this run created and what was already there; a plain add reports the receptionist only. */
+      created: readonly InitItem[];
+      existed: readonly InitItem[];
+    }
+  | { ok: false; reason: string };
+
+/** One protected value this run stores: where it goes and the answers key it was asked under. */
+interface PlannedSecret {
+  field: string;
+  key: SecretKey;
+  /** `<adapter id>/<NAME>`, as `setup.pending` lists it. */
+  entry: string;
+  value: Secret;
+}
+
+interface PlannedSetup {
+  receptionist: Omit<ReceptionistInput, 'pendingSecrets'>;
+  secrets: PlannedSecret[];
+}
+
+const REDACTED = '[redacted]';
+/** Shorter values are not searched for: replacing them would garble ordinary words. */
+const SCRUB_MIN_LENGTH = 4;
+
+const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+
+function text(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** What one chosen adapter gets: its settings from its own answers, and the protected values to store. */
+function adapterSetup(
+  adapter: AdapterDescriptor<string>,
+  slug: Slug,
+  fields: readonly PlanField[],
+  input: WizardApplyInput,
+): { ok: true; choice: AdapterChoice; secrets: PlannedSecret[] } | { ok: false; reason: string } {
+  const prefix = adapterFieldKey(adapter.id, '');
+  const known = new Set(Object.keys(adapter.settingsSchema.shape as Record<string, unknown>));
+  const declared = new Set(adapter.secrets.map((spec) => spec.name));
+  const settings: Record<string, unknown> = {};
+  const secrets: PlannedSecret[] = [];
+
+  for (const field of fields) {
+    const name = field.name.slice(prefix.length);
+    const answer = input.answers[field.name];
+    if (field.kind === 'secret') {
+      if (answer !== SECRET_PROVIDED) continue;
+      const value = input.secrets.get(field.name);
+      if (value === undefined) return refused(`${field.name} is marked as given but no value was handed over.`);
+      if (!declared.has(name)) {
+        return refused(`${field.name} is not a protected value ${adapter.id} declares, so it cannot be stored.`);
+      }
+      let key: SecretKey;
+      try {
+        key = secretKey(slug, adapter.id, name);
+        assertSecretValue(value.reveal());
+      } catch {
+        // The engine's message is not passed on: the rule is stated here, and never the value.
+        return refused(
+          `${field.name} cannot be stored: the value holds a line break, "=", "/" or NUL, or ${adapter.id} is not an id secrets.env can name.`,
+        );
+      }
+      secrets.push({ field: field.name, key, entry: `${adapter.id}/${name}`, value });
+      continue;
+    }
+    if (answer === undefined || answer === '') continue;
+    if (!known.has(name)) {
+      // Fail closed: an answer with nowhere to go is never dropped silently or stored under a guess.
+      return refused(
+        `${field.name} is asked by ${adapter.id} but is not one of its settings, and this version of setup cannot store it.`,
+      );
+    }
+    settings[name] = answer;
+  }
+
+  const parsed = adapter.settingsSchema.safeParse(settings);
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.') || '(settings)'))];
+    return refused(`${adapter.id} does not accept these settings; missing or not valid: ${names.join(', ')}.`);
+  }
+  return { ok: true, choice: { id: adapter.id, settings: parsed.data as Record<string, unknown> }, secrets };
+}
+
+/**
+ * Works out, from complete answers, what to create. Pure: nothing is read or written. An answer that
+ * is not a question of the plan, an incomplete plan or anything that cannot be stored is refused here.
+ */
+export function planSetup(
+  registry: Registry,
+  input: WizardApplyInput,
+): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
+  const { answers } = input;
+  const preset = presetOf(answers);
+  const plan = buildWizardPlan(registry, preset, answers);
+  if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
+  const fields = plan.steps.flatMap((step) => step.fields);
+  const asked = new Set(fields.map((field) => field.name));
+  const stray = Object.keys(answers).find((key) => answers[key] !== undefined && !asked.has(key));
+  if (stray !== undefined) return refused(`${stray} is not a question of this setup; remove it.`);
+
+  const slug = parseSlug(String(answers[SLUG_KEY] ?? ''));
+  if (!slug.ok) return refused(slug.reason);
+  const brand = brandField.safeParse(answers[BRAND_KEY]);
+  const blurb = blurbField.safeParse(answers[BLURB_KEY] ?? '');
+  if (!brand.success || !blurb.success) return refused('the brand or the blurb is not usable.');
+  const type = TYPE_IDS.find((id) => id === answers[TYPE_KEY]);
+  if (type === undefined) return refused(`${TYPE_KEY} must be one of: ${TYPE_IDS.join(', ')}.`);
+
+  let recording: RecordingChoice | undefined;
+  if (preset.records) {
+    recording = recordingFromAnswers(answers);
+    if (recording === undefined) return refused('the recording question is not answered.');
+  }
+
+  const adapters: Record<string, AdapterChoice | null> = {};
+  const secrets: PlannedSecret[] = [];
+  for (const ask of preset.asks) {
+    const registered = registry.byCapability(ask.capability);
+    // A capability with no adapter in this build was not asked about; its preset value stands.
+    if (registered.length === 0) continue;
+    const chosen = answers[adapterChoiceKey(ask.capability)];
+    if (chosen === NO_ADAPTER && !ask.required) {
+      adapters[ask.capability] = null;
+      continue;
+    }
+    const adapter = registered.find((candidate) => candidate.id === chosen);
+    if (adapter === undefined) return refused(`${adapterChoiceKey(ask.capability)} names no adapter of this version.`);
+    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+    const setup = adapterSetup(adapter, slug.slug, own, input);
+    if (!setup.ok) return setup;
+    adapters[ask.capability] = setup.choice;
+    secrets.push(...setup.secrets);
+  }
+
+  return {
+    ok: true,
+    receptionist: {
+      slug: slug.slug,
+      brand: brand.data,
+      blurb: blurb.data,
+      type: type as TypeId,
+      choices: { ...(recording ? { recording } : {}), adapters },
+    },
+    secrets,
+  };
+}
+
+/**
+ * Creates what complete answers describe: the receptionist first, then its protected values. On any
+ * failure nothing of this run remains and the reason names the step that failed. See the file comment.
+ */
+export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): Promise<ApplyResult> {
+  const planned = planSetup(ctx.registry, input);
+  if (!planned.ok) return refused(`${planned.reason} Nothing was created.`);
+  const { home, faults } = ctx;
+  const { slug } = planned.receptionist;
+  // Only `secrets.env` is read and written here: a value in the environment is not this run's to keep or undo.
+  const backend = createLocalSecretBackend({ home, env: {} });
+
+  /** No value this run handles ever leaves in a reason, whatever message an error carries. */
+  const scrub = (message: string): string => {
+    let out = message;
+    for (const { value } of planned.secrets) {
+      const plain = value.reveal();
+      if (plain.length >= SCRUB_MIN_LENGTH) out = out.split(plain).join(REDACTED);
+    }
+    return out;
+  };
+
+  let stage = 'removing an unfinished setup';
+  let committed = false;
+  /** The values this run has written, each with what `secrets.env` held under its name before. */
+  const written: { secret: PlannedSecret; before: string | undefined }[] = [];
+  try {
+    for (const left of await unfinishedSetups(home)) {
+      if (ctx.mode === 'add' && left.slug !== slug) continue;
+      for (const entry of left.secrets) await backend.remove(parseSecretKey(`${left.slug}/${entry}`));
+      await discardUnfinished(home, left.slug);
+    }
+
+    stage = 'reading secrets.env';
+    const before = new Map<PlannedSecret, string | undefined>();
+    for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
+
+    stage = 'creating the receptionist';
+    const receptionist: ReceptionistInput = {
+      ...planned.receptionist,
+      choices: {
+        ...planned.receptionist.choices,
+        by: { actor: ctx.by.actor, surface: ctx.by.via, osUser: (ctx.osUser ?? osUserName)() },
+      },
+      // Only the values that are new are named: one that was there before is put back, never deleted.
+      ...(planned.secrets.length > 0
+        ? { pendingSecrets: planned.secrets.filter((s) => before.get(s) === undefined).map((s) => s.entry) }
+        : {}),
+    };
+    let created: readonly InitItem[] = ['receptionist'];
+    let existed: readonly InitItem[] = [];
+    if (ctx.mode === 'init') {
+      const made = await initInstance(home, receptionist, faults);
+      if (!made.ok) return made;
+      ({ created, existed } = made);
+      // A receptionist that was already there is left exactly as it is: no setting and no value is written.
+      if (existed.includes('receptionist')) return { ok: true, slug, created, existed };
+    } else {
+      const made = await createReceptionist(home, receptionist, faults);
+      if (!made.ok) return made;
+    }
+
+    if (planned.secrets.length > 0) {
+      committed = true;
+      await faults?.hit('after-commit');
+      for (const secret of planned.secrets) {
+        stage = `storing the protected value ${secret.field}`;
+        await faults?.hit('at-secret-write', secret.field);
+        await backend.write(secret.key, secret.value.reveal());
+        written.push({ secret, before: before.get(secret) });
+      }
+      await faults?.hit('after-secrets');
+      stage = 'marking the receptionist ready';
+      await finishSetup(home, slug);
+    }
+    return { ok: true, slug, created, existed };
+  } catch (error) {
+    // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
+    if (error instanceof ProcessKilled) throw error;
+    const left: string[] = [];
+    for (const { secret, before } of written.reverse()) {
+      try {
+        if (before === undefined) await backend.remove(secret.key);
+        else await backend.write(secret.key, before);
+      } catch {
+        left.push(secret.field);
+      }
+    }
+    if (committed) {
+      try {
+        await discardUnfinished(home, slug);
+      } catch {
+        left.push(`the receptionist ${slug}`);
+      }
+    }
+    const outcome =
+      left.length === 0
+        ? 'No receptionist was created: what this run made was removed, and protected values that were there before were left as they were.'
+        : `The rollback could not remove: ${left.join(', ')}. Run the same command again to finish removing it.`;
+    return refused(`${stage} failed (${scrub(text(error))}). ${outcome}`);
+  }
+}
+
+/** The answers a caller may not hold a protected value in: only the marker that one is held. */
+export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<string, Secret>): Answers {
+  return Object.fromEntries(Object.entries(answers).filter(([key]) => !secrets.has(key)));
+}
