@@ -1,52 +1,84 @@
 name: cardea-s1-conversation-calls
 title: "Conversation engine and phone calls: wizard binds a number, the receptionist takes a real call, screens it, forwards or books"
-status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
-target_codebase: /pantheon/code/cardea
+status: backlog   # outline only (operator, 2026-12-11; amended 2026-12-12 for D25, D26, D31, D33; D34 to D40 added 2026-12-12; D41 and D42 and the delta security audit applied 2026-12-12); run /plugin-hive:plan in full before executing
+target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s0-foundation
 version_bump: minor   # proposed: the first release (0.1.0) is cut at the end of this epic (D23)
-decisions: [D16, D17, D18, D19, D21, D22, D23, D24]
+order_note: "epic 2 of 5 (foundation, calls, meetings, text channels, deeper memory); phone only, text channels come in a later epic (D32)"
+decisions: [D16, D17, D18, D19, D21, D22, D23, D24, D25, D26, D27, D29, D30, D31, D33, D34, D35, D38, D39, D40, D41, D42]
 done_when: >-
   A receptionist set up through the wizard takes a real phone call, holds a back-and-forth
   screening conversation, forwards the call to the operator if the caller fits, and otherwise
-  books on the calendar. Three phone providers and three providers each for speech-to-text,
-  text-to-speech and the LLM work from the start (D24). Runs in a container. Then dev -> main
-  and the first release.
+  books on the calendar. One live call on one carrier cuts the first release (D25); all three
+  phone carriers are built and pass the same contract suites, and the other two get live calls
+  right after without holding the release. Three providers each for speech-to-text, text-to-speech
+  and the LLM work from the start (D24), at least one of each voice kind running locally. The voice
+  runtime adapter works against Pipecat and LiveKit Agents (D31). Call recording is configurable per
+  receptionist and per call (D26). Every new command is an operation on the CLI, the API and MCP
+  (D27). Runs in a container. Then dev -> main and the first release.
+  Acceptance order (D39, D25): first the operator talks to a receptionist locally on their machine
+  (no phone number), then a receptionist for the operator's own agent platform, then one live call.
+  A call ends by forwarding to the operator or by taking a message (D35). Conversation safety is
+  built and tested (D38). Follow-up research item right after release: the cost and pricing study (D40).
 open_for_planning:
-  - "Which three phone providers (candidates: Telnyx, Twilio, Plivo, SignalWire, Vonage) and what each needs for number search, purchase, binding, inbound media and call transfer"
-  - "Which three providers each for speech-to-text, text-to-speech and the LLM, including at least one that runs locally"
-  - "Real-time voice transport and turn-taking (LiveKit Agents, Pipecat or own loop): latency budget, barge-in, voice activity detection"
-  - "How a call is forwarded (warm transfer, bridge, or call the operator and connect) on each provider, and how 'could not reach him' is detected"
-  - "Calendar booking fallback: which calendar adapters first (the operator's calendar already works; D21 makes this secondary)"
-  - "A public endpoint for provider webhooks and media: a tunnel for local testing and a stable https host for real use, needed for acceptance; the operator's decision on the address comes first"
-  - "Provider account, key and number lead time: three phone providers each with a number, three each of speech-to-text, text-to-speech and LLM, at least one of each voice and model kind running locally; the operator starts sign-ups during the foundation epic"
-  - "What real-call acceptance means: one real call on a named provider plus three passing contract suites, or a real call on each of the three"
+  - "Local talk-to-it channel (D39, D34): microphone and speaker or a browser on the operator's machine, through the voice runtime adapter, LiveKit Agents first and Pipecat second; no phone number and no carrier work before it"
+  - "Call outcomes (D35): forward to the operator, or take a message; where messages go and how the operator reads them"
+  - "Conversation safety (D38, D41, D42): fixed rules, code-enforced limits, a monitor that can end, hand off or restart a live conversation, and the adversarial suite across runtime and model combinations; the 37-case catalogue and the monitor requirements are in docs/research/conversation-safety-test-catalogue.md and both are required for acceptance"
+  - "A/B comparison (D34): routing a share of sessions to a second adapter and the metrics to compare (latency to first audio, interruption handling, task success, safety score, cost per minute); the committed framework comparison is in docs/research"
+  - "Follow-up research item (D40): the cost and pricing study starts right after the first release; it informs the separate wrapper product and does not hold the release"
+  - "Which three phone carriers (candidates: Twilio, Telnyx, Plivo; Vonage and SignalWire as alternates) and what each needs for number search, purchase, binding, inbound media, REFER or other transfer and recording"
+  - "Which three providers each for speech-to-text, text-to-speech and the LLM (the LLM through the Vercel AI SDK behind Cardea's own llm adapter), including a local option for STT and TTS (for example sherpa-onnx, whisper.cpp, Kokoro or an OpenAI-compatible local server)"
+  - "A third, cheap voice runtime as a baseline, built first to prove the adapter contract: carrier-run speech (the carrier does speech-to-text and text-to-speech and Cardea receives text turns over a WebSocket; Twilio ConversationRelay first, Telnyx later), see docs/research/voice-runtime-comparison.md; it is first exercised against recorded text-turn fixtures so it needs no number or carrier account before the local talk-to-it slice (D39), and it is the A/B baseline"
+  - "Voice runtime adapter contract and two implementations built together: Pipecat (a Python sidecar process supervised inside the container) and LiveKit Agents (TypeScript); latency budget, barge-in, voice activity detection and turn detection; warm transfer exists in the LiveKit Node package (WarmTransferTask), so the transfer path can stay in TypeScript"
+  - "How the engine is the brain: called once per turn through the TurnHandler; whether to also expose the engine as an OpenAI-compatible chat endpoint so any voice runtime can use it (open design question)"
+  - "Container with a second runtime: a Python runtime and a supervised second process added to the Node-only foundation image, image size, read-only root and cache paths"
+  - "How a call is forwarded (warm transfer, bridge, or call the operator and connect) on each carrier, and how 'could not reach him' is detected"
+  - "Calendar booking fallback: which calendar adapters first (Cal.com, Google, Microsoft, CalDAV; the operator's calendar already works and D21 makes this secondary)"
+  - "A public endpoint for provider webhooks and media: a tunnel for local testing and a stable https host for real use; the operator's decision on the address comes first"
+  - "Provider account, key and number lead time: three carriers each with a number, three each of STT, TTS and LLM; the operator starts sign-ups during the foundation epic"
+  - "Call recording (D26): the per-receptionist default and per-call toggle by the operator (CLI, API, MCP) and by telling the receptionist; a caller can ask to stop recording but can never turn it on or change another setting; consent wording and retention per place"
   - "Local model weights on the volume and a writable cache path, a sized tmpfs for audio and egress to providers, against the read-only container from the foundation"
-  - "Call recording, consent and retention rules"
-  - "Container install: the application depends on the exact engine version and the foundation proves both tarballs install into an empty directory; confirm the image build needs nothing more"
 foundation_handoff:   # what this epic builds on and must itself build (see docs/handoff-epic-2.md from the foundation epic)
   builds:
+    - "Voice runtime adapter (capability voice_runtime, reserved in the foundation with types only) against Pipecat and LiveKit Agents together; the engine stays the brain"
+    - "The phone channel adapter (capability channel, kind live, features audio and dtmf) for three carriers, and numbers adapters for the same three carriers"
     - "Public route injection and mounting: the composition root calls createPublicServer({ mount }); adapters describe static route templates; handlers resolve per request through the resolver; the registry stops rejecting routes in a reviewed change"
     - "Receptionist binding by an opaque route id through a core lookup (never the slug, never a client claim), raw-body access for signature checks, websocket upgrade for media"
     - "Drain-on-dispose in every real adapter: one singleton instance per receptionist owns its sessions; dispose stops new work and lets live sessions finish"
-    - "Transport implementations for calls (audio frames in and out as AsyncIterable<Uint8Array> with an AbortSignal)"
-    - "In-memory per-call state written once at call end: node:sqlite is synchronous, so no store or audit write in the audio path"
-    - "Three contract suites per capability (numbers, calls, stt, tts, llm) written with defineConformance before any contract freezes"
+    - "Transport implementations for calls (audio frames in and out as AsyncIterable<Uint8Array> with an AbortSignal) and in-memory per-call state written once at call end"
+    - "Recording behaviour behind the reserved recording settings block: per-call toggle, announcement, audit of every state change; the only conversation-side control is a monotonic stop"
+    - "The conversation monitor and the 37-case adversarial catalogue (docs/research/conversation-safety-test-catalogue.md), both required for acceptance; implement terminate in every voice runtime and add its conformance case"
+    - "Three contract suites per capability (numbers, channel, stt, tts, llm) written with defineConformance before any contract freezes"
+    - "Every new command as an operation, exposed on CLI, API and MCP or on the parity exclusion list; a secure secret-input path over MCP before secrets are typed into a chat"
   relies_on:
-    - "Registry, descriptor version 1, scope, secret key grammar, secrets.local, resolver, settings and install-level public_base_url, wizard framework with the three-adapter numbers extension proof, guarded public reader, memory contract (unstable) and memory.builtin, Transport types, the empty public listener, the Dockerfile and container-check"
+    - "Registry, descriptor version 1, scope, secret key grammar, secrets.local, resolver, settings (with the reserved recording block) and install-level public_base_url, wizard framework with the three-adapter numbers extension proof, operations registry with the operator API and MCP server and the parity test, guarded public reader, memory contract (unstable, keyed on contact) and memory.builtin, Turn and Reply types, Transport types, the empty public listener, the Node-only Dockerfile and container-check"
 stories:   # outline, not agent-ready
-  - {id: engine-turn-loop, status: backlog, depends_on: [], title: "Conversation engine turn loop in packages/conversation with a text harness: turns, state, memory read and write, no receptionist logic"}
-  - {id: llm-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "llm capability contract (no tools on untrusted text) and three adapters, one of them local"}
+  - {id: carrier-speech-baseline-runtime, status: backlog, depends_on: [engine-turn-loop], title: "Third, cheap voice_runtime adapter, built first to prove the adapter contract: carrier-run speech (the carrier does speech-to-text and text-to-speech; Cardea receives and sends text turns), Twilio ConversationRelay first and Telnyx later; tested on recorded text-turn fixtures; the A/B baseline (docs/research/voice-runtime-comparison.md)"}
+  - {id: local-talk-channel, status: backlog, depends_on: [], title: "First slice (D39, D34): a local talk-to-it channel on the operator's machine (microphone and speaker or browser) through the voice runtime adapter, LiveKit Agents first, Pipecat second; no phone number"}
+  - {id: engine-turn-loop, status: backlog, depends_on: [], title: "Conversation engine turn loop in packages/conversation with a text harness: Turn in, Reply events out, state, memory read and write keyed on contact, no receptionist logic"}
+  - {id: llm-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "llm capability contract (no tools on untrusted text) and three adapters through the Vercel AI SDK behind Cardea's own adapter, one of them local"}
   - {id: stt-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "stt capability contract (streaming) and three adapters, one of them local"}
   - {id: tts-adapters-x3, status: backlog, depends_on: [engine-turn-loop], title: "tts capability contract (streaming) and three adapters, one of them local"}
-  - {id: voice-loop, status: backlog, depends_on: [llm-adapters-x3, stt-adapters-x3, tts-adapters-x3], title: "Voice conversation over a local softphone or audio harness: voice activity detection, barge-in, latency measured"}
-  - {id: numbers-adapters-x3, status: backlog, depends_on: [], title: "numbers capability contract and three provider adapters, each with wizard steps: search, buy or bring, bind a number (uses public_base_url); the three-provider conformance suite is written before the contract freezes"}
-  - {id: calls-adapters-x3, status: backlog, depends_on: [voice-loop, numbers-adapters-x3, public-endpoint-and-binding, call-transport-and-state], title: "calls capability contract and the same three providers: inbound webhook with signature check, media stream, hang-up, transfer"}
+  - {id: voice-runtime-adapters, status: backlog, depends_on: [llm-adapters-x3, stt-adapters-x3, tts-adapters-x3, carrier-speech-baseline-runtime], title: "voice_runtime contract (already proven by the carrier-speech baseline) and two further adapters built together, Pipecat (Python sidecar supervised in the container) and LiveKit Agents (TypeScript; warm transfer exists in its Node package), each calling the engine per turn and each implementing terminate (idempotent, within 500 ms); measured latency and barge-in on an audio harness"}
+  - {id: container-second-runtime, status: backlog, depends_on: [], title: "Extend the Dockerfile with a Python runtime and a supervised second process while keeping the read-only root, numeric user and dropped capabilities; local model weights and cache path on the volume"}
+  - {id: numbers-adapters-x3, status: backlog, depends_on: [], title: "numbers capability contract and three carrier adapters, each with wizard steps: search, buy or bring, bind a number (uses public_base_url); the three-carrier conformance suite is written before the contract freezes"}
+  - {id: phone-channel-adapters-x3, status: backlog, depends_on: [voice-runtime-adapters, numbers-adapters-x3, public-endpoint-and-binding, call-transport-and-state], title: "channel capability (live kind) phone adapters for the same three carriers: inbound webhook with signature check, media stream, hang-up, transfer; contract suites pass on all three"}
   - {id: public-endpoint-and-binding, status: backlog, depends_on: [], title: "Public route injection and mounting from adapter route templates; binding by opaque route id to exactly one receptionist; raw-body access and websocket upgrade; tunnel for local testing; public webhook address"}
-  - {id: call-transport-and-state, status: backlog, depends_on: [engine-turn-loop], title: "Transport implementation for calls, drain-on-dispose in the calls adapters, in-memory per-call state written at call end (no store or audit write in the audio path)"}
+  - {id: call-transport-and-state, status: backlog, depends_on: [engine-turn-loop], title: "Transport implementation for calls, drain-on-dispose in the phone adapters, in-memory per-call state written at call end (no store or audit write in the audio path)"}
   - {id: screening-rules, status: backlog, depends_on: [engine-turn-loop], title: "Screening on top of the engine: what to find out, what counts as a fit, per receptionist settings"}
-  - {id: forward-to-operator, status: backlog, depends_on: [calls-adapters-x3, screening-rules], title: "Forward a fitting call to the operator; detect that the operator could not be reached"}
+  - {id: forward-to-operator, status: backlog, depends_on: [phone-channel-adapters-x3, screening-rules], title: "Forward a fitting call to the operator; detect that the operator could not be reached"}
   - {id: calendar-fallback, status: backlog, depends_on: [forward-to-operator], title: "calendar capability contract and adapters; book a call when forwarding fails"}
-  - {id: call-memory, status: backlog, depends_on: [engine-turn-loop], title: "Built-in memory records caller, call summary and outcome per receptionist"}
-  - {id: real-call-acceptance, status: backlog, depends_on: [forward-to-operator, calendar-fallback, call-memory], title: "Acceptance: a real inbound call on each of the three phone providers, end to end, from a wizard-built receptionist in a container"}
+  - {id: call-memory, status: backlog, depends_on: [engine-turn-loop], title: "Built-in memory records caller, call summary and outcome per receptionist, keyed on contact"}
+  - {id: call-recording, status: backlog, depends_on: [phone-channel-adapters-x3], title: "Recording behind the reserved settings block: audio default per receptionist, per-call toggle by the operator (CLI, API, MCP) and by telling the receptionist, announcement, audit; a caller can stop recording but never start it or change another setting"}
+  - {id: call-operations, status: backlog, depends_on: [phone-channel-adapters-x3], title: "Operations for calls and recording (list calls, show transcript, toggle recording) on the CLI, API and MCP with scopes and confirmation; parity test stays green"}
+  - {id: call-outcomes, status: backlog, depends_on: [screening-rules], title: "Call outcome is forward to the operator or take a message (D35); the message is stored and surfaced to the operator"}
+  - {id: conversation-safety-rules-limits, status: backlog, depends_on: [engine-turn-loop], title: "Conversation safety (D38, D42): fixed rules the other party cannot change (TrustedRules from a RulesProvider only), and code-enforced limits (memory scope, tool access, turn, time, silence, cost and output budgets, per-receptionist concurrency) using the reserved ConversationLimits type and the OutputGuard; the code-enforced cases (C) of docs/research/conversation-safety-test-catalogue.md must always pass"}
+  - {id: conversation-monitor, status: backlog, depends_on: [conversation-safety-rules-limits], title: "Conversation monitor outside the model that can end, hand off or restart a live conversation through GuardVerdict (D38), built to the monitor requirements in docs/research/conversation-safety-test-catalogue.md (inline deterministic checks, optional scored layer, fail closed, one restart, audited verdicts, terminate within 500 ms); required for acceptance"}
+  - {id: adversarial-suite, status: backlog, depends_on: [conversation-monitor, voice-runtime-adapters, llm-adapters-x3], title: "Adversarial test suite: the 37-case catalogue in docs/research/conversation-safety-test-catalogue.md (override, extraction, loop and nonsense, tools and actions, voice-specific, memory poisoning, resource abuse) run against every voice runtime and model combination; code cases always pass, monitor cases within a stated failure budget; results feed the A/B safety score (D38); required for acceptance"}
+  - {id: ab-runner-metrics, status: backlog, depends_on: [voice-runtime-adapters], title: "A/B runner using the reserved per-session adapter selection hook, with comparison metrics: latency to first audio, interruption handling, task success, safety score, cost per minute (D34)"}
+  - {id: own-platform-receptionist, status: backlog, depends_on: [local-talk-channel, call-outcomes], title: "Acceptance step two (D39): a receptionist for the operator's own agent platform that the operator can talk to by voice"}
+  - {id: real-call-acceptance, status: backlog, depends_on: [forward-to-operator, calendar-fallback, call-memory, call-recording, adversarial-suite, own-platform-receptionist], title: "Acceptance: one real inbound call on one carrier, end to end, from a wizard-built receptionist in a container, plus the contract suites passing on all three carriers"}
   - {id: first-release, status: backlog, depends_on: [real-call-acceptance], title: "Release workflow, release gate, SECURITY.md, history scan and fresh-history decision; dev -> main; tag and GitHub release 0.1.0"}
+  - {id: live-calls-other-carriers, status: backlog, depends_on: [real-call-acceptance], title: "Live calls on the other two carriers right after the release; they do not hold it (D25)"}
+  - {id: cost-pricing-study, status: backlog, depends_on: [first-release], title: "Follow-up research item (D40), right after release: cost and pricing study (running cost per receptionist and per call-minute, own hardware versus hosted, competitive pricing, pricing options); informs the separate wrapper product; billing stays out of Cardea (D8)"}

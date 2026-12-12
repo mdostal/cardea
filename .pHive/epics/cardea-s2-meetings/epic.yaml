@@ -1,18 +1,25 @@
 name: cardea-s2-meetings
-title: "Joining meetings: the same screener joins a meeting and holds the conversation there"
-status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
-target_codebase: /pantheon/code/cardea
+title: "Joining meetings: the receptionist handles a calendar invite and joins the meeting by itself, then holds the conversation there"
+status: backlog   # outline only (operator, 2026-12-11; amended 2026-12-12 for D30, D31, D33; D35 added 2026-12-12); run /plugin-hive:plan in full before executing
+target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls
 version_bump: minor   # proposed
-decisions: [D17, D21, D22, D24]
+order_note: "epic 3 of 5; epics 3 and 4 (text channels) may swap; meetings is one of the top two capabilities with phone (D35)"
+decisions: [D17, D21, D22, D24, D27, D29, D30, D31, D33, D35]
 open_for_planning:
-  - "How a receptionist joins a meeting: dial the meeting's phone bridge through the calls capability, a meeting-bot service, or a native client per platform; which platforms first"
-  - "How it is invited or told to join (calendar event, link, operator command)"
-  - "Consent and announcing itself in a meeting with several people"
+  - "Headline (D35): the receptionist handles a calendar invite and joins the meeting by itself, with no operator step; with phone this is one of the top two capabilities"
+  - "Join order (D33): dial in over the phone path first when the invite carries a number; then a browser-join bot adapter (joinly-style, or Attendee called over HTTP); then a hosted bot service adapter (Recall.ai or similar). Which platforms first"
+  - "How it is invited or told to join (calendar event, link, operator command through the CLI, API or MCP)"
+  - "Consent and announcing itself in a meeting with several people; recording rules from D26 apply"
+  - "Which meeting platform behaviours are unstable: Zoom external-guest joining, Teams anonymous join, Meet dial-in only on some editions; platform terms on automated participants"
+  - "Whether the channel live-kind contract needs the can_join_meeting feature to move into the engine"
 stories:   # outline, not agent-ready
-  - {id: meetings-contract, status: backlog, depends_on: [], title: "meetings capability contract: join, speak, listen, leave"}
-  - {id: meetings-adapters-x3, status: backlog, depends_on: [meetings-contract], title: "Three ways to join, starting with dial-in through the calls capability (D24)"}
-  - {id: meeting-screening, status: backlog, depends_on: [meetings-adapters-x3], title: "Screening conversation in a meeting with more than one other party; announce and consent"}
-  - {id: join-triggers, status: backlog, depends_on: [meetings-contract], title: "Wizard and settings for when a receptionist joins a meeting"}
-  - {id: meeting-acceptance, status: backlog, depends_on: [meeting-screening, join-triggers], title: "Acceptance: a receptionist joins a real meeting and screens it"}
+  - {id: invite-handling-auto-join, status: backlog, depends_on: [meetings-contract], title: "Headline (D35): the receptionist reads a calendar invite and joins the meeting by itself at the start time, using whichever join adapter fits the invite"}
+  - {id: meetings-contract, status: backlog, depends_on: [], title: "Meeting-join contract on the channel capability (live kind, feature can_join_meeting): join, speak, listen, leave"}
+  - {id: meetings-dial-in, status: backlog, depends_on: [meetings-contract], title: "Dial-in adapter first: join through the phone path with the meeting id and passcode sent as DTMF"}
+  - {id: meetings-browser-join, status: backlog, depends_on: [meetings-contract], title: "Browser-join adapter (Chromium with virtual audio, behind an adapter, optional sidecar)"}
+  - {id: meetings-hosted-bot, status: backlog, depends_on: [meetings-contract], title: "Hosted bot service adapter behind the same contract, with a contract suite shared by all three ways to join (D24)"}
+  - {id: meeting-screening, status: backlog, depends_on: [meetings-dial-in], title: "Screening conversation in a meeting with more than one other party; announce and consent"}
+  - {id: join-triggers, status: backlog, depends_on: [meetings-contract], title: "Wizard, settings and operations (CLI, API, MCP) for when a receptionist joins a meeting"}
+  - {id: meeting-acceptance, status: backlog, depends_on: [meeting-screening, join-triggers], title: "Acceptance: a receptionist joins a real meeting by dial-in and screens it; the other two adapters pass their contract suites"}

@@ -1,0 +1,10 @@
+# Research
+
+Committed research studies that back the decisions in `docs/deep-dive/02-decisions-and-open-questions.md`. Each study states the date its facts were checked; prices and versions change.
+
+| Study | Topic | Related decisions |
+|---|---|---|
+| [voice-runtime-comparison.md](voice-runtime-comparison.md) | Voice runtime options (LiveKit Agents, Pipecat, OpenAI realtime, carrier-run speech, hosted platforms, home-built), costs, adapter order, meeting reuse, and how to A/B test runtimes | D31, D34, D35 |
+| [conversation-safety-test-catalogue.md](conversation-safety-test-catalogue.md) | The 37-case adversarial test catalogue, the monitor requirements, the three-layer defence and how the catalogue is run against every runtime and model pair | D38, D41, D42 |
+
+Further studies will be added here: meeting bots, memory, channels, and the planned email-outreach presentation study (D36).

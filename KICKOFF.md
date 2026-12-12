@@ -10,15 +10,16 @@ An ungated public booking link lets any cold salesperson, agency reseller, or ca
 2. **Zero blind meetings.** Every meeting that *does* earn a slot (or arrives externally via Retrofit Shield) gets automatic **Call Openers**, a **1-screen Cheatsheet**, an internal **Pre-Call Dossier**, and a **direct link to notes/pre-work** copied straight into the linked private/companion calendar description or emailed to the operator's linked inbox.
 3. **Zero friction for people who belong there.** Verified clients, warm referrals, hiring managers tied to active GigRadar applications, and active Suada prospects fast-track cleanly.
 
-## Epic order (as of 2026-12-11, D8–D24)
+## Epic order (as of 2026-12-12, D8–D40)
 
-The core purpose is a conversational screener that joins phone calls and meetings (D21).
+The core purpose is a conversational screener that joins phone calls and meetings (D21). One agent is reachable on every channel over the same engine and memory (D30); the first release is phone only (D32).
 
-1. **Standalone foundation**: service, several receptionists per install, settings and setup wizard framework, adapter mechanism, secrets, CI. Merges to `dev` as a milestone.
-2. **Conversation engine and phone calls**: an extractable back-and-forth conversation module with built-in memory (D22); phone number, call, speech and LLM adapters, each working with three providers from the start (D24); the wizard binds a number; the receptionist takes a call, screens it, forwards it if it fits, otherwise books on the calendar. The first release follows (D23).
-3. **Joining meetings**: the same screener joins a meeting.
-4. **Deeper memory and knowledge graph, response rules, receptionist types** (incoming calls only, full, internal call centre with a different memory adapter).
-5. Later, order to be set: self-hosting guide, calendar briefings for existing bookings (Retrofit Shield, S1 below), web chat front desk (S2), operator queue (S3), tier tokens (S5), email intake (S6), Pantheon mode.
+1. **Standalone foundation** (eleven PRs): service, several receptionists per install, settings and setup wizard framework, adapter mechanism, secrets, one operations layer behind the CLI, an operator API and an MCP server (D27), CI. Merges to `dev` as a milestone.
+2. **Conversation engine and phone calls**: an extractable back-and-forth conversation module with built-in memory (D22); a voice runtime adapter built against Pipecat and LiveKit Agents together (D31); three phone carriers and three providers each for speech-to-text, text-to-speech and the LLM (D24); the wizard binds a number; the receptionist takes a call, screens it, forwards it if it fits, otherwise books on the calendar. One live call cuts the first release; all three carriers pass the contract suites and get live calls right after (D25). Recording is configurable per receptionist and per call (D26). The first slice is a local talk-to-it channel on the operator's machine with no phone number (D39); LiveKit Agents first, Pipecat second, with A/B comparison of runtimes (D34); a call ends by forwarding to the operator or taking a message (D35); conversation safety is built and tested (D38); acceptance order is local, then the operator's own agent-platform receptionist, then one live number; the cost and pricing study follows right after release (D40).
+3. **Joining meetings**: the same screener joins a meeting, dial-in first, then browser-join and hosted-bot adapters. The headline: it handles a calendar invite and joins by itself (D35). Phone and meetings are the two top capabilities.
+4. **Text channels**: Slack first through the Chat SDK behind the channel adapter, contact identity linking with operator approval, A2A exposure, shared memory across voice and text. Epics 3 and 4 may swap. Email outreach is a later part, gated on the email presentation study (D36). After planning, epics and stories are filed as tickets in the operator's agent platform and built there (D37).
+5. **Deeper memory and knowledge graph, response rules, receptionist types** (incoming calls only, full, internal call centre with a different memory adapter).
+6. Later, order to be set: self-hosting guide, calendar briefings for existing bookings (Retrofit Shield, S1 below), web chat front desk (S2), operator queue (S3), tier tokens (S5), email intake (S6), Pantheon mode.
 
 The slice table below is the original plan. Its descriptions still hold for the epics that implement them; its order and its Pantheon dependencies do not.
 

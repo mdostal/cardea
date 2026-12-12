@@ -10,7 +10,7 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Receptionist**: the unit an operator creates and runs (D10). Each has its own persona, policy, calendars, sender identities and knowledge graph. One install runs several; the first must be easy to stand up. Records are scoped by `receptionist_id`. Where older docs say "brand-scoped" or `brand_id`, read "receptionist-scoped".
 - **Knowledge graph**: one receptionist's own store of what it knows: people, companies, how they relate to the operator, what the operator offers, and what has happened before. Split into what may be said to a visitor and what is internal only. Never shared between receptionists.
 - **Wrapper product**: a later, separate repository that hosts many customers' receptionists and owns accounts, billing, metering and secret injection (D8). Not part of Cardea.
-- **Adapter**: one interchangeable implementation behind a capability's wrapper layer (D17). Capabilities: phone number provider, LLM, speech-to-text, text-to-speech, memory, calendar, email. A person picks and configures adapters in the wizard and in settings.
+- **Adapter**: one interchangeable implementation behind a capability's wrapper layer (D17). Capabilities: channel (message and live kinds), phone number provider, voice runtime, LLM, speech-to-text, text-to-speech, memory, calendar, email. A person picks and configures adapters in the wizard and in settings.
 - **Wizard / settings**: the simple guided setup that stands up a receptionist (bind a phone number, pick models, pick memory, connect a calendar) and the settings that change those choices later (D16).
 - **Memory**: a receptionist's own built-in memory system, replaceable or extendable by other memory adapters (D18). The knowledge graph is what the built-in memory holds.
 - **Capability level**: how much a receptionist is allowed to do (D19). Basic: take a call, screen it, forward to the operator if it fits, otherwise book on the calendar. Next: answer from knowledge within response rules the operator sets. A receptionist type (incoming calls only, full, internal call centre) is a level plus its adapters.
@@ -19,6 +19,15 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Conversation engine**: the extractable module that runs a back-and-forth conversation with memory (D22). It knows nothing about receptionists; screening, forwarding and booking sit on top of it. Other products can reuse it.
 - **First call**: the opening conversation, which Cardea always takes herself. Text chat from S2, voice from S4.
 - **BookingRequest / intake session**: the one normalized record that all four intake channels (widget, chat, external webhook, email) produce. Stored in `intake_sessions`.
+- **Operation**: one named action in the operations registry `{name, description, input, output, scopes, confirm?, handler}` (D27). Every CLI command wraps one; the operator API and the MCP server are generated from the same list.
+- **Approval-required operation**: an operation in the protected class (D41): `may_respond` true, raising the level to `responding`, changing an adapter, rotating a token, install settings, recording defaults, the fixed conversation rules, and any secret entry. Over the API and MCP it only creates a pending approval with an id; it takes effect when a human runs `cardea approve <id>` at a terminal. An approvals port is reserved for an external service later.
+- **Untrusted envelope**: the separate `untrusted` field in API and MCP output that holds text from outside (transcripts, caller names, memory entries, audit detail, brand and blurb), length-capped and stripped of control characters, with a fixed note that it is quoted data, not instructions (D41).
+- **Contact assurance**: how far a contact's identity is trusted: `claimed`, `carrier_attested` or `verified`. Set only by the channel adapter, never by the model or by what someone says; private memory for a contact needs at least `carrier_attested` (D42).
+- **Output guard**: the engine port that checks every reply and partial reply before anything reaches the transport, so a leak or a banned output is stopped before it is spoken (D42).
+- **Control surface**: a way for the operator to drive Cardea: the CLI, the operator HTTP API under `/api/v1/` or an MCP server (stdio, or Streamable HTTP on the operator listener). All three are thin surfaces over operations; none exists on the public listener.
+- **Channel (message / live)**: one capability for ways a contact reaches the receptionist (D30, D32). Kind `message` is threaded text (Slack and others); kind `live` is duplex audio (phone, meetings). Each channel adapter declares features such as text, audio, dtmf, threads and can_join_meeting.
+- **Voice runtime**: an adapter that wraps an existing real-time voice framework (Pipecat, LiveKit Agents) and calls the conversation engine once per turn (D31). Reserved in the foundation with types only.
+- **Contact**: the person on the other side, one record per receptionist whatever channel they use. Identity and memory are keyed on contact and receptionist, never on a channel session.
 - **Pipeline stages**: 1 intake, 2 provenance and trust lookup, 3 vetting and OSINT, 4 policy and routing, 5 booking fulfilment and dossier, 6 post-call feedback. See `docs/deep-dive/00-preface.md` §2.
 - **Provenance**: where a requester came from and what history exists, looked up in Rolodex, Suada, GigRadar, Mnemosyne, allow/blocklists and email metadata.
 - **Vetting / OSINT**: bounded-time checks on a stranger: RDAP domain age, DNS/MX, live company site, red-flag detection. Cached 24h per domain.
@@ -42,7 +51,10 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Standalone mode vs Pantheon mode**: standalone (OAuth, REST, local SQLite) is what ships first and must be complete on its own (D9). Pantheon mode, through the sibling gods, is a later optional tie-in behind the same connector interfaces.
 - **Sibling gods**: Janus (operator UI), Portunus (secrets), Heimdall (LLM routing), Rolodex (contacts), Mnemosyne (memory), Consus / Votum (approvals), Echo (voice), Suada (leads), GigRadar (jobs), Argus (telemetry), Hermes (notifications and agents).
 - **L2 service**: Pantheon's contract for a god that runs as an HTTP service with `/health`, registered in `pantheon.gods.yaml`.
-- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D24**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
+- **Conversation monitor**: a port outside the model that observes a live conversation's turns and events and may return a guard verdict (allow, refuse, end, handoff) to end, hand off or restart it (D38).
+- **Conversation limits**: hard limits enforced in code outside the model: max turns, max duration, max repeated replies, max output length per turn (D38).
+- **A/B comparison**: running two adapters of one capability on separate shares of sessions and comparing latency to first audio, interruption handling, task success, safety score and cost per minute (D34).
+- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D42**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
 
 ## Key paths
 
@@ -68,6 +80,6 @@ No application code exists yet. S0 adds the source paths; list them here when it
 
 - `docs/deep-dive/00-preface.md`: pipeline, taxonomy, verdicts, dossier format, non-goals.
 - `docs/deep-dive/01-architecture-and-contracts.md`: threat model, API, webhooks, MCP tools, adapters, data model.
-- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D24.
+- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D42.
 - `docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`: voice pipeline, phone provisioning, cost tiers.
 - `pantheon-v2/docs/PANTHEON-CONTRACTS.md` and `pantheon-v2/docs/PORTS.md`: the L2 contract and port registry (sibling repo).

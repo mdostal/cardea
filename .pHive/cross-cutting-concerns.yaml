@@ -188,3 +188,66 @@ concerns:
       - "Receptionist-specific rules live in the application, on top of the engine"
       - "New capabilities are added as an id, a contract and adapters, with wizard steps and a doctor check"
 
+
+  - id: operation-parity
+    name: Every command is an operation on every control surface
+    description: >
+      Each CLI command is a thin wrapper over an operation in the one operations registry
+      (name, description, input and output schemas, scopes, optional confirmation, handler),
+      and the operator API and the MCP server are generated from the same registry (D27).
+      A command with its own logic, or an operation missing from a surface without an entry
+      and a reason on the exclusion list, is a defect. The public listener never imports or
+      mounts operations.
+    applies_when: >
+      Story adds, changes or removes a CLI command, a setting, an adapter step or anything an
+      operator can do
+    planning_prompt: >
+      Which operation does this add or change? Which scopes does it need, does it need a
+      confirmation naming the change, and does its output ever hold a secret or guest text?
+      Is it on the CLI, the API and MCP, or on the exclusion list with a reason?
+    implementation_checklist:
+      - "The command is a thin wrapper over a registered operation and holds no logic"
+      - "The operation declares scopes; a mutating operation needs write or admin"
+      - "Confirmation is a confirm field that names the change, and may_respond cannot be raised by a script"
+      - "No output schema holds a secret value; guest-derived text is returned only as data"
+      - "The mutating call writes an audit row with its surface (cli, api or mcp)"
+      - "The parity test passes, or the exclusion list gains an entry with a reason in the same PR"
+
+  - id: reuse-before-build
+    name: Wrap what exists before building it
+    description: >
+      Before building a capability, check whether an existing open-source or hosted building
+      block does it and wrap that behind an adapter (D29, D33). Cardea builds the glue, policy
+      and safety rules, not real-time voice loops, model abstraction, meeting bots or chat
+      platform clients. Choices and rejections are recorded in the reuse brief.
+    applies_when: >
+      Story introduces a new capability, adapter, protocol client or dependency, or reimplements
+      something a maintained library already does
+    planning_prompt: >
+      Which existing framework, SDK or service covers this? What is its licence, maintenance
+      state and footprint? What stays Cardea's own, and which adapter wraps the rest?
+    implementation_checklist:
+      - "The reuse brief was read and the choice matches it, or the brief is updated in the same PR"
+      - "The reused piece sits behind an adapter or one wrapper file so it can be swapped"
+      - "Licence is compatible with MIT; versions, stars and prices quoted are dated and marked unverified"
+      - "Dependencies are added to the application, never to the engine package (zod peer only)"
+
+  - id: conversation-safety
+    name: Conversation safety is layered and tested (D38)
+    description: >
+      The receptionist takes no overrides from the other party, gives up nothing beyond its own
+      receptionist's memory and knowledge, and cannot be driven into loops or stalls. Three layers:
+      fixed rules stated up front that the other party cannot change; hard limits in code outside
+      the model (memory scope, tool access, turn, time, repeat and output budgets); a monitor that
+      can end, hand off or restart a live conversation.
+    applies_when: >
+      Story touches the conversation engine, a voice runtime or model adapter, prompts, limits,
+      the monitor, or anything a live other party can influence
+    planning_prompt: >
+      Which of the three layers does this story touch? What can the other party say to change a
+      rule, reach data or cause repetition, and which limit or monitor verdict stops it?
+    implementation_checklist:
+      - "Fixed rules are stated up front and no turn content can change them"
+      - "Limits (memory scope, tool access, budgets) are enforced in code, not by the prompt"
+      - "The monitor can end, hand off or restart and its verdict is audited"
+      - "Override, loop-bait and extraction tests run against every voice runtime and model combination touched"
