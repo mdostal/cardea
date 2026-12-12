@@ -18,6 +18,8 @@ import type {
   OperationServices,
   ReceptionistSummary,
 } from '../operations/types.js';
+import type { TypeId } from '../settings/schema.js';
+import { seedSettings } from '../settings/service.js';
 import {
   createReceptionistDatabase,
   RECEPTIONIST_APPLICATION_ID,
@@ -47,6 +49,8 @@ export interface ReceptionistInput {
   slug: Slug;
   brand: string;
   blurb: string;
+  /** The receptionist's type, which names the settings it starts with; the default type when left out. */
+  type?: TypeId;
 }
 
 const RECEPTIONIST_SECRETS = 'secrets.env';
@@ -134,8 +138,13 @@ async function createIn(
     brand: input.brand,
     blurb: input.blurb,
   });
-  // Closed before the rename, so the journal files are folded into the database and gone.
-  await built.close();
+  // The settings of its type, with one audit row per seeded group (B5.1, B5.16).
+  try {
+    await seedSettings(built, { receptionistId: id, ...(input.type ? { type: input.type } : {}) });
+  } finally {
+    // Closed before the rename, so the journal files are folded into the database and gone.
+    await built.close();
+  }
   mkdirPrivate(join(work.dir, RECEPTIONIST_ADAPTERS));
   closeSync(
     openPrivate(join(work.dir, RECEPTIONIST_SECRETS), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL),

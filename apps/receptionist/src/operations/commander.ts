@@ -6,6 +6,7 @@ import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import { resolveHome } from '../home/resolve.js';
+import type { ConfirmedVia } from '../log/audit.js';
 import { createOperationContext } from './context.js';
 import { OperationError } from './registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from './types.js';
@@ -114,10 +115,17 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       if (runtime.registry.get(operation.name) !== operation) {
         throw new Error(`The operation ${operation.name} is not in the registry.`);
       }
-      const confirmed = await confirmation(operation, input, opts.yes === true, runtime);
+      const confirmedVia = await confirmation(operation, input, opts.yes === true, runtime);
       const home = resolveHome({ flag: opts.home, env: runtime.env });
-      const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
-      const output = await runtime.registry.invoke(ctx, operation.name, input, { confirmed });
+      const ctx = createOperationContext({
+        home,
+        via: 'cli',
+        services: runtime.services,
+        ...(confirmedVia ? { confirmedVia } : {}),
+      });
+      const output = await runtime.registry.invoke(ctx, operation.name, input, {
+        confirmed: confirmedVia !== undefined,
+      });
       runtime.stdout(formatOutput(output, { json: opts.json === true }));
     } catch (error) {
       const message =
@@ -129,20 +137,20 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
   return command;
 }
 
-/** True when the call is confirmed; false when the operation needs no confirmation for this input. */
+/** How the call was confirmed (`--yes` or a person at the prompt); undefined when the operation needs no confirmation for this input. */
 async function confirmation(
   operation: AnyOperation,
   input: Record<string, unknown>,
   yes: boolean,
   runtime: CliRuntime,
-): Promise<boolean> {
+): Promise<ConfirmedVia | undefined> {
   const confirm = operation.confirm;
-  if (confirm === undefined) return false;
+  if (confirm === undefined) return undefined;
   const parsed = operation.input.safeParse(input);
   // An invalid input fails in invoke with the field errors.
-  if (!parsed.success || !confirm.required(parsed.data)) return false;
+  if (!parsed.success || !confirm.required(parsed.data)) return undefined;
   const description = confirm.describe(parsed.data);
-  if (yes && confirm.scriptable) return true;
+  if (yes && confirm.scriptable) return 'yes-flag';
   if (runtime.confirm === undefined) {
     throw new OperationError(
       confirm.scriptable
@@ -151,5 +159,5 @@ async function confirmation(
     );
   }
   if (!(await runtime.confirm(description))) throw new OperationError('Cancelled; nothing changed.');
-  return true;
+  return 'prompt';
 }

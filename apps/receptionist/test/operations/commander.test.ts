@@ -9,6 +9,7 @@ import { receptionistAddOperation, receptionistListOperation } from '../../src/o
 import { createOperationRegistry } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import type { Slug } from '../../src/store/slug.js';
+import { unusedSettingsServices } from '../support/settings-stubs.js';
 
 function services(): OperationServices {
   return {
@@ -26,6 +27,7 @@ function services(): OperationServices {
     listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
+    ...unusedSettingsServices,
   };
 }
 

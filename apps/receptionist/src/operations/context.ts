@@ -1,5 +1,5 @@
 import type { HomePath } from '../home/resolve.js';
-import type { AuditActor } from '../log/audit.js';
+import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { OperationContext, OperationServices, OperationVia } from './types.js';
 
 /** The context every handler gets: the resolved home, who acts, which surface the call came through and the core services. */
@@ -8,11 +8,13 @@ export function createOperationContext(opts: {
   via: OperationVia;
   services: OperationServices;
   actor?: AuditActor;
+  confirmedVia?: ConfirmedVia;
 }): OperationContext {
   return Object.freeze({
     home: opts.home,
     actor: opts.actor ?? 'operator',
     via: opts.via,
+    ...(opts.confirmedVia ? { confirmedVia: opts.confirmedVia } : {}),
     services: opts.services,
   });
 }
