@@ -38,7 +38,21 @@ export interface MessageStorePort {
   markRead(id: string, at: string): Promise<void>;
 }
 
+/**
+ * Whether a call's contact was remembered (s1-call-outcomes). A contact below
+ * `carrier_attested` is not (B5.25, D42).
+ */
+export type CallMemoryNote = 'remembered' | 'not remembered: assurance' | 'not remembered: error';
+
 /** Receives each call's outcome once, at call end, never in the audio path. */
 export interface OutcomeSink {
-  record(entry: { sessionId: string; contactId: string; outcome: CallOutcome; message?: MessageRecord }): Promise<void>;
+  record(entry: {
+    sessionId: string;
+    contactId: string;
+    outcome: CallOutcome;
+    message?: MessageRecord;
+    /** The post-call summary (untrusted data, provenance `summary`). */
+    summary?: string;
+    memory?: CallMemoryNote;
+  }): Promise<void>;
 }
