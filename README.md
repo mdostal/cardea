@@ -72,3 +72,17 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 - [`docs/deep-dive/01-architecture-and-contracts.md`](docs/deep-dive/01-architecture-and-contracts.md) — system boundaries, threat model, API/MCP/webhook contracts, Cal.com/Google Calendar/Email adapters, data schema, and Pantheon manifest
 - [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions vs. remaining kickoff questions
 - [`docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`](docs/deep-dive/03-oss-voice-telephony-and-cost-model.md) — OSS true voice AI receptionist, phone number provisioning, unit cost model, no-show circle-back, and standalone vs. Pantheon mode
+
+## Development
+
+Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
+
+```sh
+npm ci
+npm run build
+npm run lint
+npm run typecheck
+npm test
+```
+
+Set `TMPDIR` to a scratch directory outside the repository before running the tests: they copy the engine source into temp directories to prove the boundary checks fail on planted imports.
