@@ -10,7 +10,7 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
-const { coreServices } = await import('../core/init.js');
+const { cliServices } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 
@@ -19,7 +19,7 @@ setPrivateUmask();
 
 const program = createProgram({
   registry: operations,
-  services: coreServices,
+  services: cliServices(),
   env: process.env,
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),

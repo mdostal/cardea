@@ -237,8 +237,8 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
   }
 }
 
-/** The core functions as the operations layer receives them (`ctx.services`); built into the CLI by cli/main.ts. */
-export const coreServices: OperationServices = {
+/** The instance and receptionist functions of `ctx.services`; cli/main.ts joins them with the adapter services. */
+export const coreServices: Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'listReceptionists'> = {
   initInstance,
   createReceptionist: (home, input) => createReceptionist(home, input),
   listReceptionists,

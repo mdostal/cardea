@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Command } from 'commander';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createProgram } from '../../src/cli/program.js';
-import { coreServices } from '../../src/core/init.js';
+import { cliServices } from '../../src/cli/services.js';
 import { operations } from '../../src/operations/index.js';
 import { baseConfig } from '../screening/fixtures.js';
 import { conversationFixture } from '../support/scripted-conversation.js';
@@ -19,7 +19,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 function talkCommand(): Command {
   const program = createProgram({
     registry: operations,
-    services: coreServices,
+    services: cliServices(),
     env: {},
     stdout: () => undefined,
     stderr: () => undefined,

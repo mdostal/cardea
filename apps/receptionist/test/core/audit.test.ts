@@ -30,6 +30,9 @@ describe('audit (B2.5)', () => {
       ['actor', 'TEXT'],
       ['at', 'TEXT'],
       ['receptionist_id', 'TEXT'],
+      // Set only on adapter_selected rows (0002_adapter_selected.sql); both are checked ids.
+      ['session_id', 'TEXT'],
+      ['adapter_id', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -40,6 +43,8 @@ describe('audit (B2.5)', () => {
         actor: 'operator',
         at: expect.stringMatching(ISO),
         receptionist_id: a.id,
+        session_id: null,
+        adapter_id: null,
       },
     ]);
 
@@ -100,5 +105,47 @@ describe('audit (B2.5)', () => {
       ['receptionist_blocked', a.id],
       ['receptionist_ready', a.id],
     ]);
+  });
+
+  it('an adapter_selected row holds a session id and an adapter id, and nothing free', async () => {
+    const { registry, a, store } = await setup();
+    const row = { kind: 'adapter_selected', actor: 'system', receptionistId: a.id } as const;
+    await writeAudit(store, { ...row, sessionId: 'session-0001', adapterId: 'secrets.local' });
+    await writeAudit(store, { ...row, sessionId: 'CA0123:leg-2', adapterId: 'voice_runtime.carrier_speech' });
+    expect(
+      await store.all("select kind, actor, session_id, adapter_id from audit_log where kind = 'adapter_selected'"),
+    ).toEqual([
+      { kind: 'adapter_selected', actor: 'system', session_id: 'session-0001', adapter_id: 'secrets.local' },
+      {
+        kind: 'adapter_selected',
+        actor: 'system',
+        session_id: 'CA0123:leg-2',
+        adapter_id: 'voice_runtime.carrier_speech',
+      },
+    ]);
+
+    const secret = 'canary-value-0000000000000000';
+    const bad: unknown[] = [
+      // Both ids are required, and both are ids: no spaces, no free text.
+      { ...row, adapterId: 'secrets.local' },
+      { ...row, sessionId: 'session-0001' },
+      { ...row, sessionId: `said ${secret}`, adapterId: 'secrets.local' },
+      { ...row, sessionId: 'session-0001', adapterId: `secrets.local ${secret}` },
+      { ...row, sessionId: 'session-0001', adapterId: 'Secrets.Local' },
+      { ...row, sessionId: 'session-0001', adapterId: 'secrets.local', note: secret },
+      // Other kinds take neither.
+      { kind: 'receptionist_created', actor: 'system', receptionistId: a.id, sessionId: 'session-0001' },
+      { kind: 'receptionist_ready', actor: 'system', receptionistId: a.id, adapterId: 'secrets.local' },
+    ];
+    for (const refused of bad) {
+      const error = await writeAudit(store, refused as never).catch((e: unknown) => e as Error);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toMatch(/refused/);
+      expect((error as Error).message).not.toContain(secret);
+    }
+    expect(await store.all("select kind from audit_log where kind = 'adapter_selected'")).toHaveLength(2);
+
+    // The registry's audit holds lifecycle kinds only.
+    await expect(writeSystemAudit(registry as never, { kind: 'adapter_selected' } as never)).rejects.toThrow(/refused/);
   });
 });
