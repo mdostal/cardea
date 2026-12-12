@@ -97,7 +97,8 @@ export function numbersTwilioDescriptor(opts: NumbersTwilioOptions = {}): Adapte
     id: NUMBERS_TWILIO_ID,
     capability: 'numbers',
     title: 'Twilio numbers',
-    summary: 'Connects a Twilio account, searches and buys a number or picks an owned one, and binds its voice webhook.',
+    summary:
+      'Connects a Twilio account, searches and buys a number or picks an owned one, and binds its voice webhook.',
     firstParty: false,
     settingsVersion: 1,
     settingsSchema: TwilioNumbersSettingsSchema,

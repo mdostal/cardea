@@ -56,8 +56,10 @@ describe('numbers conformance', () => {
     expect(of('numbers.twilio').length).toBe(of('numbers.memory').length);
     expect(of('numbers.twilio').every((r) => r.passed)).toBe(true);
     expect(of('numbers.memory').every((r) => r.passed)).toBe(true);
-    expect(of('numbers.broken').filter((r) => !r.passed).map((r) => r.name)).toEqual([
-      'numbers conformance: numbers.broken > buy refuses without the typed number and buys with it',
-    ]);
+    expect(
+      of('numbers.broken')
+        .filter((r) => !r.passed)
+        .map((r) => r.name),
+    ).toEqual(['numbers conformance: numbers.broken > buy refuses without the typed number and buys with it']);
   });
 });

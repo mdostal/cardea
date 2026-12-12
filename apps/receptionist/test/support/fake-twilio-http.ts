@@ -23,7 +23,8 @@ export interface FakeErrorResponse {
   message?: string;
 }
 
-type Route = 'account' | 'available' | 'pricing' | 'incoming.list' | 'incoming.fetch' | 'incoming.create' | 'incoming.update';
+type Route =
+  'account' | 'available' | 'pricing' | 'incoming.list' | 'incoming.fetch' | 'incoming.create' | 'incoming.update';
 
 export interface FakeTwilioOptions {
   accountType?: 'Trial' | 'Full';

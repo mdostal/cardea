@@ -47,7 +47,8 @@ export function createTwilioNumbers(client: TwilioNumbersClient): NumbersAdapter
 
     async search(q) {
       const country = q.country.toUpperCase();
-      if (!COUNTRY.test(country)) throw new NumbersError('invalid', 'The country must be a two-letter ISO code, like US.');
+      if (!COUNTRY.test(country))
+        throw new NumbersError('invalid', 'The country must be a two-letter ISO code, like US.');
       if (q.areaCode !== undefined && !AREA_CODE.test(q.areaCode)) {
         throw new NumbersError('invalid', 'The area code must be 2 to 5 digits.');
       }

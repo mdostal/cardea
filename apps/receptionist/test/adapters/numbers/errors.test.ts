@@ -41,7 +41,13 @@ describe('numbers.twilio errors', () => {
         );
         expect(error).toBeInstanceOf(NumbersError);
         expect((error as NumbersError).kind).toBe(kind);
-        const shown = [(error as Error).message, String(error), inspect(error), JSON.stringify(error), (error as Error).stack ?? ''];
+        const shown = [
+          (error as Error).message,
+          String(error),
+          inspect(error),
+          JSON.stringify(error),
+          (error as Error).stack ?? '',
+        ];
         for (const text of shown) {
           expect(text).not.toContain(SENTINEL_SID);
           expect(text).not.toContain(SENTINEL_TOKEN);

@@ -189,7 +189,14 @@ export function createTwilioClient(opts: TwilioClientOptions): TwilioNumbersClie
         return {
           priceUnit: pricing.priceUnit,
           prices: pricing.phoneNumberPrices.map((p) => {
-            const row = p as { numberType?: unknown; number_type?: unknown; basePrice?: unknown; base_price?: unknown; currentPrice?: unknown; current_price?: unknown };
+            const row = p as {
+              numberType?: unknown;
+              number_type?: unknown;
+              basePrice?: unknown;
+              base_price?: unknown;
+              currentPrice?: unknown;
+              current_price?: unknown;
+            };
             const out: TwilioPriceRecord = { numberType: str(row.numberType ?? row.number_type) ?? '' };
             const base = str(row.basePrice ?? row.base_price);
             const current = str(row.currentPrice ?? row.current_price);
@@ -205,8 +212,7 @@ export function createTwilioClient(opts: TwilioClientOptions): TwilioNumbersClie
 
     listIncoming: () => call('list', async () => (await sdk.incomingPhoneNumbers.list()).map(incoming)),
 
-    fetchIncoming: (numberSid) =>
-      call('bind', async () => incoming(await sdk.incomingPhoneNumbers(numberSid).fetch())),
+    fetchIncoming: (numberSid) => call('bind', async () => incoming(await sdk.incomingPhoneNumbers(numberSid).fetch())),
 
     updateIncoming: (numberSid, u) =>
       call('bind', async () => incoming(await sdk.incomingPhoneNumbers(numberSid).update(u))),

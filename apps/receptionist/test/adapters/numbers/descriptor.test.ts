@@ -12,7 +12,9 @@ describe('numbers.twilio descriptor', () => {
     expect(registry.get(NUMBERS_TWILIO_ID)).toBe(descriptor);
 
     expect(descriptor.settingsSchema.safeParse({}).success).toBe(true);
-    expect(descriptor.settingsSchema.safeParse({ country: 'US', numberId: 'PN1', e164: '+14155550100' }).success).toBe(true);
+    expect(descriptor.settingsSchema.safeParse({ country: 'US', numberId: 'PN1', e164: '+14155550100' }).success).toBe(
+      true,
+    );
     expect(descriptor.settingsSchema.safeParse({ country: 'US', extra: 1 }).success).toBe(false);
     expect(descriptor.settingsSchema.safeParse({ e164: '4155550100' }).success).toBe(false);
 
@@ -22,7 +24,10 @@ describe('numbers.twilio descriptor', () => {
     ]);
 
     const account = descriptor.wizardSteps.find((s) => s.id === 'account');
-    expect(account?.fields.filter((f) => f.kind === 'secret').map((f) => f.name)).toEqual(['ACCOUNT_SID', 'AUTH_TOKEN']);
+    expect(account?.fields.filter((f) => f.kind === 'secret').map((f) => f.name)).toEqual([
+      'ACCOUNT_SID',
+      'AUTH_TOKEN',
+    ]);
     expect(account?.help).toMatch(/sign up/i);
     const number = descriptor.wizardSteps.find((s) => s.id === 'number');
     expect(number?.fields.find((f) => f.name === 'number_choice')?.choices).toEqual([
@@ -44,7 +49,11 @@ describe('numbers.twilio descriptor', () => {
       });
     const missing = await descriptor.doctor(ctx(['ACCOUNT_SID']));
     expect(missing).toEqual([
-      expect.objectContaining({ level: 'fail', message: expect.stringContaining('AUTH_TOKEN'), fix: expect.stringContaining('wizard') }),
+      expect.objectContaining({
+        level: 'fail',
+        message: expect.stringContaining('AUTH_TOKEN'),
+        fix: expect.stringContaining('wizard'),
+      }),
     ]);
     expect((await descriptor.doctor(ctx(['ACCOUNT_SID', 'AUTH_TOKEN'])))[0]?.level).toBe('ok');
     expect(http.requests).toHaveLength(0);

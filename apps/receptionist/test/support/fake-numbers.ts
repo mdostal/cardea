@@ -33,17 +33,20 @@ export function createFakeNumbers(opts: FakeNumbersOptions = {}): FakeNumbers {
       return { accountLabel: `In-memory carrier (${opts.trial ? 'trial' : 'full'})`, trial: opts.trial === true };
     },
     async search(q) {
-      if (!/^[A-Za-z]{2}$/.test(q.country)) throw new NumbersError('invalid', 'The country must be a two-letter ISO code.');
+      if (!/^[A-Za-z]{2}$/.test(q.country))
+        throw new NumbersError('invalid', 'The country must be a two-letter ISO code.');
       const limit = Math.max(1, Math.min(Math.floor(q.limit) || 1, NUMBERS_SEARCH_CAP));
       return offers
         .filter((e164) => q.contains === undefined || e164.includes(q.contains))
         .slice(0, limit)
-        .map((e164): NumberOffer => ({
-          offerId: `offer-${e164.slice(1)}`,
-          e164,
-          capabilities: { voice: true },
-          ...(opts.monthlyPrice ? { monthlyPrice: { ...opts.monthlyPrice } } : {}),
-        }));
+        .map(
+          (e164): NumberOffer => ({
+            offerId: `offer-${e164.slice(1)}`,
+            e164,
+            capabilities: { voice: true },
+            ...(opts.monthlyPrice ? { monthlyPrice: { ...opts.monthlyPrice } } : {}),
+          }),
+        );
     },
     async buy(offerId, confirm) {
       const e164 = `+${offerId.replace(/^offer-/, '')}`;
@@ -55,11 +58,13 @@ export function createFakeNumbers(opts: FakeNumbersOptions = {}): FakeNumbers {
       return { ...number };
     },
     async list() {
-      return [...owned.values()].map((n): OwnedNumber => ({
-        numberId: n.numberId,
-        e164: n.e164,
-        ...(n.voiceUrl ? { boundTo: n.voiceUrl } : {}),
-      }));
+      return [...owned.values()].map(
+        (n): OwnedNumber => ({
+          numberId: n.numberId,
+          e164: n.e164,
+          ...(n.voiceUrl ? { boundTo: n.voiceUrl } : {}),
+        }),
+      );
     },
     async bind(numberId, b) {
       const number = owned.get(numberId);
