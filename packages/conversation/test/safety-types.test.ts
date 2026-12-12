@@ -53,6 +53,8 @@ describe('conversation safety types', () => {
     >();
     expectTypeOf<ConversationLimits>().toEqualTypeOf<Required<ConversationLimits>>();
 
+    // The full runtime export list is snapshotted in contact-assurance.test.ts.
+    expect(Object.keys(engine)).toContain('validateLimits');
     // Types only: the safety ports add no runtime export.
     const safetyNames = [
       'ConversationLimits',
