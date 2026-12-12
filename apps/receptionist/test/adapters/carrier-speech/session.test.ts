@@ -1,5 +1,6 @@
 // S1.62: a final prompt becomes one party turn; the reply goes back as text
 // tokens ending `last: true`; caller text is data whatever it says.
+import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../../support/fake-relay.js';
 import { scriptedModel } from '../../support/scripted-conversation.js';
@@ -69,5 +70,33 @@ describe('carrier speech session', () => {
     const { call } = rig();
     const { session } = await call(scriptedModel(['Hello.']));
     expect(session?.setup()).toMatchObject({ type: 'setup', callSid: 'CA00000000000000000000000000000001' });
+  });
+
+  // Metric carrier_speech.turn_overhead_ms: prompt received to first text sent, instant model, 500 turns.
+  it('turn overhead stays under the target', async () => {
+    const { call } = rig();
+    const { relay } = await call(() => ({ say: 'Noted.' }));
+    const send = relay.socket.send;
+    let sentAt = 0;
+    relay.socket.send = (text) => {
+      sentAt = performance.now();
+      send(text);
+    };
+    const samples: number[] = [];
+    for (let i = 0; i < 500; i++) {
+      sentAt = 0;
+      const start = performance.now();
+      relay.say(`Turn ${i}.`);
+      await settle();
+      expect(sentAt).toBeGreaterThan(0);
+      samples.push(sentAt - start);
+    }
+    samples.sort((a, b) => a - b);
+    const median = ((samples[249] as number) + (samples[250] as number)) / 2;
+    console.info(
+      `carrier_speech.turn_overhead_ms median=${median.toFixed(3)} p95=${(samples[474] as number).toFixed(3)}`,
+    );
+    expect(relay.spoken()).toHaveLength(500);
+    expect(median).toBeLessThan(25);
   });
 });
