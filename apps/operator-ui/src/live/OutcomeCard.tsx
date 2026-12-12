@@ -13,7 +13,7 @@ export function OutcomeCard({ outcome }: { outcome: Outcome }) {
   return (
     <section className="outcome-card" aria-label="Call outcome" data-outcome={outcome.outcome}>
       <h2>{title}</h2>
-      {detail ? <p>{detail}</p> : null}
+      {detail ? <p className="detail">{detail}</p> : null}
       {outcome.outcome === 'message_taken' && outcome.messageId ? (
         <Link href={messageHref(outcome.messageId)}>Open the message</Link>
       ) : null}

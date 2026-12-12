@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { push, lineSeqs, lineTexts, renderPanel } from '../support/live';
+import { lineSeqs, lineTexts, push, renderPanel } from '../support/live';
 import { NO_FIT_MESSAGE } from '../support/recorded';
 
 describe('UI.35 replay', () => {

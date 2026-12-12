@@ -70,7 +70,8 @@ export function targetLabel(id: string | undefined): string {
 export function eventLineText(line: EventLine): string {
   switch (line.event) {
     case 'decision': {
-      const action = line.code === 'forward' ? `put through to ${targetLabel(line.targetId)}` : words(line.code, ACTIONS);
+      const action =
+        line.code === 'forward' ? `put through to ${targetLabel(line.targetId)}` : words(line.code, ACTIONS);
       return line.reason ? `decided: ${action} (${words(line.reason)})` : `decided: ${action}`;
     }
     case 'verdict':

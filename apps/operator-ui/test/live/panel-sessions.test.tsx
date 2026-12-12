@@ -11,7 +11,12 @@ describe('UI.40 sessions', () => {
   it('two sessions', async () => {
     const { services } = renderPanel();
     const first = live(NO_FIT_MESSAGE).filter((event) => event.seq <= 9);
-    const second = asSession(live(FIT_FORWARD).filter((event) => event.seq <= 8), 'stub-2', 100, 60_000);
+    const second = asSession(
+      live(FIT_FORWARD).filter((event) => event.seq <= 8),
+      'stub-2',
+      100,
+      60_000,
+    );
     push(services, first);
     push(services, second);
 
@@ -27,12 +32,18 @@ describe('UI.40 sessions', () => {
     expect(lineTexts().at(-1)).toBe('CardeaGot it, I will pass your message on. Goodbye.');
 
     // The chosen call ends while the other is still live: the panel moves to the live one.
-    push(services, NO_FIT_MESSAGE.filter((event) => event.seq >= 10));
+    push(
+      services,
+      NO_FIT_MESSAGE.filter((event) => event.seq >= 10),
+    );
     expect(screen.queryByRole('combobox', { name: 'Live call' })).toBeNull();
     expect(lineTexts().at(-1)).toBe('CardeaThank you, I will put you through now.');
 
     // A new call arriving after the others ended replaces the outcome card.
-    push(services, asSession(FIT_FORWARD, 'stub-2', 100, 60_000).filter((event) => event.seq > 108));
+    push(
+      services,
+      asSession(FIT_FORWARD, 'stub-2', 100, 60_000).filter((event) => event.seq > 108),
+    );
     expect(screen.getByRole('region', { name: 'Call outcome' }).textContent).toContain('Forwarded');
     push(services, asSession(live(NO_FIT_MESSAGE).slice(0, 1), 'stub-3', 200, 120_000));
     expect(screen.queryByRole('region', { name: 'Call outcome' })).toBeNull();
@@ -47,7 +58,11 @@ describe('UI.40 sessions', () => {
     const unstored = parseFrame(
       '12',
       'turn.heard',
-      JSON.stringify({ ...heard, untrusted: { text: { text: 'Off the record now.', source: 'party' } }, stored: false }),
+      JSON.stringify({
+        ...heard,
+        untrusted: { text: { text: 'Off the record now.', source: 'party' } },
+        stored: false,
+      }),
     );
     if (!unstored) throw new Error('frame did not parse');
     expect(unstored.stored).toBe(false);

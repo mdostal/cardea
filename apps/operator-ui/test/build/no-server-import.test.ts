@@ -21,8 +21,10 @@ function imports(text: string): { spec: string; typeOnly: boolean }[] {
   for (const match of text.matchAll(/(?:^|\n)\s*(import|export)\s+(type\s+)?[^'"]*?from\s+['"]([^'"]+)['"]/g)) {
     found.push({ spec: match[3] ?? '', typeOnly: Boolean(match[2]) });
   }
-  for (const match of text.matchAll(/(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g)) found.push({ spec: match[1] ?? '', typeOnly: false });
-  for (const match of text.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) found.push({ spec: match[1] ?? '', typeOnly: false });
+  for (const match of text.matchAll(/(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g))
+    found.push({ spec: match[1] ?? '', typeOnly: false });
+  for (const match of text.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g))
+    found.push({ spec: match[1] ?? '', typeOnly: false });
   return found;
 }
 

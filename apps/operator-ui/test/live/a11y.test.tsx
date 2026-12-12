@@ -37,7 +37,10 @@ describe('UI.41 accessibility', () => {
     const sizes = { scrollHeight: 1000, clientHeight: 200 };
     layout(log, sizes);
     sizes.scrollHeight = 1100;
-    push(services, NO_FIT_MESSAGE.filter((event) => event.seq === 8));
+    push(
+      services,
+      NO_FIT_MESSAGE.filter((event) => event.seq === 8),
+    );
     expect(log.scrollTop).toBe(900);
     expect(screen.queryByRole('button', { name: 'New lines' })).toBeNull();
 
@@ -47,7 +50,10 @@ describe('UI.41 accessibility', () => {
       fireEvent.scroll(log);
     });
     sizes.scrollHeight = 1200;
-    push(services, NO_FIT_MESSAGE.filter((event) => event.seq === 9));
+    push(
+      services,
+      NO_FIT_MESSAGE.filter((event) => event.seq === 9),
+    );
     expect(log.scrollTop).toBe(100);
     const button = screen.getByRole('button', { name: 'New lines' });
 

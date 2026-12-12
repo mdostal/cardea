@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONVERSATION_EVENT_TYPES,
-  type ConversationEventType,
   ConversationEventSchema,
+  type ConversationEventType,
   EVENT_SCHEMAS,
 } from '../../../receptionist/src/events/types.ts';
 import { HANDLED_TYPES, type HandledType } from '../../src/live/reduce';

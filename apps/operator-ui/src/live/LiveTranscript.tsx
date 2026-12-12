@@ -2,7 +2,7 @@
 // data"); the receptionist's and the operator's lines are plain text nodes. Event lines (decision,
 // monitor, forward) are fixed phrases from `text.ts`. The log follows new lines unless the operator
 // has scrolled up; then a "New lines" button brings them back to the end.
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
 import type { Line } from './reduce';
@@ -15,7 +15,7 @@ function NotStored({ stored }: { stored: boolean }) {
   return stored ? null : <span className="tag not-stored">not stored</span>;
 }
 
-function LineItem({ line }: { line: Line }) {
+function LineItemView({ line }: { line: Line }) {
   if (line.kind === 'event') {
     return (
       <li className="event-line" data-seq={line.seq} data-event={line.event}>
@@ -39,6 +39,19 @@ function LineItem({ line }: { line: Line }) {
     </li>
   );
 }
+
+/** A line is redrawn only when what it shows changes; the reducer builds new objects on every event. */
+function sameLine(a: { line: Line }, b: { line: Line }): boolean {
+  const x = a.line;
+  const y = b.line;
+  if (x.seq !== y.seq || x.kind !== y.kind) return false;
+  if (x.kind === 'event' || y.kind === 'event') {
+    return x.kind === 'event' && y.kind === 'event' && eventLineText(x) === eventLineText(y);
+  }
+  return x.stored === y.stored && x.text.text === y.text.text && x.text.truncated === y.text.truncated;
+}
+
+const LineItem = memo(LineItemView, sameLine);
 
 export function LiveTranscript({ lines }: { lines: readonly Line[] }) {
   const ref = useRef<HTMLOListElement>(null);
@@ -70,7 +83,14 @@ export function LiveTranscript({ lines }: { lines: readonly Line[] }) {
 
   return (
     <div className="live-log-wrap">
-      <ol ref={ref} className="transcript live-log" role="log" aria-live="polite" aria-label="Transcript" onScroll={onScroll}>
+      <ol
+        ref={ref}
+        className="transcript live-log"
+        role="log"
+        aria-live="polite"
+        aria-label="Transcript"
+        onScroll={onScroll}
+      >
         {lines.map((line) => (
           <LineItem key={line.seq} line={line} />
         ))}

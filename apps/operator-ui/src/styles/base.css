@@ -428,7 +428,7 @@ select.field {
   font-size: var(--scale-lg);
 }
 
-.outcome-card p {
+.outcome-card .detail {
   margin: 0 0 var(--space-2);
 }
 

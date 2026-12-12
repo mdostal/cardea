@@ -7,7 +7,7 @@
 // here and the outcome card takes its place when the call ends.
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import { type EventStore, createEventStore, useEvents } from '../api/events';
+import { createEventStore, type EventStore, useEvents } from '../api/events';
 import type { CallSummary } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
@@ -30,7 +30,12 @@ function useLiveStream(store: EventStore, slug: string | null) {
 function lastCallLine(call: CallSummary): string {
   const ended = Date.parse(call.ended_at ?? call.started_at);
   const when = Number.isNaN(ended) ? '' : new Date(ended).toLocaleString();
-  const { title } = outcomeText({ outcome: call.outcome.kind, why: call.outcome.why, reached: call.outcome.reached, endedAt: null });
+  const { title } = outcomeText({
+    outcome: call.outcome.kind,
+    why: call.outcome.why,
+    reached: call.outcome.reached,
+    endedAt: null,
+  });
   return when ? `Last call ${when}: ${title.toLowerCase()}.` : `Last call: ${title.toLowerCase()}.`;
 }
 

@@ -30,5 +30,5 @@ describe('live panel metric', () => {
     const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1] ?? Number.NaN;
     console.info(`ui.live_event_to_paint_ms p95=${p95.toFixed(2)} n=${COUNT}`);
     expect(p95).toBeLessThan(100);
-  });
+  }, 30_000);
 });

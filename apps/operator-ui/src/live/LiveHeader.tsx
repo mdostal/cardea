@@ -33,8 +33,7 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
   const time = useNow(now, !ended);
   const ms = elapsed(view, time);
   const { session, verdict, recording } = view;
-  const monitor =
-    verdict && verdict.verdict !== 'allow' ? words(verdict.verdict, VERDICTS) : 'monitor ok';
+  const monitor = verdict && verdict.verdict !== 'allow' ? words(verdict.verdict, VERDICTS) : 'monitor ok';
   return (
     <header className="live-h">
       <div className="live-title">
@@ -57,8 +56,14 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
       <p className="small muted live-meta">
         <span>call {shortId(session.id)}</span>
         {session.channel ? <span> · {session.channel.kind === 'live' ? 'phone' : 'message'}</span> : null}
-        <span> · {recording === 'stopped' ? 'recording stopped' : recording === 'recording' ? 'recording' : 'not recording'}</span>
-        <span className={verdict && verdict.verdict !== 'allow' ? 'live-monitor warn' : 'live-monitor'}> · {monitor}</span>
+        <span>
+          {' '}
+          · {recording === 'stopped' ? 'recording stopped' : recording === 'recording' ? 'recording' : 'not recording'}
+        </span>
+        <span className={verdict && verdict.verdict !== 'allow' ? 'live-monitor warn' : 'live-monitor'}>
+          {' '}
+          · {monitor}
+        </span>
       </p>
     </header>
   );

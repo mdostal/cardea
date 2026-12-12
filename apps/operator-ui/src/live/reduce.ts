@@ -188,7 +188,14 @@ function apply(view: SessionView, event: StreamEvent) {
       const cause = str(data.cause);
       const reason = str(data.endReason) ?? (cause && cause !== 'decision' ? cause : undefined);
       view.decision = { action, targetId: str(data.targetId), reason };
-      view.lines.push({ ...base, kind: 'event', event: 'decision', code: action, reason, targetId: str(data.targetId) });
+      view.lines.push({
+        ...base,
+        kind: 'event',
+        event: 'decision',
+        code: action,
+        reason,
+        targetId: str(data.targetId),
+      });
       return;
     }
     case 'guard.verdict': {
