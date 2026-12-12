@@ -5,7 +5,7 @@
 //
 // The child runs in its own process group (stop ends the whole group) with a minimal environment: no
 // variable of the parent reaches it, and HOME points at a directory of Cardea's own so an operator's
-// ~/.cloudflared configuration or credentials are never picked up.
+// own .cloudflared directory (configuration or credentials ) is never picked up.
 
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
