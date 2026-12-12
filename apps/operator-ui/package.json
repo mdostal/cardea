@@ -10,6 +10,7 @@
   },
   "scripts": {
     "tokens": "node scripts/tokens.mjs",
+    "icons": "node scripts/icons.mjs",
     "build": "node scripts/tokens.mjs && vite build",
     "dev": "node scripts/tokens.mjs && vite",
     "test": "node scripts/tokens.mjs && vitest run --config ../../vitest.config.ts --project operator-ui",
