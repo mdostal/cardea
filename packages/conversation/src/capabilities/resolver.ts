@@ -22,9 +22,7 @@ export interface ResolverChoice {
 }
 
 /** The result of `get`: never a throw. */
-export type ResolveResult =
-  | { ok: true; adapterId: string; instance: unknown }
-  | { ok: false; reason: string };
+export type ResolveResult = { ok: true; adapterId: string; instance: unknown } | { ok: false; reason: string };
 
 export interface ResolverOptions {
   registry: Registry;
@@ -111,12 +109,7 @@ export function createResolver(opts: ResolverOptions): Resolver {
       pending.then((created) => (created.ok ? disposeInstance(adapterId, created.instance) : undefined)),
     );
 
-  const build = async (
-    scopeId: string,
-    capability: string,
-    adapterId: string,
-    settings: unknown,
-  ): Promise<Created> => {
+  const build = async (scopeId: string, capability: string, adapterId: string, settings: unknown): Promise<Created> => {
     const descriptor = opts.registry.get(adapterId);
     if (descriptor === undefined || descriptor.capability !== capability) {
       return { ok: false, reason: `${capability} unavailable in ${scopeId}: adapter ${adapterId} is not registered` };
@@ -124,14 +117,20 @@ export function createResolver(opts: ResolverOptions): Resolver {
     const parsed = descriptor.settingsSchema.safeParse(settings);
     if (!parsed.success) {
       const paths = parsed.error.issues.map((issue) => issue.path.join('.') || '(root)').join(', ');
-      return { ok: false, reason: `${capability} unavailable in ${scopeId}: ${adapterId} settings are invalid (${paths})` };
+      return {
+        ok: false,
+        reason: `${capability} unavailable in ${scopeId}: ${adapterId} settings are invalid (${paths})`,
+      };
     }
     try {
       const scope = await opts.scopeFor(scopeId, descriptor);
       const instance = await descriptor.create(scope, parsed.data);
       return { ok: true, instance };
     } catch (error) {
-      return { ok: false, reason: `${capability} unavailable in ${scopeId}: ${adapterId} failed to start: ${message(error)}` };
+      return {
+        ok: false,
+        reason: `${capability} unavailable in ${scopeId}: ${adapterId} failed to start: ${message(error)}`,
+      };
     }
   };
 
@@ -143,7 +142,9 @@ export function createResolver(opts: ResolverOptions): Resolver {
       picked = undefined;
     }
     const chosen =
-      picked !== undefined && (picked === choice.adapterId || has(choice.sideBySide, picked)) ? picked : choice.adapterId;
+      picked !== undefined && (picked === choice.adapterId || has(choice.sideBySide, picked))
+        ? picked
+        : choice.adapterId;
     try {
       opts.onSelect?.(scopeId, capability, sessionId, chosen);
     } catch {
@@ -159,9 +160,13 @@ export function createResolver(opts: ResolverOptions): Resolver {
       try {
         choice = await opts.choose(scopeId, capability);
       } catch (error) {
-        return { ok: false, reason: `${capability} unavailable in ${scopeId}: configuration unreadable: ${message(error)}` };
+        return {
+          ok: false,
+          reason: `${capability} unavailable in ${scopeId}: configuration unreadable: ${message(error)}`,
+        };
       }
-      if (choice === null) return { ok: false, reason: `${capability} unavailable in ${scopeId}: no adapter configured` };
+      if (choice === null)
+        return { ok: false, reason: `${capability} unavailable in ${scopeId}: no adapter configured` };
       if (closed) return { ok: false, reason: `${capability} unavailable in ${scopeId}: the resolver is closed` };
 
       const sessionId = getOpts?.sessionId;
