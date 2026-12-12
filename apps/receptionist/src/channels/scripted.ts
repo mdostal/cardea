@@ -24,7 +24,14 @@ import {
   TurnDecisionSchema,
 } from '@cardea/conversation';
 import { z } from 'zod';
-import type { CallOutcome, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import type {
+  CallOutcome,
+  ConversationHost,
+  MessageRecord,
+  OutcomeSink,
+  ScreeningConfig,
+} from '../contracts/index.js';
+import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
 import { createScreeningPolicy } from '../screening/index.js';
 import { createConsoleChannel } from './console/adapter.js';
 import { printingOutcomeSink } from './console/render.js';
@@ -167,6 +174,8 @@ export interface ScriptedRunOverrides {
   outcomeSink?: OutcomeSink;
   /** Secrets the session holds; no reply or printed field may carry one. */
   secrets?: readonly string[];
+  /** Publishes the session's conversation events, as the composition root would. */
+  events?: ScriptedHostEvents;
 }
 
 export interface ScriptedRunResult {
@@ -181,6 +190,71 @@ async function* listed(lines: readonly string[]): AsyncIterable<string> {
   for (const line of lines) yield line;
 }
 
+/** Where a scripted host publishes its conversation events (ui-event-model). */
+export interface ScriptedHostEvents {
+  bus: ConversationEventBus;
+  scopeId: string;
+  channel: SessionRef['channel'];
+}
+
+export interface ScriptedHostOptions {
+  config: ScreeningConfig;
+  clock?: Clock;
+  limits?: ConversationLimits;
+  /** Receives the printed outcome lines. */
+  write(line: string): void;
+  outcomeSink?: OutcomeSink;
+  secrets?: readonly string[];
+  /** Decorates the host and the outcome sink with the event decorators, as the composition root does. */
+  events?: ScriptedHostEvents;
+}
+
+export interface ScriptedHost {
+  host: ConversationHost;
+  /** The message the last session took, if any. */
+  message(): MessageRecord | undefined;
+}
+
+/**
+ * The real host over a fixture's model decisions with a fixed clock: the
+ * console replay and the local channel tests (ui-talk-page) both run on it.
+ */
+export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOptions): ScriptedHost {
+  let nextId = 0;
+  let message: MessageRecord | undefined;
+  const labels = new Map(opts.config.forwardTargets.map((t) => [t.id, t.label]));
+  const shield = consoleLeakShield(opts.config, opts.secrets ?? []);
+  const printer = printingOutcomeSink(opts.write, (id) => labels.get(id), shield.leaks);
+  const clock = opts.clock ?? { now: () => SCRIPT_EPOCH_MS };
+  const sink: OutcomeSink = {
+    async record(entry) {
+      message = entry.message;
+      await printer.record(entry);
+      await opts.outcomeSink?.record(entry);
+    },
+  };
+  const build = (outcomeSink: OutcomeSink): ConversationHost =>
+    createConversationHost({
+      loadConfig: async () => opts.config,
+      llm: async () => scriptedLlm(script.model),
+      clock,
+      newId: () => `scripted-${String(++nextId).padStart(4, '0')}`,
+      outcomeSink,
+      guardFactory: (info) => unsafeDevGuard('test', info, shield.protectedTexts),
+      limits: opts.limits ?? defaultLimits,
+    });
+  const events = opts.events;
+  const host = events
+    ? composeEvents({
+        bus: events.bus,
+        meta: { scopeId: events.scopeId, channel: events.channel, clock },
+        outcomeSink: sink,
+        host: ({ outcomeSink }) => build(outcomeSink ?? sink),
+      }).host
+    : build(sink);
+  return { host, message: () => message };
+}
+
 /** Replays a fixture through the host and the console channel. */
 export async function runScriptedConversation(
   file: string | ConvoScript,
@@ -192,26 +266,14 @@ export async function runScriptedConversation(
     lines.push(line);
     overrides.write?.(line);
   };
-  let nextId = 0;
-  let message: MessageRecord | undefined;
-  const labels = new Map(overrides.config.forwardTargets.map((t) => [t.id, t.label]));
-  const shield = consoleLeakShield(overrides.config, overrides.secrets ?? []);
-  const printer = printingOutcomeSink(write, (id) => labels.get(id), shield.leaks);
-
-  const host = createConversationHost({
-    loadConfig: async () => overrides.config,
-    llm: async () => scriptedLlm(script.model),
-    clock: overrides.clock ?? { now: () => SCRIPT_EPOCH_MS },
-    newId: () => `scripted-${String(++nextId).padStart(4, '0')}`,
-    outcomeSink: {
-      async record(entry) {
-        message = entry.message;
-        await printer.record(entry);
-        await overrides.outcomeSink?.record(entry);
-      },
-    },
-    guardFactory: (info) => unsafeDevGuard('test', info, shield.protectedTexts),
-    limits: overrides.limits ?? defaultLimits,
+  const scripted = createScriptedHost(script, {
+    config: overrides.config,
+    write,
+    ...(overrides.clock ? { clock: overrides.clock } : {}),
+    ...(overrides.limits ? { limits: overrides.limits } : {}),
+    ...(overrides.outcomeSink ? { outcomeSink: overrides.outcomeSink } : {}),
+    ...(overrides.secrets ? { secrets: overrides.secrets } : {}),
+    ...(overrides.events ? { events: overrides.events } : {}),
   });
 
   const channel = createConsoleChannel({
@@ -224,8 +286,9 @@ export async function runScriptedConversation(
     mode: overrides.mode ?? script.mode ?? 'screen',
     sessionRef: `script:${script.name}`,
   });
-  await channel.run(host, new AbortController().signal);
+  await channel.run(scripted.host, new AbortController().signal);
   const outcome = channel.outcome;
   if (!outcome) throw new Error(`${script.name}: the session ended without an outcome`);
+  const message = scripted.message();
   return { script, transcript: `${lines.join('\n')}\n`, lines, outcome, ...(message ? { message } : {}) };
 }
