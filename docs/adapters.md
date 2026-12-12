@@ -71,6 +71,39 @@ Each gap names the story of the next epic that owns it.
 - **Channel traits on the descriptor**: `AdapterDescriptor` has no field for `ChannelTraits`, so the application must attach them. Owner: phone-channel-adapters-x3.
 - **No instance type**: `create` returns `unknown`, so `dispose()` and the drain rule are not in the types. Owner: call-transport-and-state.
 
+## Voice runtime: carrier speech
+
+`voice_runtime.carrier_speech` (`apps/receptionist/src/adapters/voice-runtime/carrier-speech/`) is the simplest voice runtime. The carrier runs speech to text and text to speech, and Cardea answers each turn with text over the carrier's text-turn WebSocket (Twilio ConversationRelay message shapes, checked on 2026-12-12 against https://www.twilio.com/docs/voice/conversationrelay/websocket-messages). It needs no key, no local model and no secret; its wizard step has two settings, `greetingMode` (`welcome` or `silent`) and `interruptible`.
+
+**The runtime owns:**
+
+- Decoding the inbound messages (`setup`, `prompt`, `dtmf`, `interrupt`, `error`, `info`). Frames over 4 kB, malformed JSON and messages that do not match the documented shape are dropped without throwing; an unknown type is dropped and only its type is logged.
+- Turning each final `prompt` and each key press into one engine turn whose parts are `origin: "party"`, whatever the caller says.
+- Sending the reply as `text` tokens, the last one marked `last: true`.
+- Barge-in: `interrupt` aborts the turn in flight (nothing more is sent for it), and the engine is told what the caller actually heard, so the next model call's history keeps only that.
+- The key-press limit (`maxDtmfPerMinute`, default 30 in any 60 seconds). Past it, the session speaks one line and ends.
+- Polling the engine's monitor once a second and ending the call on an `end` or `handoff` verdict.
+- Ending the call: the closing line goes out first, then `end` with handoff data `{ v: 1, kind: "forward" | "message" | "end", targetId? }`. The handoff data carries an operator target id, never a phone number; a target that is not an id becomes `message`.
+- The kill path, `terminate`. It is idempotent, never waits on the model, and resolves within 500 ms.
+- The drain rule. `dispose()` refuses new sockets with close code 1013, lets live sessions run, and resolves when the last one ends.
+
+**The carrier (and the phone channel in front of it) owns:**
+
+- Audio, speech recognition, voices and turn-taking.
+- Answering the call and opening the WebSocket.
+- The greeting, if `greetingMode` is `welcome`.
+- Acting on `end`: the carrier posts the handoff data to the channel's action URL, where the core resolves `targetId` to a number from the operator's settings and dials it.
+- Signature checks on the carrier's requests.
+
+The channel binds each socket with `bindSocket(sessionId, socket)` and then calls `attach` with the same id.
+
+**Limits:**
+
+- No audio passes through Cardea, so there is no recording and no voice choice beyond the carrier's (`audioRecording: false`).
+- Transfers are cold only (`warmTransfer: false`): the call leaves the runtime at `end`, and no whisper or consult leg is possible.
+- Turn latency includes the carrier's own speech pipeline, which Cardea cannot tune.
+- The codec is proven only against the documented message shapes and a fake carrier client (`apps/receptionist/test/support/fake-relay.ts`), not yet against a live carrier.
+
 ## LLM adapters
 
 Four `llm` adapters ship in the application, all through the Vercel AI SDK behind the engine's `LlmAdapter` (D29, D33): `llm.openai`, `llm.anthropic`, `llm.google` and `llm.openai-compatible` (a local model server or any endpoint that speaks the OpenAI chat completions API). `apps/receptionist/src/adapters/llm/ai-sdk.ts` is the only file that imports `ai` or an `@ai-sdk/*` package; a boundary test holds that.
