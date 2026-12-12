@@ -34,7 +34,12 @@ const PINS: CloudflaredPins = {
   url: (asset) => `https://downloads.invalid/${asset}`,
   assets: {
     'linux-x64': { asset: 'fake-linux-amd64', format: 'raw', assetSha256: sha(RIGHT), binarySha256: sha(RIGHT) },
-    'darwin-arm64': { asset: 'fake-darwin-arm64.tgz', format: 'tgz', assetSha256: sha(ARCHIVE), binarySha256: sha(RIGHT) },
+    'darwin-arm64': {
+      asset: 'fake-darwin-arm64.tgz',
+      format: 'tgz',
+      assetSha256: sha(ARCHIVE),
+      binarySha256: sha(RIGHT),
+    },
   },
 };
 
@@ -106,7 +111,13 @@ describe('S1.88 cloudflared binary fetch', () => {
     writeFileSync(binaryPath(home(), PINS), WRONG);
     expect(installedBinaryMatches(home(), 'linux', 'x64', PINS)).toBe('mismatch');
 
-    const installed = await ensureBinary({ platform: 'linux', arch: 'x64', home: home(), fetcher: serving(RIGHT), pins: PINS });
+    const installed = await ensureBinary({
+      platform: 'linux',
+      arch: 'x64',
+      home: home(),
+      fetcher: serving(RIGHT),
+      pins: PINS,
+    });
 
     expect(installed.downloaded).toBe(true);
     expect(readFileSync(installed.path)).toEqual(RIGHT);
@@ -125,14 +136,25 @@ describe('S1.88 cloudflared binary fetch', () => {
   });
 
   it('a failed download names the alternative', async () => {
-    const started = ensureBinary({ platform: 'linux', arch: 'x64', home: home(), fetcher: serving(undefined), pins: PINS });
+    const started = ensureBinary({
+      platform: 'linux',
+      arch: 'x64',
+      home: home(),
+      fetcher: serving(undefined),
+      pins: PINS,
+    });
 
     await expect(started).rejects.toMatchObject({ code: 'download_failed' });
     await expect(started).rejects.toThrow(/HTTP 404.*own_url/);
   });
 
   it('the shipped pins cover the supported platforms with full hashes', () => {
-    expect(Object.keys(CLOUDFLARED_PINS.assets).sort()).toEqual(['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64']);
+    expect(Object.keys(CLOUDFLARED_PINS.assets).sort()).toEqual([
+      'darwin-arm64',
+      'darwin-x64',
+      'linux-arm64',
+      'linux-x64',
+    ]);
     for (const pin of Object.values(CLOUDFLARED_PINS.assets)) {
       expect(pin.assetSha256).toMatch(/^[0-9a-f]{64}$/);
       expect(pin.binarySha256).toMatch(/^[0-9a-f]{64}$/);

@@ -29,11 +29,7 @@ export interface TunnelProvider {
 }
 
 export type TunnelErrorCode =
-  | 'timeout'
-  | 'invalid_own_url'
-  | 'unsupported_platform'
-  | 'checksum_mismatch'
-  | 'download_failed';
+  'timeout' | 'invalid_own_url' | 'unsupported_platform' | 'checksum_mismatch' | 'download_failed';
 
 /** A tunnel failure with a stable code; the message names the cause and, where one exists, the way out. */
 export class TunnelError extends Error {

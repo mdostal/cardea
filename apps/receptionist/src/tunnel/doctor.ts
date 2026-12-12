@@ -38,7 +38,11 @@ export function tunnelFindings(input: TunnelDoctorInput): TunnelFinding[] {
   if (provider === 'cloudflared') {
     const state = installedBinaryMatches(input.home, input.platform, input.arch, pins);
     const binary: Record<typeof state, TunnelFinding> = {
-      ok: { id: 'tunnel.binary', level: 'ok', message: `cloudflared ${pins.version} is installed and matches its pin.` },
+      ok: {
+        id: 'tunnel.binary',
+        level: 'ok',
+        message: `cloudflared ${pins.version} is installed and matches its pin.`,
+      },
       missing: {
         id: 'tunnel.binary',
         level: 'warn',

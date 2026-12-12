@@ -11,9 +11,7 @@ export type Fetcher = (
 ) => Promise<{ status: number; text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer> }>;
 
 export type Reachability =
-  | { outcome: 'reachable' }
-  | { outcome: 'wrong_service'; status: number }
-  | { outcome: 'unreachable'; reason: string };
+  { outcome: 'reachable' } | { outcome: 'wrong_service'; status: number } | { outcome: 'unreachable'; reason: string };
 
 /** One attempt, bounded by `timeoutMs` (default 5 s). Never throws. */
 export async function checkReachable(
