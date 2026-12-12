@@ -1,0 +1,54 @@
+// The turn loop's shared types (s1-contracts). Behaviour arrives with
+// s1-engine-turn-loop; these fix the shapes the application builds against.
+import type { HistoryMessage } from '../llm.js';
+import type { GuardVerdict } from '../safety-types.js';
+import type { DecisionAction } from './actions.js';
+
+/** The engine's only source of time. Tests pass a fake; the engine never reads a host clock itself. */
+export interface Clock {
+  now(): number;
+}
+
+/** Running totals for one conversation, kept in code outside the model. */
+export interface ConversationCounters {
+  dtmf: number;
+  outputChars: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUnits: number;
+  repeatedReplies: number;
+  modelFailures: number;
+}
+
+/**
+ * What the engine knows about a live conversation. `facts` are caller-stated
+ * and untrusted; `history` is the conversation so far and is never a rules
+ * channel.
+ */
+export interface ConversationState {
+  readonly turns: number;
+  readonly counters: Readonly<ConversationCounters>;
+  readonly facts: Readonly<Record<string, string>>;
+  readonly history: readonly HistoryMessage[];
+  readonly ended: boolean;
+}
+
+/** How a conversation ended: the action taken, what caused it, and the guard verdict when one did. */
+export interface ConversationOutcome {
+  action: DecisionAction;
+  cause: 'decision' | 'guard' | 'limit' | 'model_failure' | 'caller_ended';
+  verdict?: GuardVerdict;
+}
+
+/**
+ * The application's hook on a proposed action. It may pass the action or
+ * downgrade it (for example a forward to `take_message`); it never adds a
+ * target or a number.
+ */
+export type ActionGate = (action: DecisionAction, state: ConversationState) => DecisionAction;
+
+/** A forward target the operator configured, as the engine sees it: an id and a label, never a number. */
+export interface TargetRef {
+  id: string;
+  label: string;
+}
