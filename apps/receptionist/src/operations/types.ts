@@ -4,8 +4,8 @@
 import type { ZodTypeAny, z } from 'zod';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
-import type { ReceptionistState } from '../store/system-store.js';
 import type { Slug } from '../store/slug.js';
+import type { ReceptionistState } from '../store/system-store.js';
 
 /** What a caller may do: `read` looks, `write` changes a receptionist or the instance, `admin` changes access. */
 export const OPERATION_SCOPES = ['read', 'write', 'admin'] as const;
