@@ -528,3 +528,16 @@ select.field {
   border-radius: var(--radius-small);
   padding: var(--space-2) var(--space-3);
 }
+
+/* the mark, coloured from tokens */
+.mark-arch {
+  stroke: var(--color-secondary);
+}
+
+.mark-bar {
+  fill: var(--color-primary);
+}
+
+.mark-voice {
+  fill: var(--color-accent);
+}
