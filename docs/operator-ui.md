@@ -162,6 +162,45 @@ that every handled type is a server type and that the fixtures parse with the se
 `ui.live_event_to_paint_ms` (`test/live/paint-metric.test.tsx`) reports the p95 from an event arriving
 to its line painting over 200 events; the target is 100 ms.
 
+## Calls and messages
+
+`/calls`, `/calls/<id>` and `/messages` (`src/screens/Calls.tsx`, `CallDetail.tsx`, `Messages.tsx`;
+wording helpers in `src/records/text.ts`) show what the receptionist did while nobody was watching.
+They show only what the operations return.
+
+- **Call list** (`calls.list`): newest first, one row per call with the time, the channel, the outcome
+  in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
+  ended amber) and the duration. Filters narrow by outcome and to today. `calls.list` has no cursor, so
+  "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
+  the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
+  opens the live panel. Finished rows carry no caller label, because `calls.list` returns no caller
+  text.
+- **Call detail** (`calls.show`): the outcome and why, channel, runtime, model, the rules hash
+  shortened to eight characters (the full value in its tooltip), the counters and the recording state.
+  The transcript goes through the shared `Transcript`, each turn in its own labelled block, and the
+  summary is marked "Summary written by Cardea from the call, untrusted". The caller's name and number
+  come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
+  result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
+  error, the list is hidden. A forward names its target by id, never by number.
+- **Messages** (`messages.list`, up to 500): unread first, newest first within each group. Name,
+  callback number, reason and note each sit in their own caller block, and the summary in its own
+  "Summary written by Cardea" block. "Mark read" calls `messages.mark_read` and moves the message below
+  the unread ones.
+- **Unread badge**: `UnreadProvider` (`src/app/unread.tsx`) asks `messages.list` with `unread: true`
+  for the selected receptionist, and the messages screen updates the count after it loads or marks one
+  read. The navigation shows it next to "Messages"; a device that may not read messages shows none.
+- **Scopes**: `calls.list` and `calls.show` need `read`; `messages.*` reads need `read_sensitive`, and
+  `messages.mark_read` needs `write`. A device without `read_sensitive` sees "This device may not read
+  transcripts" in place of the transcript and the messages, while the outcome, counters and facts
+  still show (from `calls.show` with `sensitive_withheld`, or from `calls.list` when `calls.show`
+  itself is forbidden).
+
+`test/contract/calls-messages.test.ts` renders the three screens and checks that every operation they
+call is registered, every input parses with its input schema, every answer they read is one the output
+schema accepts, and every untrusted field they read is one the schema marks. The metric
+`ui.calls_list_render_ms` (`test/screens/list-metric.test.tsx`) reports the median of ten renders of
+200 calls; the target is 100 ms.
+
 ## Development against a running listener
 
 ```
