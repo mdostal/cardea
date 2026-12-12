@@ -50,7 +50,7 @@ context:
     storage: SQLite v1, Postgres-ready
     ui_planned: web app following the Pantheon sibling pattern (see portunus/ui)
   lint_commands: []      # none configured; S0 adds typecheck and a linter
-  test_commands: []      # none configured; S0 adds the test command (run with TMPDIR=/pantheon/scratch/tmp)
+  test_commands: []      # none configured; S0 adds the test command (run with TMPDIR=$PANTHEON_ROOT/scratch/tmp)
   commit_granularity: medium
   pr_style: single-commit
   review_depth: standard
@@ -60,6 +60,6 @@ context:
     Every story is checked against .pHive/cross-cutting-concerns.yaml: trust boundary,
     guest-leak prevention, identity isolation, generic core, hold by default, receptionist
     scoping, easy standalone setup, standalone first, and the PR and release process (D11).
-    Nothing agent-made outside /pantheon on dragon. Scratch goes in /pantheon/scratch/cardea/.
+    Nothing agent-made outside $PANTHEON_ROOT on dragon. Scratch goes in $PANTHEON_ROOT/scratch/cardea/.
 
 team_memory_path: .pHive/team-memories/cardea-team/

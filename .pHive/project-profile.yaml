@@ -32,8 +32,8 @@ claude_md_summary: |
     - Pantheon boundaries: people in Rolodex, memory in Mnemosyne, approvals in Consus / Votum,
       secrets from Portunus, LLM calls through Heimdall, operator UI in Janus.
     - Cardea must work standalone (OSS mode); Pantheon is an optional power-up.
-  Host rule (dragon, global CLAUDE.md): nothing agent-made outside /pantheon. Scratch lives under
-    /pantheon/scratch/cardea/. Use TMPDIR=/pantheon/scratch/tmp for anything that makes temp files.
+  Host rule (dragon, global CLAUDE.md): nothing agent-made outside $PANTHEON_ROOT. Scratch lives under
+    $PANTHEON_ROOT/scratch/cardea/. Use TMPDIR=$PANTHEON_ROOT/scratch/tmp for anything that makes temp files.
   Commands: none yet (no package.json). S0 defines install, test, typecheck and lint commands.
 
 tech_stack:

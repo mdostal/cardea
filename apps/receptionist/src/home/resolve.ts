@@ -7,7 +7,7 @@ export type HomePath = string & { __brand: 'HomePath' };
 
 /**
  * The instance home, in order: the `--home` flag, `CARDEA_HOME`, then `cardea` under the XDG data
- * directory (`XDG_DATA_HOME`, else `~/.local/share`). Under `CARDEA_TEST=1` the XDG default is refused,
+ * directory (`XDG_DATA_HOME`, else `$HOME/.local/share`). Under `CARDEA_TEST=1` the XDG default is refused,
  * so a test can never touch the real data directory. Throws when the home is unsafe.
  */
 export function resolveHome(opts: { flag?: string; env: NodeJS.ProcessEnv }): HomePath {
