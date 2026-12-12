@@ -141,6 +141,7 @@ const emptyState = {
     costUnits: 0,
     repeatedReplies: 0,
     modelFailures: 0,
+    forwardsDowngraded: 0,
   },
   facts: {},
   history: [],
