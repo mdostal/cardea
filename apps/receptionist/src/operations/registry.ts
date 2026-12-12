@@ -1,0 +1,79 @@
+import { z } from 'zod';
+import {
+  type AnyOperation,
+  type InvokeOptions,
+  OPERATION_SCOPES,
+  type OperationContext,
+  type OperationRegistry,
+} from './types.js';
+
+/** Lower-case segments of a-z, 0-9 and "-", joined by dots: `init`, `receptionist.add`. */
+const OPERATION_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+
+/** A failure the caller can fix; the message names the fix and never holds a secret. */
+export class OperationError extends Error {
+  override name = 'OperationError';
+}
+
+/** The operation needs a confirmation the call did not carry. */
+export class ConfirmationRequiredError extends OperationError {
+  override name = 'ConfirmationRequiredError';
+  constructor(
+    readonly operation: string,
+    readonly description: string,
+    readonly scriptable: boolean,
+  ) {
+    super(`${operation} needs confirmation: ${description}`);
+  }
+}
+
+function invalid(op: { name?: unknown }, problem: string): Error {
+  const name = typeof op.name === 'string' ? JSON.stringify(op.name) : '<unnamed>';
+  return new Error(`Operation ${name} ${problem}`);
+}
+
+function check(op: AnyOperation): void {
+  if (typeof op.name !== 'string' || !OPERATION_NAME.test(op.name)) {
+    throw invalid(op, 'needs a dotted lower-case name such as "receptionist.add"');
+  }
+  if (typeof op.description !== 'string' || op.description.trim() === '') {
+    throw invalid(op, 'needs a static, non-empty description');
+  }
+  if (!(op.input instanceof z.ZodType) || !(op.output instanceof z.ZodType)) {
+    throw invalid(op, 'needs Zod input and output schemas');
+  }
+  if (!Array.isArray(op.scopes) || op.scopes.length === 0) {
+    throw invalid(op, 'has an empty scope list; declare read, write or admin');
+  }
+  for (const scope of op.scopes) {
+    if (!(OPERATION_SCOPES as readonly string[]).includes(scope)) {
+      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, write or admin`);
+    }
+  }
+  if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
+}
+
+/** Builds the one registry. Throws, naming the operation, on a duplicate name, an empty scope list or a malformed entry. */
+export function createOperationRegistry(ops: readonly AnyOperation[]): OperationRegistry {
+  const byName = new Map<string, AnyOperation>();
+  for (const op of ops) {
+    check(op);
+    if (byName.has(op.name)) throw invalid(op, 'is registered twice; operation names must be unique');
+    byName.set(op.name, op);
+  }
+  const operations = Object.freeze([...byName.values()]);
+
+  return {
+    operations,
+    get: (name) => byName.get(name),
+    async invoke(ctx: OperationContext, name: string, raw: unknown, opts: InvokeOptions = {}) {
+      const op = byName.get(name);
+      if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
+      const input = op.input.parse(raw);
+      if (op.confirm?.required(input) && opts.confirmed !== true) {
+        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), op.confirm.scriptable);
+      }
+      return op.output.parse(await op.handler(ctx, input));
+    },
+  };
+}
