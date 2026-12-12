@@ -2,9 +2,8 @@
 // output schema marks them, so the API and MCP return them in the `untrusted` envelope and the CLI
 // prints them under "Quoted caller text:". Reading them needs `read_sensitive`.
 import { z } from 'zod';
-import type { StoredMessage } from '../types.js';
 import { OperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import type { Operation, StoredMessage } from '../types.js';
 import { slugField } from './fields.js';
 import { callerText, limitField, recordIdField, summaryText } from './records.js';
 

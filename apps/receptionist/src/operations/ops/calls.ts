@@ -3,11 +3,11 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
+import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
 import { slugField } from './fields.js';
 import { limitField, recordIdField, summaryText } from './records.js';
-import { untrusted } from '../../control/untrusted.js';
 
 const outcomeOutput = z.discriminatedUnion('kind', [
   z.strictObject({

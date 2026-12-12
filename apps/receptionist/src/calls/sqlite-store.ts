@@ -81,7 +81,11 @@ async function insertMessage(tx: Store, message: MessageRecord, callId: string |
  * Writes one call in a single transaction: call, kept turns, message (linked to the call) and a
  * `call_recorded` audit row carrying ids and the outcome kind only, never text.
  */
-export async function recordCall(store: ReceptionistStore, call: CallWrite, actor: AuditActor = 'system'): Promise<void> {
+export async function recordCall(
+  store: ReceptionistStore,
+  call: CallWrite,
+  actor: AuditActor = 'system',
+): Promise<void> {
   const facts = call.facts;
   const turns = keptTurns(facts);
   await store.transaction(async (tx) => {

@@ -2,11 +2,11 @@
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
 import type { ZodTypeAny, z } from 'zod';
+import type { CallOutcome } from '../contracts/outcome.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
-import type { CallOutcome } from '../contracts/outcome.js';
 
 /**
  * What a caller may do: `read` looks, `read_sensitive` reads caller records and transcripts,
