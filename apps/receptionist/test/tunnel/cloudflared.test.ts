@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { quickTunnelArgs } from '../../src/tunnel/cloudflared.js';
+import { TunnelError } from '../../src/tunnel/port.js';
+import { fakeCloudflared, isAlive, LOCAL } from '../support/fake-tunnel.js';
+
+const ADDRESS = 'https://quiet-river-sample-words.trycloudflare.com';
+
+describe('S1.85 cloudflared quick tunnel', () => {
+  it('address parsed from output', async () => {
+    const fake = fakeCloudflared([{ url: ADDRESS }]);
+
+    const handle = await fake.provider.start(LOCAL);
+
+    expect(handle.publicUrl).toBe(ADDRESS);
+    const [start] = fake.starts();
+    expect(start?.args).toEqual(['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:18080']);
+    expect(isAlive(start?.pid as number)).toBe(true);
+    await handle.stop();
+    expect(isAlive(start?.pid as number)).toBe(false);
+  });
+
+  it('timeout is named', async () => {
+    const fake = fakeCloudflared([{}], { readyTimeoutMs: 300 });
+
+    const started = fake.provider.start(LOCAL);
+
+    await expect(started).rejects.toThrow(TunnelError);
+    await expect(started).rejects.toMatchObject({ code: 'timeout' });
+    await expect(started).rejects.toThrow(/no https:\/\/<name>\.trycloudflare\.com address within 300 ms/);
+    await expect(started).rejects.toThrow(/own_url/);
+    const [start] = fake.starts();
+    expect(isAlive(start?.pid as number)).toBe(false);
+  });
+
+  it('a process that keeps exiting before an address fails with its exit named', async () => {
+    const fake = fakeCloudflared([{ exitAfterMs: 0, exitCode: 3 }], {
+      readyTimeoutMs: 400,
+      backoff: { initialMs: 20, maxMs: 40 },
+    });
+
+    await expect(fake.provider.start(LOCAL)).rejects.toThrow(/exited with code 3/);
+    expect(fake.starts().length).toBeGreaterThan(1);
+  });
+
+  it('an IPv6 listener is bracketed in the local URL', () => {
+    expect(quickTunnelArgs({ host: '::1', port: 8080 })).toContain('http://[::1]:8080');
+  });
+});
