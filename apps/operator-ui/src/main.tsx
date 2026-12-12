@@ -5,6 +5,7 @@ import { openEventStream } from './api/events';
 import { createMemorySession } from './api/session';
 import { App } from './app/App';
 import type { Services } from './app/services';
+import { captureInstallPrompt } from './screens/InstallHint';
 import './styles/tokens.css';
 import './styles/base.css';
 
@@ -17,6 +18,8 @@ const services: Services = {
   client: createOperationsClient({ session }),
   openStream: (options) => openEventStream({ ...options, auth: session }),
 };
+
+captureInstallPrompt();
 
 const root = document.getElementById('root');
 if (root) {

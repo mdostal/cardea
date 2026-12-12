@@ -45,6 +45,12 @@ describe('UI.88 service worker', () => {
     expect(worker.match(/skipWaiting\(\)/g)).toHaveLength(1);
     expect(worker).toMatch(/"SKIP_WAITING"===\w+\.data\.type&&self\.skipWaiting\(\)/);
 
+    // The one imported script handles a notification click and nothing else.
+    expect([...worker.matchAll(/importScripts\(("[^"]*")\)/g)].map((match) => match[1])).toEqual(['"notify-sw.js"']);
+    const notify = readFileSync(join(dist, 'notify-sw.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    expect(notify.match(/addEventListener\('(\w+)'/g)).toEqual(["addEventListener('notificationclick'"]);
+    expect(notify).not.toMatch(/fetch|caches|importScripts/);
+
     // The page registers it from a file, scoped to the app's own directory.
     const register = readFileSync(join(dist, 'registerSW.js'), 'utf8');
     expect(register).toContain("navigator.serviceWorker.register('./sw.js', { scope: './' })");

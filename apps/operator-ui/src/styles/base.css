@@ -541,3 +541,32 @@ select.field {
 .mark-voice {
   fill: var(--color-accent);
 }
+
+/* call alert: the banner above every screen while a call is in progress */
+.call-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-radius: var(--radius-medium);
+}
+
+.call-alert p {
+  margin: 0 auto 0 0;
+}
+
+.call-alert a {
+  color: inherit;
+  font-weight: var(--weight-bold);
+}
+
+.alert-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}

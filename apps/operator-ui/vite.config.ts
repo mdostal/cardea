@@ -67,6 +67,8 @@ function pwa() {
       skipWaiting: false,
       clientsClaim: false,
       cleanupOutdatedCaches: true,
+      // The notification click handler only (`public/notify-sw.js`); it neither fetches nor caches.
+      importScripts: ['notify-sw.js'],
     },
   });
 }
