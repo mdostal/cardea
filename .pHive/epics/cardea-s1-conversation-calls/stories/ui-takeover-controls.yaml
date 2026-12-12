@@ -1,0 +1,195 @@
+id: ui-takeover-controls
+epic: cardea-s1-conversation-calls
+title: 'Takeover controls in the live panel: say a line, take over and release, put the call through and end it, each
+  with its confirmation'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- ui-live-panel
+- ui-takeover-ops
+needs_foundation: []
+wave: UI-W2
+action_id: UI-08
+description: |
+  Track T. Building STARTS once `ui-live-panel` is on `dev`, against the fake client with the operation names and errors from the plan; it merges after `ui-takeover-ops` so the contract test runs against the real operation schemas.
+
+  WHAT. The buttons and the say box under the live transcript. WHY. The operator takes over from the panel, at the computer or on the phone, with one thumb.
+
+  IN SCOPE (`apps/operator-ui/src/live/`).
+  - `TakeoverBar.tsx`: in `model` mode: "Take over", "Put through", "End", and the say box "Type a line for Cardea to say". In `operator` mode: a banner "You have the conversation", the say box focused, "Release", "Put through", "End". Mode comes only from `takeover.state` events, never from a local guess.
+  - `ConfirmSheet.tsx`: shows the exact confirmation text the operation returned and two buttons; "End" uses the danger style; "Put through" names the target by its label.
+  - `SayBox.tsx`: Enter sends, Shift and Enter makes a new line, Escape clears; a counter to 500; disabled for two seconds after a send; the sent line appears in the transcript only when `reply.spoken` arrives.
+  - Controls whose `controls` flag is false are disabled with the reason ("not available on this channel"). Errors (`already_taken`, `not_live`, `unsupported_by_runtime`) show as fixed text.
+  - An extension of the Playwright smoke: watch the fixture call, take over, say a line, end.
+
+  OUT OF SCOPE. The recording toggle (`ui-recording-toggle`), speaking by voice, choosing a forward target that is not configured.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/operator-ui -- takeover`; `npm run verify`; optional `npm run ui:e2e`. MANUAL once the server stories are merged (recorded in the PR): take over a `cardea talk` conversation from the panel, say two lines, release, then end.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-takeover-controls`, one pull request to `dev` titled "Add the takeover controls to the live call panel.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.50 — Given a live call in `model` mode, When "Take over" is pressed and confirmed, Then `calls.live.take` is
+  called with the exact confirmation text, and the banner and "Release" appear only after the `takeover.state` event
+  arrives. Test: `apps/operator-ui/test/live/takeover-take.test.tsx` > "take over is confirmed and follows the event"'
+- 'UI.51 — Given the say box, When a line is typed and Enter is pressed, Then `calls.live.say` is called once with
+  that text, the box clears and is disabled for two seconds, and the line shows in the transcript labelled "Operator"
+  only when `reply.spoken` arrives. Test: `apps/operator-ui/test/live/say-box.test.tsx` > "a line is sent once and
+  shown when spoken"'
+- 'UI.52 — Given "Put through" and "End", When each is pressed, Then a confirmation sheet shows the target label (no
+  number) or the end warning, cancelling calls nothing, and confirming calls `calls.live.forward` or `calls.live.end`.
+  Test: `apps/operator-ui/test/live/takeover-confirm.test.tsx` > "put through and end need a confirmation"'
+- 'UI.53 — Given `controls` with `say` and `take` false, When the bar renders, Then those controls are disabled with
+  the reason and the others work. Test: `apps/operator-ui/test/live/takeover-unsupported.test.tsx` > "unsupported
+  controls explain themselves"'
+- 'UI.54 — Given another device has taken the conversation, When this panel receives the event and then tries `take`,
+  Then it shows who holds it as "another device" and the `already_taken` answer as fixed text. Test: `apps/operator-ui/test/live/takeover-second-device.test.tsx`
+  > "a second device sees the takeover"'
+- 'UI.55 — Given the fake client and the real operation schemas, When the contract test runs, Then every operation
+  name and input the controls send validates against the registry''s Zod schemas. Test: `apps/operator-ui/test/contract/takeover-ops.test.ts`
+  > "controls match the operations"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too. The manual takeover check is recorded in the
+  PR.'
+metric:
+  applies: true
+  name: ui.takeover_taps_to_speak
+  direction: down
+  unit: count
+  baseline: null
+  target: 3
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Count the taps from the live panel to a spoken operator line on a phone-width screen and record it in the
+      PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: take, say, the two confirmations, unsupported controls, second device,
+    the contract test.'
+  agent: tester
+- id: s2
+  description: Check the control layout against the plan wireframe and the approved live call sample at 360 px; fix
+    the wording of each confirmation and error.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the bar, the sheet and the say box; extend the smoke script.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the takeover section to `docs/operator-ui.md` with the keys and what each control does.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the takeover UI tests and `npm run verify`; do the manual check once the server side is merged
+    and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that state follows events only, that no control can send a number or free text other than a
+    spoken line, and touch target sizes.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/operator-ui/src/live/TakeoverBar.tsx
+  - apps/operator-ui/src/live/ConfirmSheet.tsx
+  - apps/operator-ui/src/live/SayBox.tsx
+  - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/operator-ui/e2e/smoke.spec.ts
+  - apps/operator-ui/test/live/takeover-take.test.tsx
+  - apps/operator-ui/test/live/say-box.test.tsx
+  - apps/operator-ui/test/live/takeover-confirm.test.tsx
+  - apps/operator-ui/test/live/takeover-unsupported.test.tsx
+  - apps/operator-ui/test/live/takeover-second-device.test.tsx
+  - apps/operator-ui/test/contract/takeover-ops.test.ts
+  tech_stack:
+  - typescript
+  - react
+  - vitest with happy-dom
+  - '@testing-library/react'
+  - playwright-core (optional smoke)
+design_decisions:
+- decision: The controls change state only when the event arrives.
+  rationale: Two devices and the model can act at once; the server decides and every panel shows the same truth.
+- decision: Confirmation text comes from the operation.
+  rationale: The same string the CLI and API require, so the browser cannot confirm something else (the foundation's
+    confirmation rule).
+risks:
+- severity: med
+  description: A confirmation on a live call costs seconds.
+  mitigation: One sheet, one tap; `say` and `release` need none.
+- severity: low
+  description: Operation names change in `ui-takeover-ops`.
+  mitigation: The contract test fails on any mismatch before merge.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/operator-ui.md` gains the screen, its operations and how it is tested.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: true
+  note: Hard-to-undo controls ask for confirmation; unsupported controls are disabled, not hidden failures.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: The screen calls existing operations by name through the generated API; it adds no route of its own.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

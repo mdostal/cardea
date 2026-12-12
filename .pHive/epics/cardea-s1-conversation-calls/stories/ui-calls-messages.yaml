@@ -1,0 +1,186 @@
+id: ui-calls-messages
+epic: cardea-s1-conversation-calls
+title: 'Calls and messages screens: the call list, call detail with transcript, events and outcome, and the messages
+  inbox with unread state'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- ui-shell-tokens
+- s1-call-records-ops
+needs_foundation:
+- f6b-untrusted-envelope
+wave: UI-W1
+action_id: UI-10
+description: |
+  Track S. Building STARTS once `ui-shell-tokens` is on `dev`, against the fake client with the output shapes of `calls.list`, `calls.show`, `messages.list`, `messages.show` and `messages.mark_read` from `s1-call-records-ops`; it merges after that story so the contract test runs against the real schemas.
+
+  WHAT. What the receptionist did while the operator was away. WHY. D35: a call ends in a forward or a message the operator can read; the browser is the comfortable place to read it.
+
+  IN SCOPE (`apps/operator-ui/src/screens/`).
+  - `Calls.tsx`: newest first; time, caller label or number through `UntrustedText` (inline), outcome with its semantic colour (forwarded, message taken, ended and why), duration; filters by outcome and "today"; a live call is pinned on top with the accent dot and opens the live panel; load more by cursor.
+  - `CallDetail.tsx`: outcome and why, channel, runtime, model, the short rules hash, counters, recording state; the transcript through the shared `Transcript`; an event line list (forward attempted and result, takeover actions, recording changes) when `calls.events` exists, hidden otherwise; a link to the message.
+  - `Messages.tsx`: unread first; caller name, callback number, reason, note and the summary, every one through `UntrustedText` (the summary labelled "Summary written by Cardea from the call, untrusted"); "Mark read" (`messages.mark_read`); the unread count as a badge on the navigation.
+  - A token without `read_sensitive`: transcript and message text are replaced by "This device may not read transcripts"; outcomes and counters still show.
+
+  OUT OF SCOPE. Search, export, deletion and retention, audio playback, editing a message, calling back.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/operator-ui -- calls`; `npm test -w @cardea/operator-ui -- messages`; `npm run verify`.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-calls-messages`, one pull request to `dev` titled "Add the call list, call detail and messages inbox screens.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.62 — Given five calls with the three outcome kinds, When the list renders and a filter is chosen, Then rows
+  are newest first with outcome and duration, the filter narrows them, and a live call is pinned on top and opens
+  the live panel. Test: `apps/operator-ui/test/screens/calls.test.tsx` > "list, filter and the pinned live call"'
+- 'UI.63 — Given a call whose transcript and caller label hold markup and an instruction, When the detail renders,
+  Then all of it is inert text in labelled blocks, the outcome, rules hash and counters show, and no forward target
+  number is in the document. Test: `apps/operator-ui/test/screens/call-detail.test.tsx` > "transcript is marked and
+  inert; no numbers of targets"'
+- 'UI.64 — Given three unread messages, When one is marked read, Then `messages.mark_read` is called with its id,
+  it moves below the unread ones and the navigation badge reads 2. Test: `apps/operator-ui/test/screens/messages.test.tsx`
+  > "unread list and badge shrink after read"'
+- 'UI.65 — Given a message, When it renders, Then name, callback number, reason, note and summary are each inside
+  an untrusted block and the summary carries its own label. Test: `apps/operator-ui/test/screens/messages.test.tsx`
+  > "every caller-derived field is marked"'
+- 'UI.66 — Given a `forbidden` answer for `calls.show` and `messages.list`, When the screens render, Then they show
+  the fixed "may not read transcripts" text and the outcome fields that were returned. Test: `apps/operator-ui/test/screens/scopes.test.tsx`
+  > "read-only device sees outcomes, not text"'
+- 'UI.67 — Given the fake client and the real operation schemas, When the contract test runs, Then every name, input
+  and output field the screens use validates against the registry''s Zod schemas. Test: `apps/operator-ui/test/contract/calls-messages.test.ts`
+  > "screens match the operations"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too.'
+metric:
+  applies: true
+  name: ui.calls_list_render_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 100
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Render a list of 200 calls in the component harness ten times and record the median in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: list and filter, inert detail, mark read and badge, marked fields, scopes,
+    the contract test.'
+  agent: tester
+- id: s2
+  description: Check the three screens against the plan wireframes and the approved call list sample; fix the outcome
+    wording.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the three screens and replace the placeholder routes.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the calls and messages section to `docs/operator-ui.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the screen tests and `npm run verify`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that every caller-derived field goes through `UntrustedText` and that nothing beyond the operations'
+    output is shown.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/operator-ui/src/screens/Calls.tsx
+  - apps/operator-ui/src/screens/CallDetail.tsx
+  - apps/operator-ui/src/screens/Messages.tsx
+  - apps/operator-ui/src/app/routes.tsx
+  - apps/operator-ui/src/api/operations.ts
+  - apps/operator-ui/test/screens/calls.test.tsx
+  - apps/operator-ui/test/screens/call-detail.test.tsx
+  - apps/operator-ui/test/screens/messages.test.tsx
+  - apps/operator-ui/test/screens/scopes.test.tsx
+  - apps/operator-ui/test/contract/calls-messages.test.ts
+  tech_stack:
+  - typescript
+  - react
+  - vitest with happy-dom
+  - '@testing-library/react'
+design_decisions:
+- decision: The screens show exactly what the operations return.
+  rationale: One source of truth and scopes enforced on the server (D27).
+- decision: The summary is marked untrusted as well.
+  rationale: It is written by the model from caller text; `s1-call-records-ops` marks it the same way.
+risks:
+- severity: low
+  description: Output shapes change before `s1-call-records-ops` merges.
+  mitigation: The contract test fails on a mismatch; the fake is typed from the same schemas once they exist.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/operator-ui.md` gains the screen, its operations and how it is tested.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: The screen calls existing operations by name through the generated API; it adds no route of its own.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

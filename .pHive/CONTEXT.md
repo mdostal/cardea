@@ -56,7 +56,7 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Conversation monitor**: a port outside the model that observes a live conversation's turns and events and may return a guard verdict (allow, refuse, end, handoff) to end, hand off or restart it (D38).
 - **Conversation limits**: hard limits enforced in code outside the model: max turns, max duration, max repeated replies, max output length per turn (D38).
 - **A/B comparison**: running two adapters of one capability on separate shares of sessions and comparing latency to first audio, interruption handling, task success, safety score and cost per minute (D34).
-- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D44**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
+- **S0–S6**: the vertical slices in `KICKOFF.md`. **D1–D45**: founder decisions in `docs/deep-dive/02-decisions-and-open-questions.md`.
 
 ## Key paths
 
@@ -82,6 +82,6 @@ No application code exists yet. S0 adds the source paths; list them here when it
 
 - `docs/deep-dive/00-preface.md`: pipeline, taxonomy, verdicts, dossier format, non-goals.
 - `docs/deep-dive/01-architecture-and-contracts.md`: threat model, API, webhooks, MCP tools, adapters, data model.
-- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D44.
+- `docs/deep-dive/02-decisions-and-open-questions.md`: D1–D45.
 - `docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`: voice pipeline, phone provisioning, cost tiers.
 - `pantheon-v2/docs/PANTHEON-CONTRACTS.md` and `pantheon-v2/docs/PORTS.md`: the L2 contract and port registry (sibling repo).
