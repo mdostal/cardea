@@ -8,6 +8,7 @@ import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
+import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 
 export { anthropicLlm } from './llm/anthropic.js';
@@ -28,4 +29,5 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiCompatibleLlm,
   numbersTwilioDescriptor(),
   carrierSpeechDescriptor,
+  translationLlmDescriptor,
 ]);

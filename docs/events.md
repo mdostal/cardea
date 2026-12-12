@@ -26,6 +26,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `session.started` | `contactId`, `assurance`, `mode`, optional `runtimeId`, `modelId`, `rulesHash`, and the `controls` the console may offer | `caller`: the caller's label, if the channel has one |
 | `turn.heard` | `turn` (from 1), `modality` | `text`: what the other party said |
 | `reply.spoken` | `turn`, `by` (`model` or `operator`) | `text`: the reply |
+| `reply.translated` | `turn`, `language`, `spoken` (`translation` or `original`), optional `fallback` (`guard_refused`, `unsupported_language`, `translation_failed`). Only when reply translation is on ([translation](translation.md)) | `text`: the translation that was spoken |
 | `action.decided` | `action`, optional `targetId`, `endReason`, `cause`, optional `downgraded` | none |
 | `guard.verdict` | `verdict`, `reason` (a code), `turn`. Only verdicts other than allow, and only when the verdict changes | none |
 | `runtime.signal` | `signal` (`first_audio`, `barge_in`, `silence`, `ended`), optional `ms`, `endedBy` | `heard`: words heard during a barge-in |
