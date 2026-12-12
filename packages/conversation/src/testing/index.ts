@@ -14,3 +14,11 @@ export {
   testScope,
   toyAdapter,
 } from './test-adapters.js';
+export {
+  type AdapterUnderTest,
+  type ConformanceRunner,
+  type ConformanceSuite,
+  defineConformance,
+  type Harness,
+  type HarnessExpect,
+} from './conformance.js';
