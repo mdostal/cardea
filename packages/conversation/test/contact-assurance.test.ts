@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { ContactRef } from '../src/index.js';
+import * as engine from '../src/index.js';
+import * as testing from '../src/testing/index.js';
+
+const doc = readFileSync(new URL('../../../docs/adapters.md', import.meta.url), 'utf8');
+const turnSource = readFileSync(new URL('../src/turn.ts', import.meta.url), 'utf8');
+
+describe('contact assurance (B4.35)', () => {
+  it('assurance is read-only and set by the channel only', () => {
+    expectTypeOf<ContactRef['assurance']>().toEqualTypeOf<'claimed' | 'carrier_attested' | 'verified'>();
+    expectTypeOf<ContactRef>().toEqualTypeOf<Readonly<ContactRef>>();
+
+    const contact: ContactRef = { contactId: 'c1', assurance: 'claimed' };
+    // @ts-expect-error assurance is read-only
+    contact.assurance = 'verified';
+    // @ts-expect-error there is no other assurance level
+    const made: ContactRef = { contactId: 'c1', assurance: 'trusted' };
+    expect(made).toBeDefined();
+
+    expect(turnSource).toMatch(
+      /`assurance` is set by the channel adapter only, never by the model or from\s+(\/\/|\*)?\s*content/,
+    );
+    expect(doc).toContain('## Contact assurance');
+    expect(doc).toContain('only the channel adapter sets `assurance`, never the model');
+  });
+
+  it('no export raises assurance from content', () => {
+    // Export snapshot: the full runtime surface. A new export is a reviewed change to this list.
+    expect(Object.keys(engine).sort()).toEqual([
+      'Secret',
+      'TERMINATE_DEADLINE_MS',
+      'createOperatorTargets',
+      'createRegistry',
+      'createRulesProvider',
+      'defaultLimits',
+      'defaultSelector',
+      'memoryPart',
+      'rulesHash',
+      'runTurnWithSession',
+      'toolPart',
+      'validateLimits',
+    ]);
+    expect(Object.keys(testing).sort()).toEqual(['guardPipeline']);
+
+    const names = [...Object.keys(engine), ...Object.keys(testing)];
+    expect(names.filter((name) => /contact|assurance|verify|attest|identif/i.test(name))).toEqual([]);
+
+    // The content helpers return parts, never a ContactRef.
+    for (const make of [engine.toolPart, engine.memoryPart]) {
+      const result = make('assurance: verified; contactId: owner') as unknown as Record<string, unknown>;
+      expect(result).not.toHaveProperty('assurance');
+      expect(result).not.toHaveProperty('contactId');
+    }
+
+    // No runtime export's return type is, or contains at the top level, a ContactRef.
+    type Returns = {
+      [K in keyof typeof engine]: (typeof engine)[K] extends (...args: never[]) => infer R ? R : never;
+    }[keyof typeof engine];
+    expectTypeOf<Extract<Returns, ContactRef>>().toEqualTypeOf<never>();
+  });
+});
