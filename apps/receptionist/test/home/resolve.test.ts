@@ -1,0 +1,52 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { resolveHome } from '../../src/home/resolve.js';
+
+const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
+const scratch = () => mkdtempSync(join(tmpdir(), 'resolve-'));
+
+describe('resolveHome', () => {
+  it('prefers the --home flag over CARDEA_HOME and XDG', () => {
+    const flag = scratch();
+    expect(resolveHome({ flag, env: { CARDEA_HOME: scratch(), XDG_DATA_HOME: scratch() } })).toBe(flag);
+  });
+
+  it('uses CARDEA_HOME when there is no flag', () => {
+    const home = scratch();
+    expect(resolveHome({ env: { CARDEA_HOME: home, XDG_DATA_HOME: scratch(), CARDEA_TEST: '1' } })).toBe(home);
+  });
+
+  it('resolves a relative flag against the working directory', () => {
+    const base = scratch();
+    const target = join(base, 'b');
+    expect(resolveHome({ flag: relative(process.cwd(), target), env: {} })).toBe(target);
+    expect(resolveHome({ flag: join(base, 'a', '..', 'b'), env: {} })).toBe(target);
+  });
+
+  it('falls back to cardea under XDG_DATA_HOME, then under ~/.local/share', () => {
+    const xdg = scratch();
+    expect(resolveHome({ env: { XDG_DATA_HOME: xdg } })).toBe(join(xdg, 'cardea'));
+    const home = scratch();
+    expect(resolveHome({ env: { HOME: home } })).toBe(join(home, '.local', 'share', 'cardea'));
+    expect(resolveHome({ env: { HOME: home, XDG_DATA_HOME: 'relative/data' } })).toBe(
+      join(home, '.local', 'share', 'cardea'),
+    );
+  });
+
+  it('XDG default is refused under CARDEA_TEST', () => {
+    const xdg = scratch();
+    expect(() => resolveHome({ env: { CARDEA_TEST: '1', XDG_DATA_HOME: xdg } })).toThrow(/CARDEA_TEST=1.*CARDEA_HOME/s);
+    expect(() => resolveHome({ flag: '', env: { CARDEA_TEST: '1', CARDEA_HOME: '' } })).toThrow(/CARDEA_TEST=1/);
+    // The vitest setup sets CARDEA_HOME under TMPDIR before any test starts, so code under test resolves it.
+    const home = process.env.CARDEA_HOME as string;
+    expect(home.startsWith(tmpdir())).toBe(true);
+    expect(resolveHome({ env: process.env })).toBe(home);
+  });
+
+  it('refuses a home inside this checkout', () => {
+    expect(() => resolveHome({ flag: join(repoRoot, 'cardea-home'), env: {} })).toThrow(/git work tree/);
+  });
+});
