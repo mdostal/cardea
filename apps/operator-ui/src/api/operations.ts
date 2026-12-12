@@ -16,6 +16,12 @@ export interface ReceptionistSummary {
   level: string;
 }
 
+/** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
+export type CallOutcome =
+  | { kind: 'forwarded'; targetId: string; mode: 'cold' | 'warm' | 'simulated'; reached: 'yes' | 'no' | 'unknown' }
+  | { kind: 'message_taken'; messageId: string; why: string }
+  | { kind: 'ended'; why: string };
+
 /**
  * One finished call as `calls.list` returns it (`s1-call-records-ops`). Ids, times and the outcome
  * only; caller-derived text stays in the envelope's `untrusted` field.
@@ -23,13 +29,73 @@ export interface ReceptionistSummary {
 export interface CallSummary {
   id: string;
   started_at: string;
-  ended_at?: string;
-  outcome: { kind: 'forwarded' | 'message_taken' | 'ended'; why?: string; reached?: 'yes' | 'no' | 'unknown' };
+  ended_at: string;
+  channel_id: string;
+  runtime_id: string;
+  model_id: string;
+  outcome: CallOutcome;
+  message_id: string | null;
+  recording_state: 'on' | 'off' | 'stopped';
+}
+
+/**
+ * One call as `calls.show` returns it. `summary` and each turn's `text` are marked fields: the API
+ * moves them to `untrusted` (`call.summary`, `call.transcript[<i>].text`); `sensitive_withheld` is
+ * true when the token lacks `read_sensitive`, and then both are null.
+ */
+export interface CallRecord extends CallSummary {
+  rules_hash: string;
+  counters: Record<string, number>;
+  transcript_stopped_at_turn: number | null;
+  memory: string | null;
+  sensitive_withheld: boolean;
+  summary?: string | null;
+  transcript: { idx: number; role: 'party' | 'assistant' | 'operator'; text?: string }[] | null;
+}
+
+/**
+ * One message as `messages.list` and `messages.show` return it. The caller fields and the summary
+ * are marked; the API returns them only in `untrusted` (`messages[<i>].caller_name`, ...).
+ */
+export interface MessageRecord {
+  id: string;
+  call_id: string | null;
+  created_at: string;
+  read: boolean;
+  read_at: string | null;
+  caller_name?: string | null;
+  callback_number?: string | null;
+  reason?: string | null;
+  note?: string | null;
+  summary?: string;
+}
+
+/** A stored conversation event as `calls.events` returns it (`ui-event-store-ops`); text only in `untrusted`. */
+export interface CallEvent {
+  seq: number;
+  type: string;
+  sessionId: string;
+  at: string;
+  data: Record<string, unknown>;
 }
 
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
+  'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
+  'calls.events': { input: { slug: string; call_id: string; limit?: number }; output: { events: CallEvent[] } };
+  'messages.list': { input: { slug: string; unread?: boolean; limit?: number }; output: { messages: MessageRecord[] } };
+  'messages.show': { input: { slug: string; id: string }; output: { message: MessageRecord } };
+  'messages.mark_read': { input: { slug: string; id: string }; output: { id: string; read_at: string; changed: boolean } };
+}
+
+/**
+ * The outside text the envelope holds for the output field at `path` (`messages[0].caller_name`).
+ * The F6b envelope keys are JSON paths; a leading `$.` is accepted too.
+ */
+export function untrustedAt(untrusted: Untrusted, path: string): UntrustedText | undefined {
+  const value = untrusted[path] ?? untrusted[`$.${path}`];
+  return value && typeof value.text === 'string' ? value : undefined;
 }
 
 export type OperationName = keyof Operations;

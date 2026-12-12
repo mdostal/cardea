@@ -19,6 +19,7 @@ import { OutcomeCard } from '../live/OutcomeCard';
 import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { outcomeText } from '../live/text';
+import { toOutcome } from '../records/text';
 
 function useLiveStream(store: EventStore, slug: string | null) {
   const { openStream } = useServices();
@@ -31,14 +32,9 @@ function useLiveStream(store: EventStore, slug: string | null) {
 }
 
 function lastCallLine(call: CallSummary): string {
-  const ended = Date.parse(call.ended_at ?? call.started_at);
+  const ended = Date.parse(call.ended_at || call.started_at);
   const when = Number.isNaN(ended) ? '' : new Date(ended).toLocaleString();
-  const { title } = outcomeText({
-    outcome: call.outcome.kind,
-    why: call.outcome.why,
-    reached: call.outcome.reached,
-    endedAt: null,
-  });
+  const { title } = outcomeText(toOutcome(call.outcome));
   return when ? `Last call ${when}: ${title.toLowerCase()}.` : `Last call: ${title.toLowerCase()}.`;
 }
 

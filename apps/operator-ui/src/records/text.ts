@@ -1,0 +1,94 @@
+// Words for the call records screens (calls, call detail, messages), built from trusted codes and
+// times only. Caller text never passes through here; it goes through `UntrustedText`.
+import type { CallOutcome } from '../api/operations';
+import type { Outcome } from '../live/reduce';
+import { clock, outcomeText, words } from '../live/text';
+
+/** Shown in place of transcript and message text when the token lacks `read_sensitive`. */
+export const WITHHELD = 'This device may not read transcripts';
+
+/** The stored outcome in the live panel's shape, so both say a call's end the same way. */
+export function toOutcome(outcome: CallOutcome): Outcome {
+  switch (outcome.kind) {
+    case 'forwarded':
+      return { outcome: 'forwarded', targetId: outcome.targetId, reached: outcome.reached, endedAt: null };
+    case 'message_taken':
+      return { outcome: 'message_taken', why: outcome.why, messageId: outcome.messageId, endedAt: null };
+    default:
+      return { outcome: 'ended', why: outcome.why, endedAt: null };
+  }
+}
+
+/** One line for a list row: "forwarded, reached", "message taken (no fit)", "ended (limit reached)". */
+export function outcomeLine(outcome: CallOutcome): string {
+  switch (outcome.kind) {
+    case 'forwarded': {
+      const reached = { yes: 'reached', no: 'not reached', unknown: 'result unknown' }[outcome.reached] ?? '';
+      return reached ? `forwarded, ${reached}` : 'forwarded';
+    }
+    case 'message_taken':
+      return outcome.why ? `message taken (${words(outcome.why)})` : 'message taken';
+    default:
+      return outcome.why ? `ended (${words(outcome.why)})` : 'ended';
+  }
+}
+
+/** The headline and second line, as the live panel's outcome card words them. */
+export function outcomeDetail(outcome: CallOutcome): { title: string; detail: string } {
+  return outcomeText(toOutcome(outcome));
+}
+
+/** The semantic colour class for an outcome: forwarded is good news, a message is news, an end is a warning. */
+export function outcomeTone(outcome: CallOutcome): 'ok' | 'info' | 'warn' {
+  if (outcome.kind === 'forwarded') return outcome.reached === 'no' ? 'warn' : 'ok';
+  return outcome.kind === 'message_taken' ? 'info' : 'warn';
+}
+
+export const OUTCOME_FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'forwarded', label: 'Forwarded' },
+  { value: 'message_taken', label: 'Message taken' },
+  { value: 'ended', label: 'Ended' },
+] as const;
+
+export type OutcomeFilter = (typeof OUTCOME_FILTERS)[number]['value'];
+
+const ms = (iso: string): number | null => {
+  const value = Date.parse(iso);
+  return Number.isNaN(value) ? null : value;
+};
+
+/** The call's length as `mm:ss`, or empty when a time is unreadable. */
+export function duration(startedAt: string, endedAt: string): string {
+  const start = ms(startedAt);
+  const end = ms(endedAt);
+  return start === null || end === null ? '' : clock(end - start);
+}
+
+/** `HH:MM` today, the short date and time otherwise. */
+export function when(iso: string, now: Date = new Date()): string {
+  const value = ms(iso);
+  if (value === null) return '';
+  const date = new Date(value);
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return sameDay(date, now) ? time : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+}
+
+export function isToday(iso: string, now: Date = new Date()): boolean {
+  const value = ms(iso);
+  return value !== null && sameDay(new Date(value), now);
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** The first characters of the rules hash, enough to compare two calls by eye. */
+export function shortHash(hash: string): string {
+  return hash.length > 8 ? `${hash.slice(0, 8)}…` : hash;
+}
+
+/** A counter name as words: `turns`, `tool calls`. */
+export function counterLabel(name: string): string {
+  return /^[A-Za-z][A-Za-z_]{0,40}$/.test(name) ? name.replaceAll('_', ' ') : 'other';
+}
