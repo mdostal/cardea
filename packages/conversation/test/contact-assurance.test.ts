@@ -64,6 +64,7 @@ describe('contact assurance (B4.35)', () => {
     ]);
     expect(Object.keys(testing).sort()).toEqual([
       'TOY_CAPABILITY',
+      'defineConformance',
       'drainingAdapter',
       'failingAdapter',
       'guardPipeline',
