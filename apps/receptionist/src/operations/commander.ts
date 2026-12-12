@@ -1,0 +1,155 @@
+// Turns an operation into a thin `commander` command. The command maps flags and arguments to the
+// operation's input, gets confirmation where the operation asks for it, calls the handler through
+// the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
+// this; they hold no logic of their own (B2.18).
+import { type Command, Option } from 'commander';
+import { ZodError } from 'zod';
+import { formatError, formatOutput } from '../cli/output.js';
+import { resolveHome } from '../home/resolve.js';
+import { createOperationContext } from './context.js';
+import { OperationError } from './registry.js';
+import type { AnyOperation, OperationRegistry, OperationServices } from './types.js';
+
+/** What the CLI needs at run time; cli/main.ts binds it to the program once. */
+export interface CliRuntime {
+  registry: OperationRegistry;
+  services: OperationServices;
+  env: NodeJS.ProcessEnv;
+  stdout(text: string): void;
+  stderr(text: string): void;
+  setExitCode(code: number): void;
+  /**
+   * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
+   * without it a confirmation a script may not give fails with the fix.
+   */
+  confirm?(description: string): Promise<boolean>;
+}
+
+/** An input field read from a positional argument, e.g. `<slug>`. */
+export interface CommandArgumentSpec {
+  name: string;
+  field: string;
+  description: string;
+}
+
+/** An input field read from an option, e.g. `--brand <name>`. */
+export interface CommandOptionSpec {
+  flags: string;
+  field: string;
+  description: string;
+}
+
+export interface CommandSpec {
+  /** The command name under its parent, e.g. `add` under `receptionist`. */
+  name: string;
+  arguments?: readonly CommandArgumentSpec[];
+  options?: readonly CommandOptionSpec[];
+}
+
+const runtimes = new WeakMap<Command, CliRuntime>();
+const operationNames = new WeakMap<Command, string>();
+
+function root(command: Command): Command {
+  let current = command;
+  while (current.parent) current = current.parent;
+  return current;
+}
+
+/** Binds the run-time dependencies to a program; every operation command under it uses them. */
+export function bindCliRuntime(program: Command, runtime: CliRuntime): void {
+  runtimes.set(root(program), runtime);
+}
+
+/** The operation a command wraps, or undefined for a command registerOperationCommand did not create. */
+export function operationOf(command: Command): string | undefined {
+  return operationNames.get(command);
+}
+
+function issueText(error: ZodError, labels: ReadonlyMap<string, string>): string {
+  return error.issues
+    .map((issue) => {
+      const field = issue.path[0];
+      const label = typeof field === 'string' ? (labels.get(field) ?? field) : 'input';
+      return `${label}: ${issue.message}`;
+    })
+    .join('\n');
+}
+
+/** Registers `operation` as the command `spec.name` under `parent` and returns the new command. */
+export function registerOperationCommand(parent: Command, operation: AnyOperation, spec: CommandSpec): Command {
+  const command = parent.command(spec.name).description(operation.description);
+  const labels = new Map<string, string>();
+  for (const arg of spec.arguments ?? []) {
+    command.argument(`<${arg.name}>`, arg.description);
+    labels.set(arg.field, `<${arg.name}>`);
+  }
+  const options = (spec.options ?? []).map((o) => {
+    const option = new Option(o.flags, o.description);
+    command.addOption(option);
+    labels.set(o.field, option.long ?? o.flags);
+    return { option, field: o.field };
+  });
+  command
+    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
+    .option('--json', 'print the result as JSON')
+    .option('-y, --yes', 'confirm without asking, where the operation allows a script to confirm');
+  operationNames.set(command, operation.name);
+
+  command.action(async (...args: unknown[]) => {
+    const self = args.at(-1) as Command;
+    const runtime = runtimes.get(root(self));
+    if (runtime === undefined)
+      throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
+    const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean }>();
+    const input: Record<string, unknown> = {};
+    (spec.arguments ?? []).forEach((arg, i) => {
+      input[arg.field] = args[i];
+    });
+    for (const { option, field } of options) {
+      const value = opts[option.attributeName() as keyof typeof opts];
+      if (value !== undefined) input[field] = value;
+    }
+
+    try {
+      if (runtime.registry.get(operation.name) !== operation) {
+        throw new Error(`The operation ${operation.name} is not in the registry.`);
+      }
+      const confirmed = await confirmation(operation, input, opts.yes === true, runtime);
+      const home = resolveHome({ flag: opts.home, env: runtime.env });
+      const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
+      const output = await runtime.registry.invoke(ctx, operation.name, input, { confirmed });
+      runtime.stdout(formatOutput(output, { json: opts.json === true }));
+    } catch (error) {
+      const message =
+        error instanceof ZodError ? issueText(error, labels) : error instanceof Error ? error.message : String(error);
+      runtime.stderr(formatError(message));
+      runtime.setExitCode(1);
+    }
+  });
+  return command;
+}
+
+/** True when the call is confirmed; false when the operation needs no confirmation for this input. */
+async function confirmation(
+  operation: AnyOperation,
+  input: Record<string, unknown>,
+  yes: boolean,
+  runtime: CliRuntime,
+): Promise<boolean> {
+  const confirm = operation.confirm;
+  if (confirm === undefined) return false;
+  const parsed = operation.input.safeParse(input);
+  // An invalid input fails in invoke with the field errors.
+  if (!parsed.success || !confirm.required(parsed.data)) return false;
+  const description = confirm.describe(parsed.data);
+  if (yes && confirm.scriptable) return true;
+  if (runtime.confirm === undefined) {
+    throw new OperationError(
+      confirm.scriptable
+        ? `${description} Re-run with --yes to confirm.`
+        : `${description} A person must confirm this in an interactive terminal; --yes does not apply.`,
+    );
+  }
+  if (!(await runtime.confirm(description))) throw new OperationError('Cancelled; nothing changed.');
+  return true;
+}
