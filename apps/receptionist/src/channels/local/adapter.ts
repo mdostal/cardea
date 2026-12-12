@@ -6,7 +6,7 @@
 // extra trust and the contact's assurance is `claimed`. A forward is simulated
 // as on the console. At most two sessions run per receptionist, and a session
 // with no input for five minutes ends through the host's silence limit.
-import { type ContactRef, type ConversationLimits, defaultLimits } from '@cardea/conversation';
+import { type ContactRef, type ConversationLimits, firstNumberLimits } from '@cardea/conversation';
 import {
   type CallOutcome,
   type ConversationHost,
@@ -24,10 +24,17 @@ export const LOCAL_MAX_SESSIONS = 2;
 /** No input for this long ends a local session through the silence limit. */
 export const LOCAL_IDLE_MS = 5 * 60 * 1000;
 
-/** The host limits for a local session: the engine's defaults, with the five-minute idle limit. */
+/** A typed test runs longer than a call: the whole session may last this long. */
+export const LOCAL_MAX_DURATION_MS = 20 * 60 * 1000;
+
+/**
+ * The host limits for a local session: the first-number limits every channel runs with, except that
+ * five minutes of no input ends it (typing is slower than talking) and the session may run twenty minutes.
+ */
 export const LOCAL_TALK_LIMITS: Readonly<ConversationLimits> = Object.freeze({
-  ...defaultLimits,
+  ...firstNumberLimits,
   maxSilenceMs: LOCAL_IDLE_MS,
+  maxDurationMs: LOCAL_MAX_DURATION_MS,
 });
 
 /** The fixed refusal for a third session. */

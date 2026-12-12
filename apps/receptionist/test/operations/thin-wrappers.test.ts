@@ -10,10 +10,17 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
-import { operationOf, registerOperationCommand } from '../../src/operations/commander.js';
+import { QUOTED_HEADER } from '../../src/cli/output.js';
+import { bindCliRuntime, operationOf, registerOperationCommand } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS, type CommandExclusion } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
 import { initOperation } from '../../src/operations/ops/init.js';
+import type { Slug } from '../../src/store/slug.js';
+import { homeWith } from '../calls-store/fixtures.js';
+import { liveSetup, playCall, withLiveCalls } from '../events-store/support.js';
+import { SCENARIOS, type Scenario } from '../support/record-events.js';
+
+const noFit = SCENARIOS.find((s) => s.name === 'no-fit-message') as Scenario;
 
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 
@@ -142,8 +149,51 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'messages read': 'messages.mark_read',
       'calls list': 'calls.list',
       'calls show': 'calls.show',
+      'calls live': 'calls.live.list',
+      'calls events': 'calls.events',
     });
     expect(programFindings(program, [])).toEqual([]);
+  });
+
+  it('calls live and events wrap operations', async () => {
+    const program = new Command('cardea');
+    registerCalls(program);
+    const calls = program.commands.find((c) => c.name() === 'calls') as Command;
+    const sub = (name: string) => calls.commands.find((c) => c.name() === name) as Command;
+    expect(operationOf(sub('live'))).toBe('calls.live.list');
+    expect(operationOf(sub('events'))).toBe('calls.events');
+    expect(sub('live').registeredArguments.map((a) => a.name())).toEqual(['slug']);
+    expect(sub('events').registeredArguments.map((a) => a.name())).toEqual(['slug', 'id']);
+    expect(sub('events').options.map((o) => o.long)).toEqual(
+      expect.arrayContaining(['--after-seq', '--limit', '--wait-ms', '--follow']),
+    );
+
+    // `--follow` reads page after page until the call has ended, printing caller text quoted.
+    const f = await homeWith(['studio']);
+    const live = liveSetup();
+    const store = await f.stores.get(f.slugs.studio as Slug);
+    const run = await playCall(live, store, noFit);
+    const out: string[] = [];
+    const err: string[] = [];
+    const bound = new Command('cardea').exitOverride();
+    bindCliRuntime(bound, {
+      registry: operations,
+      services: withLiveCalls(f, live),
+      env: { CARDEA_HOME: f.home },
+      stdout: (t) => out.push(t),
+      stderr: (t) => err.push(t),
+      setExitCode: () => undefined,
+    });
+    registerCalls(bound);
+    await bound.parseAsync(['calls', 'events', 'studio', run.sessionId, '--limit', '5', '--follow'], {
+      from: 'user',
+    });
+    expect(err).toEqual([]);
+    expect(out.length).toBeGreaterThan(2);
+    const text = out.join('\n');
+    expect(text).toContain(QUOTED_HEADER);
+    expect(text).toContain(noFit.turns[0]);
+    expect(text.indexOf(QUOTED_HEADER)).toBeLessThan(text.indexOf(noFit.turns[0] as string));
   });
 
   it('talk is a documented exclusion', () => {

@@ -1,0 +1,203 @@
+// UI.67: the calls and messages screens against the server's operations registry. The screens are
+// rendered with fakes that answer from the shared record fixtures; every operation they call must be
+// registered, every input they send must parse with its input schema, every answer they read must be
+// an answer the output schema accepts once its untrusted fields are put back, and every untrusted
+// field they read must be one the schema marks.
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createElement } from 'react';
+import { describe, expect, it } from 'vitest';
+import { Route } from 'wouter';
+import { untrustedPaths } from '../../../receptionist/src/control/untrusted.ts';
+import INDEX from '../../../receptionist/src/operations/index.ts?raw';
+import { callsListOperation, callsShowOperation } from '../../../receptionist/src/operations/ops/calls.ts';
+import {
+  messagesListOperation,
+  messagesMarkReadOperation,
+  messagesShowOperation,
+} from '../../../receptionist/src/operations/ops/messages.ts';
+import { createOperationRegistry } from '../../../receptionist/src/operations/registry.ts';
+import type { CallResult } from '../../src/api/client';
+import type { Untrusted } from '../../src/api/operations';
+import { CallsScreen } from '../../src/screens/Calls';
+import { Messages } from '../../src/screens/Messages';
+import { createFakeClient, type Handlers } from '../support/fake-client';
+import {
+  callRecord,
+  callRow,
+  done,
+  ENDED,
+  FORWARDED,
+  messageRow,
+  messagesUntrusted,
+  messageText,
+  NOW,
+  taken,
+} from '../support/records';
+import { fakeServices } from '../support/render';
+import { renderScreen } from '../support/screens';
+
+// The registry index also loads operations whose packages this project does not resolve, so the
+// screens' operations are built into a registry the same way the index does, and the test checks the
+// index lists each of them.
+const SCREEN_OPERATIONS = {
+  callsListOperation,
+  callsShowOperation,
+  messagesListOperation,
+  messagesShowOperation,
+  messagesMarkReadOperation,
+};
+const operations = createOperationRegistry(Object.values(SCREEN_OPERATIONS));
+
+/** The operations these screens call. `calls.events` is checked only once the server registers it. */
+const USED = ['calls.list', 'calls.show', 'messages.list', 'messages.show', 'messages.mark_read'] as const;
+const PENDING = ['calls.events'] as const;
+
+const ROWS = [callRow(1, taken('m-1'), 5), callRow(2, FORWARDED, 15), callRow(3, ENDED, 25)];
+const RECORD = { ...callRecord(ROWS[0] ?? callRow(1, ENDED, 1), 2), summary: null };
+const CALL_UNTRUSTED: Untrusted = {
+  'call.transcript[0].text': { text: 'Front desk.', source: 'assistant', truncated: false },
+  'call.transcript[1].text': { text: 'A parcel for Sam.', source: 'party', truncated: false },
+  'call.summary': { text: 'Caller left a delivery note.', source: 'summary', truncated: false },
+};
+const MESSAGES = [messageRow(1, false, 5), messageRow(2, true, 10)];
+const MESSAGES_UNTRUSTED = messagesUntrusted([messageText(1), messageText(2)]);
+const MESSAGE_UNTRUSTED: Untrusted = {
+  'message.caller_name': { text: 'Sam Example 1', source: 'party', truncated: false },
+  'message.callback_number': { text: '555-0111', source: 'party', truncated: false },
+  'message.summary': { text: 'Caller 1 asked about a delivery.', source: 'summary', truncated: false },
+};
+
+interface Exchange {
+  name: string;
+  input: unknown;
+  answer: CallResult<unknown>;
+}
+
+/** Answers from the fixtures and records each input with the answer the screen got. */
+function recordingHandlers(log: Exchange[]): Handlers {
+  const answers: Record<string, (input: never) => CallResult<unknown>> = {
+    'calls.list': () => done({ calls: ROWS }),
+    'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
+    'messages.list': () => done({ messages: MESSAGES }, MESSAGES_UNTRUSTED),
+    'messages.show': () =>
+      done(
+        { message: { id: 'm-1', call_id: 'c-0001', created_at: NOW.toISOString(), read: false, read_at: null } },
+        MESSAGE_UNTRUSTED,
+      ),
+    'messages.mark_read': () => done({ id: 'm-1', read_at: NOW.toISOString(), changed: true }),
+  };
+  return Object.fromEntries(
+    Object.entries(answers).map(([name, answer]) => [
+      name,
+      (input: never) => {
+        const result = answer(input);
+        log.push({ name, input, answer: result });
+        return result;
+      },
+    ]),
+  ) as Handlers;
+}
+
+async function exercise(): Promise<Exchange[]> {
+  const log: Exchange[] = [];
+  const { client, calls: made } = createFakeClient(recordingHandlers(log));
+  const services = fakeServices({ client });
+  const calls = createElement(Route, { path: '/calls/:id?' }, createElement(CallsScreen, { now: () => NOW }));
+  const mount = (path: string, screen = calls) => renderScreen(screen, { services, path });
+
+  mount('/calls');
+  await waitFor(() => expect(document.querySelectorAll('[data-call]')).toHaveLength(3));
+  cleanup();
+  mount('/calls/c-0001');
+  await screen.findByRole('list', { name: 'Transcript' });
+  await screen.findByLabelText('Caller');
+  cleanup();
+  mount('/messages', createElement(Messages));
+  const list = await screen.findByRole('list', { name: 'Messages' });
+  await userEvent.setup().click(within(list).getByRole('button', { name: 'Mark read' }));
+  await waitFor(() => expect(log.some((e) => e.name === 'messages.mark_read')).toBe(true));
+  await act(async () => {});
+  cleanup();
+
+  // Every call the screens made was answered by a recorded handler, apart from operations not yet on the server.
+  const unanswered = made.filter((c) => !log.some((e) => e.input === c.input));
+  expect(unanswered.map((c) => c.name).filter((name) => !(PENDING as readonly string[]).includes(name))).toEqual([]);
+  return log;
+}
+
+/** The answer as the server builds it: `data` with each untrusted field put back at its path. */
+function rebuild(answer: CallResult<unknown>): unknown {
+  if (answer.kind !== 'done') throw new Error('not a done answer');
+  const whole = structuredClone(answer.data) as Record<string, unknown>;
+  for (const [path, value] of Object.entries(answer.untrusted)) {
+    const keys = path.replace(/^\$\./, '').match(/[^.[\]]+/g) ?? [];
+    let at: Record<string, unknown> = whole;
+    for (const key of keys.slice(0, -1)) at = at[key] as Record<string, unknown>;
+    at[keys.at(-1) as string] = value.text;
+  }
+  return whole;
+}
+
+/** Fills a marked field the fixture left out with null, as the server does for an absent value. */
+function withNulls(name: string, whole: unknown): unknown {
+  const op = operations.get(name);
+  if (!op) return whole;
+  for (const { path } of untrustedPaths(op.output)) {
+    const keys = path.split('.');
+    const fill = (node: unknown, rest: string[]): void => {
+      const [head, ...tail] = rest;
+      if (head === undefined || node === null || typeof node !== 'object') return;
+      const array = head.endsWith('[]');
+      const key = array ? head.slice(0, -2) : head;
+      const value = (node as Record<string, unknown>)[key];
+      if (tail.length === 0) {
+        if (!(key in (node as object))) (node as Record<string, unknown>)[key] = null;
+        return;
+      }
+      if (array && Array.isArray(value)) for (const item of value) fill(item, tail);
+      else fill(value, tail);
+    };
+    fill(whole, keys);
+  }
+  return whole;
+}
+
+const shape = (path: string) => path.replace(/^\$\./, '').replace(/\[\d+\]/g, '[]');
+
+describe('UI.67 calls and messages contract', () => {
+  it('screens match the operations', async () => {
+    for (const name of USED) expect(operations.get(name), name).toBeDefined();
+    const listed = INDEX.slice(INDEX.indexOf('ALL_OPERATIONS'));
+    for (const id of Object.keys(SCREEN_OPERATIONS))
+      expect(listed, `${id} is in the registry index`).toContain(`  ${id},`);
+
+    const log = await exercise();
+    expect(new Set(log.map((e) => e.name))).toEqual(new Set(USED));
+
+    for (const { name, input, answer } of log) {
+      const op = operations.get(name);
+      if (!op) throw new Error(`${name} is not registered`);
+      const parsedInput = op.input.safeParse(input);
+      expect(parsedInput.success, `${name} input: ${JSON.stringify(parsedInput.error?.issues)}`).toBe(true);
+      const parsedOutput = op.output.safeParse(withNulls(name, rebuild(answer)));
+      expect(parsedOutput.success, `${name} output: ${JSON.stringify(parsedOutput.error?.issues)}`).toBe(true);
+
+      // Every untrusted field the screens read is one the output schema marks, from the same source.
+      if (answer.kind !== 'done') continue;
+      const marked = new Map(untrustedPaths(op.output).map((p) => [p.path, p.source]));
+      for (const [path, value] of Object.entries(answer.untrusted)) {
+        expect(marked.has(shape(path)), `${name}: ${path} is not marked untrusted`).toBe(true);
+        if (marked.get(shape(path)) === 'summary') expect(value.source, path).toBe('summary');
+      }
+    }
+
+    // Operations the screens use once the server has them; until then the screen hides what they feed.
+    for (const name of PENDING) {
+      if (operations.get(name))
+        expect(
+          operations.get(name)?.input.safeParse({ slug: 'front-desk', call_id: 'c-0001', limit: 500 }).success,
+        ).toBe(true);
+    }
+  });
+});

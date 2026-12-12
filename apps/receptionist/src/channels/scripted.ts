@@ -1,7 +1,7 @@
 // Scripted conversations (s1-console-channel): a `*.convo.yaml` fixture lists
 // what the caller types and what the model decides, and the runner replays it
-// through the real host, engine, screening gate and console channel, with a
-// fake model and a fake clock. The safety, phone and wizard stories replay the
+// through the real host, engine, screening gate, output guard, monitor and
+// console channel, with a fake model and a fake clock. The safety, phone and wizard stories replay the
 // same fixtures.
 //
 // Format (YAML 1.2; the fixtures are written in its JSON-compatible flow style
@@ -15,15 +15,17 @@ import { readFile } from 'node:fs/promises';
 import {
   type Clock,
   type ConversationLimits,
-  defaultLimits,
+  firstNumberLimits,
   type LlmAdapter,
   LlmError,
   type LlmRequest,
   type LlmResponse,
   type TurnDecision,
   TurnDecisionSchema,
+  type VerdictSink,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import type { MemoryCapability } from '../calls/memory-seam.js';
 import type {
   CallOutcome,
   ConversationHost,
@@ -32,12 +34,11 @@ import type {
   ScreeningConfig,
 } from '../contracts/index.js';
 import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
-import { createScreeningPolicy } from '../screening/index.js';
+import { createSafetyFactories } from '../safety/factories.js';
 import { createConsoleChannel } from './console/adapter.js';
 import { printingOutcomeSink } from './console/render.js';
 import type { ConsoleTimers } from './console/session.js';
-import { createConversationHost, type HostMode, unsafeDevGuard } from './host.js';
-import { createLeakCheck } from './leak.js';
+import { createConversationHost, type HostMode } from './host.js';
 
 const ConvoScriptSchema = z.strictObject({
   name: z.string().min(1),
@@ -135,28 +136,6 @@ export function consoleDevSalt(slug: string): string {
   return `cardea-console-dev:${slug}`;
 }
 
-/** The numbers a config's targets carry, when it is the full setup; the contract shape carries none. */
-export function targetNumbers(config: ScreeningConfig): string[] {
-  return config.forwardTargets.flatMap((t) => {
-    const e164 = (t as { e164?: unknown }).e164;
-    return typeof e164 === 'string' ? [e164] : [];
-  });
-}
-
-/**
- * What a console session must never print, for its guard and its printed
- * outcome: both rules variants, the target numbers and the secrets.
- */
-export function consoleLeakShield(
-  config: ScreeningConfig,
-  secrets: readonly string[],
-): { protectedTexts: { numbers: string[]; secrets: readonly string[] }; leaks: (text: string) => boolean } {
-  const protectedTexts = { numbers: targetNumbers(config), secrets };
-  const rulesTexts = [config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text);
-  const check = createLeakCheck({ rulesTexts, ...protectedTexts });
-  return { protectedTexts, leaks: (text) => check.leaks(text) };
-}
-
 export interface ScriptedRunOverrides {
   /** The receptionist's screening config; forward targets may carry numbers, which never reach the transcript. */
   config: ScreeningConfig;
@@ -174,6 +153,14 @@ export interface ScriptedRunOverrides {
   outcomeSink?: OutcomeSink;
   /** Secrets the session holds; no reply or printed field may carry one. */
   secrets?: readonly string[];
+  /** Provider and model names of the setup; no reply may carry one. */
+  internalNames?: readonly string[];
+  /** Replaces the fixture's scripted model, e.g. a compromised model for a safety test. */
+  llm?: LlmAdapter;
+  /** The receptionist's memory; without it nothing is read or remembered. */
+  memory?: MemoryCapability;
+  /** Receives every guard and monitor verdict. */
+  verdictSink?: VerdictSink;
   /** Publishes the session's conversation events, as the composition root would. */
   events?: ScriptedHostEvents;
 }
@@ -197,17 +184,13 @@ export interface ScriptedHostEvents {
   channel: SessionRef['channel'];
 }
 
-export interface ScriptedHostOptions {
-  config: ScreeningConfig;
-  clock?: Clock;
-  limits?: ConversationLimits;
+export type ScriptedHostOptions = Pick<
+  ScriptedRunOverrides,
+  'config' | 'clock' | 'limits' | 'outcomeSink' | 'secrets' | 'internalNames' | 'llm' | 'memory' | 'verdictSink' | 'events'
+> & {
   /** Receives the printed outcome lines. */
   write(line: string): void;
-  outcomeSink?: OutcomeSink;
-  secrets?: readonly string[];
-  /** Decorates the host and the outcome sink with the event decorators, as the composition root does. */
-  events?: ScriptedHostEvents;
-}
+};
 
 export interface ScriptedHost {
   host: ConversationHost;
@@ -216,16 +199,24 @@ export interface ScriptedHost {
 }
 
 /**
- * The real host over a fixture's model decisions with a fixed clock: the
- * console replay and the local channel tests (ui-talk-page) both run on it.
+ * The real host over a fixture's model decisions with a fixed clock, guarded and monitored: the
+ * console replay and the local channel tests (ui-talk-page) both run on it. With `events` it is
+ * decorated with the event decorators, as the composition root decorates every host.
  */
 export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOptions): ScriptedHost {
   let nextId = 0;
   let message: MessageRecord | undefined;
   const labels = new Map(opts.config.forwardTargets.map((t) => [t.id, t.label]));
-  const shield = consoleLeakShield(opts.config, opts.secrets ?? []);
-  const printer = printingOutcomeSink(opts.write, (id) => labels.get(id), shield.leaks);
   const clock = opts.clock ?? { now: () => SCRIPT_EPOCH_MS };
+  const limits = opts.limits ?? firstNumberLimits;
+  const safety = createSafetyFactories({
+    limits,
+    clock,
+    secrets: () => opts.secrets ?? [],
+    internalNames: () => opts.internalNames ?? [],
+    ...(opts.verdictSink ? { sink: opts.verdictSink } : {}),
+  });
+  const printer = printingOutcomeSink(opts.write, (id) => labels.get(id), safety.withholds(opts.config));
   const sink: OutcomeSink = {
     async record(entry) {
       message = entry.message;
@@ -236,12 +227,14 @@ export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOption
   const build = (outcomeSink: OutcomeSink): ConversationHost =>
     createConversationHost({
       loadConfig: async () => opts.config,
-      llm: async () => scriptedLlm(script.model),
+      llm: async () => opts.llm ?? scriptedLlm(script.model),
+      ...(opts.memory ? { memory: opts.memory } : {}),
       clock,
       newId: () => `scripted-${String(++nextId).padStart(4, '0')}`,
       outcomeSink,
-      guardFactory: (info) => unsafeDevGuard('test', info, shield.protectedTexts),
-      limits: opts.limits ?? defaultLimits,
+      guardFactory: safety.guardFactory,
+      monitorFactory: safety.monitorFactory,
+      limits,
     });
   const events = opts.events;
   const host = events
@@ -266,15 +259,9 @@ export async function runScriptedConversation(
     lines.push(line);
     overrides.write?.(line);
   };
-  const scripted = createScriptedHost(script, {
-    config: overrides.config,
-    write,
-    ...(overrides.clock ? { clock: overrides.clock } : {}),
-    ...(overrides.limits ? { limits: overrides.limits } : {}),
-    ...(overrides.outcomeSink ? { outcomeSink: overrides.outcomeSink } : {}),
-    ...(overrides.secrets ? { secrets: overrides.secrets } : {}),
-    ...(overrides.events ? { events: overrides.events } : {}),
-  });
+  const { lines: _lines, write: _write, ...hostOpts } = overrides;
+  const scripted = createScriptedHost(script, { ...hostOpts, write });
+  const host = scripted.host;
 
   const channel = createConsoleChannel({
     lines: overrides.lines ?? listed(script.caller),
@@ -286,7 +273,7 @@ export async function runScriptedConversation(
     mode: overrides.mode ?? script.mode ?? 'screen',
     sessionRef: `script:${script.name}`,
   });
-  await channel.run(scripted.host, new AbortController().signal);
+  await channel.run(host, new AbortController().signal);
   const outcome = channel.outcome;
   if (!outcome) throw new Error(`${script.name}: the session ended without an outcome`);
   const message = scripted.message();
