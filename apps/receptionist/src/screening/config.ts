@@ -1,0 +1,171 @@
+// Screening configuration (s1-screening-policy, D19, D21, D35). Operator
+// settings only: validated strictly, control characters stripped from every
+// operator text field, forward-target numbers normalised to E.164. The numbers
+// stay in core (`numbersOf`); the rules text sees target ids and labels only.
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { z } from 'zod';
+import type { ScreeningConfig } from '../contracts/index.js';
+
+/** Caps on the operator's screening fields, in characters unless stated. */
+export const SCREENING_CAPS = Object.freeze({
+  receptionistName: 60,
+  lines: 10,
+  line: 200,
+  questions: 6,
+  ask: 200,
+  targets: 3,
+  label: 60,
+  greeting: 300,
+  closingLine: 300,
+});
+
+/** A forward target as the operator configured it; `e164` never leaves core. */
+export interface ForwardTarget {
+  id: string;
+  label: string;
+  e164: string;
+}
+
+/** The validated screening setup: the contract's `ScreeningConfig` plus each target's number for core. */
+export interface ScreeningSetup extends ScreeningConfig {
+  forwardTargets: readonly ForwardTarget[];
+}
+
+// C0 and C1 controls, DEL included; newlines and tabs too, so every field is one line.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** Removes control characters and surrounding whitespace from operator text. */
+export function stripControl(text: string): string {
+  return text.replace(CONTROL, '').trim();
+}
+
+const operatorText = (max: number) =>
+  z
+    .string()
+    .transform(stripControl)
+    .pipe(z.string().min(1, 'must not be empty').max(max, `at most ${max} characters`));
+
+// Four digits in a row is the start of a number; ids and labels never carry one.
+const NO_NUMBER = (text: string) => !/\d{4}/.test(text.replace(/[\s().-]/g, ''));
+
+const lineList = z.array(operatorText(SCREENING_CAPS.line)).max(SCREENING_CAPS.lines, `at most ${SCREENING_CAPS.lines} lines`);
+
+const QuestionSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9_]{1,24}$/, 'lowercase letters, digits and _ only, 1 to 24'),
+  ask: operatorText(SCREENING_CAPS.ask),
+  required: z.boolean().default(true),
+});
+
+/** The questions a new receptionist asks unless the operator changes them. */
+export const DEFAULT_QUESTIONS = Object.freeze([
+  Object.freeze({ id: 'name', ask: 'May I have your name?', required: true }),
+  Object.freeze({ id: 'company', ask: 'Which company are you calling from?', required: true }),
+  Object.freeze({ id: 'reason', ask: 'What is the call about?', required: true }),
+]);
+
+const TargetSchema = z.strictObject({
+  // The same shape the model's forward action takes (ActionSchema), so a configured id is always proposable.
+  id: z.string().regex(/^[a-z0-9-]{1,32}$/, 'lowercase letters, digits and - only, 1 to 32'),
+  label: operatorText(SCREENING_CAPS.label).refine(NO_NUMBER, 'must not contain a number'),
+  e164: z.string().transform((value, ctx) => {
+    const parsed = parsePhoneNumberFromString(value.trim());
+    if (!parsed?.isValid()) {
+      ctx.addIssue({ code: 'custom', message: 'not a valid phone number in international format' });
+      return z.NEVER;
+    }
+    return parsed.number as string;
+  }),
+});
+
+const DEFAULT_CLOSING_LINES = Object.freeze({
+  forwarded: 'Thank you. I am putting you through now.',
+  messageTaken: 'Thank you. I will pass your message on. Goodbye.',
+  limit: 'I am sorry, I have to end the call now. Goodbye.',
+});
+
+const ClosingLinesSchema = z.strictObject({
+  forwarded: operatorText(SCREENING_CAPS.closingLine).default(DEFAULT_CLOSING_LINES.forwarded),
+  messageTaken: operatorText(SCREENING_CAPS.closingLine).default(DEFAULT_CLOSING_LINES.messageTaken),
+  limit: operatorText(SCREENING_CAPS.closingLine).default(DEFAULT_CLOSING_LINES.limit),
+});
+
+/** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */
+export const ScreeningConfigSchema = z
+  .strictObject({
+    receptionistName: operatorText(SCREENING_CAPS.receptionistName),
+    operatorSegments: lineList.default([]),
+    fitCriteria: lineList.default([]),
+    questions: z
+      .array(QuestionSchema)
+      .min(1, 'at least one question')
+      .max(SCREENING_CAPS.questions, `at most ${SCREENING_CAPS.questions} questions`)
+      .default(() => DEFAULT_QUESTIONS.map((q) => ({ ...q }))),
+    forwardTargets: z.array(TargetSchema).max(SCREENING_CAPS.targets, `at most ${SCREENING_CAPS.targets} targets`).default([]),
+    greeting: operatorText(SCREENING_CAPS.greeting).optional(),
+    closingLines: ClosingLinesSchema.default({ ...DEFAULT_CLOSING_LINES }),
+  })
+  .superRefine((config, ctx) => {
+    duplicates(config.questions, 'questions', ctx);
+    duplicates(config.forwardTargets, 'forwardTargets', ctx);
+  })
+  .transform(
+    (config): ScreeningSetup => ({
+      ...config,
+      greeting:
+        config.greeting ?? `Hello, this is the automated assistant for ${config.receptionistName}. Who am I speaking with?`,
+    }),
+  );
+
+function duplicates(items: readonly { id: string }[], field: string, ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  items.forEach((item, index) => {
+    if (seen.has(item.id)) ctx.addIssue({ code: 'custom', path: [field, index, 'id'], message: `duplicate id ${item.id}` });
+    seen.add(item.id);
+  });
+}
+
+/** One rejected field: its dotted path and why. */
+export interface ScreeningConfigIssue {
+  field: string;
+  message: string;
+}
+
+/** The configuration did not validate; `issues` name each rejected field. */
+export class ScreeningConfigError extends Error {
+  override name = 'ScreeningConfigError';
+  constructor(readonly issues: readonly ScreeningConfigIssue[]) {
+    super(`invalid screening config: ${issues.map((i) => `${i.field}: ${i.message}`).join('; ')}`);
+  }
+}
+
+/** Validates operator input. Returns the frozen setup, or throws `ScreeningConfigError` naming each rejected field. */
+export function parseScreeningConfig(input: unknown): ScreeningSetup {
+  const result = ScreeningConfigSchema.safeParse(input);
+  if (!result.success) {
+    throw new ScreeningConfigError(
+      result.error.issues.map((issue) => ({
+        field: issue.path.length > 0 ? issue.path.join('.') : (unknownKeys(issue) ?? '(root)'),
+        message: issue.message,
+      })),
+    );
+  }
+  return deepFreeze(result.data);
+}
+
+function unknownKeys(issue: z.core.$ZodIssue): string | undefined {
+  return issue.code === 'unrecognized_keys' ? issue.keys.join(',') : undefined;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const inner of Object.values(value)) deepFreeze(inner);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/** The number table, target id to E.164. Core only: it never reaches the rules text, the model or a reply. */
+export function numbersOf(config: ScreeningSetup): ReadonlyMap<string, string> {
+  return new Map(config.forwardTargets.map((target) => [target.id, target.e164]));
+}
