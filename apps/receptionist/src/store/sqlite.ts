@@ -1,7 +1,8 @@
 // The only file in the repository that imports node:sqlite (D13). The module's stability label may
 // still change and a later Node may rename it; keeping the import here makes that a one-file change.
-// This is the sync driver proof; the Promise-returning Store, pragmas and migrations come in F2.
-import { DatabaseSync, type StatementSync } from 'node:sqlite';
+// `openSqlite` is the sync driver proof; `openStore` is the Promise-returning Store everything else uses.
+import { closeSync, constants as fsConstants, lstatSync, openSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue, type StatementSync, constants as sqliteConstants } from 'node:sqlite';
 
 export interface SqliteHandle {
   /** From `select sqlite_version()`. */
@@ -31,4 +32,169 @@ export function openSqlite(path: string): SqliteHandle {
     db.close();
     throw error;
   }
+}
+
+/**
+ * One SQLite file behind a Promise API. The driver is synchronous and runs inline, so a later move
+ * to a worker thread does not change callers. Calls on a Store are serialised: while a transaction
+ * runs, other calls on the same Store wait for it to end.
+ */
+export interface Store {
+  exec(sql: string): Promise<void>;
+  get<T>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  all<T>(sql: string, params?: unknown[]): Promise<T[]>;
+  run(sql: string, params?: unknown[]): Promise<{ changes: number }>;
+  transaction<T>(fn: (tx: Store) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+/** Why a store refused to open. `reason` names the fix; `code` is safe to keep in a registry row. */
+export class StoreOpenError extends Error {
+  constructor(
+    readonly code: string,
+    readonly reason: string,
+  ) {
+    super(reason);
+    this.name = 'StoreOpenError';
+  }
+}
+
+/** Milliseconds a connection waits for a lock held by another connection before it fails. */
+export const BUSY_TIMEOUT_MS = 5000;
+
+/**
+ * Opens (or creates, mode 0600 given at open) the SQLite file at `path`. Every connection sets
+ * WAL, `busy_timeout` and `foreign_keys`, enables defensive mode and refuses ATTACH, so a Store
+ * reaches exactly one file. With `applicationId`, a file this call created is stamped with it and
+ * an existing file must already carry it, otherwise the open fails.
+ */
+export async function openStore(path: string, opts: { applicationId?: number } = {}): Promise<Store> {
+  const created = path === ':memory:' ? true : createPrivateFile(path);
+  const db = new DatabaseSync(path);
+  try {
+    db.setAuthorizer((action) =>
+      action === sqliteConstants.SQLITE_ATTACH ? sqliteConstants.SQLITE_DENY : sqliteConstants.SQLITE_OK,
+    );
+    db.enableDefensive(true);
+    db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    db.exec('pragma journal_mode = wal');
+    db.exec('pragma foreign_keys = on');
+    if (opts.applicationId !== undefined) checkApplicationId(db, path, opts.applicationId, created);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return wrap(db, new Serial(), { open: true }, 0);
+}
+
+/** Creates the file with mode 0600 if it does not exist; refuses a symlink or non-file. True when created. */
+function createPrivateFile(path: string): boolean {
+  let created = false;
+  try {
+    const fd = openSync(
+      path,
+      fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_RDWR | fsConstants.O_NOFOLLOW,
+      0o600,
+    );
+    closeSync(fd);
+    created = true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw new StoreOpenError('cannot_create', `cannot create ${path}: ${(error as Error).message}`);
+    }
+  }
+  const stat = lstatSync(path);
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new StoreOpenError('not_a_file', `${path} is not a regular file; move it aside (Cardea refuses symlinks)`);
+  }
+  return created;
+}
+
+function checkApplicationId(db: DatabaseSync, path: string, expected: number, created: boolean): void {
+  if (created) {
+    db.exec(`pragma application_id = ${Math.trunc(expected)}`);
+    return;
+  }
+  const row = db.prepare('pragma application_id').get();
+  const actual = Number(row?.application_id ?? 0);
+  if (actual !== expected) {
+    throw new StoreOpenError(
+      'wrong_application_id',
+      `${path} has application_id ${actual}, expected ${expected}; it is not the database Cardea expects here, move it aside`,
+    );
+  }
+}
+
+/** A promise chain that runs one task at a time. */
+class Serial {
+  private tail: Promise<unknown> = Promise.resolve();
+
+  run<T>(task: () => Promise<T> | T): Promise<T> {
+    const next = this.tail.then(task, task);
+    this.tail = next.catch(() => undefined);
+    return next;
+  }
+}
+
+const bind = (params: unknown[] | undefined) => (params ?? []) as SQLInputValue[];
+
+/**
+ * `depth` 0 is the Store callers hold: its calls queue on `serial`. Depth 1 and deeper are the
+ * handles passed to transaction callbacks: they run inside the queued task, and a nested
+ * transaction becomes a savepoint. A transaction handle stops working once its transaction ends.
+ */
+function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth: number): Store {
+  const live = () => {
+    if (!state.open) throw new Error('this store or transaction is closed');
+  };
+  const call = <T>(task: () => T): Promise<T> => {
+    if (depth === 0) {
+      return serial.run(() => {
+        live();
+        return task();
+      });
+    }
+    try {
+      live();
+      return Promise.resolve(task());
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+
+  return {
+    exec: (sql) => call(() => void db.exec(sql)),
+    get: <T>(sql: string, params?: unknown[]) => call(() => db.prepare(sql).get(...bind(params)) as T | undefined),
+    all: <T>(sql: string, params?: unknown[]) => call(() => db.prepare(sql).all(...bind(params)) as T[]),
+    run: (sql, params) => call(() => ({ changes: Number(db.prepare(sql).run(...bind(params)).changes) })),
+    transaction: <T>(fn: (tx: Store) => Promise<T>) => {
+      const body = async () => {
+        live();
+        const savepoint = `sp_${depth}`;
+        db.exec(depth === 0 ? 'begin immediate' : `savepoint ${savepoint}`);
+        const txState = { open: true };
+        try {
+          const result = await fn(wrap(db, serial, txState, depth + 1));
+          db.exec(depth === 0 ? 'commit' : `release ${savepoint}`);
+          return result;
+        } catch (error) {
+          try {
+            db.exec(depth === 0 ? 'rollback' : `rollback to ${savepoint}; release ${savepoint}`);
+          } catch {
+            // SQLite may already have rolled back (for example after a full disk); keep the first error.
+          }
+          throw error;
+        } finally {
+          txState.open = false;
+        }
+      };
+      return depth === 0 ? serial.run(body) : body();
+    },
+    close: () =>
+      call(() => {
+        if (depth !== 0) throw new Error('close the store, not a transaction handle');
+        state.open = false;
+        db.close();
+      }),
+  };
 }
