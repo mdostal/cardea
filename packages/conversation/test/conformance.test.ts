@@ -61,7 +61,10 @@ describe('engine conformance', () => {
 });
 
 /** Wraps a test-only descriptor as an adapter under test, created in its own test scope. */
-function underTest(descriptor: { id: string; create(scope: Scope, settings: unknown): Promise<unknown> }): AdapterUnderTest {
+function underTest(descriptor: {
+  id: string;
+  create(scope: Scope, settings: unknown): Promise<unknown>;
+}): AdapterUnderTest {
   return { id: descriptor.id, create: () => descriptor.create(testScope('r1', descriptor.id), {}) };
 }
 
@@ -127,7 +130,9 @@ describe('defineConformance', () => {
         h.expect(instance.scopeId).toBe('r1');
       });
       h.it('gets a fresh instance on every call', async () => {
-        h.expect((await adapter()) === (await adapter())).toBe(false);
+        const first = await adapter();
+        const second = await adapter();
+        h.expect(first === second).toBe(false);
       });
     });
 
@@ -137,7 +142,10 @@ describe('defineConformance', () => {
       {
         ...underTest(drainingAdapter('toy.draining')),
         create: async () => {
-          const instance = (await drainingAdapter('toy.draining').create(testScope('r1', 'toy.draining'), {})) as DrainingInstance;
+          const instance = (await drainingAdapter('toy.draining').create(
+            testScope('r1', 'toy.draining'),
+            {},
+          )) as DrainingInstance;
           draining.push(instance);
           return instance;
         },
