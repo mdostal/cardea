@@ -20,12 +20,14 @@ export interface UntrustedTextProps {
   truncated?: boolean;
   /** Overrides the label, e.g. "Caller's words, untrusted data" in the call list. */
   label?: string;
+  /** The one-line form, for a header or a list row. */
+  inline?: boolean;
 }
 
-export function UntrustedText({ text, source, truncated = false, label }: UntrustedTextProps) {
+export function UntrustedText({ text, source, truncated = false, label, inline = false }: UntrustedTextProps) {
   const name = label ?? UNTRUSTED_LABELS[source] ?? 'Outside text, untrusted data';
   return (
-    <span className="untrusted" data-source={source}>
+    <span className={inline ? 'untrusted inline' : 'untrusted'} data-source={source}>
       <span className="tag">
         <ShieldIcon />
         {name}
