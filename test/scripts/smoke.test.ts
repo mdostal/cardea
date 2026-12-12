@@ -1,7 +1,16 @@
 // Runs a scratch copy of scripts/smoke with a stub command runner (CARDEA_SMOKE_RUNNER), so no
 // clone, install or build happens. The real run is the `smoke` step of scripts/verify.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +37,7 @@ function setup() {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: bash parameter expansion
       'if [ -n "${SMOKE_FAIL:-}" ] && [ "$1 $2" = "$SMOKE_FAIL" ]; then exit 4; fi',
       // The clone step creates its target, so cleanup has something real to remove.
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: bash parameter expansion
       'if [ "$1" = git ] && [ "$2" = clone ]; then mkdir -p "${@: -1}/node_modules"; touch "${@: -1}/marker"; fi',
     ].join('\n'),
   );
@@ -48,7 +58,12 @@ describe('scripts/smoke', () => {
     const { base, repo, log, runner } = setup();
 
     // No TMPDIR and no scratch directory: refused, with the fix named, before anything runs.
-    const bare = run(repo, { TMPDIR: undefined, CARDEA_SMOKE_SCRATCH: undefined, CARDEA_SMOKE_RUNNER: runner, SMOKE_LOG: log });
+    const bare = run(repo, {
+      TMPDIR: undefined,
+      CARDEA_SMOKE_SCRATCH: undefined,
+      CARDEA_SMOKE_RUNNER: runner,
+      SMOKE_LOG: log,
+    });
     expect(bare.status).not.toBe(0);
     expect(bare.stderr).toContain('set TMPDIR or CARDEA_SMOKE_SCRATCH');
 
@@ -61,7 +76,12 @@ describe('scripts/smoke', () => {
     expect(readdirSync(inside)).toEqual([]);
 
     // A scratch directory inside the repository is refused the same way.
-    const scratch = run(repo, { TMPDIR: undefined, CARDEA_SMOKE_SCRATCH: inside, CARDEA_SMOKE_RUNNER: runner, SMOKE_LOG: log });
+    const scratch = run(repo, {
+      TMPDIR: undefined,
+      CARDEA_SMOKE_SCRATCH: inside,
+      CARDEA_SMOKE_RUNNER: runner,
+      SMOKE_LOG: log,
+    });
     expect(scratch.status).not.toBe(0);
     expect(scratch.stderr).toMatch(/inside the repository/);
 
