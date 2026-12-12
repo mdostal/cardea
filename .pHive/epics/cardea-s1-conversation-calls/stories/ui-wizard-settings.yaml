@@ -1,0 +1,222 @@
+id: ui-wizard-settings
+epic: cardea-s1-conversation-calls
+title: 'Setup wizard and settings in the browser: the foundation wizard plan rendered step by step through a `wizard.next`
+  operation, with secrets handed to the terminal and protected changes shown as pending approvals'
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- ui-shell-tokens
+needs_foundation:
+- f6-wizard-plan-runner
+- f6-settings-wizard-cmd
+- f5-settings-model
+- f6b-approvals
+- f2-operations-layer
+wave: UI-W1
+action_id: UI-12
+description: |
+  Track S. The form renderer is STARTABLE once `ui-shell-tokens` is on `dev`, against step fixtures in the foundation's `WizardStep` shape. The `wizard.next` operation and the real flow need the foundation wizard (`f6-wizard-plan-runner`, `f6-settings-wizard-cmd`), settings (`f5-settings-model`) and approvals (`f6b-approvals`).
+
+  WHAT. A third front end for the same wizard (after the interactive terminal and the answers file) and a settings screen. WHY. D16 to D19 and D45: everything is set up in the wizard and changeable in settings; the browser must not become a second implementation.
+
+  IN SCOPE (application).
+  - `apps/receptionist/src/operations/ops/wizard.ts`: `wizard.next` (scope `read`): input `{ slug?, capability?, preset?, answers }`; output `{ next: WizardStep | null, unavailable, progress: { index, total }, secrets: [{ key, present }] }` from the foundation's pure `buildWizardPlan`. The input schema refuses any value for a field of kind `secret`. Step titles and help are shipped text. CLI wrapper `cardea wizard next --answers <file>`.
+  - No other server code: applying is the existing `receptionist.add` and `settings.wizard`; reading and changing settings are the existing `settings.show`, `settings.set`, `settings.adapter`, `settings.install.show` and `settings.install.set`.
+
+  IN SCOPE (`apps/operator-ui/src/wizard/` and `src/screens/Settings.tsx`).
+  - `Wizard.tsx`, `StepForm.tsx`, `Field.tsx`: one step per screen, rendered generically from the field kinds `text`, `choice`, `boolean`, `number`; progress dots; Back and Next; the step's `check` message and schema errors shown as fixed text beside the field. Draft answers live in memory only, never in browser storage.
+  - `SecretHandOff.tsx`: a field of kind `secret` is never an input. The step shows "Secrets are typed at a terminal, never in a browser", the exact command to run, and turns to a tick when `wizard.next` reports the key present (checked every five seconds while visible).
+  - `Review.tsx`: what will be created or changed, then apply. A 202 answer shows "Waiting for approval" with a link to the approvals screen; an ordinary write that needs confirmation goes through `ConfirmButton`.
+  - `Settings.tsx`: the groups from `settings.show`; fields outside the approval-required class are edited in place with confirmation; fields inside it (recording default, adapters, responding and level, rules, install settings) carry a lock and the note "takes effect only after approval at a terminal"; "Reconfigure" opens the wizard for one capability; a link to Devices.
+
+  OUT OF SCOPE. Typing a secret in the browser, approving in the browser, a second validation or apply path, provider sign-up flows beyond the links the wizard steps already carry.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- operations/wizard`; `npm test -w @cardea/operator-ui -- wizard`; `npm test -w @cardea/operator-ui -- settings`; `npm run verify`. MANUAL (recorded in the PR): add a second receptionist entirely from the browser plus the terminal hand-off for its key, then change its greeting in settings.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-wizard-settings`, one pull request to `dev` titled "Add the browser front end of the setup wizard and the settings screen on the existing wizard plan and operations.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.74 — Given the three test adapters of the foundation extension proof, When `wizard.next` is called with growing
+  answers, Then it returns the same steps in the same order as the terminal wizard, ends with `next: null`, and matches
+  `buildWizardPlan` exactly. Test: `apps/receptionist/test/operations/wizard-next.test.ts` > "same plan as the terminal
+  wizard"'
+- 'UI.75 — Given `wizard.next` input that carries a value for a `secret` field, When it is called over the API and
+  MCP, Then it is refused naming the field and the value appears in no log, audit row or answer. Test: `apps/receptionist/test/operations/wizard-next.test.ts`
+  > "a secret value is refused and not echoed"'
+- 'UI.76 — Given a step with each field kind, a failing `check` and a `when` filter, When the form renders and Next
+  is pressed, Then each kind has its input with a label, the check message shows beside the field, and the filtered
+  step is skipped. Test: `apps/operator-ui/test/wizard/step-form.test.tsx` > "fields by kind, check message, when
+  filter"'
+- 'UI.77 — Given a step with a `secret` field, When it renders and the key becomes present, Then there is no input
+  for it, the terminal command is shown, and the tick appears after the next poll; the draft answers are in neither
+  `localStorage` nor `sessionStorage`. Test: `apps/operator-ui/test/wizard/secret-hand-off.test.tsx` > "secrets go
+  to the terminal"; "drafts are not stored"'
+- 'UI.78 — Given the review step, When apply returns success, a confirmation request and a 202, Then the first shows
+  the result, the second resends with the exact confirmation text, and the third shows "Waiting for approval" with
+  the id and a link. Test: `apps/operator-ui/test/wizard/review.test.tsx` > "apply, confirm and pending approval"'
+- 'UI.79 — Given settings with ordinary and protected fields, When an ordinary field is edited and a protected one
+  is changed, Then the first calls `settings.set` with confirmation and updates, and the second shows the lock, creates
+  a pending approval and leaves the shown value unchanged. Test: `apps/operator-ui/test/screens/settings.test.tsx`
+  > "ordinary edit applies; protected change waits for approval"'
+- 'UI.80 — Given the UI source, When it is scanned, Then no capability id, adapter id or provider name is hard-coded
+  in the wizard or settings code (the grep test of the foundation, extended to the UI). Test: `apps/operator-ui/test/wizard/no-capability-ids.test.ts`
+  > "the browser wizard knows no adapter"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too. The manual add-and-edit check is recorded in
+  the PR.'
+metric:
+  applies: true
+  name: ui.wizard_steps_matching_terminal
+  direction: down
+  unit: count
+  baseline: null
+  target: 0
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Count the steps whose order or fields differ between the terminal wizard and the browser wizard for the three
+      test adapters and record it in the PR (target none)
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: plan equality, secret refusal, the form by kind, the secret hand-off, review
+    outcomes, settings edits, the no-adapter-ids scan.'
+  agent: tester
+- id: s2
+  description: Read the merged wizard plan, answers and settings operations; fix the exact terminal command shown
+    for a secret and the list of protected fields from the class snapshot, not from a copy.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Add `wizard.next`, then the wizard screens and the settings screen; replace the placeholder routes.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Rewrite the README first-run section to mention the browser wizard beside the terminal one, and add
+    the section to `docs/operator-ui.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the tests and `npm run verify`; do the manual add-and-edit check and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that there is one plan and one apply path, that no secret can be typed or stored in the browser
+    and that no provider is hard-coded.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/operations/ops/wizard.ts
+  - apps/receptionist/src/cli/commands/wizard.ts
+  - apps/receptionist/test/operations/wizard-next.test.ts
+  - apps/operator-ui/src/wizard/Wizard.tsx
+  - apps/operator-ui/src/wizard/StepForm.tsx
+  - apps/operator-ui/src/wizard/Field.tsx
+  - apps/operator-ui/src/wizard/SecretHandOff.tsx
+  - apps/operator-ui/src/wizard/Review.tsx
+  - apps/operator-ui/src/screens/Settings.tsx
+  - apps/operator-ui/src/app/routes.tsx
+  - apps/operator-ui/test/wizard/step-form.test.tsx
+  - apps/operator-ui/test/wizard/secret-hand-off.test.tsx
+  - apps/operator-ui/test/wizard/review.test.tsx
+  - apps/operator-ui/test/screens/settings.test.tsx
+  - apps/operator-ui/test/wizard/no-capability-ids.test.ts
+  - README.md
+  tech_stack:
+  - typescript
+  - zod
+  - react
+  - vitest with happy-dom
+  - '@testing-library/react'
+design_decisions:
+- decision: The browser is a front end of the foundation plan through one read operation.
+  rationale: The plan builder is pure and serialisable by design; a second implementation would drift (D16 to D19).
+- decision: Secret fields are handed to the terminal.
+  rationale: The foundation makes secret entry terminal-only (B6b.22) and D41 lists entering secrets; the browser
+    is an API client.
+- decision: Protected settings create pending approvals from the browser.
+  rationale: 'D41: API calls only create a pending approval; the UI shows it and the terminal approves it.'
+- decision: Providers stay inside wizard steps.
+  rationale: 'D45: nothing is arranged beforehand; the browser renders whatever steps the adapters contribute.'
+risks:
+- severity: high
+  description: The terminal hand-off for secrets makes browser setup feel broken.
+  mitigation: The step explains why, shows one command and updates by itself; raised as an operator question in the
+    plan.
+- severity: med
+  description: A wizard step needs an interaction the four field kinds cannot express (search and pick a number).
+  mitigation: Such a step is shown with "continue in the terminal" and the same command; a richer field kind is a
+    later, reviewed addition to the plan types.
+- severity: med
+  description: The foundation wizard is not on `dev` by Sunday.
+  mitigation: The renderer and settings screen land against fixtures; the operation is the last step.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README first-run section and `docs/operator-ui.md`.
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: true
+  note: Protected changes wait for terminal approval; secrets are never typed in the browser.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Setup and settings in the browser with the same three questions; no provider is listed as a prerequisite (D45).
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: One new operation, `wizard.next`, on all three surfaces; everything else is an existing operation.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

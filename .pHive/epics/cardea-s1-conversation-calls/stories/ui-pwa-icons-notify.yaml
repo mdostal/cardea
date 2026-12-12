@@ -1,0 +1,209 @@
+id: ui-pwa-icons-notify
+epic: cardea-s1-conversation-calls
+title: 'Installable app and call-start alert: logo and app icon exports from the Doorway Voice mark, web manifest,
+  shell-only service worker and a notification when a call starts'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- ui-shell-tokens
+needs_foundation: []
+wave: UI-W1
+action_id: UI-14
+description: |
+  Track S. STARTS once `ui-shell-tokens` is on `dev`. The icon exports (first task) need nothing but the two SVG files in `.pHive/brand/logo/`.
+
+  WHAT. "A little local mobile app": the UI installs to a phone's home screen or as a desktop window, and tells the operator when a call starts. It also produces every export listed in `.pHive/brand/logo/README.md` (proposed D46). WHY. The operator wants the live view to pop up, not to be hunted for.
+
+  IN SCOPE (`apps/operator-ui/`).
+  - `scripts/icons.mjs`: from `doorway-voice.svg` and `doorway-voice-on-dark.svg` to `public/`: `favicon.svg` (with a dark-scheme style block), `favicon.ico` (16, 32, 48), `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (mark at 60 percent on Threshold Teal), `badge-96.png` (single colour). The geometry is never redrawn. The rasteriser (`@resvg/resvg-js` or `sharp`: VERIFY AT BUILD TIME name, version, licence and that it installs under `npm ci --ignore-scripts`; a WebAssembly build is the fallback) is a development dependency; the outputs are checked in and a test compares them with a fresh run.
+  - `public/manifest.webmanifest`: name and short name "Cardea", `start_url` and `scope` `/ui/`, `display: standalone`, `theme_color` `#14595C`, `background_color` `#FAF8F4`, the icons.
+  - `vite-plugin-pwa` (VERIFY AT BUILD TIME) generating a service worker that precaches the app shell only; requests under `/api/` are never cached or answered from cache; a new version activates on next open.
+  - `src/notify/`: `permission.ts` (asked only from a button in settings or the empty live panel, never on load), `call-start.ts` (on `session.started`: a notification "Cardea: a call has started" with the receptionist's slug and the badge icon, no caller text; clicking it focuses the live panel), and the in-page alert that always works: the accent banner, the tab title, and an optional short tone made with Web Audio (no audio file).
+  - `src/screens/InstallHint.tsx`: how to install on this device, and the plain statement that installing and notifications on a phone need an https address of the operator's own; over plain http the page works and the in-page alert is used.
+
+  OUT OF SCOPE. Push notifications when the app is closed or off the network, native apps, a certificate helper, offline reading of calls.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm run icons -w @cardea/operator-ui`; `npm test -w @cardea/operator-ui -- pwa`; `npm run verify`. MANUAL (recorded in the PR): install on loopback in a desktop browser, start a `cardea talk` conversation and see the notification; note what a phone on the network shows over plain http.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-pwa-icons-notify`, one pull request to `dev` titled "Make the operator UI installable, generate the app icons from the selected mark and alert the operator when a call starts.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.86 — Given the two logo files, When `scripts/icons.mjs` runs, Then every export listed in the logo README exists
+  at its size, equals the checked-in file, and the SVG favicon holds the unchanged arch path and three bars. Test:
+  `apps/operator-ui/test/pwa/icons.test.ts` > "exports match the README and the checked-in files"; "geometry is unchanged"'
+- 'UI.87 — Given the built app, When the manifest is read, Then it has the name, `/ui/` start and scope, standalone
+  display, the two brand colours and icons of 192 and 512 plus a maskable one, and `index.html` links it. Test: `apps/operator-ui/test/pwa/manifest.test.ts`
+  > "manifest is complete"'
+- 'UI.88 — Given the generated service worker, When its precache list and routes are read, Then it holds only files
+  from `dist`, no `/api/` address, and no runtime caching rule. Test: `apps/operator-ui/test/pwa/service-worker.test.ts`
+  > "shell only; the api is never cached"'
+- 'UI.89 — Given notification permission granted and a `session.started` event whose caller label is an injection
+  string, When it arrives, Then one notification is shown with the fixed title and the slug, the caller text is absent
+  from it, and a second event for the same session shows none. Test: `apps/operator-ui/test/pwa/call-start.test.ts`
+  > "one notification per call, no caller text"'
+- 'UI.90 — Given permission not yet asked, denied, or no notification support, When the app loads and a call starts,
+  Then no permission prompt opens on load, and the banner and tab title change in every case. Test: `apps/operator-ui/test/pwa/in-page-alert.test.tsx`
+  > "never asks on load"; "in-page alert always works"'
+- 'UI.91 — Given an insecure context (mocked), When the install hint renders, Then it states that installing and notifications
+  need https and offers no install button. Test: `apps/operator-ui/test/pwa/install-hint.test.tsx` > "plain http is
+  explained, not broken"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too. The manual install and notification check is
+  recorded in the PR.'
+metric:
+  applies: true
+  name: ui.call_start_to_alert_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 500
+  window: story integrate step
+  source:
+    kind: manual
+    ref: In the component harness measure the time from the `session.started` event to the banner and the notification
+      call and record it in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: icon exports and geometry, manifest, service worker contents, the notification,
+    the in-page alert, the install hint.'
+  agent: tester
+- id: s2
+  description: Verify and pin the rasteriser and `vite-plugin-pwa`; decide the maskable padding and badge silhouette
+    against the logo README.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Write the icon script and check in its outputs; add the manifest, the service worker build, the notify
+    modules and the install hint.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add "install it" and "call alerts" to the README and `docs/operator-ui.md`, including the https note
+    for phones.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the tests and `npm run verify`; do the manual install and notification check and record it.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that the mark is unchanged, that nothing but the shell is cached and that no caller text can
+    reach a notification.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/operator-ui/scripts/icons.mjs
+  - apps/operator-ui/public/favicon.svg
+  - apps/operator-ui/public/icon-192.png
+  - apps/operator-ui/public/icon-512.png
+  - apps/operator-ui/public/icon-maskable-512.png
+  - apps/operator-ui/public/manifest.webmanifest
+  - apps/operator-ui/vite.config.ts
+  - apps/operator-ui/src/notify/permission.ts
+  - apps/operator-ui/src/notify/call-start.ts
+  - apps/operator-ui/src/screens/InstallHint.tsx
+  - apps/operator-ui/test/pwa/icons.test.ts
+  - apps/operator-ui/test/pwa/manifest.test.ts
+  - apps/operator-ui/test/pwa/service-worker.test.ts
+  - apps/operator-ui/test/pwa/call-start.test.ts
+  - apps/operator-ui/test/pwa/in-page-alert.test.tsx
+  - apps/operator-ui/test/pwa/install-hint.test.tsx
+  - .pHive/brand/logo/README.md
+  - .pHive/brand/logo/doorway-voice.svg
+  - .pHive/brand/logo/doorway-voice-on-dark.svg
+  tech_stack:
+  - typescript
+  - vite-plugin-pwa
+  - an SVG rasteriser (development only)
+  - react
+  - vitest with happy-dom
+design_decisions:
+- decision: An installable web app, not a native app.
+  rationale: One code base, served by Cardea, no store and no account; native apps are deferred.
+- decision: The service worker caches the shell only.
+  rationale: Transcripts and events must never sit in a browser cache; the shell holds no data.
+- decision: Notifications carry no caller text.
+  rationale: A lock screen is not the operator listener; caller text stays inside the signed-in app.
+- decision: Icon outputs are checked in and compared.
+  rationale: '`verify` stays offline and fast, and the mark cannot drift from the selected geometry.'
+risks:
+- severity: med
+  description: On a phone over plain http nothing installs and nothing notifies.
+  mitigation: The in-page alert always works; the hint says what is needed; a certificate helper is an operator question.
+- severity: med
+  description: The rasteriser needs an install script or a native binary.
+  mitigation: Use the WebAssembly build; outputs are checked in, so `verify` never needs it to run.
+- severity: low
+  description: A background tab is suspended and misses the event.
+  mitigation: On resume the stream replays from the last id and the banner shows the live call.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: 'README and `docs/operator-ui.md`: install, alerts and the https note.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: No caller text in notifications; nothing but the static shell in the cache.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: false
+  note: No operation is called or added beyond the event stream the shell already reads.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice

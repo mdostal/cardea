@@ -1,0 +1,196 @@
+id: ui-recording-toggle
+epic: cardea-s1-conversation-calls
+title: 'Recording on a live call from the operator side: stop and start as confirmed operations with the announcement,
+  `recording.state` events and the panel toggle'
+status: pending
+complexity: small
+methodology: bdd
+depends_on:
+- ui-takeover-ops
+- ui-takeover-controls
+- s1-recording-minimum
+needs_foundation:
+- f2-operations-layer
+- f6b-confirm-audit
+wave: UI-W3
+action_id: UI-09
+description: |
+  Track T. STARTS after `s1-recording-minimum` (the stop control, `calls.recording.stop`, the announcement and the carrier recorder), `ui-takeover-ops` (`speak`) and `ui-takeover-controls` (the bar it joins).
+
+  WHAT. D26 from the operator's side: stop or start recording on one live call. WHY. The operator can toggle recording per call; a caller can ask to stop and can never start it or change anything else (D26, D42).
+
+  IN SCOPE.
+  - `apps/receptionist/src/events/compose.ts`: apply `withRecordingEvents` to the recording control so every state change publishes `recording.state` with `from`, `to` and reason `caller_request` or `operator`.
+  - `apps/receptionist/src/recording/operator-start.ts`: `OperatorRecordingPort { start(sessionId) }`, a port separate from the foundation's stop-only `RecordingControl`, reachable only from the operation. `start` speaks the configured announcement, then starts audio through the recorder; refused with `unsupported_by_runtime` unless the runtime reports `audioRecording`; refused with `stopped_by_caller` if the caller asked to stop earlier in this call (a caller's stop is final for the call).
+  - `apps/receptionist/src/operations/ops/recording.ts` and the CLI wrapper: `calls.recording.start` (scope `write`, confirmation, audited, a written MCP exclusion); `calls.recording.stop` is the existing operation and stays on all three surfaces.
+  - `apps/operator-ui/src/live/RecordingToggle.tsx`: the state line ("Recording: on", "transcript only", "stopped by the caller", "stopped by you"), "Stop recording" with confirmation, and "Start recording" only when the `controls` flag allows it.
+
+  OUT OF SCOPE. The recording default (approval-required, in settings), retention, playback of audio, consent wording per place.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- recording`; `npm test -w @cardea/operator-ui -- recording`; `npm run verify`.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-recording-toggle`, one pull request to `dev` titled "Add the operator recording toggle: recording.state events, calls.recording.start and the panel control.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.56 — Given a live call with audio recording available and off, When `calls.recording.start` is confirmed, Then
+  the announcement is spoken before the recorder starts (order asserted on the fakes), `recording.state` is published
+  with reason `operator`, and an audit row with no content is written. Test: `apps/receptionist/test/recording/operator-start.test.ts`
+  > "announce, then start"'
+- 'UI.57 — Given a call where the caller asked to stop recording, and a runtime without audio recording, When the
+  operator starts recording, Then the answers are `stopped_by_caller` and `unsupported_by_runtime` and nothing starts.
+  Test: `apps/receptionist/test/recording/operator-start.test.ts` > "a caller''s stop is final"; "no audio on this
+  runtime"'
+- 'UI.58 — Given the conversation side, When the party says "start recording" and the type tests run, Then nothing
+  starts, the `RecordingControl` type still has only `stop`, and no action or tool type has a recording variant. Test:
+  `apps/receptionist/test/recording/caller-cannot-start.test.ts` > "a caller can stop and never start"'
+- 'UI.59 — Given a stop by the caller and a stop by the operator, When each happens, Then one `recording.state` event
+  is published with the matching reason and later text events are marked `stored: false`. Test: `apps/receptionist/test/recording/state-events.test.ts`
+  > "state changes are events with a reason"'
+- 'UI.60 — Given the toggle and `recording.state` events, When recording is on, stopped by the caller, and unavailable,
+  Then it shows the matching line, "Stop recording" asks for confirmation and calls `calls.recording.stop`, and "Start
+  recording" is absent where the control flag is false. Test: `apps/operator-ui/test/live/recording-toggle.test.tsx`
+  > "toggle follows events and capability"'
+- 'UI.61 — Given the operations, When the parity and class tests run, Then `calls.recording.start` is on the CLI and
+  API with scope `write` and confirmation, is a written MCP exclusion, and the approval-required class snapshot is
+  unchanged. Test: `apps/receptionist/test/operations/recording-ops.test.ts` > "start is confirmed, not approval-required";
+  `apps/receptionist/test/control/parity.test.ts` stays green'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too.'
+metric:
+  applies: true
+  name: recording.start_announce_to_audio_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 500
+  window: story integrate step
+  source:
+    kind: manual
+    ref: On the fakes record the time between the end of the announcement and the recorder start and record it in
+      the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: announce then start, the two refusals, caller cannot start, state events,
+    the toggle, parity and class snapshot.'
+  agent: tester
+- id: s2
+  description: Confirm from the merged `s1-recording-minimum` how the recorder starts and that a mid-call start is
+    possible on the carrier; if it is not, the operation stays and returns `unsupported_by_runtime`.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Wire the events, add the start port and operation, then the toggle.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Add recording to `docs/takeover.md` and the README recording section: who can stop, who can start,
+    what is announced.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run both test sets and `npm run verify`; record the tails.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that no path from the conversation can start a recording and that the announcement cannot be
+    skipped.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/recording/operator-start.ts
+  - apps/receptionist/src/operations/ops/recording.ts
+  - apps/receptionist/src/events/compose.ts
+  - apps/receptionist/src/cli/commands/calls.ts
+  - apps/receptionist/test/recording/operator-start.test.ts
+  - apps/receptionist/test/recording/caller-cannot-start.test.ts
+  - apps/receptionist/test/recording/state-events.test.ts
+  - apps/receptionist/test/operations/recording-ops.test.ts
+  - apps/operator-ui/src/live/RecordingToggle.tsx
+  - apps/operator-ui/test/live/recording-toggle.test.tsx
+  - docs/takeover.md
+  tech_stack:
+  - typescript
+  - zod
+  - react
+  - vitest
+design_decisions:
+- decision: Starting is a separate operator-only port; the conversation keeps a stop-only control.
+  rationale: 'D26 and D42: a caller can stop and never start, enforced by types as well as tests.'
+- decision: A caller's stop is final for that call.
+  rationale: 'The conservative reading: the operator cannot quietly undo a caller''s request.'
+- decision: Per-call start and stop are confirmed, not approval-required.
+  rationale: D41 names the recording default, not the per-call toggle; noted in the plan as the place D41 is silent.
+risks:
+- severity: med
+  description: The carrier cannot start a recording in the middle of a relay session.
+  mitigation: Step 2 checks; the capability flag then hides "Start" and the operation answers `unsupported_by_runtime`.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: README and `docs/takeover.md` state who can stop and start recording.
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: true
+  note: A caller's stop cannot be undone; start always announces first.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: Every action is an operation on the CLI, API and MCP or a written exclusion; the parity test stays green.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice
