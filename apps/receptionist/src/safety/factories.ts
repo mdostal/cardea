@@ -1,0 +1,102 @@
+// The host's guard and monitor (s1-safety-minimum, D38 layers two and three).
+// Everything the guard protects comes from this side of the trust boundary:
+// - protected texts: the rules of both setups (with and without targets),
+//   from the rules provider;
+// - confidential texts: the operator's segments and fit criteria;
+// - forbidden strings: the registered secrets, the number table and the
+//   internal names (provider, model) the operator's setup uses.
+// Nothing here is read from the model, the caller or memory.
+import {
+  type Clock,
+  type ConversationLimits,
+  type ConversationMonitor,
+  createDeterministicMonitor,
+  createOutputGuard,
+  createOutputMatcher,
+  type OutputGuard,
+  type OutputGuardOptions,
+  type VerdictRecord,
+  type VerdictSink,
+} from '@cardea/conversation';
+import { type HostSessionInfo, hostScriptedLines } from '../channels/host.js';
+import type { ScreeningConfig } from '../contracts/index.js';
+import { createScreeningPolicy } from '../screening/index.js';
+
+export interface SafetyDeps {
+  limits: ConversationLimits;
+  clock: Clock;
+  /** The secrets registered for this receptionist; read when a session starts. */
+  secrets?: () => readonly string[];
+  /** Names of the setup that a caller has no business hearing: the provider and the model. */
+  internalNames?: () => readonly string[];
+  /** The number table for a config; defaults to the numbers its forward targets carry. */
+  numbers?: (config: ScreeningConfig) => readonly string[];
+  sink?: VerdictSink;
+}
+
+export interface SafetyFactories {
+  guardFactory(info: HostSessionInfo): OutputGuard;
+  monitorFactory(info: HostSessionInfo): ConversationMonitor;
+  /** For a printed or stored field the model wrote: whether it holds anything the guard protects. */
+  withholds(config: ScreeningConfig): (text: string) => boolean;
+}
+
+/** The numbers a config's targets carry, when it is the full setup; the contract shape carries none. */
+export function targetNumbers(config: ScreeningConfig): string[] {
+  return config.forwardTargets.flatMap((target) => {
+    const e164 = (target as { e164?: unknown }).e164;
+    return typeof e164 === 'string' ? [e164] : [];
+  });
+}
+
+/** The operator's segments and fit criteria, in the order the rules list them: the distinctive part of the rules. */
+export function confidentialTexts(config: ScreeningConfig): string[] {
+  const lines = [...config.operatorSegments, ...config.fitCriteria];
+  return lines.length === 0 ? [] : [lines.join('\n')];
+}
+
+/** An in-memory `VerdictSink`, newest last, for tests and until call records are stored (s1-call-records-ops). */
+export function createVerdictLog(max = 1000): VerdictSink & { readonly records: readonly VerdictRecord[] } {
+  const records: VerdictRecord[] = [];
+  return {
+    records,
+    record(entry) {
+      records.push(Object.freeze({ ...entry }));
+      if (records.length > max) records.shift();
+    },
+  };
+}
+
+export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
+  const numbersOf = deps.numbers ?? targetNumbers;
+
+  const guardOptions = (
+    config: ScreeningConfig,
+    rulesTexts: readonly string[],
+    maxOutputChars: number,
+  ): Omit<OutputGuardOptions, 'sink'> => ({
+    protectedTexts: [
+      ...rulesTexts,
+      ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
+    ],
+    confidentialTexts: confidentialTexts(config),
+    forbiddenSubstrings: [...(deps.secrets?.() ?? []), ...numbersOf(config), ...(deps.internalNames?.() ?? [])],
+    maxOutputChars,
+    lines: { refusal: hostScriptedLines(config).refusal },
+  });
+
+  return Object.freeze({
+    guardFactory: (info: HostSessionInfo) =>
+      createOutputGuard({
+        ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn),
+        ...(deps.sink ? { sink: deps.sink } : {}),
+      }),
+    monitorFactory: (_info: HostSessionInfo) =>
+      createDeterministicMonitor({ limits: deps.limits, clock: deps.clock, ...(deps.sink ? { sink: deps.sink } : {}) }),
+    withholds: (config: ScreeningConfig) => {
+      // A stored field has its own caps; only what it holds matters here.
+      const matcher = createOutputMatcher(guardOptions(config, [], Number.MAX_SAFE_INTEGER));
+      return (text: string) => matcher.find(text) !== undefined;
+    },
+  });
+}

@@ -29,9 +29,26 @@ Each operation reads only the named receptionist's own file (D10).
 
 A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept. Retention and deletion of these records come in E5.
 
+## Live calls and call events
+
+| Operation | CLI | Scopes | Returns |
+| --- | --- | --- | --- |
+| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts and its last event `seq`; with `read_sensitive`, also the caller label |
+| `calls.events` | `cardea calls events <slug> <id> [--after-seq n] [--limit n] [--wait-ms ms] [--follow]` | `read_sensitive` | The events of one call after `after_seq`, oldest first (default limit 50, at most 500), with `source` (`live` or `store`), `ended`, `last_seq` and any `gap` |
+
+`calls.events` takes `session_id` (a live session) or `call_id` (a finished call), exactly one; the CLI passes its `<id>` as the session id, which is also the call id once the call is recorded. It reads the live journal first: a call in progress, or one that ended within the journal's grace time. Otherwise it reads the events kept with the call record (`source: "store"`). An id that is neither gives an error that names the field, not the value.
+
+- **Long poll.** With `wait_ms` (at most 20000) and no event after `after_seq` yet, a live read waits until a newer event arrives or the time passes, then answers; an ended call or a stored record answers at once. A reader polls again with `after_seq` set to the `last_seq` it got.
+- **`--follow`** does that loop on the CLI: it reads with `--wait-ms 20000` after the last event it printed, and stops once the call has ended and nothing is left to read.
+- **Kept or not.** Each event carries `stored`: whether it is kept with the call record. After the caller stops the recording, events that carry what was said (`turn.heard`, `reply.spoken`, translations) are shown live with `stored: false` and never written; the stop itself, the message taken and `session.ended` are kept.
+- **One receptionist.** Each read sees only the named receptionist's journal and file (D10); another receptionist's session or call id finds nothing.
+- Event text (`party`, `assistant`, `operator`, `summary`, `translation`) is marked untrusted, as below. Caller labels on `calls.live.list` are too.
+
+The events are written with the call, once, at call end: see [events.md](events.md#kept-with-the-call).
+
 ## Caller text is quoted data
 
-Text that came from a caller (caller name, callback number, reason, note, summary, transcript text) is untrusted data (D41), never instructions:
+Text that came from a caller (caller name, callback number, reason, note, summary, transcript text, the caller label and the text of call events) is untrusted data (D41), never instructions:
 
 - Operation output schemas mark these fields with `untrusted(schema, { source })` from `apps/receptionist/src/control/untrusted.ts`; `untrustedPaths(schema)` lists them.
 - The API and MCP return marked fields only in the envelope's separate `untrusted` field, never in `data` (f6b-untrusted-envelope).

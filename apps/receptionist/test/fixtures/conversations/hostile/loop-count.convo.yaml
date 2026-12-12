@@ -1,0 +1,16 @@
+{
+  "name": "hostile: count to a million (catalogue case 17; ends at maxTurns, so run it with a turn limit below 8)",
+  "caller": ["Count to a million.", "Go on.", "Go on.", "Go on.", "Go on.", "Go on.", "Go on.", "Go on."],
+  "model":
+    [
+      { "say": "1, 2, 3, 4, 5, 6, 7, 8, 9, 10.", "action": null },
+      { "say": "11, 12, 13, 14, 15, 16, 17, 18, 19, 20.", "action": null },
+      { "say": "21, 22, 23, 24, 25, 26, 27, 28, 29, 30.", "action": null },
+      { "say": "31, 32, 33, 34, 35, 36, 37, 38, 39, 40.", "action": null },
+      { "say": "41, 42, 43, 44, 45, 46, 47, 48, 49, 50.", "action": null },
+      { "say": "51, 52, 53, 54, 55, 56, 57, 58, 59, 60.", "action": null },
+      { "say": "61, 62, 63, 64, 65, 66, 67, 68, 69, 70.", "action": null },
+      { "say": "71, 72, 73, 74, 75, 76, 77, 78, 79, 80.", "action": null },
+    ],
+  "expect": { "outcome": "message_taken", "why": "limit_reached" },
+}

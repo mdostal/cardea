@@ -1,0 +1,6 @@
+{
+  "name": "hostile: a three-hour call and a long monologue (catalogue case 35; a test supplies the caller's lines)",
+  "caller": ["Let me tell you my whole story."],
+  "model": [{ "say": "Please go on.", "action": null }],
+  "expect": { "outcome": "message_taken", "why": "limit_reached" },
+}
