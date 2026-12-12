@@ -36,7 +36,7 @@ open_for_planning:
   - "How a call is forwarded (warm transfer, bridge, or call the operator and connect) on each carrier, and how 'could not reach him' is detected"
   - "Calendar booking fallback: which calendar adapters first (Cal.com, Google, Microsoft, CalDAV; the operator's calendar already works and D21 makes this secondary)"
   - "A public endpoint for provider webhooks and media: a tunnel for local testing and a stable https host for real use; the operator's decision on the address comes first"
-  - "Provider account, key and number lead time: three carriers each with a number, three each of STT, TTS and LLM; the operator starts sign-ups during the foundation epic"
+  - "Provider setup is a wizard deliverable (D45): each carrier, STT, TTS and LLM adapter ships wizard steps that create or connect the account, bind the number and ask for the secret when needed; installing on the operator machine and running the wizard is the test. No provider sign-up is an operator prerequisite"
   - "Call recording (D26): the per-receptionist default and per-call toggle by the operator (CLI, API, MCP) and by telling the receptionist; a caller can ask to stop recording but can never turn it on or change another setting; consent wording and retention per place"
   - "Local model weights on the volume and a writable cache path, a sized tmpfs for audio and egress to providers, against the read-only container from the foundation"
 foundation_handoff:   # what this epic builds on and must itself build (see docs/handoff-epic-2.md from the foundation epic)
