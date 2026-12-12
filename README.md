@@ -110,6 +110,12 @@ Set `TMPDIR` to a scratch directory outside the repository before running the te
 
 Slugs become paths only through `apps/receptionist/src/store/slug.ts`: call `parseSlug`, then `containedReceptionistDir` (which refuses symlinks and anything that resolves outside `<home>/receptionists/`), and create a directory with `makeReceptionistDirExclusive`. `test/store/slug.test.ts` fails if any other module joins the `receptionists` directory name with a variable.
 
+### Instance home
+
+The instance home is resolved in this order: the `--home` flag, `CARDEA_HOME`, then `cardea` under the XDG data directory (`$XDG_DATA_HOME`, else `~/.local/share`). A home whose real path (symlinks followed) is inside this checkout or any git work tree is refused, so receptionist files and secrets cannot be committed by accident. Under `CARDEA_TEST=1` the XDG default is refused too; the vitest setup gives every test a fresh `CARDEA_HOME` under a scratch `TMPDIR` and removes it afterwards.
+
+Private-mode rule: Cardea sets `umask 077` before it creates any file, creates directories with mode 0700 and files with mode 0600 at open (`mkdirPrivate` and `openPrivate` in `apps/receptionist/src/home/guards.ts`), and never fixes a mode afterwards with a chmod. The operator token is 32 bytes from `crypto.randomBytes`, written with `O_EXCL` to a temp file in the home and renamed to `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; it is never printed or logged.
+
 Before opening a PR:
 
 1. Run `scripts/verify` (or `scripts/gate-summary`, which also merges `origin/dev`) and push.
