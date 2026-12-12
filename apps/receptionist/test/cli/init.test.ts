@@ -243,7 +243,7 @@ describe('cardea init', () => {
     expect(run.out).toBe('');
     expect(run.err).toBe(
       'error: This instance already has a receptionist (studio). ' +
-        'Add another with `cardea receptionist add personal --yes --brand <name> --blurb <text>`.\n',
+        'Add another with `cardea receptionist add personal`.\n',
     );
     expect(snapshot(home)).toEqual(before);
   });
@@ -377,10 +377,7 @@ describe('cardea receptionist add and list', () => {
     for (const run of [addFirst, listFirst]) {
       expect(run.exitCode).toBe(1);
       expect(run.out).toBe('');
-      expect(run.err).toBe(
-        `error: ${empty} is not a Cardea instance home yet. ` +
-          'Run `cardea init --yes --receptionist <slug> --brand <name> --blurb <text>` first.\n',
-      );
+      expect(run.err).toBe(`error: ${empty} is not a Cardea instance home yet. ` + 'Run `cardea init` first.\n');
     }
     expect(tree(empty)).toEqual([]);
 

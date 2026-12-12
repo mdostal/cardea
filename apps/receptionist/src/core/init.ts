@@ -85,7 +85,8 @@ const RECEPTIONIST_ADAPTERS = 'adapters';
 const SETUP_PENDING = 'setup.pending';
 const PENDING_ENTRY = /^[a-z]+\.[a-z0-9-]+\/[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
 
-const INIT_COMMAND = '`cardea init --yes --receptionist <slug> --brand <name> --blurb <text>`';
+// Setup asks for what it needs; a script adds --yes and the answers as flags.
+const INIT_COMMAND = '`cardea init`';
 
 function lstatOrUndefined(path: string): Stats | undefined {
   try {
@@ -341,7 +342,7 @@ const alreadyExists = (slug: Slug): string =>
 
 const anotherFirst = (rows: readonly ReceptionistRow[], slug: Slug): string =>
   `This instance already has a receptionist (${rows.map((row) => row.slug).join(', ')}). ` +
-  `Add another with \`cardea receptionist add ${slug} --yes --brand <name> --blurb <text>\`.`;
+  `Add another with \`cardea receptionist add ${slug}\`.`;
 
 /**
  * Creates whatever the instance is missing, in this order: the home directory, the registry, the
