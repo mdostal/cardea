@@ -1,0 +1,45 @@
+// A fake operations client for component tests: answers from handlers keyed by operation name and
+// records every call. No network, no fetch.
+import type { CallOptions, CallResult, OperationsClient } from '../../src/api/client';
+import { OperationError } from '../../src/api/client';
+import type { OperationInput, OperationName, OperationOutput } from '../../src/api/operations';
+
+export type Handler<N extends OperationName> = (
+  input: OperationInput<N>,
+  options: CallOptions,
+) => CallResult<OperationOutput<N>> | OperationOutput<N> | Promise<CallResult<OperationOutput<N>> | OperationOutput<N>>;
+
+export type Handlers = { [N in OperationName]?: Handler<N> };
+
+export interface RecordedCall {
+  name: OperationName;
+  input: unknown;
+}
+
+function isResult(value: unknown): value is CallResult<unknown> {
+  return typeof value === 'object' && value !== null && 'kind' in value && 'untrusted' in value;
+}
+
+export function createFakeClient(handlers: Handlers = {}): { client: OperationsClient; calls: RecordedCall[] } {
+  const calls: RecordedCall[] = [];
+  const client: OperationsClient = {
+    async call(name, input, options = {}) {
+      calls.push({ name, input });
+      const handler = handlers[name] as Handler<typeof name> | undefined;
+      if (!handler) throw new OperationError('invalid_input', `no fake for ${name}`, 400);
+      const answer = await handler(input, options);
+      return isResult(answer) ? answer : { kind: 'done', data: answer, untrusted: {} };
+    },
+  } as OperationsClient;
+  return { client, calls };
+}
+
+/** The receptionists the fake answers `receptionist.list` with by default. */
+export const SAMPLE_RECEPTIONISTS = [
+  { slug: 'front-desk', level: 'screening' },
+  { slug: 'studio', level: 'responding' },
+];
+
+export function defaultHandlers(): Handlers {
+  return { 'receptionist.list': () => ({ receptionists: SAMPLE_RECEPTIONISTS }) };
+}

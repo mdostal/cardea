@@ -12,13 +12,14 @@
     "node": ">=24.15"
   },
   "scripts": {
-    "build": "tsc -b && node scripts/copy-assets.mjs",
+    "build": "tsc -b && node scripts/copy-assets.mjs && npm run build -w @cardea/operator-ui",
     "lint": "biome check .",
-    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",
     "verify": "scripts/verify",
     "scan": "node scripts/scan.mjs",
-    "cardea": "node apps/receptionist/dist/cli/main.js"
+    "cardea": "node apps/receptionist/dist/cli/main.js",
+    "ui:e2e": "npm run ui:e2e -w @cardea/operator-ui"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
