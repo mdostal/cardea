@@ -1,0 +1,201 @@
+id: ui-live-panel
+epic: cardea-s1-conversation-calls
+title: 'Live call side panel: the transcript as it happens with caller text marked as untrusted data, decisions, monitor
+  verdicts, forwarding progress and the outcome'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- ui-shell-tokens
+- ui-event-model
+needs_foundation: []
+wave: UI-W1
+action_id: UI-06
+description: |
+  Track S. STARTS once `ui-shell-tokens` and `ui-event-model` are on `dev`. It needs no server story to be built or tested: it replays the recorded event fixtures through the fake stream. It shows real calls as soon as `ui-sse-stream` and `ui-auth-session` are merged.
+
+  WHAT. The home screen: a 360 to 420 px panel that shows the live conversation. WHY. This is the thing the operator asked for first: to see the call as it happens, at the computer or on a phone.
+
+  IN SCOPE (`apps/operator-ui/src/live/` and `src/screens/LivePanel.tsx`).
+  - `reduce.ts` (pure): events to a view model `{ session, lines, decision, verdict, forward, recording, takeover, outcome }`; unknown event types are ignored, so later stories can add events.
+  - `LiveHeader.tsx`: the accent dot, "Live call", an elapsed timer from the `session.started` time (injectable clock), the caller label through `UntrustedText` (inline form), the short call id, channel, recording state and the monitor line.
+  - Transcript: receptionist lines plain; party lines through `UntrustedText` with the label "Caller, untrusted data"; operator lines labelled "Operator"; a line with `stored: false` carries a "not stored" tag. `role="log"` with `aria-live="polite"`; it follows the newest line unless the operator scrolled up, then shows a "new lines" button.
+  - Inline event lines: the decision ("decided: take a message (no fit)"), verdicts other than allow, "putting through to <target label>" and its result, never a number.
+  - End: an outcome card (forwarded and reached, message taken with a link, ended and why) that stays until the next call; empty state "Quiet" with the last call's time and outcome from `calls.list`.
+  - More than one live session: a small switcher; the newest is selected.
+  - A type-only import of the server event types and a contract test that parses the recorded fixtures of `ui-event-model`; the UI bundle has no runtime import from `apps/receptionist` (asserted).
+
+  OUT OF SCOPE. The controls (`ui-takeover-controls`, `ui-recording-toggle`), notifications (`ui-pwa-icons-notify`), translation lines (`ui-translation`), audio.
+
+  HOW IT IS TESTED. Component tests in the `operator-ui` vitest project (`happy-dom`, `@testing-library/react`) against the fake operations client and recorded event fixtures; they run inside `scripts/verify`, offline. The Playwright smoke (`npm run ui:e2e`) is optional PR evidence and is skipped when no browser is installed; it is never part of `verify`.
+
+  LOCAL COMMANDS. `npm test -w @cardea/operator-ui -- live`; `npm run verify`. MANUAL once the stream and sign-in are merged (recorded in the PR): hold a `cardea talk` conversation and watch it in the panel at 400 px width.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-live-panel`, one pull request to `dev` titled "Add the live call panel that shows a conversation as it happens from the event stream.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.35 — Given the `no-fit-message` fixture replayed through the fake stream, When the panel renders, Then the greeting,
+  each caller line, each reply, the decision line and the outcome card appear in order. Test: `apps/operator-ui/test/live/panel-replay.test.tsx`
+  > "a recorded call renders in order"'
+- 'UI.36 — Given a caller line whose text is markup and an instruction, When it renders, Then it is plain text inside
+  a block labelled "Caller, untrusted data", no element is created from it, and receptionist and operator lines carry
+  their own labels. Test: `apps/operator-ui/test/live/panel-untrusted.test.tsx` > "caller text is marked and inert"'
+- 'UI.37 — Given the `fit-forward` fixture, When it replays, Then the panel shows the decision, "putting through to"
+  with the target label, the result, and no forward target number anywhere in the document. Test: `apps/operator-ui/test/live/panel-forward.test.tsx`
+  > "forward progress shows a label, never a number"'
+- 'UI.38 — Given a fake clock, When 102 seconds pass after `session.started` and then `session.ended` arrives, Then
+  the timer reads 01:42, stops, and the outcome card replaces the controls area. Test: `apps/operator-ui/test/live/header.test.tsx`
+  > "timer runs and stops at the end"'
+- 'UI.39 — Given a `reset` in the middle of a call, When the stream resumes, Then no line is shown twice and none
+  is missing. Test: `apps/operator-ui/test/live/panel-resume.test.tsx` > "resume keeps one copy of each line"'
+- 'UI.40 — Given two live sessions and a text event marked `stored: false`, When the panel renders, Then a switcher
+  lists both with the newest selected and the line shows the "not stored" tag. Test: `apps/operator-ui/test/live/panel-sessions.test.tsx`
+  > "two sessions"; "unstored lines are tagged"'
+- 'UI.41 — Given the panel, When it is inspected, Then the transcript is a `log` region with polite live updates,
+  every control has an accessible name, and the bundle imports no runtime module from the receptionist application.
+  Test: `apps/operator-ui/test/live/a11y.test.tsx` > "transcript is an accessible log"; `apps/operator-ui/test/build/no-server-import.test.ts`
+  > "types only"'
+- '`npm run verify` passes (component tests included) and its tail is pasted in the PR; the optional `npm run ui:e2e`
+  result, or its "skipped: no browser installed" line, is pasted too.'
+metric:
+  applies: true
+  name: ui.live_event_to_paint_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 100
+  window: story integrate step
+  source:
+    kind: manual
+    ref: In the component test harness measure the time from a delivered event to the rendered line over 200 events
+      and record the 95th percentile in the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: replay order, inert caller text, forward lines, timer, resume, sessions
+    and tags, accessibility.'
+  agent: tester
+- id: s2
+  description: Fix the view model and which event lines are shown inline; check each against the plan wireframe and
+    the approved live call sample.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the reducer, header, transcript, event lines, outcome card, empty state and switcher; replace
+    the placeholder route.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the live panel section to `docs/operator-ui.md` with what each line means.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the live tests and `npm run verify`; record the tails; do the manual watch once the stream is available.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review against the approved sample, that caller text has a single rendering path and that no number
+    or internal score can appear.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/operator-ui/src/live/reduce.ts
+  - apps/operator-ui/src/live/LiveHeader.tsx
+  - apps/operator-ui/src/live/EventLine.tsx
+  - apps/operator-ui/src/live/OutcomeCard.tsx
+  - apps/operator-ui/src/app/routes.tsx
+  - apps/operator-ui/test/live/panel-replay.test.tsx
+  - apps/operator-ui/test/live/panel-untrusted.test.tsx
+  - apps/operator-ui/test/live/panel-forward.test.tsx
+  - apps/operator-ui/test/live/header.test.tsx
+  - apps/operator-ui/test/live/panel-resume.test.tsx
+  - apps/operator-ui/test/live/panel-sessions.test.tsx
+  - apps/operator-ui/test/live/a11y.test.tsx
+  - apps/receptionist/test/fixtures/events/fit-forward.events.json
+  tech_stack:
+  - typescript
+  - react
+  - vitest with happy-dom
+  - '@testing-library/react'
+design_decisions:
+- decision: The panel is a pure reduction of the event stream.
+  rationale: Replaying a fixture is then a complete test, and a reconnect is just a replay.
+- decision: One event per finished turn; no word-by-word text.
+  rationale: Simpler and enough to follow a call; partial transcripts are deferred.
+- decision: The narrow column is the design; the wide layout reuses it.
+  rationale: The operator asked for a panel at the side and a phone app; both are the same column.
+risks:
+- severity: med
+  description: Event schemas drift from the fixtures.
+  mitigation: The contract test parses the recorded fixtures with the server types on every run.
+- severity: low
+  description: Long calls make the transcript heavy.
+  mitigation: The journal is capped at 500 events per session; the list is a plain keyed list.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/operator-ui.md` gains the screen, its operations and how it is tested.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: The panel shows target labels and reason codes only; a test scans for numbers and scores.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: false
+  note: No engine file is touched; the application imports the engine only through its two entries.
+- concern: operation-parity
+  applies: true
+  note: The screen calls existing operations by name through the generated API; it adds no route of its own.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice
