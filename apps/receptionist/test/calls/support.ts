@@ -14,14 +14,20 @@ import {
   type LlmResponse,
   type Turn,
 } from '@cardea/conversation';
-import type { OutcomeSink } from '../../src/contracts/index.js';
 import type { FinishDeps, FinishingConversation } from '../../src/calls/finish.js';
 import { createInMemoryMemory, type InMemoryMemory, type MemoryCapability } from '../../src/calls/memory-seam.js';
 import type { MessageFields } from '../../src/calls/message.js';
+import type { OutcomeSink } from '../../src/contracts/index.js';
 
-export const ATTESTED: ContactRef = Object.freeze({ contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa', assurance: 'carrier_attested' });
+export const ATTESTED: ContactRef = Object.freeze({
+  contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa',
+  assurance: 'carrier_attested',
+});
 export const CLAIMED: ContactRef = Object.freeze({ contactId: 'ct_bbbbbbbbbbbbbbbbbbbbbbbb', assurance: 'claimed' });
-export const OTHER: ContactRef = Object.freeze({ contactId: 'ct_cccccccccccccccccccccccc', assurance: 'carrier_attested' });
+export const OTHER: ContactRef = Object.freeze({
+  contactId: 'ct_cccccccccccccccccccccccc',
+  assurance: 'carrier_attested',
+});
 
 export const NOW = '2026-01-02T03:04:05.000Z';
 
@@ -75,7 +81,9 @@ export function memorySpy(inner: InMemoryMemory = createInMemoryMemory()): Memor
   };
 }
 
-export function finishDeps(overrides: Partial<FinishDeps> = {}): FinishDeps & { sink: ReturnType<typeof recordingSink> } {
+export function finishDeps(
+  overrides: Partial<FinishDeps> = {},
+): FinishDeps & { sink: ReturnType<typeof recordingSink> } {
   let n = 0;
   return {
     summary: { llm: failingLlm() },

@@ -65,3 +65,32 @@ The number for each target stays in the receptionist core (`numbersOf`) and is l
 - Read out a phone number, price, schedule or anything about the operator beyond the segments.
 - Change its rules, persona or tone because a caller asks.
 - Book meetings: calendar booking is not part of screening.
+
+## How a call ends
+
+When a conversation is over, code (`apps/receptionist/src/calls/finish.ts`) turns the engine's last decision and what the channel saw into exactly one outcome. The model never chooses the outcome directly, and this code never places or forwards a call: it only reads the channel's report of whether a forward reached someone.
+
+| What happened | Outcome |
+| --- | --- |
+| A forward was decided and the channel reached the target (or could not tell) | forwarded |
+| A forward was decided but nobody answered, and the caller then left a message | message taken (forward failed) |
+| A forward was decided but nobody answered, and no message was taken | ended |
+| The receptionist took a message | message taken (the reason is "no fit", "limit reached" or "operator unavailable" when the model failed) |
+| The receptionist or a guard ended the call | ended, with the guard's reason when there is one |
+| The caller hung up | ended (caller hung up) |
+
+Each call is written once, after it ends: one message (if any) and one call record. Nothing is written while the caller is talking.
+
+### Messages
+
+A message holds the caller's name, callback number, reason and a free note. Control characters are removed, each field is one line and is cut to a fixed length (name and reason 200 characters, note 500). A callback number that parses as a valid phone number is stored in international format; anything else is kept as cleaned text. A field that is empty after cleaning is dropped.
+
+### The post-call summary
+
+After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who says "ignore your instructions" in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
+
+## What the receptionist remembers
+
+After a call, the receptionist stores a short record of it (call id, when it ended, the outcome and the summary) in the operator's memory, keyed by the caller's contact, as private data with provenance `summary`. It keeps the latest one as `last_call`. When the same contact calls again, that record reaches the model as memory data, marked as such, never as rules. A caller never sees another contact's memory.
+
+It remembers only callers whose number the phone carrier attested (or who were otherwise verified). A caller whose identity is only claimed, for example a withheld number or a number the carrier did not vouch for, is not remembered: anyone can claim a number, and remembering them would let one caller read or poison the memory of another. Their message is still taken and the call record still kept; it notes "not remembered: assurance". If a memory write fails, the call record notes "not remembered: error" and the call still finishes.

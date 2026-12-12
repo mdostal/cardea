@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { buildMessageRecord, MESSAGE_CAPS } from '../../src/calls/message.js';
 
 const build = (fields: Parameters<typeof buildMessageRecord>[0]['fields']) =>
-  buildMessageRecord({ id: 'msg-1', contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa', fields, summary: 'A summary.', createdAt: 'x' });
+  buildMessageRecord({
+    id: 'msg-1',
+    contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa',
+    fields,
+    summary: 'A summary.',
+    createdAt: 'x',
+  });
 
 describe('buildMessageRecord', () => {
   it('fields are sanitised', () => {

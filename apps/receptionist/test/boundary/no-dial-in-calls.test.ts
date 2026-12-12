@@ -14,7 +14,8 @@ const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 /** App directories that can reach a phone network or the outside world. */
 const DIALLING_DIRS = ['adapters', 'tunnel'];
 /** Packages and built-ins that can dial or open a connection. */
-const DIALLING_MODULES = /^(twilio|@twilio\/|node:(child_process|net|http|https|http2|dgram|tls)$|(child_process|net|http|https|http2|dgram|tls)$)/;
+const DIALLING_MODULES =
+  /^(twilio|@twilio\/|node:(child_process|net|http|https|http2|dgram|tls)$|(child_process|net|http|https|http2|dgram|tls)$)/;
 /** Names that only exist to place, route or forward a call. */
 const DIALLING_NAMES = new Set(['LiveChannelAdapter', 'ResolvedTarget', 'NumbersAdapter']);
 /** Methods that place or forward a call. */

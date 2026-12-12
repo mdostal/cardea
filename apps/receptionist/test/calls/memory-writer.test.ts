@@ -4,7 +4,12 @@ import { createInMemoryMemory, type MemoryCapability, MemoryRefusedError } from 
 import { rememberCall } from '../../src/calls/memory-writer.js';
 import { ATTESTED, CLAIMED, endedConversation, finishDeps, memorySpy, NOW } from './support.js';
 
-const RECORD = { callId: 'session-1', endedAt: NOW, outcome: 'message_taken', summary: 'The caller says they are Sam.' } as const;
+const RECORD = {
+  callId: 'session-1',
+  endedAt: NOW,
+  outcome: 'message_taken',
+  summary: 'The caller says they are Sam.',
+} as const;
 const TAKEN = { action: { type: 'take_message', message: { callerName: 'Sam' } }, cause: 'decision' } as const;
 
 describe('rememberCall', () => {

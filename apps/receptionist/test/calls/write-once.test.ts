@@ -10,7 +10,12 @@ describe('write once', () => {
     const llm = {
       ...fakeLlm(undefined),
       async generate<T>() {
-        return { value: answer as T, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop' as const, model: 'fake-1' };
+        return {
+          value: answer as T,
+          usage: { inputTokens: 1, outputTokens: 1 },
+          finishReason: 'stop' as const,
+          model: 'fake-1',
+        };
       },
     };
     const host = createCallHost({
