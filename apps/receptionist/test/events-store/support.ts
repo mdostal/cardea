@@ -30,6 +30,8 @@ export interface Live {
   bus: ConversationEventBus;
   journal: LiveJournal;
   calls: LiveCalls;
+  /** One stub host per scenario, so every call gets its own session id (`stub-1`, `stub-2`, …). */
+  hosts: Map<Scenario, ReturnType<typeof createStubHost>>;
 }
 
 /** Timers the test fires by hand, for the long poll. */
@@ -65,7 +67,7 @@ export function liveSetup(timers?: LiveCallTimers): Live {
   const bus = createEventBus({ clock });
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
   const calls = createLiveCalls({ bus, journal, ...(timers ? { timers } : {}) });
-  return { clock, bus, journal, calls };
+  return { clock, bus, journal, calls, hosts: new Map() };
 }
 
 /** Services whose `liveCalls` answers from `live`, keyed by each receptionist's id. */
@@ -86,14 +88,17 @@ export interface CallRun {
 
 /** Begins a scripted call for `store`, written with its events to `store` at call end. */
 export async function beginCall(live: Live, store: ReceptionistStore, scenario: Scenario): Promise<CallRun> {
-  const stub = createStubHost({
-    replies: scenario.replies,
-    outcome: scenario.outcome,
-    finish: (_how, outcome) =>
-      outcome?.action.type === 'take_message'
-        ? { kind: 'message_taken', messageId: MESSAGE_ID, why: 'no_fit' }
-        : { kind: 'ended', why: 'completed' },
-  });
+  const stub =
+    live.hosts.get(scenario) ??
+    createStubHost({
+      replies: scenario.replies,
+      outcome: scenario.outcome,
+      finish: (_how, outcome) =>
+        outcome?.action.type === 'take_message'
+          ? { kind: 'message_taken', messageId: MESSAGE_ID, why: 'no_fit' }
+          : { kind: 'ended', why: 'completed' },
+    });
+  live.hosts.set(scenario, stub);
   const message = (_sessionId: string, outcome: CallOutcome): MessageRecord | undefined => {
     if (outcome.kind !== 'message_taken' || scenario.outcome.action.type !== 'take_message') return undefined;
     return {
