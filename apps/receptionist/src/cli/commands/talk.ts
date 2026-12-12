@@ -1,9 +1,19 @@
 // `cardea talk <slug>` (s1-console-channel): a text conversation with a receptionist in the terminal.
 // An interactive session, not an operation; it is listed in operations/exclusions.ts. No flag takes a
 // secret: a typed session reads its model from the environment (see README, "cardea talk").
+//
+// `cardea talk-session …` (ui-talk-page): thin wrappers over the talk operations the talk page calls.
+// The sessions live in the operator service, so in a one-shot CLI process start, say and end fail
+// naming the fix; they are here so every operation has its CLI form.
 import type { Command } from 'commander';
-import { cliRuntimeOf } from '../../operations/commander.js';
+import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
 import { runTalk } from '../../operations/interactive/talk.js';
+import {
+  talkEndOperation,
+  talkSayOperation,
+  talkStartOperation,
+  talkVoiceOperation,
+} from '../../operations/ops/talk.js';
 import { formatError } from '../output.js';
 
 interface TalkFlags {
@@ -33,4 +43,25 @@ export function registerCommands(program: Command): void {
         runtime.setExitCode(1);
       }
     });
+  registerSessionCommands(program);
+}
+
+const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
+const sessionArg = { name: 'session', field: 'session_id', description: 'the session id talk-session start printed' } as const;
+
+function registerSessionCommands(program: Command): void {
+  const session = program
+    .command('talk-session')
+    .description('The talk operations behind the browser talk page; sessions live in the operator service.');
+  registerOperationCommand(session, talkStartOperation, {
+    name: 'start',
+    arguments: [slugArg],
+    options: [{ flags: '--caller <label>', field: 'caller_label', description: 'who you are playing' }],
+  });
+  registerOperationCommand(session, talkSayOperation, {
+    name: 'say',
+    arguments: [sessionArg, { name: 'text', field: 'text', description: 'what the caller says' }],
+  });
+  registerOperationCommand(session, talkEndOperation, { name: 'end', arguments: [sessionArg] });
+  registerOperationCommand(session, talkVoiceOperation, { name: 'voice', arguments: [slugArg] });
 }
