@@ -1,0 +1,211 @@
+id: ui-event-model
+epic: cardea-s1-conversation-calls
+title: 'Conversation event model: typed events, an in-process event bus, the live journal and the decorators that
+  emit from the host, the channel and the runtime'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s1-contracts
+needs_foundation:
+- f4-engine-types
+- f4-safety-types
+wave: UI-W0
+action_id: UI-01
+description: |
+  Track E. STARTS as soon as `s1-contracts` is on `dev`: it needs only the application contracts (`ConversationHost`, `LiveConversation`, `LiveChannelAdapter`, `RuntimeEvent`, `CallOutcome`) and the stub host from that story. Foundation types come through the seam file until `f4-engine-types` and `f4-safety-types` merge.
+
+  WHAT. One stream of typed events for every conversation on every channel (proposed D47): the event types, a bus port with an in-process implementation, a bounded journal of live sessions, and decorators that emit events without editing the engine or any adapter. WHY. The live view, takeover, persistence and translation are all subscribers of this one stream; emitting at the host means every channel gets it for free (D30, D32).
+
+  IN SCOPE (application, `apps/receptionist/src/events/`).
+  - `types.ts`: one Zod schema per event type (`session.started`, `turn.heard`, `reply.spoken`, `action.decided`, `guard.verdict`, `runtime.signal`, `forward.attempted`, `forward.result`, `message.taken`, `recording.state`, `takeover.state`, `translation.ready`, `session.ended`), the `ConversationEvent` envelope `{ seq, scopeId, sessionId, at, channel: { id, kind }, type, data, untrusted? }` and `untrustedText(text, source)` (strips control and bidirectional characters, caps at 2,000 characters, sets `truncated`). `data` schemas allow ids, enums, numbers and booleans only; every free-text value goes under `untrusted` as `{ text, source, truncated }` with source `party`, `assistant`, `operator`, `summary` or `translation`.
+  - `bus.ts`: `createEventBus({ clock }): ConversationEventBus` on `node:events`. `publish` assigns a per-receptionist monotonic `seq`, validates against the schema, fans out synchronously and returns; a listener that throws is caught and counted, and nothing is awaited. `subscribe({ scopeId, sessionId? }, fn)` returns an unsubscribe function.
+  - `journal.ts`: `createLiveJournal(bus, { maxEventsPerSession: 500, graceMs: 60000, clock })` with `since(scopeId, sessionId, afterSeq)`, `liveSessions(scopeId)` and `drain(sessionId)` (the events to persist at call end); the oldest events are evicted first and the gap is reported.
+  - `instrument.ts`: `withEvents(host, bus, meta)` wraps `ConversationHost.begin` and the returned `LiveConversation` (`handler`, `tick`, `outcome`, `finish`); `withForwardEvents(adapter, bus)` wraps `LiveChannelAdapter.forward`; `runtimeEventSink(bus, ref, next)` maps `RuntimeEvent`; `withRecordingEvents(control, bus)` wraps the stop control; `outcomeEvents(sink, bus)` wraps the `OutcomeSink` for `message.taken`.
+  - `compose.ts`: `composeEvents(deps)`, the one place the decorators are applied. It is called where the real host is built once `s1-console-channel` is on `dev` (one line); until then it is exercised by tests on the stub host.
+  - `test/support/record-events.ts` and `test/fixtures/events/{fit-forward,no-fit-message}.events.json`: the scripted conversations replayed through the decorated host and saved as fixtures; the UI stories read these files.
+
+  OUT OF SCOPE. Persistence and operations (`ui-event-store-ops`), delivery over HTTP (`ui-sse-stream`), takeover (`ui-takeover-ops`), partial transcripts, delivery to other systems.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- events`; `npm run verify`.
+
+  HYGIENE. Fixtures use placeholder names, the fictional 555-01xx number range and `example.com`; no host path, real number, real domain or secret. The public listener serves nothing from this story.
+
+  PROCESS (D43, D44, D45). Branch `feat/cardea-ui-event-model`, one pull request to `dev` titled "Add the conversation event model, the in-process event bus, the live journal and the emitting decorators.". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`) and the Pantheon gate summary block printed by `scripts/gate-summary`; the review closer merges with a merge commit after an approved reviewer verdict and a passing, current gate summary. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with TMPDIR set to a scratch directory outside the repository. No release, no tag, no direct commit to `dev` or `main`. Providers (D45): the operator never arranges an account, key or number beforehand; every test uses fakes and recorded fixtures with no network.
+acceptance_criteria:
+- 'UI.1 — Given the decorated stub host and a scripted three-turn conversation that ends in `take_message`, When it
+  runs, Then the bus receives `session.started`, three pairs of `turn.heard` and `reply.spoken`, `action.decided`,
+  `message.taken` and `session.ended` in that order with strictly increasing `seq`. Test: `apps/receptionist/test/events/instrument.test.ts`
+  > "a conversation yields the ordered event sequence"'
+- 'UI.2 — Given an injection string as the party text, the caller label and each message field, When the events are
+  published, Then the string appears only under `untrusted` with its `source`, never in `data`, and a schema that
+  declares a free-text `data` field fails a build-time test. Test: `apps/receptionist/test/events/untrusted.test.ts`
+  > "outside text is only under untrusted"; "data schemas hold no free text"'
+- 'UI.3 — Given one listener that throws and one that never returns its promise, When a turn is handled on a fake
+  clock, Then `publish` returns synchronously, the reply is produced at the same tick as without listeners and the
+  other listeners still receive the event. Test: `apps/receptionist/test/events/bus.test.ts` > "a throwing or slow
+  listener cannot delay a turn"'
+- 'UI.4 — Given receptionists A and B on one bus, When both publish, Then a subscriber of A receives nothing of B
+  and each has its own `seq` series. Test: `apps/receptionist/test/events/bus.test.ts` > "subscribers are scoped to
+  one receptionist"'
+- 'UI.5 — Given a journal capped at five events, When seven are published and the session ends, Then `since` returns
+  only events after the given `seq`, the two oldest are evicted with the gap reported, and the session is gone after
+  the grace time on the fake clock. Test: `apps/receptionist/test/events/journal.test.ts` > "bounded, resumable, dropped
+  after grace"'
+- 'UI.6 — Given a wrapped live channel and runtime sink, When a forward succeeds, fails, and the runtime reports first
+  audio, a barge-in and silence, Then `forward.attempted` and `forward.result` carry the target id and never the target
+  number, and each runtime event maps to one `runtime.signal`. Test: `apps/receptionist/test/events/instrument-forward.test.ts`
+  > "forward and runtime events are mapped without numbers"'
+- 'UI.7 — Given every recorded fixture event, When scanned, Then none holds rules text of 8 or more words, a forward
+  target number or the secret sentinel, and the public listener boundary test rejects an import of `src/events`. Test:
+  `apps/receptionist/test/events/no-leak.test.ts` > "events carry no rules, numbers or secrets"; `apps/receptionist/test/boundary/public-imports.test.ts`
+  stays green'
+- '`npm run verify` passes and its tail is pasted in the PR.'
+metric:
+  applies: true
+  name: events.publish_p95_ms
+  direction: down
+  unit: ms
+  baseline: null
+  target: 1
+  window: story integrate step
+  source:
+    kind: manual
+    ref: Publish 10,000 events with three subscribers in a test run and record the 95th percentile publish time in
+      the PR
+  verify_at: story integrate step
+  owner: tester
+steps:
+- id: s1
+  description: 'Write failing tests first: ordered sequence, untrusted-only text, listener isolation, scoping, journal
+    bounds, forward and runtime mapping, no-leak scan.'
+  agent: tester
+- id: s2
+  description: Fix the event names, the envelope and the per-type `data` schemas against the UI plan table; record
+    any deviation in the design decisions, because six stories consume them.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement types, bus, journal, decorators and `composeEvents`; record the two event fixtures from the
+    scripted conversations.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Write `docs/events.md`: the event table, the untrusted rule, how to subscribe in process.'
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run the event tests and `npm run verify`; record the tails and the publish timing.
+  agent: tester
+  depends_on:
+  - s4
+- id: s6
+  description: Review that no event can carry free text outside `untrusted`, that nothing is awaited on the turn path
+    and that no engine or adapter file changed.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  codebase: .
+  key_files:
+  - apps/receptionist/src/events/types.ts
+  - apps/receptionist/src/events/bus.ts
+  - apps/receptionist/src/events/journal.ts
+  - apps/receptionist/src/events/instrument.ts
+  - apps/receptionist/src/events/compose.ts
+  - apps/receptionist/test/support/record-events.ts
+  - apps/receptionist/test/fixtures/events/fit-forward.events.json
+  - apps/receptionist/test/fixtures/events/no-fit-message.events.json
+  - apps/receptionist/test/events/instrument.test.ts
+  - apps/receptionist/test/events/untrusted.test.ts
+  - apps/receptionist/test/events/bus.test.ts
+  - apps/receptionist/test/events/journal.test.ts
+  - apps/receptionist/test/events/instrument-forward.test.ts
+  - apps/receptionist/test/events/no-leak.test.ts
+  - docs/events.md
+  tech_stack:
+  - typescript
+  - zod
+  - node:events
+  - vitest
+design_decisions:
+- decision: Events are emitted by decorators around the host, the channel adapter, the runtime sink and the outcome
+    sink.
+  rationale: One place per seam, every channel covered, and no engine or adapter file changes (D30, D32).
+- decision: The event model lives in the application, not the engine.
+  rationale: Forwarding, messages, recording and takeover are receptionist words; the engine has no receptionist logic
+    (D22).
+- decision: All free text is under `untrusted`, including the receptionist reply and operator lines.
+  rationale: A reply can echo caller text; one uniform rule is easier to test than a per-field judgement (D41).
+- decision: The bus is synchronous fan-out and never awaited.
+  rationale: The foundation forbids work in the audio path; a subscriber must not be able to slow a turn.
+risks:
+- severity: med
+  description: The real host from `s1-console-channel` differs from the stub host the decorators were written against.
+  mitigation: The decorators depend only on the `ConversationHost` and `LiveConversation` interfaces; the fixtures
+    are re-recorded when the real host lands.
+- severity: low
+  description: Event schemas change after UI stories have started.
+  mitigation: Schemas are fixed in step 2 against the plan table; later changes are additive and the fixtures are
+    regenerated by one script.
+references:
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/operator-ui-plan.md
+  relevant_excerpt: 'The operator UI plan: event model, takeover modes, UI architecture, screens, tracks and risks'
+- path: .pHive/epics/cardea-s1-conversation-calls/docs/first-receptionist-plan.md
+  relevant_excerpt: 'The slice plan: contracts (`ConversationHost`, `LiveConversation`, `RuntimeEvent`, `CallOutcome`),
+    tracks and rules every story follows'
+- path: docs/deep-dive/02-decisions-and-open-questions.md
+  relevant_excerpt: D9, D10, D26, D27, D29, D30, D32, D33, D38, D41 to D45; proposed D46 to D48 are listed at the
+    end of the UI plan
+- path: .pHive/epics/cardea-s0-foundation/docs/structured-outline.md
+  relevant_excerpt: Part 2 Phases F2 (operations layer), F3a (listeners, bearer), F6 (wizard), F6b (API from operations,
+    MCP, untrusted envelope, approvals, scopes)
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/events.md` lists the events and the untrusted rule.'
+- concern: trust-boundary
+  applies: true
+  note: Text from the other party is carried and shown only as marked untrusted data, never as markup or instructions
+    (D41).
+- concern: guest-leak-prevention
+  applies: true
+  note: Nothing here is reachable from the public listener; a test asserts it.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures hold placeholder names, fictional numbers and example domains only.
+- concern: conservative-automation
+  applies: false
+  note: No policy rule, verdict path or automated reply is added or changed.
+- concern: receptionist-scoping
+  applies: true
+  note: Everything is addressed to one receptionist; another receptionist's data is never returned (D10).
+- concern: easy-standalone-setup
+  applies: true
+  note: Works on a standalone install with no Pantheon service and no account to arrange.
+- concern: pr-and-release-process
+  applies: false
+  note: Branch to dev by pull request; tests run in scripts/verify and the Pantheon gate; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; ports are kept so Pantheon mode can replace them later.
+- concern: engine-boundary
+  applies: true
+  note: The engine gains nothing with a receptionist word in it; the boundary test stays green.
+- concern: operation-parity
+  applies: false
+  note: No command or operation is added here; `ui-event-store-ops` adds them.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps existing libraries and the foundation surfaces; builds only the glue.
+- concern: conversation-safety
+  applies: true
+  note: Fixed rules, limits and the monitor are unchanged and keep running.
+parallel_allowed: true
+parallel_rationale: bounded-slice
