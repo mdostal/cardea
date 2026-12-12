@@ -1,0 +1,299 @@
+// The emitting decorators (ui-event-model): one per seam, so no engine file
+// and no adapter changes (D30, D32). Each publishes synchronously through
+// `emitSafely` and never awaits the bus, so a subscriber cannot slow a turn,
+// and a bad event is dropped rather than failing a call.
+//
+// Text rule: every piece of free text goes through `untrustedText` into the
+// event's `untrusted` field. A forward target's number is never read: the
+// channel decorator publishes the target id only.
+import type {
+  Clock,
+  ContactRef,
+  ContentPart,
+  ConversationOutcome,
+  GuardVerdict,
+  RecordingControl,
+  ReplyEvent,
+  Turn,
+} from '@cardea/conversation';
+import type {
+  CallOutcome,
+  ConversationHost,
+  EndHow,
+  LiveChannelAdapter,
+  LiveConversation,
+  OutcomeSink,
+  RuntimeEvent,
+} from '../contracts/index.js';
+import { type ConversationEventBus, emitSafely } from './bus.js';
+import { type EventData, type SESSION_CONTROLS, type SessionRef, untrustedText } from './types.js';
+
+/** What the host decorator knows about the receptionist and channel it serves. */
+export interface HostEventMeta {
+  scopeId: string;
+  channel: SessionRef['channel'];
+  clock: Clock;
+  runtimeId?: string;
+  modelId?: string;
+  rulesHash?: string;
+  controls?: readonly (typeof SESSION_CONTROLS)[number][];
+}
+
+/** The decorated host's `begin` also takes the caller label as the channel gives it (untrusted). */
+export type BeginInit = Parameters<ConversationHost['begin']>[0] & { callerLabel?: string };
+
+export interface EventingHost extends ConversationHost {
+  begin(init: BeginInit): Promise<LiveConversation>;
+}
+
+const textOf = (parts: readonly ContentPart[]): string =>
+  parts.map((part) => (part.type === 'text' ? part.text : part.type === 'dtmf' ? part.digits : '')).join('');
+
+function actionData(outcome: ConversationOutcome): EventData<'action.decided'> {
+  const { action, cause } = outcome;
+  if (action.type === 'forward') return { action: 'forward', targetId: action.targetId, cause };
+  if (action.type === 'end') return { action: 'end', endReason: action.reason, cause };
+  return { action: 'take_message', cause };
+}
+
+function endedData(outcome: CallOutcome | undefined, how: EndHow, durationMs: number, turns: number) {
+  const base = { endedBy: how.by, durationMs, turns };
+  if (!outcome) return { ...base, outcome: 'ended' as const };
+  switch (outcome.kind) {
+    case 'forwarded':
+      return { ...base, outcome: outcome.kind, targetId: outcome.targetId, reached: outcome.reached };
+    case 'message_taken':
+      return { ...base, outcome: outcome.kind, messageId: outcome.messageId, why: outcome.why };
+    default:
+      return { ...base, outcome: outcome.kind, why: outcome.why };
+  }
+}
+
+function instrumentConversation(
+  inner: LiveConversation,
+  bus: ConversationEventBus,
+  ref: SessionRef,
+  clock: Clock,
+): LiveConversation {
+  const startedAt = clock.now();
+  let turns = 0;
+  let actionPublished = false;
+  let lastVerdict: string | undefined;
+  let ended = false;
+
+  const publishAction = (outcome: ConversationOutcome | undefined) => {
+    if (!outcome || actionPublished) return;
+    actionPublished = true;
+    emitSafely(bus, { ...ref, type: 'action.decided', data: actionData(outcome) });
+  };
+
+  async function* handler(turn: Turn, signal: AbortSignal): AsyncIterable<ReplyEvent> {
+    const index = ++turns;
+    emitSafely(bus, {
+      ...ref,
+      type: 'turn.heard',
+      data: { turn: index, modality: turn.modality },
+      untrusted: { text: untrustedText(textOf(turn.parts), 'party') },
+    });
+    for await (const event of inner.handler(turn, signal)) {
+      if (event.type === 'reply') {
+        emitSafely(bus, {
+          ...ref,
+          type: 'reply.spoken',
+          data: { turn: index, by: 'model' },
+          untrusted: { text: untrustedText(textOf(event.reply.parts), 'assistant') },
+        });
+      } else if (event.type === 'end') {
+        publishAction(inner.outcome());
+      }
+      yield event;
+    }
+    publishAction(inner.outcome());
+  }
+
+  return {
+    get sessionId() {
+      return inner.sessionId;
+    },
+    get signal() {
+      return inner.signal;
+    },
+    handler,
+    tick() {
+      const verdict: GuardVerdict | undefined = inner.tick();
+      const key = verdict && verdict.verdict !== 'allow' ? `${verdict.verdict}:${verdict.reason}` : undefined;
+      if (verdict && key && key !== lastVerdict) {
+        emitSafely(bus, {
+          ...ref,
+          type: 'guard.verdict',
+          data: { verdict: verdict.verdict, reason: verdict.reason, turn: turns },
+        });
+      }
+      lastVerdict = key;
+      return verdict;
+    },
+    outcome() {
+      const outcome = inner.outcome();
+      publishAction(outcome);
+      return outcome;
+    },
+    async finish(how) {
+      let result: CallOutcome | undefined;
+      try {
+        result = await inner.finish(how);
+        return result;
+      } finally {
+        publishAction(inner.outcome());
+        if (!ended) {
+          ended = true;
+          emitSafely(bus, {
+            ...ref,
+            type: 'session.ended',
+            data: endedData(result, how, Math.max(0, clock.now() - startedAt), turns),
+          });
+        }
+      }
+    },
+  };
+}
+
+/** Wraps `ConversationHost.begin` and the `LiveConversation` it returns. */
+export function withEvents(host: ConversationHost, bus: ConversationEventBus, meta: HostEventMeta): EventingHost {
+  return {
+    async begin(init) {
+      const { callerLabel, ...rest } = init;
+      const conversation = await host.begin(rest);
+      const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
+      const contact: ContactRef = init.contact;
+      emitSafely(bus, {
+        ...ref,
+        type: 'session.started',
+        data: {
+          contactId: contact.contactId,
+          assurance: contact.assurance,
+          mode: init.mode ?? 'screen',
+          runtimeId: meta.runtimeId,
+          modelId: meta.modelId,
+          rulesHash: meta.rulesHash,
+          controls: [...(meta.controls ?? [])],
+        },
+        untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
+      });
+      return instrumentConversation(conversation, bus, ref, meta.clock);
+    },
+  };
+}
+
+/**
+ * Wraps `LiveChannelAdapter.forward`: `forward.attempted` before, and
+ * `forward.result` after (`failed` when the channel threw). The target's
+ * number is never read. Every other member passes through unchanged.
+ */
+export function withForwardEvents<A extends LiveChannelAdapter>(adapter: A, bus: ConversationEventBus): A {
+  const forward: LiveChannelAdapter['forward'] = async (sessionId, target, mode) => {
+    const ref = bus.session(sessionId);
+    if (ref) emitSafely(bus, { ...ref, type: 'forward.attempted', data: { targetId: target.id, mode, by: 'model' } });
+    try {
+      const result = await adapter.forward(sessionId, target, mode);
+      if (ref) {
+        emitSafely(bus, {
+          ...ref,
+          type: 'forward.result',
+          data: { targetId: target.id, mode: result.mode, reached: result.reached, failed: false },
+        });
+      }
+      return result;
+    } catch (err) {
+      if (ref) {
+        emitSafely(bus, {
+          ...ref,
+          type: 'forward.result',
+          data: { targetId: target.id, mode, reached: 'unknown', failed: true },
+        });
+      }
+      throw err;
+    }
+  };
+  return new Proxy(adapter, {
+    get: (obj, key) => (key === 'forward' ? forward : Reflect.get(obj, key, obj)),
+  });
+}
+
+/**
+ * The `onEvent` a voice runtime is attached with: each `RuntimeEvent` maps to
+ * one `runtime.signal`, then goes to `next`. `ref` is the session's ref or id.
+ */
+export function runtimeEventSink(
+  bus: ConversationEventBus,
+  ref: SessionRef | string,
+  next?: (e: RuntimeEvent) => void,
+): (e: RuntimeEvent) => void {
+  return (e) => {
+    const session = typeof ref === 'string' ? bus.session(ref) : ref;
+    if (session) {
+      switch (e.type) {
+        case 'first_audio':
+          emitSafely(bus, { ...session, type: 'runtime.signal', data: { signal: e.type, ms: Math.max(0, e.atMs) } });
+          break;
+        case 'barge_in':
+          emitSafely(bus, {
+            ...session,
+            type: 'runtime.signal',
+            data: { signal: e.type },
+            untrusted: e.heardText === undefined ? undefined : { heard: untrustedText(e.heardText, 'party') },
+          });
+          break;
+        case 'silence':
+          emitSafely(bus, { ...session, type: 'runtime.signal', data: { signal: e.type, ms: Math.max(0, e.ms) } });
+          break;
+        case 'ended':
+          emitSafely(bus, { ...session, type: 'runtime.signal', data: { signal: e.type, endedBy: e.by } });
+          break;
+      }
+    }
+    next?.(e);
+  };
+}
+
+/** A recording control whose `stop` also says why; the reason defaults to the caller's request. */
+export interface EventingRecordingControl extends RecordingControl {
+  stop(sessionId: string, reason?: 'caller_request' | 'operator'): Promise<void>;
+}
+
+/** Wraps the recording stop control: `recording.state` once the stop took effect. */
+export function withRecordingEvents(control: RecordingControl, bus: ConversationEventBus): EventingRecordingControl {
+  const stop = async (sessionId: string, reason: 'caller_request' | 'operator' = 'caller_request') => {
+    await control.stop(sessionId);
+    const ref = bus.session(sessionId);
+    if (ref) emitSafely(bus, { ...ref, type: 'recording.state', data: { from: 'recording', to: 'stopped', reason } });
+  };
+  return new Proxy(control, {
+    get: (obj, key) => (key === 'stop' ? stop : Reflect.get(obj, key, obj)),
+  }) as EventingRecordingControl;
+}
+
+/** Wraps the `OutcomeSink`: `message.taken` once a message record was written, its caller fields as untrusted text. */
+export function outcomeEvents<S extends OutcomeSink>(sink: S, bus: ConversationEventBus): S {
+  const record: OutcomeSink['record'] = async (entry) => {
+    await sink.record(entry);
+    const { outcome, message } = entry;
+    const ref = bus.session(entry.sessionId);
+    if (!ref || !message || outcome.kind !== 'message_taken') return;
+    const fields = {
+      callerName: message.callerName,
+      callbackNumber: message.callbackNumber,
+      reason: message.reason,
+      note: message.note,
+    };
+    const untrusted: Record<string, ReturnType<typeof untrustedText>> = {
+      summary: untrustedText(message.summary, 'summary'),
+    };
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined) untrusted[key] = untrustedText(value, 'party');
+    }
+    emitSafely(bus, { ...ref, type: 'message.taken', data: { messageId: message.id, why: outcome.why }, untrusted });
+  };
+  return new Proxy(sink, {
+    get: (obj, key) => (key === 'record' ? record : Reflect.get(obj, key, obj)),
+  });
+}
