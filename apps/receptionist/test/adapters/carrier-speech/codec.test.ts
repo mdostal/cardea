@@ -14,9 +14,9 @@ import { rig } from './helpers.js';
 const documented = {
   setup: {
     type: 'setup',
-    sessionId: 'VX00000000000000000000000000000001',
-    accountSid: 'AC00000000000000000000000000000001',
-    callSid: 'CA00000000000000000000000000000001',
+    sessionId: 'session-fixture-0001',
+    accountSid: 'account-fixture-0001',
+    callSid: 'call-fixture-0001',
     from: '+15555550101',
     to: '+15555550100',
     forwardedFrom: '+15555550102',

@@ -64,9 +64,9 @@ export class FakeRelayClient {
   setup(customParameters: Record<string, string> = {}): void {
     this.send({
       type: 'setup',
-      sessionId: 'VX00000000000000000000000000000001',
-      accountSid: 'AC00000000000000000000000000000001',
-      callSid: 'CA00000000000000000000000000000001',
+      sessionId: 'session-fixture-0001',
+      accountSid: 'account-fixture-0001',
+      callSid: 'call-fixture-0001',
       from: FAKE_CALLER,
       to: FAKE_NUMBER,
       direction: 'inbound',

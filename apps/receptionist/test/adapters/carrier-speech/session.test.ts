@@ -69,7 +69,7 @@ describe('carrier speech session', () => {
   it('the setup message is kept for the channel', async () => {
     const { call } = rig();
     const { session } = await call(scriptedModel(['Hello.']));
-    expect(session?.setup()).toMatchObject({ type: 'setup', callSid: 'CA00000000000000000000000000000001' });
+    expect(session?.setup()).toMatchObject({ type: 'setup', callSid: 'call-fixture-0001' });
   });
 
   // Metric carrier_speech.turn_overhead_ms: prompt received to first text sent, instant model, 500 turns.
