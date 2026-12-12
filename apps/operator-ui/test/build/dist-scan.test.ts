@@ -14,7 +14,10 @@ let outDir = '';
  * Addresses that appear in the bundle as plain text and are never loaded: XML namespaces that React
  * uses to create SVG elements, and the React error-decoder link inside its production error message.
  */
-const TEXT_ONLY = [/^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|XML\/1998\/namespace|1998\/Math\/MathML)$/, /^https:\/\/react\.dev\/errors\/$/];
+const TEXT_ONLY = [
+  /^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|XML\/1998\/namespace|1998\/Math\/MathML)$/,
+  /^https:\/\/react\.dev\/errors\/$/,
+];
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
