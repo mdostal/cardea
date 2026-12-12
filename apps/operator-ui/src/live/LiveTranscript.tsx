@@ -1,12 +1,14 @@
 // The transcript as an accessible log. Caller lines go through `UntrustedText` ("Caller, untrusted
 // data"); the receptionist's and the operator's lines are plain text nodes. Event lines (decision,
 // monitor, forward) are fixed phrases from `text.ts`. The log follows new lines unless the operator
-// has scrolled up; then a "New lines" button brings them back to the end.
+// has scrolled up; then a "New lines" button brings them back to the end. When translation is on, a
+// line's translation sits under it (`TranslationLine`) unless the operator has hidden translations.
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
-import type { Line } from './reduce';
+import type { Line, SpokenLine } from './reduce';
 import { eventLineText } from './text';
+import { TranslationLine } from './TranslationLine';
 
 /** How close to the bottom (px) still counts as "at the end". */
 const NEAR_END = 24;
@@ -15,7 +17,16 @@ function NotStored({ stored }: { stored: boolean }) {
   return stored ? null : <span className="tag not-stored">not stored</span>;
 }
 
-function LineItemView({ line }: { line: Line }) {
+function Translation({ line, show }: { line: SpokenLine; show: boolean }) {
+  return show && line.translation ? <TranslationLine translation={line.translation} /> : null;
+}
+
+interface LineItemProps {
+  line: Line;
+  showTranslation: boolean;
+}
+
+function LineItemView({ line, showTranslation }: LineItemProps) {
   if (line.kind === 'event') {
     return (
       <li className="event-line" data-seq={line.seq} data-event={line.event}>
@@ -28,6 +39,7 @@ function LineItemView({ line }: { line: Line }) {
       <li className="party" data-seq={line.seq}>
         <UntrustedText text={line.text.text} source="party" truncated={line.text.truncated} />
         <NotStored stored={line.stored} />
+        <Translation line={line} show={showTranslation} />
       </li>
     );
   }
@@ -36,24 +48,44 @@ function LineItemView({ line }: { line: Line }) {
       <span className="who">{line.kind === 'operator' ? 'Operator' : 'Cardea'}</span>
       <span className="said">{line.text.text}</span>
       <NotStored stored={line.stored} />
+      <Translation line={line} show={showTranslation} />
     </li>
   );
 }
 
 /** A line is redrawn only when what it shows changes; the reducer builds new objects on every event. */
-function sameLine(a: { line: Line }, b: { line: Line }): boolean {
+function sameLine(a: LineItemProps, b: LineItemProps): boolean {
   const x = a.line;
   const y = b.line;
   if (x.seq !== y.seq || x.kind !== y.kind) return false;
   if (x.kind === 'event' || y.kind === 'event') {
     return x.kind === 'event' && y.kind === 'event' && eventLineText(x) === eventLineText(y);
   }
-  return x.stored === y.stored && x.text.text === y.text.text && x.text.truncated === y.text.truncated;
+  const shown = (p: LineItemProps, l: SpokenLine) => (p.showTranslation ? l.translation : undefined);
+  const s = shown(a, x);
+  const t = shown(b, y);
+  const sameTranslation =
+    s === t ||
+    (s !== undefined &&
+      t !== undefined &&
+      s.language === t.language &&
+      s.text.text === t.text.text &&
+      s.text.truncated === t.text.truncated);
+  return (
+    sameTranslation && x.stored === y.stored && x.text.text === y.text.text && x.text.truncated === y.text.truncated
+  );
 }
 
 const LineItem = memo(LineItemView, sameLine);
 
-export function LiveTranscript({ lines }: { lines: readonly Line[] }) {
+export function LiveTranscript({
+  lines,
+  showTranslations = true,
+}: {
+  lines: readonly Line[];
+  /** Whether lines show their translations; the panel's switch sets it. */
+  showTranslations?: boolean;
+}) {
   const ref = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   const [unseen, setUnseen] = useState(false);
@@ -92,7 +124,7 @@ export function LiveTranscript({ lines }: { lines: readonly Line[] }) {
         onScroll={onScroll}
       >
         {lines.map((line) => (
-          <LineItem key={line.seq} line={line} />
+          <LineItem key={line.seq} line={line} showTranslation={showTranslations} />
         ))}
       </ol>
       {unseen ? (
