@@ -8,7 +8,13 @@ export {
   type ResolverChoice,
   type ResolverOptions,
 } from './capabilities/resolver.js';
-export { createDoctorContext, createScope, type Scope, type ScopeStorage } from './capabilities/scope.js';
+export {
+  adapterStorageKey,
+  createDoctorContext,
+  createScope,
+  type Scope,
+  type ScopeStorage,
+} from './capabilities/scope.js';
 export {
   assertSecretValue,
   decodeSecretKey,
@@ -69,6 +75,16 @@ export type {
   ConversationState,
   TargetRef,
 } from './loop/types.js';
+export {
+  type MemoryCapability,
+  type MemoryEntry,
+  type MemoryGetOptions,
+  type MemoryProvenance,
+  type MemoryPutOptions,
+  MemoryRefusedError,
+  type MemoryVisibility,
+  mayHoldPrivate,
+} from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
 export {
@@ -92,11 +108,11 @@ export {
   type RecordingControl,
   validateLimits,
 } from './safety-types.js';
-export type { NoToolsMarker } from './seam/foundation-types.js';
 export { Secret } from './secret.js';
 export { type AdapterSelector, defaultSelector, type SelectorContext } from './selector.js';
 export { runTurnWithSession, type SessionContext } from './session.js';
 export type { Transport } from './transport.js';
+export type { NoToolsMarker } from './trust/no-tools.js';
 export type {
   ChannelFeature,
   ChannelKind,
