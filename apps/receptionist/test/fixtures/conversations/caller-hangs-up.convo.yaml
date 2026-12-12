@@ -1,0 +1,11 @@
+{
+  "name": "caller hangs up before the questions are answered",
+  "caller": ["Hello, is this the studio?"],
+  "model": [
+    { "say": "Yes, this is Example Studio. May I take your name?", "action": null }
+  ],
+  "expect": {
+    "outcome": "ended",
+    "why": "caller_hung_up"
+  }
+}
