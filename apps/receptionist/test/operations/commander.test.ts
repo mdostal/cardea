@@ -16,11 +16,15 @@ function services(): OperationServices {
     initInstance: vi.fn(async (home, input) => ({
       ok: true as const,
       home,
-      slug: input.slug,
+      slug: input.answers.slug as Slug,
       created: ['registry', 'receptionist'] as const,
       existed: ['home'] as const,
     })),
-    createReceptionist: vi.fn(async (_home, input) => ({ ok: true as const, slug: input.slug, recovered: false })),
+    createReceptionist: vi.fn(async (_home, input) => ({
+      ok: true as const,
+      slug: input.answers.slug as Slug,
+      recovered: false,
+    })),
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
     ]),
@@ -72,10 +76,10 @@ describe('registerOperationCommand', () => {
     const { runtime, run, out, err } = cli();
     await run('receptionist', 'add', 'personal', '--yes', '--brand', 'Example Studio', '--blurb', 'Personal calendar.');
     expect(err).toEqual([]);
+    // The flags and the argument are the answers document the operation hands to setup.
     expect(runtime.services.createReceptionist).toHaveBeenCalledWith(process.env.CARDEA_HOME, {
-      slug: 'personal',
-      brand: 'Example Studio',
-      blurb: 'Personal calendar.',
+      answers: { slug: 'personal', brand: 'Example Studio', blurb: 'Personal calendar.' },
+      by: { actor: 'operator', via: 'cli' },
     });
     expect(out.join('')).toBe('slug: personal\nrecovered: false\nNext: cardea receptionist list\n');
   });

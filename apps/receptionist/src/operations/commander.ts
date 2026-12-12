@@ -2,6 +2,7 @@
 // operation's input, gets confirmation where the operation asks for it, calls the handler through
 // the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
 // this; they hold no logic of their own (B2.18).
+import type { Answers, Secret } from '@cardea/conversation';
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
@@ -24,7 +25,16 @@ export interface CliRuntime {
    * without it a confirmation a script may not give fails with the fix.
    */
   confirm?(description: string): Promise<boolean>;
+  /**
+   * The terminal front end of setup (cli/prompt): asks a person for the answers the flags left
+   * out and returns them with the protected values typed at the masked prompt. Without it, or with
+   * `--yes`, a setup command asks nothing and takes its answers from the flags alone.
+   */
+  collect?(answers: Answers): Promise<CollectedSetup>;
 }
+
+export type CollectedSetup =
+  { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
 
 /** An input field read from a positional argument, e.g. `<slug>`. */
 export interface CommandArgumentSpec {
@@ -102,7 +112,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
     const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean }>();
-    const input: Record<string, unknown> = {};
+    let input: Record<string, unknown> = {};
     (spec.arguments ?? []).forEach((arg, i) => {
       input[arg.field] = args[i];
     });
@@ -115,6 +125,15 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       if (runtime.registry.get(operation.name) !== operation) {
         throw new Error(`The operation ${operation.name} is not in the registry.`);
       }
+      // A setup command without --yes asks a person for what the flags left out; the operation
+      // then checks and applies those answers exactly as it does a script's.
+      let secrets: ReadonlyMap<string, Secret> | undefined;
+      if (operation.setup !== undefined && runtime.collect !== undefined && opts.yes !== true) {
+        const collected = await runtime.collect(operation.setup.answers(input));
+        if (!collected.ok) throw new OperationError(collected.reason);
+        input = operation.setup.input(collected.answers);
+        secrets = collected.secrets;
+      }
       const confirmedVia = await confirmation(operation, input, opts.yes === true, runtime);
       const home = resolveHome({ flag: opts.home, env: runtime.env });
       const ctx = createOperationContext({
@@ -122,6 +141,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
         via: 'cli',
         services: runtime.services,
         ...(confirmedVia ? { confirmedVia } : {}),
+        ...(secrets ? { secrets } : {}),
       });
       const output = await runtime.registry.invoke(ctx, operation.name, input, {
         confirmed: confirmedVia !== undefined,

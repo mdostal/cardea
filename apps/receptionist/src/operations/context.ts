@@ -1,3 +1,4 @@
+import type { Secret } from '@cardea/conversation';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { OperationContext, OperationServices, OperationVia } from './types.js';
@@ -9,12 +10,14 @@ export function createOperationContext(opts: {
   services: OperationServices;
   actor?: AuditActor;
   confirmedVia?: ConfirmedVia;
+  secrets?: ReadonlyMap<string, Secret>;
 }): OperationContext {
   return Object.freeze({
     home: opts.home,
     actor: opts.actor ?? 'operator',
     via: opts.via,
     ...(opts.confirmedVia ? { confirmedVia: opts.confirmedVia } : {}),
+    ...(opts.secrets && opts.secrets.size > 0 ? { secrets: opts.secrets } : {}),
     services: opts.services,
   });
 }

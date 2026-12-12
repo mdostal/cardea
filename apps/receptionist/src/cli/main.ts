@@ -10,16 +10,18 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
-const { cliServices } = await import('./services.js');
+const { cliWiring } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
 
+const { services, collect } = cliWiring();
 const program = createProgram({
   registry: operations,
-  services: cliServices(),
+  services,
+  collect,
   env: process.env,
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),

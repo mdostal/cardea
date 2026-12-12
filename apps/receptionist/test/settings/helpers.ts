@@ -16,6 +16,7 @@ import type { TypeId } from '../../src/settings/schema.js';
 import { createSettingsServices, type SettingsService } from '../../src/settings/service.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { createSetupServices } from '../../src/wizard/setup.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 
 /** The OS account the test services record; a placeholder, never the account running the tests. */
@@ -95,7 +96,12 @@ export async function settingsHome(): Promise<SettingsHome> {
       let code = 0;
       const program = createProgram({
         registry: operations,
-        services: { ...coreServices, ...mechanism.services, ...service },
+        services: {
+          ...coreServices,
+          ...createSetupServices({ registry: mechanism.registry, open: mechanism.open }),
+          ...mechanism.services,
+          ...service,
+        },
         env: { CARDEA_HOME: home, CARDEA_TEST: '1' },
         stdout: (text) => out.push(text),
         stderr: (text) => err.push(text),

@@ -3,7 +3,7 @@ import { createProgram } from '../../src/cli/program.js';
 import { coreServices } from '../../src/core/init.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
-import { unusedSettingsServices } from '../support/settings-stubs.js';
+import { unusedSettingsServices, unusedSetupServices } from '../support/settings-stubs.js';
 import { testMechanism } from './helpers.js';
 
 describe('R0.15 settings: the settings commands are operations (D27)', () => {
@@ -50,7 +50,7 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     // Each command of `cardea settings` wraps exactly its operation.
     const program = createProgram({
       registry: operations,
-      services: { ...coreServices, ...testMechanism().services, ...unusedSettingsServices },
+      services: { ...coreServices, ...unusedSetupServices, ...testMechanism().services, ...unusedSettingsServices },
       env: {},
       stdout: () => {},
       stderr: () => {},

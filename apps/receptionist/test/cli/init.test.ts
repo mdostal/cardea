@@ -13,7 +13,20 @@ import { parseSlug, type Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { cardea } from './helpers.js';
 
-const STUDIO = ['--receptionist', 'studio', '--brand', 'Example Studio', '--blurb', 'Design consulting.'];
+// A scripted run answers the recording question outright (B6.19); every other answer is a default.
+const STUDIO = [
+  '--receptionist',
+  'studio',
+  '--brand',
+  'Example Studio',
+  '--blurb',
+  'Design consulting.',
+  '--record-audio',
+];
+
+// What setup reports of a new receptionist in this build: the capabilities with no adapter yet,
+// and nothing wrong.
+const NOTES = ['unavailable: memory, stt, tts, channel, calendar, email', 'problems: none'];
 
 const cleanup: (() => Promise<void> | void)[] = [];
 let savedUmask: number;
@@ -96,6 +109,7 @@ describe('cardea init', () => {
         'receptionist: studio',
         'created: home, registry, operator token, receptionist',
         'existed: none',
+        ...NOTES,
         'Next: cardea receptionist list',
         '',
       ].join('\n'),
@@ -249,9 +263,12 @@ describe('cardea receptionist add and list', () => {
       'Example Studio',
       '--blurb',
       'Personal calendar.',
+      '--no-record-audio',
     );
     expect(add.err).toBe('');
-    expect(add.out).toBe('slug: personal\nrecovered: false\nNext: cardea receptionist list\n');
+    expect(add.out).toBe(
+      ['slug: personal', 'recovered: false', ...NOTES, 'Next: cardea receptionist list', ''].join('\n'),
+    );
 
     const list = await cardea({ CARDEA_HOME: home }, 'receptionist', 'list');
     expect(list.err).toBe('');
@@ -298,7 +315,18 @@ describe('cardea receptionist add and list', () => {
   it('each creation writes an audit_log row and a system_audit row', async () => {
     const home = cleanHome();
     await init(home);
-    await cardea({ CARDEA_HOME: home }, 'receptionist', 'add', 'personal', '--yes', '--brand', 'B', '--blurb', 'b');
+    await cardea(
+      { CARDEA_HOME: home },
+      'receptionist',
+      'add',
+      'personal',
+      '--yes',
+      '--brand',
+      'B',
+      '--blurb',
+      'b',
+      '--record-audio',
+    );
 
     const { registry, stores } = await openStores(home);
     const rows = await registry.listReceptionists();
@@ -309,12 +337,21 @@ describe('cardea receptionist add and list', () => {
     );
     for (const row of rows) {
       const store = await stores.get(row.slug);
-      // The values seeded from the type preset (B5.16) come first, written by the system.
+      // The values seeded from the type preset (B5.16) come first, written by the system; then the
+      // one answer setup gave that differs from the preset, the recording choice, by the operator.
       const seeded = (kind: string) => ({ kind, actor: 'system', receptionist_id: row.id });
       expect(await store.all('select kind, actor, receptionist_id from audit_log order by rowid')).toEqual([
         ...Array.from({ length: 5 }, () => seeded('settings_changed')),
         seeded('adapter_changed'),
+        { kind: 'settings_changed', actor: 'operator', receptionist_id: row.id },
         { kind: 'receptionist_created', actor: 'operator', receptionist_id: row.id },
+      ]);
+      expect(
+        await store.all(
+          "select setting_key, from_value, to_value, surface from audit_log where actor = 'operator' and kind = 'settings_changed'",
+        ),
+      ).toEqual([
+        { setting_key: 'recording.audio_default', from_value: 'not_chosen', to_value: 'true', surface: 'cli' },
       ]);
     }
   });
