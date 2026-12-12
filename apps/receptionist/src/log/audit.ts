@@ -13,13 +13,19 @@ export const LIFECYCLE_AUDIT_KINDS = ['receptionist_created', 'receptionist_bloc
 /** The resolver selected an adapter for a session (B4.34). */
 export const ADAPTER_SELECTED = 'adapter_selected';
 
-export const AUDIT_KINDS = [...LIFECYCLE_AUDIT_KINDS, ADAPTER_SELECTED] as const;
+/** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
+export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
+
+export const AUDIT_KINDS = [...LIFECYCLE_AUDIT_KINDS, ADAPTER_SELECTED, ...RECORD_AUDIT_KINDS] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
 export const AUDIT_ACTORS = ['operator', 'system'] as const;
 export type AuditActor = (typeof AUDIT_ACTORS)[number];
 
 const opaqueId = z.uuid();
+
+/** A record or adapter id (a call, message, runtime or model id): no spaces, no free text. */
+const typedId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
 
 /** A session id: an id, never free text (the shape of an event id). */
 const sessionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
@@ -41,6 +47,18 @@ const auditRow = z.discriminatedUnion('kind', [
     receptionistId: opaqueId,
     sessionId,
     adapterId,
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+  z.strictObject({
+    kind: z.enum(RECORD_AUDIT_KINDS),
+    actor: z.enum(AUDIT_ACTORS),
+    receptionistId: opaqueId,
+    /** The call or message the row is about (migration 0004). */
+    subjectId: typedId,
+    outcomeKind: z.enum(['forwarded', 'message_taken', 'ended']).optional(),
+    runtimeId: typedId.optional(),
+    modelId: typedId.optional(),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
   }),
@@ -79,6 +97,14 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, adapter_id) values (?, ?, ?, ?, ?, ?, ?)',
       [...base, r.sessionId, r.adapterId],
+    );
+    return;
+  }
+  if (r.kind === 'call_recorded' || r.kind === 'message_read') {
+    // The typed record columns exist from receptionist migration 0004 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null],
     );
     return;
   }

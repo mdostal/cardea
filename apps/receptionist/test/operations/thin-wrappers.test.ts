@@ -8,6 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Command } from 'commander';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
+import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
+import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
 import { operationOf, registerOperationCommand } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS, type CommandExclusion } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
@@ -127,6 +129,21 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'receptionist wipe: wraps no operation and is not in exclusions.ts',
       'exclusion gone: names no command',
     ]);
+  });
+
+  it('messages and calls wrap operations', () => {
+    const program = new Command('cardea');
+    registerMessages(program);
+    registerCalls(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({
+      'messages list': 'messages.list',
+      'messages show': 'messages.show',
+      'messages read': 'messages.mark_read',
+      'calls list': 'calls.list',
+      'calls show': 'calls.show',
+    });
+    expect(programFindings(program, [])).toEqual([]);
   });
 
   it('command modules hold no logic imports', () => {
