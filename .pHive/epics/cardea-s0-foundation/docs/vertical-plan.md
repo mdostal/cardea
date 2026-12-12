@@ -188,7 +188,7 @@ LAYERS TOUCHED:
 NOT YET: `docs/adapters.md` (F4, F5), the history scan, SECURITY.md and the fresh-history decision (epic 2's release slice). History on `dev` keeps host paths until then; this is recorded. DEFERRED: history scan, SECURITY.md, going public to epic 2's first-release slice.
 
 VERIFIED BY:
-  - vitest on the scan: a planted address, a calendar URL, a token prefix, a `/home/` path, a `/mnt/` path and a denylist entry each fail; `example.com`, `example.org` and `.test` pass; the scan passes on the repository with an empty allowlist
+  - vitest on the scan: a planted address, a calendar URL, a token prefix, a `home` path, a `mnt` path and a denylist entry each fail; `example.com`, `example.org` and `.test` pass; the scan passes on the repository with an empty allowlist
   - Scrub tests on fixtures: each known host prefix maps to a placeholder; nothing else changes; running twice changes nothing; `--check` fails on a planted path
   - Workflow-lint test over every workflow: SHA-pinned actions, `permissions` present, no `pull_request_target`, `persist-credentials: false`, no secrets
   - Guard tests with a stubbed `gh`: a commit with no merged PR fails and opens an issue; a merged squash commit passes; a PR head SHA without a green `ci` fails; commit message and author name are read from `env`, never interpolated

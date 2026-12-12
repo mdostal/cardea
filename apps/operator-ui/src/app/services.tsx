@@ -1,0 +1,40 @@
+// What every screen reaches through context: the operations client, the session, the event-stream
+// opener and the selected receptionist. Tests pass fakes for all of them (`test/support/render.tsx`).
+import { createContext, type ReactNode, useContext } from 'react';
+import type { OperationsClient } from '../api/client';
+import type { EventStreamHandle, EventStreamOptions } from '../api/events';
+import type { Session } from '../api/session';
+
+export type OpenStream = (options: Omit<EventStreamOptions, 'auth'>) => EventStreamHandle;
+
+export interface Services {
+  client: OperationsClient;
+  session: Session;
+  openStream: OpenStream;
+}
+
+export interface Selection {
+  slug: string | null;
+  select(slug: string): void;
+}
+
+const ServicesContext = createContext<Services | null>(null);
+const SelectionContext = createContext<Selection>({ slug: null, select: () => {} });
+
+export function ServicesProvider({ services, children }: { services: Services; children: ReactNode }) {
+  return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
+}
+
+export function SelectionProvider({ selection, children }: { selection: Selection; children: ReactNode }) {
+  return <SelectionContext.Provider value={selection}>{children}</SelectionContext.Provider>;
+}
+
+export function useServices(): Services {
+  const services = useContext(ServicesContext);
+  if (!services) throw new Error('useServices outside ServicesProvider');
+  return services;
+}
+
+export function useSelection(): Selection {
+  return useContext(SelectionContext);
+}

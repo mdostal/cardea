@@ -29,12 +29,16 @@ describe('contact assurance (B4.35)', () => {
   it('no export raises assurance from content', () => {
     // Export snapshot: the full runtime surface. A new export is a reviewed change to this list.
     expect(Object.keys(engine).sort()).toEqual([
+      'ActionSchema',
+      'DECISION_CAPS',
       'ENGINE_CAPABILITY_IDS',
       'INSTALL_SCOPE',
+      'LlmError',
       'RESERVED_OPERATOR_TOKEN_NAME',
       'SECRET_ENV_PREFIX',
       'Secret',
       'TERMINATE_DEADLINE_MS',
+      'TurnDecisionSchema',
       'assertSecretValue',
       'createDoctorContext',
       'createOperatorTargets',

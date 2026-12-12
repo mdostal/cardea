@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Checks a PR body file for what the review closer requires: a ticket named as
+# PANT-<n> and a pantheon-gate block with a GATE-PASS line whose head equals
+# this repository's HEAD and a `verify | pass` row. Reads only the file and
+# the local HEAD; never calls the network.
+# Usage: scripts/check-pr-body <body-file>
+set -euo pipefail
+
+fail() {
+  printf 'check-pr-body: %s\n' "$1" >&2
+  exit 1
+}
+
+[ "$#" -eq 1 ] || fail 'usage: scripts/check-pr-body <body-file>'
+body_file="$1"
+[ -f "$body_file" ] && [ -r "$body_file" ] || fail 'body file is missing or unreadable'
+
+# Strip carriage returns so bodies saved with CRLF line endings still match.
+body="$(tr -d '\r' <"$body_file")"
+
+grep -Eq '(^|[^A-Za-z0-9_-])PANT-[0-9]+([^0-9]|$)' <<<"$body" ||
+  fail 'the body names no ticket (expected PANT-<n>)'
+
+# Lines strictly between the first start marker and the end marker after it.
+block="$(awk '
+  /^[[:space:]]*<!-- pantheon-gate -->[[:space:]]*$/ { if (!started) { started = 1; next } }
+  /^[[:space:]]*<!-- \/pantheon-gate -->[[:space:]]*$/ { if (started) { ended = 1; exit } }
+  started { print }
+  END { if (!ended) exit 1 }
+' <<<"$body")" || fail 'no complete pantheon-gate block (<!-- pantheon-gate --> ... <!-- /pantheon-gate -->)'
+
+if grep -q 'GATE-FAIL' <<<"$block"; then
+  fail 'the pantheon-gate block holds a GATE-FAIL line'
+fi
+
+pass_lines="$(grep -E '^[[:space:]]*GATE-PASS base=[0-9a-f]{40} head=[0-9a-f]{40}[[:space:]]*$' <<<"$block" || true)"
+[ -n "$pass_lines" ] || fail 'the pantheon-gate block has no GATE-PASS base=<sha> head=<sha> line'
+[ "$(wc -l <<<"$pass_lines")" -eq 1 ] || fail 'the pantheon-gate block has more than one GATE-PASS line'
+
+gate_head="$(sed -E 's/.*head=([0-9a-f]{40}).*/\1/' <<<"$pass_lines")"
+repo_head="$(git rev-parse HEAD)" || fail 'cannot read HEAD of the current repository'
+[ "$gate_head" = "$repo_head" ] ||
+  fail "the gate head $gate_head is not HEAD $repo_head; re-run scripts/gate-summary"
+
+grep -Eq '^[[:space:]]*\|[[:space:]]*verify[[:space:]]*\|[[:space:]]*pass[[:space:]]*\|[[:space:]]*$' <<<"$block" ||
+  fail 'the pantheon-gate block has no `verify | pass` row'

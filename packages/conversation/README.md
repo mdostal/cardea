@@ -16,6 +16,11 @@ Today the package exports:
   - `Action` (`forward` to an `OperatorTargetId` from `createOperatorTargets`, `take_message`, `end`) and the stop-only `RecordingControl` port;
   - the kill path: `Transport.terminate`, the reserved `VoiceRuntimeContract`, `TERMINATE_DEADLINE_MS` (500), and `runTurnWithSession`, which stops a turn when the session signal or the per-turn signal fires.
 
+- The S1 contracts (types, two schemas, no behaviour):
+  - the model port: `LlmAdapter`, `LlmRequest` (rules arrive only in `input`, never in `history`; every request carries a `NoToolsMarker`), `LlmResponse`, `HistoryMessage`, and `LlmError` with a `kind` and `retryable`;
+  - `DecisionAction` (`forward` to a target id, `take_message` with an optional capped message, `end` with a reason) and `TurnDecision`, with the strict Zod schemas `ActionSchema` and `TurnDecisionSchema` and their caps in `DECISION_CAPS`. A forward carries an id and never a number; any extra field is rejected;
+  - the loop types `Clock`, `ConversationState`, `ConversationCounters`, `ConversationOutcome`, `ActionGate` and `TargetRef`.
+
 The `@cardea/conversation/testing` entry exports `guardPipeline`, a test pipeline that runs the `OutputGuard` on every reply and partial before a Transport stand-in sees it, holding partials in a small lookahead window.
 
 ## Entries
@@ -24,6 +29,10 @@ The `@cardea/conversation/testing` entry exports `guardPipeline`, a test pipelin
 - `@cardea/conversation/testing`: test helpers for engine consumers.
 
 Both point into `dist/` with a `types` condition. Nothing else is exported, and the application may import the engine only through these two entries.
+
+## Contracts
+
+`DecisionAction` is what the model may decide in a turn; it is named so because the foundation's `Action` (forward to a branded `OperatorTargetId`) already holds that name. The model's `forward` names a target id, and the application resolves it against the operator's targets before anything dials. `src/seam/foundation-types.ts` holds the one foundation type not yet on `dev`, `NoToolsMarker`; it is deleted when f5-memory-contract-builtin lands. `test/contracts/seam.test.ts` checks that each foundation type is declared exactly once.
 
 ## The boundary
 

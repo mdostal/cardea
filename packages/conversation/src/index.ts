@@ -29,6 +29,29 @@ export {
   type SecretBackend,
 } from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
+export {
+  type HistoryMessage,
+  type LlmAdapter,
+  LlmError,
+  type LlmErrorKind,
+  type LlmRequest,
+  type LlmResponse,
+} from './llm.js';
+export {
+  ActionSchema,
+  DECISION_CAPS,
+  type DecisionAction,
+  type TurnDecision,
+  TurnDecisionSchema,
+} from './loop/actions.js';
+export type {
+  ActionGate,
+  Clock,
+  ConversationCounters,
+  ConversationOutcome,
+  ConversationState,
+  TargetRef,
+} from './loop/types.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
 export {
@@ -52,6 +75,7 @@ export {
   type RecordingControl,
   validateLimits,
 } from './safety-types.js';
+export type { NoToolsMarker } from './seam/foundation-types.js';
 export { Secret } from './secret.js';
 export { type AdapterSelector, defaultSelector, type SelectorContext } from './selector.js';
 export { runTurnWithSession, type SessionContext } from './session.js';

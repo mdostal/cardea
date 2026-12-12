@@ -1,4 +1,14 @@
 {
   "files": [],
-  "references": [{ "path": "./packages/conversation" }, { "path": "./apps/receptionist" }]
+  "references": [
+    {
+      "path": "./packages/conversation"
+    },
+    {
+      "path": "./apps/receptionist"
+    },
+    {
+      "path": "./apps/operator-ui"
+    }
+  ]
 }

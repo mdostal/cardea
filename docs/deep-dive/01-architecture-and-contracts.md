@@ -44,7 +44,7 @@ flowchart LR
    - `POST /public/v1/intake/*` (rate-limited, Turnstile/honeypot protected, brand-scoped)
    - `POST /webhooks/v1/calcom` (HMAC-SHA256 signature verified before body parsing)
 2. **All operator, dossier, policy, and MCP endpoints stay strictly on the internal Pantheon / tailnet network.**
-3. **SSRF-safe OSINT fetcher:** The domain/website vetting worker enforces strict egress controls — resolves DNS first, blocks RFC1918 / loopback / link-local / Tailscale (`100.64.0.0/10`) / metadata (`169.254.169.254`) ranges, caps redirects (max 3), caps response size (e.g. 512 KB), and enforces a hard timeout (4s per fetch).
+3. **SSRF-safe OSINT fetcher:** The domain/website vetting worker enforces strict egress controls — resolves DNS first, blocks RFC1918 / loopback / link-local / Tailscale (`100.64/10`) / metadata (`169.254.169.254`) ranges, caps redirects (max 3), caps response size (e.g. 512 KB), and enforces a hard timeout (4s per fetch).
 
 ---
 

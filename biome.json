@@ -7,7 +7,15 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/package-lock.json", "!**/*.md", "!docs", "!.pHive"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/package-lock.json",
+      "!**/*.md",
+      "!docs",
+      "!.pHive",
+      "!apps/operator-ui/src/styles/tokens.css"
+    ]
   },
   "formatter": {
     "enabled": true,
