@@ -44,6 +44,7 @@ function setup(devChange: { file: string; content: string }) {
   const verify = join(root, 'verify');
   writeFileSync(
     verify,
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: bash parameter expansion
     '#!/usr/bin/env bash\necho verify-ran >> "$(dirname "$0")/verify.log"\nexit "${VERIFY_EXIT:-0}"\n',
   );
   chmodSync(verify, 0o755);

@@ -75,19 +75,20 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 
 ## Quickstart
 
-Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone:
+Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with `node_modules/.bin` on your `PATH` (`export PATH="$PWD/node_modules/.bin:$PATH"`; `npm ci` links the `cardea` CLI there):
 
 ```sh
 npm ci && npm run build
-npm run -s cardea -- version                     # 0.1.0-dev.0
-npm run -s cardea -- start &                     # 127.0.0.1:8752
+cardea version                                   # 0.1.0-dev.0
+cardea start &                                   # 127.0.0.1:8752
 curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
 npm test -w @cardea/conversation -- boundary     # passes
-npm test -- workflows                            # workflow lint
-npm run verify                                   # VERIFY OK <commit> <date>
+npm test -- no-workflows gate-summary            # passes
+npm run verify          # VERIFY OK <commit>
+scripts/gate-summary
 ```
 
-`npm run cardea -- <command>` runs the `cardea` CLI from the build; `npm ci` also links it as `node_modules/.bin/cardea`.
+Without the `PATH` change, `npm run -s cardea -- <command>` runs the same CLI.
 
 `CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
 
@@ -95,8 +96,16 @@ npm run verify                                   # VERIFY OK <commit> <date>
 
 The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces. On success its last line is `VERIFY OK <commit> <date>`. The GitHub Actions job `ci` (`.github/workflows/ci.yml`) runs the same script, and `test/workflows/lint.test.ts` keeps every workflow read-only, SHA-pinned and secret-free.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces. On success its last line is `VERIFY OK <commit>`.
+
+`scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
-Set `TMPDIR` to a scratch directory outside the repository before running the tests (`export TMPDIR=/path/to/scratch`): they copy the engine source and `scripts/verify` into temp directories to prove the checks fail on planted violations.
+Set `TMPDIR` to a scratch directory outside the repository before running the tests (`export TMPDIR=/path/to/scratch`): they copy the engine source, the repository and the scripts into temp directories to prove the checks fail on planted violations.
+
+Before opening a PR:
+
+1. Run `scripts/verify` (or `scripts/gate-summary`, which also merges `origin/dev`) and push.
+2. Open the PR against `dev` and name the ticket in its body (`Resolves PANT-1234`).
+3. Paste the gate block from `scripts/gate-summary` into the PR body.
