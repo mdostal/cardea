@@ -14,8 +14,8 @@ export type Frame = StreamEvent | { reset: true } | { comment: string };
 export function encodeFrame(frame: Frame): string {
   if ('reset' in frame) return 'event: reset\ndata: {}\n\n';
   if ('comment' in frame) return `: ${frame.comment}\n\n`;
-  const { seq, type, data, untrusted, at, sessionId } = frame;
-  return `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify({ data, untrusted, at, sessionId })}\n\n`;
+  const { seq, type, data, untrusted, at, sessionId, channel, stored } = frame;
+  return `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify({ data, untrusted, at, sessionId, channel, stored })}\n\n`;
 }
 
 export interface StreamRequest {

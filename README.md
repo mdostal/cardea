@@ -92,6 +92,22 @@ Without the `PATH` change, `npm run -s cardea -- <command>` runs the same CLI.
 
 `CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
 
+## First run
+
+`cardea init` creates the instance home, the registry, the operator token and the first receptionist; `cardea receptionist add` adds another and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
+
+```sh
+export CARDEA_HOME="$(mktemp -d)"
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."   # exists, changes nothing
+cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar."
+cardea receptionist list                         # studio, personal: slug, brand, state
+ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 files
+CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b   # refused
+```
+
+`init` prints the resolved home, what it created, what already existed and one next command; it never prints the operator token, and no command takes a secret as a flag. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).
@@ -139,6 +155,28 @@ Every operator action is one operation in the registry `apps/receptionist/src/op
 To add an operation: define it under `src/operations/ops/`, list it in `ALL_OPERATIONS` in `src/operations/index.ts`, then expose it on the CLI from a command module in `src/cli/commands/` that exports `registerCommands(program)` and calls `registerOperationCommand(parent, operation, { name, arguments, options })` (`src/operations/commander.ts`). The helper maps arguments and flags to the input, adds `--home`, `--json` and `--yes`, asks for confirmation where the operation needs it (`--yes` only satisfies a confirmation marked `scriptable`), calls the handler through the registry and prints the result with `src/cli/output.ts`.
 
 Never put logic in a command. A command module may import only `commander`, `src/operations/`, `src/cli/output` and `src/cli/prompt`. `test/operations/thin-wrappers.test.ts` fails on any other import, and on any command that wraps no registered operation unless it is listed with a reason in `src/operations/exclusions.ts`.
+
+### Adapters
+
+Every outside capability sits behind an adapter. There are ten capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar` and `email` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
+
+```sh
+cardea adapters list                   # the ten capabilities, each with its adapters
+cardea adapters show secrets.local     # settings fields, declared names, wizard steps, doctor
+cardea adapters check studio secrets   # <slug> <capability>: the doctor findings and a probe round trip
+cardea doctor                          # includes the adapter findings and each install-default use
+```
+
+- `adapters list` prints one row per adapter under its capability. `active` is the adapter in use, `alternative` is one registered beside it, and "not available in this version" means no receptionist can use that capability yet: either the build has no adapter for it, or its adapters are registered but cannot be chosen until receptionist settings exist. In this version only `secrets` is available, and it is always `secrets.local`; no command or setting changes that.
+- `adapters show <adapter>` prints what the adapter declares: its settings fields, the names and purposes of the secrets it uses, its wizard steps and its doctor check. It never prints a value.
+- `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability with no adapter is reported as "not available in this version" and is not an error; a failing finding exits non-zero and names the fix.
+- Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.
+
+The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`; the `doctor` command and the loading of command modules by the `cardea` binary arrive with the first-run and service commands, so until then the adapter commands run through `registerCommands` in `apps/receptionist/src/cli/commands/adapters.ts`, as the tests do.
+
+Each time the resolver selects an adapter for a session it writes an `adapter_selected` row to that receptionist's `audit_log`, with the session id and the adapter id.
+
+Two tests keep the mechanism static and isolated (`apps/receptionist/test/boundary/`): no file under `src/adapters/` imports from `core/`, `http/`, `cli/`, `home/` or `store/` or names the registry or the resolver (the one written exception is `secrets.local`, which opens its file with the private mode from `home/guards`), no module but `core/main.ts` calls `createRegistry` or `createResolver`, and nothing under `src/` loads a module with `import(` or `require(`, finds adapters by listing a directory or reads an adapter path from the environment. The CLI entry's own `import(` calls, which wait for the Node version check, are the one exception: literal paths, none of them an adapter. To add an adapter, import its descriptor in `src/adapters/index.ts` and name it in `ADAPTERS`.
 
 Before opening a PR:
 

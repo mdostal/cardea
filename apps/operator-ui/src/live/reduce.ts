@@ -1,0 +1,311 @@
+// The live panel as a pure reduction of the event stream: every event, in `seq` order, folds into one
+// view model per conversation session. Replaying a recorded call is a complete test of the panel and
+// a reconnect is a replay. Event types this file does not know are ignored, so later stories can add
+// events without touching it.
+//
+// Trust rule: `data` holds ids, enums and counters only, and everything shown from it is a fixed
+// phrase keyed by a known code (`text.ts`). Free text stays an `UntrustedText` value and reaches the
+// screen only through `UntrustedText` (party text) or as a plain React text node (receptionist and
+// operator lines). No forward target number exists in an event; a target is shown by its label.
+import type { StreamEvent } from '../api/events';
+import type { UntrustedText } from '../api/operations';
+
+/** The event types this reducer reads. Every one is a server event type (`test/live/contract.test.ts`). */
+export const HANDLED_TYPES = [
+  'session.started',
+  'turn.heard',
+  'reply.spoken',
+  'action.decided',
+  'guard.verdict',
+  'forward.attempted',
+  'forward.result',
+  'message.taken',
+  'recording.state',
+  'takeover.state',
+  'session.ended',
+] as const;
+
+export type HandledType = (typeof HANDLED_TYPES)[number];
+
+export interface SpokenLine {
+  kind: 'party' | 'receptionist' | 'operator';
+  seq: number;
+  at: string;
+  text: UntrustedText;
+  /** False after a recording stop: shown live, not stored with the call. */
+  stored: boolean;
+}
+
+export type EventLineKind = 'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover';
+
+/** An inline event line. `code` and `detail` are trusted enums; `text.ts` turns them into words. */
+export interface EventLine {
+  kind: 'event';
+  event: EventLineKind;
+  seq: number;
+  at: string;
+  /** The main code (an action, a verdict, a reached value, a recording state, a takeover action). */
+  code: string;
+  /** A reason code, when there is one. */
+  reason?: string;
+  /** A forward target id (a label, never a number). */
+  targetId?: string;
+  /** Forward mode, takeover mode, or `operator` when the operator did it. */
+  by?: string;
+}
+
+export type Line = SpokenLine | EventLine;
+
+export interface Decision {
+  action: string;
+  targetId?: string;
+  reason?: string;
+}
+
+export interface Verdict {
+  verdict: string;
+  reason: string;
+}
+
+export interface Forward {
+  targetId: string;
+  mode: string;
+  /** `attempting` until the result arrives. */
+  state: 'attempting' | 'reached' | 'not_reached' | 'unknown' | 'failed';
+}
+
+export interface Outcome {
+  outcome: 'forwarded' | 'message_taken' | 'ended' | (string & {});
+  why?: string;
+  targetId?: string;
+  reached?: string;
+  messageId?: string;
+  durationMs?: number;
+  turns?: number;
+  /** Epoch milliseconds of `session.ended`, or null when its time is unreadable. */
+  endedAt: number | null;
+}
+
+export interface SessionInfo {
+  id: string;
+  /** The `seq` that opened this session here (its `session.started`, or its first event when joined late). */
+  firstSeq: number;
+  /** Epoch milliseconds of `session.started`, or null when not seen or unreadable. */
+  startedAt: number | null;
+  caller?: UntrustedText;
+  channel?: { id: string; kind: string };
+  controls: readonly string[];
+}
+
+export interface SessionView {
+  session: SessionInfo;
+  lines: Line[];
+  decision: Decision | null;
+  /** The latest monitor verdict; null until the monitor says anything. */
+  verdict: Verdict | null;
+  forward: Forward | null;
+  recording: 'recording' | 'stopped' | null;
+  takeover: 'model' | 'operator';
+  outcome: Outcome | null;
+}
+
+export interface LiveState {
+  /** Every session the stream holds, oldest start first. */
+  sessions: SessionView[];
+}
+
+const str = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
+const num = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+function time(at: string): number | null {
+  const ms = Date.parse(at);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function textOf(event: StreamEvent, key: string): UntrustedText | undefined {
+  const value = event.untrusted?.[key];
+  return value && typeof value.text === 'string' ? value : undefined;
+}
+
+function stored(event: StreamEvent): boolean {
+  return event.stored !== false && event.data.stored !== false;
+}
+
+function channelOf(event: StreamEvent): SessionInfo['channel'] {
+  if (event.channel) return event.channel;
+  const channel = event.data.channel;
+  if (typeof channel === 'object' && channel !== null) {
+    const { id, kind } = channel as Record<string, unknown>;
+    if (typeof id === 'string' && typeof kind === 'string') return { id, kind };
+  }
+  return undefined;
+}
+
+function emptyView(event: StreamEvent): SessionView {
+  return {
+    session: { id: event.sessionId, firstSeq: event.seq, startedAt: null, controls: [] },
+    lines: [],
+    decision: null,
+    verdict: null,
+    forward: null,
+    recording: null,
+    takeover: 'model',
+    outcome: null,
+  };
+}
+
+/** Folds one event into its session's view. Mutates `view`; `reduceEvents` owns every view it folds. */
+function apply(view: SessionView, event: StreamEvent) {
+  const { data } = event;
+  const base = { seq: event.seq, at: event.at };
+  switch (event.type) {
+    case 'session.started': {
+      view.session.startedAt = time(event.at);
+      view.session.caller = textOf(event, 'caller');
+      view.session.channel = channelOf(event) ?? view.session.channel;
+      view.session.controls = Array.isArray(data.controls)
+        ? data.controls.filter((c): c is string => typeof c === 'string')
+        : [];
+      if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
+      return;
+    }
+    case 'turn.heard': {
+      const text = textOf(event, 'text');
+      if (text) view.lines.push({ ...base, kind: 'party', text, stored: stored(event) });
+      return;
+    }
+    case 'reply.spoken': {
+      const text = textOf(event, 'text');
+      if (!text) return;
+      const operator = data.by === 'operator' || text.source === 'operator';
+      view.lines.push({ ...base, kind: operator ? 'operator' : 'receptionist', text, stored: stored(event) });
+      return;
+    }
+    case 'action.decided': {
+      const action = str(data.action);
+      if (!action) return;
+      const cause = str(data.cause);
+      const reason = str(data.endReason) ?? (cause && cause !== 'decision' ? cause : undefined);
+      view.decision = { action, targetId: str(data.targetId), reason };
+      view.lines.push({
+        ...base,
+        kind: 'event',
+        event: 'decision',
+        code: action,
+        reason,
+        targetId: str(data.targetId),
+      });
+      return;
+    }
+    case 'guard.verdict': {
+      const verdict = str(data.verdict);
+      const reason = str(data.reason);
+      if (!verdict || !reason) return;
+      view.verdict = { verdict, reason };
+      if (verdict !== 'allow') view.lines.push({ ...base, kind: 'event', event: 'verdict', code: verdict, reason });
+      return;
+    }
+    case 'forward.attempted': {
+      const targetId = str(data.targetId);
+      if (!targetId) return;
+      const mode = str(data.mode) ?? 'cold';
+      view.forward = { targetId, mode, state: 'attempting' };
+      const by = data.by === 'operator' ? 'operator' : mode;
+      view.lines.push({ ...base, kind: 'event', event: 'forward', code: 'attempted', targetId, by });
+      return;
+    }
+    case 'forward.result': {
+      const targetId = str(data.targetId) ?? view.forward?.targetId;
+      if (!targetId) return;
+      const reached = str(data.reached) ?? 'unknown';
+      const state: Forward['state'] =
+        data.failed === true ? 'failed' : reached === 'yes' ? 'reached' : reached === 'no' ? 'not_reached' : 'unknown';
+      view.forward = { targetId, mode: str(data.mode) ?? view.forward?.mode ?? 'cold', state };
+      view.lines.push({ ...base, kind: 'event', event: 'forward_result', code: state, targetId });
+      return;
+    }
+    case 'message.taken': {
+      // The decision line names its reason when the decision itself did not.
+      const why = str(data.why);
+      const decision = view.decision;
+      if (why && decision && decision.action === 'take_message' && !decision.reason) {
+        decision.reason = why;
+        const line = view.lines.findLast(
+          (l): l is EventLine => l.kind === 'event' && l.event === 'decision' && l.code === 'take_message',
+        );
+        if (line && !line.reason) line.reason = why;
+      }
+      return;
+    }
+    case 'recording.state': {
+      const to = data.to === 'stopped' ? 'stopped' : data.to === 'recording' ? 'recording' : null;
+      if (!to) return;
+      view.recording = to;
+      view.lines.push({ ...base, kind: 'event', event: 'recording', code: to, reason: str(data.reason) });
+      return;
+    }
+    case 'takeover.state': {
+      const mode = data.mode === 'operator' ? 'operator' : 'model';
+      const action = str(data.action);
+      view.takeover = mode;
+      if (action === 'take' || action === 'release') {
+        view.lines.push({ ...base, kind: 'event', event: 'takeover', code: action, by: mode });
+      }
+      return;
+    }
+    case 'session.ended': {
+      view.outcome = {
+        outcome: str(data.outcome) ?? 'ended',
+        why: str(data.why),
+        targetId: str(data.targetId) ?? view.forward?.targetId,
+        reached: str(data.reached),
+        messageId: str(data.messageId),
+        durationMs: num(data.durationMs),
+        turns: num(data.turns),
+        endedAt: time(event.at),
+      };
+      return;
+    }
+    default:
+      // Unknown types are ignored so later stories can add events.
+      return;
+  }
+}
+
+const HANDLED: ReadonlySet<string> = new Set(HANDLED_TYPES);
+
+/** The whole panel from the events the stream holds (any order, duplicates allowed). */
+export function reduceEvents(events: readonly StreamEvent[]): LiveState {
+  const ordered = [...events].sort((a, b) => a.seq - b.seq);
+  const views = new Map<string, SessionView>();
+  let lastSeq = -1;
+  for (const event of ordered) {
+    if (event.seq === lastSeq) continue;
+    lastSeq = event.seq;
+    if (!event.sessionId || !HANDLED.has(event.type)) continue;
+    let view = views.get(event.sessionId);
+    if (!view) {
+      view = emptyView(event);
+      views.set(event.sessionId, view);
+    }
+    apply(view, event);
+  }
+  const sessions = [...views.values()].sort((a, b) => a.session.firstSeq - b.session.firstSeq);
+  return { sessions };
+}
+
+/** Sessions still in progress, oldest first. */
+export function liveSessions(state: LiveState): SessionView[] {
+  return state.sessions.filter((view) => view.outcome === null);
+}
+
+/**
+ * The session the panel shows: the operator's choice while it is live, else the newest live session,
+ * else the latest call (its outcome card stays until the next call), else none.
+ */
+export function selectSession(state: LiveState, chosen: string | null): SessionView | null {
+  const live = liveSessions(state);
+  const picked = chosen ? live.find((view) => view.session.id === chosen) : undefined;
+  return picked ?? live.at(-1) ?? state.sessions.at(-1) ?? null;
+}

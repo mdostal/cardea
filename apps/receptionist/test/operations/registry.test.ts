@@ -29,6 +29,9 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
       { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
     ]),
+    listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
+    showAdapter: vi.fn(async () => undefined),
+    checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     callRecords: vi.fn(async () => {
       throw new Error('callRecords is not used here');
     }),

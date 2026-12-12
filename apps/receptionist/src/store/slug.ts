@@ -3,6 +3,7 @@
 // directory and orphan adoption) calls parseSlug and then containedReceptionistDir; the
 // source-scan test in test/store/slug.test.ts fails if any other module joins the
 // receptionists directory name with a variable.
+import { randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, realpathSync, rmdirSync, type Stats } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
@@ -126,6 +127,47 @@ export function containedReceptionistDir(home: HomePath, slug: Slug, opts: { mus
   } catch (error) {
     return { ok: false, reason: `cannot check ${dir}: ${(error as Error).message}` };
   }
+}
+
+/**
+ * Makes sure `<home>/receptionists` is a real directory, creating it (mode 0700, non-recursive) when
+ * it is missing. Refuses a symlink or a non-directory at that path. `created` says whether this call made it.
+ */
+export function ensureReceptionistsRoot(
+  home: HomePath,
+): { ok: true; created: boolean } | { ok: false; reason: string } {
+  const root = join(home, RECEPTIONISTS_DIR);
+  try {
+    let created = false;
+    try {
+      mkdirSync(root, { recursive: false, mode: 0o700 });
+      created = true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    const stat = lstatSync(root);
+    if (stat.isSymbolicLink()) {
+      return { ok: false, reason: `${root} is a symlink; replace it with a real directory (Cardea refuses symlinks)` };
+    }
+    if (!stat.isDirectory())
+      return { ok: false, reason: `${root} is not a directory; move it aside and run cardea init` };
+    return { ok: true, created };
+  } catch (error) {
+    return { ok: false, reason: `cannot create ${root}: ${(error as Error).message}` };
+  }
+}
+
+/**
+ * The work directory of the create path, `<home>/receptionists/.tmp-<slug>-<random>`: a new
+ * receptionist is built there and renamed to its slug directory. The slug goes through the same
+ * contained join first, so the work directory sits next to the directory it will become. The path
+ * is not created; use makeReceptionistDirExclusive.
+ */
+export function containedWorkDir(home: HomePath, slug: Slug): DirResult {
+  const target = containedReceptionistDir(home, slug);
+  if (!target.ok) return target;
+  const name = `${RESERVED_SLUG_PREFIX}${slug}-${randomBytes(8).toString('hex')}`;
+  return { ok: true, dir: join(home, RECEPTIONISTS_DIR, name) as ReceptionistDir };
 }
 
 /**

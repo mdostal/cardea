@@ -9,29 +9,23 @@ if (!check.ok) {
   process.exit(1);
 }
 
-const { Command } = await import('commander');
-const { version } = await import('../core/version.js');
+const { setPrivateUmask } = await import('../home/guards.js');
+const { cliServices } = await import('./services.js');
+const { operations } = await import('../operations/index.js');
+const { createProgram } = await import('./program.js');
 
-const program = new Command('cardea').description('Cardea, the AI receptionist.');
+// Before anything is created: every file and directory Cardea makes is private.
+setPrivateUmask();
 
-program
-  .command('version')
-  .description('Print the Cardea version.')
-  .action(() => {
-    process.stdout.write(`${version}\n`);
-  });
-
-program
-  .command('start')
-  .description('Start the operator service (GET /health on CARDEA_HOST:CARDEA_PORT, default 127.0.0.1:8752).')
-  .action(async () => {
-    const { startOperatorService } = await import('../core/main.js');
-    const server = await startOperatorService();
-    const stop = () => {
-      void server.close().then(() => process.exit(0));
-    };
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
-  });
+const program = createProgram({
+  registry: operations,
+  services: cliServices(),
+  env: process.env,
+  stdout: (text) => void process.stdout.write(text),
+  stderr: (text) => void process.stderr.write(text),
+  setExitCode: (code) => {
+    process.exitCode = code;
+  },
+});
 
 await program.parseAsync(process.argv);

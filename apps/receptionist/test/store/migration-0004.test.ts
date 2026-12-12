@@ -1,6 +1,6 @@
 // S1.54: migration 0004 adds calls, call turns and messages to an existing receptionist file; a
 // re-run changes nothing, and a file it cannot upgrade blocks only that receptionist.
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,11 +10,15 @@ import { openStore, type Store } from '../../src/store/sqlite.js';
 import { openSystemStore, type SystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome, onCleanup, receptionistDbPath } from './fixtures.js';
 
-/** A migrations directory holding only 0001: a receptionist file as it was before this story. */
+/** The shipped migrations numbered below 0004: a receptionist file as it was before this story. */
+const EARLIER = readdirSync(RECEPTIONIST_MIGRATIONS)
+  .filter((f) => f.endsWith('.sql') && f < '0004')
+  .sort();
+
 function before0004(): string {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-migrations-'));
   onCleanup(() => rmSync(dir, { recursive: true, force: true }));
-  copyFileSync(join(RECEPTIONIST_MIGRATIONS, '0001_core.sql'), join(dir, '0001_core.sql'));
+  for (const file of EARLIER) copyFileSync(join(RECEPTIONIST_MIGRATIONS, file), join(dir, file));
   return dir;
 }
 
@@ -107,6 +111,6 @@ describe('migration 0004 (S1.54)', () => {
     expect(await tables(bravo)).not.toContain('messages');
     expect(
       (await bravo.all<{ version: string }>('select version from schema_migrations')).map((v) => v.version),
-    ).toEqual(['0001']);
+    ).toEqual(EARLIER.map((f) => f.slice(0, 4)));
   });
 });

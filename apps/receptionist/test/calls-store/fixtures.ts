@@ -41,6 +41,9 @@ export function recordsServices(stores: ReceptionistStores): OperationServices {
     initInstance: vi.fn(unused),
     createReceptionist: vi.fn(unused),
     listReceptionists: vi.fn(unused),
+    listAdapters: vi.fn(unused),
+    showAdapter: vi.fn(unused),
+    checkAdapter: vi.fn(unused),
     callRecords: (_home, slug) => records(slug),
   };
 }
