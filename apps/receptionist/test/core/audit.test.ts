@@ -52,7 +52,7 @@ describe('audit (B2.5)', () => {
 
   it('refuses any field that is not a typed column, without echoing it', async () => {
     const { a, store } = await setup();
-    const secret = 'sk-test-0000000000000000';
+    const secret = 'canary-value-0000000000000000';
     const bad: unknown[] = [
       { kind: 'receptionist_created', actor: 'operator', receptionistId: a.id, body: 'hello' },
       { kind: 'receptionist_created', actor: 'operator', receptionistId: a.id, note: secret },
