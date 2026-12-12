@@ -29,6 +29,7 @@ describe('contact assurance (B4.35)', () => {
   it('no export raises assurance from content', () => {
     // Export snapshot: the full runtime surface. A new export is a reviewed change to this list.
     expect(Object.keys(engine).sort()).toEqual([
+      'ADAPTER_ID_GRAMMAR',
       'ActionSchema',
       'DECISION_CAPS',
       'DEFAULT_MODEL_TIMEOUT_MS',

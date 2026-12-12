@@ -16,6 +16,7 @@ export {
   type ScopeStorage,
 } from './capabilities/scope.js';
 export {
+  ADAPTER_ID_GRAMMAR,
   assertSecretValue,
   decodeSecretKey,
   encodeSecretKey,

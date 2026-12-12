@@ -1,7 +1,16 @@
 import { mkdirSync, mkdtempSync, realpathSync, statSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  createScopedSecrets,
+  decodeSecretKey,
+  encodeSecretKey,
+  isAdapterId,
+  type SecretKey,
+  secretKey,
+} from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { ADAPTERS } from '../../src/adapters/index.js';
 import { scopeFor } from '../../src/core/scopes.js';
 import type { HomePath } from '../../src/store/slug.js';
 
@@ -31,12 +40,44 @@ describe('scopeFor (B4.13)', () => {
     expect(scopeFor(home, 'studio', 'secrets.local')).toBe(dir);
   });
 
+  it('every registered adapter id passes the grammar, gets a scope and can hold its secrets', async () => {
+    const home = homeWith('studio');
+    expect(ADAPTERS.map((a) => a.id)).toContain('voice_runtime.carrier_speech');
+    const written = new Map<string, string>();
+    const backend = {
+      read: async (key: SecretKey) => written.get(encodeSecretKey(key)),
+      write: async (key: SecretKey, value: string) => void written.set(encodeSecretKey(key), value),
+      remove: async (key: SecretKey) => void written.delete(encodeSecretKey(key)),
+    };
+    for (const adapter of ADAPTERS) {
+      expect(isAdapterId(adapter.id), adapter.id).toBe(true);
+      const dir = scopeFor(home, 'studio', adapter.id);
+      expect(dir).toBe(join(home, 'receptionists', 'studio', 'adapters', adapter.id));
+      const secrets = createScopedSecrets({
+        scopeId: 'studio',
+        adapterId: adapter.id,
+        specs: adapter.secrets,
+        backend,
+      });
+      // A name every adapter could use, encoded and decoded back to the same key.
+      const key = secretKey('studio', adapter.id, 'PROBE');
+      expect(decodeSecretKey(encodeSecretKey(key)), adapter.id).toEqual(key);
+      for (const spec of adapter.secrets) expect(await secrets.get(spec.name), adapter.id).toBeUndefined();
+    }
+    // Distinct adapters never share a scope directory or a secret name.
+    const ids = ADAPTERS.map((a) => a.id);
+    expect(new Set(ids.map((id) => scopeFor(home, 'studio', id))).size).toBe(ids.length);
+    expect(new Set(ids.map((id) => encodeSecretKey(secretKey('studio', id, 'PROBE')))).size).toBe(ids.length);
+  });
+
   it('refuses a bad slug, a bad adapter id or a missing receptionist', () => {
     const home = homeWith('studio');
     expect(() => scopeFor(home, '../studio', 'secrets.local')).toThrow();
     expect(() => scopeFor(home, 'studio', '..')).toThrow(/adapter id/);
     expect(() => scopeFor(home, 'studio', 'secrets.local/../x')).toThrow(/adapter id/);
     expect(() => scopeFor(home, 'studio', 'secrets')).toThrow(/adapter id/);
+    expect(() => scopeFor(home, 'studio', '_voice.x')).toThrow(/adapter id/);
+    expect(() => scopeFor(home, 'studio', 'voice_runtime.a/b')).toThrow(/adapter id/);
     expect(() => scopeFor(home, 'missing', 'secrets.local')).toThrow(/does not exist/);
   });
 
