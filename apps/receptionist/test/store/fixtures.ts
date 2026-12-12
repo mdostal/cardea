@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { afterEach } from 'vitest';
 import {
   createReceptionistDatabase,
-  type ReceptionistStoreOptions,
   RECEPTIONIST_DB,
+  type ReceptionistStoreOptions,
 } from '../../src/store/receptionist-store.js';
 import {
   containedReceptionistDir,
@@ -63,7 +63,11 @@ export async function addReceptionist(
   if (!made.ok) throw new Error(made.reason);
   const id = randomUUID();
   const input = { brand: profile.brand ?? 'Example Studio', blurb: profile.blurb ?? 'Design consulting.' };
-  const store = await createReceptionistDatabase(dir.dir, { receptionistId: id, instanceId: system.instanceId, ...input }, opts);
+  const store = await createReceptionistDatabase(
+    dir.dir,
+    { receptionistId: id, instanceId: system.instanceId, ...input },
+    opts,
+  );
   try {
     await system.registerReceptionist(store, { id, slug: s, ...input, actor: 'operator' });
   } finally {

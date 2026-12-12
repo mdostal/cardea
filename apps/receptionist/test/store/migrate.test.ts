@@ -93,7 +93,9 @@ describe('migrations (B2.1, B2.4)', () => {
     onCleanup(() => stores.closeAll());
     const result = await stores.loadAll();
     expect(result.ready).toEqual([a.slug, c.slug]);
-    expect(result.blocked).toEqual([{ slug: b.slug, lastError: expect.stringMatching(/^migration_failed: 0002_notes\.sql/) }]);
+    expect(result.blocked).toEqual([
+      { slug: b.slug, lastError: expect.stringMatching(/^migration_failed: 0002_notes\.sql/) },
+    ]);
 
     const row = await registry.getReceptionist(b.slug);
     expect(row?.state).toBe('blocked');
@@ -106,9 +108,9 @@ describe('migrations (B2.1, B2.4)', () => {
       expect(versions.map((v) => v.version)).toEqual(['0001', '0002']);
     }
     const bravo = await open(receptionistDbPath(home, 'bravo'));
-    expect((await bravo.all<{ version: string }>('select version from schema_migrations')).map((v) => v.version)).toEqual([
-      '0001',
-    ]);
+    expect(
+      (await bravo.all<{ version: string }>('select version from schema_migrations')).map((v) => v.version),
+    ).toEqual(['0001']);
     expect((await registry.listSystemAudit()).filter((e) => e.kind === 'receptionist_blocked')).toEqual([
       expect.objectContaining({ receptionistId: b.id }),
     ]);
@@ -123,7 +125,10 @@ describe('migrations (B2.1, B2.4)', () => {
   it('a failed migration keeps nothing from its file', async () => {
     const dir = scratchDir();
     const db = await open(':memory:');
-    writeFileSync(join(dir, '0001_base.sql'), 'create table schema_migrations (version text primary key, name text not null, applied_at text not null);');
+    writeFileSync(
+      join(dir, '0001_base.sql'),
+      'create table schema_migrations (version text primary key, name text not null, applied_at text not null);',
+    );
     writeFileSync(join(dir, '0002_half.sql'), 'create table half (x integer); insert into missing values (1);');
     const failure = await migrate(db, dir).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(MigrationError);
