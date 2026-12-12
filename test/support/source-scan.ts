@@ -201,6 +201,52 @@ export function appEngineEntryFindings(appSrcDir: string, engineDir: string): Fi
   return findings;
 }
 
+/** B4.20: types the engine owns; the application imports them from an engine entry and never declares a copy. */
+export const ENGINE_SHARED_TYPES: readonly string[] = [
+  'DoctorFinding',
+  'DoctorContext',
+  'WizardStep',
+  'WizardField',
+  'Answers',
+];
+
+/** B4.20: no local declaration of an engine-shared type, and every import of one comes from an engine entry. */
+export function sharedTypeCopyFindings(appSrcDir: string): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of listSourceFiles(appSrcDir)) {
+    const sf = parseFile(file);
+    const at = (node: ts.Node, text: string, rule: string) =>
+      findings.push({ file: relative(appSrcDir, file), line: lineOf(sf, node.getStart(sf)), text, rule });
+    const visit = (node: ts.Node): void => {
+      if (
+        (ts.isInterfaceDeclaration(node) ||
+          ts.isTypeAliasDeclaration(node) ||
+          ts.isClassDeclaration(node) ||
+          ts.isEnumDeclaration(node)) &&
+        node.name &&
+        ENGINE_SHARED_TYPES.includes(node.name.text)
+      ) {
+        at(node, node.name.text, 'local copy of an engine-shared type');
+      }
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+        const spec = literalText(node.moduleSpecifier);
+        const clause = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+        if (spec !== undefined && clause && (ts.isNamedImports(clause) || ts.isNamedExports(clause))) {
+          for (const element of clause.elements) {
+            const name = (element.propertyName ?? element.name).text;
+            if (ENGINE_SHARED_TYPES.includes(name) && !ENGINE_ENTRIES.includes(spec)) {
+              at(element, `${name} from ${spec}`, 'engine-shared type imported from outside the engine');
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  return findings;
+}
+
 type Json = Record<string, unknown>;
 
 const DEPENDENCY_FIELDS = [

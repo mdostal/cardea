@@ -1,0 +1,47 @@
+import type { ZodObject } from 'zod';
+import type { DoctorContext, DoctorFinding } from '../doctor-types.js';
+import type { WizardStep } from '../wizard-types.js';
+import type { Scope } from './scope.js';
+
+/** A static route an adapter asks the core to mount. Types only; the registry rejects routes in this version. */
+export interface RouteTemplate {
+  kind: 'http' | 'ws';
+  method: 'GET' | 'POST';
+  pathSuffix: string;
+  rawBody?: true;
+}
+
+/** One secret an adapter declares. Undeclared names are unreachable through `ScopedSecrets`. */
+export interface SecretDeclaration {
+  name: string;
+  purpose: string;
+  required: boolean;
+  receptionistOnly?: boolean;
+}
+
+/**
+ * What an adapter tells the registry about itself (R0.14). Adapters are
+ * trusted in-process code that lives in this repository; nothing is loaded
+ * dynamically.
+ */
+export interface AdapterDescriptor<C extends string> {
+  /** The registry rejects any other value, naming the adapter. */
+  descriptorVersion: 1;
+  id: `${C}.${string}`;
+  capability: C;
+  title: string;
+  summary: string;
+  firstParty: boolean;
+  needsStorage?: boolean;
+  /** Static templates only; rejected in this version. */
+  routes?: readonly RouteTemplate[];
+  settingsVersion: number;
+  /** A strict Zod object for the adapter's settings. */
+  // biome-ignore lint/suspicious/noExplicitAny: any settings shape is allowed; the registry checks strictness later
+  settingsSchema: ZodObject<any>;
+  secrets: readonly SecretDeclaration[];
+  wizardSteps: readonly WizardStep[];
+  doctor(ctx: DoctorContext): Promise<DoctorFinding[]>;
+  /** Called once per receptionist and settings revision; the result is that receptionist's singleton instance. */
+  create(scope: Scope, settings: unknown): Promise<unknown>;
+}
