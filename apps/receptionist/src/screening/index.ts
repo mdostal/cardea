@@ -10,7 +10,14 @@ export {
   ScreeningConfigSchema,
   type ScreeningSetup,
 } from './config.js';
-export { createActionGate, FACT_VALUE_MAX, type GateReason, type GateResult, type ScreeningGate, sanitiseFacts } from './gate.js';
+export {
+  createActionGate,
+  FACT_VALUE_MAX,
+  type GateReason,
+  type GateResult,
+  type ScreeningGate,
+  sanitiseFacts,
+} from './gate.js';
 export { createScreeningPolicy, type ScreeningPolicyHandle } from './policy.js';
 export { createScreeningRulesProvider, type ScreeningRulesProvider } from './provider.js';
 export { RULES_VERSION } from './rules-text.js';

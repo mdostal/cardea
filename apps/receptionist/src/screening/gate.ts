@@ -27,7 +27,10 @@ export type ScreeningGate = ActionGate & {
  * Keeps only facts named by a screening question, with control characters
  * stripped and values cut to 200 characters. Caller-stated and untrusted.
  */
-export function sanitiseFacts(config: ScreeningConfig, facts: Readonly<Record<string, unknown>>): Record<string, string> {
+export function sanitiseFacts(
+  config: ScreeningConfig,
+  facts: Readonly<Record<string, unknown>>,
+): Record<string, string> {
   const out: Record<string, string> = Object.create(null);
   for (const { id } of config.questions) {
     if (!Object.hasOwn(facts, id)) continue;

@@ -49,7 +49,9 @@ const operatorText = (max: number) =>
 // Four digits in a row is the start of a number; ids and labels never carry one.
 const NO_NUMBER = (text: string) => !/\d{4}/.test(text.replace(/[\s().-]/g, ''));
 
-const lineList = z.array(operatorText(SCREENING_CAPS.line)).max(SCREENING_CAPS.lines, `at most ${SCREENING_CAPS.lines} lines`);
+const lineList = z
+  .array(operatorText(SCREENING_CAPS.line))
+  .max(SCREENING_CAPS.lines, `at most ${SCREENING_CAPS.lines} lines`);
 
 const QuestionSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9_]{1,24}$/, 'lowercase letters, digits and _ only, 1 to 24'),
@@ -101,7 +103,10 @@ export const ScreeningConfigSchema = z
       .min(1, 'at least one question')
       .max(SCREENING_CAPS.questions, `at most ${SCREENING_CAPS.questions} questions`)
       .default(() => DEFAULT_QUESTIONS.map((q) => ({ ...q }))),
-    forwardTargets: z.array(TargetSchema).max(SCREENING_CAPS.targets, `at most ${SCREENING_CAPS.targets} targets`).default([]),
+    forwardTargets: z
+      .array(TargetSchema)
+      .max(SCREENING_CAPS.targets, `at most ${SCREENING_CAPS.targets} targets`)
+      .default([]),
     greeting: operatorText(SCREENING_CAPS.greeting).optional(),
     closingLines: ClosingLinesSchema.default({ ...DEFAULT_CLOSING_LINES }),
   })
@@ -113,14 +118,16 @@ export const ScreeningConfigSchema = z
     (config): ScreeningSetup => ({
       ...config,
       greeting:
-        config.greeting ?? `Hello, this is the automated assistant for ${config.receptionistName}. Who am I speaking with?`,
+        config.greeting ??
+        `Hello, this is the automated assistant for ${config.receptionistName}. Who am I speaking with?`,
     }),
   );
 
 function duplicates(items: readonly { id: string }[], field: string, ctx: z.RefinementCtx): void {
   const seen = new Set<string>();
   items.forEach((item, index) => {
-    if (seen.has(item.id)) ctx.addIssue({ code: 'custom', path: [field, index, 'id'], message: `duplicate id ${item.id}` });
+    if (seen.has(item.id))
+      ctx.addIssue({ code: 'custom', path: [field, index, 'id'], message: `duplicate id ${item.id}` });
     seen.add(item.id);
   });
 }

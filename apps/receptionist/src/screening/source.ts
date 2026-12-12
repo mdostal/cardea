@@ -48,27 +48,39 @@ export interface SettingsConfigSource extends ConfigSource {
   save(config: ScreeningSetup, opts?: { confirmed?: boolean }): Promise<void>;
 }
 
-const KNOWN_KEYS = ['receptionistName', 'fitCriteria', 'questions', 'forwardTargets', 'greeting', 'closingLines'] as const;
+const KNOWN_KEYS = [
+  'receptionistName',
+  'fitCriteria',
+  'questions',
+  'forwardTargets',
+  'greeting',
+  'closingLines',
+] as const;
 
 export function settingsConfigSource(scope: ScreeningSettingsScope): SettingsConfigSource {
   return {
     async load() {
-      const document = await scope.readSettings();
-      return parseScreeningConfig({
-        ...known(document.response_rules?.screening ?? {}),
-        operatorSegments: document.safety?.operator_segments ?? [],
-      });
+      return fromDocument(await scope.readSettings());
     },
 
     async save(config, opts = {}) {
+      // Validates what is written; the stored form is the parsed one, defaults filled.
+      const valid = parseScreeningConfig(config);
       const document = await scope.readSettings();
-      const stored = document.response_rules?.screening ?? {};
-      const next = { ...stored, ...known(config as unknown as Record<string, unknown>), version: SCREENING_SETTINGS_VERSION };
-      const segments = [...config.operatorSegments];
+      const next = {
+        ...document.response_rules?.screening,
+        ...known(valid as unknown as Record<string, unknown>),
+        version: SCREENING_SETTINGS_VERSION,
+      };
+      const segments = [...valid.operatorSegments];
 
-      const changed =
-        stableJson(known(stored)) !== stableJson(known(next)) ||
-        stableJson(document.safety?.operator_segments ?? []) !== stableJson(segments);
+      let current: ScreeningSetup | undefined;
+      try {
+        current = fromDocument(document);
+      } catch {
+        // An invalid stored config counts as changed.
+      }
+      const changed = current === undefined || stableJson(current) !== stableJson(valid);
       if (changed && opts.confirmed !== true) {
         throw new ConfirmationRequiredError(
           'settings.set',
@@ -84,6 +96,13 @@ export function settingsConfigSource(scope: ScreeningSettingsScope): SettingsCon
       });
     },
   };
+}
+
+function fromDocument(document: ScreeningSettingsDocument): ScreeningSetup {
+  return parseScreeningConfig({
+    ...known(document.response_rules?.screening ?? {}),
+    operatorSegments: document.safety?.operator_segments ?? [],
+  });
 }
 
 function known(block: Record<string, unknown>): Record<string, unknown> {
