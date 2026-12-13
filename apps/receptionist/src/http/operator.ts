@@ -1,5 +1,11 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, LogController } from 'fastify';
 import type { Logger } from 'pino';
+import {
+  type EventStreams,
+  operatorTokenAuthorizer,
+  registerEventsStreamRoute,
+  type StreamAuthorize,
+} from '../control/events-stream/index.js';
 import { type BearerAuthOptions, registerBearerAuth } from './auth.js';
 import { registerHealthRoute } from './routes/health.js';
 import { registerStatusRoute, type StatusRouteDeps } from './routes/status.js';
@@ -19,6 +25,11 @@ export interface OperatorServerOptions {
    * that need no token, and the `ui` token resolver. Only with `api`; the public server has no such option.
    */
   ui?: OperatorUiMount;
+  /**
+   * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
+   * `authorize` defaults to the operator token, which holds every scope and every receptionist.
+   */
+  events?: { streams: EventStreams; authorize?: StreamAuthorize };
 }
 
 /** A route that needs no bearer token, and why. */
@@ -114,6 +125,12 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   }
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) registerStatusRoute(server, opts.api);
+  if (opts.api !== undefined && opts.events !== undefined) {
+    registerEventsStreamRoute(server, {
+      streams: opts.events.streams,
+      authorize: opts.events.authorize ?? operatorTokenAuthorizer(opts.api.readToken),
+    });
+  }
   ui?.register(server);
   return server;
 }
