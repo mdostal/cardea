@@ -28,6 +28,7 @@ import type {
 } from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
+import { recordingDoctorFindings } from '../recording/reader.js';
 import { createSettingsServices } from '../settings/service.js';
 import { type HomePath, parseSlug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -150,6 +151,8 @@ export function instanceServices(
             : `${receptionist} ${adapter}: ${message}`;
           findings.push(fix === undefined ? { level, message: text } : { level, message: text, fix });
         }
+        // A receptionist that could take a call with its recording question unanswered is a failure.
+        findings.push(...(await recordingDoctorFindings(home)));
       } catch (error) {
         findings.push({
           level: 'fail',

@@ -123,34 +123,39 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     ]);
   });
 
-  it('nothing reads the recording block yet', () => {
+  // s1-recording-minimum: the block now takes effect, through exactly one reader outside
+  // src/settings, `recording/reader.ts`. (This test was "nothing reads the recording block yet".)
+  it('one module outside settings reads the recording block', () => {
     const settingsDir = resolve(appSrc, 'settings');
     const inSettings = (path: string) => path === settingsDir || path.startsWith(`${settingsDir}${sep}`);
     const outside = listSourceFiles(appSrc).filter((file) => !inSettings(file));
     expect(outside.length).toBeGreaterThan(50);
 
     // Grep: no module outside src/settings names a field of the block or reaches into it, except
-    // setup, which asks the recording question (B6.19) and hands the answer to the seed: the
-    // wizard's recording step, the plan's note on answer keys and the flag that maps to the answer.
-    // None of them reads the stored block.
+    // the one reader and setup's writers below.
     const FIELD =
       /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
-    const mentions = outside
-      .filter((file) => FIELD.test(readFileSync(file, 'utf8')))
-      .map((file) => relative(appSrc, file))
-      .sort();
-    expect(mentions).toEqual([
+    // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
+    // and turns its own answers into the choice to store, the plan notes the answer keys and setup
+    // maps a flag to the answer and hands it to the seed. They write the block; none reads it.
+    const WRITERS = [
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
-    ]);
+    ];
+    const READER = join('recording', 'reader.ts');
+    const mentions = outside
+      .filter((file) => FIELD.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(appSrc, file))
+      .filter((file) => !WRITERS.includes(file));
+    expect(mentions).toEqual([READER]);
     // The pattern does find the block where it lives.
     expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);
 
     // Imports: the settings modules are reached from the composition root (to build the operation
     // services for the CLI and the running service), the create path (to seed a new receptionist) and
     // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
-    // receptionist it made. None reads a block.
+    // receptionist it made; none of those reads a block. The one reader is the recording reader.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -162,6 +167,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     expect(importers).toEqual([
       join('core', 'init.ts'),
       join('core', 'main.ts'),
+      READER,
       join('wizard', 'apply.ts'),
       join('wizard', 'setup.ts'),
       join('wizard', 'steps', 'core.ts'),

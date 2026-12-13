@@ -56,12 +56,18 @@ export interface SurfaceResult {
   error?: string;
 }
 
+/** `confirmed`: the client carried the confirmation an operation asks for. */
+export interface CallOptions {
+  confirmed?: boolean;
+}
+
 async function call(
   via: 'api' | 'mcp',
   deps: { home: HomePath; services: OperationServices },
   token: TestToken,
   name: string,
   input: Record<string, unknown>,
+  opts: CallOptions = {},
 ): Promise<SurfaceResult> {
   const op = operations.get(name);
   if (op === undefined) return { status: 404, error: `No operation ${name}.` };
@@ -72,7 +78,7 @@ async function call(
   }
   const ctx = createOperationContext({ home: deps.home, via, services: deps.services, scopes: token.scopes });
   try {
-    const output = await operations.invoke(ctx, name, input);
+    const output = await operations.invoke(ctx, name, input, opts.confirmed ? { confirmed: true } : {});
     return { status: 200, ...envelope(op, output) };
   } catch (error) {
     return { status: 400, error: error instanceof Error ? error.message : String(error) };
@@ -81,7 +87,10 @@ async function call(
 
 /** An operator API client: `POST /operations/<name>` as a function. */
 export function apiClient(deps: { home: HomePath; services: OperationServices }, token: TestToken) {
-  return { post: (name: string, input: Record<string, unknown>) => call('api', deps, token, name, input) };
+  return {
+    post: (name: string, input: Record<string, unknown>, opts?: CallOptions) =>
+      call('api', deps, token, name, input, opts),
+  };
 }
 
 /** An MCP client: `tools/list` and `tools/call`, with the result's structured content. */
@@ -89,6 +98,7 @@ export function mcpClient(deps: { home: HomePath; services: OperationServices },
   return {
     listTools: () =>
       operations.operations.map((op) => ({ name: op.name, description: op.description, scopes: [...op.scopes] })),
-    callTool: (name: string, args: Record<string, unknown>) => call('mcp', deps, token, name, args),
+    callTool: (name: string, args: Record<string, unknown>, opts?: CallOptions) =>
+      call('mcp', deps, token, name, args, opts),
   };
 }

@@ -9,6 +9,8 @@
 //                                   `{ "screening": {...}, "phone": {...}, "speech": {...} }`
 //   --public-url <https-url>        the address the carrier reaches this listener at (a tunnel's)
 //   CARDEA_DEV_PHONE_AUTH_TOKEN     the carrier account's auth token, to check signatures. Never a flag.
+//   CARDEA_DEV_PHONE_ACCOUNT_SID    the carrier account's id; needed only with `"recordAudio": true`, to
+//                                   start and stop the carrier's call recording (s1-recording-minimum)
 //   CARDEA_TALK_PROVIDER / _MODEL / _API_KEY / _BASE_URL   the model, as `cardea talk` reads it
 //   CARDEA_PUBLIC_PORT / CARDEA_PUBLIC_HOST                where to listen; default 127.0.0.1:8753
 //
@@ -20,7 +22,7 @@
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { type Clock, type ConversationLimits, firstNumberLimits, type LlmAdapter } from '@cardea/conversation';
+import { type Clock, type ConversationLimits, firstNumberLimits, type LlmAdapter, Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   createPhoneTwilioChannel,
@@ -30,6 +32,7 @@ import {
 import { PHONE_TWILIO_ROUTES } from '../adapters/channel/phone-twilio/descriptor.js';
 import { PHONE_ROUTES } from '../adapters/channel/phone-twilio/handlers.js';
 import { PhoneTwilioSettingsSchema } from '../adapters/channel/phone-twilio/settings.js';
+import type { TwilioHttpClient } from '../adapters/numbers/twilio/client.js';
 import { CarrierSpeechSettingsSchema } from '../adapters/voice-runtime/carrier-speech/descriptor.js';
 import { createCarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
@@ -39,12 +42,17 @@ import type { OutcomeSink } from '../contracts/index.js';
 import { mountedPublicServer } from '../core/main.js';
 import { publicRoutePath } from '../public/route-grammar.js';
 import { encodeRouteId } from '../public/route-id.js';
+import { createRecordingControl, createRecordingSessions } from '../recording/control.js';
+import { createHostRecording } from '../recording/host.js';
+import { createTwilioRecorder } from '../recording/twilio-recorder.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { parseScreeningConfig, type ScreeningSetup } from '../screening/index.js';
 import { phoneWiring } from './wiring.js';
 
 /** The environment variable that holds the carrier account's auth token for the launcher. */
 export const DEV_PHONE_TOKEN_ENV = 'CARDEA_DEV_PHONE_AUTH_TOKEN';
+/** The environment variable that holds the carrier account's id, needed only to record audio. */
+export const DEV_PHONE_ACCOUNT_ENV = 'CARDEA_DEV_PHONE_ACCOUNT_SID';
 export const DEV_PHONE_DEFAULT_PORT = 8753;
 const LOOPBACK = '127.0.0.1';
 
@@ -65,12 +73,18 @@ const LauncherConfigSchema = z.strictObject({
   screening: z.unknown(),
   phone: PhoneTwilioSettingsSchema.default(() => PhoneTwilioSettingsSchema.parse({})),
   speech: SpeechSchema.default(() => SpeechSchema.parse({})),
+  /**
+   * Whether the carrier records each call's audio. The launcher has no stored settings, so this
+   * stands in for the receptionist's recording default; off unless the file says otherwise.
+   */
+  recordAudio: z.boolean().default(false),
 });
 
 export interface DevPhoneConfig {
   screening: ScreeningSetup;
   phone: z.infer<typeof PhoneTwilioSettingsSchema>;
   speech: z.infer<typeof SpeechSchema>;
+  recordAudio: boolean;
 }
 
 /** Parses the launcher's config: the wrapped form, or a bare screening config with every phone default. */
@@ -85,6 +99,7 @@ export function parseDevPhoneConfig(input: unknown): DevPhoneConfig {
     screening: parseScreeningConfig(parsed.data.screening),
     phone: parsed.data.phone,
     speech: parsed.data.speech,
+    recordAudio: parsed.data.recordAudio,
   };
 }
 
@@ -138,6 +153,8 @@ export interface DevPhoneIo {
   limits?: ConversationLimits;
   /** Also receives every outcome; the launcher prints each one either way. */
   outcomeSink?: OutcomeSink;
+  /** Test seam: the HTTP client the carrier recording requests go through. */
+  recorderHttp?: TwilioHttpClient;
 }
 
 export interface DevPhone {
@@ -175,6 +192,12 @@ export async function startDevPhone(opts: DevPhoneOptions, io: DevPhoneIo): Prom
       `cardea dev-phone checks every call with your carrier account's auth token: set ${DEV_PHONE_TOKEN_ENV} in the environment (it is never a flag)`,
     );
   }
+  const accountSid = io.env[DEV_PHONE_ACCOUNT_ENV];
+  if (config.recordAudio && (accountSid === undefined || accountSid === '')) {
+    throw new DevPhoneError(
+      `cardea dev-phone records audio through your carrier account: set ${DEV_PHONE_ACCOUNT_ENV} in the environment, or take "recordAudio" out of the config`,
+    );
+  }
   const model = io.model();
   const listen = io.listen ?? listenAddress(io.env);
 
@@ -188,13 +211,40 @@ export async function startDevPhone(opts: DevPhoneOptions, io: DevPhoneIo): Prom
   const safety = createSafetyFactories({
     limits,
     clock,
-    secrets: () => [token, ...model.secrets],
+    secrets: () => [token, ...(accountSid ? [accountSid] : []), ...model.secrets],
     internalNames: () => [...model.names],
   });
   const labels = new Map(config.screening.forwardTargets.map((target) => [target.id, target.label]));
   const printer = printingOutcomeSink(io.write, (id) => labels.get(id), safety.withholds(config.screening));
+  // Recording: the config file stands in for the stored default. A caller's "stop recording" is
+  // honoured either way; nothing a caller says starts one. The launcher keeps no call record.
+  const warn = (error: unknown, msg: string): void =>
+    io.write(`warning: ${msg}${error instanceof Error ? ` (${error.message})` : ''}`);
+  const recordingSessions = createRecordingSessions({ warn });
+  const recording = createHostRecording({
+    receptionist: 'dev-phone',
+    policy: async () => ({ audioDefault: config.recordAudio, announce: true, perCallOverride: true }),
+    channelId: PHONE_TWILIO_ID,
+    runtimeAudioRecording: runtime.capabilities.audioRecording,
+    sessions: recordingSessions,
+    callerStop: createRecordingControl({
+      sessions: recordingSessions,
+      reason: 'caller_request',
+      onChange: () => io.write("Recording stopped at the caller's request."),
+    }),
+    ...(config.recordAudio && accountSid
+      ? {
+          recorder: createTwilioRecorder({
+            credentials: async () => ({ accountSid: Secret.of(accountSid), authToken: Secret.of(token) }),
+            ...(io.recorderHttp ? { httpClient: io.recorderHttp } : {}),
+          }),
+        }
+      : {}),
+    warn,
+  });
   let nextId = 0;
   const host = createConversationHost({
+    recording,
     loadConfig: async () => config.screening,
     llm: async () => model.llm,
     summaryLlm: async () => model.llm,
@@ -222,6 +272,7 @@ export async function startDevPhone(opts: DevPhoneOptions, io: DevPhoneIo): Prom
         screening: async () => config.screening,
       },
       runtime,
+      recording,
       greet: config.speech.greetingMode === 'welcome',
       interruptible: config.speech.interruptible,
       ...(config.speech.language === undefined ? {} : { language: config.speech.language }),
