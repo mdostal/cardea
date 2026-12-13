@@ -11,10 +11,14 @@ import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
 import type { OperationServices, RecordingStopAccess } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
+import type { TakeoverService } from '../takeover/service.js';
+import { TakeoverError } from '../takeover/types.js';
 
 /** What a receptionist's running host offers an operator. */
 export interface LiveReceptionist {
   readonly stopRecording: RecordingStopAccess;
+  /** Absent on a path an operator cannot act on. */
+  readonly takeover?: TakeoverService;
 }
 
 /** What the composition root gives each receptionist's host. */
@@ -25,7 +29,7 @@ export interface LiveSide {
   join(slug: Slug, receptionist: LiveReceptionist): () => void;
 }
 
-export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording'>>;
+export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover'>>;
 
 export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJournal }): LiveSide & {
   readonly services: LiveServices;
@@ -61,6 +65,20 @@ export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJ
           return 'not_live';
         },
       }),
+      takeover: async (_home, slug) => {
+        const holding = async (sessionId: string): Promise<TakeoverService> => {
+          const found = of(slug).find((receptionist) => receptionist.takeover?.knows(sessionId));
+          if (found?.takeover === undefined) throw new TakeoverError('not_live');
+          return found.takeover;
+        };
+        return {
+          say: async (sessionId, line, by) => (await holding(sessionId)).say(sessionId, line, by),
+          take: async (sessionId, by) => (await holding(sessionId)).take(sessionId, by),
+          release: async (sessionId, by) => (await holding(sessionId)).release(sessionId, by),
+          forward: async (sessionId, targetId, by) => (await holding(sessionId)).forward(sessionId, targetId, by),
+          end: async (sessionId, by) => (await holding(sessionId)).end(sessionId, by),
+        };
+      },
     },
     close: () => calls.close(),
   };

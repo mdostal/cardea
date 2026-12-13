@@ -34,6 +34,8 @@ import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { openSystemStore } from '../store/system-store.js';
+import { withTakeover } from '../takeover/host-wrapper.js';
+import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
 
@@ -76,6 +78,8 @@ export interface ReceptionistRuntimeDeps {
    * Absent (the terminal), nothing is published.
    */
   live?: LiveSide;
+  /** How an operator's line, forward and end reach a call on this path. With `live`, calls can then be taken over. */
+  operator?: OperatorOutput;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
 }
@@ -93,6 +97,12 @@ export interface ReceptionistRuntime {
   withholds(text: string): boolean;
   close(): Promise<void>;
 }
+
+/** A takeover left idle never keeps the process up. */
+const realTimers = {
+  setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms).unref(),
+  clearTimeout: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
 
 const CAPABILITIES_WITH_NAMES = ['llm'] as const;
 
@@ -226,6 +236,35 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
     const now = () => new Date(clock.now()).toISOString();
 
+    const takeoverOf = (live: LiveSide, output: OperatorOutput): TakeoverService =>
+      createTakeoverService({
+        output,
+        clock,
+        timers: realTimers,
+        bus: live.bus,
+        screening,
+        secrets: () => secrets,
+        // The call record's transcript has what was said to the caller, and whose line it was.
+        onSpoken: (sessionId, text, by) =>
+          sessions.noteTurn(sessionId, by === 'operator' ? 'operator' : 'assistant', text),
+        async audit({ sessionId, action, by }) {
+          await writeAudit(store, {
+            kind: 'takeover_action',
+            actor: by === undefined ? 'system' : 'operator',
+            receptionistId: store.receptionistId,
+            at: now(),
+            sessionId,
+            action,
+            ...(by === undefined ? {} : { surface: by.via, via: by.via }),
+            ...(by?.tokenId === undefined ? {} : { tokenId: by.tokenId }),
+            ...(by?.client === undefined ? {} : { client: by.client }),
+          });
+        },
+        warn,
+      });
+
+    const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
+
     let nextId = 0;
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
@@ -254,6 +293,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         },
         monitorFactory: safety.monitorFactory,
         limits: deps.limits,
+        ...(takeover === undefined ? {} : { wrapEngine: (inner) => withTakeover(inner, takeover) }),
       });
 
     /** Without a live side: each outcome goes straight to the receptionist's file. */
@@ -277,10 +317,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           channel: { id: deps.path.channelId, kind: 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
-          session: (sessionId) => {
+          session: (sessionId, mode) => {
             const begun = started.get(sessionId);
             return {
-              controls: ['stop_recording'],
+              controls: [...(takeover?.controls(mode) ?? []), 'stop_recording'],
               ...(begun === undefined ? {} : { modelId: begun.modelId, rulesHash: begun.rulesHash }),
             };
           },
@@ -300,7 +340,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const host = deps.live === undefined ? quietHost() : liveHost(deps.live);
 
     const stopRecording = createOperatorRecordingStop({ sessions, audit, ...reported });
-    const leave = deps.live?.join(slug, { stopRecording });
+    const leave = deps.live?.join(slug, { stopRecording, ...(takeover === undefined ? {} : { takeover }) });
 
     let lastConfig: ScreeningSetup | undefined;
     return {

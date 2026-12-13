@@ -5,7 +5,7 @@
 // are the receptionist's own, the speech runtime is the one its settings name, and the recording
 // default is its stored choice.
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
-import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
+import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/phone-twilio/adapter.js';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES, twilioHttpClientOf } from '../adapters/numbers/twilio/descriptor.js';
@@ -24,6 +24,7 @@ import type { Logger } from '../log/logger.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
+import { callOutput } from '../takeover/service.js';
 import { phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
@@ -104,6 +105,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
       : undefined;
 
   const clock = { now: () => Date.now() };
+  // The channel is opened over this wiring, so the operator's output gets to know it afterwards.
+  let channel: PhoneTwilioChannel | undefined;
   const receptionist = await openReceptionistRuntime({
     home,
     slug,
@@ -119,7 +122,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     limits: deps.limits ?? firstNumberLimits,
     clock,
     warn,
-    ...(deps.live === undefined ? {} : { live: deps.live }),
+    ...(deps.live === undefined ? {} : { live: deps.live, operator: callOutput(speechRuntime, () => channel) }),
   });
 
   return {
@@ -139,6 +142,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     }),
     ...(deps.live === undefined ? {} : { reports: phoneReports(deps.live.bus) }),
     host: receptionist.host,
+    opened: (opened) => {
+      channel = opened;
+    },
     close: () => receptionist.close(),
   };
 }
