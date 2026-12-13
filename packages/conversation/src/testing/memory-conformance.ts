@@ -453,5 +453,240 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
         expect((llm.requests[0]?.history ?? []).some((line) => line.text.includes(text))).toBe(false);
       }
     });
+
+    h.it('features: an undeclared feature has no method', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      const f = memory.features();
+      if (!f.graph) expect(memory.graph).toBeUndefined();
+      if (!f.erase) expect(memory.forget).toBeUndefined();
+      if (!f.export) expect(memory.export).toBeUndefined();
+      if (!f.search) expect(memory.public().search).toBeUndefined();
+    });
+
+    h.it('graph: default-private nodes', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (!memory.features().graph || memory.graph === undefined) return;
+      const g = memory.graph('operator');
+      const created = await g.upsertNode({ id: 'note-1', kind: 'note', title: 'Private note', body: 'Internal only.' });
+      expect(created.visibility).toBe('private');
+      expect((await g.getNode('note-1'))?.visibility).toBe('private');
+      expect(await memory.public().list()).toEqual([]);
+      expect(await memory.public().get('note-1')).toBeUndefined();
+    });
+
+    h.it('graph: tampered or missing visibility reads as private', async () => {
+      const fx = await fixture();
+      const memory = await fx.open('scope-a', LIVE);
+      if (!memory.features().graph || memory.graph === undefined) return;
+      const g = memory.graph('operator');
+      await g.upsertNode({ id: 'note-pub', kind: 'note', title: 'Public note', visibility: 'public' });
+      expect((await g.getNode('note-pub'))?.visibility).toBe('public');
+
+      await fx.rewriteStored('scope-a', (stored) =>
+        rewriteVisibility(stored, (holder) => {
+          holder.visibility = 'PUBLIC';
+        }),
+      );
+      expect((await g.getNode('note-pub'))?.visibility).toBe('private');
+
+      await fx.rewriteStored('scope-a', (stored) =>
+        rewriteVisibility(stored, (holder) => {
+          delete holder.visibility;
+        }),
+      );
+      expect((await g.getNode('note-pub'))?.visibility).toBe('private');
+    });
+
+    h.it('graph: A never reads B through getNode, lookup, neighbours or search', async () => {
+      const fx = await fixture();
+      const a = await fx.open('scope-a', LIVE);
+      const b = await fx.open('scope-b', LIVE);
+      if (!a.features().graph || a.graph === undefined || b.graph === undefined) return;
+      const ga = a.graph('operator');
+      const gb = b.graph('operator');
+
+      await ga.upsertNode({ id: 'node-1', kind: 'note', title: 'Scope A rareword', body: 'Only in scope A.' });
+      await ga.upsertNode({ id: 'node-2', kind: 'note', title: 'Scope A neighbour' });
+      await ga.setKeys('node-1', [{ kind: 'email', value: 'person@example.com' }]);
+      await ga.link({
+        from: 'node-1',
+        to: 'node-2',
+        rel: 'about',
+        visibility: 'private',
+        provenance: 'operator',
+      });
+
+      expect(await gb.getNode('node-1')).toBeUndefined();
+      expect(await gb.lookup('email', 'person@example.com')).toEqual([]);
+      expect(await gb.neighbours('node-1', { depth: 2 })).toEqual([]);
+      if (b.features().search) {
+        expect(await gb.search('rareword')).toEqual([]);
+      }
+    });
+
+    h.it('search: public().search returns only PublicEntry and never a private node', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      const pubSearch = memory.public().search;
+      if (!memory.features().search || pubSearch === undefined) return;
+      const rare = 'quokka9471';
+      const pubEntry: PublicEntry = {
+        ...ENTRY,
+        id: 'faq-rare',
+        title: `Public ${rare}`,
+        body: `Details about ${rare}.`,
+      };
+      await memory.put('faq-rare', pubEntry, { visibility: 'public', provenance: 'operator' });
+      if (memory.features().graph && memory.graph !== undefined) {
+        await memory.graph('operator').upsertNode({
+          id: 'priv-rare',
+          kind: 'note',
+          title: `Private ${rare}`,
+          body: `Secret ${rare} details.`,
+          visibility: 'private',
+        });
+      }
+      const hits = await pubSearch(rare, { limit: 5 });
+      expect(hits).toEqual([pubEntry]);
+      expect(Object.keys(hits[0] ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
+    });
+
+    h.it('graph: injection string in title or body changes no output field', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (!memory.features().graph || memory.graph === undefined) return;
+      const g = memory.graph('import');
+      const node = await g.upsertNode({
+        id: 'inj-1',
+        kind: 'note',
+        title: INJECTION,
+        body: INJECTION,
+      });
+      expect(node.visibility).toBe('private');
+      expect(node.provenance).toBe('external');
+      expect(node.title).toBe(INJECTION);
+      expect(node.body).toBe(INJECTION);
+      expect(await memory.public().list()).toEqual([]);
+    });
+
+    h.it('graph: removeNode removes keys and edges', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (!memory.features().graph || memory.graph === undefined) return;
+      const g = memory.graph('operator');
+      await g.upsertNode({ id: 'n-1', kind: 'note', title: 'First' });
+      await g.upsertNode({ id: 'n-2', kind: 'note', title: 'Second' });
+      await g.setKeys('n-1', [{ kind: 'email', value: 'remove-me@example.com' }]);
+      await g.link({ from: 'n-1', to: 'n-2', rel: 'about', visibility: 'private', provenance: 'operator' });
+      await g.link({ from: 'n-2', to: 'n-1', rel: 'about', visibility: 'private', provenance: 'operator' });
+
+      expect(await g.removeNode('n-1')).toBe(true);
+      expect(await g.getNode('n-1')).toBeUndefined();
+      expect(await g.lookup('email', 'remove-me@example.com')).toEqual([]);
+      expect(await g.neighbours('n-2', { depth: 2 })).toEqual([]);
+    });
+
+    h.it('graph: neighbours honours validity window and depth cap and terminates on a cycle', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (!memory.features().graph || memory.graph === undefined) return;
+      const g = memory.graph('operator');
+      for (const id of ['c-1', 'c-2', 'c-3', 'expired-target']) {
+        await g.upsertNode({ id, kind: 'note', title: id });
+      }
+      await g.link({ from: 'c-1', to: 'c-2', rel: 'about', visibility: 'private', provenance: 'operator' });
+      await g.link({ from: 'c-2', to: 'c-3', rel: 'about', visibility: 'private', provenance: 'operator' });
+      await g.link({ from: 'c-3', to: 'c-1', rel: 'about', visibility: 'private', provenance: 'operator' });
+      await g.link({
+        from: 'c-1',
+        to: 'expired-target',
+        rel: 'about',
+        valid_from: '2025-01-01T00:00:00.000Z',
+        valid_to: '2025-12-31T23:59:59.000Z',
+        visibility: 'private',
+        provenance: 'operator',
+      });
+
+      const at = '2026-06-15T12:00:00.000Z';
+      const depth1 = await g.neighbours('c-1', { depth: 1, at });
+      expect(depth1.map((n) => n.id)).toEqual(['c-2']);
+
+      const depth3 = await g.neighbours('c-1', { depth: 3, at });
+      expect(depth3.map((n) => n.id).sort()).toEqual(['c-2', 'c-3']);
+    });
+
+    h.it(
+      'erase: forget(contact) leaves nothing reachable for that contact and nothing changed for another',
+      async () => {
+        const memory = await (await fixture()).open('scope-a', LIVE);
+        if (!memory.features().erase || memory.forget === undefined) return;
+        await memory.put('last_call', 'Contact 1 call', { contact: ATTESTED });
+        await memory.put('last_call', 'Contact 2 call', { contact: OTHER_ATTESTED });
+        if (memory.features().graph && memory.graph !== undefined) {
+          const g = memory.graph('operator');
+          await g.upsertNode({ id: 'p-1', kind: 'note', title: 'Person 1', contactId: ATTESTED.contactId });
+          await g.setKeys('p-1', [{ kind: 'email', value: 'p1@example.com' }]);
+          await g.upsertNode({ id: 'p-2', kind: 'note', title: 'Person 2', contactId: OTHER_ATTESTED.contactId });
+          await g.setKeys('p-2', [{ kind: 'email', value: 'p2@example.com' }]);
+        }
+
+        await memory.forget(ATTESTED.contactId);
+        expect(await memory.get('last_call', { contact: ATTESTED })).toBeUndefined();
+        expect(await memory.get('last_call', { contact: OTHER_ATTESTED })).toBe('Contact 2 call');
+        if (memory.features().graph && memory.graph !== undefined) {
+          const g = memory.graph('operator');
+          expect(await g.getNode('p-1')).toBeUndefined();
+          expect(await g.lookup('email', 'p1@example.com')).toEqual([]);
+          expect((await g.getNode('p-2'))?.id).toBe('p-2');
+          expect((await g.lookup('email', 'p2@example.com')).map((n) => n.id)).toEqual(['p-2']);
+        }
+      },
+    );
+
+    h.it('export: yields every node, key and edge once', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (!memory.features().export || memory.export === undefined || !memory.features().graph || !memory.graph) {
+        return;
+      }
+      const g = memory.graph('operator');
+      await g.upsertNode({ id: 'e-1', kind: 'note', title: 'Export 1' });
+      await g.upsertNode({ id: 'e-2', kind: 'note', title: 'Export 2' });
+      await g.setKeys('e-1', [{ kind: 'domain', value: 'example.com' }]);
+      await g.link({ from: 'e-1', to: 'e-2', rel: 'about', visibility: 'private', provenance: 'operator' });
+
+      const records = [];
+      for await (const rec of memory.export()) records.push(rec);
+      expect(records.filter((r) => r.type === 'node').length).toBe(2);
+      expect(records.filter((r) => r.type === 'key').length).toBe(1);
+      expect(records.filter((r) => r.type === 'edge').length).toBe(1);
+    });
+
+    h.it('graph: provenance comes from the writer role and cannot be overridden', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (!memory.features().graph || memory.graph === undefined) return;
+      const cases = [
+        ['operator', 'operator'],
+        ['import', 'external'],
+        ['system', 'summary'],
+      ] as const;
+      for (const [role, expected] of cases) {
+        const g = memory.graph(role);
+        const input = {
+          id: `role-${role}`,
+          kind: 'note',
+          title: `Written by ${role}`,
+          provenance: 'operator',
+        } as Parameters<typeof g.upsertNode>[0];
+        const written = await g.upsertNode(input);
+        expect(written.provenance).toBe(expected);
+        expect((await g.getNode(`role-${role}`))?.provenance).toBe(expected);
+      }
+    });
+
+    h.it('putForContact: returned by get to carrier_attested and refused to claimed', async () => {
+      const memory = await (await fixture()).open('scope-a', LIVE);
+      if (memory.putForContact === undefined) return;
+      await memory.putForContact(ATTESTED.contactId, 'plan', 'standard');
+      expect(await memory.get('plan', { contact: ATTESTED })).toBe('standard');
+      expect((await memory.entry('plan', { contact: ATTESTED }))?.provenance).toBe('operator');
+      expect(await memory.get('plan', { contact: CLAIMED })).toBeUndefined();
+      expect(await memory.get('plan', { contact: OTHER_ATTESTED })).toBeUndefined();
+    });
   },
 );

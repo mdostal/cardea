@@ -42,6 +42,7 @@ export function createLiveMemory(resolver: Resolver) {
         list: () => run((adapter) => adapter.public().list()),
         get: (id) => run((adapter) => adapter.public().get(id)),
       }),
+      features: () => Object.freeze({ graph: false, search: false, erase: false, export: false }),
     };
     const reader = guardedPublicReader(async () => live);
     return Object.freeze({ ...live, public: () => reader });

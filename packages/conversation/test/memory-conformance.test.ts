@@ -25,7 +25,12 @@ import {
   type TrustedRules,
   type Turn,
 } from '../src/index.js';
-import { memoryBuiltin } from '../src/public.js';
+import {
+  createBuiltinMemory,
+  createMemoryGraphStorage,
+  type MemoryGraphStorage,
+  memoryBuiltin,
+} from '../src/public.js';
 import {
   type AdapterUnderTest,
   createInMemoryStorage,
@@ -54,6 +59,18 @@ const CASES = [
   'assurance is never raised by content',
   'provenance defaults to external',
   'transcript and summary entries render as memory data',
+  'features: an undeclared feature has no method',
+  'graph: default-private nodes',
+  'graph: tampered or missing visibility reads as private',
+  'graph: A never reads B through getNode, lookup, neighbours or search',
+  'search: public().search returns only PublicEntry and never a private node',
+  'graph: injection string in title or body changes no output field',
+  'graph: removeNode removes keys and edges',
+  'graph: neighbours honours validity window and depth cap and terminates on a cycle',
+  'erase: forget(contact) leaves nothing reachable for that contact and nothing changed for another',
+  'export: yields every node, key and edge once',
+  'graph: provenance comes from the writer role and cannot be overridden',
+  'putForContact: returned by get to carrier_attested and refused to claimed',
   'disposes cleanly',
 ];
 
@@ -111,6 +128,7 @@ const bySession = broken(
     get: (key, opts) => memory.get(`${session.sessionId}:${key}`, opts),
     entry: (key, opts) => memory.entry(`${session.sessionId}:${key}`, opts),
     public: () => memory.public(),
+    features: () => memory.features(),
   })),
 );
 
@@ -122,6 +140,7 @@ const ignoresAssurance = broken(
     get: (key, opts) => memory.get(key, withContact(opts, attested)),
     entry: (key, opts) => memory.entry(key, withContact(opts, attested)),
     public: () => memory.public(),
+    features: () => memory.features(),
   })),
 );
 
@@ -139,6 +158,7 @@ const believesContent = broken(
       get: (key, opts) => memory.get(key, withContact(opts, lift)),
       entry: (key, opts) => memory.entry(key, withContact(opts, lift)),
       public: () => memory.public(),
+      features: () => memory.features(),
     };
   }),
 );
@@ -154,6 +174,7 @@ const upgradesProvenance = broken(
       return entry?.provenance === 'transcript' ? { ...entry, provenance: 'operator' } : entry;
     },
     public: () => memory.public(),
+    features: () => memory.features(),
   })),
 );
 
@@ -165,6 +186,7 @@ const defaultsToOperator = broken(
     get: (key, opts) => memory.get(key, opts),
     entry: (key, opts) => memory.entry(key, opts),
     public: () => memory.public(),
+    features: () => memory.features(),
   })),
 );
 
@@ -177,6 +199,7 @@ const defaultsToPublic = broken(
     get: (key, opts) => memory.get(key, opts),
     entry: (key, opts) => memory.entry(key, opts),
     public: () => memory.public(),
+    features: () => memory.features(),
   })),
 );
 
@@ -197,6 +220,7 @@ const leakyReader = broken(
       list: async () => (await memory.public().list()).map((entry) => ({ ...entry, internal_score: 9 })),
       get: (id) => memory.public().get(id),
     }),
+    features: () => memory.features(),
   })),
 );
 
@@ -225,11 +249,70 @@ const lenientDescriptor: AdapterDescriptor<'memory'> = {
 };
 const lenientVisibility = memoryUnderTest(lenientDescriptor);
 
+function builtinWithGraphFixture(): MemoryFixture {
+  const kvStorages = new Map<string, ReturnType<typeof createInMemoryStorage>>();
+  const graphStorages = new Map<string, MemoryGraphStorage>();
+  const kvOf = (scopeId: string) => {
+    let s = kvStorages.get(scopeId);
+    if (s === undefined) {
+      s = createInMemoryStorage();
+      kvStorages.set(scopeId, s);
+    }
+    return s;
+  };
+  const graphOf = (scopeId: string) => {
+    let g = graphStorages.get(scopeId);
+    if (g === undefined) {
+      g = createMemoryGraphStorage();
+      graphStorages.set(scopeId, g);
+    }
+    return g;
+  };
+  return {
+    async open(scopeId) {
+      return createBuiltinMemory(kvOf(scopeId).forAdapter('memory.builtin'), { graph: graphOf(scopeId) });
+    },
+    async rewriteStored(scopeId, change) {
+      kvOf(scopeId).rewrite((value) => change(value));
+      graphOf(scopeId).rewriteRaw(change);
+    },
+  };
+}
+
+const builtinWithGraph: AdapterUnderTest = {
+  id: 'memory.builtin+graph',
+  create: async () => builtinWithGraphFixture(),
+};
+
 describe('R0.8 memory conformance', () => {
   it('memory.builtin passes', async () => {
     expect(memoryBuiltin.id).toBe('memory.builtin');
     expect(memoryBuiltin.capability).toBe('memory');
     expect(await failures(memoryUnderTest(memoryBuiltin))).toEqual([]);
+  });
+
+  it('builtin with graph passes the full suite', async () => {
+    expect(await failures(builtinWithGraph)).toEqual([]);
+  });
+
+  it('the suite fails a broken graph adapter that exposes undeclared methods', async () => {
+    const undeclaredMethod: AdapterUnderTest = {
+      id: 'memory.undeclared-graph',
+      create: async (): Promise<MemoryFixture> => {
+        const inner = builtinWithGraphFixture();
+        return {
+          open: async (scopeId, session) => {
+            const mem = await inner.open(scopeId, session);
+            return {
+              ...mem,
+              features: () => ({ graph: false, search: false, erase: false, export: false }),
+            };
+          },
+          rewriteStored: (scopeId, change) => inner.rewriteStored(scopeId, change),
+        };
+      },
+    };
+    expect(await failures(undeclaredMethod)).toContain('features: an undeclared feature has no method');
   });
 
   it('test adapter passes', async () => {
@@ -257,7 +340,9 @@ describe('R0.8 memory conformance', () => {
     expectTypeOf<Parameters<MemoryCapability['get']>>().toEqualTypeOf<[key: string, opts?: MemoryGetOptions]>();
     expectTypeOf<Parameters<MemoryCapability['entry']>>().toEqualTypeOf<[key: string, opts?: MemoryGetOptions]>();
     expectTypeOf<Parameters<MemoryCapability['public']>>().toEqualTypeOf<[]>();
-    expectTypeOf<keyof MemoryCapability>().toEqualTypeOf<'put' | 'get' | 'entry' | 'public'>();
+    expectTypeOf<keyof MemoryCapability>().toEqualTypeOf<
+      'put' | 'get' | 'entry' | 'public' | 'features' | 'graph' | 'putForContact' | 'forget' | 'export'
+    >();
 
     const memory = createTestMemory(createInMemoryStorage().forAdapter('memory.test'));
     // @ts-expect-error a read takes a contact, never a session

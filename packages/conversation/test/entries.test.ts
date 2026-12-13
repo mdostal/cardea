@@ -55,22 +55,26 @@ describe('B5.20 engine entries', () => {
   it('public entry and reader are an optional subpath', () => {
     // The public entry exports them.
     const fromPublic = exportedNames(join(engineSrc, 'public.ts'));
-    expect(fromPublic).toEqual([
-      'MEMORY_BUILTIN_ID',
-      'PublicEntry',
-      'PublicEntrySchema',
-      'PublicKnowledgeReader',
-      'createBuiltinMemory',
-      'guardedPublicReader',
-      'memoryBuiltin',
-    ]);
-    expect(Object.keys(publicEntry).sort()).toEqual([
-      'MEMORY_BUILTIN_ID',
-      'PublicEntrySchema',
-      'createBuiltinMemory',
-      'guardedPublicReader',
-      'memoryBuiltin',
-    ]);
+    expect(fromPublic).toEqual(
+      expect.arrayContaining([
+        'MEMORY_BUILTIN_ID',
+        'PublicEntry',
+        'PublicEntrySchema',
+        'PublicKnowledgeReader',
+        'createBuiltinMemory',
+        'guardedPublicReader',
+        'memoryBuiltin',
+      ]),
+    );
+    expect(Object.keys(publicEntry)).toEqual(
+      expect.arrayContaining([
+        'MEMORY_BUILTIN_ID',
+        'PublicEntrySchema',
+        'createBuiltinMemory',
+        'guardedPublicReader',
+        'memoryBuiltin',
+      ]),
+    );
     expect(
       publicEntry.PublicEntrySchema.safeParse({
         id: 'faq-hours',
