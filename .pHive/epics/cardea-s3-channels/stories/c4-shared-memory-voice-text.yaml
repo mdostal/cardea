@@ -1,0 +1,160 @@
+id: c4-shared-memory-voice-text
+epic: cardea-s3-channels
+title: Voice and text share one memory per linked contact
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- c4-contact-identity-linking
+needs_foundation:
+- f5-memory-contract-builtin
+- f4-safety-types
+hard_gates: []
+wave: C4-W2
+action_id: C4-07
+description: |
+  Track I (identity and shared memory). Plan: `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`.
+
+  WHAT. A phone call and a text conversation with a linked contact read and write one memory, and an identity that is not linked sees nothing of the other (plan section 4.5). WHY. D30 and D32: one agent on every channel, with memory keyed on contact and receptionist and never on a channel session. Nothing is added to the memory contract; this story proves the property end to end and closes any place where a session, thread or adapter id leaks into a key.
+
+  IN SCOPE.
+  - Both paths resolve the contact through `resolveContact` before `host.begin`: the text runner and the phone channel. A test with a resolver that records its calls proves each path calls it once before `begin`.
+  - End-to-end tests with the scripted live channel and the scripted text adapter on one receptionist, with the built-in memory adapter: call then text, text then call, not linked, unlinked midway, two receptionists.
+  - A key walk: during a mixed run, every memory key and graph node id written is collected and none contains a session id, a thread reference, a message reference or an adapter id.
+  - Assurance: a linked session gets exactly what an unlinked session of the same contact at the same assurance would get; private writes keep the existing rule (the session's assurance must be `carrier_attested` or better).
+  - Concurrency: a live call and a text session of the same contact at once both finish with their own notes and `last_call` is the later one; no write is lost.
+  - Fix what the tests find, in application code only; the memory contract and the engine are not changed.
+  - `docs/memory.md`: a section on memory across channels, with what linking does and does not share.
+
+  OUT OF SCOPE. Changes to the memory contract or the external memory adapters, moving history written before a link, merging contacts, summaries across channels, any platform adapter.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0010_contact_links` and `0011_a2a_peers`; `0009` is taken on `dev`); if `dev` has taken a number by build time, the story takes the next one after merging `origin/dev`. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are not edited by a story: each story asserts its own operations in its own test file and adds its own harness file. The lists that hold one line per operation or command (`test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- channels/shared-memory`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-shared-memory-voice-text` from `dev`, pushed before the first edit; one pull request to `dev` titled "Voice and text share one memory per linked contact". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'C4.72 — Given a linked phone contact and text identity, When a call leaves a note and a text session then begins, Then
+  the text session''s context holds the call''s `last_call` note; and in the reverse order the call''s context holds the
+  text session''s note. Test: `apps/receptionist/test/channels/shared-memory/both-ways.test.ts` > "a call and a text conversation
+  share memory"'
+- 'C4.73 — Given the same two identities not linked, When the same two conversations run, Then neither context holds anything
+  of the other. Test: `apps/receptionist/test/channels/shared-memory/not-linked.test.ts` > "no link, nothing shared"'
+- 'C4.74 — Given a mixed run of three calls and three text sessions, When every memory key and graph node id written is
+  collected, Then none contains a session id, a thread reference, a message reference or an adapter id. Test: `apps/receptionist/test/channels/shared-memory/key-walk.test.ts`
+  > "memory is never keyed on a session"'
+- 'C4.75 — Given a linked identity on the scripted text adapter set to assurance `claimed`, When its session runs, Then
+  its context and its permitted writes are identical to those of an unlinked `claimed` session of the same contact, and
+  no private write happens. Test: `apps/receptionist/test/channels/shared-memory/assurance.test.ts` > "a link does not raise
+  what a session may read or write"'
+- 'C4.76 — Given one person linked in receptionist A and present in receptionist B, When conversations run in both, Then
+  B''s sessions see nothing written in A. Test: `apps/receptionist/test/channels/shared-memory/two-receptionists.test.ts`
+  > "links stay inside one receptionist"'
+- 'C4.77 — Given a link removed between two text sessions, When the second runs, Then it begins under the alias''s own id
+  and sees none of the former target''s notes, which are all still present for the target. Test: `apps/receptionist/test/channels/shared-memory/unlink.test.ts`
+  > "after unlink, nothing is shared"'
+- 'C4.78 — Given a live call and a text session of the same contact running at once, When both finish, Then both call notes
+  exist, `last_call` is the later finisher''s, and no write failed. Test: `apps/receptionist/test/channels/shared-memory/concurrent.test.ts`
+  > "two channels at once lose nothing"'
+- 'C4.79 — Given a resolver that records its calls, When a text session and a phone call each begin, Then `resolveContact`
+  was called exactly once for each before `host.begin`, and `begin` received the id the resolver returned. Test: `apps/receptionist/test/channels/shared-memory/resolved-first.test.ts`
+  > "every channel resolves the contact before begin"'
+metric:
+  name: acceptance tests passing
+  target: 8 of 8, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing end-to-end tests with the scripted live channel and the scripted text adapter.
+  agent: tester
+- id: s2
+  description: Trace every memory write on the call and text paths and list any key that carries a session, thread or adapter
+    id.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Wire the resolver where it is missing and fix any key the walk finds.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the cross-channel section of `docs/memory.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Review the key walk's coverage and the assurance test.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/receptionist/src/calls/memory-writer.ts
+  - apps/receptionist/src/calls/memory-seam.ts
+  - apps/receptionist/src/channels/host.ts
+  - apps/receptionist/src/channels/text/
+  - apps/receptionist/src/channels/scripted.ts
+  - apps/receptionist/src/knowledge/contact-links.ts
+  - docs/memory.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+design_decisions:
+- Shared memory is a property of resolving the contact first, not a new store; the memory contract is untouched.
+- The key walk is a standing test, so a later adapter that keys on a session fails it.
+risks:
+- 'The memory writer orders `last_call` by finish time: the concurrency test fixes the rule and the docs state it.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s3-channels/docs/channels-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Cross-channel section of `docs/memory.md`.
+- concern: trust-boundary
+  applies: true
+  note: Only a link made by approval or proof shares memory; content shares nothing.
+- concern: guest-leak-prevention
+  applies: true
+  note: An unlinked identity sees nothing of another; a link never widens what a session at its assurance may read.
+- concern: identity-isolation
+  applies: true
+  note: Memory follows the contact, inside one receptionist.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: No automatic sharing; private writes keep the assurance rule.
+- concern: receptionist-scoping
+  applies: true
+  note: A two-receptionist test holds the scope.
+- concern: easy-standalone-setup
+  applies: false
+  note: Not touched by this story.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode identity (Rolodex) stays behind the same interfaces,
+    later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning.
+- concern: operation-parity
+  applies: false
+  note: No new operation.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the memory contract and the built-in adapter unchanged.
+- concern: conversation-safety
+  applies: true
+  note: Covers memory scope across channels, one of the hard limits in code.
+parallel_allowed: true
+parallel_rationale: bounded-slice

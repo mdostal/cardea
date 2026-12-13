@@ -58,8 +58,13 @@ async function onLiveKit(script: ConvoScript): Promise<CallOutcome> {
   const finished = session.done.then((end) => conversation.finish(end.how));
   for (const line of script.caller) {
     if (!worker.isOpen()) break;
+    // As the real worker reports it: the caller speaks, the transcript arrives, the reply is spoken.
+    worker.speaking('caller', true);
+    worker.speaking('caller', false);
     worker.say(line);
+    worker.speaking('agent', true);
     await settle();
+    if (worker.isOpen()) worker.speaking('agent', false);
   }
   if (worker.isOpen()) worker.hangUp();
   const outcome = await finished;

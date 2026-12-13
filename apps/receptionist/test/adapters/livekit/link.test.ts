@@ -8,7 +8,9 @@ import {
   connectLink,
   createLinkServer,
   type LinkServer,
+  speechChange,
   type WorkerMessage,
+  WorkerMessageSchema,
 } from '../../../src/adapters/voice-runtime/livekit/link.js';
 
 const servers: LinkServer[] = [];
@@ -59,5 +61,51 @@ describe('voice link', () => {
     socket.on('error', () => {});
     socket.write(`${JSON.stringify({ t: 'hello', key: 'not-the-key', room: 'talk-example-0a1b2c3d' })}\n`);
     await new Promise<void>((resolve) => socket.on('close', () => resolve()));
+  });
+
+  it('carries who is speaking, and drops a speaking message it does not know', async () => {
+    const { server, link } = nextLink();
+    const { port, key } = await server;
+    const socket = connect({ host: '127.0.0.1', port });
+    socket.on('error', () => {});
+    const line = (value: unknown): void => void socket.write(`${JSON.stringify(value)}\n`);
+    line({ t: 'hello', key, room: 'talk-example-0a1b2c3d' });
+    const { link: cardea } = await link;
+    const got: WorkerMessage[] = [];
+    cardea.onMessage((message) => got.push(message));
+    line({ t: 'speaking', who: 'agent', on: true });
+    line({ t: 'speaking', who: 'operator', on: true }); // Not a side of this call.
+    line({ t: 'speaking', who: 'caller', on: 'yes' });
+    line({ t: 'speaking', who: 'caller', on: true, text: 'my old address was' }); // No words travel with it.
+    line({ t: 'speaking', who: 'caller', on: false });
+    await expect
+      .poll(() => got)
+      .toEqual([
+        { t: 'speaking', who: 'agent', on: true },
+        { t: 'speaking', who: 'caller', on: false },
+      ]);
+    socket.destroy();
+  });
+});
+
+describe('speechChange', () => {
+  it("turns the worker's state changes into speaking messages", () => {
+    // The agent: idle -> thinking -> speaking -> listening.
+    expect(speechChange('agent', 'listening', 'thinking')).toBeUndefined();
+    expect(speechChange('agent', 'thinking', 'speaking')).toEqual({ t: 'speaking', who: 'agent', on: true });
+    expect(speechChange('agent', 'speaking', 'listening')).toEqual({ t: 'speaking', who: 'agent', on: false });
+    // The caller: listening -> speaking -> listening, or away after a long quiet.
+    expect(speechChange('caller', 'listening', 'speaking')).toEqual({ t: 'speaking', who: 'caller', on: true });
+    expect(speechChange('caller', 'speaking', 'away')).toEqual({ t: 'speaking', who: 'caller', on: false });
+    expect(speechChange('caller', 'listening', 'away')).toBeUndefined();
+    expect(speechChange('caller', 'speaking', 'speaking')).toBeUndefined();
+    for (const who of ['agent', 'caller'] as const) {
+      for (const [from, to] of [
+        ['listening', 'speaking'],
+        ['speaking', 'listening'],
+      ] as const) {
+        expect(WorkerMessageSchema.safeParse(speechChange(who, from, to)).success).toBe(true);
+      }
+    }
   });
 });
