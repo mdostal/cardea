@@ -54,4 +54,24 @@ describe('receptionist.remove drain (M5.81)', () => {
     expect(events).toEqual(['marked_removing', 'drain_start', 'drain_done', 'delete_dir']);
     expect(existsSync(dir)).toBe(false);
   });
+
+  it('reports the live sessions that were ended without a record (PANT-2407)', async () => {
+    const home = scratch('cardea-pant2407-home-') as HomePath;
+    const { slug, dir } = await seedReceptionist(home, 'alpha');
+
+    const result = await removeReceptionist(home, {
+      slug,
+      via: 'cli',
+      now: true,
+      hooks: {
+        async drainSessions() {
+          return { sessions: ['session-never-written'] };
+        },
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.callsNotKept).toEqual(['session-never-written']);
+    expect(existsSync(dir)).toBe(false);
+  });
 });
