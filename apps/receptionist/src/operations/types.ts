@@ -11,13 +11,9 @@ import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 
-/**
- * What a caller may do: `read` looks, `read_sensitive` reads caller records and transcripts,
- * `write` changes a receptionist or the instance, `admin` changes access. Enforcing scopes per
- * token is the surface layer's job (f6b-scopes-tokens); handlers only read `ctx.scopes`.
- */
-export const OPERATION_SCOPES = ['read', 'read_sensitive', 'write', 'admin'] as const;
-export type OperationScope = (typeof OPERATION_SCOPES)[number];
+import type { OperationScope } from './scopes.js';
+
+export { OPERATION_SCOPES, type OperationScope } from './scopes.js';
 
 /** The surface a call came through. */
 export type OperationVia = 'cli' | 'api' | 'mcp';
