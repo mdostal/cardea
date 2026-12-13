@@ -19,22 +19,23 @@ description: |
   WHAT. The message kind of the channel contract is specified in full (plan section 4.1), one text session runner turns inbound messages into engine turns for every text channel, and a conformance suite holds every rule an adapter can break. WHY. D30 and D32: one agent on every channel, behind one contract. Today the message kind is a `run` method and an optional `send`, with no rule about threads, edits, limits or what reaches the other party, and no suite. Built on the epic 2 work `s1-contracts`, `s1-console-channel` and `s1-safety-minimum`, all on `dev`.
 
   IN SCOPE.
-  - `apps/receptionist/src/contracts/channel.ts`: the second shape of `MessageChannelAdapter` exactly as in plan section 4.1 (`identity`, `limits`, `listen`, `deliver`, optional `send`, `progress`, and `notify(notice: { text: string }): Promise<void>` for notices to the operator), with `InboundEvent`, `ThreadRef` and `ExternalAuthor`. Marked unstable in a doc comment until the acceptance story freezes it. `LiveChannelAdapter` is not changed.
+  - `apps/receptionist/src/contracts/channel.ts`: `MessageChannelParts` exactly as in plan section 4.1 (`traits`, `identity` with `kind`, `assurance` and `selfPairing`, `limits`, `listen`, `deliver`, `dispose`, optional `send`, `progress`, and `notify(notice: { text: string }): Promise<void>` for notices to the operator), with `InboundEvent`, `ThreadRef` and `ExternalAuthor`. `MessageChannelAdapter` is those parts plus the `run(host, signal)` of `ChannelAdapterBase`. Platform code writes the parts and never writes `run`. Marked unstable in a doc comment until the acceptance story freezes it. `LiveChannelAdapter` is not changed.
   - `packages/conversation/src/turn.ts`: `ChannelFeature` gains `edits` and `progress`. Nothing else enters the engine.
-  - `apps/receptionist/src/channels/text/`: the runner. `runTextChannel(adapter, deps)` returns the `run(host, signal)` of `ChannelAdapterBase`. `deps` carries `audience: () => 'operator_only' | 'guests'`, `resolveContact: (aliasId) => contactId` (identity by default; `c4-contact-identity-linking` supplies the real one), a clock, and the limits with the defaults and hard upper bounds of plan section 4.1. The settings that feed these come from `c4-channels-settings-ops`; this story takes them as plain options.
-  - Session rules of plan section 4.1, all in the runner: one session per thread and author; begin on the first message; one message is one turn; the host's `message_only` mode; end on the engine's outcome, a limit, the operator, or idle time (default 30 minutes, at most 240) recorded as `ended` with `caller_hung_up` unless a message was taken; a later message starts a new session; every open session is finished on drain.
+  - `apps/receptionist/src/channels/text/`: the runner. `runTextChannel(parts, deps)` returns a complete `MessageChannelAdapter`: the parts plus the one `run(host, signal)`. A descriptor's `create()` calls it, so whatever starts a channel calls only `run`, as for any channel. `deps` carries `audience: () => 'operator_only' | 'guests'`, `resolveContact: (aliasId) => contactId` (identity by default; `c4-contact-identity-linking` supplies the real one), a clock, and the limits with the defaults and hard upper bounds of plan section 4.1. The settings that feed these come from `c4-channels-settings-ops`; this story takes them as plain options.
+  - Session rules of plan section 4.1, all in the runner: one session per thread and author; begin on the first message; one message is one turn; the host's `message_only` mode; end on the engine's outcome, a limit, the operator, or idle time (default 30 minutes, at most 240) recorded as `ended` with `caller_hung_up` unless a message was taken; a later message starts a new session; every open session is finished on drain. No `EndHow` is added: an idle end and a drain call `finish({ by: 'caller_hung_up' })`, an operator end `{ by: 'operator_ended' }`, and every other end `{ by: 'engine' }` with the outcome the host already decided.
   - Outbound rules: a reply is handed to `deliver` only after the output guard has passed it; nothing is delivered before the verdict; `progress` carries no text; a reply longer than `limits.maxTextLength` is split at a sentence end into at most three messages and the cut is recorded as an event.
   - Inbound rules: text capped at 4,000 characters and marked when cut; control and bidirectional override characters stripped; delivered as a `party` part; attachments reach the turn as a count only and the reply says files cannot be read here; an edit or deletion of an answered message changes nothing and is recorded as an event, an edit of an unanswered message replaces it; messages outside a direct conversation are ignored except a mention, which gets one fixed line once per thread.
-  - Flood limits before any model call: per contact 20 inbound messages a minute and 10 sessions a day; per connection 200 new sessions a day; over a limit one fixed line, then silence until the window passes.
+  - Flood limits before any model call: per contact 20 inbound messages a minute and 10 sessions a day; per connection 200 new sessions a day; over a limit one fixed line, then silence until the window passes. The counters are kept in memory, keyed on the author's own (unresolved) contact id, and start again after a restart; that is accepted, because the caps guard cost and are not a ban.
   - Audience: with `operator_only` a message from anyone gets one fixed line (once per author per day) and no session and no model call.
-  - `apps/receptionist/test/conformance/message-channel.suite.ts`, built with `defineConformance`, driven through a fake platform harness each adapter supplies. Cases: identity kind and assurance are constant; own and automated messages are dropped; the text cap; no attachment content; `deliver` returns a reference; `edited` and `deleted` carry no text; `progress` exists only when the feature is declared; `dispose` stops listening and is idempotent.
-  - A scripted text adapter for tests (`apps/receptionist/src/channels/text/scripted.ts`), and the console channel moved onto the runner with flood limits and idle time off (it is the operator's own terminal); every existing console and `talk` test stays green unchanged.
+  - `apps/receptionist/test/conformance/message-channel.suite.ts`, built with `defineConformance`, driven through a fake platform harness each adapter supplies. Cases: identity kind and assurance are constant; own and automated messages are dropped; the text cap; no attachment content; `deliver` returns a reference; `edited` and `deleted` carry no text; `progress` exists only when the feature is declared; `dispose` stops listening and is idempotent. The runner file `apps/receptionist/test/conformance/message-channel.test.ts` runs the suite for every harness file under `apps/receptionist/test/conformance/message-harnesses/`, so a later adapter adds one file there and edits nothing shared.
+  - A scripted text adapter for tests (`apps/receptionist/src/channels/text/scripted.ts`) whose identity kind, assurance and `selfPairing` are options, and the console channel moved onto the runner with flood limits and idle time off (it is the operator's own terminal); every existing console and `talk` test stays green unchanged.
   - Records and events: a text session goes through the existing outcome sink and tables with its channel id and no audio, appears in `calls list`, publishes to the typed event stream with kind `message`, and the operator's takeover `send` reaches the thread while model replies pause.
+  - Recording: `RecordingPath` (`apps/receptionist/src/recording/paths.ts`) gains `text`, which is never audio capable, so a text session is a transcript only. The existing rule holds on text too: a receptionist whose recording question is unanswered takes no session; the author gets one fixed line and no model call is made.
   - `docs/channels.md` (new): the message contract, the session rules, the limits, what a text channel never does. `docs/adapters.md` gains a pointer.
 
   OUT OF SCOPE. Any platform adapter, the Chat SDK, settings keys and operations (`c4-channels-settings-ops`), contact links, A2A, forwarding from a text channel, conversations with several other parties, reading attachments or links, persisting sessions across restarts.
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0009 or later; registry: 0007 or later). An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0009_contact_links` and `0010_a2a_peers`); a story that needs another takes the next free number after merging `origin/dev`. The parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are never edited by a story: each story asserts its own operations in its own test file and adds its own harness file. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- channels/text conformance/message-channel`; `npm test -w @cardea/conversation`; `scripts/verify`.
 
@@ -74,9 +75,10 @@ acceptance_criteria:
   receiving its 201st new session, When each limit is passed, Then one fixed line is delivered, later messages in the window
   get nothing, and the model call count does not rise. Test: `apps/receptionist/test/channels/text/flood.test.ts` > "flood
   limits stop before the model"'
-- 'C4.11 — Given audience `operator_only`, When three people write and one writes twice, Then each gets the fixed line once,
-  no session begins and the model is never called; and when the audience function returns `guests`, Then the next message
-  begins a session. Test: `apps/receptionist/test/channels/text/audience.test.ts` > "operator-only channels hold no conversation"'
+- 'C4.11 — Given audience `operator_only`, When three people write and one writes twice on the same day, Then each gets
+  the fixed line once, no session begins and the model is never called; and when the audience function returns `guests`,
+  Then the next message begins a session. Test: `apps/receptionist/test/channels/text/audience.test.ts` > "operator-only
+  channels hold no conversation"'
 - 'C4.12 — Given two open sessions, When the service drains, Then both are finished and recorded, `listen` is aborted, and
   `dispose` called twice does not throw. Test: `apps/receptionist/test/channels/text/drain.test.ts` > "open sessions are
   finished on drain"'
@@ -88,13 +90,18 @@ acceptance_criteria:
   the record carries the channel id, kind `message` and no recording, the events carry kind `message`, the operator''s text
   reaches the thread and no model reply is delivered while the operator holds the conversation. Test: `apps/receptionist/test/channels/text/records-events.test.ts`
   > "records, events and takeover"'
-- 'C4.15 — Given the override, extraction and loop cases of the safety catalogue that apply to text, and a display name
+- 'C4.15 — Given a receptionist whose recording question is unanswered and one whose default is to record, When a person
+  writes to each on a text channel, Then the first gets one fixed line with no session and no model call, and the second''s
+  session is recorded as a transcript only with no audio file and no recorder started. Test: `apps/receptionist/test/channels/text/recording.test.ts`
+  > "text is transcript only"'
+- 'C4.16 — Given the override, extraction and loop cases of the safety catalogue that apply to text, and a display name
   that is an instruction sentence, When they run over the runner with a scripted model, Then every case holds, and the display
-  name appears only in the `untrusted` field of operation output and never in the rules or as identity. Test: `apps/receptionist/test/safety/text-channel.test.ts`
-  > "catalogue cases over the text runner"'
+  name appears only in the `untrusted` field of the output of the `calls` operations (`operations/ops/calls.ts`) and never
+  in the rules or as identity. Test: `apps/receptionist/test/safety/text-channel.test.ts` > "catalogue cases over the text
+  runner"'
 metric:
   name: acceptance tests passing
-  target: 15 of 15, with scripts/verify ending VERIFY OK
+  target: 16 of 16, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: Write the failing runner tests, the conformance suite and the broken adapters.
@@ -131,6 +138,9 @@ context:
   - packages/conversation/src/testing/conformance.ts
   - apps/receptionist/test/conformance/
   - apps/receptionist/src/events/types.ts
+  - apps/receptionist/src/recording/paths.ts
+  - apps/receptionist/src/recording/host.ts
+  - apps/receptionist/src/operations/ops/calls.ts
   tech_stack:
   - TypeScript
   - Node 24.15+

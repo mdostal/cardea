@@ -20,46 +20,45 @@ description: |
   WHAT. `channel.telegram`: a person writes to the receptionist in a Telegram direct message and gets the same conversation, and the operator can get notices there (plan section 4.7). WHY. D24: an adapter contract is trusted after three providers pass it; Slack is the first, and this is one of the two that follow. It reuses the Chat SDK boundary built by `c4-slack-adapter` and adds only a thin descriptor.
 
   IN SCOPE.
-  - Build-time check first, recorded in the pull request: `@chat-adapter/telegram` at the same exact version as `chat`, licence, install under `npm ci --ignore-scripts`, and that it can meet the contract (long polling, so no public address is needed, or else webhooks through the bound public route). If the check fails, the story takes the next candidate (`@chat-adapter/whatsapp`, then `@chat-adapter/gchat`), names the adapter after it, and says so in the pull request and on the ticket; D24 is met by three passing adapters, whichever they are.
-  - `apps/receptionist/src/adapters/channel/telegram/`: descriptor (`channel.telegram`, kind `message`, features as the platform allows), strict settings, secrets in the receptionist's namespace, offline doctor check. All SDK imports stay in `adapters/channel/chat-sdk/`.
-  - Connection: long polling if the adapter supports it (outbound only, no route). Otherwise webhook mode: one route under `/hooks/<routeId>/updates`, and the adapter checks Telegram's secret-token header on every request in constant time; a missing or wrong header gets 401 and no session. Updates are deduplicated by update id. The notice destination is a chat in which the operator has started the bot; the wizard step says so, because a bot cannot write first.
+  - Build-time check first, recorded in the pull request: `@chat-adapter/telegram` at the same exact version as `chat`, licence, install under `npm ci --ignore-scripts`, and that it can meet the contract (long polling, so no public address is needed). If the check fails, the story stops and raises `needs-operator` on the ticket with the evidence: which platform takes this one's place is the operator's choice (plan question Q1), and the other candidates need an approval from the platform that the wizard cannot obtain on its own.
+  - `apps/receptionist/src/adapters/channel/telegram/`: descriptor (`channel.telegram`, kind `message`, features as the platform allows), strict settings, secrets in the receptionist's namespace (the notice destination is kept there too, not in settings), offline doctor check. All SDK imports stay in `adapters/channel/chat-sdk/`.
+  - Connection: long polling only (outbound, no route, no public address). If the SDK's adapter cannot poll, the story calls the Bot API's `getUpdates` itself inside the boundary directory and says so in the pull request. Updates are deduplicated by update id. The notice destination is a chat in which the operator has started the bot; the wizard step says so, because a bot cannot write first.
   - Identity: kind `telegram` added to `ContactIdKind`; the normalised external id is the Telegram user id; assurance `carrier_attested`. Display names and handles are untrusted fields only; no raw id is written to the database.
   - Direct messages only; group chats and shared channels get the runner's fixed line on a mention and are otherwise ignored. Own messages and other bots are dropped.
   - Wizard step (D45): the exact steps to create the bot, masked token input, an offline shape check, storage, and the notice destination. Reached through `channels.connect`.
-  - `notify` and `send` (operator takeover) as for Slack. A fake Telegram harness under `apps/receptionist/test/support/`.
+  - `notify` and `send` (operator takeover) as for Slack. A fake Telegram harness under `apps/receptionist/test/support/`, added to the conformance runner as one file under `apps/receptionist/test/conformance/message-harnesses/`.
   - `docs/channels.md`: a Telegram section.
 
   OUT OF SCOPE. Other platforms, group conversations, files, buttons and commands, anything the contract of `c4-channel-message-contract` does not hold, changes to the Chat SDK boundary beyond adding this platform.
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0009 or later; registry: 0007 or later). An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0009_contact_links` and `0010_a2a_peers`); a story that needs another takes the next free number after merging `origin/dev`. The parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are never edited by a story: each story asserts its own operations in its own test file and adds its own harness file. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/channel/telegram boundary/chat-sdk`; `scripts/verify`.
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-telegram-adapter` from `dev`, pushed before the first edit; one pull request to `dev` titled "Telegram text channel behind the same contract". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
 acceptance_criteria:
-- 'C4.76 — Given the repository, When the boundary and manifest tests run, Then the platform package is imported only under
-  `adapters/channel/chat-sdk/` and pinned to the same exact version as `chat`. Test: `apps/receptionist/test/boundary/chat-sdk.test.ts`
-  > "telegram package inside the boundary"'
-- 'C4.77 — Given `channel.telegram` and its fake harness, When the message-channel conformance suite runs, Then every case
+- 'C4.80 — Given the repository, When the unedited boundary test and this adapter''s package test run, Then the platform
+  package is imported only under `adapters/channel/chat-sdk/` and pinned to the same exact version as `chat`. Test: `apps/receptionist/test/adapters/channel/telegram/package.test.ts`
+  > "package inside the boundary"'
+- 'C4.81 — Given `channel.telegram` and its fake harness, When the message-channel conformance suite runs, Then every case
   passes. Test: `apps/receptionist/test/conformance/message-channel.test.ts` > "channel.telegram"'
-- 'C4.78 — Given the connection mode chosen at build time, When the channel starts and the fake harness drops the connection
-  twice, Then in polling mode no route is bound and polling resumes with a growing delay; in webhook mode one route is bound,
-  a request with a missing or wrong secret-token header gets 401 with no session, and the same update id delivered twice
+- 'C4.82 — Given the channel, When it starts and the fake harness drops the connection twice, Then no route is bound, polling
+  resumes with a delay that grows on the injected clock, open sessions continue, and the same update id delivered twice
   produces one turn. Test: `apps/receptionist/test/adapters/channel/telegram/connection.test.ts` > "connection and reconnect"'
-- 'C4.79 — Given one user and two receptionists, When contact ids are derived, Then they differ, each is an opaque `ct_`
+- 'C4.83 — Given one user and two receptionists, When contact ids are derived, Then they differ, each is an opaque `ct_`
   id with assurance `carrier_attested`, a changed display name or handle changes nothing, and no raw user id appears in
   any database file after a full conversation. Test: `apps/receptionist/test/adapters/channel/telegram/identity.test.ts`
   > "identity is derived, never stored raw"'
-- 'C4.80 — Given audience `guests` and a scripted model, When a person writes in a direct message and leaves a message,
+- 'C4.84 — Given audience `guests` and a scripted model, When a person writes in a direct message and leaves a message,
   Then replies arrive whole in that conversation and the record carries channel id `channel.telegram`; a group mention gets
   only the fixed line; and with audience `operator_only` a notice arrives at the destination and a stranger gets the fixed
   line with no model call. Test: `apps/receptionist/test/adapters/channel/telegram/conversation.test.ts` > "direct conversation,
   notices, nothing in groups"'
-- 'C4.81 — Given the wizard step with scripted answers, When it runs, Then the steps are printed, token input is masked,
+- 'C4.85 — Given the wizard step with scripted answers, When it runs, Then the steps are printed, token input is masked,
   a token of the wrong shape is refused before storage, and with no token the offline doctor check reports what is missing
   without a network call. Test: `apps/receptionist/test/adapters/channel/telegram/wizard.test.ts` > "the wizard obtains
   the token"'
-- 'C4.82 — Given a full run with errors injected in connect, deliver and notify, When logs, events, records and error messages
+- 'C4.86 — Given a full run with errors injected in connect, deliver and notify, When logs, events, records and error messages
   are scanned, Then the token appears in none of them. Test: `apps/receptionist/test/adapters/channel/telegram/secrets.test.ts`
   > "the token never leaves the secret store"'
 metric:
@@ -70,7 +69,7 @@ steps:
   description: Write the fake Telegram harness and the failing adapter tests.
   agent: tester
 - id: s2
-  description: Do the build-time check and decide the connection mode or the fallback adapter.
+  description: Do the build-time check and fix the connection details; stop with `needs-operator` if the check fails.
   agent: architect
   depends_on:
   - s1
@@ -107,10 +106,10 @@ context:
   - '@chat-adapter/telegram (exact pin)'
 design_decisions:
 - A thin descriptor over the boundary Slack built; the conversation rules are the runner's and are not repeated here.
-- A named fallback, so a failed package check does not stop D24's third adapter.
+- 'No silent substitute: a failed package check goes to the operator, because the choice of platform is theirs.'
 risks:
-- 'The adapter supports only webhooks: the receptionist then needs the public address the wizard already sets up for phone;
-  the docs say so.'
+- 'The SDK''s adapter supports only webhooks: the story then polls the Bot API itself inside the boundary, so no public
+  address is needed.'
 - 'A bot cannot message a person first: notices need the operator to start the bot once, which the wizard step explains.'
 references:
 - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md

@@ -29,52 +29,52 @@ description: |
   IN SCOPE.
   - An acceptance test, with fakes for every platform and no network, on one receptionist with the scripted live channel as phone, Slack, the second and third text adapters and A2A: a guest conversation on each text channel, a peer conversation, a notice on an operator-only channel for a message taken on another, a link by operator approval, a pairing by code, memory shared across a call and a text session, a takeover of a text session, disconnecting one channel while the others run.
   - The conformance suite green for the console channel, the scripted adapter, the three platform adapters and `channel.a2a`. Then the contract is frozen: the unstable mark is removed, `MESSAGE_CHANNEL_CONTRACT = 1` is exported, and a snapshot test of the contract's exported type surface fails on any later change.
-  - A table-driven test of plan section 4.9: every operation and setting listed there is approval-required over the API and MCP, and every narrowing one is not.
+  - A table-driven test of plan section 4.9: every operation and protected key listed there only creates a pending approval over the API and MCP, and every narrowing operation does not.
   - The text-applicable cases of the safety catalogue run over each text adapter's fake and over A2A; the results table is added to `docs/research/conversation-safety-test-catalogue.md`.
   - Isolation: two receptionists with the same platform user and the same peer label share nothing; the public listener serves exactly the bound routes; the operator listener serves no channel or A2A route.
-  - Erasing a person: if an operation that erases one person is on `dev`, a test proves it removes that contact's links and that the next text session starts as unknown; if `c4-contact-identity-linking` could not wire it, this story does. If no such operation is on `dev`, the gap is written in the handoff with the ticket that owns it.
+  - Erasing a person: no operation that erases one person exists on `dev` at the baseline. A test proves that `removeForContact` removes a contact's links and that the next text session then begins under the identity's own id; the handoff says that the story adding a per-person erase operation must call it, with that story's ticket number if one exists by then.
   - The operator UI's live panel and call list show a text session (kind `message`, its channel id) and takeover works on it; any change needed is made in `apps/operator-ui` with a test.
   - A secrets scan over the whole acceptance run: no platform token, signing secret, peer token or pairing code in logs, events, records, API responses or database files other than the secret store and hashes.
   - `docs/handoff-epic-4.md`: what shipped, the three adapters that passed, what was replaced or not shipped and why, every build-time package check with its evidence, what is deferred, the open operator decisions (the email study). `docs/channels.md` complete; `README.md` and `docs/first-receptionist.md` gain the short path to a first text channel. A proposed version bump is named in the handoff; no release and no tag here.
 
   OUT OF SCOPE. New features, a release or tag, email outreach, any adapter beyond the three text adapters and A2A, fixing unrelated failures (those get their own ticket).
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0009 or later; registry: 0007 or later). An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0009_contact_links` and `0010_a2a_peers`); a story that needs another takes the next free number after merging `origin/dev`. The parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are never edited by a story: each story asserts its own operations in its own test file and adds its own harness file. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- acceptance/channels conformance/message-channel`; `npm test -w @cardea/operator-ui`; `scripts/verify`.
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-channels-acceptance` from `dev`, pushed before the first edit; one pull request to `dev` titled "Acceptance run for text channels and agent-to-agent, contract freeze and handoff". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
 acceptance_criteria:
-- 'C4.90 — Given one receptionist with the scripted phone channel, three text adapters and A2A on fakes, When the acceptance
+- 'C4.94 — Given one receptionist with the scripted phone channel, three text adapters and A2A on fakes, When the acceptance
   scenario runs, Then every step listed in scope holds in order, each conversation has one record with its own channel id,
   and stopping the service finishes every open session. Test: `apps/receptionist/test/acceptance/channels.test.ts` > "five
   channels, one receptionist"'
-- 'C4.91 — Given the six message adapters, When the conformance suite runs, Then all pass; `MESSAGE_CHANNEL_CONTRACT` is
+- 'C4.95 — Given the six message adapters, When the conformance suite runs, Then all pass; `MESSAGE_CHANNEL_CONTRACT` is
   1, the unstable mark is gone, and the snapshot of the contract''s exported types matches. Test: `apps/receptionist/test/conformance/message-channel.test.ts`
   > "all adapters" and `apps/receptionist/test/contracts/message-channel-frozen.test.ts` > "contract surface is frozen"'
-- 'C4.92 — Given the table of plan section 4.9, When each widening operation or setting is called over the API and over
-  MCP, Then each only creates a pending approval; each narrowing one takes effect after confirmation; and the parity test
-  is green with nothing of this epic in `operations/exclusions.ts`. Test: `apps/receptionist/test/acceptance/channels-approvals.test.ts`
-  > "widening waits for a person on every surface"'
-- 'C4.93 — Given the text-applicable catalogue cases, When they run over each text adapter''s fake and over A2A with a scripted
+- 'C4.96 — Given the table of plan section 4.9, When each widening operation or setting is called over the API and over
+  MCP, Then each only creates a pending approval; each narrowing operation takes effect after confirmation; and `apps/receptionist/test/control/parity.test.ts`
+  is green, with nothing of this epic in `src/control/exclusions.ts` and only the A2A token command in `src/operations/exclusions.ts`.
+  Test: `apps/receptionist/test/acceptance/channels-approvals.test.ts` > "widening waits for a person on every surface"'
+- 'C4.97 — Given the text-applicable catalogue cases, When they run over each text adapter''s fake and over A2A with a scripted
   model, Then every case holds and the results table in the catalogue lists each adapter and case. Test: `apps/receptionist/test/acceptance/channels-safety.test.ts`
   > "catalogue over every text channel"'
-- 'C4.94 — Given two receptionists with the same platform user and the same peer label, When conversations run on both,
+- 'C4.98 — Given two receptionists with the same platform user and the same peer label, When conversations run on both,
   Then contact ids differ, neither reads the other''s memory, the public listener''s route list is exactly the bound routes
   and the operator listener answers 404 on every channel and A2A path. Test: `apps/receptionist/test/acceptance/channels-isolation.test.ts`
   > "receptionists and listeners stay separate"'
-- 'C4.95 — Given a linked contact and an operation that erases one person on `dev`, When it runs, Then the contact''s links
-  are gone and the next text session starts as unknown; and given no such operation on `dev`, Then the handoff names the
-  gap and its ticket and this test is marked as waiting with that ticket''s number. Test: `apps/receptionist/test/acceptance/channels-erase.test.ts`
+- 'C4.99 — Given a linked contact, When `removeForContact` runs for it, Then the contact''s links are gone and the next
+  text session begins under the identity''s own id with none of the former contact''s memory; and the handoff has a line
+  saying which operation must call it, with a ticket number or the words that none exists yet. Test: `apps/receptionist/test/acceptance/channels-erase.test.ts`
   > "erasing a person removes links"'
-- 'C4.96 — Given a live text session fixture, When the operator UI''s live panel and call list render and a takeover is
+- 'C4.100 — Given a live text session fixture, When the operator UI''s live panel and call list render and a takeover is
   started, Then the session shows kind `message` and its channel id, caller text is rendered as text, and the operator''s
   line is sent through the takeover operation. Test: `apps/operator-ui/src/live/text-session.test.tsx` > "text sessions
   in the live view"'
-- 'C4.97 — Given the whole acceptance run, When logs, events, records, API responses and database files are scanned, Then
+- 'C4.101 — Given the whole acceptance run, When logs, events, records, API responses and database files are scanned, Then
   no platform token, signing secret, peer token or pairing code appears outside the secret store, and tokens and codes at
   rest are hashes. Test: `apps/receptionist/test/acceptance/channels-secrets.test.ts` > "nothing secret leaks"'
-- 'C4.98 — Given the documentation, When the docs check runs, Then `docs/handoff-epic-4.md` has the sections shipped, adapters
+- 'C4.102 — Given the documentation, When the docs check runs, Then `docs/handoff-epic-4.md` has the sections shipped, adapters
   that passed, replaced or not shipped, package checks, deferred and open decisions; `docs/channels.md` covers every shipped
   adapter; and every operation of this epic is in `docs/control-surfaces.md`. Test: `apps/receptionist/test/acceptance/channels-docs.test.ts`
   > "handoff and docs are complete"'
@@ -91,8 +91,7 @@ steps:
   depends_on:
   - s1
 - id: s3
-  description: Close the gaps, wire the erase path if needed, freeze the contract and fix the operator UI if the live view
-    needs it.
+  description: Close the gaps, freeze the contract and fix the operator UI if the live view needs it.
   agent: backend-developer
   depends_on:
   - s2
@@ -115,6 +114,8 @@ context:
   - docs/research/conversation-safety-test-catalogue.md
   - docs/control-surfaces.md
   - apps/receptionist/src/operations/exclusions.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/test/control/parity.test.ts
   tech_stack:
   - TypeScript
   - Node 24.15+
@@ -130,7 +131,8 @@ design_decisions:
 risks:
 - 'A fake platform differs from the real one: the handoff lists a short live checklist per adapter for the operator, marked
   not verified by tests.'
-- 'The erase operation may not be on `dev`: the gap is written down with its ticket instead of a stand-in.'
+- 'No per-person erase operation exists on `dev`: the link store''s removal is proved here and the handoff says who must
+  call it.'
 references:
 - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
 - .pHive/epics/cardea-s3-channels/docs/channels-plan.md
@@ -172,7 +174,7 @@ cross_cutting:
   note: All of this is application code; the engine gains nothing with receptionist meaning.
 - concern: operation-parity
   applies: true
-  note: Parity green with nothing of this epic excluded.
+  note: Parity green; the only exclusion of this epic is the CLI-only A2A token command.
 - concern: reuse-before-build
   applies: true
   note: The handoff records every package check and what was replaced.

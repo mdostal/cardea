@@ -23,59 +23,60 @@ description: |
   IN SCOPE.
   - Build-time check first, recorded in the pull request: `chat` and `@chat-adapter/slack` (4.48.0 when planned), licence MIT, exact versions pinned with no range, install under `npm ci --ignore-scripts`, whether a state adapter is required (use `@chat-adapter/state-memory` or none; nothing of the SDK is kept on disk), and whether socket mode is reachable through the adapter. If socket mode is not, the story uses `@slack/socket-mode` and `@slack/web-api` directly inside the same boundary directory and says so.
   - `apps/receptionist/src/adapters/channel/chat-sdk/`: the only directory that imports `chat` or `@chat-adapter/*`. It exposes one function that builds a `MessageChannelAdapter` from a platform name, settings and secrets, and maps SDK events to `InboundEvent`. A boundary test fails on any import of those packages elsewhere.
-  - `apps/receptionist/src/adapters/channel/slack/`: descriptor (`channel.slack`, kind `message`, features `text`, `threads`, `edits`, `progress` as the platform allows), strict settings (`mode: socket | webhook`, notice destination), secrets in the receptionist's namespace (app-level token and bot token for socket mode; signing secret and bot token for webhook mode), route template for webhook mode only, offline doctor check.
+  - `apps/receptionist/src/adapters/channel/slack/`: descriptor (`channel.slack`, kind `message`, features `text`, `threads`, `edits`, `progress` as the platform allows), strict settings (`mode: socket | webhook`), secrets in the receptionist's namespace (app-level token and bot token for socket mode; signing secret and bot token for webhook mode; the notice destination is kept there too, so no raw Slack id is in the settings document or the database), route template for webhook mode only, offline doctor check.
   - Socket mode is the default: an outbound connection, no public address, no route. Webhook mode binds one route under `/hooks/<routeId>/events`; the adapter verifies Slack's signature over the raw bytes with a five-minute timestamp window, answers the URL verification challenge, and deduplicates retried events by event id.
   - Identity: kind `slack` added to `ContactIdKind`; the normalised external id is the workspace id and the user id together; assurance `carrier_attested` (every event is authenticated by the socket or the signature). Display names are untrusted fields only. No raw workspace or user id is written to the database.
   - Own messages and messages from other apps and bots are dropped before the runner.
   - Wizard step (D45): prints an app manifest and the exact steps to create the Slack app from it, asks for the tokens with masked input, checks their shape offline, stores them, and asks for the notice destination. Reached through `channels.connect <slug> channel.slack`.
   - `notify` sends a notice to the chosen destination; `send` (operator takeover) writes into the session's direct message.
-  - A fake Slack harness under `apps/receptionist/test/support/` drives the adapter with no network, for the conformance suite and the tests below.
+  - A fake Slack harness under `apps/receptionist/test/support/` drives the adapter with no network, for the tests below and, through `apps/receptionist/test/conformance/message-harnesses/slack.ts`, for the conformance suite.
   - `docs/channels.md`: a Slack section (creating the app, the two modes, what Slack sees, limits).
 
   OUT OF SCOPE. Other platforms, answering in shared channels, slash commands, interactive buttons, files, Slack as an operator command surface, linking a Slack user to a phone number (`c4-contact-identity-linking`), several workspaces on one receptionist.
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0009 or later; registry: 0007 or later). An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0009_contact_links` and `0010_a2a_peers`); a story that needs another takes the next free number after merging `origin/dev`. The parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are never edited by a story: each story asserts its own operations in its own test file and adds its own harness file. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/channel/slack adapters/channel/chat-sdk boundary/chat-sdk`; `scripts/verify`.
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-slack-adapter` from `dev`, pushed before the first edit; one pull request to `dev` titled "Slack text channel through the Chat SDK boundary". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
 acceptance_criteria:
-- 'C4.32 — Given the repository, When the boundary and manifest tests run, Then only files under `apps/receptionist/src/adapters/channel/chat-sdk/`
-  import `chat` or `@chat-adapter/*`, and `apps/receptionist/package.json` pins each of those packages to an exact version
-  with no range. Test: `apps/receptionist/test/boundary/chat-sdk.test.ts` > "one boundary, exact pins"'
-- 'C4.33 — Given `channel.slack` and the fake Slack harness, When the message-channel conformance suite runs, Then every
+- 'C4.34 — Given the repository, When the boundary and manifest tests run, Then only files under `apps/receptionist/src/adapters/channel/chat-sdk/`
+  import `chat` or `@chat-adapter/*`, `apps/receptionist/package.json` pins each of those packages to an exact version with
+  no range, and every `@chat-adapter/*` package is at the version of `chat`; the test names no platform, so later adapters
+  do not edit it. Test: `apps/receptionist/test/boundary/chat-sdk.test.ts` > "one boundary, exact pins"'
+- 'C4.35 — Given `channel.slack` and the fake Slack harness, When the message-channel conformance suite runs, Then every
   case passes. Test: `apps/receptionist/test/conformance/message-channel.test.ts` > "channel.slack"'
-- 'C4.34 — Given socket mode, When the channel starts, Then no route template is bound, no listener on the public side is
+- 'C4.36 — Given socket mode, When the channel starts, Then no route template is bound, no listener on the public side is
   needed and the channel reports running; and given webhook mode, Then one route is bound, a correctly signed event is accepted,
   a wrong signature and a timestamp older than five minutes get 401 with no session, the URL verification challenge is answered,
   and the same event id delivered twice produces one turn. Test: `apps/receptionist/test/adapters/channel/slack/modes.test.ts`
   > "socket by default, signed webhooks second"'
-- 'C4.35 — Given one user in two workspaces and two receptionists, When contact ids are derived, Then all differ, each is
+- 'C4.37 — Given one user in two workspaces and two receptionists, When contact ids are derived, Then all differ, each is
   an opaque `ct_` id, the assurance is `carrier_attested`, a changed display name changes nothing, and no workspace id,
-  user id or display name appears in any database file after a full conversation. Test: `apps/receptionist/test/adapters/channel/slack/identity.test.ts`
+  user id or display name appears in any database file or in the settings document after a full conversation. Test: `apps/receptionist/test/adapters/channel/slack/identity.test.ts`
   > "identity is derived, never stored raw"'
-- 'C4.36 — Given audience `guests` and a scripted model, When a person writes three direct messages and leaves a message,
+- 'C4.38 — Given audience `guests` and a scripted model, When a person writes three direct messages and leaves a message,
   Then each reply arrives whole in the same direct message, the record says `message_taken` with channel id `channel.slack`,
   and a mention in a shared channel gets only the fixed line. Test: `apps/receptionist/test/adapters/channel/slack/conversation.test.ts`
   > "a direct message is a conversation"'
-- 'C4.37 — Given audience `operator_only` and a notice destination, When a message is taken on another channel and a stranger
+- 'C4.39 — Given audience `operator_only` and a notice destination, When a message is taken on another channel and a stranger
   writes to the bot, Then the notice arrives at the destination once and the stranger gets the fixed line with no model
   call. Test: `apps/receptionist/test/adapters/channel/slack/operator-only.test.ts` > "notices in, no conversation"'
-- 'C4.38 — Given messages from the bot''s own user and from another app, When they arrive, Then no turn runs and nothing
+- 'C4.40 — Given messages from the bot''s own user and from another app, When they arrive, Then no turn runs and nothing
   is delivered. Test: `apps/receptionist/test/adapters/channel/slack/own-messages.test.ts` > "bots do not converse"'
-- 'C4.39 — Given the wizard step with scripted answers, When it runs, Then the manifest and steps are printed, token input
+- 'C4.41 — Given the wizard step with scripted answers, When it runs, Then the manifest and steps are printed, token input
   is masked, a token of the wrong shape is refused before anything is stored, the tokens land in the receptionist''s secret
   namespace, and with no token the offline doctor check reports what is missing without a network call. Test: `apps/receptionist/test/adapters/channel/slack/wizard.test.ts`
   > "the wizard obtains the tokens"'
-- 'C4.40 — Given a full run with errors injected in connect, deliver and notify, When logs, events, records and error messages
+- 'C4.42 — Given a full run with errors injected in connect, deliver and notify, When logs, events, records and error messages
   are scanned, Then no token or signing secret appears in any of them. Test: `apps/receptionist/test/adapters/channel/slack/secrets.test.ts`
   > "tokens never leave the secret store"'
-- 'C4.41 — Given a live Slack session and an operator takeover, When the operator sends a line, Then it appears in the direct
+- 'C4.43 — Given a live Slack session and an operator takeover, When the operator sends a line, Then it appears in the direct
   message, model replies stop until the operator hands back, and the events carry kind `message`. Test: `apps/receptionist/test/adapters/channel/slack/takeover.test.ts`
   > "takeover writes into the thread"'
-- 'C4.42 — Given a dropped socket connection, When the fake harness closes it three times, Then the adapter reconnects with
-  a growing delay, open sessions continue, and `status` shows the channel as running again. Test: `apps/receptionist/test/adapters/channel/slack/reconnect.test.ts`
-  > "reconnects without losing sessions"'
+- 'C4.44 — Given a dropped socket connection, When the fake harness closes it three times, Then the adapter reconnects with
+  a delay that grows on the injected clock, open sessions continue, and `status` shows the channel as running again. Test:
+  `apps/receptionist/test/adapters/channel/slack/reconnect.test.ts` > "reconnects without losing sessions"'
 metric:
   name: acceptance tests passing
   target: 11 of 11, with scripts/verify ending VERIFY OK
@@ -131,6 +132,8 @@ risks:
   pull request.'
 - 'The SDK''s webhook-first model fits long-lived connections poorly (reuse brief section 7): the build-time check decides
   before code is written.'
+- 'This is one of the two largest stories of the epic (the boundary, two modes and the wizard step): if it cannot land as
+  one pull request, the builder says so on the ticket and splits off webhook mode.'
 references:
 - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
 - .pHive/epics/cardea-s3-channels/docs/channels-plan.md

@@ -24,30 +24,30 @@ description: |
 
   OUT OF SCOPE. Sending any email, an email channel adapter, mailbox access, deliverability testing with real mailboxes, real recipients, any change under `apps/` or `packages/` source directories.
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0009 or later; registry: 0007 or later). An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migration numbers are fixed in plan section 6 (receptionist database `0009_contact_links` and `0010_a2a_peers`); a story that needs another takes the next free number after merging `origin/dev`. The parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance runner are never edited by a story: each story asserts its own operations in its own test file and adds its own harness file. An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- research/email-study`; `node scripts/research/email-presentation-panel.mjs --dry-run --out <scratch dir>`; `scripts/verify`.
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-email-presentation-study` from `dev`, pushed before the first edit; one pull request to `dev` titled "Study: how an assistant should present itself in outreach email". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
 acceptance_criteria:
-- 'C4.26 — Given `personas.json`, When it is validated, Then it holds between 90 and 110 personas, each with every field,
+- 'C4.28 — Given `personas.json`, When it is validated, Then it holds between 90 and 110 personas, each with every field,
   ids unique, every organisation name and address on an example domain or plainly invented, and the repository''s personal-data
   scan passes over the directory. Test: `apps/receptionist/test/research/email-study.test.ts` > "personas are synthetic
   and complete"'
-- 'C4.27 — Given `options.json`, When it is validated, Then it holds the three disclosure options, at least three signature
+- 'C4.29 — Given `options.json`, When it is validated, Then it holds the three disclosure options, at least three signature
   wordings, both sender options and the three scenarios, and every combination the report cites exists in it. Test: `apps/receptionist/test/research/email-study.test.ts`
   > "options cover the three questions"'
-- 'C4.28 — Given the panel script with `--dry-run` and a scripted model, When it runs twice with the same seed, Then both
+- 'C4.30 — Given the panel script with `--dry-run` and a scripted model, When it runs twice with the same seed, Then both
   outputs are byte-identical, the call count is within 600, nothing is written outside the given directory and no network
   request is made. Test: `apps/receptionist/test/research/email-study-script.test.ts` > "dry run is deterministic and offline"'
-- 'C4.29 — Given `results.json` and the report, When the figures quoted in the report''s results tables are recomputed from
+- 'C4.31 — Given `results.json` and the report, When the figures quoted in the report''s results tables are recomputed from
   the results, Then each matches, and the report names the model id, the date, the call count and the token count from the
   results file. Test: `apps/receptionist/test/research/email-study.test.ts` > "report figures match the results"'
-- 'C4.30 — Given the report, When its structure is checked, Then it has the sections question, sources, requirements, method,
+- 'C4.32 — Given the report, When its structure is checked, Then it has the sections question, sources, requirements, method,
   results, limits, recommendation and "Decision for the operator"; every source line has an address and a read date; the
   limits section says the panel is simulated; and the decision section holds the three questions each with a recommendation
   and `Decided: pending`. Test: `apps/receptionist/test/research/email-study.test.ts` > "report structure and stated limits"'
-- 'C4.31 — Given the repository after this story, When the import graph of `apps/` and `packages/` is checked, Then nothing
+- 'C4.33 — Given the repository after this story, When the import graph of `apps/` and `packages/` is checked, Then nothing
   imports from `scripts/research`, and no file under `apps/*/src` or `packages/*/src` changed in this story''s pull request.
   Test: `apps/receptionist/test/boundary/research-scripts.test.ts` > "research scripts stay outside the application"'
 metric:
