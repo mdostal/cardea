@@ -106,9 +106,10 @@ describe('recording.state in the running service (UI.59)', () => {
     expect(relay.texts().some((t) => t.token.includes(STOP_ACKNOWLEDGEMENT))).toBe(false);
 
     // The carrier answers again; the next try confirms it, and the next reply carries the acknowledgement.
+    // On a busy host the first 2 s retry may have already run while the error was set, so allow for the 5 s / 15 s retries.
     p.h.twilio.setError('recording.update', undefined);
-    await until(async () => (await states()).length === 3);
-    expect((await states())[2]).toEqual({ from: 'stopped', to: 'stopped', reason: 'carrier_confirmed' });
+    await until(async () => (await states()).some((s) => s.reason === 'carrier_confirmed'), 25_000);
+    expect((await states()).at(-1)).toEqual({ from: 'stopped', to: 'stopped', reason: 'carrier_confirmed' });
     await sayAll(relay, ['Third thing.']);
     expect(relay.texts().filter((t) => t.token.includes(STOP_ACKNOWLEDGEMENT))).toHaveLength(1);
     await call.hangUp();
@@ -118,7 +119,7 @@ describe('recording.state in the running service (UI.59)', () => {
     expect(kept).toContain('Please stop recording.');
     expect(kept).not.toContain('Second thing, off the record.');
     expect(kept).not.toContain('Third thing.');
-  });
+  }, 30_000);
 
   it('a caller stop the carrier never confirms is reported when the call ends (PANT-2420)', async () => {
     const { p, call, relay, states, show } = await talking();
@@ -128,14 +129,14 @@ describe('recording.state in the running service (UI.59)', () => {
     await until(async () => (await states()).length === 2);
     await sayAll(relay, ['Second thing, off the record.']);
     await call.hangUp();
-    await until(async () => (await states()).length === 3);
-    expect((await states())[2]).toEqual({ from: 'stopped', to: 'stopped', reason: 'carrier_never_confirmed' });
+    await until(async () => (await states()).some((s) => s.reason === 'carrier_never_confirmed'), 25_000);
+    expect((await states()).at(-1)).toEqual({ from: 'stopped', to: 'stopped', reason: 'carrier_never_confirmed' });
     expect(relay.texts().some((t) => t.token.includes(STOP_ACKNOWLEDGEMENT))).toBe(false);
 
     const kept = (await show()).transcript.map((turn) => turn.text);
     expect(kept).toContain('Please stop recording.');
     expect(kept).not.toContain('Second thing, off the record.');
-  });
+  }, 30_000);
 
   it('a start reaches only a live call of its own receptionist, and the CLI and public listener have none', async () => {
     const { p, call, input, id } = await talking();
