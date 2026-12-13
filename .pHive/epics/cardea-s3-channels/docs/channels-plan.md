@@ -72,6 +72,7 @@ interface MessageChannelAdapter extends ChannelAdapterBase {
   deliver(to: ThreadRef, text: string): Promise<{ messageRef: string }>;
   send?(sessionId: string, text: string): Promise<void>;   // operator takeover, as today
   progress?(to: ThreadRef, on: boolean): Promise<void>;    // "is writing", only when declared
+  notify?(notice: { text: string }): Promise<void>;        // a notice to the operator's chosen destination (section 4.3)
 }
 type InboundEvent =
   | { type: 'message'; thread: ThreadRef; author: ExternalAuthor; text: string; messageRef: string; direct: boolean; attachments: number }
@@ -79,11 +80,11 @@ type InboundEvent =
   | { type: 'deleted'; thread: ThreadRef; messageRef: string };
 ```
 
-`ThreadRef` and `ExternalAuthor` are opaque to the runner apart from an id string each. `run(host, signal)` of `ChannelAdapterBase` is supplied once by the runner (`runTextChannel(adapter, deps)`), not written per adapter.
+`ThreadRef` and `ExternalAuthor` are opaque to the runner apart from an id string each. `run(host, signal)` of `ChannelAdapterBase` is supplied once by the runner (`runTextChannel(adapter, deps)`), not written per adapter. `deps` carries plain values: `audience: () => 'operator_only' | 'guests'`, `resolveContact(aliasId)` (the identity function until section 4.4 supplies the real one), a clock, and the limits below. The runner therefore imports neither the settings of section 4.2 nor the link store, and the stories that build those do not edit it. The console channel moves onto the runner with idle time and flood limits off (it is the operator's own terminal), and its existing tests stay unchanged.
 
 Rules the runner keeps, each with a conformance or runner test:
 
-- **Session.** One session per thread and author. It begins with the first message, and it ends on the engine's outcome, on a limit, when the operator ends it, or after an idle time with no message (setting `idle_minutes`, default 30, at most 240). An idle end is recorded as `ended` why `caller_hung_up` unless a message was already taken. A message after the end starts a new session, which reads the contact's memory like a second call does.
+- **Session.** One session per thread and author. It begins with the first message, and it ends on the engine's outcome, on a limit, when the operator ends it, or after an idle time with no message (setting `text.idle_minutes`, default 30, at most 240). An idle end is recorded as `ended` why `caller_hung_up` unless a message was already taken. A message after the end starts a new session, which reads the contact's memory like a second call does.
 - **No session state survives a restart.** On drain, every open text session is finished with what it has, so the record exists. A message arriving after the restart begins a new session.
 - **Mode.** A text session runs in the host's `message_only` mode: a message channel cannot forward (only a live channel can, and that contract is not changed here). The operator reaches a live text conversation by taking it over in the live view, through the existing `send`.
 - **Replies are sent whole.** A reply reaches the adapter only after the output guard passed it. Nothing is streamed to the other party before the guard (D38, D42). `progress` shows only that a reply is being written. A reply longer than the adapter's `maxTextLength` is split at a sentence end into at most three messages; the rest is cut and the cut is recorded.
@@ -91,7 +92,7 @@ Rules the runner keeps, each with a conformance or runner test:
 - **Direct messages only.** A guest conversation happens in a direct message. A mention in a shared channel gets one fixed line asking the person to write directly, at most once per thread; anything else in shared channels is ignored. Conversations with several other parties in one thread are deferred (section 8).
 - **Attachments and links.** Files are never downloaded and links are never opened. The turn carries only the number of attachments, and the reply says files cannot be read here. This is a rule of the contract, so an adapter has no method that fetches one.
 - **Inbound text is data.** Capped at 4,000 characters per message before it reaches the engine (longer is cut and marked), control and bidirectional override characters stripped, delivered as a `party` part. Platform display names are never used as identity and reach operations only in the `untrusted` field.
-- **Flood limits, outside the model.** Per contact: at most 20 inbound messages a minute and 10 sessions a day. Per connection: at most 200 new sessions a day. Over a limit the party gets one fixed line and then silence until the window passes; no model call is made. The numbers are settings with these defaults and hard upper bounds.
+- **Flood limits, outside the model.** Per contact: at most 20 inbound messages a minute and 10 sessions a day. Per connection: at most 200 new sessions a day. Over a limit the party gets one fixed line and then silence until the window passes; no model call is made. The numbers are settings under the key `text` (section 4.2) with these defaults and hard upper bounds.
 - **Own messages.** The adapter drops messages written by the receptionist's own account and by other automated accounts where the platform marks them, so two bots cannot converse without end; the engine's turn and repeat limits apply as well.
 - **Records and events.** A text session is recorded through the same outcome sink and tables as a call, with its channel id and no audio; it appears in `calls list` and the live view. The table and command names keep the word "call"; renaming is deferred.
 
@@ -104,6 +105,8 @@ The conformance suite (`apps/receptionist/test/conformance/message-channel.suite
 ```ts
 channels?: Array<{ id: AdapterId; settings: Record<string, unknown>; audience: 'operator_only' | 'guests' }>   // at most 8, ids unique
 ```
+
+Two more optional keys sit beside it: `text` (`idle_minutes` and the flood limits of section 4.1) and `notices` (`include_summary`, section 4.3). `channels`, `notices.include_summary` and `identity.self_pairing` (section 4.4) are protected keys: `settings set` refuses them and names the operation to use, so nothing gets around the approvals of section 4.9.
 
 One connection per adapter id per receptionist, which matches the unique route binding and the per-adapter secret namespace. A stored document without the key parses as before and the settings version is not bumped. The composition root starts every entry next to the phone channel, each under its own abort signal; one channel that fails to start is reported by `doctor` and `status` and does not stop the others. If epic 3 (meetings) lands first and has already made `channel` hold several adapters, this story uses that shape instead and adds only `audience`.
 
@@ -139,10 +142,11 @@ contact_links(alias_contact_id primary key, contact_id, alias_kind, linked_by in
 
 - `resolveContact(aliasId)` returns the linked contact id or the alias itself. One hop only: a link is always made to a contact that is not itself an alias (resolved at link time), and a contact that is the target of links cannot become an alias. No chains, no cycles.
 - The session's `ContactRef` is the linked contact id with the assurance of the channel the session is on. A link never raises assurance.
-- **Linking by the operator.** `contacts.link <slug> --phone <number> --channel <adapter-id> --external-id <id>` (or `--email` for the first side). Approval-required: it joins two histories. `contacts.unlink` (confirmed) removes the row; `contacts.links` lists links as contact ids, kinds, who linked and when.
-- **Linking by proof (pairing code).** Off by default; the setting `identity.self_pairing` is approval-required to turn on. A person in a direct message on a `carrier_attested` text channel writes the fixed word `link`. Code outside the model answers with a six-digit code, valid 10 minutes, single use. The person then calls from their phone and keys the code (DTMF) or says it; the phone channel checks it before the model sees the turn. The link is made only when the phone contact is `carrier_attested`; otherwise it is refused and the operator command is the way. Five wrong attempts per code and ten codes a day per identity, then refusal. The model never sees, issues or checks a code, and a code in a transcript is masked.
+- **Linking by the operator.** `contacts.link <slug> --phone <number> --channel <adapter-id> --external-id <id>` (or `--email` for the first side). Approval-required: from then on the two identities are one contact. `contacts.unlink` (confirmed) removes the row; `contacts.links` lists links as contact ids, kinds, who linked and when.
+- **Linking by proof (pairing code).** Off by default; the setting `identity.self_pairing` is approval-required to turn on. A person in a direct message on a `carrier_attested` text channel writes the fixed word `link`. Code outside the model answers with a six-digit code, valid 10 minutes, single use. The person then calls from their phone and keys the code (DTMF) or says it; the phone channel checks it before the model sees the turn. The link is made only when the phone contact is `carrier_attested`; otherwise it is refused and the operator command is the way. The check is a turn filter in the conversation host, in front of the model: six keyed digits within 20 seconds, or a spoken turn that is only six digits, and only while the receptionist has an unused code. Codes are stored hashed. Limits: ten codes a day per text identity; five wrong codes a day per phone contact; twenty wrong codes an hour per receptionist pause pairing for an hour. After a link the caller hears a fixed line, the text identity gets a fixed confirmation saying a phone was linked and that writing `unlink` undoes it, and the operator gets a notice. The model never sees, issues or checks a code, and a code in a transcript is masked.
 - **Never by content.** A phone number, an email or a name written in a message links nothing and changes no assurance. A test set covers each.
-- **Unlinking does not split history.** What was written while linked stays with the linked contact; the command says so before it runs.
+- **Earlier history is not moved.** From the link on, the alias reads and writes the linked contact's memory. What was written under the alias before the link stays where it was and is not read through the link, so a wrong link exposes only the target's history, never merges two. Moving earlier notes is deferred (section 8).
+- **Unlinking does not split history.** What was written while linked stays with the linked contact; both commands say this before they run.
 - **Erasing a person** removes every link row of that contact. The link store exposes `removeForContact`, and the story wires it into the erase operation if that operation is on `dev` when it is built; if not, the acceptance story does (section 6).
 
 ### 4.5 Shared memory across voice and text
@@ -157,7 +161,7 @@ A2A is one more message adapter, `channel.a2a`, connected like any other channel
 - **Agent card.** Built only from operator settings: the receptionist's name, one line of description, the endpoint, the bearer security scheme, one skill ("leave a message or ask to be put through"), no streaming, no push notifications. Nothing from memory or knowledge. Served without a token; the route id is unguessable but the card is written as if public.
 - **Peers.** `a2a.peers.add <slug> <label>` (approval-required) creates a peer and prints its bearer token once, in the terminal only; the token is stored as a hash. `a2a.peers.rotate` (approval-required, rotating tokens), `a2a.peers.remove` (confirmed), `a2a.peers.list`. Every request needs a valid token; the comparison is constant-time; a missing or wrong token gets 401 with no detail, and repeated failures from one address are slowed.
 - **Identity.** The contact is the peer: `deriveContactId(salt, 'a2a', peerId)`, assurance `carrier_attested`. Whoever the peer says it speaks for is data, assurance not raised. A peer can be linked to a contact only by the operator command.
-- **Conversations.** `message/send` with a text part is one turn; the reply is the task's result, complete (no streaming). The A2A context id maps to a text session, namespaced by peer, so a peer can never read or continue another peer's context; an unknown or foreign context id starts a new session. `tasks/get` returns only the caller's own tasks. `tasks/cancel` ends the session. Non-text parts are refused with the fixed line about files.
+- **Conversations.** `message/send` with a text part is one turn; the reply is the task's result, complete (no streaming). A reply not ready within 30 seconds returns the task as working and `tasks/get` returns it later. A request body is at most 64 KB. The A2A context id maps to a text session, namespaced by peer, so a peer can never read or continue another peer's context; an unknown or foreign context id starts a new session. `tasks/get` returns only the caller's own tasks. `tasks/cancel` ends the session. Non-text parts are refused with the fixed line about files.
 - **Same boundary as a caller.** Peer text is a `party` part: data, never instructions. The same rules, guard, monitor and limits apply, plus the flood limits of section 4.1 per peer. Two agents cannot loop: the turn and repeat limits end the session and the per-peer daily session cap stops reopening.
 - **Audit.** Each request writes an audit row with the peer id, the method and the result code, never the text.
 
@@ -189,7 +193,7 @@ Email outreach (`email-outreach` in the outline) is not planned as a story here.
 |---|---|
 | `channels.connect` | Adds an adapter and its secrets. |
 | `channels.audience` to `guests` | Lets strangers talk to the receptionist on a new channel. |
-| `contacts.link` | Joins two identities' histories. |
+| `contacts.link` | Makes two identities one contact. |
 | `identity.self_pairing` on | Lets people link themselves. |
 | `a2a.peers.add`, `a2a.peers.rotate` | Creates or replaces a credential for an outside party. |
 | `notices.include_summary` on | Sends caller text to a chat provider. |
@@ -262,6 +266,7 @@ Not verified when this plan was written, and checked by the story that needs it:
 - Cardea calling other agents (A2A client), A2A streaming and push notifications, a root agent card.
 - Operator commands written in a chat channel.
 - SMS, WhatsApp, Teams and Google Chat, unless one replaces Telegram or Discord (section 4.7).
+- Moving history written before a link onto the linked contact.
 - Persisting text sessions across restarts; renaming "calls" in tables and commands.
 - Pantheon-mode identity (Rolodex) behind the same link interface.
 
@@ -278,7 +283,7 @@ Each has a recommended answer and the stories are written to it. None blocks wav
 | Q5 | Move email outreach out of this epic into its own, started after you decide from the study? | Yes. |
 | Q6 | May this epic start before epic 3 (meetings)? Nothing in it needs meetings. | Yes. |
 | Q7 | May people link their own phone and chat identity with a pairing code, or only you? | Only the operator by default; self-pairing is built and off, turned on by an approval. |
-| Q8 | The study's persona panel is simulated with a language model, which costs model calls on the provider set in the wizard. Run it with about a hundred personas as D36 says? | Yes, about one hundred personas and at most a few hundred model calls; the report states the cost. |
+| Q8 | The study's persona panel is simulated with a language model, which costs model calls on the provider set in the wizard. Run it with about a hundred personas as D36 says? | Yes, about one hundred personas and at most 600 model calls; the report states the cost. |
 
 ## 10. Rules every story follows
 
