@@ -297,6 +297,9 @@ export interface KnowledgeService {
   ): Promise<Contact>;
 }
 
+/** One receptionist's knowledge, open until `close()`. */
+export type KnowledgeAccess = KnowledgeService & { close(): Promise<void> };
+
 /** Builds the knowledge service over one receptionist's stores. */
 export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeService {
   const now = deps.now ?? (() => new Date());

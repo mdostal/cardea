@@ -8,6 +8,7 @@ import type { TalkSessions } from '../channels/local/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
+import type { KnowledgeAccess } from '../knowledge/service.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
@@ -331,6 +332,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
+  /**
+   * The operator knowledge and contacts of one receptionist (M5-K). The caller closes it. Absent in
+   * a process built without an adapter mechanism, where the knowledge operations fail naming why.
+   */
+  knowledge?(home: HomePath, slug: Slug): Promise<KnowledgeAccess>;
   /**
    * The recording controls of one receptionist's live calls. Absent in a process that runs no calls
    * (the CLI), where `calls.recording.stop` and `.start` fail naming why.

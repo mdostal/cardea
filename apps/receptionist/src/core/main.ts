@@ -54,6 +54,7 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
+import { openKnowledge } from './knowledge.js';
 import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
@@ -194,6 +195,7 @@ export function instanceServices(
       bind: (home, slug) => phone.bind(home, slug),
     },
     tunnelStatus: readTunnelStatus,
+    knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
