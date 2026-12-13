@@ -55,7 +55,10 @@ export const DIAL_DIGITS_PATTERN = /^[0-9*#,w]{1,64}$/;
 export const MeetingJoinTargetSchema = z.strictObject({
   platform: MeetingPlatformSchema,
   /** Validated by the invitation parser and never fetched by Cardea's core. Never logged; shown only masked. */
-  link: z.url({ protocol: /^https$/ }).max(2048).optional(),
+  link: z
+    .url({ protocol: /^https$/ })
+    .max(2048)
+    .optional(),
   /** Never logged; shown only masked. */
   dialIn: z
     .strictObject({

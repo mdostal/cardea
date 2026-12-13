@@ -21,7 +21,9 @@ export const RECORDING_PATH_STATEMENTS: Readonly<Record<RecordingPath, string>> 
 /** The statements, in the order the wizard shows them. */
 export const RECORDING_PATHS_TEXT = [
   'What is recorded, by how a caller reaches the receptionist:',
-  ...(['phone', 'browser_voice', 'terminal', 'text', 'meeting'] as const).map((path) => `- ${RECORDING_PATH_STATEMENTS[path]}`),
+  ...(['phone', 'browser_voice', 'terminal', 'text', 'meeting'] as const).map(
+    (path) => `- ${RECORDING_PATH_STATEMENTS[path]}`,
+  ),
   'A caller can ask for recording to stop and it stops; nobody on a call can start it or change this setting.',
 ].join('\n');
 

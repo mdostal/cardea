@@ -190,7 +190,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
 function endHow(outcome: ReturnType<LiveConversation['outcome']>): EndHow {
   if (outcome === undefined) return { by: 'caller_hung_up' };
   if (outcome.action.type === 'forward') {
-    return { by: 'forward_result', result: { targetId: outcome.action.targetId, mode: 'simulated', reached: 'unknown' } };
+    return {
+      by: 'forward_result',
+      result: { targetId: outcome.action.targetId, mode: 'simulated', reached: 'unknown' },
+    };
   }
   return { by: 'engine' };
 }
