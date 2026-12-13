@@ -62,5 +62,11 @@ npm run smoke:service
 step container-check
 npm run container:check
 
+step audit-check
+npm run audit:check
+
+step release-dry-run
+npm run release:dry-run
+
 commit="$(git rev-parse --short=12 HEAD)"
 printf '\nVERIFY OK %s %s\n' "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
