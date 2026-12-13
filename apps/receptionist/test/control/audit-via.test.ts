@@ -1,0 +1,185 @@
+// B6b.10: every mutating operation (generated from the registry) writes an audit row with `via`
+// equal to `cli`, `api` or `mcp` and no value or secret; approval audit kinds copy `requesting_surface` into `via`.
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { createApprovalStore } from '../../src/control/approvals/store.js';
+import { createMcpServer } from '../../src/control/mcp/server.js';
+import { createOperatorServer } from '../../src/http/operator.js';
+import { createOperationContext } from '../../src/operations/context.js';
+import { operations } from '../../src/operations/index.js';
+import { createOperationRegistry } from '../../src/operations/registry.js';
+import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
+import { openStore } from '../../src/store/sqlite.js';
+import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
+import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { makeHome, onCleanup } from '../store/fixtures.js';
+
+const MUTATING_OPS: readonly AnyOperation[] = operations.operations.filter((op) => op.mutates);
+
+/** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
+const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> }> = {
+  init: {
+    input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
+    output: { home: '/tmp/home', receptionist: 'studio', created: ['home'], existed: [], next: 'cardea start' },
+  },
+  'receptionist.add': {
+    input: { slug: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
+    output: { slug: 'studio', recovered: false, next: 'cardea start' },
+  },
+  'settings.set': {
+    input: { slug: 'studio', key: 'type', value: 'full' },
+    output: { receptionist: 'studio', setting: 'type', changed: true, revision: 2, next: 'cardea settings show studio' },
+  },
+  'settings.adapter': {
+    input: { slug: 'studio', capability: 'memory', adapter: 'memory.builtin' },
+    output: { receptionist: 'studio', setting: 'adapters.memory', changed: true, revision: 2, next: 'cardea settings show studio' },
+  },
+  'settings.wizard': {
+    input: { slug: 'studio', capability: 'memory' },
+    output: { receptionist: 'studio', capability: 'memory', adapter: 'memory.builtin', changed: true, revision: 2, next: 'cardea settings show studio' },
+  },
+  'settings.install.set': {
+    input: { key: 'public_base_url', value: 'https://calls.example.com' },
+    output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
+  },
+  'token.rotate': {
+    input: { confirm: 'rotate', scope: 'read' },
+    output: { rotated: true, tokenId: 'tok-new-1' },
+  },
+  'messages.mark_read': {
+    input: { slug: 'studio', id: 'msg-1' },
+    output: { id: 'msg-1', read_at: '2026-01-01T00:00:00.000Z', changed: true },
+  },
+  'calls.recording.stop': {
+    input: { slug: 'studio', session_id: 'call-1' },
+    output: { session_id: 'call-1', recording: 'stopped', changed: true },
+  },
+  'numbers.buy': {
+    input: { slug: 'studio', country: 'US', number: '+14155550100' },
+    output: { receptionist: 'studio', number: '+14155550100', how: 'bought', next: 'cardea numbers bind studio' },
+  },
+  'numbers.bind': {
+    input: { slug: 'studio' },
+    output: { receptionist: 'studio', number: '+14155550100', bound: 'now', next: 'cardea start' },
+  },
+  'phone.setup': {
+    input: { slug: 'studio' },
+    output: { receptionist: 'studio', state: 'ready', lines: ['Phone ready.'] },
+  },
+  'talk.start': {
+    input: { slug: 'studio' },
+    output: { session_id: 'sess-1', opening_line: 'Hello.' },
+  },
+  'talk.say': {
+    input: { session_id: 'sess-1', text: 'Hi' },
+    output: { session_id: 'sess-1', replies: ['Hello.'], outcome: null },
+  },
+  'talk.end': {
+    input: { session_id: 'sess-1' },
+    output: { session_id: 'sess-1', outcome: { kind: 'ended', why: 'operator' } },
+  },
+  'ui.sessions.revoke': {
+    input: { id: 'ui_0123456789abcdef' },
+    output: { revoked: true, id: 'ui_0123456789abcdef' },
+  },
+};
+
+describe('control/audit-via (B6b.10)', () => {
+  it('each mutating operation audits its surface', async () => {
+    expect(MUTATING_OPS.length).toBeGreaterThan(0);
+
+    for (const op of MUTATING_OPS) {
+      const fixture = FIXTURES[op.name];
+      expect(fixture, `missing fixture for mutating op ${op.name}`).toBeDefined();
+
+      const home = makeHome();
+      const sys = await openSystemStore(home);
+      await sys.close();
+
+      // Build a single-op registry with a stub handler and no approval gate so we test the audit path directly.
+      const stubOp: AnyOperation = {
+        ...op,
+        class: undefined,
+        approvalRequiredWhen: undefined,
+        confirm: undefined,
+        handler: async () => fixture!.output,
+      };
+      const reg = createOperationRegistry([stubOp]);
+      const services = {} as OperationServices;
+
+      // 1. CLI
+      if (op.surfaces.cli) {
+        const ctx = createOperationContext({ home, via: 'cli', actor: 'operator', services });
+        await reg.invoke(ctx, op.name, fixture!.input, { confirmed: true });
+      }
+
+      // 2. API
+      if (op.surfaces.api) {
+        const app = createOperatorServer({
+          version: 'test',
+          host: '127.0.0.1',
+          port: 0,
+          logger: captureLogger().log,
+          api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+          control: createApiPlugin(reg, { home, services }),
+        });
+        await app.ready();
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/v1/operations/${op.name}`,
+          headers: bearer(TOKEN),
+          payload: fixture!.input,
+        });
+        expect(res.statusCode, `API ${op.name}`).toBe(200);
+        await app.close();
+      }
+
+      // 3. MCP
+      if (op.surfaces.mcp) {
+        const mcp = createMcpServer(reg, { home, services }, { scope: 'full' });
+        const res = await mcp.callTool(op.name, fixture!.input, { clientName: 'test-mcp-client' });
+        expect(res.isError, `MCP ${op.name}`).toBeFalsy();
+        await mcp.close();
+      }
+
+      // Verify one `operation_executed` row per enabled surface with the exact `via` value.
+      const db = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
+      const rows = await db.all<{ kind: string; operation: string; via: string; client: string | null; token_id: string | null }>(
+        "select kind, operation, via, client, token_id from system_audit where kind = 'operation_executed' and operation = ?",
+        [op.name],
+      );
+      await db.close();
+
+      const expectedVias = [
+        ...(op.surfaces.cli ? ['cli'] : []),
+        ...(op.surfaces.api ? ['api'] : []),
+        ...(op.surfaces.mcp ? ['mcp'] : []),
+      ];
+      expect(rows.map((r) => r.via), `${op.name} audited vias`).toEqual(expectedVias);
+    }
+
+    // Also verify approval audit kinds copy `requesting_surface` into `via`.
+    const home = makeHome();
+    const sys = await openSystemStore(home);
+    await sys.close();
+    const db = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
+    onCleanup(() => db.close());
+    const approvals = createApprovalStore(db);
+    await approvals.request({
+      operation: 'settings.set',
+      receptionistSlug: 'studio',
+      input: { slug: 'studio', key: 'response_rules.may_respond', value: 'true' },
+      summary: 'Enable responding',
+      surface: 'mcp',
+    });
+    const approvalRow = await db.get<{ kind: string; requesting_surface: string; via: string }>(
+      "select kind, requesting_surface, via from system_audit where kind = 'approval_requested'",
+    );
+    expect(approvalRow).toEqual({
+      kind: 'approval_requested',
+      requesting_surface: 'mcp',
+      via: 'mcp',
+    });
+  });
+});

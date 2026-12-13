@@ -211,8 +211,8 @@ export function sanitizeClientName(raw: string | undefined): string | undefined 
   return cleaned.slice(0, MAX_AUDIT_CLIENT_LENGTH);
 }
 
-/** A token id in audit rows: opaque id, never a token value. */
-const auditTokenId = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
+/** A token id in audit rows: opaque id (e.g. `sha256:...` or `tok_...`), never a token value. */
+const auditTokenId = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
 
 /** A sanitized client name in audit rows (capped at 64 chars, no control chars). */
 const auditClientName = z

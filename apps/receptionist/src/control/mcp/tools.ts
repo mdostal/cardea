@@ -60,8 +60,13 @@ export function operationToMcpTool(
         ...(tokenId !== undefined ? { tokenId } : {}),
       });
       try {
+        const opDeclaresConfirm = op.input instanceof z.ZodObject && 'confirm' in op.input.shape;
         const cleanForGate =
-          rawInput !== null && typeof rawInput === 'object' && !Array.isArray(rawInput) && 'confirm' in rawInput
+          !opDeclaresConfirm &&
+          rawInput !== null &&
+          typeof rawInput === 'object' &&
+          !Array.isArray(rawInput) &&
+          'confirm' in rawInput
             ? (() => {
                 const { confirm: _c, ...rest } = rawInput as Record<string, unknown>;
                 return rest;
