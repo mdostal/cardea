@@ -415,7 +415,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     const refused = await h.services.settingsWizard(h.home, {
       slug: 'studio' as Slug,
       capability: 'memory',
-      answers: { 'adapters.memory': 'memory.other', [MEMORY_KEY]: '[provided]' },
+      answers: { 'adapters.memory': 'memory.other' },
       secrets: new Map([[MEMORY_KEY, Secret.of(HANDED)]]),
       by: BY,
     });
