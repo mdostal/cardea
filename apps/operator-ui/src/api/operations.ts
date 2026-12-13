@@ -83,6 +83,58 @@ export interface CallEvent {
   data: Record<string, unknown>;
 }
 
+/** One field of a wizard step as `wizard.next` returns it (the foundation's plan field). */
+export interface WizardFieldView {
+  name: string;
+  label: string;
+  kind: 'text' | 'secret' | 'choice' | 'boolean' | 'number';
+  required: boolean;
+  choices?: string[];
+  help?: string;
+  default?: string | boolean;
+  suggested?: string | boolean;
+  silent?: boolean;
+  labels?: { yes: string; no: string };
+}
+
+export interface WizardStepView {
+  id: string;
+  title: string;
+  help?: string;
+  fields: WizardFieldView[];
+}
+
+/** One answer of the wizard: text (numbers as text) or a yes/no. */
+export type WizardAnswers = Record<string, string | boolean>;
+
+/** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
+export interface WizardNext {
+  next: WizardStepView | null;
+  steps: { id: string; title: string }[];
+  unavailable: string[];
+  progress: { index: number; total: number };
+  problems: { field: string | null; message: string }[];
+  /** Whether each protected value is held, and the terminal command that sets it. Never the value. */
+  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  review: string[];
+}
+
+/** What `settings.show` returns (f5-settings-model). */
+export interface SettingsView {
+  receptionist: string;
+  revision: number;
+  settings: { setting: string; value: string | number | boolean }[];
+  adapters: { capability: string; adapter: string | null; settings: string }[];
+}
+
+/** What a settings change returns. */
+export interface SettingChange {
+  receptionist: string;
+  setting: string;
+  changed: boolean;
+  revision: number;
+  next: string;
+}
 /**
  * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
  * is simulated: `target_label` is the configured target's label, never a number.
@@ -108,6 +160,28 @@ export interface Operations {
   'messages.mark_read': {
     input: { slug: string; id: string };
     output: { id: string; read_at: string; changed: boolean };
+  };
+  'wizard.next': {
+    input: { slug?: string; capability?: string; preset?: string; answers: WizardAnswers };
+    output: WizardNext;
+  };
+  'receptionist.add': {
+    /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
+    input: WizardAnswers & { slug: string; brand: string; blurb: string };
+    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
+  };
+  /** Reconfigures one capability of a receptionist (f6-settings-wizard-cmd; not on `dev` yet, built against its seam). */
+  'settings.wizard': {
+    input: { slug: string; capability?: string; answers: WizardAnswers };
+    output: { receptionist: string; next: string };
+  };
+  'settings.show': { input: { slug: string }; output: SettingsView };
+  'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
+  'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
+  'settings.install.show': { input: Record<string, never>; output: { public_base_url: string | null } };
+  'settings.install.set': {
+    input: { key: string; value: string };
+    output: { setting: string; changed: boolean; next: string };
   };
   'talk.start': { input: { slug: string; caller_label?: string }; output: { session_id: string } };
   'talk.say': {
