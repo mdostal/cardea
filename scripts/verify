@@ -2,7 +2,8 @@
 # Runs every local check in order and stops at the first failure.
 # The Pantheon gate runs it as step `verify`; scripts/gate-summary wraps it.
 # smoke needs TMPDIR (or CARDEA_SMOKE_SCRATCH) pointing outside the repository.
-# Later phases add container-check (F3b) and audit (F7).
+# container-check prints a skip notice and passes when no container engine answers.
+# A later phase adds audit (F7).
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -57,6 +58,9 @@ npm run smoke
 
 step smoke-service
 npm run smoke:service
+
+step container-check
+npm run container:check
 
 commit="$(git rev-parse --short=12 HEAD)"
 printf '\nVERIFY OK %s %s\n' "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

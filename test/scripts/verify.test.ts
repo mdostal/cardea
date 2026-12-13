@@ -19,6 +19,7 @@ const STEPS = [
   'run docs-check',
   'run smoke',
   'run smoke:service',
+  'run container:check',
 ];
 
 function runVerify(failOn?: string) {
