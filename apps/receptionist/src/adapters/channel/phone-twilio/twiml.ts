@@ -49,6 +49,9 @@ export function connectRelay(input: ConnectRelayInput): string {
     ...(input.language === undefined ? {} : { language: input.language }),
     interruptible: input.interruptible ? 'any' : 'none',
     dtmfDetection: true,
+    // Unfinished speech is reported too, with `last: false`: it never starts a turn, it only says that
+    // the caller is still talking, so the silence limit does not cut them off.
+    partialPrompts: true,
   });
   relay.parameter({ name: 'mode', value: input.parameters.mode });
   return response.toString();

@@ -196,6 +196,8 @@ export function withReplyTranslation(host: EventingHost, deps: ReplyTranslationD
         handler,
         tick: () => inner.tick(),
         outcome: () => inner.outcome(),
+        noteInterrupted: (heardText) => inner.noteInterrupted?.(heardText),
+        noteActivity: () => inner.noteActivity?.(),
         finish: (how) => inner.finish(how),
       };
       return conversation;

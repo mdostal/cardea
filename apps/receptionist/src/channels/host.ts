@@ -160,6 +160,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         signal: live.signal,
         tick: () => live.tick(),
         outcome: () => live.outcome(),
+        noteInterrupted: (heardText: string) => live.noteInterrupted?.(heardText),
+        noteActivity: () => live.noteActivity?.(),
         finish: recording
           ? async (how: EndHow) => {
               try {

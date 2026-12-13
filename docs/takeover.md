@@ -53,7 +53,7 @@ A confirmed control first answers `confirm_required` with the sentence to confir
 ## What stays the same in both modes
 
 - **The rules.** Nothing you or the caller say during a takeover becomes a rule or an instruction to the model. Your line is spoken and is history; there is no way to whisper a hint that only the model hears, because that would be a second way to instruct it. A fact counts as given only when the caller said it: the caller's lines to you count, yours do not.
-- **The limits and the monitor.** Turns, duration, cost and silence are counted while you hold the conversation, and they can end it. Silence matters most: after the silence limit (15 seconds with the default limits) with nobody speaking, the call is closed with the configured line. Each line you say starts it again.
+- **The limits and the monitor.** Turns, duration, cost and silence are counted while you hold the conversation, and they can end it. Silence matters most: after the silence limit (15 seconds with the default limits) with nobody speaking, the call is closed with the configured line. The count starts again after each line you say, once it has been spoken, and each time the caller talks.
 - **The targets.** A forward goes to a target in the receptionist's settings, named by its id. No control has a field for a number. The questions that normally come before a forward do not hold yours back; the check of the target does. When nobody answers, the caller can leave a message, as after any failed forward.
 - **What is kept.** Your lines are in the transcript as `operator` and in the call's events with `by: operator`. After the recording is stopped they are no more kept than the rest.
 
