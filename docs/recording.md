@@ -37,10 +37,23 @@ A caller who says "stop recording", "don't record this call", "turn off the reco
 
 - The decision is made by a fixed list of phrases in code (`recording/stop-detector.ts`), not by the model. It is deliberately narrow: a phrase it misses leaves recording on, and the caller can say it again in the announced words.
 - The carrier recording stops. No further words of the conversation are kept: the transcript ends with the turn that asked, and the call's events after it carry no text. The message or summary of the call is still kept.
-- The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the recording really stopped.
+- The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the carrier confirmed that the recording stopped (see [below](#when-the-carrier-does-not-confirm-the-stop)).
 - The model is told once, as data: "recording was stopped at the caller's request". It decided nothing.
 - One audit row `recording_state_changed` is written: the session id, `recording` to `stopped`, the reason. It holds nothing that was said.
 - It is final for that call: the operator cannot start it again either. Saying it twice does nothing more.
+
+### When the carrier does not confirm the stop
+
+The carrier is asked to stop its audio recording, and its answer can fail (an error, a timeout). The transcript does not wait for it: nothing said after the request is kept, whatever the carrier does. For the audio:
+
+- **The model is told the truth.** Instead of "recording was stopped at the caller's request" it is told, once, as data: "the caller asked to stop the recording; no more of the conversation is kept, but the carrier has not confirmed that the audio recording stopped" (for an operator stop, "the operator asked"). It is never told that the recording stopped.
+- **The caller hears nothing fixed yet.** "I have stopped the recording." is not spoken while the stop is unconfirmed, and saying the phrase again does not make it spoken.
+- **The stop is tried again** for that carrier recording: after 2, 5 and 15 seconds (`STOP_RETRY_DELAYS_MS` in `recording/control.ts`), and once more when the call ends; a try that is waiting is made at once then. The retries go to the recording that failed, never to one started later.
+- **A later try that succeeds** tells the model, once and as data, "recording was stopped at the caller's request", and the caller hears "I have stopped the recording." before the next reply. A success at the end of the call says nothing to anyone on it, because there is nobody left to tell.
+- **What the carrier did is recorded.** Each outcome is a `recording.state` event with `carrier`: `unconfirmed` with the stop itself, then `confirmed`, or `never_confirmed` when the try at the end of the call failed too. The later ones go from `stopped` to `stopped`. Each also writes an audit row `recording_carrier_stop` (actor `system`): the session id, the outcome in `to_value`, the reason. It holds nothing that was said.
+- **The operator is warned.** While a stop is unconfirmed the live panel says "The carrier has not confirmed that the audio recording stopped. Cardea is trying again." under the recording line; after `never_confirmed`, the ended call's header says "the carrier never confirmed the audio stopped". Then check the recording at the carrier yourself: Cardea does not delete carrier recordings.
+
+An operator stop that the carrier does not confirm answers with an error that says so; the state is `stopped` all the same, and the tries and reports above apply.
 
 A caller cannot start a recording, turn one back on, or change any setting, whatever they say and whatever the model answers: the model has no action for recording, and the only control the conversation holds is `stop`.
 
@@ -72,7 +85,7 @@ Starting is not an MCP tool: whether a person is recorded is decided by a person
 
 A caller who asks to stop while an operator holds the conversation ([takeover.md](takeover.md)) is obeyed the same way and hears the same sentence. The operator's own lines are kept and dropped like the receptionist's.
 
-Every change is a `recording.state` event with `from`, `to` and the reason: `caller_request`, `operator`, or `carrier_failed` when the carrier did not start the recording a call began with, which then keeps a transcript only.
+Every change is a `recording.state` event with `from`, `to` and the reason: `caller_request`, `operator`, or `carrier_failed` when the carrier did not start the recording a call began with, which then keeps a transcript only. A stop also carries `carrier` when the carrier did not confirm it at once (see [above](#when-the-carrier-does-not-confirm-the-stop)).
 
 ## Consent and retention are the operator's to decide
 
