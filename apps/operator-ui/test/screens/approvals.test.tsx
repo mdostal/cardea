@@ -145,7 +145,9 @@ describe('UI.82 terminal command only', () => {
       expect(text, 'control text').not.toMatch(/approve|reject|accept|deny/i);
     }
     // And the screen made no call except reading.
-    expect(new Set(calls.map((call) => call.name))).toEqual(new Set(['approvals.list', 'receptionist.list']));
+    expect(new Set(calls.map((call) => call.name))).toEqual(
+      new Set(['approvals.list', 'messages.list', 'receptionist.list']),
+    );
   });
 });
 
