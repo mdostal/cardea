@@ -15,11 +15,13 @@ async function isFree(port: number): Promise<boolean> {
   });
 }
 
-/** Three free ports in a row, below the ephemeral range so the link server's port 0 cannot take one. */
-export async function freePorts(): Promise<number> {
+/** `count` free ports in a row (three per pair), below the ephemeral range so a port-0 listener cannot take one. */
+export async function freePorts(count = 3): Promise<number> {
   for (;;) {
     const port = 20_000 + Math.floor(Math.random() * 10_000);
-    if ((await isFree(port)) && (await isFree(port + 1)) && (await isFree(port + 2))) return port;
+    let free = true;
+    for (let i = 0; i < count && free; i++) free = await isFree(port + i);
+    if (free) return port;
   }
 }
 
