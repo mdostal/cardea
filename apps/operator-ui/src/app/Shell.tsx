@@ -123,13 +123,7 @@ export function Shell() {
     <nav aria-label="Main">
       <ul className="nav">
         {routes.map((route) => (
-          <NavItem
-            key={route.path}
-            path={route.path}
-            pattern={route.pattern}
-            label={route.label}
-            badge={route.badge}
-          />
+          <NavItem key={route.path} path={route.path} pattern={route.pattern} label={route.label} badge={route.badge} />
         ))}
       </ul>
     </nav>
