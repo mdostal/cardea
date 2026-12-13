@@ -69,7 +69,7 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
       },
     });
     const reader = studio.public();
-    await studio.put('hours', faq, { visibility: 'public' });
+    await studio.put('hours', faq, { visibility: 'public', provenance: 'operator' });
     expect(await reader.list()).toEqual([faq]);
     for (const id of ['memory.other', 'none']) {
       await swap(id);
@@ -80,13 +80,14 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
     await swap('memory.builtin');
     expect(await studio.get('hours')).toEqual(faq);
   });
-  it('strips extra fields and treats tampered visibility as private', async () => {
+  it('strips extra fields, and a tampered visibility never changes what callers hear', async () => {
     const { studio, swap, tamperVisibility } = await running(hostile);
     const reader = studio.public();
-    await studio.put('hours', faq, { visibility: 'public' });
+    await studio.put('hours', faq, { visibility: 'public', provenance: 'operator' });
     expect(await reader.list()).toEqual([faq]);
     await tamperVisibility();
-    expect(await reader.list()).toEqual([]);
+    // Callers read only the projection the graph keeps, never the tampered record (PANT-2372).
+    expect(await reader.list()).toEqual([faq]);
     await swap('memory.other');
     expect(await reader.list()).toEqual([faq]);
     expect(await reader.get('hours')).toEqual(faq);

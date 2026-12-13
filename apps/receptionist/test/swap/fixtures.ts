@@ -60,6 +60,8 @@ export async function running(adapter: AdapterDescriptor<'memory'> = other) {
         await store.exec(
           `UPDATE adapter_kv SET value=json_set(value,'$.visibility','PUBLIC') WHERE key LIKE 'memory.builtin/e:%'`,
         );
+        // The graph refuses a visibility outside its closed list, so the record above is all that can be tampered.
+        await expect(store.exec(`UPDATE kg_nodes SET visibility='PUBLIC'`)).rejects.toThrow(/CHECK constraint/);
       } finally {
         await store.close();
       }
