@@ -2,14 +2,12 @@
 // Uses `Store` from `store/sqlite.ts` so `node:sqlite` stays in one file (M5.16).
 // All SQL is parameterised; FTS5 queries are built from tokens quoted by `quoteFtsQuery` so
 // caller or operator text can never be FTS syntax (M5.12).
+import type { MemoryProvenance, MemoryVisibility } from '@cardea/conversation';
 import type {
   GraphStorage,
   KnowledgeKeyKind,
   KnowledgePropValue,
-  MemoryProvenance,
-  MemoryVisibility,
   StoredEdgeRow,
-  StoredKeyRow,
   StoredNodeRow,
   TextIndexName,
   TextSearchHit,

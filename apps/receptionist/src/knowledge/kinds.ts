@@ -1,7 +1,7 @@
 // Application knowledge graph node kinds, relation names and operator-relation values (M5-G).
 // Registered once with the engine's kind registry so `memory.builtin` validates every node against
 // these schemas without the engine knowing anything about receptionists (D22).
-import { GenericPropsSchema, registerKind } from '@cardea/conversation/public';
+import { registerKind } from '@cardea/conversation/public';
 import { z } from 'zod';
 
 const optionalString = z.string().optional();
@@ -107,7 +107,7 @@ let registered = false;
 export function registerApplicationKinds(): void {
   if (registered) return;
   for (const [kind, schema] of Object.entries(KIND_PROPS_SCHEMAS)) {
-    registerKind(kind, schema ?? GenericPropsSchema);
+    registerKind(kind, schema);
   }
   registered = true;
 }
