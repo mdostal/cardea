@@ -19,7 +19,7 @@ import type {
 } from '../../contracts/index.js';
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { TextChannelNote } from '../../events/types.js';
-import { RecordingNotChosenError } from '../../recording/index.js';
+import { RecordingNotChosenError } from '../../recording/host.js';
 import { INBOUND_TEXT_CAP, type TextChannelLimits, textLimits } from './limits.js';
 import { TEXT_LINES } from './lines.js';
 import { cleanInbound, splitReply } from './text.js';
