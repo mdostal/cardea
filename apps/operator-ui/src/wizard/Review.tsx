@@ -1,0 +1,97 @@
+// The review step: what will be created or changed, as the terminal's own review page reads it
+// (`wizard.next` returns those lines), then apply. Apply runs through ConfirmButton, so a write that
+// answers `confirm_required` shows the exact text and is resent with it. An approval-required change
+// (D41) answers 202: nothing changed yet, and the screen says "Waiting for approval" with the id and
+// a link to the approvals screen; it is approved at a terminal, never here.
+import { useState } from 'react';
+import { Link } from 'wouter';
+import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
+import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
+import { StatusLine } from '../components/StatusLine';
+
+export const WAITING = 'Waiting for approval';
+export const APPROVALS_PATH = '/approvals';
+
+type Outcome =
+  | { kind: 'idle' }
+  | { kind: 'applied'; next: string | null }
+  | { kind: 'pending'; approval: PendingApproval }
+  | { kind: 'failed'; message: string };
+
+export interface ReviewProps {
+  lines: readonly string[];
+  /** Capabilities the plan skipped because no adapter serves them. */
+  unavailable: readonly string[];
+  /** The label of the apply action ("Create the receptionist", "Apply"). */
+  label: string;
+  /** Runs the existing operations that apply the answers; the last result is shown. */
+  apply(confirm: Confirm): Promise<CallResult<{ next?: string }>>;
+  onBack?: () => void;
+}
+
+export function Review({ lines, unavailable, label, apply, onBack }: ReviewProps) {
+  const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
+
+  const run = async (confirm: Confirm) => {
+    try {
+      const result = await apply(confirm);
+      setOutcome(
+        result.kind === 'pending_approval'
+          ? { kind: 'pending', approval: result.approval }
+          : { kind: 'applied', next: typeof result.data.next === 'string' ? result.data.next : null },
+      );
+    } catch (error) {
+      setOutcome({
+        kind: 'failed',
+        message: error instanceof OperationError ? error.message : 'Not applied; try again.',
+      });
+    }
+  };
+
+  const finished = outcome.kind === 'applied' || outcome.kind === 'pending';
+
+  return (
+    <section className="review" aria-labelledby="review-title">
+      <h2 id="review-title">Review</h2>
+      <p>What will be created or changed. Nothing is written before you apply.</p>
+      <ul className="review-lines" aria-label="Changes">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+        {unavailable.map((capability) => (
+          <li key={`unavailable-${capability}`} className="muted">
+            {capability}: not available in this build
+          </li>
+        ))}
+      </ul>
+      {outcome.kind === 'applied' ? (
+        <StatusLine tone="ok">
+          Applied.{outcome.next ? ` Next: ${outcome.next}` : null}
+        </StatusLine>
+      ) : null}
+      {outcome.kind === 'pending' ? (
+        <div className="pending-approval" data-approval={outcome.approval.id}>
+          <StatusLine tone="warn">
+            {WAITING}: {outcome.approval.id}
+          </StatusLine>
+          <p className="small">
+            Nothing changed yet. Approve it at a terminal with <code>cardea approve {outcome.approval.id}</code>.{' '}
+            <Link href={APPROVALS_PATH}>See approvals</Link>
+          </p>
+        </div>
+      ) : null}
+      {outcome.kind === 'failed' ? <StatusLine tone="bad">{outcome.message}</StatusLine> : null}
+      <div className="actions">
+        {onBack && !finished ? (
+          <Button variant="secondary" onClick={onBack}>
+            Back
+          </Button>
+        ) : (
+          <span />
+        )}
+        {finished ? null : <ConfirmButton label={label} run={run} />}
+      </div>
+    </section>
+  );
+}
