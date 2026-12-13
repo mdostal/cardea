@@ -1,0 +1,161 @@
+// B6b.15, B6b.29 (f6b-parity-docs): keeps the operations registry, CLI command table,
+// operator API routes and MCP tool list (at scope `full`) in step, and enforces exact
+// per-surface exclusion reasons.
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Command } from 'commander';
+import { describe, expect, it } from 'vitest';
+import { createProgram } from '../../src/cli/program.js';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
+import { createMcpServer } from '../../src/control/mcp/server.js';
+import { createOperatorServer } from '../../src/http/operator.js';
+import { operationOf } from '../../src/operations/commander.js';
+import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
+import { operations } from '../../src/operations/index.js';
+import { captureLogger } from '../http/support.js';
+
+const TOKEN = 'parity-test-token-placeholder';
+
+/**
+ * Literal copy of the expected exclusion list (not imported from `src/control/exclusions.ts`).
+ * Any addition to `EXCLUSIONS` fails this test until this constant and its per-surface reasons
+ * are updated in the same reviewed PR (B6b.15).
+ */
+const EXPECTED_EXCLUSIONS = ['init', 'start', 'mcp', 'token show', 'secret entry', 'approve'] as const;
+
+const BUILTIN_CLI_COMMANDS = new Set(['version']);
+
+function collectCliLeaves(command: Command, path: string[] = []): Array<{ path: string; command: Command }> {
+  if (command.commands.length === 0) {
+    return path.length === 0 ? [] : [{ path: path.join(' '), command }];
+  }
+  return command.commands.flatMap((sub) => collectCliLeaves(sub, [...path, sub.name()]));
+}
+
+function buildStubProgram(): Command {
+  return createProgram({
+    registry: operations,
+    services: {} as never,
+    env: {},
+    stdout: () => undefined,
+    stderr: () => undefined,
+    setExitCode: () => undefined,
+  });
+}
+
+function findUnmappedCliCommands(program: Command): string[] {
+  const excludedCli = new Set(COMMAND_EXCLUSIONS.map((e) => e.command));
+  const problems: string[] = [];
+  for (const { path, command } of collectCliLeaves(program)) {
+    if (BUILTIN_CLI_COMMANDS.has(path) || excludedCli.has(path)) continue;
+    const opName = operationOf(command);
+    if (opName === undefined) {
+      problems.push(`CLI command "${path}" is not an operation and is not excluded`);
+    } else if (operations.get(opName) === undefined) {
+      problems.push(`CLI command "${path}" wraps unregistered operation "${opName}"`);
+    }
+  }
+  return problems;
+}
+
+function isExcludedFrom(exclusions: readonly SurfaceExclusion[], name: string, surface: 'cli' | 'api' | 'mcp'): boolean {
+  return exclusions.some((e) => e.name === name && !e[surface]);
+}
+
+describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
+  it('every operation is on cli, api and mcp or excluded', async () => {
+    const program = buildStubProgram();
+    const cliOpNames = new Set(
+      collectCliLeaves(program)
+        .map(({ command }) => operationOf(command))
+        .filter((name): name is string => name !== undefined),
+    );
+
+    const stubHome = join(tmpdir(), 'cardea-parity-stub');
+    const apiOpNames = new Set<string>();
+    const server = createOperatorServer({
+      version: 'test',
+      host: '127.0.0.1',
+      port: 0,
+      logger: captureLogger().log,
+      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+      control: createApiPlugin(operations, { home: stubHome, services: {} as never }),
+    });
+    server.addHook('onRoute', (route) => {
+      const methods = Array.isArray(route.method) ? route.method : [route.method];
+      if (methods.includes('POST') && route.url.startsWith('/api/v1/operations/')) {
+        apiOpNames.add(route.url.slice('/api/v1/operations/'.length));
+      }
+    });
+    await server.ready();
+
+    const mcp = createMcpServer(operations, { home: stubHome, services: {} as never }, { scope: 'full' });
+    const mcpOpNames = new Set(mcp.operations.map((op) => op.name));
+
+    try {
+      const gaps: string[] = [];
+      for (const op of operations.operations) {
+        const onCli = cliOpNames.has(op.name);
+        const onApi = apiOpNames.has(op.name);
+        const onMcp = mcpOpNames.has(op.name);
+
+        if (!onCli && op.surfaces.cli && !isExcludedFrom(EXCLUSIONS, op.name, 'cli')) {
+          gaps.push(`${op.name}: missing from CLI and not excluded`);
+        }
+        if (!onApi && op.surfaces.api && !isExcludedFrom(EXCLUSIONS, op.name, 'api')) {
+          gaps.push(`${op.name}: missing from API and not excluded`);
+        }
+        if (!onMcp && op.surfaces.mcp && !isExcludedFrom(EXCLUSIONS, op.name, 'mcp')) {
+          gaps.push(`${op.name}: missing from MCP (scope full) and not excluded`);
+        }
+      }
+
+      expect(gaps).toEqual([]);
+      expect(findUnmappedCliCommands(program)).toEqual([]);
+
+      // Prove a CLI command that is neither an operation nor excluded fails the parity check.
+      const rogueProgram = buildStubProgram();
+      rogueProgram.command('rogue-unregistered').action(() => undefined);
+      expect(findUnmappedCliCommands(rogueProgram)).toEqual([
+        'CLI command "rogue-unregistered" is not an operation and is not excluded',
+      ]);
+    } finally {
+      await mcp.close();
+      await server.close();
+    }
+  });
+
+  it('exclusion list is exact and each entry has a reason', () => {
+    expect(EXCLUSIONS.map((e) => e.name)).toEqual([...EXPECTED_EXCLUSIONS]);
+    for (const entry of EXCLUSIONS) {
+      if (!entry.cli || !entry.api) {
+        expect(entry.why_not_cli_or_api?.trim(), `${entry.name}: why_not_cli_or_api`).toBeTruthy();
+      }
+      if (!entry.mcp) {
+        expect(entry.why_not_mcp?.trim(), `${entry.name}: why_not_mcp`).toBeTruthy();
+      }
+    }
+  });
+
+  it('exclusion entries give a reason per surface', () => {
+    expect(EXCLUSIONS.map((e) => e.name)).toEqual([...EXPECTED_EXCLUSIONS]);
+    for (const entry of EXCLUSIONS) {
+      expect(Object.hasOwn(entry, 'why_not_cli_or_api'), `${entry.name} has why_not_cli_or_api`).toBe(true);
+      expect(Object.hasOwn(entry, 'why_not_mcp'), `${entry.name} has why_not_mcp`).toBe(true);
+
+      const cliApiReason = entry.why_not_cli_or_api?.trim() ?? '';
+      const mcpReason = entry.why_not_mcp?.trim() ?? '';
+
+      if (!entry.cli || !entry.api) {
+        expect(cliApiReason.length, `${entry.name}: non-empty why_not_cli_or_api`).toBeGreaterThan(0);
+      }
+      if (!entry.mcp) {
+        expect(mcpReason.length, `${entry.name}: non-empty why_not_mcp`).toBeGreaterThan(0);
+      }
+      if ((!entry.cli || !entry.api) && !entry.mcp) {
+        expect(cliApiReason, `${entry.name}: separate reasons per surface`).not.toBe(mcpReason);
+      }
+    }
+  });
+});
