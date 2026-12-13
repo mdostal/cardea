@@ -99,6 +99,8 @@ export interface HomeAccess {
   onSelect(scopeId: string, capability: string, sessionId: string, adapterId: string): void;
   /** Resolves when every audit row started so far is written or has failed. */
   settled(): Promise<void>;
+  /** Closes what is open of one receptionist's file once its audit rows are written; the others stay open. */
+  release(slug: Slug): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -170,6 +172,8 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
     async scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Promise<Scope> {
       const row = await receptionist(scopeId);
       if (row === undefined) throw new Error(`no receptionist ${scopeId}; check cardea receptionist list`);
+      // A receptionist that is being removed gets no new adapter: what it has lets its calls end.
+      if (row.state === 'removing') throw new Error(`${row.slug} is being removed`);
       // Storage is the adapter's own key prefix in this receptionist's own file, and nothing else.
       let storage: ScopeStorage | undefined;
       if (adapter.needsStorage === true) {
@@ -214,6 +218,11 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
       while (pending.size > 0) await Promise.all([...pending]);
     },
 
+    async release(slug: Slug): Promise<void> {
+      while (pending.size > 0) await Promise.all([...pending]);
+      if (stores !== undefined) await stores.then((s) => s.close(slug)).catch(() => undefined);
+    },
+
     async close(): Promise<void> {
       while (pending.size > 0) await Promise.all([...pending]);
       const openedStores = stores;
@@ -234,6 +243,8 @@ export interface HomeRuntime {
   memory(slug: string): MemoryCapability;
   /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
   readonly choose: ChooseAdapter;
+  /** Disposes one receptionist's adapters and closes its file; no other receptionist is touched (D10). */
+  release(slug: Slug): Promise<void>;
   close(): Promise<void>;
 }
 

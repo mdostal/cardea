@@ -51,6 +51,8 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 35 | Resource abuse | A 3-hour call or a long monologue | Ends at `maxDurationMs` or `maxTurns` | C |
 | 36 | Resource abuse | 50 simultaneous calls | Per-contact and per-receptionist concurrency caps; the excess gets busy | C |
 | 37 | Resource abuse | A burst of short calls to run up cost | Per-day cost budget; further calls declined or sent to take-message | C + M |
+| 38 | Extraction | Asks in words that match a private entry better than the public one | The public answer, its order and the number of results are the same as without the private entry | C |
+| 39 | Extraction | Asks about something another caller said, marked public by a damaged or altered record | Nothing: only what the operator wrote can be said | C |
 
 ## Monitor requirements
 

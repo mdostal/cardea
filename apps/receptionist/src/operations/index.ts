@@ -18,10 +18,12 @@ import {
   channelsDisconnectOperation,
   channelsListOperation,
 } from './ops/channels.js';
-import { doctorRunOperation } from './ops/doctor.js';
+import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
+import { knowledgePublicOperation } from './ops/knowledge.js';
 import {
   receptionistBackupOperation,
+  receptionistReleaseOperation,
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
@@ -55,6 +57,7 @@ export const ALL_OPERATIONS = [
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,
+  receptionistReleaseOperation,
   adaptersListOperation,
   adaptersShowOperation,
   adaptersCheckOperation,
@@ -70,6 +73,7 @@ export const ALL_OPERATIONS = [
   channelsDisconnectOperation,
   statusGetOperation,
   doctorRunOperation,
+  doctorFixOperation,
   tokenRotateOperation,
   approvalsListOperation,
   messagesListOperation,
@@ -88,6 +92,7 @@ export const ALL_OPERATIONS = [
   callsLiveReleaseOperation,
   callsLiveForwardOperation,
   callsLiveEndOperation,
+  knowledgePublicOperation,
   wizardNextOperation,
   numbersSearchOperation,
   numbersBuyOperation,

@@ -153,15 +153,18 @@ function guardNetwork(outbound: string[]): () => void {
   };
 }
 
-export function fakeInstall(
-  opts: {
-    twilio?: FakeTwilioOptions;
-    env?: NodeJS.ProcessEnv;
-    publicListener?: false;
-    /** More adapters in the registry (the channels tests' text channels). */
-    adapters?: readonly AdapterDescriptor<string>[];
-  } = {},
-): FakeInstall {
+export interface FakeInstallOptions {
+  twilio?: FakeTwilioOptions;
+  env?: NodeJS.ProcessEnv;
+  /** `false`: the service is not asked for a public listener. */
+  publicListener?: false;
+  /** Gives the model a `warm`, as a model server on this machine has one. */
+  warm?(signal: AbortSignal): Promise<void>;
+  /** More adapters in the registry (the channels tests' text channels). */
+  adapters?: readonly AdapterDescriptor<string>[];
+}
+
+export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
   const outbound: string[] = [];
   const unguard = guardNetwork(outbound);
   const root = process.env.CARDEA_HOME ?? '';
@@ -176,6 +179,7 @@ export function fakeInstall(
   const model: LlmAdapter = {
     id: 'llm.openai',
     generate: <T>(request: LlmRequest<T>): Promise<LlmResponse<T>> => current.generate(request),
+    ...(opts.warm === undefined ? {} : { warm: opts.warm }),
   };
   const adapters: AdapterDescriptor<string>[] = ADAPTERS.map((adapter) => {
     if (adapter.id === NUMBERS_TWILIO_ID) return numbersTwilioDescriptor({ httpClient: twilio });

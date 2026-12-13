@@ -1,10 +1,12 @@
-// Lifecycle operations: `receptionist.backup`, `receptionist.restore`, `receptionist.remove` (M5-11).
+// Lifecycle operations: `receptionist.backup`, `receptionist.restore`, `receptionist.remove` (M5-11),
+// and `receptionist.release`, the running service's part of a removal (PANT-2407).
 // Registered in their own file per plan section 10 so wave stories do not collide.
 import { z } from 'zod';
 import { backupManifestSchema, backupReceptionist, restoreReceptionist } from '../../lifecycle/backup-restore.js';
 import { removeReceptionist } from '../../lifecycle/remove.js';
+import { drainThroughService } from '../../lifecycle/service-drain.js';
 import { buildErasureStatement } from '../../lifecycle/statement.js';
-import { OperationError } from '../registry.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 
@@ -97,11 +99,14 @@ export const receptionistRestoreOperation: Operation<typeof restoreInput, typeof
   },
 };
 
+/** A CLI option arrives as text; a whole number written in digits is read as that number. */
+const digits = (value: unknown) => (typeof value === 'string' && /^\d{1,9}$/.test(value) ? Number(value) : value);
+
 const removeInput = z.strictObject({
   slug: slugField,
   backupTo: z.string().trim().min(1).optional(),
   now: z.boolean().optional(),
-  drainSeconds: z.number().int().nonnegative().max(3600).optional(),
+  drainSeconds: z.preprocess(digits, z.number().int().nonnegative().max(3600)).optional(),
   purgeSecrets: z.boolean().optional(),
 });
 
@@ -117,6 +122,8 @@ const removeOutput = z.strictObject({
   routeBindingsRemoved: z.number().int().nonnegative(),
   secretsPurged: z.array(z.string()),
   secretsKept: z.array(z.string()),
+  /** Calls that were in progress when the removal began and whose record was not in the file when it was deleted. */
+  callsNotKept: z.array(z.string()),
   backupDir: z.string().optional(),
   statement: statementSchema,
 });
@@ -154,6 +161,20 @@ export const receptionistRemoveOperation: Operation<typeof removeInput, typeof r
       ...(input.drainSeconds !== undefined ? { drainSeconds: input.drainSeconds } : {}),
       ...(input.purgeSecrets !== undefined ? { purgeSecrets: input.purgeSecrets } : {}),
       ...(ctx.services.wizard?.registry ? { adapterRegistry: ctx.services.wizard.registry } : {}),
+      hooks: {
+        // The calls are in the running service, not in this process: it refuses new ones, lets these
+        // end and writes their records before anything here is deleted. With no service running
+        // there are none.
+        async drainSessions(opts) {
+          try {
+            return await drainThroughService(ctx.home, opts);
+          } catch (error) {
+            throw new OperationError(
+              `${error instanceof Error ? error.message : String(error)} Nothing was deleted; ${input.slug} stays in the state removing. Run the command again to finish.`,
+            );
+          }
+        },
+      },
     });
     if (!result.ok) throw new OperationError(result.reason);
     return {
@@ -163,6 +184,7 @@ export const receptionistRemoveOperation: Operation<typeof removeInput, typeof r
       routeBindingsRemoved: result.routeBindingsRemoved,
       secretsPurged: result.secretsPurged,
       secretsKept: result.secretsKept,
+      callsNotKept: result.callsNotKept,
       ...(result.backupDir !== undefined ? { backupDir: result.backupDir } : {}),
       statement: {
         erased: [...result.statement.erased],
@@ -170,5 +192,56 @@ export const receptionistRemoveOperation: Operation<typeof removeInput, typeof r
         summary: result.statement.text,
       },
     };
+  },
+};
+
+const releaseInput = z.strictObject({
+  slug: slugField,
+  step: z.enum(['refuse', 'finish']),
+  /** With `refuse`: how long to wait for the calls in progress to end before answering. */
+  wait_ms: z.number().int().nonnegative().max(20_000).optional(),
+});
+
+const releaseOutput = z.strictObject({
+  slug: z.string(),
+  step: z.enum(['refuse', 'finish']),
+  /** Calls still in progress when this answered; none after `finish`. */
+  live: z.number().int().nonnegative(),
+  /** After `finish`: every session that was in progress since the removal began. */
+  sessions: z.array(z.string()),
+});
+
+/**
+ * The running service's part of `receptionist.remove` (PANT-2407). The removal runs in the CLI
+ * process and the calls are in the service, so the removal calls this on the operator API before it
+ * deletes anything. It does nothing for a receptionist that is not already being removed.
+ */
+export const receptionistReleaseOperation: Operation<typeof releaseInput, typeof releaseOutput> = {
+  name: 'receptionist.release',
+  description:
+    'Used by receptionist.remove: the running service refuses new calls for a receptionist that is being removed, then ends its live calls with the closing line and closes its files.',
+  input: releaseInput,
+  output: releaseOutput,
+  surfaces: { cli: false, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  async handler(ctx, { slug, step, wait_ms }) {
+    const removal = ctx.services.liveRemoval;
+    if (removal === undefined) {
+      throw new OperationError('Only the running Cardea service holds live calls to release; this process runs none.');
+    }
+    if (step === 'refuse') {
+      const refused = await removal.refuse(ctx.home, slug, wait_ms ?? 0);
+      if (!refused.ok) throw new RefusedOperationError(refused.reason);
+      return { slug, step, live: refused.live, sessions: [] };
+    }
+    const finished = await removal.finish(ctx.home, slug, {
+      via: ctx.via,
+      ...(ctx.tokenId === undefined ? {} : { tokenId: ctx.tokenId }),
+      ...(ctx.client === undefined ? {} : { client: ctx.client }),
+    });
+    if (!finished.ok) throw new RefusedOperationError(finished.reason);
+    return { slug, step, live: 0, sessions: finished.sessions };
   },
 };

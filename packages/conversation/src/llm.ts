@@ -60,4 +60,10 @@ export class LlmError extends Error {
 export interface LlmAdapter {
   readonly id: string;
   generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>>;
+  /**
+   * Gets a model that has to be loaded ready to answer, so the first turn does not wait for it.
+   * Absent where there is nothing to load. It sends nothing of any conversation; a failure may be
+   * ignored, because the next `generate` reports it.
+   */
+  warm?(signal: AbortSignal): Promise<void>;
 }

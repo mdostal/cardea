@@ -50,6 +50,12 @@ export interface Resolver {
    * selector for that session. Every failure is `{ ok: false, reason }`.
    */
   get(scopeId: string, capability: string, opts?: { sessionId?: string }): Promise<ResolveResult>;
+  /**
+   * Drops and disposes every instance of one scope, resolving when they have drained; other scopes
+   * are not touched. A later `get` for the scope builds a fresh instance, so the host decides
+   * (in `scopeFor` or `choose`) whether the scope may still be served.
+   */
+  release(scopeId: string): Promise<void>;
   /** Stops handing out instances and disposes every one, resolving when all have drained. */
   dispose(): Promise<void>;
 }
@@ -207,6 +213,16 @@ export function createResolver(opts: ResolverOptions): Resolver {
       }
       const created = await pending;
       return created.ok ? { ok: true, adapterId, instance: created.instance } : created;
+    },
+
+    async release(scopeId: string): Promise<void> {
+      const all: Promise<void>[] = [];
+      for (const [key, entry] of [...entries]) {
+        if ((JSON.parse(key) as [string, string])[0] !== scopeId) continue;
+        entries.delete(key);
+        all.push(...retire(entry));
+      }
+      await Promise.all(all);
     },
 
     async dispose(): Promise<void> {
