@@ -49,9 +49,9 @@ describe('J3.13 several ways in', () => {
         options,
       ).link,
     ).toBe('https://meet.google.com/abc-defg-hij');
-    expect(parseInvite({ location: 'https://example.webex.com/meet/placeholder', description: text }, options).link).toBe(
-      'https://example.webex.com/meet/placeholder',
-    );
+    expect(
+      parseInvite({ location: 'https://example.webex.com/meet/placeholder', description: text }, options).link,
+    ).toBe('https://example.webex.com/meet/placeholder');
   });
 });
 
@@ -79,7 +79,10 @@ describe('J3.16 closed output', () => {
     for (const value of bad) expect(InviteResultSchema.safeParse(value).success, JSON.stringify(value)).toBe(false);
     // Odd input shapes give an answer, never an exception.
     for (const input of [{}, { description: 42 }, { conference: 'x' }, { conference: [null, { kind: 'link' }] }]) {
-      expect(parseInvite(input as never, { allowedCountries: US })).toEqual({ platform: 'unknown', reason: 'no_way_in' });
+      expect(parseInvite(input as never, { allowedCountries: US })).toEqual({
+        platform: 'unknown',
+        reason: 'no_way_in',
+      });
     }
   });
 });

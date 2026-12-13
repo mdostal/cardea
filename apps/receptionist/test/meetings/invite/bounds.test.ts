@@ -10,7 +10,8 @@ const BUDGET_MS = 2000;
 // A regular-expression literal in TypeScript source: `/body/flags` after a
 // character that cannot end an expression. Good enough for this directory,
 // whose files hold no division.
-const LITERAL = /(?<=[=(,:[!&|?;{}]\s{0,8}|^\s{0,40}|return\s{1,4})\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+)\/[dgimsuvy]*/gm;
+const LITERAL =
+  /(?<=[=(,:[!&|?;{}]\s{0,8}|^\s{0,40}|return\s{1,4})\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+)\/[dgimsuvy]*/gm;
 
 /** True when a group that holds a quantifier is itself quantified, e.g. `(a+)+` or `(?:\d+,)*`. */
 export function hasNestedQuantifier(source: string): boolean {
@@ -107,7 +108,10 @@ describe('J3.15 bounds', () => {
     for (const input of [
       { description },
       { description: description.replace(/</g, '') },
-      { location: description, conference: Array.from({ length: 1000 }, () => ({ kind: 'phone' as const, value: description })) },
+      {
+        location: description,
+        conference: Array.from({ length: 1000 }, () => ({ kind: 'phone' as const, value: description })),
+      },
     ]) {
       const started = performance.now();
       const result = parseInvite(input, { allowedCountries: ['US'] });
@@ -119,7 +123,9 @@ describe('J3.15 bounds', () => {
     const link = 'https://zoom.us/j/81234567890';
     const pad = (n: number) => 'x'.repeat(n);
     const cap = INVITE_CAPS.description;
-    expect(parseInvite({ description: `${pad(cap - link.length - 1)} ${link}` }, { allowedCountries: [] }).link).toBe(link);
+    expect(parseInvite({ description: `${pad(cap - link.length - 1)} ${link}` }, { allowedCountries: [] }).link).toBe(
+      link,
+    );
     expect(parseInvite({ description: `${pad(cap)} ${link}` }, { allowedCountries: [] }).link).toBeUndefined();
     expect(cap).toBe(100_000);
   });

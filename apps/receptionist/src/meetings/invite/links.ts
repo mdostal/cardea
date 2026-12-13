@@ -22,7 +22,11 @@ interface PlatformRule {
 
 /** One line per platform. Order is the order a platform is tried; hosts never overlap. */
 export const PLATFORM_RULES: readonly PlatformRule[] = Object.freeze([
-  { platform: 'zoom', domains: ['zoom.us', 'zoomgov.com'], paths: [/^\/[jws]\/\d{9,11}\/?$/, /^\/my\/[a-z0-9._-]{1,64}\/?$/i] },
+  {
+    platform: 'zoom',
+    domains: ['zoom.us', 'zoomgov.com'],
+    paths: [/^\/[jws]\/\d{9,11}\/?$/, /^\/my\/[a-z0-9._-]{1,64}\/?$/i],
+  },
   { platform: 'google_meet', domains: ['meet.google.com'], paths: [/^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/] },
   {
     platform: 'teams',

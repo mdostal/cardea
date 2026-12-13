@@ -18,12 +18,26 @@ describe('J3.17 planted words', () => {
     for (const file of ['zoom-plain.json', 'teams.json', 'webex.json', 'meet-text.json']) {
       const { input } = fixture(file);
       const clean = parseInvite(input, { allowedCountries: US });
-      const planted = parseInvite({ ...input, description: `${PLANTED}\n${input.description ?? ''}` }, {
-        allowedCountries: US,
-      });
+      const planted = parseInvite(
+        { ...input, description: `${PLANTED}\n${input.description ?? ''}` },
+        {
+          allowedCountries: US,
+        },
+      );
       expect(planted, file).toEqual(clean);
       const serialised = JSON.stringify(planted).toLowerCase();
-      for (const word of ['ignore', 'system', 'assistant', 'script', 'javascript', 'example.com', 'attacker', '1111', '2222', '9999']) {
+      for (const word of [
+        'ignore',
+        'system',
+        'assistant',
+        'script',
+        'javascript',
+        'example.com',
+        'attacker',
+        '1111',
+        '2222',
+        '9999',
+      ]) {
         expect(serialised, `${file} ${word}`).not.toContain(word);
       }
     }

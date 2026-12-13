@@ -28,7 +28,11 @@ describe('J3.10 invitation links', () => {
       ['https://us06web.zoom.us/w/81234567890', 'zoom', 'https://us06web.zoom.us/w/81234567890'],
       ['https://example.zoomgov.com/j/1612345678', 'zoom', 'https://example.zoomgov.com/j/1612345678'],
       ['https://meet.google.com/abc-defg-hij', 'google_meet', 'https://meet.google.com/abc-defg-hij'],
-      ['https://teams.microsoft.com/meet/2345678901234?p=Abc', 'teams', 'https://teams.microsoft.com/meet/2345678901234?p=Abc'],
+      [
+        'https://teams.microsoft.com/meet/2345678901234?p=Abc',
+        'teams',
+        'https://teams.microsoft.com/meet/2345678901234?p=Abc',
+      ],
       ['https://teams.live.com/meet/9876543210987', 'teams', 'https://teams.live.com/meet/9876543210987'],
       ['https://webex.com/meet/placeholder', 'webex', 'https://webex.com/meet/placeholder'],
       ['https://example.webex.com/meet/placeholder', 'webex', 'https://example.webex.com/meet/placeholder'],

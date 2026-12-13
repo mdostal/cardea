@@ -6,7 +6,13 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 
 /** Why a number may not be called. */
-export const NUMBER_REFUSALS = ['not_a_number', 'premium_rate', 'shared_cost', 'unknown_type', 'country_not_allowed'] as const;
+export const NUMBER_REFUSALS = [
+  'not_a_number',
+  'premium_rate',
+  'shared_cost',
+  'unknown_type',
+  'country_not_allowed',
+] as const;
 export type NumberRefusal = (typeof NUMBER_REFUSALS)[number];
 
 export type NumberDecision = { allowed: true; country: string } | { allowed: false; reason: NumberRefusal };
@@ -22,7 +28,7 @@ const E164 = /^\+[1-9]\d{6,14}$/;
 export function allowed(e164: string, allowedCountries: readonly string[]): NumberDecision {
   if (typeof e164 !== 'string' || !E164.test(e164)) return { allowed: false, reason: 'not_a_number' };
   const parsed = parsePhoneNumberFromString(e164);
-  if (!parsed || !parsed.isValid() || parsed.number !== e164) return { allowed: false, reason: 'not_a_number' };
+  if (!parsed?.isValid() || parsed.number !== e164) return { allowed: false, reason: 'not_a_number' };
   const type = parsed.getType();
   if (type === undefined) return { allowed: false, reason: 'unknown_type' };
   if (type === 'PREMIUM_RATE') return { allowed: false, reason: 'premium_rate' };
@@ -40,6 +46,6 @@ export function toE164(written: string): string | undefined {
   const digits = written.replace(/[^\d]/g, '');
   if (digits.length < 7 || digits.length > 15 || digits.startsWith('0')) return undefined;
   const parsed = parsePhoneNumberFromString(`+${digits}`);
-  if (!parsed || !parsed.isValid()) return undefined;
+  if (!parsed?.isValid()) return undefined;
   return parsed.number;
 }

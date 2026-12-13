@@ -134,7 +134,11 @@ export function findDialIns(text: string, platform: InvitePlatform): DialIn[] {
 }
 
 /** A structured conference entry of kind `phone`: its number and, when given, its digits. */
-export function dialInFromEntry(value: string, digits: string | undefined, platform: InvitePlatform): DialIn | undefined {
+export function dialInFromEntry(
+  value: string,
+  digits: string | undefined,
+  platform: InvitePlatform,
+): DialIn | undefined {
   if (value.length > 256) return undefined;
   const fromValue = findDialIns(value, platform)[0];
   if (digits !== undefined) {
