@@ -20,13 +20,14 @@ describe('S1.85 cloudflared quick tunnel', () => {
   });
 
   it('timeout is named', async () => {
-    const fake = fakeCloudflared([{}], { readyTimeoutMs: 300 });
+    // Long enough for the fake process to start and record itself on a saturated host.
+    const fake = fakeCloudflared([{}], { readyTimeoutMs: 2500 });
 
     const started = fake.provider.start(LOCAL);
 
     await expect(started).rejects.toThrow(TunnelError);
     await expect(started).rejects.toMatchObject({ code: 'timeout' });
-    await expect(started).rejects.toThrow(/no https:\/\/<name>\.trycloudflare\.com address within 300 ms/);
+    await expect(started).rejects.toThrow(/no https:\/\/<name>\.trycloudflare\.com address within 2500 ms/);
     await expect(started).rejects.toThrow(/own_url/);
     const [start] = fake.starts();
     expect(isAlive(start?.pid as number)).toBe(false);

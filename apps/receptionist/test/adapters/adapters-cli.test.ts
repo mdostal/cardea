@@ -78,8 +78,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     }
     expect(NOT_AVAILABLE).toBe('not available in this version');
     // A capability with no adapter in this build still has its row.
+    expect(rowsOf(adapters, 'stt')).toEqual([{ capability: 'stt', adapter: null, title: null, state: NOT_AVAILABLE }]);
+    // `memory.builtin` is in the build; no receptionist selects it until the settings document exists.
     expect(rowsOf(adapters, 'memory')).toEqual([
-      { capability: 'memory', adapter: null, title: null, state: NOT_AVAILABLE },
+      { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: NOT_AVAILABLE },
     ]);
 
     // Every adapter of the static list is shown under its own capability.
@@ -99,7 +101,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, email, translation$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active$/m);
-    expect(plain.out).toMatch(/^memory\s+-\s+-\s+not available in this version$/m);
+    expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version$/m);
+    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+not available in this version$/m);
 
     // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
@@ -421,8 +424,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       adapterId: 'secrets.local',
     });
 
-    // No operation takes an adapter to switch to: the adapter operations only read, and the one
-    // input that names an adapter is the id `adapters.show` displays.
+    // The adapter operations only read. Two inputs name an adapter: the id `adapters.show` displays
+    // and the one `settings.adapter` switches to, which refuses the secrets capability
+    // (test/settings/validation.test.ts > "an adapter not in that capability").
     for (const name of ['adapters.list', 'adapters.show', 'adapters.check']) {
       expect(operations.get(name)?.scopes, name).toEqual(['read']);
     }
@@ -432,7 +436,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       };
       return Object.keys(json.properties ?? {}).some((field) => /adapter/i.test(field));
     }).map((operation) => operation.name);
-    expect(taking).toEqual(['adapters.show']);
+    expect(taking).toEqual(['adapters.show', 'settings.adapter']);
   });
 
   it('each selection is written as an adapter_selected audit row', async () => {

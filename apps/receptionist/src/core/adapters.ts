@@ -15,8 +15,10 @@ import {
   type ResolverChoice,
   type Scope,
   type ScopedSecrets,
+  type ScopeStorage,
   Secret,
   type SecretBackend,
+  secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
@@ -31,6 +33,7 @@ import type {
 } from '../operations/types.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
+import { createSqliteScopeStorage, hasAdapterStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
 import { scopeFor as scopeDir } from './scopes.js';
@@ -163,14 +166,23 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
     async scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Promise<Scope> {
       const row = await receptionist(scopeId);
       if (row === undefined) throw new Error(`no receptionist ${scopeId}; check cardea receptionist list`);
+      // Storage is the adapter's own key prefix in this receptionist's own file, and nothing else.
+      let storage: ScopeStorage | undefined;
       if (adapter.needsStorage === true) {
-        throw new Error(`${adapter.id} needs adapter storage, which is not available in this version`);
+        const store = await (await openStores()).get(row.slug);
+        if (!(await hasAdapterStorage(store))) {
+          throw new Error(
+            `${adapter.id} needs adapter storage, which the file of ${row.slug} does not have yet (its table comes with the settings migration)`,
+          );
+        }
+        storage = createSqliteScopeStorage(store, adapter.id);
       }
       return createScope({
         id: row.slug,
         displayName: row.brand,
         dir: scopeDir(home, row.slug, adapter.id),
         secrets: secretsFor(row.slug, adapter),
+        ...(storage === undefined ? {} : { storage }),
       });
     },
 
@@ -332,6 +344,20 @@ async function probeRoundTrip(secrets: ScopedSecrets, usedInstallDefault: () => 
   // Only a value that was in secrets.env was overwritten; one from the environment still stands.
   if (own && readBack && before !== undefined) await secrets.set(PROBE_SECRET, before);
   return readBack;
+}
+
+/**
+ * True when `home` holds a value for one adapter field of one receptionist, its own or the install
+ * default. Only presence leaves this function, never the value (ui-wizard-settings).
+ */
+export async function secretHeld(
+  home: HomePath,
+  env: Env,
+  key: { slug: Slug; adapterId: string; name: string },
+): Promise<boolean> {
+  const backend = createLocalSecretBackend({ home, env });
+  if ((await backend.read(secretKey(key.slug, key.adapterId, key.name))) !== undefined) return true;
+  return (await backend.read(secretKey(INSTALL_SCOPE, key.adapterId, key.name))) !== undefined;
 }
 
 /** The functions behind the `adapters` operations. */

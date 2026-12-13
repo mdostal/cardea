@@ -1,0 +1,231 @@
+// The terminal front end of the wizard, and the only file that imports `@clack/prompts` (D33). The
+// plan builder, the runner and apply never see a terminal: they talk to the `WizardPrompter` this
+// file implements. A `secret` field is read with the masked password prompt, so nothing typed for
+// one is written to the output; the value leaves here only inside a `Secret`. The input and output
+// streams can be replaced, which is how the tests read what was written.
+//
+// When the input is not a terminal (answers piped in, one per line) the same questions are read
+// line by line: an empty line is Enter and takes the preselected answer, and the end of the input
+// before the last question cancels setup with nothing created. A protected value is never read
+// this way: it is typed at a terminal or named as a file, so a required one stops the run.
+import { createInterface } from 'node:readline';
+import type { Readable, Writable } from 'node:stream';
+import { Secret } from '@cardea/conversation';
+import { confirm, isCancel, log, note, password, select, text } from '@clack/prompts';
+import type { PlanField } from '../wizard/plan.js';
+import { WizardCancelled, type WizardPrompter } from '../wizard/runner.js';
+import { inert } from './output.js';
+
+export interface PromptStreams {
+  input?: Readable;
+  output?: Writable;
+}
+
+/** Each line made inert: text the operator typed earlier cannot move the cursor or fake a line. */
+function plain(lines: readonly string[]): string {
+  return lines
+    .flatMap((line) => line.split('\n'))
+    .map(inert)
+    .join('\n');
+}
+
+function answered<T>(value: T): Exclude<T, symbol> {
+  if (isCancel(value)) throw new WizardCancelled();
+  return value as Exclude<T, symbol>;
+}
+
+function label(field: PlanField): string {
+  return inert(`${field.label} (${field.name})`);
+}
+
+/** Hands out the lines of `input` one at a time; `undefined` once the input has ended. */
+function lineReader(input: Readable): () => Promise<string | undefined> {
+  const lines: string[] = [];
+  let ended = false;
+  let waiting: ((line: string | undefined) => void) | undefined;
+  const reader = createInterface({ input, terminal: false, crlfDelay: Number.POSITIVE_INFINITY });
+  // Paused between questions, so an input that never ends does not keep the process alive.
+  reader.pause();
+  reader.on('line', (line) => {
+    if (waiting === undefined) {
+      lines.push(line);
+      return;
+    }
+    const hand = waiting;
+    waiting = undefined;
+    reader.pause();
+    hand(line);
+  });
+  reader.on('close', () => {
+    ended = true;
+    waiting?.(undefined);
+    waiting = undefined;
+  });
+  return () => {
+    const line = lines.shift();
+    if (line !== undefined) return Promise.resolve(line);
+    if (ended) return Promise.resolve(undefined);
+    return new Promise((resolve) => {
+      waiting = resolve;
+      reader.resume();
+    });
+  };
+}
+
+const YES = new Set(['y', 'yes', 'true']);
+const NO = new Set(['n', 'no', 'false']);
+
+/**
+ * The wizard's prompter over plain lines, for an input that is not a terminal. Every question is
+ * written to `output` and answered by the next line of `input`.
+ */
+export function createLinePrompter(streams: { input: Readable; output: Writable }): WizardPrompter {
+  const next = lineReader(streams.input);
+  const write = (text: string) => void streams.output.write(text);
+  const read = async (): Promise<string> => {
+    const line = await next();
+    if (line === undefined) throw new WizardCancelled();
+    write('\n');
+    return line.trim();
+  };
+  const yesNo = async (question: string, initial: boolean, yes = 'yes', no = 'no'): Promise<boolean> => {
+    for (;;) {
+      write(`${question} [${inert(initial ? yes : no)}]: `);
+      const line = (await read()).toLowerCase();
+      if (line === '') return initial;
+      if (YES.has(line) || line === yes) return true;
+      if (NO.has(line) || line === no) return false;
+      write(`Answer ${inert(yes)} or ${inert(no)}.\n`);
+    }
+  };
+
+  return {
+    step(title, help) {
+      write(`\n${inert(title)}\n${help === undefined ? '' : `${plain([help])}\n`}`);
+    },
+    say(lines) {
+      if (lines.length > 0) write(`${plain(lines)}\n`);
+    },
+    problem(lines) {
+      write(`${plain(lines)}\n`);
+    },
+    async ask(field, validate) {
+      const initial = field.default ?? field.suggested;
+      if (field.kind === 'boolean') {
+        return yesNo(label(field), typeof initial === 'boolean' ? initial : true, field.labels?.yes, field.labels?.no);
+      }
+      const choices = field.choices ?? [];
+      // The same preselection as the terminal prompt: the declared one, or the first choice.
+      const preselected =
+        field.kind !== 'choice'
+          ? typeof initial === 'string'
+            ? initial
+            : ''
+          : typeof initial === 'string' && choices.includes(initial)
+            ? initial
+            : (choices[0] ?? '');
+      for (;;) {
+        const hint = field.kind === 'choice' ? ` (${choices.map(inert).join(', ')})` : '';
+        write(`${label(field)}${hint}${preselected === '' ? '' : ` [${inert(preselected)}]`}: `);
+        const line = await read();
+        const value = line === '' ? preselected : line;
+        const problem =
+          field.kind === 'choice' && !choices.includes(value)
+            ? `${field.name} must be one of: ${choices.join(', ')}.`
+            : validate(value);
+        if (problem === undefined) return value;
+        write(`${plain([problem])}\n`);
+      }
+    },
+    async askSecret(field) {
+      // Never read from a pipe: no line is taken, and nothing of a value can reach the output.
+      write(
+        `${label(field)}: a protected value is typed at a terminal or named as a file in an answers file; this input is not a terminal.\n`,
+      );
+      if (field.required) throw new WizardCancelled();
+      write(`${inert(field.name)} is left empty.\n`);
+      return undefined;
+    },
+    confirm: (message) => yesNo(inert(message), true),
+  };
+}
+
+/**
+ * The wizard's prompter: the terminal one on the given streams, or on `process.stdin` and
+ * `process.stdout` when none are given; over plain lines when `process.stdin` is not a terminal.
+ */
+export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
+  if (streams.input === undefined && process.stdin.isTTY !== true) {
+    return createLinePrompter({ input: process.stdin, output: streams.output ?? process.stdout });
+  }
+  const io = { input: streams.input, output: streams.output };
+  const preselected = (field: PlanField) => field.default ?? field.suggested;
+
+  return {
+    step(title, help) {
+      if (help === undefined) log.step(inert(title), io);
+      else note(plain([help]), inert(title), io);
+    },
+    say(lines) {
+      if (lines.length > 0) log.message(plain(lines), io);
+    },
+    problem(lines) {
+      log.error(plain(lines), io);
+    },
+    async ask(field, validate) {
+      const initial = preselected(field);
+      if (field.kind === 'boolean') {
+        return answered(
+          await confirm({
+            ...io,
+            message: label(field),
+            active: field.labels?.yes ?? 'yes',
+            inactive: field.labels?.no ?? 'no',
+            initialValue: typeof initial === 'boolean' ? initial : true,
+          }),
+        );
+      }
+      if (field.kind === 'choice') {
+        const choices = field.choices ?? [];
+        return answered(
+          await select<string>({
+            ...io,
+            message: label(field),
+            options: choices.map((choice) => ({ value: choice, label: inert(choice) })),
+            initialValue: typeof initial === 'string' && choices.includes(initial) ? initial : choices[0],
+          }),
+        );
+      }
+      return answered(
+        await text({
+          ...io,
+          message: label(field),
+          initialValue: typeof initial === 'string' ? initial : undefined,
+          validate: (value) => validate(value ?? ''),
+        }),
+      );
+    },
+    async askSecret(field) {
+      const value = answered(
+        await password({
+          ...io,
+          message: label(field),
+          validate: (typed) => (field.required && (typed ?? '') === '' ? `${field.name} is required.` : undefined),
+        }),
+      );
+      return value === undefined || value === '' ? undefined : Secret.of(value);
+    },
+    async confirm(message) {
+      return answered(await confirm({ ...io, message: inert(message), initialValue: true }));
+    },
+  };
+}
+
+/**
+ * Asks one line at the terminal and resolves with what was typed; a cancel (Ctrl-C) resolves with
+ * ''. cli/main.ts gives it to commands as `CliRuntime.ask`, e.g. for a typed confirmation sentence.
+ */
+export async function askAtTerminal(question: string, streams: PromptStreams = {}): Promise<string> {
+  const value = await text({ input: streams.input, output: streams.output, message: inert(question.trim()) });
+  return isCancel(value) ? '' : (value ?? '');
+}

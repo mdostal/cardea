@@ -11,6 +11,7 @@ import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import type { HomePath, Slug } from '../../src/store/slug.js';
 import { openSystemStore, type SystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome, onCleanup } from '../store/fixtures.js';
+import { unusedSettingsServices } from '../support/settings-stubs.js';
 
 export interface Fixture {
   home: HomePath;
@@ -40,10 +41,14 @@ export function recordsServices(stores: ReceptionistStores): OperationServices {
   return {
     initInstance: vi.fn(unused),
     createReceptionist: vi.fn(unused),
+    receptionistStatus: vi.fn(unused),
+    doctor: vi.fn(unused),
+    rotateOperatorToken: vi.fn(unused),
     listReceptionists: vi.fn(unused),
     listAdapters: vi.fn(unused),
     showAdapter: vi.fn(unused),
     checkAdapter: vi.fn(unused),
+    ...unusedSettingsServices,
     callRecords: (_home, slug) => records(slug),
   };
 }

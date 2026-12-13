@@ -50,6 +50,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
                 contact: init.contact,
                 outcome: () => conversation.outcome(),
                 state: () => conversation.state(),
+                // A live channel that took a message after its forward failed hands it over here.
+                messageAfterForward: () => (how.by === 'forward_result' ? how.messageAfter : undefined),
               },
               how,
             );

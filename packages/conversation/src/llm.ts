@@ -4,7 +4,7 @@
 // only web globals (`AbortSignal`, promises).
 import type { ZodType } from 'zod';
 import type { ModelInput } from './safety-types.js';
-import type { NoToolsMarker } from './seam/foundation-types.js';
+import type { NoToolsMarker } from './trust/no-tools.js';
 
 /**
  * One earlier message of this conversation, sent beside `ModelInput`.

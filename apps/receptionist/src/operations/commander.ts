@@ -2,14 +2,24 @@
 // operation's input, gets confirmation where the operation asks for it, calls the handler through
 // the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
 // this; they hold no logic of their own (B2.18).
+import { readFileSync } from 'node:fs';
+import type { Answers, Secret } from '@cardea/conversation';
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import { untrustedPaths } from '../control/untrusted.js';
-import { resolveHome } from '../home/resolve.js';
+import { type HomePath, resolveHome } from '../home/resolve.js';
+import type { ConfirmedVia } from '../log/audit.js';
 import { createOperationContext } from './context.js';
 import { OperationError } from './registry.js';
-import type { AnyOperation, OperationRegistry, OperationServices } from './types.js';
+import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
+
+/** What `start` prints of the service it started. */
+export interface RunningService {
+  operatorUrl: string;
+  publicUrl?: string;
+  receptionists: readonly ReceptionistStatus[];
+}
 
 /** What the CLI needs at run time; cli/main.ts binds it to the program once. */
 export interface CliRuntime {
@@ -20,11 +30,29 @@ export interface CliRuntime {
   stderr(text: string): void;
   setExitCode(code: number): void;
   /**
+   * Starts the service on `home` and leaves it running; cli/main.ts supplies it and stops the
+   * service on SIGINT or SIGTERM. Only the `start` command calls it.
+   */
+  startService?(home: HomePath): Promise<RunningService>;
+  /**
    * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
    * without it a confirmation a script may not give fails with the fix.
    */
   confirm?(description: string): Promise<boolean>;
+  /**
+   * The terminal front end of setup (cli/prompt): asks a person for the answers the flags left
+   * out and returns them with the protected values typed at the masked prompt. Without it, or with
+   * `--yes`, a setup command asks nothing and takes its answers from the flags alone.
+   */
+  collect?(answers: Answers): Promise<CollectedSetup>;
+  /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
+  isTerminal?: boolean;
+  /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
+  ask?(question: string): Promise<string>;
 }
+
+export type CollectedSetup =
+  { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
 
 /** An input field read from a positional argument, e.g. `<slug>`. */
 export interface CommandArgumentSpec {
@@ -38,6 +66,8 @@ export interface CommandOptionSpec {
   flags: string;
   field: string;
   description: string;
+  /** `json-file`: the option names a file holding a JSON object, which becomes the field's value. */
+  read?: 'json-file';
 }
 
 export interface CommandSpec {
@@ -45,6 +75,11 @@ export interface CommandSpec {
   name: string;
   arguments?: readonly CommandArgumentSpec[];
   options?: readonly CommandOptionSpec[];
+  /**
+   * An input field a person types at the terminal when no flag gave it (e.g. a confirmation
+   * sentence). Off a terminal the command fails with `missing`, which names the flag to use.
+   */
+  ask?: { field: string; question: string; missing: string };
   /**
    * A flag that repeats the call until `next` returns undefined, printing each result; `next`
    * builds the following input from the last input and output (e.g. `--follow` on events).
@@ -54,6 +89,8 @@ export interface CommandSpec {
     description: string;
     next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
   };
+  /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
+  exitCode?(output: unknown): number;
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -104,7 +141,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     const option = new Option(o.flags, o.description);
     command.addOption(option);
     labels.set(o.field, option.long ?? o.flags);
-    return { option, field: o.field };
+    return { option, field: o.field, read: o.read };
   });
   command
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
@@ -121,27 +158,50 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
     const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean }>();
-    const input: Record<string, unknown> = {};
+    let input: Record<string, unknown> = {};
     (spec.arguments ?? []).forEach((arg, i) => {
       input[arg.field] = args[i];
     });
-    for (const { option, field } of options) {
-      const value = opts[option.attributeName() as keyof typeof opts];
-      if (value !== undefined) input[field] = value;
-    }
-
     try {
+      for (const { option, field, read } of options) {
+        const value = opts[option.attributeName() as keyof typeof opts];
+        if (value !== undefined) input[field] = read === 'json-file' ? jsonFile(option, value) : value;
+      }
+
       if (runtime.registry.get(operation.name) !== operation) {
         throw new Error(`The operation ${operation.name} is not in the registry.`);
       }
-      const confirmed = await confirmation(operation, input, opts.yes === true, runtime);
+      // A setup command without --yes asks a person for what the flags left out; the operation
+      // then checks and applies those answers exactly as it does a script's.
+      let secrets: ReadonlyMap<string, Secret> | undefined;
+      if (operation.setup !== undefined && runtime.collect !== undefined && opts.yes !== true) {
+        const collected = await runtime.collect(operation.setup.answers(input));
+        if (!collected.ok) throw new OperationError(collected.reason);
+        input = operation.setup.input(collected.answers);
+        secrets = collected.secrets;
+      }
+      if (spec.ask !== undefined && input[spec.ask.field] === undefined) {
+        if (runtime.isTerminal !== true || runtime.ask === undefined) throw new OperationError(spec.ask.missing);
+        input[spec.ask.field] = await runtime.ask(spec.ask.question);
+      }
+      const confirmedVia = await confirmation(operation, input, opts.yes === true, runtime);
       const home = resolveHome({ flag: opts.home, env: runtime.env });
-      const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
+      const ctx = createOperationContext({
+        home,
+        via: 'cli',
+        services: runtime.services,
+        ...(confirmedVia ? { confirmedVia } : {}),
+        ...(secrets ? { secrets } : {}),
+      });
       let next: Record<string, unknown> | undefined = input;
       const following = follow !== undefined && self.getOptionValue(follow.attributeName()) === true;
       while (next !== undefined) {
-        const output = await runtime.registry.invoke(ctx, operation.name, next, { confirmed });
+        const output = await runtime.registry.invoke(ctx, operation.name, next, {
+          confirmed: confirmedVia !== undefined,
+        });
         runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const code = spec.exitCode?.(output) ?? 0;
+        if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;
       }
     } catch (error) {
@@ -154,20 +214,70 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
   return command;
 }
 
-/** True when the call is confirmed; false when the operation needs no confirmation for this input. */
+/**
+ * Registers a command that wraps no operation because it owns the process (`start`). It takes
+ * `--home`, resolves the home the same way an operation command does and reports a failure the same
+ * way; `run` gets the runtime and the home. Such a command needs an entry in exclusions.ts.
+ */
+export function registerProcessCommand(
+  parent: Command,
+  spec: { name: string; description: string },
+  run: (call: { runtime: CliRuntime; home: HomePath }) => Promise<void>,
+): Command {
+  const command = parent
+    .command(spec.name)
+    .description(spec.description)
+    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)');
+  command.action(async (...args: unknown[]) => {
+    const self = args.at(-1) as Command;
+    const runtime = runtimes.get(root(self));
+    if (runtime === undefined) throw new Error('registerProcessCommand: bindCliRuntime was not called on the program');
+    try {
+      const home = resolveHome({ flag: self.opts<{ home?: string }>().home, env: runtime.env });
+      await run({ runtime, home });
+    } catch (error) {
+      runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
+      runtime.setExitCode(1);
+    }
+  });
+  return command;
+}
+
+/** The JSON object in the file an option names; a failure names the option, never the content. */
+function jsonFile(option: Option, path: unknown): Record<string, unknown> {
+  const flag = option.long ?? option.flags;
+  let text: string;
+  try {
+    text = readFileSync(String(path), 'utf8');
+  } catch {
+    throw new OperationError(`${flag}: cannot read ${String(path)}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new OperationError(`${flag}: the file is not JSON; write one object of answers`);
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new OperationError(`${flag}: the file must hold one JSON object of answers`);
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/** How the call was confirmed (`--yes` or a person at the prompt); undefined when the operation needs no confirmation for this input. */
 async function confirmation(
   operation: AnyOperation,
   input: Record<string, unknown>,
   yes: boolean,
   runtime: CliRuntime,
-): Promise<boolean> {
+): Promise<ConfirmedVia | undefined> {
   const confirm = operation.confirm;
-  if (confirm === undefined) return false;
+  if (confirm === undefined) return undefined;
   const parsed = operation.input.safeParse(input);
   // An invalid input fails in invoke with the field errors.
-  if (!parsed.success || !confirm.required(parsed.data)) return false;
+  if (!parsed.success || !confirm.required(parsed.data)) return undefined;
   const description = confirm.describe(parsed.data);
-  if (yes && confirm.scriptable) return true;
+  if (yes && confirm.scriptable) return 'yes-flag';
   if (runtime.confirm === undefined) {
     throw new OperationError(
       confirm.scriptable
@@ -176,5 +286,5 @@ async function confirmation(
     );
   }
   if (!(await runtime.confirm(description))) throw new OperationError('Cancelled; nothing changed.');
-  return true;
+  return 'prompt';
 }

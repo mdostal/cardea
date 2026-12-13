@@ -129,6 +129,11 @@ export function containedReceptionistDir(home: HomePath, slug: Slug, opts: { mus
   }
 }
 
+/** True when something exists at `<home>/receptionists`; the create path makes the directory when nothing does. */
+export function receptionistsRootExists(home: HomePath): boolean {
+  return lstatOrUndefined(join(home, RECEPTIONISTS_DIR)) !== undefined;
+}
+
 /**
  * Makes sure `<home>/receptionists` is a real directory, creating it (mode 0700, non-recursive) when
  * it is missing. Refuses a symlink or a non-directory at that path. `created` says whether this call made it.
@@ -232,6 +237,24 @@ export function leftoverWorkDirs(
   } catch (error) {
     return { ok: false, reason: `cannot read ${root}: ${(error as Error).message}` };
   }
+}
+
+/**
+ * Every entry of `<home>/receptionists`, sorted by name, each with its `lstat` result, for doctor
+ * to compare with the registry. Links are reported, never followed. None when the receptionists
+ * directory is missing or is not a real directory.
+ */
+export function receptionistsEntries(home: HomePath): { name: string; path: string; stat: Stats }[] {
+  const root = join(home, RECEPTIONISTS_DIR);
+  const rootStat = lstatOrUndefined(root);
+  if (rootStat === undefined || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return [];
+  return readdirSync(root)
+    .sort()
+    .map((name) => ({ name, path: join(root, name) }))
+    .flatMap(({ name, path }) => {
+      const stat = lstatOrUndefined(path);
+      return stat === undefined ? [] : [{ name, path, stat }];
+    });
 }
 
 /**

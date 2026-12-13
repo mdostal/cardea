@@ -1,0 +1,654 @@
+// The settings service (R0.15): reads, seeds and changes the settings document of one receptionist
+// in that receptionist's own file, and the install-level document in the registry. Every change is
+// validated first, written in one transaction with a bump of `meta.settings_revision` and exactly
+// one audit row, and nothing is written when a check fails.
+//
+// Three more things live here and are wired into the composition root by a later story: the chooser
+// (for a slug, the adapters to resolve and the settings revision), the start check that blocks only
+// the receptionist whose stored settings name an adapter this build does not have, and the write of
+// a rule block inside `response_rules`.
+import { userInfo } from 'node:os';
+import type { Registry, ResolverChoice } from '@cardea/conversation';
+import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { SECRETS_CAPABILITY } from '../core/adapters.js';
+import type { HomePath } from '../home/resolve.js';
+import {
+  ADAPTER_CHANGED,
+  type AuditActor,
+  type AuditRow,
+  type AuditSurface,
+  NO_ADAPTER,
+  recordsValue,
+  SETTINGS_CHANGED,
+  writeAudit,
+} from '../log/audit.js';
+import { redact } from '../log/redact.js';
+import type { ChangeBy, SettingsChangeResult, SettingsServices, SettingsView } from '../operations/types.js';
+import { MigrationError } from '../store/migrate.js';
+import {
+  describeOpenFailure,
+  openReceptionistStore,
+  type ReceptionistStore,
+  ReceptionistStores,
+} from '../store/receptionist-store.js';
+import { parseSlug, type Slug } from '../store/slug.js';
+import { type Store, StoreOpenError } from '../store/sqlite.js';
+import type { SystemStore } from '../store/system-store.js';
+import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
+import { DEFAULT_TYPE, defaultSettings } from './presets.js';
+import {
+  type AdapterChoice,
+  LEVELS,
+  parseSettingsDocument,
+  RULE_BLOCK_NAME,
+  type SettingsDocument,
+  SettingsError,
+  TYPE_IDS,
+  type TypeId,
+} from './schema.js';
+
+const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
+const SETTING_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/;
+
+/** A settings field of an adapter whose name says it holds a credential is never shown. */
+const CREDENTIAL_FIELD = /key|token|secret|pass|credential|authorization/i;
+
+const REDACTED = '[redacted]';
+
+/** The settings of one receptionist as stored, with the revision a running service compares. */
+export interface StoredSettings {
+  document: SettingsDocument;
+  /** 0 until the first write. */
+  revision: number;
+  /** False for a receptionist that predates settings: `document` is then the default one. */
+  stored: boolean;
+}
+
+/** Reads the settings of the receptionist `store` belongs to; throws a SettingsError when they are not valid. */
+export async function readSettings(store: Store): Promise<StoredSettings> {
+  const meta = await store.get<{ value: string }>("select value from meta where key = 'settings_revision'");
+  const revision = Number(meta?.value ?? 0);
+  const row = await store.get<{ document: string }>('select document from settings where singleton = 1');
+  if (row === undefined) return { document: defaultSettings(), revision, stored: false };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(row.document);
+  } catch {
+    throw new SettingsError('the stored settings are not valid JSON; restore the receptionist from a backup');
+  }
+  return { document: parseSettingsDocument(raw), revision, stored: true };
+}
+
+/** Validates and stores `document` and bumps the revision. Call it inside a transaction. */
+async function writeSettings(tx: Store, document: SettingsDocument): Promise<number> {
+  const valid = parseSettingsDocument(document);
+  await tx.run(
+    `insert into settings (singleton, document, updated_at) values (1, ?, ?)
+     on conflict (singleton) do update set document = excluded.document, updated_at = excluded.updated_at`,
+    [JSON.stringify(valid), new Date().toISOString()],
+  );
+  await tx.run("update meta set value = cast(cast(value as integer) + 1 as text) where key = 'settings_revision'");
+  const meta = await tx.get<{ value: string }>("select value from meta where key = 'settings_revision'");
+  return Number(meta?.value ?? 0);
+}
+
+/** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
+export interface SeedChoices {
+  /** The answer to the recording question. */
+  recording?: { audio_default: boolean; announce: boolean };
+  /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
+  adapters?: Readonly<Record<string, AdapterChoice | null>>;
+  /** Who chose, for the audit rows of these values. */
+  by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string };
+}
+
+export interface SeedInput {
+  receptionistId: string;
+  /** The receptionist's type; the default type when left out. */
+  type?: TypeId;
+  /** Test seam; production seeds the ten capability ids. */
+  capabilities?: readonly string[];
+  /** The setup wizard's choices (f6-apply-rollback); a plain create leaves them out. */
+  choices?: SeedChoices;
+}
+
+/** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
+function withChoices(
+  preset: SettingsDocument,
+  receptionistId: string,
+  choices: SeedChoices,
+): { document: SettingsDocument; rows: AuditRow[] } {
+  const by = {
+    actor: choices.by?.actor ?? 'operator',
+    receptionistId,
+    ...(choices.by?.surface ? { surface: choices.by.surface } : {}),
+    ...(choices.by?.osUser ? { osUser: choices.by.osUser } : {}),
+  } as const;
+  const rows: AuditRow[] = [];
+  let document = preset;
+  if (choices.recording !== undefined) {
+    document = { ...document, recording: { ...document.recording, ...choices.recording } };
+    for (const field of ['audio_default', 'announce'] as const) {
+      const from = preset.recording[field];
+      const to = choices.recording[field];
+      if (from === to) continue;
+      rows.push({
+        kind: SETTINGS_CHANGED,
+        ...by,
+        key: `recording.${field}`,
+        from: auditValue(from),
+        to: auditValue(to),
+      });
+    }
+  }
+  for (const [capability, choice] of Object.entries(choices.adapters ?? {})) {
+    if (capability === SECRETS_CAPABILITY) continue;
+    const before = preset.adapters[capability] ?? null;
+    if (JSON.stringify(before) === JSON.stringify(choice)) continue;
+    document = { ...document, adapters: { ...document.adapters, [capability]: choice } };
+    rows.push({
+      kind: ADAPTER_CHANGED,
+      ...by,
+      capability,
+      from: before?.id ?? NO_ADAPTER,
+      to: choice?.id ?? NO_ADAPTER,
+    });
+  }
+  return { document, rows };
+}
+
+/** Seeds inside a transaction that is already open. Returns false when settings are already stored. */
+async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
+  if ((await tx.get('select 1 as found from settings where singleton = 1')) !== undefined) return false;
+  const document = defaultSettings(init.type ?? DEFAULT_TYPE, init.capabilities);
+  const chosen = withChoices(document, init.receptionistId, init.choices ?? {});
+  // One write and one revision: the preset and setup's choices are stored together.
+  await writeSettings(tx, chosen.document);
+  // One row per seeded group (B5.16). The preset chose these values, so the actor is the system.
+  const seeded = { actor: 'system', receptionistId: init.receptionistId, seeded: true } as const;
+  const rows: AuditRow[] = [
+    { kind: SETTINGS_CHANGED, ...seeded, key: 'type', to: document.type },
+    { kind: SETTINGS_CHANGED, ...seeded, key: 'level', to: document.level },
+    { kind: SETTINGS_CHANGED, ...seeded, key: 'response_rules.may_respond', to: 'false' },
+    { kind: SETTINGS_CHANGED, ...seeded, key: 'recording' },
+    { kind: SETTINGS_CHANGED, ...seeded, key: 'safety' },
+  ];
+  for (const [capability, choice] of Object.entries(document.adapters)) {
+    if (choice !== null) rows.push({ kind: ADAPTER_CHANGED, ...seeded, capability, from: NO_ADAPTER, to: choice.id });
+  }
+  for (const row of [...rows, ...chosen.rows]) await writeAudit(tx, row);
+  return true;
+}
+
+/**
+ * Gives a new receptionist the settings of its type (B5.1): level, type and rules from the preset,
+ * `may_respond` false whatever the type, the preset's memory adapter and no other adapter. Writes
+ * one audit row per seeded group, marked seeded. Changes nothing when settings are already stored.
+ */
+export function seedSettings(store: Store, init: SeedInput): Promise<boolean> {
+  return store.transaction((tx) => seedIn(tx, init));
+}
+
+/** The OS account recorded with a change, reduced to the characters an audit row accepts. */
+export function osUserName(): string {
+  let name = '';
+  try {
+    name = userInfo().username;
+  } catch {
+    // No account entry for this uid (a bare container user).
+  }
+  return name.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 64) || 'unknown';
+}
+
+const INVALID = Symbol('invalid');
+
+/** One key `settings set` accepts: how its text form is read, where it lives and when it needs a confirmation. */
+interface Settable<T> {
+  allowed: string;
+  parse(value: string): T | typeof INVALID;
+  read(document: SettingsDocument): T;
+  write(document: SettingsDocument, value: T): SettingsDocument;
+  /** True when going from `from` to `to` gives the receptionist more freedom (B5.3). */
+  raises?(from: T, to: T): boolean;
+}
+
+const oneOf =
+  <T extends string>(values: readonly T[]) =>
+  (value: string): T | typeof INVALID =>
+    (values as readonly string[]).includes(value) ? (value as T) : INVALID;
+
+const bool = (value: string): boolean | typeof INVALID =>
+  value === 'true' ? true : value === 'false' ? false : INVALID;
+
+const recordingFlag = (field: 'per_call_override' | 'announce'): Settable<boolean> => ({
+  allowed: 'true or false',
+  parse: bool,
+  read: (document) => document.recording[field],
+  write: (document, value) => ({ ...document, recording: { ...document.recording, [field]: value } }),
+});
+
+// biome-ignore lint/suspicious/noExplicitAny: each entry is checked against its own value type where it is defined.
+const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
+  type: {
+    allowed: TYPE_IDS.join(', '),
+    parse: oneOf(TYPE_IDS),
+    read: (document) => document.type,
+    write: (document, value) => ({ ...document, type: value }),
+  } satisfies Settable<TypeId>,
+  level: {
+    allowed: LEVELS.join(' or '),
+    parse: oneOf(LEVELS),
+    read: (document) => document.level,
+    write: (document, value) => ({ ...document, level: value }),
+    raises: (from, to) => from === 'basic' && to === 'responding',
+  } satisfies Settable<(typeof LEVELS)[number]>,
+  'response_rules.may_respond': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.response_rules.may_respond,
+    write: (document, value) => ({ ...document, response_rules: { ...document.response_rules, may_respond: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  'recording.audio_default': {
+    allowed: 'true, false or unset (not chosen)',
+    parse: (value) => (value === 'unset' ? null : bool(value)),
+    read: (document) => document.recording.audio_default,
+    write: (document, value) => ({ ...document, recording: { ...document.recording, audio_default: value } }),
+  } satisfies Settable<boolean | null>,
+  'recording.per_call_override': recordingFlag('per_call_override'),
+  'recording.announce': recordingFlag('announce'),
+});
+
+/** A value as its audit row holds it: one of the closed words the audit writer accepts. */
+const auditValue = (value: unknown): string => (value === null ? 'not_chosen' : String(value));
+
+/** Why the adapters of `document` cannot be used with this build's registry, or undefined. Never holds a value. */
+export function settingsProblem(document: SettingsDocument, registry: Registry): string | undefined {
+  for (const [capability, choice] of Object.entries(document.adapters)) {
+    if (!registry.capabilities.includes(capability)) return `unknown capability ${capability}`;
+    if (choice === null) continue;
+    const adapter = registry.get(choice.id);
+    if (adapter === undefined) return `unknown adapter ${choice.id}`;
+    if (adapter.capability !== capability) return `${choice.id} is not a ${capability} adapter`;
+    if (!adapter.settingsSchema.safeParse(choice.settings).success) return `invalid settings for ${choice.id}`;
+  }
+  return undefined;
+}
+
+function shownAdapterSettings(settings: Record<string, unknown>): string {
+  const entries = Object.entries(redact(settings) as Record<string, unknown>);
+  if (entries.length === 0) return '-';
+  return entries
+    .map(([field, value]) => {
+      const text = CREDENTIAL_FIELD.test(field) ? REDACTED : typeof value === 'string' ? value : JSON.stringify(value);
+      return `${field}=${text}`;
+    })
+    .join(', ');
+}
+
+/** The rows `settings show` prints. Built here so nothing outside src/settings reads a reserved block. */
+function view(receptionist: Slug, stored: StoredSettings, registry: Registry): SettingsView {
+  const { document } = stored;
+  const { version, may_respond, ...blocks } = document.response_rules;
+  const settings: SettingsView['settings'] = [
+    { setting: 'settings_version', value: document.settings_version },
+    { setting: 'type', value: document.type },
+    { setting: 'level', value: document.level },
+    { setting: 'response_rules.version', value: version },
+    { setting: 'response_rules.may_respond', value: may_respond },
+    // A rule block belongs to a later feature and can hold forward targets: its name and version only.
+    ...Object.entries(blocks).map(([name, block]) => ({
+      setting: `response_rules.${name}`,
+      value: `version ${(block as { version: number }).version}`,
+    })),
+    {
+      setting: 'recording.audio_default',
+      value: document.recording.audio_default === null ? 'not chosen' : document.recording.audio_default,
+    },
+    { setting: 'recording.per_call_override', value: document.recording.per_call_override },
+    { setting: 'recording.announce', value: document.recording.announce },
+    { setting: 'safety.rules_version', value: document.safety.rules_version },
+    ...(document.safety.operator_segments.length === 0
+      ? [{ setting: 'safety.operator_segments', value: 'none' }]
+      : document.safety.operator_segments.map((segment, i) => ({
+          setting: `safety.operator_segments.${i + 1}`,
+          value: segment,
+        }))),
+  ];
+  const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
+  const adapters = capabilities.map((capability) => {
+    if (capability === SECRETS_CAPABILITY) return { capability, adapter: SECRETS_LOCAL_ID, settings: 'fixed' };
+    const choice = document.adapters[capability] ?? null;
+    return choice === null
+      ? { capability, adapter: null, settings: '-' }
+      : { capability, adapter: choice.id, settings: shownAdapterSettings(choice.settings) };
+  });
+  return { receptionist, revision: stored.revision, settings, adapters };
+}
+
+/** Turns a failure the operator can fix into a reason; anything else is rethrown. */
+async function guarded<T>(run: () => Promise<T>): Promise<T | { ok: false; reason: string }> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof SettingsError) return { ok: false, reason: error.message };
+    if (error instanceof StoreOpenError) return { ok: false, reason: error.reason };
+    if (error instanceof MigrationError) return { ok: false, reason: error.message };
+    throw error;
+  }
+}
+
+/** Runs `run` on a registered receptionist's own file and closes it again. */
+async function withReceptionist<T>(home: HomePath, slug: Slug, run: (store: ReceptionistStore) => Promise<T>) {
+  const registry = await openInstalledRegistry(home);
+  try {
+    const store = await openReceptionistStore(home, slug, registry);
+    try {
+      return await run(store);
+    } finally {
+      await store.close();
+    }
+  } finally {
+    await registry.close();
+  }
+}
+
+const needsConfirmation = (what: string): SettingsError =>
+  new SettingsError(`${what} needs a confirmation from a person or --yes; nothing changed.`);
+
+export interface SettingsCore {
+  /** The adapter registry of this build, from the composition root. */
+  registry: Registry;
+  /** The OS account recorded with a change. Test seam; production reads it from the OS. */
+  osUser?: () => string;
+}
+
+/** A change of one receptionist's document: what to store and the one audit row that records it. */
+interface Change {
+  setting: string;
+  next: SettingsDocument;
+  audit: (by: { receptionistId: string }) => AuditRow;
+}
+
+export interface SettingsService extends SettingsServices {
+  /**
+   * Stores one rule block under `response_rules` (for example `screening`). The block must carry
+   * its own `version`; the other keys of the document are left as they are (B5.7). The audit row
+   * names the block and holds none of it.
+   */
+  setRuleBlock(
+    home: HomePath,
+    input: { slug: Slug; name: string; block: Record<string, unknown> },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
+/** The functions behind the `settings` operations. */
+export function createSettingsServices(core: SettingsCore): SettingsService {
+  const { registry } = core;
+  const osUser = core.osUser ?? osUserName;
+
+  /** The typed columns that say who made a change. */
+  const madeBy = (by: ChangeBy, confirmed: boolean) => ({
+    actor: by.actor,
+    surface: by.via,
+    osUser: osUser(),
+    ...(confirmed && by.confirmedVia ? { confirmedVia: by.confirmedVia } : {}),
+  });
+
+  /** Applies one change in one transaction: seed if needed, validate, store, bump, audit. */
+  const apply = (
+    home: HomePath,
+    slug: Slug,
+    plan: (current: SettingsDocument) => Change | { setting: string; next: null },
+  ): Promise<SettingsChangeResult> =>
+    guarded(() =>
+      withReceptionist(home, slug, (store) =>
+        store.transaction(async (tx): Promise<SettingsChangeResult> => {
+          // A receptionist that predates settings gets its defaults first, audited as seeded.
+          await seedIn(tx, { receptionistId: store.receptionistId, capabilities: registry.capabilities });
+          const current = await readSettings(tx);
+          const change = plan(current.document);
+          if (change.next === null) {
+            return {
+              ok: true,
+              receptionist: slug,
+              setting: change.setting,
+              changed: false,
+              revision: current.revision,
+            };
+          }
+          // The whole document is checked against the schema here; the one adapter a change names
+          // was checked against the registry by its plan. Nothing is written when either fails.
+          const revision = await writeSettings(tx, change.next);
+          await writeAudit(tx, change.audit({ receptionistId: store.receptionistId }));
+          return { ok: true, receptionist: slug, setting: change.setting, changed: true, revision };
+        }),
+      ),
+    );
+
+  return {
+    showSettings: (home, slug) =>
+      guarded(() =>
+        withReceptionist(home, slug, async (store) => ({
+          ok: true as const,
+          ...view(slug, await readSettings(store), registry),
+        })),
+      ),
+
+    setSetting: (home, { slug, key, value }, by) =>
+      apply(home, slug, (current) => {
+        const settable = Object.hasOwn(SETTABLE, key) ? SETTABLE[key] : undefined;
+        if (settable === undefined) {
+          // The key is echoed only when it has the shape of a key; anything else may be a value typed by mistake.
+          const named = SETTING_KEY.test(key) ? key : 'that';
+          throw new SettingsError(
+            `${named} is not a setting that can be set; choose one of: ${Object.keys(SETTABLE).join(', ')}`,
+          );
+        }
+        const to: unknown = settable.parse(value);
+        if (to === INVALID) throw new SettingsError(`${key} must be ${settable.allowed}`);
+        const from: unknown = settable.read(current);
+        if (from === to) return { setting: key, next: null };
+        const raised = settable.raises?.(from, to) === true;
+        if (raised && by.confirmedVia === undefined) throw needsConfirmation(`raising ${key}`);
+        const audited = recordsValue(key);
+        return {
+          setting: key,
+          next: settable.write(current, to),
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, raised),
+            key,
+            ...(audited ? { from: auditValue(from), to: auditValue(to) } : {}),
+          }),
+        };
+      }),
+
+    setAdapter: (home, { slug, capability, adapter: adapterId, settings }, by) =>
+      apply(home, slug, (current) => {
+        const setting = `adapters.${capability}`;
+        if (!registry.capabilities.includes(capability)) {
+          throw new SettingsError(`that is not a capability; choose one of: ${registry.capabilities.join(', ')}`);
+        }
+        if (capability === SECRETS_CAPABILITY) {
+          throw new SettingsError(`${SECRETS_CAPABILITY} is always ${SECRETS_LOCAL_ID}; no setting changes it`);
+        }
+        let next: AdapterChoice | null = null;
+        if (adapterId !== null) {
+          const adapter = ADAPTER_ID.test(adapterId) ? registry.get(adapterId) : undefined;
+          if (adapter === undefined || adapter.capability !== capability) {
+            const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
+            throw new SettingsError(`${named} is not a ${capability} adapter; run cardea adapters list`);
+          }
+          const parsed = adapter.settingsSchema.safeParse(settings ?? {});
+          if (!parsed.success) {
+            const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.') || '(settings)'))];
+            throw new SettingsError(
+              `${adapter.id} does not accept these settings; missing or not valid: ${fields.join(', ')}. The setup wizard asks for them.`,
+            );
+          }
+          next = { id: adapter.id, settings: parsed.data as Record<string, unknown> };
+        }
+        const before = current.adapters[capability] ?? null;
+        if (JSON.stringify(before) === JSON.stringify(next)) return { setting, next: null };
+        // Replacing an adapter leaves its data behind (B5.15): a person or --yes must have agreed.
+        const replaces = before !== null && before.id !== next?.id;
+        if (replaces && by.confirmedVia === undefined) throw needsConfirmation(`changing the ${capability} adapter`);
+        return {
+          setting,
+          next: { ...current, adapters: { ...current.adapters, [capability]: next } },
+          audit: ({ receptionistId }) => ({
+            kind: ADAPTER_CHANGED,
+            receptionistId,
+            ...madeBy(by, true),
+            capability,
+            from: before?.id ?? NO_ADAPTER,
+            to: next?.id ?? NO_ADAPTER,
+          }),
+        };
+      }),
+
+    setRuleBlock: (home, { slug, name, block }, by) =>
+      apply(home, slug, (current) => {
+        if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') {
+          throw new SettingsError(
+            'a rule block name is lower case letters, digits and _, and not version or may_respond',
+          );
+        }
+        const setting = `response_rules.${name}`;
+        if (JSON.stringify(current.response_rules[name]) === JSON.stringify(block)) return { setting, next: null };
+        return {
+          setting,
+          next: { ...current, response_rules: { ...current.response_rules, [name]: block } },
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, false),
+            key: setting,
+          }),
+        };
+      }),
+
+    showInstallSettings: (home) =>
+      guarded(async () => {
+        const system = await openInstalledRegistry(home);
+        try {
+          const document = await readInstallDocument(system);
+          return { ok: true as const, public_base_url: document.public_base_url ?? null };
+        } finally {
+          await system.close();
+        }
+      }),
+
+    setInstallSetting: (home, input, by) =>
+      guarded(async () => {
+        const { key, value } = parseInstallSetting(input.key, input.value);
+        const system = await openInstalledRegistry(home);
+        try {
+          const changed = await system.setInstallSetting(key, value, { surface: by.via, osUser: osUser() });
+          return { ok: true as const, setting: key, changed };
+        } finally {
+          await system.close();
+        }
+      }),
+  };
+}
+
+/** For a slug: the adapter of every capability and the settings revision. */
+export interface ChosenAdapters {
+  revision: number;
+  adapters: Record<string, AdapterChoice | null>;
+}
+
+/**
+ * The service-level chooser. It reads the receptionist's own file on every call, so a change made
+ * by another process (the CLI) is seen by the next request, with a new revision (B5.5).
+ */
+export interface SettingsChooser {
+  forReceptionist(slug: string): Promise<ChosenAdapters>;
+  /** The shape the resolver takes as `choose`: null for a scope that is not a receptionist or has no adapter. */
+  choose(scopeId: string, capability: string): Promise<ResolverChoice | null>;
+  close(): Promise<void>;
+}
+
+export function createSettingsChooser(home: HomePath): SettingsChooser {
+  let opened: Promise<{ system: SystemStore; stores: ReceptionistStores }> | undefined;
+  const open = () => {
+    opened ??= openInstalledRegistry(home).then((system) => ({ system, stores: new ReceptionistStores(home, system) }));
+    opened.catch(() => {
+      opened = undefined;
+    });
+    return opened;
+  };
+
+  const forReceptionist = async (slug: string): Promise<ChosenAdapters> => {
+    const parsed = parseSlug(slug);
+    if (!parsed.ok) throw new SettingsError(parsed.reason);
+    const store = await (await open()).stores.get(parsed.slug);
+    const { document, revision } = await readSettings(store);
+    return { revision, adapters: document.adapters };
+  };
+
+  return {
+    forReceptionist,
+    async choose(scopeId, capability) {
+      if (!parseSlug(scopeId).ok) return null;
+      const { revision, adapters } = await forReceptionist(scopeId);
+      const choice = adapters[capability] ?? null;
+      return choice === null ? null : { adapterId: choice.id, settings: choice.settings, revision };
+    },
+    async close() {
+      const current = opened;
+      opened = undefined;
+      if (current === undefined) return;
+      const { system, stores } = await current;
+      await stores.closeAll();
+      await system.close();
+    },
+  };
+}
+
+export interface SettingsCheckResult {
+  ready: Slug[];
+  blocked: { slug: Slug; lastError: string }[];
+}
+
+/** The `last_error` prefix of a receptionist blocked by its stored settings. */
+export const SETTINGS_INVALID = 'settings_invalid';
+
+/**
+ * The start check (B5.6): a receptionist whose stored settings are not valid, or name an adapter
+ * this build does not have, is set to `blocked` with a path-free `last_error`; every other
+ * receptionist is left as it is, and one blocked by an earlier check is set back to `ready`.
+ */
+export async function checkStoredSettings(home: HomePath, registry: Registry): Promise<SettingsCheckResult> {
+  const system = await openInstalledRegistry(home);
+  const stores = new ReceptionistStores(home, system);
+  const result: SettingsCheckResult = { ready: [], blocked: [] };
+  try {
+    for (const row of await system.listReceptionists()) {
+      let problem: string | undefined;
+      try {
+        problem = settingsProblem((await readSettings(await stores.get(row.slug))).document, registry);
+        if (problem !== undefined) problem = `${SETTINGS_INVALID}: ${problem}`;
+      } catch (error) {
+        problem = error instanceof SettingsError ? `${SETTINGS_INVALID}: document` : describeOpenFailure(error);
+      }
+      if (problem === undefined) {
+        if (row.state === 'blocked' && row.lastError?.startsWith(SETTINGS_INVALID)) {
+          await system.setReceptionistState(row.id, 'ready', null);
+        }
+        if (row.state === 'ready' || row.lastError?.startsWith(SETTINGS_INVALID)) result.ready.push(row.slug);
+      } else {
+        await system.setReceptionistState(row.id, 'blocked', problem);
+        result.blocked.push({ slug: row.slug, lastError: problem });
+      }
+    }
+  } finally {
+    await stores.closeAll();
+    await system.close();
+  }
+  return result;
+}

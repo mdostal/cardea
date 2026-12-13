@@ -25,6 +25,7 @@ import {
   type FaultPoints,
   initInstance,
   inspectOrphan,
+  ProcessKilled,
 } from '../../src/core/init.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
@@ -61,14 +62,25 @@ function cleanHome(name = 'instance'): HomePath {
   return join(process.env.CARDEA_HOME ?? '', name) as HomePath;
 }
 
-/** A fault that throws at `point`, the way a crash stops the create order there. */
+/**
+ * A fault that stops the create order at `point`. Before and after the rename it is the process
+ * dying (`ProcessKilled`), so nothing gets to clean up, as after a real crash. At the registry
+ * insert it is the insert failing in a process that lives on, which rolls the create back itself.
+ */
 function crashAt(point: FaultPoint): FaultPoints {
   return {
     hit(at) {
-      if (at === point) throw new Error(`injected crash at ${point}`);
+      if (at !== point) return;
+      const message = `injected crash at ${point}`;
+      throw point === 'at-registry-insert' ? new Error(message) : new ProcessKilled(message);
     },
   };
 }
+
+// `init` and `receptionist add` run setup: a script must answer the recording question, and a run
+// that created or adopted a receptionist reports the setup notes after it.
+const NOTES = ['unavailable: stt, tts, channel, calendar, email', 'problems: none'];
+const NOTE_LINES = `${NOTES.join('\n')}\n`;
 
 const init = (home: string, input = STUDIO) =>
   cardea(
@@ -81,6 +93,7 @@ const init = (home: string, input = STUDIO) =>
     input.brand,
     '--blurb',
     input.blurb,
+    '--no-record-audio',
   );
 
 const add = (home: string, input = PERSONAL) =>
@@ -94,6 +107,7 @@ const add = (home: string, input = PERSONAL) =>
     input.brand,
     '--blurb',
     input.blurb,
+    '--no-record-audio',
   );
 
 /** Every entry under `root`, as a path relative to it. Links are listed and never followed. */
@@ -237,6 +251,7 @@ describe('a crash during creation (B2.11)', () => {
         'receptionist: studio',
         'created: receptionist',
         'existed: home, registry, operator token',
+        ...NOTES,
         'Next: cardea receptionist list',
         '',
       ].join('\n'),
@@ -258,7 +273,7 @@ describe('a crash during creation (B2.11)', () => {
 
     const added = await add(home);
     expect(added.err).toBe('');
-    expect(added.out).toBe('slug: personal\nrecovered: false\nNext: cardea receptionist list\n');
+    expect(added.out).toBe(`slug: personal\nrecovered: false\n${NOTE_LINES}Next: cardea receptionist list\n`);
     expect(entriesOf(home)).toEqual(['personal', 'studio']);
     expect(snapshot(dirOf(home, 'studio'))).toEqual(studio);
     await expectNothingHalfMade(home, { settled: true });
@@ -284,6 +299,7 @@ describe('a crash during creation (B2.11)', () => {
         'created: none',
         'existed: home, registry, operator token',
         'recovered: receptionist',
+        ...NOTES,
         'Next: cardea receptionist list',
         '',
       ].join('\n'),
@@ -293,7 +309,12 @@ describe('a crash during creation (B2.11)', () => {
       [built.meta.receptionist_id, 'studio', 'Example Studio', 'Design consulting.', 'ready'],
     ]);
     expect(afterInit.audit).toEqual([['receptionist_recovered', built.meta.receptionist_id]]);
-    expect((await fileOf(home, 'studio')).audit).toEqual([{ kind: 'receptionist_recovered', actor: 'operator' }]);
+    // The rows the build seeded with the settings stay as they were; adoption adds exactly one row.
+    expect(built.audit.map((row) => row.kind)).not.toContain('receptionist_recovered');
+    expect((await fileOf(home, 'studio')).audit).toEqual([
+      ...built.audit,
+      { kind: 'receptionist_recovered', actor: 'operator' },
+    ]);
     expectPrivate(dirOf(home, 'studio'));
     await expectNothingHalfMade(home, { settled: true });
 
@@ -312,7 +333,7 @@ describe('a crash during creation (B2.11)', () => {
 
     const added = await add(home);
     expect(added.err).toBe('');
-    expect(added.out).toBe('slug: personal\nrecovered: true\nNext: cardea receptionist list\n');
+    expect(added.out).toBe(`slug: personal\nrecovered: true\n${NOTE_LINES}Next: cardea receptionist list\n`);
     const list = await cardea({ CARDEA_HOME: home }, 'receptionist', 'list', '--json');
     expect(JSON.parse(list.out)).toEqual({
       receptionists: [
@@ -338,7 +359,7 @@ describe('a crash during creation (B2.11)', () => {
     // The re-run creates the receptionist from scratch; nothing is recovered.
     const again = await init(home);
     expect(again.err).toBe('');
-    expect(again.out).toContain('created: receptionist\nexisted: home, registry, operator token\nNext: ');
+    expect(again.out).toContain(`created: receptionist\nexisted: home, registry, operator token\n${NOTE_LINES}Next: `);
     await expectNothingHalfMade(home, { settled: true });
 
     // `receptionist add`: rolled back next to a receptionist that stays untouched.
@@ -350,7 +371,7 @@ describe('a crash during creation (B2.11)', () => {
     await expectNothingHalfMade(home, { settled: true });
 
     const added = await add(home);
-    expect(added.out).toBe('slug: personal\nrecovered: false\nNext: cardea receptionist list\n');
+    expect(added.out).toBe(`slug: personal\nrecovered: false\n${NOTE_LINES}Next: cardea receptionist list\n`);
     await expectNothingHalfMade(home, { settled: true });
   });
 });
@@ -571,7 +592,7 @@ describe('adoption (B2.16)', () => {
     const added = await add(home, { slug: PERSONAL.slug, brand: 'Another Brand', blurb: 'Other.' });
     expect(added.err).toBe('');
     expect(added.exitCode).toBe(0);
-    expect(added.out).toBe('slug: personal\nrecovered: true\nNext: cardea receptionist list\n');
+    expect(added.out).toBe(`slug: personal\nrecovered: true\n${NOTE_LINES}Next: cardea receptionist list\n`);
 
     const { rows, audit } = await registryOf(home);
     expect(rows.map((row) => [row.id, row.slug, row.brand, row.blurb, row.state])).toEqual([
@@ -585,9 +606,13 @@ describe('adoption (B2.16)', () => {
     const adopted = await fileOf(home, 'personal');
     expect(adopted.meta).toEqual(built.meta);
     expect(adopted.profile).toEqual({ brand: 'Example Personal', blurb: 'Personal calendar.' });
-    expect(adopted.audit).toEqual([{ kind: 'receptionist_recovered', actor: 'operator' }]);
-    // Nothing was added to or loosened in the directory, and it now opens as that receptionist.
-    expect(tree(orphan)).toEqual(files);
+    // The rows the build seeded with the settings stay as they were; adoption adds exactly one row.
+    expect(built.audit.map((row) => row.kind)).not.toContain('receptionist_recovered');
+    expect(adopted.audit).toEqual([...built.audit, { kind: 'receptionist_recovered', actor: 'operator' }]);
+    // Nothing was loosened in the directory and nothing was added but the built-in memory's own
+    // directory, made when the check after setup first opened it; it now opens as that receptionist.
+    expect(files).toEqual(['adapters', 'cardea.db', 'secrets.env']);
+    expect(tree(orphan)).toEqual(['adapters', join('adapters', 'memory.builtin'), 'cardea.db', 'secrets.env']);
     expectPrivate(orphan);
     await expectNothingHalfMade(home, { settled: true });
 
@@ -629,7 +654,7 @@ describe('leftover work directories', () => {
     // `receptionist add` cleans up too, before it builds anything.
     mkdirSync(older);
     const added = await add(home);
-    expect(added.out).toBe('slug: personal\nrecovered: false\nNext: cardea receptionist list\n');
+    expect(added.out).toBe(`slug: personal\nrecovered: false\n${NOTE_LINES}Next: cardea receptionist list\n`);
     expect(entriesOf(home)).toEqual(['.tmp-notes', 'personal', 'studio']);
     expect((await registryOf(home)).audit.map(([kind]) => kind)).toEqual([
       'receptionist_created',

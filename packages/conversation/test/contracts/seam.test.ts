@@ -1,7 +1,8 @@
 // The foundation seam (s1-contracts): every foundation type S1 uses is defined
-// in exactly one engine module, and anything still copied into the seam file
-// names the stories that retire it.
-import { readFileSync } from 'node:fs';
+// in exactly one engine module. The seam file that held structural copies is
+// retired: its last type, `NoToolsMarker`, now lives in `src/trust/no-tools.ts`
+// (f5-memory-contract-builtin).
+import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -69,14 +70,8 @@ describe('foundation seam', () => {
       expect(exported.has(name), `${name} is exported`).toBe(true);
     }
 
-    const header = readFileSync(seamFile, 'utf8');
-    expect(header).toContain('f4-engine-types');
-    expect(header).toContain('f4-safety-types');
-    // The seam holds only foundation types, and only those not yet on dev.
-    const inSeam = [...found]
-      .filter(([, files]) => files.includes(relative(engineSrc, seamFile)))
-      .map(([name]) => name);
-    expect(inSeam.every((name) => FOUNDATION_TYPES.includes(name))).toBe(true);
-    expect(inSeam).toEqual(['NoToolsMarker']);
+    // The seam is retired: no structural copy of a foundation type is left.
+    expect(existsSync(seamFile)).toBe(false);
+    expect(found.get('NoToolsMarker')).toEqual([join('trust', 'no-tools.ts')]);
   });
 });
