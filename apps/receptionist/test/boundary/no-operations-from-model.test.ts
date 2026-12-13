@@ -17,6 +17,7 @@ const engineSrc = fileURLToPath(new URL('../../../../packages/conversation/src',
 
 /** The visitor-facing modules of the app: directories, or single files where the directory also holds operator code. */
 const ROOTS = [
+  'answers',
   'adapters',
   'calls',
   'channels',

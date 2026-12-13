@@ -21,7 +21,7 @@ Today the package exports:
   - `DecisionAction` (`forward` to a target id, `take_message` with an optional capped message, `end` with a reason) and `TurnDecision`, with the strict Zod schemas `ActionSchema` and `TurnDecisionSchema` and their caps in `DECISION_CAPS`. A forward carries an id and never a number; any extra field is rejected;
   - the loop types `Clock`, `ConversationState`, `ConversationCounters`, `ConversationOutcome`, `ActionGate` and `TargetRef`.
 
-- The S1 turn loop (see "Turn loop" below): `createConversation` with `ConversationConfig`, `ConversationMemory`, `ScriptedLines` and `Conversation`; the limit counter `createLimitCounter` (an `EngineLimitCounter` with `LimitTotals`), `costUnits` and `normaliseReply`; `buildModelInput` and `systemNotice`; `MEMORY_PART_MAX_CHARS` (2,000) and `DEFAULT_MODEL_TIMEOUT_MS` (8,000).
+- The S1 turn loop (see "Turn loop" below): `createConversation` with `ConversationConfig`, `ConversationMemory`, `ScriptedLines` and `Conversation`; the limit counter `createLimitCounter` (an `EngineLimitCounter` with `LimitTotals`), `costUnits` and `normaliseReply`; `buildModelInput` and `systemNotice`; `MEMORY_PART_MAX_CHARS` (2,000), `CONTEXT_HOOK_MAX_CHARS` (2,000, the most the per-turn `context` hook may add) and `DEFAULT_MODEL_TIMEOUT_MS` (8,000).
 
 - The safety minimum (see "Safety checks in this version" below): the output guard `createOutputGuard` and its matcher `createOutputMatcher`, the deterministic monitor `createDeterministicMonitor`, the `VerdictSink` port with `VerdictRecord` and `SafetyCheck`, the run lengths `PROTECTED_RUN_WORDS` (8) and `CONFIDENTIAL_RUN_WORDS` (4), `firstNumberLimits`, and the text helpers `wordsOf`, `normaliseText` and `digitsOf`.
 

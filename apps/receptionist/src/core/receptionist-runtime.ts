@@ -9,11 +9,13 @@
 // adapters its own settings name (D10).
 import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/conversation';
+import { createAnswersProvider } from '../answers/provider.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { OutcomeSink } from '../contracts/index.js';
 import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
+import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
 import {
@@ -177,6 +179,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       internalNames: () => names,
     });
 
+    const answers = createAnswersProvider({
+      publicKnowledge: publicKnowledgeFor(store),
+      settings: () => deps.settings.document(store),
+    });
+
     const storedModel = async (): Promise<LlmAdapter> => {
       if (deps.llm !== undefined) return deps.llm;
       const resolved = await runtime.resolver.get(slug, 'llm');
@@ -306,6 +313,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return model;
         },
         summaryLlm: storedModel,
+        answers,
         memory: runtime.memory(slug),
         clock,
         newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,

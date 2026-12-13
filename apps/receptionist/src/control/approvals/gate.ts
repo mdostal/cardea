@@ -1,7 +1,7 @@
 // Shared approval gate for the operator API and MCP tool call paths (F6b, D41).
 // Any operation in the `approval_required` class (or matching `approvalRequiredWhen`) never runs
 // directly over API or MCP: it stores or reuses a pending approval and returns the 202 payload.
-import type { AnyOperation, OperationVia } from '../../operations/types.js';
+import type { AnyOperation, ApprovalCheck, OperationVia } from '../../operations/types.js';
 import type { ApprovalsPort } from './port.js';
 
 export interface PendingApprovalPayload {
@@ -17,11 +17,18 @@ export interface PendingApprovalPayload {
 
 export type ApprovalGateResult = { gated: false } | { gated: true; payload: PendingApprovalPayload };
 
-/** True when `op` requires human terminal approval for `input`. */
-export function isApprovalRequired(op: AnyOperation, input: unknown): boolean {
+/**
+ * True when `op` requires human terminal approval for `input`. When that depends on what is stored
+ * and it cannot be read, approval is required.
+ */
+export async function isApprovalRequired(op: AnyOperation, input: unknown, check?: ApprovalCheck): Promise<boolean> {
   if (op.class === 'approval_required') return true;
-  if (op.approvalRequiredWhen !== undefined) return op.approvalRequiredWhen(input);
-  return false;
+  if (op.approvalRequiredWhen === undefined) return false;
+  try {
+    return await op.approvalRequiredWhen(input, check);
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -58,8 +65,10 @@ export async function gateApprovalRequired(opts: {
   input: unknown;
   surface: OperationVia;
   approvals: ApprovalsPort;
+  /** The stored state a conditional operation may look at. */
+  check?: ApprovalCheck;
 }): Promise<ApprovalGateResult> {
-  if (!isApprovalRequired(opts.op, opts.input)) return { gated: false };
+  if (!(await isApprovalRequired(opts.op, opts.input, opts.check))) return { gated: false };
   const summary = buildApprovalSummary(opts.op, opts.input);
   const pending = await opts.approvals.request({
     operation: opts.op.name,

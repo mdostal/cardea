@@ -5,6 +5,7 @@
 // outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { z } from 'zod';
+import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 
 export const SETTINGS_VERSION = 1;
 
@@ -39,7 +40,8 @@ const ruleBlock = z.looseObject({ version: z.number().int().positive() });
 
 /**
  * `version` and `may_respond` are the keys this version knows. Any other key is a rule block owned
- * by a later feature: it is kept as it is and must carry its own `version` (B5.7).
+ * by a later feature: it is kept as it is and must carry its own `version` (B5.7). `answers` is
+ * this version's: it is checked strictly, so a never-say list that cannot be read is never ignored.
  */
 const responseRules = z
   .looseObject({ version: z.number().int().positive(), may_respond: z.boolean() })
@@ -58,6 +60,10 @@ const responseRules = z
           path: [name],
           message: 'a rule block is an object with its own version number',
         });
+      } else if (name === ANSWERS_BLOCK) {
+        for (const issue of AnswerRulesSchema.safeParse(block).error?.issues ?? []) {
+          ctx.addIssue({ code: 'custom', path: [name, ...issue.path], message: issue.message });
+        }
       }
     }
   });
