@@ -45,6 +45,8 @@ export interface Store {
   all<T>(sql: string, params?: unknown[]): Promise<T[]>;
   run(sql: string, params?: unknown[]): Promise<{ changes: number }>;
   transaction<T>(fn: (tx: Store) => Promise<T>): Promise<T>;
+  /** Writes a consistent snapshot of this database to `destPath` using SQLite `VACUUM INTO`. */
+  vacuumInto(destPath: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -190,6 +192,24 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
       };
       return depth === 0 ? serial.run(body) : body();
     },
+    vacuumInto: (destPath) =>
+      call(() => {
+        if (depth !== 0) throw new Error('vacuumInto cannot run inside a transaction');
+        const escaped = `'${destPath.replace(/'/g, "''")}'`;
+        // SQLite's VACUUM INTO internally triggers SQLITE_ATTACH for the target file only.
+        db.setAuthorizer((action, arg1) =>
+          action === sqliteConstants.SQLITE_ATTACH && arg1 !== destPath
+            ? sqliteConstants.SQLITE_DENY
+            : sqliteConstants.SQLITE_OK,
+        );
+        try {
+          db.exec(`vacuum into ${escaped}`);
+        } finally {
+          db.setAuthorizer((action) =>
+            action === sqliteConstants.SQLITE_ATTACH ? sqliteConstants.SQLITE_DENY : sqliteConstants.SQLITE_OK,
+          );
+        }
+      }),
     close: () =>
       call(() => {
         if (depth !== 0) throw new Error('close the store, not a transaction handle');

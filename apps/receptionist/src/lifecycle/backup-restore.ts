@@ -85,11 +85,6 @@ function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, '-');
 }
 
-/** Escapes a file path for SQLite `VACUUM INTO '...'`. */
-function sqlStringLiteral(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
-}
-
 /** Collects adapter ids and required secret names for a receptionist from its settings + adapter registry. */
 async function collectAdapterMetadata(
   store: Awaited<ReturnType<typeof openReceptionistStore>>,
@@ -194,7 +189,7 @@ export async function backupReceptionist(
     const store = await openReceptionistStore(home, slug, sys);
     try {
       const dbDest = join(backupDir, RECEPTIONIST_DB);
-      await store.exec(`vacuum into ${sqlStringLiteral(dbDest)}`);
+      await store.vacuumInto(dbDest);
       chmodSync(dbDest, 0o600);
 
       // Copy adapter directories and local recordings (skip DB files, WAL/SHM, secrets.env, symlinks).
