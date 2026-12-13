@@ -36,6 +36,15 @@ import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
+import { protectedBlockOf } from './protected.js';
+import {
+  fixedRulesFor,
+  rulesHashOf,
+  type SafetyBlock,
+  SEGMENT_MAX_CHARS,
+  SEGMENTS_MAX,
+  SHIPPED_RULES_VERSIONS,
+} from './safety.js';
 import {
   type AdapterChoice,
   LEVELS,
@@ -204,12 +213,15 @@ const INVALID = Symbol('invalid');
 
 /** One key `settings set` accepts: how its text form is read, where it lives and when it needs a confirmation. */
 interface Settable<T> {
-  allowed: string;
-  parse(value: string): T | typeof INVALID;
+  /** What the value may be; for some keys that depends on the stored document. */
+  allowed: string | ((document: SettingsDocument) => string);
+  parse(value: string, document: SettingsDocument): T | typeof INVALID;
   read(document: SettingsDocument): T;
   write(document: SettingsDocument, value: T): SettingsDocument;
   /** True when going from `from` to `to` gives the receptionist more freedom (B5.3). */
   raises?(from: T, to: T): boolean;
+  /** The key and values the audit row records, when they are not the key and value set. */
+  audited?: { key: string; value(document: SettingsDocument): string };
 }
 
 const oneOf =
@@ -226,6 +238,20 @@ const recordingFlag = (field: 'per_call_override' | 'announce'): Settable<boolea
   read: (document) => document.recording[field],
   write: (document, value) => ({ ...document, recording: { ...document.recording, [field]: value } }),
 });
+
+/** A change of the safety block: audited as the rules hash before and after, never the text. */
+const safetyChange = (
+  auditKey: 'rules_version' | 'operator_segments',
+  change: Pick<Settable<SafetyBlock>, 'allowed' | 'parse'>,
+): Settable<SafetyBlock> => ({
+  ...change,
+  read: (document) => document.safety,
+  write: (document, value) => ({ ...document, safety: value }),
+  audited: { key: `safety.${auditKey}`, value: (document) => rulesHashOf(document.safety) },
+});
+
+/** A segment is one line of text: no line breaks or other control characters, not blank. */
+const SEGMENT = /^[^\p{Cc}]+$/u;
 
 // biome-ignore lint/suspicious/noExplicitAny: each entry is checked against its own value type where it is defined.
 const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
@@ -257,9 +283,39 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
+  'safety.rules_version': safetyChange('rules_version', {
+    allowed: `${SHIPPED_RULES_VERSIONS.join(' or ')} (the rules versions this build ships)`,
+    parse: (value, { safety }) => {
+      const version = /^[1-9][0-9]{0,5}$/.test(value) ? Number(value) : Number.NaN;
+      return SHIPPED_RULES_VERSIONS.includes(version) ? { ...safety, rules_version: version } : INVALID;
+    },
+  }),
+  'safety.operator_segments.add': safetyChange('operator_segments', {
+    allowed: ({ safety }) =>
+      safety.operator_segments.length >= SEGMENTS_MAX
+        ? `added to fewer than ${SEGMENTS_MAX} operator segments; remove one first`
+        : 'a line of text',
+    parse: (value, { safety }) => {
+      const segment = value.trim();
+      if (segment === '' || segment.length > SEGMENT_MAX_CHARS || !SEGMENT.test(segment)) return INVALID;
+      if (safety.operator_segments.length >= SEGMENTS_MAX) return INVALID;
+      return { ...safety, operator_segments: [...safety.operator_segments, segment] };
+    },
+  }),
+  'safety.operator_segments.remove': safetyChange('operator_segments', {
+    allowed: ({ safety }) =>
+      safety.operator_segments.length === 0
+        ? 'the number of an operator segment; there are none'
+        : `the number of an operator segment, 1 to ${safety.operator_segments.length}`,
+    parse: (value, { safety }) => {
+      const at = /^[1-9][0-9]{0,2}$/.test(value) ? Number(value) : 0;
+      if (at < 1 || at > safety.operator_segments.length) return INVALID;
+      return { ...safety, operator_segments: safety.operator_segments.filter((_, i) => i !== at - 1) };
+    },
+  }),
 });
 
-/** A value as its audit row holds it: one of the closed words the audit writer accepts. */
+/** A value as its audit row holds it: one of the closed words, or a hash, the audit writer accepts. */
 const auditValue = (value: unknown): string => (value === null ? 'not_chosen' : String(value));
 
 /** Why the adapters of `document` cannot be used with this build's registry, or undefined. Never holds a value. */
@@ -308,6 +364,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     { setting: 'recording.per_call_override', value: document.recording.per_call_override },
     { setting: 'recording.announce', value: document.recording.announce },
     { setting: 'safety.rules_version', value: document.safety.rules_version },
+    {
+      setting: 'safety.rules_hash',
+      value: fixedRulesFor(document.safety.rules_version) ? rulesHashOf(document.safety) : 'version not shipped',
+    },
     ...(document.safety.operator_segments.length === 0
       ? [{ setting: 'safety.operator_segments', value: 'none' }]
       : document.safety.operator_segments.map((segment, i) => ({
@@ -365,6 +425,9 @@ export function receptionistSettings(
 
 const needsConfirmation = (what: string): SettingsError =>
   new SettingsError(`${what} needs a confirmation from a person or --yes; nothing changed.`);
+
+const needsAPerson = (key: string): SettingsError =>
+  new SettingsError(`changing ${key} needs a person to confirm it in an interactive terminal; nothing changed.`);
 
 export interface SettingsCore {
   /** The adapter registry of this build, from the composition root. */
@@ -456,22 +519,34 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             `${named} is not a setting that can be set; choose one of: ${Object.keys(SETTABLE).join(', ')}`,
           );
         }
-        const to: unknown = settable.parse(value);
-        if (to === INVALID) throw new SettingsError(`${key} must be ${settable.allowed}`);
+        // A protected key is refused before its value is read: no script, API or MCP call changes it.
+        const isProtected = protectedBlockOf(key) !== undefined;
+        if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
+        const to: unknown = settable.parse(value, current);
+        if (to === INVALID) {
+          const allowed = typeof settable.allowed === 'function' ? settable.allowed(current) : settable.allowed;
+          throw new SettingsError(`${key} must be ${allowed}`);
+        }
         const from: unknown = settable.read(current);
-        if (from === to) return { setting: key, next: null };
+        if (JSON.stringify(from) === JSON.stringify(to)) return { setting: key, next: null };
         const raised = settable.raises?.(from, to) === true;
         if (raised && by.confirmedVia === undefined) throw needsConfirmation(`raising ${key}`);
-        const audited = recordsValue(key);
+        const next = settable.write(current, to);
+        const { audited } = settable;
+        const values = audited
+          ? { from: audited.value(current), to: audited.value(next) }
+          : recordsValue(key)
+            ? { from: auditValue(from), to: auditValue(to) }
+            : {};
         return {
           setting: key,
-          next: settable.write(current, to),
+          next,
           audit: ({ receptionistId }) => ({
             kind: SETTINGS_CHANGED,
             receptionistId,
-            ...madeBy(by, raised),
-            key,
-            ...(audited ? { from: auditValue(from), to: auditValue(to) } : {}),
+            ...madeBy(by, raised || isProtected),
+            key: audited?.key ?? key,
+            ...values,
           }),
         };
       }),

@@ -33,6 +33,8 @@ export {
 export {
   RECORDING_QUESTION,
   type RecordingPolicy,
+} from './policy.js';
+export {
   readRecordingPolicy,
   recordingDoctorFindings,
   recordingFinding,

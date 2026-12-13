@@ -12,26 +12,20 @@ import { inspectAdapter } from '../core/doctor.js';
 import { addProblem, initInstance, initOutlook, recoverLeftovers } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type {
-  CreateResult,
-  InitResult,
-  OperationServices,
-  SettingsWizardResult,
-  SetupRequest,
-} from '../operations/types.js';
-import { createSettingsChooser, createSettingsServices, receptionistSettings } from '../settings/service.js';
+import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
+import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
+import { createSettingsWizard } from '../settings/wizard.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import {
   type ApplyFaults,
   type ApplyResult,
-  applyCapabilityWizard,
   applyWizard,
   capabilityScope,
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
 import { buildWizardPlan } from './plan.js';
-import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter, type WizardScope } from './runner.js';
+import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY } from './steps/core.js';
 
 export interface SetupCore {
@@ -134,58 +128,12 @@ function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reaso
   return parseSlug(String(answers[SLUG_KEY] ?? ''));
 }
 
-/** The scope of a `settings wizard` run on this receptionist, from its stored type and adapters. */
-async function scopeOf(
-  core: SetupCore,
-  home: HomePath,
-  slug: Slug,
-  capability: string,
-): Promise<{ ok: true; scope: WizardScope } | { ok: false; reason: string }> {
-  const read = await receptionistSettings(home, slug);
-  if (!read.ok) return read;
-  return capabilityScope(core.registry, read.settings.document, capability);
-}
-
 /** The `init`, `receptionist.add` and `settings.wizard` functions of `ctx.services`, over the wizard's plan and apply. */
 export function createSetupServices(
   core: SetupCore,
 ): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> {
-  const settings = createSettingsServices({
-    registry: core.registry,
-    ...(core.osUser ? { osUser: core.osUser } : {}),
-  });
   return {
-    async settingsWizard(home, request): Promise<SettingsWizardResult> {
-      const scoped = await scopeOf(core, home, request.slug, request.capability);
-      if (!scoped.ok) return scoped;
-      const { scope } = scoped;
-      let applied: SettingsWizardResult | undefined;
-      const result = await runWizard({
-        registry: core.registry,
-        scope,
-        scripted: true,
-        answers: request.answers,
-        ...(request.secrets ? { secrets: request.secrets } : {}),
-        apply: async (input) => {
-          applied = await applyCapabilityWizard(
-            {
-              home,
-              registry: core.registry,
-              settings,
-              by: request.by,
-              ...(core.faults ? { faults: core.faults } : {}),
-            },
-            scope,
-            request.slug,
-            input,
-          );
-          return applied.ok ? { ok: true } : applied;
-        },
-      });
-      if (!result.ok) return result;
-      return applied ?? { ok: false, reason: 'The wizard ended without changing anything.' };
-    },
-
+    settingsWizard: createSettingsWizard(core),
     async initInstance(home, request): Promise<InitResult> {
       const slug = slugOf(request.answers);
       if (!slug.ok) return slug;

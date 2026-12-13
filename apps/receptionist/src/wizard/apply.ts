@@ -50,7 +50,7 @@ import {
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { ChangeBy, InitItem, OperationVia, SettingsServices, SettingsWizardResult } from '../operations/types.js';
+import type { InitItem, OperationVia } from '../operations/types.js';
 import { type AdapterChoice, type SettingsDocument, TYPE_IDS, type TypeId } from '../settings/schema.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
@@ -101,7 +101,7 @@ export type ApplyResult =
   | { ok: false; reason: string };
 
 /** One protected value this run stores: where it goes and the answers key it was asked under. */
-interface PlannedSecret {
+export interface PlannedSecret {
   field: string;
   key: SecretKey;
   /** `<adapter id>/<NAME>`, as `setup.pending` lists it. */
@@ -419,81 +419,4 @@ export function planCapability(
   if (adapter === undefined) return refused(`${adapterChoiceKey(capability)} names no adapter of this version.`);
   const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
   return adapterSetup(adapter, slug, own, input);
-}
-
-export interface CapabilityApplyContext {
-  home: HomePath;
-  registry: Registry;
-  /** The settings service that stores the choice and its audit row. */
-  settings: Pick<SettingsServices, 'setAdapter'>;
-  /** Who runs it and how they confirmed; replacing the adapter in use needs `confirmedVia`. */
-  by: ChangeBy;
-  faults?: ApplyFaults;
-}
-
-/** Applies a finished single-capability run: its protected values, then its adapter choice. See the comment above. */
-export async function applyCapabilityWizard(
-  ctx: CapabilityApplyContext,
-  scope: WizardScope,
-  slug: Slug,
-  input: WizardApplyInput,
-): Promise<SettingsWizardResult> {
-  const planned = planCapability(ctx.registry, scope, slug, input);
-  if (!planned.ok) return refused(`${planned.reason} Nothing was changed.`);
-  const { home, faults } = ctx;
-  const { capability } = scope;
-  const backend = createLocalSecretBackend({ home, env: {} });
-  const scrub = (message: string): string => {
-    let out = message;
-    for (const { value } of planned.secrets) {
-      const plain = value.reveal();
-      if (plain.length >= SCRUB_MIN_LENGTH) out = out.split(plain).join(REDACTED);
-    }
-    return out;
-  };
-
-  let stage = 'reading secrets.env';
-  const written: { secret: PlannedSecret; before: string | undefined }[] = [];
-  try {
-    const before = new Map<PlannedSecret, string | undefined>();
-    for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
-    for (const secret of planned.secrets) {
-      stage = `storing the protected value ${secret.field}`;
-      await faults?.hit('at-secret-write', secret.field);
-      await backend.write(secret.key, secret.value.reveal());
-      written.push({ secret, before: before.get(secret) });
-    }
-    stage = `changing the ${capability} adapter`;
-    const { choice } = planned;
-    const result = await ctx.settings.setAdapter(
-      home,
-      { slug, capability, adapter: choice?.id ?? null, ...(choice ? { settings: choice.settings } : {}) },
-      ctx.by,
-    );
-    if (!result.ok) throw new Error(result.reason);
-    const stored = written.some(({ secret, before }) => before !== secret.value.reveal());
-    return {
-      ok: true,
-      receptionist: slug,
-      capability,
-      adapter: choice?.id ?? null,
-      changed: result.changed || stored,
-      revision: result.revision,
-    };
-  } catch (error) {
-    const left: string[] = [];
-    for (const { secret, before } of written.reverse()) {
-      try {
-        if (before === undefined) await backend.remove(secret.key);
-        else await backend.write(secret.key, before);
-      } catch {
-        left.push(secret.field);
-      }
-    }
-    const outcome =
-      left.length === 0
-        ? 'Nothing was changed: the protected values this run wrote were put back as they were.'
-        : `The rollback could not put back: ${left.join(', ')}. Run the same command again.`;
-    return refused(`${stage} failed (${scrub(text(error))}). ${outcome}`);
-  }
 }

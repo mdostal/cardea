@@ -1,0 +1,147 @@
+// The wizard plans a capability change. Only this settings service applies the choice
+// and rolls back staged secrets if the audited adapter change fails.
+import type { Registry } from '@cardea/conversation';
+import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import type { HomePath } from '../home/resolve.js';
+import type { ChangeBy, OperationServices, SettingsServices, SettingsWizardResult } from '../operations/types.js';
+import type { Slug } from '../store/slug.js';
+import { type ApplyFaults, capabilityScope, type PlannedSecret, planCapability } from '../wizard/apply.js';
+import { runWizard, type WizardApplyInput, type WizardScope } from '../wizard/runner.js';
+import type { SetupCore } from '../wizard/setup.js';
+import { createSettingsServices, receptionistSettings } from './service.js';
+
+/** The scope of a `settings wizard` run on this receptionist, from its stored type and adapters. */
+async function scopeOf(
+  core: SetupCore,
+  home: HomePath,
+  slug: Slug,
+  capability: string,
+): Promise<{ ok: true; scope: WizardScope } | { ok: false; reason: string }> {
+  const read = await receptionistSettings(home, slug);
+  if (!read.ok) return read;
+  return capabilityScope(core.registry, read.settings.document, capability);
+}
+
+export function createSettingsWizard(core: SetupCore): OperationServices['settingsWizard'] {
+  const settings = createSettingsServices({
+    registry: core.registry,
+    ...(core.osUser ? { osUser: core.osUser } : {}),
+  });
+  return async (home, request) => {
+    const scoped = await scopeOf(core, home, request.slug, request.capability);
+    if (!scoped.ok) return scoped;
+    const { scope } = scoped;
+    let applied: SettingsWizardResult | undefined;
+    const result = await runWizard({
+      registry: core.registry,
+      scope,
+      scripted: true,
+      answers: request.answers,
+      ...(request.secrets ? { secrets: request.secrets } : {}),
+      apply: async (input) => {
+        applied = await applyCapabilityWizard(
+          {
+            home,
+            registry: core.registry,
+            settings,
+            by: request.by,
+            ...(core.faults ? { faults: core.faults } : {}),
+          },
+          scope,
+          request.slug,
+          input,
+        );
+        return applied.ok ? { ok: true } : applied;
+      },
+    });
+    if (!result.ok) return result;
+    return applied ?? { ok: false, reason: 'The wizard ended without changing anything.' };
+  };
+}
+
+const REDACTED = '[redacted]';
+/** Shorter values are not searched for: replacing them would garble ordinary words. */
+const SCRUB_MIN_LENGTH = 4;
+
+const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+
+function text(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+interface CapabilityApplyContext {
+  home: HomePath;
+  registry: Registry;
+  /** The settings service that stores the choice and its audit row. */
+  settings: Pick<SettingsServices, 'setAdapter'>;
+  /** Who runs it and how they confirmed; replacing the adapter in use needs `confirmedVia`. */
+  by: ChangeBy;
+  faults?: ApplyFaults;
+}
+
+/** Applies a finished single-capability run: its protected values, then its adapter choice. See the comment above. */
+async function applyCapabilityWizard(
+  ctx: CapabilityApplyContext,
+  scope: WizardScope,
+  slug: Slug,
+  input: WizardApplyInput,
+): Promise<SettingsWizardResult> {
+  const planned = planCapability(ctx.registry, scope, slug, input);
+  if (!planned.ok) return refused(`${planned.reason} Nothing was changed.`);
+  const { home, faults } = ctx;
+  const { capability } = scope;
+  const backend = createLocalSecretBackend({ home, env: {} });
+  const scrub = (message: string): string => {
+    let out = message;
+    for (const { value } of planned.secrets) {
+      const plain = value.reveal();
+      if (plain.length >= SCRUB_MIN_LENGTH) out = out.split(plain).join(REDACTED);
+    }
+    return out;
+  };
+
+  let stage = 'reading secrets.env';
+  const written: { secret: PlannedSecret; before: string | undefined }[] = [];
+  try {
+    const before = new Map<PlannedSecret, string | undefined>();
+    for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
+    for (const secret of planned.secrets) {
+      stage = `storing the protected value ${secret.field}`;
+      await faults?.hit('at-secret-write', secret.field);
+      await backend.write(secret.key, secret.value.reveal());
+      written.push({ secret, before: before.get(secret) });
+    }
+    stage = `changing the ${capability} adapter`;
+    const { choice } = planned;
+    const result = await ctx.settings.setAdapter(
+      home,
+      { slug, capability, adapter: choice?.id ?? null, ...(choice ? { settings: choice.settings } : {}) },
+      ctx.by,
+    );
+    if (!result.ok) throw new Error(result.reason);
+    const stored = written.some(({ secret, before }) => before !== secret.value.reveal());
+    return {
+      ok: true,
+      receptionist: slug,
+      capability,
+      adapter: choice?.id ?? null,
+      changed: result.changed || stored,
+      revision: result.revision,
+    };
+  } catch (error) {
+    const left: string[] = [];
+    for (const { secret, before } of written.reverse()) {
+      try {
+        if (before === undefined) await backend.remove(secret.key);
+        else await backend.write(secret.key, before);
+      } catch {
+        left.push(secret.field);
+      }
+    }
+    const outcome =
+      left.length === 0
+        ? 'Nothing was changed: the protected values this run wrote were put back as they were.'
+        : `The rollback could not put back: ${left.join(', ')}. Run the same command again.`;
+    return refused(`${stage} failed (${scrub(text(error))}). ${outcome}`);
+  }
+}

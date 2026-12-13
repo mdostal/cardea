@@ -122,7 +122,11 @@ export async function recordingHome(): Promise<RecordingHome> {
     h,
     store,
     async setAudio(value) {
-      const result = await h.service.setSetting(h.home, { slug: STUDIO, key: 'recording.audio_default', value }, CLI);
+      const result = await h.service.setSetting(
+        h.home,
+        { slug: STUDIO, key: 'recording.audio_default', value },
+        { ...CLI, confirmedVia: 'prompt' },
+      );
       if (!result.ok) throw new Error(result.reason);
     },
     recordingAudit: () =>

@@ -8,6 +8,7 @@ import type { RecordingControl } from '@cardea/conversation';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { createRecordingControl, createRecordingSessions } from '../../src/recording/index.js';
+import { mentionsRecordingField } from '../support/recording-fields.js';
 
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const engineSrc = fileURLToPath(new URL('../../../../packages/conversation/src', import.meta.url));
@@ -23,14 +24,12 @@ describe('S1.119 recording boundary', () => {
 
     // The stored block is read by `recording/reader.ts` only. The wizard's two modules write it,
     // and the setup operation maps the `--record-audio` flags to the wizard's answer key.
-    const FIELD =
-      /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
     const WRITERS = [
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
     ];
-    const mentions = outsideSettings.filter((file) => FIELD.test(read(file))).map(rel);
+    const mentions = outsideSettings.filter(mentionsRecordingField).map(rel);
     expect(mentions.filter((file) => !WRITERS.includes(file))).toEqual([join('recording', 'reader.ts')]);
     // And one function reads it: nothing else calls the settings reader for it.
     const readers = files.filter((file) => /\breadRecordingPolicy\b/.test(read(file))).map(rel);

@@ -11,8 +11,8 @@
 // and through which surface) is fixed when the control is built, never passed by whoever calls
 // `stop`, so nothing said on a call can choose it.
 import type { RecordingControl } from '@cardea/conversation';
+import type { StoredTurn } from '../calls/records.js';
 import type { AuditSurface, RecordingChangeReason } from '../log/audit.js';
-import type { StoredTurn } from '../operations/types.js';
 
 export type RecordingMode = 'audio' | 'transcript_only';
 

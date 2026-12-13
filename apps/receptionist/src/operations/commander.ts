@@ -11,7 +11,7 @@ import { untrustedPaths } from '../control/untrusted.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import { createOperationContext } from './context.js';
-import { OperationError } from './registry.js';
+import { isScriptable, OperationError } from './registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
 
 /** What `start` prints of the service it started. */
@@ -35,8 +35,7 @@ export interface CliRuntime {
    */
   startService?(home: HomePath): Promise<RunningService>;
   /**
-   * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
-   * without it a confirmation a script may not give fails with the fix.
+   * Optional confirmation callback. The CLI entry point supplies `ask` for typed confirmation.
    */
   confirm?(description: string): Promise<boolean>;
   /**
@@ -301,10 +300,16 @@ async function confirmation(
   // An invalid input fails in invoke with the field errors.
   if (!parsed.success || !confirm.required(parsed.data)) return undefined;
   const description = confirm.describe(parsed.data);
-  if (yes && confirm.scriptable) return 'yes-flag';
-  if (runtime.confirm === undefined) {
+  const scriptable = isScriptable(confirm, parsed.data);
+  if (yes && scriptable) return 'yes-flag';
+  if (yes || runtime.confirm === undefined) {
+    if (!yes && !scriptable && runtime.isTerminal === true && runtime.ask) {
+      const answer = await runtime.ask(`${description} Type yes to confirm.`);
+      if (answer !== 'yes') throw new OperationError('Cancelled; nothing changed.');
+      return 'prompt';
+    }
     throw new OperationError(
-      confirm.scriptable
+      scriptable
         ? `${description} Re-run with --yes to confirm.`
         : `${description} A person must confirm this in an interactive terminal; --yes does not apply.`,
     );

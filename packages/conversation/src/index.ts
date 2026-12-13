@@ -131,6 +131,7 @@ export { type AdapterSelector, defaultSelector, type SelectorContext } from './s
 export { runTurnWithSession, type SessionContext } from './session.js';
 export type { Transport } from './transport.js';
 export type { NoToolsMarker } from './trust/no-tools.js';
+export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
 export type {
   ChannelFeature,
   ChannelKind,
