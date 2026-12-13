@@ -42,7 +42,7 @@ export default defineConfig({
           include: ['test/**/*.test.{ts,tsx}'],
           environment: 'happy-dom',
           setupFiles: [here('./test/setup.ts'), here('./apps/operator-ui/test/support/setup.ts')],
-          // Rendering and typing whole conversations needs the same headroom as the other projects.
+          // Rendering whole screens is slow on a saturated build host too: the same headroom as the rest.
           testTimeout: 30_000,
           hookTimeout: 30_000,
         },

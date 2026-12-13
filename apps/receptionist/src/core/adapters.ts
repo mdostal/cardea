@@ -18,6 +18,7 @@ import {
   type ScopeStorage,
   Secret,
   type SecretBackend,
+  secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
@@ -343,6 +344,20 @@ async function probeRoundTrip(secrets: ScopedSecrets, usedInstallDefault: () => 
   // Only a value that was in secrets.env was overwritten; one from the environment still stands.
   if (own && readBack && before !== undefined) await secrets.set(PROBE_SECRET, before);
   return readBack;
+}
+
+/**
+ * True when `home` holds a value for one adapter field of one receptionist, its own or the install
+ * default. Only presence leaves this function, never the value (ui-wizard-settings).
+ */
+export async function secretHeld(
+  home: HomePath,
+  env: Env,
+  key: { slug: Slug; adapterId: string; name: string },
+): Promise<boolean> {
+  const backend = createLocalSecretBackend({ home, env });
+  if ((await backend.read(secretKey(key.slug, key.adapterId, key.name))) !== undefined) return true;
+  return (await backend.read(secretKey(INSTALL_SCOPE, key.adapterId, key.name))) !== undefined;
 }
 
 /** The functions behind the `adapters` operations. */

@@ -4,6 +4,7 @@ import { CallsScreen } from '../screens/Calls';
 import { LivePanel } from '../screens/LivePanel';
 import { Messages } from '../screens/Messages';
 import { Placeholder } from '../screens/Placeholder';
+import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
 
 export interface ScreenRoute {
@@ -19,7 +20,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/messages', label: 'Messages', screen: <Messages /> },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
-  { path: '/settings', label: 'Settings', screen: <Placeholder title="Settings" story="ui-wizard-settings" /> },
+  { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
   { path: '/approvals', label: 'Approvals', screen: <Placeholder title="Approvals" story="ui-approvals-queue" /> },
 ];
 

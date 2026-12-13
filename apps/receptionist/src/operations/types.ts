@@ -1,7 +1,7 @@
 // The operations layer (D27, R0.18). Every operator action is one `Operation` in one registry; the CLI,
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
-import type { Answers, DoctorFinding, Secret } from '@cardea/conversation';
+import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
@@ -184,6 +184,17 @@ export interface AdapterServices {
   checkAdapter(home: HomePath, input: { slug: Slug; capability: string }): Promise<AdapterCheckResult>;
 }
 
+/** What `wizard.next` reads of this build and this home (ui-wizard-settings). */
+export interface WizardServices {
+  /** The adapter registry the terminal wizard builds its plan from. */
+  readonly registry: Registry;
+  /**
+   * True when the receptionist's own key, or the install default, holds a value for this adapter
+   * field. Says only whether one is held; the value never leaves the secret store.
+   */
+  secretPresent(home: HomePath, key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+}
+
 /** Who makes a settings change, for its audit row. `confirmedVia` is absent when nothing was confirmed. */
 export interface ChangeBy {
   actor: AuditActor;
@@ -287,6 +298,8 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
+  /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
+  wizard?: WizardServices;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
 }
