@@ -40,6 +40,10 @@ export interface CliRuntime {
    */
   startService?(home: HomePath): Promise<RunningService>;
   /**
+   * Starts the MCP stdio server on `home` with `scope`. Returns the exit code (0 on success).
+   */
+  startMcp?(home: HomePath, scope: 'read' | 'write' | 'full'): Promise<number>;
+  /**
    * Optional confirmation callback. The CLI entry point supplies `ask` for typed confirmation.
    */
   confirm?(description: string): Promise<boolean>;

@@ -10,6 +10,8 @@
 // operator listener).
 import { isIP } from 'node:net';
 import type { FastifyRequest } from 'fastify';
+import type { AnyOperation, OperationRegistry, OperationScope, OperationVia } from '../operations/types.js';
+import { EXCLUSIONS } from './exclusions.js';
 
 const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const WILDCARDS = new Set(['0.0.0.0', '::']);
@@ -24,12 +26,30 @@ export interface OriginPolicy {
   allowedHosts?: readonly string[];
 }
 
-/** The host names `CARDEA_UI_HOSTS` lists, lower-cased; blanks dropped. */
+/** The host names `CARDEA_UI_HOSTS` and `CARDEA_ALLOWED_HOSTS` list, lower-cased; blanks dropped. */
 export function allowedHostsFrom(env: Record<string, string | undefined>): string[] {
-  return (env.CARDEA_UI_HOSTS ?? '')
+  return [env.CARDEA_UI_HOSTS ?? '', env.CARDEA_ALLOWED_HOSTS ?? '']
+    .join(',')
     .split(',')
     .map((h) => h.trim().toLowerCase())
     .filter((h) => h !== '');
+}
+
+/**
+ * Operations in `ops` that are enabled on `surface`, not excluded for `surface`, and whose
+ * required scopes are all present in `grantedScopes`.
+ */
+export function operationsForScopes(
+  ops: OperationRegistry,
+  grantedScopes: ReadonlySet<OperationScope>,
+  surface: OperationVia,
+): AnyOperation[] {
+  return ops.operations.filter(
+    (op) =>
+      op.surfaces[surface] &&
+      !EXCLUSIONS.some((e) => e.name === op.name && !e[surface]) &&
+      op.scopes.every((scope) => grantedScopes.has(scope)),
+  );
 }
 
 function bracketed(address: string): string {

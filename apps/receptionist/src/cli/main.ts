@@ -10,6 +10,7 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
+const { startMcpStdio } = await import('../control/mcp/stdio.js');
 const { cliWiring, cliStartService, cliOpenTalk } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
@@ -34,6 +35,22 @@ const program = createProgram({
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
     return service;
+  },
+  startMcp: async (home, scope) => {
+    const result = await startMcpStdio({
+      home,
+      ops: operations,
+      services,
+      scope,
+      stderr: (text) => void process.stderr.write(text),
+    });
+    if (!result.ok) return result.exitCode;
+    const stop = () => {
+      void result.close().finally(() => process.exit(0));
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    return 0;
   },
   openTalk: cliOpenTalk(process.env),
   env: process.env,

@@ -12,6 +12,8 @@ import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
+import { allowedHostsFrom } from '../control/guards.js';
+import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
@@ -335,8 +337,21 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         listReceptionists: () => receptionistStatus(home),
         audit: ({ kind }) => recordAudit(home, kind),
         log: logger,
-        // The operator UI and its pairing exchange, on the operator listener only (ui-auth-session).
-        control: createApiPlugin(operations, { home, services }),
+        // The operator API and optional MCP Streamable HTTP (CARDEA_MCP_HTTP=1), on the operator listener only.
+        control: async (server) => {
+          await server.register(createApiPlugin(operations, { home, services }));
+          if (env.CARDEA_MCP_HTTP === '1') {
+            await server.register(
+              createMcpHttpPlugin(
+                operations,
+                { home, services },
+                {
+                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env) },
+                },
+              ),
+            );
+          }
+        },
         ui: createOperatorUi({
           home,
           env,

@@ -102,3 +102,23 @@ Text that came from a caller (caller name, callback number, reason, note, summar
 - The API and MCP return marked fields only in the envelope's separate `untrusted` field, never in `data` (f6b-untrusted-envelope).
 - The CLI's plain-text output prints the trusted fields first. The marked fields come after a `Quoted caller text:` header, each as a JSON-quoted string with control characters made inert. `--json` prints the output object as it is.
 - Errors and operation descriptions never contain caller text; an error names the field, not the value.
+
+## MCP server
+
+The operations registry is also served as MCP tools: one tool per operation with `surfaces.mcp` enabled, using the operation's name, static description and Zod schemas. Tool names and descriptions are static strings from the registry and never change with data; operation output is returned only as structured JSON values.
+
+### Stdio (`cardea mcp`)
+
+```sh
+cardea mcp                   # default scope: read
+cardea mcp --scope write     # read + write operations
+cardea mcp --scope full      # read + read_sensitive + write + admin
+```
+
+- With no initialised home, `cardea mcp` exits non-zero before reading stdin, names `cardea init` on stderr, and writes nothing to stdout.
+- Stdout carries only MCP protocol frames; all logging goes to stderr.
+- **Authority warning:** a stdio MCP client acts with the operator's own authority; it is the operator. `cardea doctor` prints this warning when an MCP client configuration naming `cardea mcp` or `CARDEA_MCP_HTTP=1` is present.
+
+### Streamable HTTP (`CARDEA_MCP_HTTP=1`)
+
+Streamable HTTP MCP is off by default (`/mcp` returns 404). Set `CARDEA_MCP_HTTP=1` to mount `/mcp` on the operator listener only (never on the public listener). It requires the bearer token and Host validation (`CARDEA_ALLOWED_HOSTS` / loopback) and serves the same tools as stdio for the scope the presented token allows (`read` by default, `write` when the token holds `write`, `full` when it holds `admin`).
