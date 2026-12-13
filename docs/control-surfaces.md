@@ -1,6 +1,32 @@
 ## Control surfaces
 
-Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). The CLI, the operator API and the MCP server are thin surfaces over that registry; none has logic of its own. The API and the MCP server (F6b) are not on `dev` yet; the operations below are written against their seams and appear on those surfaces as soon as they land.
+Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). The CLI, the operator HTTP API under `/api/v1/` and the MCP server are thin surfaces generated from that registry; none has logic of its own. The parity test (`apps/receptionist/test/control/parity.test.ts`) keeps all three surfaces in step so every new operation appears on all three or is explicitly excluded with per-surface reasons.
+
+## Calling the operator API
+
+Every API-enabled operation is mounted at `POST /api/v1/operations/<name>` on the operator listener (`http://127.0.0.1:8752` by default, never on the public listener). The request body is the operation's input JSON; the response is the `{ data, untrusted }` envelope. `GET /api/v1/status` is kept as a generated alias for `status.get`, and `GET /api/v1/openapi.json` serves the generated OpenAPI document.
+
+Every surface uses the same fixed error body, with a fixed message built from code and never from outside text:
+
+```json
+{ "error": { "code": "unauthorized | forbidden | confirm_required | invalid_input | rate_limited | unsupported_surface", "message": "..." } }
+```
+
+Example workflow (header files keep tokens out of shell history and process listings):
+
+```sh
+cardea token rotate --scope read                          # asks for confirmation; creates the read-only token
+cardea token show --scope read --header-file "$CARDEA_HOME/read.hdr"
+cardea start &
+curl -s -X POST -H @"$CARDEA_HOME/auth.hdr" -H 'content-type: application/json' -d '{}' http://127.0.0.1:8752/api/v1/operations/receptionist.list
+curl -s -X POST -H @"$CARDEA_HOME/read.hdr" -H 'content-type: application/json' -d '{"slug":"studio","key":"level","value":"responding"}' http://127.0.0.1:8752/api/v1/operations/settings.set     # 403
+curl -s -X POST -H @"$CARDEA_HOME/auth.hdr" -H 'content-type: application/json' -d '{"slug":"studio","key":"level","value":"responding"}' http://127.0.0.1:8752/api/v1/operations/settings.set   # 202 pending_approval with an id; nothing changed
+cardea approvals list                                     # the pending change, with the full description
+cardea approve <id>                                       # needs a terminal; this is the only way it takes effect
+curl -s -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/openapi.json
+curl -s -H 'Host: evil.example' -H @"$CARDEA_HOME/auth.hdr" http://127.0.0.1:8752/api/v1/status     # 403
+cardea mcp                                                # stdio server; point an MCP client at this command
+```
 
 ## SDK decision
 
@@ -199,5 +225,47 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
   - `POST /api/v1/operations/<name>` for every API-surface operation in the registry
   - `/mcp` only when `CARDEA_MCP_HTTP=1` (off by default)
 - **No A2A routes:** neither listener serves `/.well-known/agent-card.json` or any A2A path (404 on both; A2A is deferred to the channels epic, D30).
+
+## Approval-required operations and `cardea approve`
+
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, and entering secrets.
+
+- Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
+- List pending changes with `cardea approvals list` and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).
+- Approval storage and decision handling sit behind `ApprovalsPort` (`apps/receptionist/src/control/approvals/port.ts`): standalone mode uses the terminal implementation, and Pantheon mode can plug in Consus later.
+
+## Exclusion list
+
+`apps/receptionist/src/control/exclusions.ts` holds the exact list of actions excluded from the operator API and MCP. Every entry carries two separate reasons (`why_not_cli_or_api` and `why_not_mcp`), and `apps/receptionist/test/control/parity.test.ts` fails if any entry is added without updating the test constant and both reasons in review:
+
+| Entry | Why not API | Why not MCP |
+| --- | --- | --- |
+| `init` | Runs before an instance home or operator token exists and creates `secrets.env`. | Creates the home and initial credentials before any MCP client can authenticate. |
+| `start` | Starts and owns the long-running HTTP listener process that serves the API. | Owns the long-running service process rather than a request/response tool call. |
+| `mcp` | Owns the stdio MCP transport process on stdin/stdout rather than an HTTP endpoint. | It is the MCP server entry point itself, not a tool inside an MCP session. |
+| `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
+| `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
+| `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
+
+## Environment variables
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CARDEA_ALLOWED_HOSTS` | unset | Extra `Host` header values accepted by the operator listener (comma-separated, for DNS rebinding protection; loopback names and the bound address are always accepted). |
+| `CARDEA_ALLOWED_ORIGINS` | unset | Allowed `Origin` header values for the operator listener (comma-separated). Empty by default; foreign origins are refused and no CORS headers are ever sent. |
+| `CARDEA_MCP_HTTP` | unset | Set to `1` to mount Streamable HTTP MCP at `/mcp` on the operator listener only (`/mcp` returns 404 when unset; never mounted on the public listener). |
+| `CARDEA_API_RATE_LIMIT` | `120` | Maximum API requests per minute per token on the operator listener. |
+
+## Deferred
+
+The following are intentionally out of scope for the foundation control surfaces and deferred to later epics:
+
+- OAuth 2.1 and protected-resource metadata for remote MCP clients.
+- An external approvals service behind `ApprovalsPort` (Consus in Pantheon mode).
+- A secure secret-input path over MCP (elicitation).
+- Per-token user names and token listing.
+- A2A exposure (the channels epic, D30).
+- Any UI beyond the separate operator live view (`apps/operator-ui`).
+
 
 
