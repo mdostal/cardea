@@ -3,13 +3,13 @@
 // the old `adapter_kv` rows in place for one release, and writes a marker row so subsequent opens
 // change nothing.
 import { createHash } from 'node:crypto';
-import {
-  type GraphStorage,
-  KNOWLEDGE_ID_PATTERN,
-  parsePublicEntry,
-  readProvenance,
-} from '@cardea/conversation/public';
+import type { MemoryProvenance } from '@cardea/conversation';
+import { type GraphStorage, KNOWLEDGE_ID_PATTERN, PublicEntrySchema } from '@cardea/conversation/public';
 import type { Store } from '../../../store/sqlite.js';
+
+function readProvenance(stored: unknown): MemoryProvenance {
+  return stored === 'operator' || stored === 'transcript' || stored === 'summary' ? stored : 'external';
+}
 
 export const KV_MOVE_MARKER_KEY = 'memory.builtin/kv-migrated-v1';
 const ENTRY_PREFIX = 'memory.builtin/e:';
@@ -114,8 +114,9 @@ export async function moveKvToGraph(db: Store, graphStorage: GraphStorage): Prom
     }
 
     if (contactId === null && record.visibility === 'public') {
-      const parsed = parsePublicEntry(record.value);
-      if (parsed === undefined) continue;
+      const parsedResult = PublicEntrySchema.safeParse(record.value);
+      if (!parsedResult.success) continue;
+      const parsed = parsedResult.data;
 
       await graphStorage.putNode({
         id: parsed.id,

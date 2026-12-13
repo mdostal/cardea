@@ -361,7 +361,7 @@ export function createSqliteGraphStorage(db: Store, opts: SqliteGraphStorageOpti
                )
                select distinct n.id, n.kind, n.title, n.body, n.props_json, n.visibility, n.provenance, n.contact_id, n.created_at, n.updated_at
                from reach r
-               join kg_nodes n on n.id = r.node_id
+               cross join kg_nodes n on n.id = r.node_id
                where r.node_id != ?`,
               [id, at, at, maxDepth, at, at, id],
             )
@@ -384,7 +384,7 @@ export function createSqliteGraphStorage(db: Store, opts: SqliteGraphStorageOpti
                )
                select distinct n.id, n.kind, n.title, n.body, n.props_json, n.visibility, n.provenance, n.contact_id, n.created_at, n.updated_at
                from reach r
-               join kg_nodes n on n.id = r.node_id
+               cross join kg_nodes n on n.id = r.node_id
                where r.node_id != ?`,
               [id, rel, at, at, maxDepth, rel, at, at, id],
             );
