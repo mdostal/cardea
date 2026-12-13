@@ -9,7 +9,7 @@
 import type { Answers, Registry, Secret } from '@cardea/conversation';
 import type { HomeRuntime } from '../core/adapters.js';
 import { inspectAdapter } from '../core/doctor.js';
-import { addProblem, initInstance, initOutlook } from '../core/init.js';
+import { addProblem, initInstance, initOutlook, recoverLeftovers } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
@@ -126,6 +126,9 @@ export function createSetupServices(core: SetupCore): Pick<OperationServices, 'i
     async initInstance(home, request): Promise<InitResult> {
       const slug = slugOf(request.answers);
       if (!slug.ok) return slug;
+      // What a crashed run left is cleared, or refused, before anything is asked or created.
+      const leftover = await recoverLeftovers(home);
+      if (leftover !== undefined) return { ok: false, reason: leftover };
       const outlook = await initOutlook(home, slug.slug);
       if (!outlook.ok) return outlook;
       if (outlook.receptionist === 'exists') {
@@ -140,18 +143,18 @@ export function createSetupServices(core: SetupCore): Pick<OperationServices, 'i
       }
       const run = await runSetup(core, home, 'init', slug.slug, request);
       if (!run.ok) return run;
-      const { created, existed } = run.applied;
-      return { ok: true, home, slug: slug.slug, created, existed, ...run.notes };
+      const { created, existed, recovered } = run.applied;
+      return { ok: true, home, slug: slug.slug, created, existed, ...(recovered ? { recovered } : {}), ...run.notes };
     },
 
     async createReceptionist(home, request): Promise<CreateResult> {
       const slug = slugOf(request.answers);
       if (!slug.ok) return slug;
-      const problem = await addProblem(home, slug.slug);
+      const problem = (await recoverLeftovers(home)) ?? (await addProblem(home, slug.slug));
       if (problem !== undefined) return { ok: false, reason: problem };
       const run = await runSetup(core, home, 'add', slug.slug, request);
       if (!run.ok) return run;
-      return { ok: true, slug: slug.slug, recovered: false, ...run.notes };
+      return { ok: true, slug: slug.slug, recovered: run.applied.recovered !== undefined, ...run.notes };
     },
   };
 }

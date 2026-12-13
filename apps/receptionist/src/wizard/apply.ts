@@ -11,14 +11,21 @@
 // A protected value goes to `secrets.env` and nowhere else: it is never an answer, a setting, an
 // audit column, a log line or part of a reason.
 //
-// Failure. Whatever fails, nothing of this run remains: a failed create removes its own directory;
-// a failure after the registry row puts back or deletes exactly the values this run wrote (values
-// that were there before, and other receptionists' values, are left) and removes the receptionist.
+// Failure. Whatever fails, nothing of this run remains: a failed create removes its own directory
+// and, asked to be quiet, writes no `system_audit` row about it; a failure after the registry row
+// puts back or deletes exactly the values this run wrote (values that were there before, and other
+// receptionists' values, are left) and removes the receptionist with its `system_audit` rows.
 //
 // A process that dies between the registry row and the last protected value leaves a receptionist
 // that is `blocked` with `setup_incomplete`, never `ready`, and a `setup.pending` file naming the
 // values that run was creating. The next setup run removes it and those values before it creates
 // anything: `init` removes every unfinished one, `receptionist add` the one with its own slug.
+//
+// A process that dies earlier, inside the create path, is the create path's to recover (core/init.ts,
+// B2.11, B2.16): a work directory is removed by the next run; a directory with no registry row is
+// adopted when it is complete and removed when it still holds `setup.pending`, both only after the
+// adoption checks pass. An adopted receptionist is what the dead run built: this run reports it as
+// recovered and writes none of its own settings or protected values.
 import {
   type AdapterDescriptor,
   type Answers,
@@ -88,6 +95,8 @@ export type ApplyResult =
       /** What this run created and what was already there; a plain add reports the receptionist only. */
       created: readonly InitItem[];
       existed: readonly InitItem[];
+      /** Present only when the create path adopted what a dead run left behind. */
+      recovered?: readonly InitItem[];
     }
   | { ok: false; reason: string };
 
@@ -104,6 +113,9 @@ interface PlannedSetup {
   receptionist: Omit<ReceptionistInput, 'pendingSecrets'>;
   secrets: PlannedSecret[];
 }
+
+/** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
+const QUIET = { quietRollback: true } as const;
 
 const REDACTED = '[redacted]';
 /** Shorter values are not searched for: replacing them would garble ordinary words. */
@@ -285,14 +297,17 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     let created: readonly InitItem[] = ['receptionist'];
     let existed: readonly InitItem[] = [];
     if (ctx.mode === 'init') {
-      const made = await initInstance(home, receptionist, faults);
+      const made = await initInstance(home, receptionist, faults, QUIET);
       if (!made.ok) return made;
       ({ created, existed } = made);
       // A receptionist that was already there is left exactly as it is: no setting and no value is written.
       if (existed.includes('receptionist')) return { ok: true, slug, created, existed };
+      // So is one adopted from a dead run: it keeps the settings it was built with.
+      if (made.recovered !== undefined) return { ok: true, slug, created, existed, recovered: made.recovered };
     } else {
-      const made = await createReceptionist(home, receptionist, faults);
+      const made = await createReceptionist(home, receptionist, faults, QUIET);
       if (!made.ok) return made;
+      if (made.recovered) return { ok: true, slug, created: [], existed, recovered: ['receptionist'] };
     }
 
     if (planned.secrets.length > 0) {

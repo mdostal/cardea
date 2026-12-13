@@ -9,6 +9,7 @@ import {
   type AuditSurface,
   newOpaqueId,
   recordReceptionistCreated,
+  UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
 import { migrate } from './migrate.js';
@@ -74,6 +75,16 @@ export interface SystemStore {
    * `system_audit` rows of that id in one transaction, so nothing of it remains.
    */
   removeReceptionist(id: string): Promise<void>;
+  /**
+   * Records a receptionist directory that was built by this instance but never registered (a crash
+   * after the rename): the same rows as `registerReceptionist`, with the kind `receptionist_recovered`.
+   */
+  adoptReceptionist(
+    receptionist: Store,
+    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
+  ): Promise<void>;
+  /** Writes the `system_audit` row for a removed directory of a receptionist that was never registered. */
+  recordUnfinishedRemoved(): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
   setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
   listSystemAudit(): Promise<SystemAuditEntry[]>;
@@ -114,6 +125,25 @@ function toRow(raw: RawRow): ReceptionistRow {
     lastError: raw.last_error,
     createdAt: raw.created_at,
   };
+}
+
+/** The registry row of a receptionist: `ready`, or `blocked` with `setup_incomplete` while its setup is `pending`. */
+async function insertRow(
+  tx: Store,
+  input: { id: string; slug: Slug; brand: string; blurb: string; pending?: boolean },
+): Promise<void> {
+  await tx.run(
+    'insert into receptionists (id, slug, brand, blurb, state, last_error, created_at) values (?, ?, ?, ?, ?, ?, ?)',
+    [
+      input.id,
+      input.slug,
+      input.brand,
+      input.blurb,
+      input.pending === true ? 'blocked' : 'ready',
+      input.pending === true ? SETUP_INCOMPLETE : null,
+      new Date().toISOString(),
+    ],
+  );
 }
 
 /** Opens `<home>/instance.db`, creating and migrating it when needed. The home must already exist. */
@@ -157,26 +187,21 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     },
     registerReceptionist: (receptionist, input) =>
       recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, (tx) =>
-        tx
-          .run(
-            'insert into receptionists (id, slug, brand, blurb, state, last_error, created_at) values (?, ?, ?, ?, ?, ?, ?)',
-            [
-              input.id,
-              input.slug,
-              input.brand,
-              input.blurb,
-              input.pending === true ? 'blocked' : 'ready',
-              input.pending === true ? SETUP_INCOMPLETE : null,
-              new Date().toISOString(),
-            ],
-          )
-          .then(() => undefined),
+        insertRow(tx, input),
       ),
     removeReceptionist: (id) =>
       store.transaction(async (tx) => {
         await tx.run('delete from system_audit where receptionist_id = ?', [id]);
         await tx.run('delete from receptionists where id = ?', [id]);
       }),
+    adoptReceptionist: (receptionist, input) =>
+      recordReceptionistCreated(
+        receptionist,
+        store,
+        { receptionistId: input.id, actor: input.actor, kind: 'receptionist_recovered' },
+        (tx) => insertRow(tx, input),
+      ),
+    recordUnfinishedRemoved: () => writeSystemAudit(store, { kind: UNFINISHED_RECEPTIONIST_REMOVED }),
     setReceptionistState: (id, state, lastError) =>
       store.transaction(async (tx) => {
         const before = await tx.get<{ state: ReceptionistState }>('select state from receptionists where id = ?', [id]);

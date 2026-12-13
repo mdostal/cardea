@@ -33,8 +33,16 @@ export interface SetupNotes {
   problems?: readonly string[];
 }
 
+/** `recovered` is present only when `init` adopted something a crashed run left behind. */
 export type InitResult =
-  | ({ ok: true; home: HomePath; slug: Slug; created: readonly InitItem[]; existed: readonly InitItem[] } & SetupNotes)
+  | ({
+      ok: true;
+      home: HomePath;
+      slug: Slug;
+      created: readonly InitItem[];
+      existed: readonly InitItem[];
+      recovered?: readonly InitItem[];
+    } & SetupNotes)
   | { ok: false; reason: string };
 
 export type CreateResult = ({ ok: true; slug: Slug; recovered: boolean } & SetupNotes) | { ok: false; reason: string };

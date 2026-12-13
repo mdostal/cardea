@@ -1,7 +1,7 @@
 // R0.16, R0.5: a setup run that fails leaves nothing behind (B6.5), a rollback removes only what
 // that run stored (B6.17), and a run killed between the registry row and its protected values
 // leaves a receptionist that is never ready and that the next run removes (B6.16).
-import { existsSync, readdirSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
@@ -288,5 +288,143 @@ describe('R0.16 wizard: rollback', { timeout: 120_000 }, () => {
     expect((await h.rows()).map((row) => [row.slug, row.state])).toEqual([['front-desk', 'ready']]);
     expect(readdirSync(join(h.home, 'receptionists'))).toEqual(['front-desk']);
     expect(await doctor(h, 'front-desk')).toMatchObject({ state: 'ready', levels: ['ok'] });
+  });
+});
+
+// Where the create path's crash recovery (B2.11, B2.16) meets setup: a run that dies inside the
+// create path, before the registry row, is recovered by the next run without ever leaving a
+// receptionist that loads with its protected values missing.
+describe('R0.16 wizard: a kill inside the create path', { timeout: 120_000 }, () => {
+  const entries = (h: SetupHome) => readdirSync(join(h.home, 'receptionists')).sort();
+  const kinds = async (h: SetupHome) => (await h.systemAudit()).map((entry) => entry.kind);
+
+  it('a kill before the rename leaves a work directory that the next run removes', async () => {
+    const h = await initialised();
+    h.faults.arm('before-rename', kill);
+    await expect(
+      h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both())),
+    ).rejects.toBeInstanceOf(ProcessKilled);
+    expect(entries(h)).toEqual([expect.stringMatching(/^\.tmp-personal-[0-9a-f]{16}$/), 'studio']);
+    expect((await h.rows()).map((row) => row.slug)).toEqual(['studio']);
+    expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');
+
+    const again = await h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both()));
+    expect(again).toMatchObject({ ok: true, slug: 'personal', recovered: false, problems: [] });
+    expect(entries(h)).toEqual(['personal', 'studio']);
+    expect(await doctor(h, 'personal')).toMatchObject({ state: 'ready', lastError: null, levels: ['ok'] });
+    expect(await kinds(h)).toEqual([
+      'receptionist_created',
+      'unfinished_receptionist_removed',
+      'receptionist_created',
+      'receptionist_ready',
+    ]);
+  });
+
+  it('a directory left with setup.pending and no registry row is never adopted: it is removed and built again', async () => {
+    const h = await initialised();
+    // The process dies after the rename: a whole directory, no registry row, no protected value stored.
+    h.faults.arm('after-rename', kill);
+    await expect(
+      h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both())),
+    ).rejects.toBeInstanceOf(ProcessKilled);
+    const left = join(h.home, 'receptionists', 'personal');
+    expect(existsSync(join(left, 'setup.pending'))).toBe(true);
+    expect((await h.rows()).map((row) => row.slug)).toEqual(['studio']);
+    expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');
+
+    // One that fails an adoption check is refused before anything is asked or created, and left as it is.
+    chmodSync(join(left, 'setup.pending'), 0o644);
+    const before = await state(h);
+    const refused = await h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both()));
+    expect(refused).toEqual({
+      ok: false,
+      reason:
+        `${left} already exists but is not in the registry, and Cardea will not adopt it: ` +
+        `${join(left, 'setup.pending')} has mode 0644, not 0600. Move it aside or choose another slug.`,
+    });
+    expect(await state(h)).toEqual(before);
+    chmodSync(join(left, 'setup.pending'), 0o600);
+
+    // One that passes is this instance's own unfinished setup. It is not registered as it stands,
+    // which would be a ready receptionist with no protected values: the run builds it again.
+    const again = await h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both()));
+    expect(again).toMatchObject({ ok: true, slug: 'personal', recovered: false, problems: [] });
+    expect(await doctor(h, 'personal')).toMatchObject({ state: 'ready', lastError: null, levels: ['ok'] });
+    expect(secretsEnv(h.home)).toContain(`${envName('personal/numbers.alpha/ACCOUNT_KEY')}=${ACCOUNT}`);
+    expect(existsSync(join(left, 'setup.pending'))).toBe(false);
+    expect(entries(h)).toEqual(['personal', 'studio']);
+    // The removal is audited, nothing was recovered, and the receptionist was never ready in between.
+    expect(await kinds(h)).toEqual([
+      'receptionist_created',
+      'unfinished_receptionist_removed',
+      'receptionist_created',
+      'receptionist_ready',
+    ]);
+  });
+
+  it('a failed run after such a directory was removed still leaves nothing of itself', async () => {
+    const h = await initialised();
+    h.faults.arm('after-rename', kill);
+    await expect(
+      h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both())),
+    ).rejects.toBeInstanceOf(ProcessKilled);
+
+    h.faults.arm('at-secret-write', fail, SIGNING_KEY);
+    const failed = await h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both()));
+    expect(failed.ok ? '' : failed.reason).toContain('No receptionist was created');
+    expect(entries(h)).toEqual(['studio']);
+    expect((await h.rows()).map((row) => row.slug)).toEqual(['studio']);
+    expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');
+    // Only the removal of the dead run's directory is on record; the failed run left no row.
+    expect(await kinds(h)).toEqual(['receptionist_created', 'unfinished_receptionist_removed']);
+  });
+
+  it('a complete directory with no registry row is adopted as it was built, and the run writes nothing of its own', async () => {
+    const h = await initialised();
+    // A run that stores no protected value dies after the rename: the directory is complete.
+    h.faults.arm('after-rename', kill);
+    await expect(h.services.createReceptionist(h.home, request(plainAnswers('personal')))).rejects.toBeInstanceOf(
+      ProcessKilled,
+    );
+    const left = join(h.home, 'receptionists', 'personal');
+    expect(existsSync(join(left, 'setup.pending'))).toBe(false);
+
+    // The next run asks for an adapter and hands over protected values: none of it is applied.
+    const again = await h.services.createReceptionist(h.home, request(alphaAnswers('personal'), both()));
+    expect(again).toMatchObject({ ok: true, slug: 'personal', recovered: true });
+    expect((await h.rows()).map((row) => [row.slug, row.state, row.lastError])).toEqual([
+      ['studio', 'ready', null],
+      ['personal', 'ready', null],
+    ]);
+    expect((await h.settings('personal')).adapters).toMatchObject({ numbers: null });
+    expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');
+    for (const value of [ACCOUNT, SIGNING]) expect(secretsEnv(h.home)).not.toContain(value);
+    // Its own file is the one the dead run built: only the adoption row was added to it.
+    expect(
+      (await h.audit('personal')).map((row) => row.kind).filter((kind) => String(kind).startsWith('receptionist_')),
+    ).toEqual(['receptionist_recovered']);
+    expect(await kinds(h)).toEqual(['receptionist_created', 'receptionist_recovered']);
+  });
+
+  it('init removes the directory a killed init left with setup.pending and creates the receptionist', async () => {
+    const h = setupHome();
+    h.faults.arm('after-rename', kill);
+    await expect(h.services.initInstance(h.home, request(alphaAnswers('studio'), both()))).rejects.toBeInstanceOf(
+      ProcessKilled,
+    );
+    expect(await h.rows()).toEqual([]);
+    expect(entries(h)).toEqual(['studio']);
+
+    const again = await h.services.initInstance(h.home, request(alphaAnswers('studio'), both()));
+    expect(again).toMatchObject({
+      ok: true,
+      created: ['receptionist'],
+      existed: ['home', 'registry', 'operator token'],
+      problems: [],
+    });
+    expect(again.ok ? again.recovered : 'failed').toBeUndefined();
+    expect(await doctor(h, 'studio')).toMatchObject({ state: 'ready', lastError: null, levels: ['ok'] });
+    expect(entries(h)).toEqual(['studio']);
+    expect(await kinds(h)).toEqual(['unfinished_receptionist_removed', 'receptionist_created', 'receptionist_ready']);
   });
 });

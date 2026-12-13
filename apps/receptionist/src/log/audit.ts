@@ -9,8 +9,19 @@ import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
 import type { Store } from '../store/sqlite.js';
 
-/** Kinds about a receptionist as a whole. */
-export const LIFECYCLE_AUDIT_KINDS = ['receptionist_created', 'receptionist_blocked', 'receptionist_ready'] as const;
+/** Kinds about a receptionist as a whole. `receptionist_recovered` is an adopted directory (B2.11, B2.16). */
+export const LIFECYCLE_AUDIT_KINDS = [
+  'receptionist_created',
+  'receptionist_recovered',
+  'receptionist_blocked',
+  'receptionist_ready',
+] as const;
+
+/**
+ * The directory of a receptionist that was never registered was removed: a leftover work directory
+ * or a rolled-back create. Only `system_audit` holds it, with no receptionist id.
+ */
+export const UNFINISHED_RECEPTIONIST_REMOVED = 'unfinished_receptionist_removed';
 
 /** The resolver selected an adapter for a session (B4.34). */
 export const ADAPTER_SELECTED = 'adapter_selected';
@@ -29,6 +40,7 @@ export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
 
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
+  UNFINISHED_RECEPTIONIST_REMOVED,
   ADAPTER_SELECTED,
   SETTINGS_CHANGED,
   ADAPTER_CHANGED,
@@ -157,7 +169,7 @@ export type AuditRow = z.infer<typeof auditRow>;
 
 const systemAuditRow = z.discriminatedUnion('kind', [
   z.strictObject({
-    kind: z.enum(LIFECYCLE_AUDIT_KINDS),
+    kind: z.enum([...LIFECYCLE_AUDIT_KINDS, UNFINISHED_RECEPTIONIST_REMOVED]),
     receptionistId: opaqueId.optional(),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
@@ -248,22 +260,28 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
 }
 
 /**
- * Records a creation in both audits. Two files cannot share a transaction, so the `audit_log` row
+ * Records a creation (or, with `kind`, the adoption of a directory) in both audits. Two files cannot share a transaction, so the `audit_log` row
  * commits first in the receptionist's file and then one registry transaction runs `inRegistry`
  * (the caller's registry insert) and writes the `system_audit` row: the registry is the commit point.
  */
 export async function recordReceptionistCreated(
   receptionist: Store,
   registry: Store,
-  event: { receptionistId: string; actor: AuditActor; at?: string },
+  event: {
+    receptionistId: string;
+    actor: AuditActor;
+    at?: string;
+    kind?: 'receptionist_created' | 'receptionist_recovered';
+  },
   inRegistry?: (tx: Store) => Promise<void>,
 ): Promise<void> {
   const at = event.at ?? new Date().toISOString();
+  const kind = event.kind ?? 'receptionist_created';
   await receptionist.transaction((tx) =>
-    writeAudit(tx, { kind: 'receptionist_created', actor: event.actor, receptionistId: event.receptionistId, at }),
+    writeAudit(tx, { kind, actor: event.actor, receptionistId: event.receptionistId, at }),
   );
   await registry.transaction(async (tx) => {
     if (inRegistry) await inRegistry(tx);
-    await writeSystemAudit(tx, { kind: 'receptionist_created', receptionistId: event.receptionistId, at });
+    await writeSystemAudit(tx, { kind, receptionistId: event.receptionistId, at });
   });
 }
