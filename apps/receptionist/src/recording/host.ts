@@ -29,6 +29,12 @@ import { detectStopRequest } from './stop-detector.js';
 export const RECORDING_ANNOUNCEMENT =
   'This call is being recorded. If you would rather it was not, say "stop recording" at any time.';
 
+/**
+ * Said first in the reply to the turn that stopped the recording, so the caller always hears that it
+ * was done, whatever the model says. Not said when the carrier could not stop the recording.
+ */
+export const STOP_ACKNOWLEDGEMENT = 'I have stopped the recording.';
+
 /** What the model is told, once, as a `system_notice` part after recording stopped. Data, not a rule. */
 export const STOP_NOTICES: Readonly<Record<RecordingChangeReason, string>> = Object.freeze({
   caller_request: "recording was stopped at the caller's request",
@@ -160,12 +166,14 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       async function* handle(inner: TurnHandler, turn: Parameters<TurnHandler>[0], signal: AbortSignal) {
         turns += 1;
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
+        let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
         sessions.noteTurn(sessionId, 'party', said.trim());
         // Asked once: after a stop there is nothing left that a second request could stop.
         if (sessions.state(sessionId) === 'recording' && detectStopRequest(said)) {
           try {
             await deps.callerStop.stop(sessionId);
+            acknowledge = true;
           } catch (error) {
             warn(error, "a caller's request to stop recording was not fully carried out");
           }
@@ -180,7 +188,17 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
               const reply = event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
               sessions.noteTurn(sessionId, 'assistant', reply);
             }
-            yield event;
+            if (acknowledge && event.type === 'reply') {
+              acknowledge = false;
+              const first = {
+                type: 'text' as const,
+                text: `${STOP_ACKNOWLEDGEMENT} `,
+                origin: 'system_notice' as const,
+              };
+              yield { ...event, reply: { ...event.reply, parts: [first, ...event.reply.parts] } };
+            } else {
+              yield event;
+            }
           }
         } finally {
           notice = undefined;

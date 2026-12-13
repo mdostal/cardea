@@ -332,11 +332,16 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
       const choices = field.choices ?? [];
       return typeof value === 'string' && choices.includes(value)
         ? undefined
-        : `${field.name} must be one of: ${choices.join(', ')}.`;
+        : `${field.name} must be one of: ${choices.join(', ')}.${otherHint(field.name, choices)}`;
     }
     default:
       return typeof value === 'string' ? undefined : `${field.name} must be text.`;
   }
+}
+
+/** A choice that offers "other" takes the name itself in the answer beside it; say which one. */
+function otherHint(name: string, choices: readonly string[]): string {
+  return choices.includes('other') ? ` For any other, answer "other" and set ${name}_other to its name.` : '';
 }
 
 function problemsOf(step: ResolvedStep, answers: Answers): string[] {

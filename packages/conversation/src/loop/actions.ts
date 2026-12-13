@@ -69,14 +69,25 @@ export const ActionSchema: z.ZodType<DecisionAction> = z.discriminatedUnion('typ
   }),
 ]);
 
-/** The strict schema for `TurnDecision`; pass it as `LlmRequest.schema`. */
+const FactsSchema = z
+  .record(z.string().min(1).max(DECISION_CAPS.factKey), capped(DECISION_CAPS.factValue))
+  .refine((facts) => Object.keys(facts).length <= DECISION_CAPS.factCount, {
+    message: `at most ${DECISION_CAPS.factCount} facts`,
+  });
+
+// The order matters: a model writes its answer in this order, so it notes what the other party said,
+// then decides, and only then speaks. With `say` first it asks for answers it was just given.
+const decisionFields = { action: ActionSchema.nullable(), say: capped(DECISION_CAPS.say) };
+
+/** The strict schema for `TurnDecision`: what the engine accepts. */
 export const TurnDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({
-  say: capped(DECISION_CAPS.say),
-  action: ActionSchema.nullable(),
-  facts: z
-    .record(z.string().min(1).max(DECISION_CAPS.factKey), capped(DECISION_CAPS.factValue))
-    .refine((facts) => Object.keys(facts).length <= DECISION_CAPS.factCount, {
-      message: `at most ${DECISION_CAPS.factCount} facts`,
-    })
-    .optional(),
+  facts: FactsSchema.optional(),
+  ...decisionFields,
 });
+
+/**
+ * What a model is asked for (`LlmRequest.schema`): a `TurnDecision` with `facts` always present,
+ * empty when there are none. A small model leaves an optional field out even when it has something
+ * to put in it.
+ */
+export const ModelDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({ facts: FactsSchema, ...decisionFields });
