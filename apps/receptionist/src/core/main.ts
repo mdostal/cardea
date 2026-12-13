@@ -5,10 +5,11 @@ import { ADAPTERS } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createTokenReader, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
+import { createPublicServer } from '../http/public.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { AdapterServices, ReceptionistStatus } from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
-import { createMount, type RoutedAdapter } from '../public/mount.js';
+import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import type { HomePath } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import {
@@ -69,6 +70,15 @@ function bindError(error: unknown): unknown {
       'Stop the service that holds it, or set CARDEA_PORT (CARDEA_PUBLIC_PORT for the public listener) to a free port.',
     { cause: error },
   );
+}
+
+/**
+ * A public server over one mount, not yet listening: the same server and the same mount
+ * `startService` uses, for a caller that holds its own binding and instance (the development phone
+ * launcher). It lives here because the composition root is the only module that builds the mount.
+ */
+export function mountedPublicServer(deps: MountDeps): FastifyInstance {
+  return createPublicServer({ mount: createMount(deps) });
 }
 
 /** Every registered adapter that declares at least one route, as the public mount reads it. */
