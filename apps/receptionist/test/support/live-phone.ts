@@ -5,7 +5,7 @@
 import { readOperatorToken } from '../../src/home/token.js';
 import { FakeCarrier, TEST_PUBLIC_URL } from './fake-carrier.js';
 import { loopbackTransport, waitFor } from './fake-carrier-net.js';
-import { type FakeInstall, fakeInstall, SLUG } from './fake-providers.js';
+import { type FakeInstall, type FakeInstallOptions, fakeInstall, SLUG } from './fake-providers.js';
 
 /** A second receptionist of the same install, with no phone. */
 export const OTHER_SLUG = 'second-desk';
@@ -53,7 +53,7 @@ export interface LivePhone {
   close(): Promise<void>;
 }
 
-export async function livePhone(opts: { env?: NodeJS.ProcessEnv } = {}): Promise<LivePhone> {
+export async function livePhone(opts: FakeInstallOptions = {}): Promise<LivePhone> {
   const h = fakeInstall(opts);
   const transports: { close(): void }[] = [];
   const close = async () => {

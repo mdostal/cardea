@@ -179,6 +179,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return resolved.instance as LlmAdapter;
     };
 
+    // A model server on this machine drops an idle model and needs seconds to load it again, which the
+    // first turn would spend in silence and an apology. So it is loaded while the greeting is spoken
+    // (and for a phone at start, phone/start-hook.ts). Nothing waits for it, and a real turn reports a failure.
+    const closing = new AbortController();
+    const warmUp = (model: LlmAdapter): void => {
+      model.warm?.(closing.signal).catch((error) => {
+        if (!closing.signal.aborted) warn(error, 'the model could not be loaded ahead of a conversation');
+      });
+    };
+
     const sessions = createRecordingSessions({ warn });
     const audit = async (change: RecordingChange): Promise<void> => {
       await writeAudit(store, {
@@ -276,6 +286,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         async llm() {
           const model = await storedModel();
           modelId = model.id;
+          warmUp(model);
           return model;
         },
         summaryLlm: storedModel,
@@ -354,6 +365,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       stopRecording,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
       async close() {
+        closing.abort();
         leave?.();
         await close();
       },

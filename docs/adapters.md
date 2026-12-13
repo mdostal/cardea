@@ -431,6 +431,7 @@ Four `llm` adapters ship in the application, all through the Vercel AI SDK behin
 - Structured output, no tools. Every call asks for the engine's decision schema as a JSON-schema response format; no provider is offered a tool or a tool choice (D38). The answer is parsed against the schema before it is returned.
 - What the model sees. The fixed rules are the system message and nothing else is. What the other party said, memory, tool results and notices go into user messages as labelled, JSON-encoded data blocks.
 - Failures. Every failure is an `LlmError`: `auth` (no key, 401 or 403), `rate_limit` (429), `unavailable` (5xx or no connection), `timeout` (no answer in time, or the call was cancelled) and `invalid_output` (an answer that does not match the schema). Messages never carry the key, the request or the provider's own text.
+- Loading a local model. A model server on this machine drops a model nobody used for a while and needs seconds to load it again, more than a caller should wait. For an endpoint on a loopback address, Cardea asks for one token on a fixed prompt when `cardea start` runs for a receptionist with a phone, and again as each conversation begins, while the greeting is spoken. Nothing waits for the answer, and nothing of a conversation is in it. An endpoint elsewhere is never asked: the call could cost money and there is nothing to load.
 - Doctor. It checks only that the key is set, with no network call, and says how to fix a missing one.
 
 ## Numbers: `numbers.twilio`
