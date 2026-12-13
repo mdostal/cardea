@@ -159,6 +159,10 @@ cardea talk studio --config ./screening.json \
 
 No flag takes a secret. Until the setup wizard sets up the model, a typed session reads it from the environment, for this check only: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
 
+## Phone calls
+
+[`docs/phone.md`](docs/phone.md) describes how a receptionist takes a phone call: the signed carrier webhook, the conversation, the forward with a whisper the operator accepts by pressing 1, the message taken when the operator is not reached, and the busy line. The phone channel adapter (`channel.phone-twilio`) is built and tested against a fake carrier but is not registered in this version, so `cardea start` serves no phone route yet; the setup wizard turns it on in a later version. Until then the hidden development command `cardea dev-phone` (same page) serves it for a first live call.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).
