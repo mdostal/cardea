@@ -1,4 +1,5 @@
-// The Twilio numbers client (s1-numbers-twilio): the only file that imports `twilio`. It narrows the SDK
+// The Twilio numbers client (s1-numbers-twilio): the only file that calls the carrier's API
+// through `twilio` (the phone channel uses the package's signature and TwiML helpers, which make no request). It narrows the SDK
 // to the six calls the numbers adapter needs, returns plain records, and turns every SDK failure into a
 // `NumbersError` whose message Cardea writes itself, so neither the account SID nor the auth token can
 // reach a message, a log line or an error's `cause`.

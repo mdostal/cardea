@@ -14,7 +14,15 @@ const ROUTE_ID_GRAMMAR = /^[a-z2-7]{25}[aeimquy4]$/;
 
 /** A new route id: 128 bits from the system's random source as 26 lowercase base32 characters. */
 export function newRouteId(): string {
-  const bytes = randomBytes(16);
+  return encodeRouteId(randomBytes(16));
+}
+
+/**
+ * The route id of 16 given bytes. For trusted code that must name the same route on every start
+ * (the development phone launcher derives the bytes from a secret); everything else uses `newRouteId`.
+ */
+export function encodeRouteId(bytes: Uint8Array): string {
+  if (bytes.length !== 16) throw new RangeError('a route id is made of exactly 16 bytes');
   let out = '';
   let buffer = 0;
   let bits = 0;

@@ -6,8 +6,10 @@ export type {
   ConversationHost,
   EndHow,
   ForwardResult,
+  ForwardTargetResolver,
   LiveChannelAdapter,
   LiveConversation,
+  MessageAfterForward,
   MessageChannelAdapter,
   ResolvedTarget,
 } from './channel.js';
