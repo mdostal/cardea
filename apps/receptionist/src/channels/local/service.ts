@@ -30,6 +30,10 @@ export interface LocalTalkOptions {
 }
 
 export interface LocalTalk extends TalkSessions {
+  /** Refuses any new sessions for `slug` with the standard unavailable response. */
+  markRemoving(home: HomePath, slug: Slug): void;
+  /** Waits for live sessions of `slug` to end up to `timeoutMs` (0 ends them immediately), then disposes its channel. */
+  drain(home: HomePath, slug: Slug, timeoutMs: number): Promise<void>;
   /** Hangs up every session. */
   dispose(): Promise<void>;
 }
@@ -47,9 +51,12 @@ function failure(error: unknown): { ok: false; reason: string } {
 export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
   const opened = new Map<string, Promise<Opened>>();
   const bySession = new Map<string, Opened>();
+  const removing = new Set<string>();
+
+  const keyFor = (home: HomePath, slug: Slug): string => `${home}\u0000${slug}`;
 
   const open = (home: HomePath, slug: Slug): Promise<Opened> => {
-    const key = `${home}\u0000${slug}`;
+    const key = keyFor(home, slug);
     let entry = opened.get(key);
     if (!entry) {
       entry = opts.receptionist(home, slug).then((receptionist) => ({
@@ -83,6 +90,9 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
 
   return {
     async start(home, { slug, callerLabel }) {
+      if (removing.has(keyFor(home, slug))) {
+        return { ok: false, reason: `Receptionist ${slug} is unavailable (removing).` };
+      }
       try {
         const found = await open(home, slug);
         const started = await found.channel.start(found.receptionist.host, callerLabel);
@@ -117,6 +127,45 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
       } catch {
         return false;
       }
+    },
+    markRemoving(home, slug) {
+      removing.add(keyFor(home, slug));
+    },
+    async drain(home, slug, timeoutMs) {
+      const key = keyFor(home, slug);
+      removing.add(key);
+      const entry = opened.get(key);
+      if (!entry) return;
+      let found: Opened;
+      try {
+        found = await entry;
+      } catch {
+        opened.delete(key);
+        return;
+      }
+      const activeIds = () => {
+        const ids: string[] = [];
+        for (const [sid, ownerEntry] of bySession.entries()) {
+          if (ownerEntry === found && found.channel.has(sid)) ids.push(sid);
+        }
+        return ids;
+      };
+      if (timeoutMs > 0) {
+        const deadline = Date.now() + timeoutMs;
+        while (activeIds().length > 0 && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, Math.min(25, Math.max(1, deadline - Date.now()))));
+        }
+      }
+      for (const sid of activeIds()) {
+        try {
+          await found.channel.end(sid);
+        } catch {
+          // Session already ended.
+        }
+        bySession.delete(sid);
+      }
+      await found.channel.dispose();
+      opened.delete(key);
     },
     async dispose() {
       const all = await Promise.allSettled(opened.values());

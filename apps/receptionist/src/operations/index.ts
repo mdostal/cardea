@@ -13,6 +13,11 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
+import {
+  receptionistBackupOperation,
+  receptionistRemoveOperation,
+  receptionistRestoreOperation,
+} from './ops/lifecycle.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import {
   settingsAdapterOperation,
@@ -33,6 +38,9 @@ export const ALL_OPERATIONS = [
   initOperation,
   receptionistAddOperation,
   receptionistListOperation,
+  receptionistBackupOperation,
+  receptionistRestoreOperation,
+  receptionistRemoveOperation,
   adaptersListOperation,
   adaptersShowOperation,
   adaptersCheckOperation,
