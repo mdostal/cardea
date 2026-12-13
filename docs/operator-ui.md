@@ -237,6 +237,49 @@ schema accepts, and every untrusted field they read is one the schema marks. The
 `ui.calls_list_render_ms` (`test/screens/list-metric.test.tsx`) reports the median of ten renders of
 200 calls; the target is 100 ms.
 
+## Setup wizard and settings
+
+`/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`
+(`src/wizard/`) are the browser front end of the setup wizard and the settings of the selected
+receptionist. They have no plan, rule or adapter of their own: every step comes from `wizard.next`,
+every setting from `settings.show`, and applying runs the existing operations.
+
+- **Wizard** (`Wizard.tsx`, `StepForm.tsx`, `Field.tsx`): one step per screen, as `wizard.next`
+  returns it for the answers so far, with progress dots, Back and Next. Each field is drawn from its
+  kind alone: `text` and `number` are inputs, `choice` is a set of options, `boolean` is two options
+  with the step's own yes/no wording. A `silent` field is not shown and keeps its default. Next sends
+  the answers to `wizard.next`; when the plan's checks reject one, the same step comes back with the
+  messages, shown beside their fields. Steps the plan filters out with `when` never appear. The
+  browser validates nothing itself. Draft answers live in the page's memory only, never in
+  `localStorage`, `sessionStorage`, a cookie or the address.
+- **Secrets** (`SecretHandOff.tsx`): a `secret` field has no input. The step says "Secrets are typed
+  at a terminal, never in a browser" and shows the exact command `wizard.next` names for it. While the
+  page is visible it asks `wizard.next` again every 5 seconds and shows a tick once the value is
+  held; it only ever learns whether a value is held. `wizard.next` refuses any value sent for a secret
+  field, naming the field and never echoing the value.
+- **Review** (`Review.tsx`): what will be created or changed, as the terminal's review page reads it,
+  then the apply action: `receptionist.add` with the whole answers document for a new receptionist
+  (one transactional apply, so pressing it again never adds the receptionist twice),
+  `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
+  resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
+  with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
+  is approved in the browser.
+- **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
+  setting edited in place and saved through `settings.set` with confirmation. Settings in the
+  approval-required class (the level and whether it may respond, recording defaults, the fixed
+  conversation rules and safety limits, adapters, install settings) carry a lock and the note "takes
+  effect only after approval at a terminal"; changing one creates a pending approval and the value
+  shown stays the one in force. Adapters are changed only through "Reconfigure", which opens the
+  wizard for that capability. The screen links to Devices.
+- **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
+  model, and a device without them sees the operation's own refusal.
+
+Tests: UI.76 to UI.80 in `test/wizard/` and `test/screens/settings.test.tsx`;
+`test/wizard/no-capability-ids.test.ts` fails if a capability id, adapter id or provider name is
+written into the wizard or settings code. The server side is
+`apps/receptionist/test/operations/wizard-next.test.ts`, which also checks that the terminal and the
+browser see the same steps.
+
 ## Talk page
 
 `/talk` (`src/screens/Talk.tsx`) is a typed test conversation in which the operator is the caller

@@ -19,7 +19,13 @@ import { createPublicServer } from '../http/public.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { operations } from '../operations/index.js';
-import type { AdapterServices, OperationServices, ReceptionistStatus, UiAuditKind } from '../operations/types.js';
+import type {
+  AdapterServices,
+  OperationServices,
+  ReceptionistStatus,
+  UiAuditKind,
+  WizardServices,
+} from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { createSettingsServices } from '../settings/service.js';
@@ -34,6 +40,7 @@ import {
   type HomeRuntime,
   homeAdapterFindings,
   openHomeAccess,
+  secretHeld,
   withFixedSecrets,
 } from './adapters.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
@@ -333,7 +340,7 @@ export interface AdapterMechanismOptions {
 export interface AdapterMechanism {
   readonly registry: Registry;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
-  readonly services: AdapterServices;
+  readonly services: AdapterServices & { wizard: WizardServices };
   /** Opens a home with its own resolver. The caller closes it. */
   open(home: HomePath): HomeRuntime;
   /** The adapter findings and install-default notes of every receptionist, for `doctor`. */
@@ -374,5 +381,11 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
 
   const core: AdapterCoreOptions = { registry, choose, open };
-  return { registry, services: createAdapterServices(core), open, doctor: (home) => homeAdapterFindings(core, home) };
+  const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
+  return {
+    registry,
+    services: { ...createAdapterServices(core), wizard },
+    open,
+    doctor: (home) => homeAdapterFindings(core, home),
+  };
 }
