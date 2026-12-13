@@ -38,6 +38,18 @@ describe('R0.18 approval-required surfaces', () => {
     expect(approvalRequiredList(operations)).toMatchInlineSnapshot(`
       [
         {
+          "operation": "knowledge.add",
+          "when": "public=true",
+        },
+        {
+          "operation": "knowledge.import",
+          "when": "the file holds a public entry (not --dry-run)",
+        },
+        {
+          "operation": "knowledge.update",
+          "when": "public=true",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },
