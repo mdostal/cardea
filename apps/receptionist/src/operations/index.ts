@@ -8,6 +8,7 @@ import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { statusGetOperation } from './ops/status.js';
 import { tokenRotateOperation } from './ops/token.js';
+import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -26,6 +27,8 @@ export const ALL_OPERATIONS = [
   callsShowOperation,
   callsLiveListOperation,
   callsEventsOperation,
+  uiSessionsListOperation,
+  uiSessionsRevokeOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
