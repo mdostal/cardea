@@ -204,6 +204,6 @@ describe('R0.5 start and status on a real home', () => {
         logger: captureLogger().log,
         config: { operator: { host: '127.0.0.1', port: 0 } },
       }),
-    ).rejects.toThrow(/is not a Cardea instance home yet\. Run `cardea init /);
+    ).rejects.toThrow(/is not a Cardea instance home yet\. Run `cardea init`/);
   });
 });
