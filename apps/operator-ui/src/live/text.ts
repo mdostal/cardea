@@ -22,6 +22,9 @@ export const REASONS: Record<string, string> = {
   caller_hung_up: 'caller hung up',
   forward_failed: 'forward failed',
   operator_unavailable: 'operator unavailable',
+  carrier_failed: 'the carrier did not record',
+  carrier_unconfirmed: 'the carrier did not confirm',
+  carrier_confirmed: 'the carrier confirmed',
   limit_reached: 'limit reached',
   caller_chose: 'caller chose',
   operator: 'operator',
@@ -89,7 +92,10 @@ export function eventLineText(line: EventLine): string {
       return `put through to ${target}, result unknown`;
     }
     case 'recording':
-      return line.code === 'stopped' ? 'recording stopped, lines from here are not stored' : 'recording on';
+      if (line.code === 'stopped') return 'recording stopped, lines from here are not stored';
+      if (line.code === 'carrier_unconfirmed') return 'the carrier has not confirmed that the recording stopped';
+      if (line.code === 'carrier_confirmed') return 'the carrier confirmed that the recording stopped';
+      return line.code === 'transcript_only' ? 'the carrier did not start the recording' : 'recording on';
     case 'takeover':
       if (line.code === 'take') return 'operator took over';
       return line.reason === 'idle'
@@ -143,6 +149,21 @@ export const REFUSALS: Record<string, string> = {
   line_refused: 'The line was not spoken.',
 };
 
+/** Shown to the operator while a stop is not confirmed. */
+export const UNCONFIRMED =
+  'The carrier has not confirmed that the audio stopped. Cardea asks it again; end the call to be sure.';
+
+/** What a refused recording control says, by the server's code (`RecordingStartRefusal`). */
+export const RECORDING_REFUSALS: Record<string, string> = {
+  not_live: 'This call has ended. Nothing was changed.',
+  already_recording: 'This call is already being recorded.',
+  stopped_by_caller: 'The caller asked not to be recorded, so it cannot be started again on this call.',
+  unsupported_by_runtime: 'This channel cannot record audio.',
+  stopped: 'Recording was stopped again before it had started.',
+  carrier_unconfirmed: UNCONFIRMED,
+  carrier_failed: 'The carrier did not start the recording. Nothing is recorded; try again.',
+};
+
 /** Why a line was refused, by a word of the server's fixed sentence; none of them repeats the line. */
 const LINE_REFUSALS: readonly [RegExp, string][] = [
   [/\bempty\b/, 'The line is empty.'],
@@ -155,12 +176,12 @@ const LINE_REFUSALS: readonly [RegExp, string][] = [
  * The fixed words for a control that failed. The server answers `invalid_input` with `<code>: <fixed
  * sentence>`; only the code decides what is shown, so nothing in an answer reaches the page as it is.
  */
-export function refusalText(code: string, message: string): string {
-  const named = Object.hasOwn(REFUSALS, code) ? code : (/^([a-z_]+):/.exec(message)?.[1] ?? code);
+export function refusalText(code: string, message: string, refusals = REFUSALS): string {
+  const named = Object.hasOwn(refusals, code) ? code : (/^([a-z_]+):/.exec(message)?.[1] ?? code);
   if (named === 'line_refused') {
     return LINE_REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ?? (REFUSALS.line_refused as string);
   }
-  if (Object.hasOwn(REFUSALS, named)) return REFUSALS[named] as string;
+  if (Object.hasOwn(refusals, named)) return refusals[named] as string;
   if (code === 'forbidden') return 'This device is not allowed to steer calls.';
   if (code === 'rate_limited') return 'Too many requests from this device. Wait a moment and try again.';
   if (code === 'network') return 'The operator listener did not answer. The call goes on; try again.';

@@ -1,6 +1,7 @@
 // The Server-Sent Events frame encoder (ui-sse-stream). Pure: no I/O, no clock. A frame is
 // `id: <seq>`, `event: <type>` and ONE `data:` line of JSON `{ data, untrusted, at, sessionId }`,
-// then a blank line. Trust rule: `data` carries ids, enums, numbers and booleans only (the event
+// with the session's `channel` ids when known and `stored: false` on text the call record will not
+// keep, then a blank line. Trust rule: `data` carries ids, enums, numbers and booleans only (the event
 // model enforces it); every piece of outside text stays under `untrusted` exactly as the event
 // carries it, so a client can render it as text and never as markup or instructions. The JSON is
 // produced by `JSON.stringify`, which escapes every line break inside a string, so outside text
@@ -14,6 +15,9 @@ export interface FrameEvent {
   sessionId: string;
   data: unknown;
   untrusted?: unknown;
+  channel?: { id: string; kind: string };
+  /** False when the call record will not keep this event's text (after a recording stop). */
+  stored?: boolean;
 }
 
 /** The SSE event name sent to a consumer that fell behind, just before it is closed. */
@@ -26,6 +30,8 @@ export function formatFrame(event: FrameEvent): string {
     untrusted: event.untrusted ?? {},
     at: event.at,
     sessionId: event.sessionId,
+    ...(event.channel === undefined ? {} : { channel: { id: event.channel.id, kind: event.channel.kind } }),
+    ...(event.stored === false ? { stored: false } : {}),
   });
   return `id: ${event.seq}\nevent: ${event.type}\ndata: ${payload}\n\n`;
 }

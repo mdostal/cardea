@@ -59,7 +59,9 @@ cardea settings show <slug>
 cardea talk <slug>
 ```
 
-You type as the caller and the receptionist answers with the model, the screening rules and the forward target the wizard stored. It runs through the same conversation host, forwarding gate and output guard as a phone call. Ctrl-D or Ctrl-C hangs up. The conversation is stored like a call:
+You type as the caller and the receptionist answers with the model, the screening rules and the forward target the wizard stored. It runs through the same conversation host, forwarding gate and output guard as a phone call. Ctrl-D or Ctrl-C hangs up. The conversation is stored like a call. The Talk page of the operator UI does the same from a browser while `cardea start` runs (`cardea ui pair` prints the code to sign in with).
+
+To read what was stored:
 
 ```sh
 cardea calls list <slug>
@@ -76,7 +78,7 @@ cardea start
 
 - A caller who fits your criteria is forwarded to your number. Your phone rings, you hear "Press 1 to accept", and the caller is connected when you press 1.
 - A caller who does not fit, or whom you do not answer, leaves a message. `cardea messages list <slug>` shows it with a summary.
-- A caller who says "please stop recording" has the recording stopped for that call.
+- A caller who says "please stop recording" has the recording stopped for that call, and you cannot turn it back on. You can stop it yourself from the live panel, and start it again.
 
 If the purchase or the binding failed during setup, the receptionist still exists and its phone path is `pending`. `cardea doctor` fails and names the command that finishes it:
 
@@ -91,7 +93,7 @@ It asks you to confirm at the terminal, because it may buy the number. It can be
 | How the caller reaches it | What is kept |
 | --- | --- |
 | Phone | The transcript, the outcome and any message on this machine. Audio, when you chose to record, is recorded and kept by your carrier under your own account, after an announcement to the caller. |
-| Terminal (`cardea talk`) | The transcript, the outcome and any message. No audio. |
+| Terminal (`cardea talk`) or the Talk page | The transcript, the outcome and any message. No audio. |
 | Voice in a browser (`cardea talk <slug> --voice`) | Transcript only: no audio is recorded or stored. |
 
 ## Known limits

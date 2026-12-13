@@ -21,7 +21,10 @@ describe('S1.118 calls.recording.stop', () => {
     // The running service gives each receptionist its own live calls: `atelier` has none of `studio`'s.
     const other = wireRecording(home, 'phone');
     const services = {
-      recording: async (_home: unknown, slug: string) => (slug === STUDIO ? wired.operatorStop : other.operatorStop),
+      recording: async (_home: unknown, slug: string) => ({
+        ...(slug === STUDIO ? wired.operatorStop : other.operatorStop),
+        ...(slug === STUDIO ? wired.operatorStart : other.operatorStart),
+      }),
     } as unknown as OperationServices;
     const deps = { home: home.h.home, services };
     const cli = async (argv: string[], confirm?: (description: string) => Promise<boolean>) => {
@@ -53,8 +56,9 @@ describe('S1.118 calls.recording.stop', () => {
         .listTools()
         .map((tool) => tool.name),
     ).toContain('calls.recording.stop');
-    // Nothing starts a recording, on any surface.
+    // The one other recording operation is the operator's start (operator-start.test.ts).
     expect(operations.operations.map((o) => o.name).filter((name) => /record/.test(name))).toEqual([
+      'calls.recording.start',
       'calls.recording.stop',
     ]);
 

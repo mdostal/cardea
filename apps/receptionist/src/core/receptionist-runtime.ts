@@ -12,13 +12,14 @@ import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/co
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { OutcomeSink } from '../contracts/index.js';
-import { composeEvents, recordingReports } from '../events/index.js';
+import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { writeAudit } from '../log/audit.js';
-import type { RecordingStopAccess } from '../operations/types.js';
+import type { RecordingAccess } from '../operations/types.js';
 import {
   type CallRecorder,
   createHostRecording,
+  createOperatorRecordingStart,
   createOperatorRecordingStop,
   createRecordingControl,
   createRecordingSessions,
@@ -63,7 +64,15 @@ export interface ReceptionistRuntimeDeps {
   registry: Registry;
   settings: Pick<StoredSettingsAccess, 'document'>;
   /** The path the conversations arrive on, for the recording decision and the call record. */
-  path: { channelId: string; runtimeId: string; runtimeAudioRecording: boolean };
+  path: {
+    channelId: string;
+    /** `message` for a typed conversation; a spoken one is `live`, the default. */
+    channelKind?: 'message' | 'live';
+    runtimeId: string;
+    runtimeAudioRecording: boolean;
+    /** What the caller really hears first, given the host's opening line; the line itself when absent. */
+    opening?: HostEventMeta['opening'];
+  };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
   limits: ConversationLimits;
@@ -91,8 +100,8 @@ export interface ReceptionistRuntime {
   /** The screening setup as stored now: greeting, questions and the forward targets with their numbers. */
   screening(): Promise<ScreeningSetup>;
   readonly recording: HostRecording;
-  /** The operator's stop of a live session's recording. */
-  readonly stopRecording: RecordingStopAccess;
+  /** The operator's stop and start of a live session's recording. */
+  readonly operatorRecording: RecordingAccess;
   /** Whether a model-written text holds anything the guard protects, for a printed field. */
   withholds(text: string): boolean;
   close(): Promise<void>;
@@ -189,7 +198,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       });
     };
 
-    const sessions = createRecordingSessions({ warn });
+    const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
+    const sessions = createRecordingSessions({
+      warn,
+      onAudioFailed: (sessionId) =>
+        onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
+    });
     const audit = async (change: RecordingChange): Promise<void> => {
       await writeAudit(store, {
         kind: 'recording_state_changed',
@@ -203,7 +217,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...(change.surface === undefined ? {} : { surface: change.surface }),
       });
     };
-    const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
     const reported = onChange === undefined ? {} : { onChange };
     const recording = createHostRecording({
       receptionist: slug,
@@ -241,6 +254,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 ? {}
                 : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
               ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
+              ...(kept.moreAudioRecordingIds === undefined
+                ? {}
+                : { moreAudioRecordingIds: kept.moreAudioRecordingIds }),
             }),
       };
     };
@@ -325,13 +341,21 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         meta: {
           // The live operations and the event stream address a receptionist by its slug.
           scopeId: slug,
-          channel: { id: deps.path.channelId, kind: 'live' },
+          channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
+          opening: deps.path.opening ?? ((line) => line),
           session: (sessionId, mode) => {
             const begun = started.get(sessionId);
+            const kept = sessions.mode(sessionId);
+            const canStart = takeover?.speaks === true && recording.audioStarter(sessionId) !== undefined;
             return {
-              controls: [...(takeover?.controls(mode) ?? []), 'stop_recording'],
+              controls: [
+                ...(takeover?.controls(mode) ?? []),
+                'stop_recording',
+                ...(canStart ? (['start_recording'] as const) : []),
+              ],
+              ...(kept === undefined ? {} : { recording: kept }),
               ...(begun === undefined ? {} : { modelId: begun.modelId, rulesHash: begun.rulesHash }),
             };
           },
@@ -350,8 +374,21 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
     const host = deps.live === undefined ? quietHost() : liveHost(deps.live);
 
-    const stopRecording = createOperatorRecordingStop({ sessions, audit, ...reported });
-    const leave = deps.live?.join(slug, { stopRecording, ...(takeover === undefined ? {} : { takeover }) });
+    const operatorRecording: RecordingAccess = {
+      ...createOperatorRecordingStop({ sessions, audit, ...reported }),
+      ...createOperatorRecordingStart({
+        sessions,
+        audit,
+        ...reported,
+        audioStarter: (sessionId) => recording.audioStarter(sessionId),
+        ...(takeover === undefined ? {} : { announce: takeover.announce }),
+        warn,
+      }),
+    };
+    const leave = deps.live?.join(slug, {
+      recording: operatorRecording,
+      ...(takeover === undefined ? {} : { takeover }),
+    });
 
     let lastConfig: ScreeningSetup | undefined;
     return {
@@ -362,7 +399,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         return lastConfig;
       },
       recording,
-      stopRecording,
+      operatorRecording,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
       async close() {
         closing.abort();

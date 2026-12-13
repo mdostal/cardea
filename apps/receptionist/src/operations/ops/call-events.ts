@@ -31,6 +31,8 @@ const liveOutput = z.strictObject({
       runtime_id: z.string().nullable(),
       takeover_mode: z.enum(['model', 'operator']),
       recording_state: z.enum(['recording', 'stopped']),
+      /** `transcript_only` when no audio is recorded; null when not known. */
+      recording_mode: z.enum(['audio', 'transcript_only']).nullable(),
       controls: z.array(z.string()),
       /** Where `calls.live.forward` puts this call when it names no target: an id and its label, never a number. */
       forward_target: z.strictObject({ id: z.string(), label: z.string() }).nullable(),
@@ -66,6 +68,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
         runtime_id: s.runtimeId,
         takeover_mode: s.takeover,
         recording_state: s.recording,
+        recording_mode: s.recordingMode,
         controls: [...s.controls],
         forward_target: targets[index] ?? null,
         last_seq: s.lastSeq,
@@ -159,7 +162,7 @@ function liveResult(
   afterSeq: number,
   limit: number,
 ) {
-  const events = markStored(read.events).slice(0, limit);
+  const events = markStored(read.events, read.stoppedBefore).slice(0, limit);
   return {
     session_id: id,
     source: 'live' as const,

@@ -50,7 +50,7 @@ function liveCalls() {
     const text = (value, source) => ({ text: { text: value, source, truncated: false } });
     state.publish(
       'session.started',
-      { mode: 'screen', controls, channel: { id: 'phone', kind: 'live' } },
+      { mode: 'screen', controls, recording: 'audio', channel: { id: 'phone', kind: 'live' } },
       {
         caller: { text: 'Riley Sample', source: 'party', truncated: false },
       },
@@ -61,7 +61,15 @@ function liveCalls() {
     return state;
   };
   return [
-    call('front-desk', 'c0a80117-0001', ['say', 'take', 'release', 'forward_now', 'end', 'stop_recording']),
+    call('front-desk', 'c0a80117-0001', [
+      'say',
+      'take',
+      'release',
+      'forward_now',
+      'end',
+      'stop_recording',
+      'start_recording',
+    ]),
     call('studio', 'c0a80117-0002', ['forward_now', 'end', 'stop_recording']),
   ];
 }
@@ -74,6 +82,10 @@ const CONFIRM = {
     `Put live call ${i.session_id} of ${i.slug} through now to ${
       i.target_id ? `the configured target ${i.target_id}` : 'the first configured target'
     }?`,
+  'calls.recording.stop': (i) =>
+    `Stop recording live call ${i.session_id} of ${i.slug}? Nothing said after this is kept unless you start recording again.`,
+  'calls.recording.start': (i) =>
+    `Start recording live call ${i.session_id} of ${i.slug}? The caller hears the recording announcement first.`,
   'calls.live.end': (i) => `End live call ${i.session_id} of ${i.slug} now?`,
 };
 
@@ -104,6 +116,10 @@ function liveOperation(calls, name, input) {
   } else if (name === 'calls.live.take' || name === 'calls.live.release') {
     call.mode = name === 'calls.live.take' ? 'operator' : 'model';
     state(name === 'calls.live.take' ? 'take' : 'release');
+  } else if (name === 'calls.recording.stop') {
+    call.publish('recording.state', { from: 'recording', to: 'stopped', reason: 'operator' });
+  } else if (name === 'calls.recording.start') {
+    call.publish('recording.state', { from: 'stopped', to: 'recording', reason: 'operator' });
   } else if (name === 'calls.live.end') {
     state('end');
     call.mode = 'ended';
@@ -180,7 +196,7 @@ export async function startFakeServer(options = {}) {
         return;
       }
       const name = url.pathname.slice('/api/v1/operations/'.length);
-      if (request.method === 'POST' && name.startsWith('calls.live.')) {
+      if (request.method === 'POST' && (name.startsWith('calls.live.') || name.startsWith('calls.recording.'))) {
         let body = '';
         for await (const chunk of request) body += chunk;
         const input = JSON.parse(body);

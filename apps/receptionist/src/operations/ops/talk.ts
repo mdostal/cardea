@@ -6,7 +6,7 @@
 // token, so no operation ever returns it.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
-import { OperationError } from '../registry.js';
+import { RefusedOperationError } from '../registry.js';
 import { mayReach, type Operation, type OperationContext, type TalkOutcome, type TalkSessions } from '../types.js';
 import { slugField } from './fields.js';
 
@@ -58,7 +58,7 @@ function outcomeOf({ outcome, targetLabel }: TalkOutcome): z.infer<typeof outcom
 function sessions(ctx: OperationContext): TalkSessions {
   const talk = ctx.services.talk;
   if (talk === undefined) {
-    throw new OperationError(
+    throw new RefusedOperationError(
       'Talk sessions run in the operator service; start it with `cardea start` and use the talk page, ' +
         'or talk in the terminal with `cardea talk <slug>`.',
     );
@@ -74,7 +74,7 @@ function sessionsHolding(ctx: OperationContext, sessionId: string): TalkSessions
   const talk = sessions(ctx);
   const slug = talk.slugOf(sessionId);
   if (ctx.receptionists !== undefined && (slug === undefined || !mayReach(ctx, slug))) {
-    throw new OperationError('no open talk session with that id; start one with talk.start');
+    throw new RefusedOperationError('no open talk session with that id; start one with talk.start');
   }
   return talk;
 }
@@ -98,7 +98,7 @@ export const talkStartOperation: Operation<typeof startInput, typeof startOutput
   mutates: true,
   async handler(ctx, { slug, caller_label }) {
     const result = await sessions(ctx).start(ctx.home, { slug, callerLabel: caller_label || 'local' });
-    if (!result.ok) throw new OperationError(result.reason);
+    if (!result.ok) throw new RefusedOperationError(result.reason);
     return { session_id: result.sessionId, opening_line: result.openingLine ?? null };
   },
 };
@@ -122,7 +122,7 @@ export const talkSayOperation: Operation<typeof sayInput, typeof sayOutput> = {
   mutates: true,
   async handler(ctx, { session_id, text }) {
     const result = await sessionsHolding(ctx, session_id).say(ctx.home, { sessionId: session_id, text });
-    if (!result.ok) throw new OperationError(result.reason);
+    if (!result.ok) throw new RefusedOperationError(result.reason);
     return { session_id, replies: result.replies, outcome: result.ended ? outcomeOf(result.ended) : null };
   },
 };
@@ -140,7 +140,7 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
   mutates: true,
   async handler(ctx, { session_id }) {
     const result = await sessionsHolding(ctx, session_id).end(ctx.home, { sessionId: session_id });
-    if (!result.ok) throw new OperationError(result.reason);
+    if (!result.ok) throw new RefusedOperationError(result.reason);
     return { session_id, outcome: outcomeOf(result) };
   },
 };

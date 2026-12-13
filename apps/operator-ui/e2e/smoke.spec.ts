@@ -27,7 +27,7 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-/** Watches the sample call, takes it over, says a line and ends it, as the operator does on a phone. */
+/** Watches the sample call, stops and starts its recording, takes it over, says a line and ends it, as the operator does on a phone. */
 async function steerTheCall(page: Page, sent: FakeServer['live'], problems: string[]) {
   const controls = page.getByRole('region', { name: 'Call controls' });
   const log = page.getByRole('log');
@@ -39,6 +39,16 @@ async function steerTheCall(page: Page, sent: FakeServer['live'], problems: stri
   // What the caller said is text, whatever it looks like.
   await log.getByText('It is about <b>a delivery</b>.').waitFor();
   await controls.getByText('Cardea is answering').waitFor();
+
+  // The recording stops and starts, each after its question; the line follows the event.
+  const recording = page.getByRole('region', { name: 'Recording', exact: true });
+  await recording.getByText('Recording: on').waitFor();
+  await recording.getByRole('button', { name: 'Stop recording' }).click();
+  await confirm('Stop recording this call?', 'Stop recording');
+  await recording.getByText('Recording: stopped by you').waitFor();
+  await recording.getByRole('button', { name: 'Start recording' }).click();
+  await confirm('Start recording this call?', 'Start recording');
+  await recording.getByText('Recording: on').waitFor();
 
   // Cancelled: nothing happens. Confirmed: the banner comes with the event.
   await controls.getByRole('button', { name: 'End', exact: true }).click();
@@ -56,7 +66,8 @@ async function steerTheCall(page: Page, sent: FakeServer['live'], problems: stri
   await confirm('End this call?', 'End call');
   await page.getByRole('region', { name: 'Call outcome' }).waitFor();
   const ran = sent.filter((r) => r.name === 'calls.live.say' || 'confirm' in r.input).map((r) => r.name);
-  if (ran.join() !== 'calls.live.take,calls.live.say,calls.live.end') problems.push(`the controls sent ${ran.join()}`);
+  const expected = 'calls.recording.stop,calls.recording.start,calls.live.take,calls.live.say,calls.live.end';
+  if (ran.join() !== expected) problems.push(`the controls sent ${ran.join()}`);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   if (wide) problems.push('the live panel is wider than a phone');
 }

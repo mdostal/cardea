@@ -105,9 +105,13 @@ export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
 /** A live call's recording was stopped (s1-recording-minimum, D26): who asked, never what was said. */
 export const RECORDING_STATE_CHANGED = 'recording_state_changed';
 
-/** Why a recording state changed: the caller asked, or the operator stopped it. */
+/** Why a recording state changed: the caller asked to stop, or the operator stopped or started it. */
 export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
 export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
+
+/** What became of a stop the carrier did not confirm at once: still open, or confirmed by a later try. */
+export const CARRIER_STOP_REASONS = ['carrier_unconfirmed', 'carrier_confirmed'] as const;
+export type CarrierStopReason = (typeof CARRIER_STOP_REASONS)[number];
 
 /**
  * An operator acted on a live call (ui-takeover-ops): which action, on which session, through which
@@ -292,11 +296,11 @@ const auditRow = z
       kind: z.literal(RECORDING_STATE_CHANGED),
       ...base,
       sessionId,
-      /** Recording only ever goes from running to stopped (D42): there is no row for a start. */
-      from: z.literal('recording'),
-      to: z.literal('stopped'),
-      reason: z.enum(RECORDING_CHANGE_REASONS),
-      /** The surface an operator's stop came through; absent for a caller's request. */
+      /** To `recording` only by the operator's start (D26); a caller can only stop (D42). */
+      from: z.enum(['recording', 'transcript_only', 'stopped']),
+      to: z.enum(['recording', 'stopped']),
+      reason: z.enum([...RECORDING_CHANGE_REASONS, ...CARRIER_STOP_REASONS]),
+      /** The surface an operator's stop or start came through; absent for a caller's request. */
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),
     z.strictObject({

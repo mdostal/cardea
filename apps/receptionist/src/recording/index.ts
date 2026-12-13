@@ -4,12 +4,15 @@ export {
   type AudioHandle,
   createRecordingControl,
   createRecordingSessions,
+  type Later,
   type RecordingChange,
   type RecordingControlDeps,
   type RecordingFacts,
   type RecordingMode,
   type RecordingSessions,
   RecordingStopError,
+  type ResumeResult,
+  STOP_RETRY_MS,
 } from './control.js';
 export {
   announcedGreeting,
@@ -24,6 +27,13 @@ export {
   STOP_NOTICES,
 } from './host.js';
 export { createOperatorRecordingStop } from './operator.js';
+export {
+  createOperatorRecordingStart,
+  type OperatorRecordingPort,
+  type OperatorRecordingStartDeps,
+  RecordingStartError,
+  type RecordingStartRefusal,
+} from './operator-start.js';
 export {
   AUDIO_CAPABLE_CHANNELS,
   RECORDING_PATH_STATEMENTS,
