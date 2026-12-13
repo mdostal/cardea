@@ -136,6 +136,42 @@ These are the limits of the mechanism. They are stated plainly so that nobody re
 - **Deleting a secret is not secure erase.** `delete` removes the line from `secrets.env` by writing a new file and renaming it over the old one. The old bytes are not overwritten. They can remain on the disk, in a file-system snapshot, in a backup, and in the memory of a running process. A value that also comes from the environment or a `_FILE` variable is still read after the delete. An adapter's directory is not removed either. If a secret may have leaked, rotate it at the provider.
 - **Secrets are unencrypted at rest.** Mode 0600 on `secrets.env` and on a `_FILE` file protects against other local users only. It does not protect against root, against anyone who can run code as the same user, or against a copy of the disk. A secret passed as an environment variable can be read from `/proc/<pid>/environ` by the same user and by root, and it is shown by `docker inspect` when it is set on a container.
 
+## Worked example: an adapter with a wizard step
+
+`secretBearingAdapter` in `@cardea/conversation/testing` (`packages/conversation/src/testing/test-adapters.ts`) is the engine's test adapter for a toy capability (`toy`). It shows every field an adapter provides so the setup wizard and `cardea settings wizard <slug> <capability>` can configure it without any capability-specific code in the wizard:
+
+```ts
+import { toyAdapter, type SecretBearingInstance } from '@cardea/conversation/testing';
+import { z } from 'zod';
+
+export const exampleToyAdapter = toyAdapter('toy.secret', {
+  needsStorage: true,
+  settingsVersion: 2,
+  settingsSchema: z.object({ greeting: z.string() }).strict(),
+  secrets: [{ name: 'API_KEY', purpose: 'Signs requests to the toy service.', required: true }],
+  wizardSteps: [
+    {
+      id: 'toy-secret',
+      title: 'Toy service',
+      fields: [
+        { name: 'greeting', label: 'Greeting', kind: 'text', required: true },
+        { name: 'API_KEY', label: 'API key', kind: 'secret', required: true },
+      ],
+    },
+  ],
+  doctor: async (ctx) =>
+    (await ctx.hasSecret('API_KEY'))
+      ? [{ level: 'ok', message: 'API_KEY is set' }]
+      : [{ level: 'fail', message: 'API_KEY is not set', fix: `cardea settings wizard ${ctx.scopeId} toy` }],
+  create: async (scope, settings): Promise<SecretBearingInstance> => {
+    const key = await scope.secrets.get('API_KEY');
+    return { scopeId: scope.id, greeting: (settings as { greeting: string }).greeting, hasKey: key !== undefined };
+  },
+});
+```
+
+When an adapter like this is registered in `ADAPTERS`, the wizard automatically adds a step to choose the adapter for its capability and then renders each step in `wizardSteps`. Plain fields (`kind: 'text'`, `'choice'`, `'boolean'`) are validated against `settingsSchema` and written to the receptionist's settings; `kind: 'secret'` fields are prompted without echo (or read from a `*_FILE` reference in an answers file) and stored only in `secrets.env` (mode `0600`).
+
 ## Conformance suites
 
 Every adapter of one capability must pass the same suite. `defineConformance` in `@cardea/conversation/testing` (`packages/conversation/src/testing/conformance.ts`) builds one. It imports no test framework: the caller passes `describe`, `it` and `expect` in, so the `vitest` module works as it is.

@@ -111,9 +111,14 @@ cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design
 cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
 cardea receptionist list                         # studio, personal: slug, brand, state
 cardea settings show studio                      # type, level, recording choice, the adapter of each capability
+cardea settings wizard studio memory             # reconfigure one capability through its adapter's wizard steps
+cardea doctor                                    # offline check of the home, modes, ports and adapters
+cardea start                                     # start the service (Ctrl-C to stop; see Service below)
 ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 files
 CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b --record-audio   # refused
 ```
+
+> **Shell history note:** Never pass a secret on a command line or pipe one into a command (such as `echo "$KEY" | cardea ...`), because your shell saves the command line in plain text history. Enter secrets at the wizard's masked prompt, or point `--answers <file>` at a `*_FILE` reference with mode `0600` (see [`docs/contributing.md`](docs/contributing.md#secrets-and-shell-history)).
 
 The wizard asks, in order: the identity, the type of receptionist, the adapters that are not about reaching the receptionist (the memory, the model, translation) and whatever the chosen ones need, the screening rules (who is put through), the forward target (the number a fit caller is put through to), whether to record call audio, and how people reach it. Answering yes to a phone number adds the carrier account, the number and the public address; the phone channel, its numbers and the carrier's speech are then chosen for you. It then shows a review and creates nothing before you confirm. When a number is to be bought and none was named, the wizard lists the carrier's offers with the price the carrier reports and buys the one you pick only after you type it back. A capability with no adapter yet is listed as "not available in this version" and skipped. Setup never turns responding on: a new receptionist does not answer on its own until you turn that on yourself afterwards.
 
