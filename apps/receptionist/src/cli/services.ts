@@ -22,7 +22,10 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
       try {
         const adapters = await mechanism.doctor(home);
         for (const { receptionist, adapter, level, message, fix } of adapters) {
-          const text = `${receptionist} ${adapter}: ${message}`;
+          // Most adapter messages already start with the adapter id; name it once.
+          const text = message.startsWith(`${adapter}:`)
+            ? `${receptionist} ${message}`
+            : `${receptionist} ${adapter}: ${message}`;
           findings.push(fix === undefined ? { level, message: text } : { level, message: text, fix });
         }
       } catch (error) {
