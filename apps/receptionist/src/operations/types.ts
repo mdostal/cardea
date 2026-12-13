@@ -123,6 +123,8 @@ export interface ReceptionistStatus {
   state: ReceptionistState;
   /** Why a blocked receptionist cannot be used: a short code, never a path or a secret. */
   reason?: string;
+  /** Its connected text channels, when the running service answers. */
+  channels?: { adapter: string; state: 'running' | 'failed' | 'not_started'; reason?: string }[];
 }
 
 /** One row of `adapters list`: an adapter under its capability, or a capability that has none. */
