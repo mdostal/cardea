@@ -32,11 +32,13 @@ import type {
   AdapterListEntry,
   AdapterServices,
 } from '../operations/types.js';
+import { DEFAULT_MEMORY_ADAPTER } from '../settings/presets.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
+import { memorySelfTest } from './memory.js';
 import { scopeFor as scopeDir } from './scopes.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -59,12 +61,13 @@ const FIXED_SECRETS_CHOICE: ResolverChoice = Object.freeze({
   revision: 1,
 });
 
-/**
- * The adapter choice of this version: `secrets.local` for `secrets` and nothing for every other
- * capability. F5 replaces it with the receptionist's settings document.
- */
-export const chooseAdapter: ChooseAdapter = (_scopeId, capability) =>
-  capability === SECRETS_CAPABILITY ? FIXED_SECRETS_CHOICE : null;
+// The install listing shows defaults. Each receptionist uses its own stored settings.
+export const chooseAdapter: ChooseAdapter = (scopeId, capability) => {
+  if (capability === SECRETS_CAPABILITY) return FIXED_SECRETS_CHOICE;
+  if (scopeId === INSTALL_SCOPE && capability === 'memory')
+    return { adapterId: DEFAULT_MEMORY_ADAPTER, settings: {}, revision: 1 };
+  return null;
+};
 
 /** Wraps a choice so `secrets` is always `secrets.local`, whatever the inner choice says. */
 export function withFixedSecrets(inner: ChooseAdapter): ChooseAdapter {
@@ -373,7 +376,6 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
       const adapters: AdapterListEntry[] = [];
       for (const capability of registry.capabilities) {
         const registered = registry.byCapability(capability);
-        // Until the settings document exists (F5) the choice is the same for every receptionist.
         const choice = await chosen(choose, INSTALL_SCOPE, capability);
         const active = registered.find((adapter) => adapter.id === choice?.adapterId)?.id;
         if (registered.length === 0) adapters.push({ capability, adapter: null, title: null, state: 'unavailable' });
@@ -464,6 +466,23 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
         }
 
         let probe: 'ok' | 'failed' | 'skipped' = 'skipped';
+        if (capability === 'memory' && !findings.some((f) => f.level === 'fail')) {
+          try {
+            // A read-scoped check must never publish a test entry into a live public index.
+            const scope = await runtime.access.scopeFor(receptionist, adapter);
+            if (resolved.adapterId !== adapter.id || !adapter.needsStorage) throw new Error('No isolated probe');
+            await memorySelfTest(adapter, scope, choice.settings);
+            probe = 'ok';
+            findings.push({ level: 'ok', message: `${adapter.id}: doctor ok, put/get/public self-test ok` });
+          } catch {
+            probe = 'failed';
+            findings.push({
+              level: 'fail',
+              message: `${adapter.id}: isolated put/get/public self-test failed`,
+              fix: 'Check the memory adapter settings and storage.',
+            });
+          }
+        }
         if (adapter.secrets.some((spec) => spec.name === PROBE_SECRET)) {
           let usedInstallDefault = false;
           const secrets = runtime.access.secretsFor(receptionist, adapter, () => {

@@ -68,20 +68,19 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
 
     expect(capabilities).toHaveLength(11);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
-    // Every capability appears, and only `secrets` has an adapter in use.
+    // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
     expect(rowsOf(adapters, 'secrets')).toEqual([
       { capability: 'secrets', adapter: 'secrets.local', title: 'Local secrets', state: 'active' },
     ]);
-    for (const row of adapters.filter((r) => r.capability !== 'secrets')) {
+    for (const row of adapters.filter((r) => r.capability !== 'secrets' && r.capability !== 'memory')) {
       expect(row.state, `${row.capability} ${row.adapter}`).toBe(NOT_AVAILABLE);
     }
     expect(NOT_AVAILABLE).toBe('not available in this version');
     // A capability with no adapter in this build still has its row.
     expect(rowsOf(adapters, 'stt')).toEqual([{ capability: 'stt', adapter: null, title: null, state: NOT_AVAILABLE }]);
-    // `memory.builtin` is in the build; no receptionist selects it until the settings document exists.
     expect(rowsOf(adapters, 'memory')).toEqual([
-      { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: NOT_AVAILABLE },
+      { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: 'active' },
     ]);
 
     // Every adapter of the static list is shown under its own capability.
@@ -102,7 +101,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active$/m);
     expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version$/m);
-    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+not available in this version$/m);
+    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active$/m);
 
     // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
@@ -398,7 +397,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     for (const scope of ['studio', 'personal', '_install']) {
       expect(chooseAdapter(scope, 'secrets')).toEqual({ adapterId: 'secrets.local', settings: {}, revision: 1 });
       for (const capability of CAPABILITY_IDS.filter((id) => id !== 'secrets')) {
-        expect(chooseAdapter(scope, capability)).toBeNull();
+        if (scope === '_install' && capability === 'memory')
+          expect(chooseAdapter(scope, capability)).toMatchObject({ adapterId: 'memory.builtin' });
+        else expect(chooseAdapter(scope, capability)).toBeNull();
       }
     }
 

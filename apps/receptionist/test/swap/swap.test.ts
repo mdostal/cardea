@@ -26,7 +26,8 @@ describe('R0.14 memory swap (B5.11)', () => {
     expect(await annex.get('key')).toBe('annex');
   });
   it('lists only memory and checks put/get/public offline', async () => {
-    const cli = adapterCli(await homeWith('studio'));
+    const home = await homeWith('studio');
+    const cli = adapterCli(home);
     const result = await cli.run('adapters', 'list', '--capability', 'memory', '--json');
     expect(JSON.parse(result.out)).toMatchObject({
       capabilities: ['memory'],
@@ -35,5 +36,12 @@ describe('R0.14 memory swap (B5.11)', () => {
     const check = await cli.run('adapters', 'check', 'studio', 'memory');
     expect(check.code).toBe(0);
     expect(check.out).toContain('put/get/public');
+    const runtime = cli.mechanism.open(home);
+    try {
+      expect(await runtime.memory('studio').public().list()).toEqual([]);
+      expect(await runtime.memory('studio').get('probe')).toBeUndefined();
+    } finally {
+      await runtime.close();
+    }
   });
 });

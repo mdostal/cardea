@@ -2,12 +2,20 @@ import type { MemoryCapability } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { faq, hostile, other, running } from './fixtures.js';
 
+function latch() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe('R0.8 guarded memory swap (B5.12)', () => {
   it('drains an in-flight read and finishes disposal before serving the replacement', async () => {
-    const entered = Promise.withResolvers<void>(),
-      release = Promise.withResolvers<void>(),
-      retiring = Promise.withResolvers<void>(),
-      disposed = Promise.withResolvers<void>();
+    const entered = latch(),
+      release = latch(),
+      retiring = latch(),
+      disposed = latch();
     const events: string[] = [];
     const { studio, annex, swap } = await running({
       ...other,
