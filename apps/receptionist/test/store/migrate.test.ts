@@ -46,7 +46,7 @@ describe('migrations (B2.1, B2.4)', () => {
   it('empty home migrates; re-run is a no-op', async () => {
     const home = makeHome();
     const first = await openSystemStore(home);
-    expect(first.applied).toEqual(['0001_registry.sql', '0004_route_bindings.sql']);
+    expect(first.applied).toEqual(['0001_registry.sql', '0002_install_settings.sql', '0004_route_bindings.sql']);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
     const firstLoad = new ReceptionistStores(home, first);
@@ -88,6 +88,7 @@ describe('migrations (B2.1, B2.4)', () => {
       .filter((f) => f.endsWith('.sql'))
       .map((f) => f.slice(0, 4))
       .sort();
+    expect(shipped).toEqual(['0001', '0002', '0003', '0004', '0005']);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
     await planted.exec('create table notes (other integer)');

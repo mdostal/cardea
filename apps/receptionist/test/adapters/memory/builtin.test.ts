@@ -1,6 +1,6 @@
 // R0.6: `memory.builtin` is registered, passes the memory conformance suite over the SQLite storage,
 // and through the adapter mechanism keeps each receptionist's memory in that receptionist's own
-// file. The `adapter_kv` table comes with the settings migration; these tests create it by hand.
+// file. The `adapter_kv` table comes with the receptionist settings migration.
 import type { ContactRef, MemoryCapability } from '@cardea/conversation';
 import { memoryBuiltin } from '@cardea/conversation/public';
 import { type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
@@ -59,11 +59,11 @@ function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
 
 memoryConformance({ id: 'memory.builtin over SQLite', create: async () => sqliteFixture() }, vitest);
 
-/** Creates the adapter storage table in a receptionist's file, as the settings migration will. */
-async function addAdapterStorage(home: HomePath, slug: string): Promise<void> {
+/** Removes the adapter storage table from a receptionist's file, as in a file the settings migration has not reached. */
+async function dropAdapterStorage(home: HomePath, slug: string): Promise<void> {
   const store = await openStore(receptionistDbPath(home, slug), { applicationId: RECEPTIONIST_APPLICATION_ID });
   try {
-    await store.exec(CREATE_ADAPTER_KV);
+    await store.exec('DROP TABLE adapter_kv');
   } finally {
     await store.close();
   }
@@ -95,8 +95,6 @@ describe('R0.6 memory.builtin in the application', () => {
 
   it("persists in the receptionist's own file, and one receptionist never reads another's", async () => {
     const home = await homeWith('studio', 'annex');
-    await addAdapterStorage(home, 'studio');
-    await addAdapterStorage(home, 'annex');
     const mechanism = createAdapterMechanism({ env: {}, choose: chooseBuiltin });
 
     const first = mechanism.open(home);
@@ -151,7 +149,6 @@ describe('R0.6 memory.builtin in the application', () => {
 
   it('post-call code remembers a call through it and records a refusal as a refusal', async () => {
     const home = await homeWith('studio');
-    await addAdapterStorage(home, 'studio');
     const runtime = createAdapterMechanism({ env: {}, choose: chooseBuiltin }).open(home);
     try {
       const memory = await memoryOf(runtime, 'studio');
@@ -176,6 +173,7 @@ describe('R0.6 memory.builtin in the application', () => {
 
   it('says what is missing when the file has no adapter storage yet', async () => {
     const home = await homeWith('studio');
+    await dropAdapterStorage(home, 'studio');
     const runtime = createAdapterMechanism({ env: {}, choose: chooseBuiltin }).open(home);
     try {
       const resolved = await runtime.resolver.get('studio', 'memory');
