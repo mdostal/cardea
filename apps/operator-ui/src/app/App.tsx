@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { type BaseLocationHook, Router } from 'wouter';
 import type { BrowserSession, SignedIn } from '../api/session';
 import { SignIn } from '../screens/SignIn';
+import { ApprovalsProvider } from './approvals';
 import { Shell } from './Shell';
 import { type Selection, SelectionProvider, type Services, ServicesProvider } from './services';
 import { UnreadProvider } from './unread';
@@ -34,13 +35,15 @@ export function App({ services, location, base, fetch }: AppProps) {
 
   return (
     <ServicesProvider services={services}>
-      <SelectionProvider selection={selection}>
-        <UnreadProvider>
-          <Router hook={location} base={base}>
-            <Shell />
-          </Router>
-        </UnreadProvider>
-      </SelectionProvider>
+      <ApprovalsProvider>
+        <SelectionProvider selection={selection}>
+          <UnreadProvider>
+            <Router hook={location} base={base}>
+              <Shell />
+            </Router>
+          </UnreadProvider>
+        </SelectionProvider>
+      </ApprovalsProvider>
     </ServicesProvider>
   );
 }

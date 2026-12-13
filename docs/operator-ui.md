@@ -101,6 +101,32 @@ it when their stories land), never on load. Denied, plain http and no Notificati
 line saying why, and the banner still works. Alerts arrive while the app is open or in the
 background with its stream connected; push to a closed app is out of scope.
 
+## Approvals
+
+Some changes take effect only after a person approves them **at a terminal on the machine that runs
+Cardea** (D41): turning on responding, raising the level, changing adapters, rotating tokens, changing
+the fixed conversation rules or the recording default, and entering secrets. Asked from the browser,
+the API or MCP, such a change answers HTTP 202 with a pending approval and changes nothing. **The
+browser never approves or rejects anything.**
+
+- The Approvals screen (`src/screens/Approvals.tsx`) lists what waits with `approvals.list`, the
+  operation behind `cardea approvals list`: the id, the described change, which surface asked and a
+  countdown to its expiry. It fetches on load, every ten seconds while the page is visible, when the
+  page becomes visible again and on window focus; an entry leaves the list when its expiry passes.
+- Each entry shows "To approve, at a terminal on the machine that runs Cardea:" and the exact command
+  `cardea approve <id>` with a Copy button. There is no approve or reject control and no call that
+  approves.
+- The navigation item carries a badge with the count (`ApprovalsBadge` in `src/app/approvals.tsx`).
+- Every operation call goes through `withPendingNotices`: any 202 `pending_approval` answer becomes a
+  notice (`src/app/PendingNotice.tsx`) with the id and a link to the Approvals screen.
+- A described change the API marks as outside text (`untrusted["approvals[<i>].summary"]`) is shown
+  through `UntrustedText`, labelled "Described change, untrusted data".
+
+Tests: `test/screens/approvals.test.tsx` (list, countdown, badge, the command and the Copy button, no
+approve control, inert outside text), `test/api/pending-notice.test.tsx` (a 202 becomes a notice) and
+`test/build/no-approve-call.test.ts` (no approve operation name or route in the source, the client's
+operation list or the built bundle). Run them with `npm test -w @cardea/operator-ui -- approvals`.
+
 ## Outside text and safety rules
 
 - Text that came from outside (callers, the receptionist's replies, summaries, translations) arrives

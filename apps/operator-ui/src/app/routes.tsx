@@ -1,11 +1,12 @@
 // The screens, one line each. A screen story replaces its placeholder by changing its own line only.
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
 import { LivePanel } from '../screens/LivePanel';
 import { Messages } from '../screens/Messages';
-import { Placeholder } from '../screens/Placeholder';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
+import { ApprovalsBadge } from './approvals';
 
 export interface ScreenRoute {
   path: string;
@@ -13,6 +14,8 @@ export interface ScreenRoute {
   pattern?: string;
   label: string;
   screen: ReactNode;
+  /** Shown inside the navigation item, e.g. a count. */
+  badge?: ComponentType;
 }
 
 export const routes: readonly ScreenRoute[] = [
@@ -21,7 +24,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/messages', label: 'Messages', screen: <Messages /> },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
-  { path: '/approvals', label: 'Approvals', screen: <Placeholder title="Approvals" story="ui-approvals-queue" /> },
+  { path: '/approvals', label: 'Approvals', screen: <Approvals />, badge: ApprovalsBadge },
 ];
 
 export const HOME = '/live';

@@ -647,6 +647,46 @@ select.field {
   fill: var(--color-accent);
 }
 
+/* approvals queue (D41: shown here, approved only at a terminal) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.nav-badge {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-2);
+}
+
+.approvals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approval-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.approval-command code {
+  flex: 1 1 auto;
+}
+
+.pending-notice {
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
 /* call alert: the banner above every screen while a call is in progress */
 .call-alert {
   display: flex;
