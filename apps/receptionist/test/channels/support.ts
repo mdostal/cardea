@@ -35,6 +35,8 @@ export interface TextChannelOptions {
   sessions?: number;
   /** Runs once its signal aborts, before `run` returns: where it finishes and records its sessions. */
   onStop?: () => Promise<void>;
+  /** The platform's name for where it is connected (a workspace or bot name): outside text. */
+  label?: string;
   /** Answers its http routes, recording each request with its raw body in `probe.requests`. */
   serveRoutes?: boolean;
 }
@@ -99,6 +101,7 @@ export function textChannel(
               },
             }),
         ...(opts.handle === undefined ? {} : { handle: opts.handle }),
+        ...(opts.label === undefined ? {} : { label: () => opts.label }),
         ...(opts.serveRoutes
           ? {
               routeHandlers: {

@@ -47,6 +47,8 @@ export async function channelsHome(
     return textChannel(id, probe, opts);
   });
   let services: Partial<OperationServices> = {};
+  /** The fake host each channel's latest start was given. */
+  const hosts = new Map<string, ReturnType<typeof fakeHost>>();
   const h = await settingsHome({ adapters, services: () => services });
   const runtime = h.mechanism.open(h.home);
   const connected = createConnectedChannels({
@@ -58,7 +60,11 @@ export async function channelsHome(
       return { channels: stored.settings.document.channels ?? [], text: textLimitsOf(stored.settings.document) };
     },
     scopeFor: (adapter) => runtime.access.scopeFor('studio', adapter),
-    host: async () => ({ host: fakeHost(), close: async () => {} }),
+    host: async (entry) => {
+      const host = fakeHost();
+      hosts.set(entry.id, host);
+      return { host, close: async () => {} };
+    },
     stopWaitMs: 1_000,
   });
   services = {
@@ -97,6 +103,7 @@ export async function channelsHome(
   return {
     ...h,
     probes,
+    hosts,
     connected,
     approvals,
     app,
