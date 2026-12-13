@@ -104,6 +104,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { id: 'ui_0123456789abcdef' },
     output: { revoked: true, id: 'ui_0123456789abcdef' },
   },
+  'receptionist.backup': {
+    input: { slug: 'studio', to: '/tmp/backups' },
+    output: {
+      slug: 'studio',
+      backupDir: '/tmp/backups/studio-2026-01-01',
+      manifest: {
+        cardeaVersion: '0.1.0-dev.0',
+        slug: 'studio',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        schemaVersion: '0007',
+        rowCounts: {},
+        adapterIds: [],
+        requiredSecrets: [],
+        excluded: [],
+      },
+      statement: { erased: [], notErased: [], summary: '' },
+    },
+  },
+  'receptionist.restore': {
+    input: { from: '/tmp/backups/studio-2026-01-01', as: 'studio-copy' },
+    output: { slug: 'studio-copy', state: 'blocked', requiredSecrets: [], next: 'cardea doctor' },
+  },
+  'receptionist.remove': {
+    input: { slug: 'studio', now: true },
+    output: {
+      slug: 'studio',
+      counts: { calls: 0, messages: 0, turns: 0, events: 0 },
+      providerRecordings: 0,
+      routeBindingsRemoved: 0,
+      secretsPurged: [],
+      secretsKept: [],
+      statement: { erased: [], notErased: [], summary: '' },
+    },
+  },
 };
 
 describe('control/audit-via (B6b.10)', () => {

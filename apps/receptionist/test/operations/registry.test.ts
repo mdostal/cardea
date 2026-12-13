@@ -19,7 +19,12 @@ const SECRET_NAME = /token|secret|key|pass|credential/i;
  * `token.rotate`'s `tokenId` is a short SHA-256 fingerprint of the new token (f3-token-cmds names
  * the field); the token itself is never in the output.
  */
-const NOT_SECRET: Record<string, readonly string[]> = { 'token.rotate': ['tokenId'] };
+const NOT_SECRET: Record<string, readonly string[]> = {
+  'token.rotate': ['tokenId'],
+  'receptionist.backup': ['requiredSecrets'],
+  'receptionist.restore': ['requiredSecrets'],
+  'receptionist.remove': ['secretsPurged', 'secretsKept'],
+};
 const home = '/nonexistent/cardea-home' as HomePath;
 
 function stubServices(overrides: Partial<OperationServices> = {}): OperationServices {

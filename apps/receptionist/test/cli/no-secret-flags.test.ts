@@ -20,6 +20,7 @@ function secretFlagFindings(program: Command): string[] {
   return commands(program).flatMap(({ path, command }) =>
     command.options
       .filter((option) => {
+        if (!option.required && !option.optional) return false; // boolean flags accept no value
         const names = [option.name(), option.long ?? '', option.short ?? ''];
         return names.some((name) => SECRET_NAME.test(name)) && !option.name().endsWith('-file');
       })

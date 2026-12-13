@@ -24,6 +24,9 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('store', 'migrate.ts')]: 'the numbered .sql migration files',
   [join('store', 'slug.ts')]:
     'leftover work directories, the receptionist directories doctor checks and the tree of a receptionist directory being adopted',
+  [join('lifecycle', 'paths.ts')]:
+    'adapter and recording directories copied into a backup (never symlinks or adapters)',
+  [join('lifecycle', 'backup-restore.ts')]: 'entries of a backup directory being restored',
 };
 
 const LISTING_CALLS = ['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync'];
