@@ -1,7 +1,9 @@
 // The settings operations (R0.15): show and change the settings of one receptionist, and the
 // install-level settings. The confirmation rules are the `confirm` declarations below: raising the
 // level, letting the receptionist respond and choosing an adapter each need one (B5.3, B5.15), and
-// how it was given goes into the audit row. No output holds a secret.
+// how it was given goes into the audit row. A recording or safety key is protected (B5.24, B5.27):
+// every change of one needs a person at the prompt, and no script, API or MCP call can give that.
+// No output holds a secret.
 import { z } from 'zod';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
@@ -59,18 +61,30 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
   },
 };
 
+/** The protected blocks: what a change of a key in each does, as the person confirming reads it. */
+const PROTECTED: Readonly<Record<string, string>> = {
+  recording: 'Change how calls on this receptionist are recorded or announced.',
+  safety: 'Change the fixed conversation rules (the safety block); the rules hash changes.',
+};
+
+const protectedBlock = (key: string): string | undefined => {
+  const block = key.split('.')[0] ?? '';
+  return Object.hasOwn(PROTECTED, block) ? PROTECTED[block] : undefined;
+};
+
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, response_rules.may_respond or a recording key. Raising the level or letting it respond needs a confirmation.',
+    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, or the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove). Raising the level or letting it respond needs a confirmation; any recording or safety change needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   scopes: ['write'],
   confirm: {
-    required: ({ key, value }) => RAISES[key]?.value === value,
-    describe: ({ slug, key }) => `${RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
-    scriptable: true,
+    required: ({ key, value }) => RAISES[key]?.value === value || protectedBlock(key) !== undefined,
+    describe: ({ slug, key }) =>
+      `${protectedBlock(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+    scriptable: ({ key }) => protectedBlock(key) === undefined,
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
