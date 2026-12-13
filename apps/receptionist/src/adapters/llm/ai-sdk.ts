@@ -49,12 +49,29 @@ export interface AiSdkLlmOptions {
   fetchImpl?: typeof fetch;
 }
 
+// The SDK prints a warning on the console for every call whose reasoning setting it had to map to the nearest one the
+// model has, which is every turn of a Gemini call. The mapping is what `REASONING` below asks for.
+(globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
+
 /** Per-provider options sent with every call. They keep structured output off tools and keep data off provider storage. */
 const PROVIDER_OPTIONS: Record<LlmProviderId, Record<string, Record<string, string | boolean>>> = {
   openai: { openai: { store: false, strictJsonSchema: false } },
   anthropic: { anthropic: { structuredOutputMode: 'outputFormat' } },
   google: { google: { structuredOutputs: true } },
   'openai-compatible': { openaiCompatible: { strictJsonSchema: false } },
+};
+
+/**
+ * How much a model may think before it answers. Hidden reasoning counts against `maxOutputTokens` and delays the
+ * reply: a Gemini model on its default spends most of a turn's tokens on it and returns half a JSON object
+ * (PANT-2428). The SDK maps `none` to the least each model supports. Servers behind `openai-compatible` differ in
+ * what they accept, so those get no reasoning setting.
+ */
+const REASONING: Record<LlmProviderId, 'none' | 'provider-default'> = {
+  openai: 'none',
+  anthropic: 'none',
+  google: 'none',
+  'openai-compatible': 'provider-default',
 };
 
 function providerModel(opts: AiSdkLlmOptions): LanguageModel {
@@ -140,6 +157,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
           messages,
           output: Output.object({ schema: req.schema }),
           maxOutputTokens: req.maxOutputTokens,
+          reasoning: REASONING[providerId],
           abortSignal: AbortSignal.any([req.signal, deadline]),
           // The engine decides about retries from `LlmError.retryable`.
           maxRetries: 0,
