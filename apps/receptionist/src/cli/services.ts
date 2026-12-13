@@ -3,6 +3,7 @@
 // settings services (all built by the composition root over one adapter registry), the terminal front
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
+import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
@@ -21,6 +22,11 @@ import type { ScreeningSettingsDocument } from '../settings/screening-source.js'
 import { createSettingsChooser, readSettings } from '../settings/service.js';
 import { collectAnswers } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
+
+/** Starts Cardea's bundled file-backed MCP memory server over stdio (M5-07). */
+export async function cliStartMemoryServer(filePath?: string): Promise<void> {
+  await serveMemoryStdio({ filePath });
+}
 
 /**
  * Stored settings as the composition root reads them: each receptionist's adapter choice and its
