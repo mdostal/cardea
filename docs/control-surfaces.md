@@ -305,7 +305,7 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
 
 ## Approval-required operations and `cardea approve`
 
-Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, putting the caller's words in notices (`notices.include_summary`), and entering secrets.
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, putting the caller's words in notices (`notices.include_summary`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).

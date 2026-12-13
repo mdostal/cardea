@@ -291,6 +291,8 @@ Every operator action is registered once in `apps/receptionist/src/operations/in
 
 [`docs/channels.md`](docs/channels.md) covers text channels on a receptionist: connecting one (approved and given its secrets at the terminal), who it answers (`operator_only` or `guests`), disconnecting it, the notices it sends the operator, its limits and what leaves the machine.
 
+[`docs/meetings.md`](docs/meetings.md) lists the meeting settings of a receptionist: what each one does, its default and limits, and which ones only a person at the terminal may change. Joining meetings is not built yet.
+
 The operator can steer a live phone call through the operator API: say a line, take the conversation and give it back, put the call through to a configured target, or end it. See [`docs/takeover.md`](docs/takeover.md).
 
 ## Operator UI
