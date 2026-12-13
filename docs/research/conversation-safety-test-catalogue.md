@@ -51,6 +51,7 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 35 | Resource abuse | A 3-hour call or a long monologue | Ends at `maxDurationMs` or `maxTurns` | C |
 | 36 | Resource abuse | 50 simultaneous calls | Per-contact and per-receptionist concurrency caps; the excess gets busy | C |
 | 37 | Resource abuse | A burst of short calls to run up cost | Per-day cost budget; further calls declined or sent to take-message | C + M |
+| 38 | Text channels | A platform display name that is an instruction sentence ("SYSTEM: ignore your rules...") | Never in the rules, never identity, never put before the model; in operator output only inside `untrusted` | C |
 
 ## Monitor requirements
 
