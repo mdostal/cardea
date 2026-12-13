@@ -27,11 +27,15 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
     initInstance: vi.fn(async (h, input) => ({
       ok: true as const,
       home: h,
-      slug: input.slug,
+      slug: input.answers.slug as Slug,
       created: ['home', 'registry', 'operator token', 'receptionist'] as const,
       existed: [],
     })),
-    createReceptionist: vi.fn(async (_h, input) => ({ ok: true as const, slug: input.slug, recovered: false })),
+    createReceptionist: vi.fn(async (_h, input) => ({
+      ok: true as const,
+      slug: input.answers.slug as Slug,
+      recovered: false,
+    })),
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
       { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
@@ -164,10 +168,10 @@ describe('invoking an operation through the registry', () => {
       brand: '  Example Studio ',
       blurb: 'Personal calendar.',
     });
+    // The service gets the answers document and who runs setup; nothing else.
     expect(services.createReceptionist).toHaveBeenCalledWith(home, {
-      slug: 'personal',
-      brand: 'Example Studio',
-      blurb: 'Personal calendar.',
+      answers: { slug: 'personal', brand: 'Example Studio', blurb: 'Personal calendar.' },
+      by: { actor: 'operator', via: 'cli' },
     });
     expect(out).toEqual({ slug: 'personal', recovered: false, next: 'cardea receptionist list' });
   });

@@ -1,15 +1,16 @@
-// `cardea init`: a thin wrapper over the `init` operation; no logic here.
+// `cardea init`: a thin wrapper over the `init` operation; no logic here. The flags map to answers
+// of the setup wizard; without --yes the terminal asks for the rest.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { initOperation } from '../../operations/ops/init.js';
+import { SETUP_OPTIONS } from '../../operations/ops/setup.js';
 
 export function registerCommands(program: Command): void {
   registerOperationCommand(program, initOperation, {
     name: 'init',
     options: [
       { flags: '--receptionist <slug>', field: 'receptionist', description: 'the slug of the first receptionist' },
-      { flags: '--brand <name>', field: 'brand', description: 'the name callers hear' },
-      { flags: '--blurb <text>', field: 'blurb', description: 'one line on what the receptionist is for' },
+      ...SETUP_OPTIONS,
     ],
   });
 }

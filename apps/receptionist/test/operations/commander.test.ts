@@ -1,3 +1,4 @@
+import { type Answers, Secret } from '@cardea/conversation';
 import { Command } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { bindCliRuntime, type CliRuntime, registerOperationCommand } from '../..
 import { operations } from '../../src/operations/index.js';
 import { initOperation } from '../../src/operations/ops/init.js';
 import { receptionistAddOperation, receptionistListOperation } from '../../src/operations/ops/receptionist.js';
+import { SETUP_OPTIONS } from '../../src/operations/ops/setup.js';
 import { createOperationRegistry } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import type { Slug } from '../../src/store/slug.js';
@@ -16,11 +18,15 @@ function services(): OperationServices {
     initInstance: vi.fn(async (home, input) => ({
       ok: true as const,
       home,
-      slug: input.slug,
+      slug: input.answers.slug as Slug,
       created: ['registry', 'receptionist'] as const,
       existed: ['home'] as const,
     })),
-    createReceptionist: vi.fn(async (_home, input) => ({ ok: true as const, slug: input.slug, recovered: false })),
+    createReceptionist: vi.fn(async (_home, input) => ({
+      ok: true as const,
+      slug: input.answers.slug as Slug,
+      recovered: false,
+    })),
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
     ]),
@@ -63,10 +69,7 @@ function cli(overrides: Partial<CliRuntime> = {}) {
   registerOperationCommand(receptionist, receptionistAddOperation, {
     name: 'add',
     arguments: [{ name: 'slug', field: 'slug', description: 'the slug' }],
-    options: [
-      { flags: '--brand <name>', field: 'brand', description: 'brand' },
-      { flags: '--blurb <text>', field: 'blurb', description: 'blurb' },
-    ],
+    options: SETUP_OPTIONS,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });
   const run = (...argv: string[]) => program.parseAsync(argv, { from: 'user' });
@@ -78,12 +81,62 @@ describe('registerOperationCommand', () => {
     const { runtime, run, out, err } = cli();
     await run('receptionist', 'add', 'personal', '--yes', '--brand', 'Example Studio', '--blurb', 'Personal calendar.');
     expect(err).toEqual([]);
+    // The flags and the argument are the answers document the operation hands to setup.
     expect(runtime.services.createReceptionist).toHaveBeenCalledWith(process.env.CARDEA_HOME, {
-      slug: 'personal',
-      brand: 'Example Studio',
-      blurb: 'Personal calendar.',
+      answers: { slug: 'personal', brand: 'Example Studio', blurb: 'Personal calendar.' },
+      by: { actor: 'operator', via: 'cli' },
     });
     expect(out.join('')).toBe('slug: personal\nrecovered: false\nNext: cardea receptionist list\n');
+  });
+
+  it('a setup command asks a person for the rest unless --yes is given, and hands over what was typed', async () => {
+    // Not shaped like any provider's key, so the repository scan stays clean.
+    const typed = Secret.of('placeholder-typed-value-0021');
+    const collect = vi.fn(async (answers: Answers) => ({
+      ok: true as const,
+      answers: { brand: 'Asked Brand', ...answers, blurb: 'Asked at the terminal.', 'recording.audio_default': true },
+      secrets: new Map([['numbers.alpha.ACCOUNT_KEY', typed]]),
+    }));
+    const asked = cli({ collect });
+    await asked.run('receptionist', 'add', 'personal', '--brand', 'Example Studio');
+    expect(asked.err).toEqual([]);
+    // The front end got the flags as answers, and the operation got its answers and the typed values.
+    expect(collect).toHaveBeenCalledWith({ slug: 'personal', brand: 'Example Studio' });
+    expect(asked.runtime.services.createReceptionist).toHaveBeenCalledWith(process.env.CARDEA_HOME, {
+      answers: {
+        slug: 'personal',
+        brand: 'Example Studio',
+        blurb: 'Asked at the terminal.',
+        'recording.audio_default': true,
+      },
+      by: { actor: 'operator', via: 'cli' },
+      secrets: new Map([['numbers.alpha.ACCOUNT_KEY', typed]]),
+    });
+    expect(asked.out.join('')).not.toContain(typed.reveal());
+
+    // `init` calls the slug `receptionist`; the front end and the service both see `slug`.
+    await asked.run('init', '--receptionist', 'studio');
+    expect(collect).toHaveBeenLastCalledWith({ slug: 'studio' });
+    expect(asked.runtime.services.initInstance).toHaveBeenCalledWith(
+      process.env.CARDEA_HOME,
+      expect.objectContaining({ answers: expect.objectContaining({ slug: 'studio', brand: 'Asked Brand' }) }),
+    );
+
+    // --yes asks nothing: the flags are the answers, and no value was typed.
+    collect.mockClear();
+    const scripted = cli({ collect });
+    await scripted.run('receptionist', 'add', 'personal', '--yes', '--brand', 'B', '--blurb', 'b', '--no-record-audio');
+    expect(collect).not.toHaveBeenCalled();
+    expect(scripted.runtime.services.createReceptionist).toHaveBeenCalledWith(process.env.CARDEA_HOME, {
+      answers: { slug: 'personal', brand: 'B', blurb: 'b', 'recording.audio_default': false },
+      by: { actor: 'operator', via: 'cli' },
+    });
+
+    // Leaving the terminal creates nothing and is reported as one error line.
+    const left = cli({ collect: async () => ({ ok: false, reason: 'Setup was cancelled. Nothing was created.' }) });
+    await left.run('receptionist', 'add', 'personal');
+    expect(left.err.join('')).toBe('error: Setup was cancelled. Nothing was created.\n');
+    expect(left.runtime.services.createReceptionist).not.toHaveBeenCalled();
   });
 
   it('uses the operation description and prints JSON with --json', async () => {
