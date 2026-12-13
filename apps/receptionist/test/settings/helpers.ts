@@ -18,6 +18,7 @@ import type { TypeId } from '../../src/settings/schema.js';
 import { createSettingsServices, type SettingsService } from '../../src/settings/service.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { createSetupServices } from '../../src/wizard/setup.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 
 /** The OS account the test services record; a placeholder, never the account running the tests. */
@@ -103,6 +104,7 @@ export async function settingsHome(): Promise<SettingsHome> {
           rotateOperatorToken,
           // No settings test runs `doctor`.
           doctor: async () => [],
+          ...createSetupServices({ registry: mechanism.registry, open: mechanism.open }),
           ...mechanism.services,
           ...service,
         },

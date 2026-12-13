@@ -1,5 +1,5 @@
-// Settings services for tests that exercise other operations: every call is refused.
-import type { SettingsServices } from '../../src/operations/types.js';
+// Settings and setup services for tests that exercise other operations: every call is refused.
+import type { OperationServices, SettingsServices } from '../../src/operations/types.js';
 
 const unused = async () => ({ ok: false as const, reason: 'not used in this test' });
 
@@ -9,4 +9,9 @@ export const unusedSettingsServices: SettingsServices = {
   setAdapter: unused,
   showInstallSettings: unused,
   setInstallSetting: unused,
+};
+
+export const unusedSetupServices: Pick<OperationServices, 'initInstance' | 'createReceptionist'> = {
+  initInstance: unused,
+  createReceptionist: unused,
 };

@@ -22,6 +22,7 @@ import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount
 import { createSettingsServices } from '../settings/service.js';
 import type { HomePath } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
+import { createSetupServices } from '../wizard/setup.js';
 import {
   type AdapterCoreOptions,
   type ChooseAdapter,
@@ -116,6 +117,7 @@ export function instanceServices(
     ...coreServices,
     receptionistStatus,
     rotateOperatorToken,
+    ...createSetupServices({ registry: mechanism.registry, open: mechanism.open }),
     ...mechanism.services,
     showSettings,
     setSetting,

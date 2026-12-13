@@ -1,7 +1,7 @@
 // The operations layer (D27, R0.18). Every operator action is one `Operation` in one registry; the CLI,
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
-import type { DoctorFinding } from '@cardea/conversation';
+import type { Answers, DoctorFinding, Secret } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
@@ -25,19 +25,41 @@ export type OperationVia = 'cli' | 'api' | 'mcp';
 /** Something the instance home holds; `init` says which ones it created and which already existed. */
 export type InitItem = 'home' | 'registry' | 'operator token' | 'receptionist';
 
+/** What a setup run reports besides what it created. Absent when no setup ran (the receptionist existed). */
+export interface SetupNotes {
+  /** The capabilities the receptionist's type asks about that no adapter serves in this version. */
+  unavailable?: readonly string[];
+  /** What the check after setup found wrong, one line each; empty when the receptionist is in order. */
+  problems?: readonly string[];
+}
+
 /** `recovered` is present only when `init` adopted something a crashed run left behind. */
 export type InitResult =
-  | {
+  | ({
       ok: true;
       home: HomePath;
       slug: Slug;
       created: readonly InitItem[];
       existed: readonly InitItem[];
       recovered?: readonly InitItem[];
-    }
+    } & SetupNotes)
   | { ok: false; reason: string };
 
-export type CreateResult = { ok: true; slug: Slug; recovered: boolean } | { ok: false; reason: string };
+export type CreateResult = ({ ok: true; slug: Slug; recovered: boolean } & SetupNotes) | { ok: false; reason: string };
+
+/**
+ * One setup run as an operation hands it over: the answers document (identity, type, recording,
+ * adapter choices and the chosen adapters' own fields, keyed like the wizard's plan) and who runs it.
+ */
+export interface SetupRequest {
+  answers: Answers;
+  /**
+   * Protected values a person typed at the terminal, keyed like their fields. They are never part
+   * of the answers, and an API or MCP call has none.
+   */
+  secrets?: ReadonlyMap<string, Secret>;
+  by: { actor: AuditActor; via: OperationVia };
+}
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
 export interface StoredMessage {
@@ -248,8 +270,10 @@ export interface TalkSessions {
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
 export interface OperationServices extends AdapterServices, SettingsServices {
-  initInstance(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<InitResult>;
-  createReceptionist(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<CreateResult>;
+  /** Runs the setup wizard on the answers, with no terminal, and creates what the instance is missing. */
+  initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
+  /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
+  createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
   /** Opens every receptionist and reports each as ready, or blocked with the reason. */
   receptionistStatus(home: HomePath): Promise<ReceptionistStatus[]>;
@@ -285,6 +309,11 @@ export interface OperationContext {
   readonly via: OperationVia;
   /** How the caller confirmed this call, when it did; a handler passes it on to the audit row. */
   readonly confirmedVia?: ConfirmedVia;
+  /**
+   * Protected values a person typed at the terminal for this call, keyed like the setup fields
+   * they answer. Only the CLI sets it; they are never part of an operation's input or output.
+   */
+  readonly secrets?: ReadonlyMap<string, Secret>;
   readonly services: OperationServices;
   /**
    * The scopes the caller's token holds. Absent for the CLI run by the operator, who holds every
@@ -296,6 +325,16 @@ export interface OperationContext {
 /** True when the caller may read sensitive fields (transcripts, caller records). */
 export function maySeeSensitive(ctx: OperationContext): boolean {
   return ctx.scopes === undefined || ctx.scopes.includes('read_sensitive');
+}
+
+/**
+ * Marks an operation whose input is a setup answers document. The CLI may then ask a person for
+ * the answers the flags left out before it calls the operation; `answers` and `input` translate
+ * between the operation's input fields and the keys of the answers document.
+ */
+export interface OperationSetup {
+  answers(input: Readonly<Record<string, unknown>>): Answers;
+  input(answers: Answers): Record<string, unknown>;
 }
 
 /**
@@ -320,6 +359,7 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   /** Never empty. Mutating operations need `write` or `admin`. */
   scopes: readonly OperationScope[];
   confirm?: OperationConfirm<z.infer<I>>;
+  setup?: OperationSetup;
   handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;
 }
 

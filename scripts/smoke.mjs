@@ -90,6 +90,7 @@ async function main() {
       'Example Studio',
       '--blurb',
       'Design consulting.',
+      '--record-audio',
     );
     mustRun(
       env,
@@ -101,6 +102,7 @@ async function main() {
       'Example Studio',
       '--blurb',
       'Personal calendar.',
+      '--no-record-audio',
     );
 
     let out = '';
