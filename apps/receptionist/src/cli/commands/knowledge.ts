@@ -45,7 +45,11 @@ export function registerCommands(program: Command): void {
       { flags: '--title <title>', field: 'title', description: 'the new title' },
       { flags: '--body <body>', field: 'body', description: 'the new text' },
       tagsOption,
-      { flags: '--public', field: 'public', description: 'make it public; needs approval at the terminal' },
+      {
+        flags: '--public',
+        field: 'public',
+        description: 'make it public; needs --kind, --title and --body and approval at the terminal',
+      },
       { flags: '--private', field: 'private', description: 'make it private; confirmed' },
     ],
   });

@@ -70,6 +70,39 @@ describe('knowledge public approval (M5.25)', () => {
     expect(shown.entry.public).toBe(false);
   });
 
+  it('making an existing entry public binds the exact text the person approves', async () => {
+    const h = await knowledgeHome();
+    await h.invoke('knowledge.add', { ...ENTRY, public: undefined });
+    await expect(
+      h.invoke('knowledge.update', { slug: 'studio', id: 'parking', public: true }, APPROVED),
+    ).rejects.toThrow(/--public needs --kind, --title and --body/);
+    const update = { slug: 'studio', id: 'parking', public: true, kind: 'faq', title: ENTRY.title, body: ENTRY.body };
+    await expect(h.invoke('knowledge.update', update, { via: 'api', confirmed: true })).rejects.toThrow(
+      /approval-required/,
+    );
+    expect(await h.publicIds()).toEqual([]);
+
+    const run = await h.run([
+      'knowledge',
+      'update',
+      'studio',
+      'parking',
+      '--public',
+      '--kind',
+      'faq',
+      '--title',
+      ENTRY.title,
+      '--body',
+      ENTRY.body,
+      '--yes',
+    ]);
+    expect(run.code).not.toBe(0);
+    expect(run.err).toContain(ENTRY.body);
+
+    await h.invoke('knowledge.update', update, APPROVED);
+    expect(await h.publicIds()).toEqual(['kn-parking']);
+  });
+
   it('removing an entry is confirmed and drops its public record', async () => {
     const h = await knowledgeHome();
     await h.invoke('knowledge.add', ENTRY, APPROVED);

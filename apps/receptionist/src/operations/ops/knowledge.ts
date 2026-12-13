@@ -152,7 +152,17 @@ const updateInput = z
   .refine((input) => !(input.public === true && input.private === true), {
     message: 'pass --public or --private, not both',
     path: ['private'],
-  });
+  })
+  .refine(
+    (input) =>
+      input.public !== true || (input.kind !== undefined && input.title !== undefined && input.body !== undefined),
+    {
+      // The approval must show, and bind, the exact text a caller could hear.
+      message:
+        '--public needs --kind, --title and --body: the approval shows the exact text a caller could hear (copy them from knowledge show)',
+      path: ['public'],
+    },
+  );
 
 const madePublic = (input: z.infer<typeof updateInput>): boolean => input.public === true;
 const madePrivate = (input: z.infer<typeof updateInput>): boolean => input.private === true || input.public === false;
@@ -172,11 +182,7 @@ export const knowledgeUpdateOperation: Operation<typeof updateInput, typeof entr
     required: (input) => madePublic(input) || madePrivate(input),
     describe: (input) =>
       madePublic(input)
-        ? `Make entry ${input.id} public on ${input.slug}. The approval shows the text a caller could hear once the entry is read: run cardea knowledge show ${input.slug} ${input.id} first.${
-            input.title !== undefined && input.body !== undefined
-              ? `\n${approvalText(input.slug, [{ kind: input.kind ?? 'entry', title: input.title, body: input.body }])}`
-              : ''
-          }`
+        ? approvalText(input.slug, [{ kind: input.kind ?? '', title: input.title ?? '', body: input.body ?? '' }])
         : `Make entry ${input.id} private on ${input.slug}; callers stop hearing it.`,
     scriptable: (input) => !madePublic(input),
   },
