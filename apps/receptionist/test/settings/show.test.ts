@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { ADAPTERS } from '../../src/adapters/index.js';
+import { CAPABILITY_IDS } from '../../src/capabilities.js';
+import { createAdapterMechanism } from '../../src/core/main.js';
+import { readOperatorToken } from '../../src/home/token.js';
+import { createSettingsServices } from '../../src/settings/service.js';
+import { slug } from '../store/fixtures.js';
+import { envName, readSecretsEnv, writeSecretsEnv } from '../support/adapter-home.js';
+import { CLI, memoryAdapter, settingsHome } from './helpers.js';
+
+describe('R0.15 settings: show (B5.8)', () => {
+  it('prints no secret', async () => {
+    const h = await settingsHome();
+    const shown = await h.run(['settings', 'show', 'studio']);
+    expect(shown.code).toBe(0);
+    // Every setting, then the adapter of every capability.
+    expect(shown.out).toBe(
+      [
+        'receptionist: studio',
+        'revision: 1',
+        'setting                      value',
+        'settings_version             1',
+        'type                         incoming-calls',
+        'level                        basic',
+        'response_rules.version       1',
+        'response_rules.may_respond   false',
+        'recording.audio_default      not chosen',
+        'recording.per_call_override  true',
+        'recording.announce           true',
+        'safety.rules_version         1',
+        'safety.operator_segments     none',
+        'capability     adapter         settings',
+        'secrets        secrets.local   fixed',
+        'memory         memory.builtin  -',
+        'llm            -               -',
+        'stt            -               -',
+        'tts            -               -',
+        'channel        -               -',
+        'numbers        -               -',
+        'voice_runtime  -               -',
+        'calendar       -               -',
+        'email          -               -',
+        'translation    -               -',
+        '',
+      ].join('\n'),
+    );
+
+    const json = JSON.parse((await h.run(['settings', 'show', 'studio', '--json'])).out) as {
+      settings: { setting: string }[];
+      adapters: { capability: string; adapter: string | null }[];
+    };
+    expect(json.adapters.map((entry) => entry.capability)).toEqual([...CAPABILITY_IDS]);
+    expect(json.adapters.filter((entry) => entry.adapter !== null).map((entry) => entry.adapter)).toEqual([
+      'secrets.local',
+      'memory.builtin',
+    ]);
+
+    // Secrets of this home: the operator token, a secret of the receptionist's llm adapter, and a
+    // credential someone put into an adapter's settings by mistake.
+    const operatorToken = readOperatorToken(h.home).reveal();
+    const llmKey = 'placeholder-llm-value-0001';
+    const mistaken = 'placeholder-mistaken-value-0002';
+    writeSecretsEnv(h.home, { 'studio/llm.openai/API_KEY': llmKey }, readSecretsEnv(h.home));
+    expect(readSecretsEnv(h.home)).toContain(`${envName('studio/llm.openai/API_KEY')}=${llmKey}`);
+    const withCredentialField = {
+      ...memoryAdapter('memory.keyed'),
+      settingsSchema: z.strictObject({ region: z.string(), access_token: z.string() }),
+    };
+    const mechanism = createAdapterMechanism({ env: {}, adapters: [...ADAPTERS, withCredentialField] });
+    const service = createSettingsServices({ registry: mechanism.registry });
+    const set = await service.setAdapter(
+      h.home,
+      {
+        slug: slug('studio'),
+        capability: 'memory',
+        adapter: 'memory.keyed',
+        settings: { region: 'eu', access_token: mistaken },
+      },
+      { ...CLI, confirmedVia: 'yes-flag' },
+    );
+    expect(set).toMatchObject({ ok: true, changed: true });
+    await h.run(['settings', 'adapter', 'studio', 'llm', 'llm.openai', '--yes']);
+
+    for (const args of [
+      ['settings', 'show', 'studio'],
+      ['settings', 'show', 'studio', '--json'],
+    ]) {
+      const printed = await h.run(args);
+      expect(printed.code).toBe(0);
+      expect(printed.out).toContain('memory.keyed');
+      expect(printed.out).toContain('region=eu, access_token=[redacted]');
+      for (const secret of [operatorToken, llmKey, mistaken]) {
+        expect(printed.out + printed.err).not.toContain(secret);
+      }
+    }
+  });
+});
