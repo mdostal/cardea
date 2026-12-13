@@ -21,14 +21,34 @@ const HelloSchema = z.strictObject({
   room: z.string().min(1).max(128),
 });
 
-/** What the worker sends: the caller's final transcript, an interruption, first audio out, or the caller leaving. */
+/**
+ * What the worker sends: the caller's final transcript, an interruption, first audio out, either
+ * side starting (`on: true`) or stopping speaking, or the caller leaving.
+ */
 export const WorkerMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('turn'), id: z.number().int().nonnegative(), text: z.string().max(8_000) }),
   z.strictObject({ t: z.literal('interrupted'), heard: z.string().max(8_000) }),
   z.strictObject({ t: z.literal('first_audio'), atMs: z.number().nonnegative() }),
+  z.strictObject({ t: z.literal('speaking'), who: z.enum(['agent', 'caller']), on: z.boolean() }),
   z.strictObject({ t: z.literal('left') }),
 ]);
 export type WorkerMessage = z.infer<typeof WorkerMessageSchema>;
+
+/**
+ * The `speaking` message for one change of the worker's agent or user state, or nothing when the
+ * change neither starts nor stops speech. The states are the framework's (`speaking` is the only
+ * one that matters here), so this follows what was heard and played, not the reply's text.
+ */
+export function speechChange(
+  who: 'agent' | 'caller',
+  oldState: string,
+  newState: string,
+): Extract<WorkerMessage, { t: 'speaking' }> | undefined {
+  if (oldState === newState) return undefined;
+  if (newState === 'speaking') return { t: 'speaking', who, on: true };
+  if (oldState === 'speaking') return { t: 'speaking', who, on: false };
+  return undefined;
+}
 
 /** What Cardea sends: reply text for a turn, the turn's end, a line to say unprompted, or hang up. */
 export type CardeaMessage =
