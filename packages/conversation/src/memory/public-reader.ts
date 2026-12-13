@@ -21,19 +21,20 @@ export const PUBLIC_READER_TIMEOUT_MS = 2000;
 /** The only fields copied from an adapter's entry before the strict parse. */
 const ENTRY_FIELDS = ['id', 'kind', 'title', 'body', 'updated_at'] as const satisfies readonly (keyof PublicEntry)[];
 
-const TIMED_OUT: unique symbol = Symbol('timed out');
+const TIMED_OUT = Symbol('timed out');
+type TimedOut = typeof TIMED_OUT;
 
 /** Runs `read`, answering `TIMED_OUT` when it throws or takes longer than the timeout. */
-async function withinTimeout<T>(read: () => Promise<T>): Promise<T | typeof TIMED_OUT> {
+async function withinTimeout<T>(read: () => Promise<T>): Promise<T | TimedOut> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
+  const timeout = new Promise<TimedOut>((resolve) => {
     timer = setTimeout(() => resolve(TIMED_OUT), PUBLIC_READER_TIMEOUT_MS);
   });
   try {
     // A read that throws synchronously or rejects fails closed the same way.
     const attempt = Promise.resolve()
       .then(read)
-      .catch(() => TIMED_OUT);
+      .catch((): TimedOut => TIMED_OUT);
     return await Promise.race([attempt, timeout]);
   } finally {
     clearTimeout(timer);
@@ -58,7 +59,9 @@ function guardEntry(value: unknown): PublicEntry | undefined {
 }
 
 /** The adapter's public reader, fetched fresh for this one request. */
-async function currentReader(getMemory: () => Promise<MemoryCapability | undefined>): Promise<PublicKnowledgeReader | undefined> {
+async function currentReader(
+  getMemory: () => Promise<MemoryCapability | undefined>,
+): Promise<PublicKnowledgeReader | undefined> {
   const memory = await getMemory();
   return memory?.public();
 }

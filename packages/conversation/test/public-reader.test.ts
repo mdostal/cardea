@@ -4,10 +4,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MemoryCapability } from '../src/index.js';
 import { PUBLIC_READER_TIMEOUT_MS } from '../src/memory/public-reader.js';
-import { guardedPublicReader, type PublicKnowledgeReader } from '../src/public.js';
+import { guardedPublicReader, type PublicEntry, type PublicKnowledgeReader } from '../src/public.js';
 
-const faq = { id: 'faq-hours', kind: 'faq', title: 'Opening hours', body: 'Open on weekdays.', updated_at: '2026-01-15' };
-const offer = { id: 'offer-intro', kind: 'offer', title: 'Intro call', body: 'A free first call.', updated_at: '2026-02-01' };
+const faq: PublicEntry = {
+  id: 'faq-hours',
+  kind: 'faq',
+  title: 'Opening hours',
+  body: 'Open on weekdays.',
+  updated_at: '2026-01-15',
+};
+const offer: PublicEntry = {
+  id: 'offer-intro',
+  kind: 'offer',
+  title: 'Intro call',
+  body: 'A free first call.',
+  updated_at: '2026-02-01',
+};
 
 /** A memory whose public reader is the given one; every other method is unused here. */
 function memoryWith(reader: PublicKnowledgeReader): MemoryCapability {
@@ -104,7 +116,9 @@ describe('B5.18 guarded public reader', () => {
     expect(await noMemory.list()).toEqual([]);
     expect(await noMemory.get('faq-hours')).toBeUndefined();
 
-    const notAnArray = guardedPublicReader(async () => memoryWith({ list: async () => faq as never, get: async () => undefined }));
+    const notAnArray = guardedPublicReader(async () =>
+      memoryWith({ list: async () => faq as never, get: async () => undefined }),
+    );
     expect(await notAnArray.list()).toEqual([]);
 
     expect(PUBLIC_READER_TIMEOUT_MS).toBe(2000);

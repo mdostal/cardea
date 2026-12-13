@@ -4,12 +4,58 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PublicEntrySchema } from '../src/public.js';
 
-const valid = { id: 'faq-hours', kind: 'faq', title: 'Opening hours', body: 'Open on weekdays.', updated_at: '2026-01-15' };
+const valid = {
+  id: 'faq-hours',
+  kind: 'faq',
+  title: 'Opening hours',
+  body: 'Open on weekdays.',
+  updated_at: '2026-01-15',
+};
 
 describe('B5.17 public entry', () => {
   it('PublicEntry field list is pinned', () => {
     // The pinned shape: a change to any field, limit or the closed flag changes this schema.
-    expect(z.toJSONSchema(PublicEntrySchema)).toMatchInlineSnapshot();
+    expect(z.toJSONSchema(PublicEntrySchema)).toMatchInlineSnapshot(`
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 4000,
+            "type": "string",
+          },
+          "id": {
+            "pattern": "^[a-z0-9-]{1,64}$",
+            "type": "string",
+          },
+          "kind": {
+            "enum": [
+              "faq",
+              "offer",
+              "info",
+            ],
+            "type": "string",
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string",
+          },
+          "updated_at": {
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "body",
+          "updated_at",
+        ],
+        "type": "object",
+      }
+    `);
 
     expect(Object.keys(PublicEntrySchema.shape)).toEqual(['id', 'kind', 'title', 'body', 'updated_at']);
     expect(PublicEntrySchema.safeParse(valid).success).toBe(true);
