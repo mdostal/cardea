@@ -2,6 +2,8 @@
 // operation's input, gets confirmation where the operation asks for it, calls the handler through
 // the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
 // this; they hold no logic of their own (B2.18).
+import { readFileSync } from 'node:fs';
+import type { Answers, Secret } from '@cardea/conversation';
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
@@ -37,11 +39,20 @@ export interface CliRuntime {
    * without it a confirmation a script may not give fails with the fix.
    */
   confirm?(description: string): Promise<boolean>;
+  /**
+   * The terminal front end of setup (cli/prompt): asks a person for the answers the flags left
+   * out and returns them with the protected values typed at the masked prompt. Without it, or with
+   * `--yes`, a setup command asks nothing and takes its answers from the flags alone.
+   */
+  collect?(answers: Answers): Promise<CollectedSetup>;
   /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
   isTerminal?: boolean;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
   ask?(question: string): Promise<string>;
 }
+
+export type CollectedSetup =
+  { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
 
 /** An input field read from a positional argument, e.g. `<slug>`. */
 export interface CommandArgumentSpec {
@@ -55,6 +66,8 @@ export interface CommandOptionSpec {
   flags: string;
   field: string;
   description: string;
+  /** `json-file`: the option names a file holding a JSON object, which becomes the field's value. */
+  read?: 'json-file';
 }
 
 export interface CommandSpec {
@@ -128,7 +141,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     const option = new Option(o.flags, o.description);
     command.addOption(option);
     labels.set(o.field, option.long ?? o.flags);
-    return { option, field: o.field };
+    return { option, field: o.field, read: o.read };
   });
   command
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
@@ -145,18 +158,27 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
     const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean }>();
-    const input: Record<string, unknown> = {};
+    let input: Record<string, unknown> = {};
     (spec.arguments ?? []).forEach((arg, i) => {
       input[arg.field] = args[i];
     });
-    for (const { option, field } of options) {
-      const value = opts[option.attributeName() as keyof typeof opts];
-      if (value !== undefined) input[field] = value;
-    }
-
     try {
+      for (const { option, field, read } of options) {
+        const value = opts[option.attributeName() as keyof typeof opts];
+        if (value !== undefined) input[field] = read === 'json-file' ? jsonFile(option, value) : value;
+      }
+
       if (runtime.registry.get(operation.name) !== operation) {
         throw new Error(`The operation ${operation.name} is not in the registry.`);
+      }
+      // A setup command without --yes asks a person for what the flags left out; the operation
+      // then checks and applies those answers exactly as it does a script's.
+      let secrets: ReadonlyMap<string, Secret> | undefined;
+      if (operation.setup !== undefined && runtime.collect !== undefined && opts.yes !== true) {
+        const collected = await runtime.collect(operation.setup.answers(input));
+        if (!collected.ok) throw new OperationError(collected.reason);
+        input = operation.setup.input(collected.answers);
+        secrets = collected.secrets;
       }
       if (spec.ask !== undefined && input[spec.ask.field] === undefined) {
         if (runtime.isTerminal !== true || runtime.ask === undefined) throw new OperationError(spec.ask.missing);
@@ -169,6 +191,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
         via: 'cli',
         services: runtime.services,
         ...(confirmedVia ? { confirmedVia } : {}),
+        ...(secrets ? { secrets } : {}),
       });
       let next: Record<string, unknown> | undefined = input;
       const following = follow !== undefined && self.getOptionValue(follow.attributeName()) === true;
@@ -218,6 +241,27 @@ export function registerProcessCommand(
     }
   });
   return command;
+}
+
+/** The JSON object in the file an option names; a failure names the option, never the content. */
+function jsonFile(option: Option, path: unknown): Record<string, unknown> {
+  const flag = option.long ?? option.flags;
+  let text: string;
+  try {
+    text = readFileSync(String(path), 'utf8');
+  } catch {
+    throw new OperationError(`${flag}: cannot read ${String(path)}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new OperationError(`${flag}: the file is not JSON; write one object of answers`);
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new OperationError(`${flag}: the file must hold one JSON object of answers`);
+  }
+  return parsed as Record<string, unknown>;
 }
 
 /** How the call was confirmed (`--yes` or a person at the prompt); undefined when the operation needs no confirmation for this input. */

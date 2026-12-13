@@ -42,7 +42,13 @@ const planted = {
   hostPath: `${S}Users${S}jane${S}project${S}notes.md`,
   mntPath: `${S}mnt${S}data${S}records.db`,
   denyEntry: `acme${'corp'}-internal`,
+  /** A real-looking operator token: 43 base64url characters, like the ones `cardea init` writes. */
+  operatorToken: `Qx7_${'k3Vb9-Lm'.repeat(4)}Rt2pZw8`,
 };
+
+/** The operator token key, split so this file never holds it next to a value. */
+const TOKEN_KEY = `CARDEA_OPERATOR${'_TOKEN'}`;
+const FIXTURE_LIST = 'scripts/scan-fixtures.txt';
 
 /** One planted path per generic path rule, and the rule expected to catch it. */
 const genericPaths: Array<{ name: string; value: string; rule: string }> = [
@@ -270,6 +276,166 @@ describe('scripts/scan.mjs', () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('staged.md:2 host-path\n');
+  });
+
+  it('a planted secrets.env fails the scan, wherever it sits', () => {
+    const dir = repo({
+      'secrets.env': 'NOTHING=here\n',
+      [`apps${S}receptionist${S}instance${S}secrets${DOT}env`]: 'NOTHING=here\n',
+      [`apps${S}receptionist${S}instance${S}receptionists${S}studio${S}secrets${DOT}env`]: 'NOTHING=here\n',
+    });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(hits(result.stdout)).toEqual([
+      {
+        path: `apps${S}receptionist${S}instance${S}receptionists${S}studio${S}secrets${DOT}env`,
+        line: 0,
+        rule: 'secrets-file',
+      },
+      {
+        path: `apps${S}receptionist${S}instance${S}receptionists${S}studio${S}secrets${DOT}env`,
+        line: 0,
+        rule: 'instance-home',
+      },
+      { path: `apps${S}receptionist${S}instance${S}secrets${DOT}env`, line: 0, rule: 'secrets-file' },
+      { path: `apps${S}receptionist${S}instance${S}secrets${DOT}env`, line: 0, rule: 'instance-home' },
+      { path: 'secrets.env', line: 0, rule: 'secrets-file' },
+    ]);
+  });
+
+  it('a planted instance.db and other database files fail the scan', () => {
+    const dir = repo({
+      'instance.db': `SQLite format 3${'\0'.repeat(8)}`,
+      [`data${S}receptionist${DOT}db`]: 'text\n',
+      [`data${S}cache${DOT}db-wal`]: 'text\n',
+      [`data${S}store${DOT}sqlite`]: 'text\n',
+    });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(hits(result.stdout)).toEqual([
+      { path: `data${S}cache${DOT}db-wal`, line: 0, rule: 'db-file' },
+      { path: `data${S}receptionist${DOT}db`, line: 0, rule: 'db-file' },
+      { path: `data${S}store${DOT}sqlite`, line: 0, rule: 'db-file' },
+      { path: 'instance.db', line: 0, rule: 'db-file' },
+    ]);
+  });
+
+  it('any file under a Cardea home layout fails the scan', () => {
+    const dir = repo({
+      [`instance${S}config${DOT}yaml`]: 'port: 8752\n',
+      [`tmp${S}receptionists${S}studio${S}profile${DOT}yaml`]: 'brand: Studio\n',
+      // A source directory or file named after the layout, without a slug below it, passes.
+      [`src${S}store${S}receptionists${DOT}ts`]: 'export {};\n',
+      [`docs${S}instance-home${DOT}md`]: 'clean\n',
+    });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(hits(result.stdout)).toEqual([
+      { path: `instance${S}config${DOT}yaml`, line: 0, rule: 'instance-home' },
+      { path: `tmp${S}receptionists${S}studio${S}profile${DOT}yaml`, line: 0, rule: 'instance-home' },
+    ]);
+  });
+
+  it('a test fixture listed in the fixture list passes the file rules', () => {
+    const fixture = `test${S}fixtures${S}home${S}instance${S}secrets${DOT}env`;
+    const db = `test${S}fixtures${S}home${S}instance${S}instance${DOT}db`;
+    const files = {
+      [fixture]: `${TOKEN_KEY}=<token>\n`,
+      [db]: `SQLite format 3${'\0'.repeat(8)}`,
+    };
+
+    expect(hits(scan(repo(files)).stdout).map((hit) => `${hit.path} ${hit.rule}`)).toEqual([
+      `${db} db-file`,
+      `${db} instance-home`,
+      `${fixture} secrets-file`,
+      `${fixture} instance-home`,
+    ]);
+
+    const listed = scan(repo({ ...files, [FIXTURE_LIST]: `# fixtures\n${fixture}\n${db}\n` }));
+    expect(listed.stdout).toBe('');
+    expect(listed.status).toBe(0);
+
+    // The list exempts only the exact paths it names.
+    const other = `test${S}fixtures${S}home${S}instance${S}receptionists${S}studio${S}secrets${DOT}env`;
+    const partial = scan(repo({ ...files, [other]: 'clean\n', [FIXTURE_LIST]: `${fixture}\n${db}\n` }));
+    expect(partial.status).toBe(1);
+    expect(rulesFor(partial.stdout, other)).toEqual(['secrets-file', 'instance-home']);
+  });
+
+  it('a listed fixture still fails the line rules', () => {
+    const fixture = `test${S}fixtures${S}home${S}secrets${DOT}env`;
+    const dir = repo({
+      [fixture]: `${TOKEN_KEY}=${planted.operatorToken}\n`,
+      [FIXTURE_LIST]: `${fixture}\n`,
+    });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe(`${fixture}:1 operator-token\n`);
+  });
+
+  it('refuses a fixture list entry outside test/fixtures', () => {
+    for (const entry of ['secrets.env', `test${S}fixtures${S}..${S}..${S}secrets${DOT}env`, `apps${S}instance${S}x`]) {
+      const result = scan(repo({ 'secrets.env': 'x\n', [FIXTURE_LIST]: `${entry}\n` }));
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toMatch(/not under test\/fixtures\//);
+    }
+  });
+
+  it('--staged applies the file rules to the staged paths', () => {
+    const dir = repo({ 'README.md': 'clean\n' });
+    git(dir, 'commit', '-q', '-m', 'base');
+    mkdirSync(join(dir, 'instance'));
+    writeFileSync(join(dir, 'instance', 'secrets.env'), 'NOTHING=here\n');
+    git(dir, 'add', 'instance');
+
+    const result = scan(dir, ['--staged']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe(
+      `instance${S}secrets${DOT}env:0 secrets-file\ninstance${S}secrets${DOT}env:0 instance-home\n`,
+    );
+  });
+
+  it('fails a real operator token value and passes obvious placeholders', () => {
+    const real = [
+      `${TOKEN_KEY}=${planted.operatorToken}`,
+      `export ${TOKEN_KEY}="${planted.operatorToken}"`,
+      `  ${TOKEN_KEY}: ${planted.operatorToken}`,
+      `{ "${TOKEN_KEY}": "${planted.operatorToken}" }`,
+      `env ${TOKEN_KEY}=${planted.operatorToken.slice(0, 20)} cardea start`,
+    ];
+    const placeholders = [
+      `${TOKEN_KEY}=`,
+      `${TOKEN_KEY}=<token>`,
+      `${TOKEN_KEY}=<your-operator-token>`,
+      `${TOKEN_KEY}=\${TOKEN}`,
+      `${TOKEN_KEY}=$CARDEA_TOKEN_VALUE`,
+      `${TOKEN_KEY}=tok`,
+      `${TOKEN_KEY}=placeholder`,
+      `${TOKEN_KEY}=${'x'.repeat(43)}`,
+      `${TOKEN_KEY}=example-operator-token-value`,
+      `${TOKEN_KEY}=REDACTED_REDACTED_REDACTED`,
+      `const line = '${TOKEN_KEY}=' + token;`,
+      `.match(/^${TOKEN_KEY}=(.+)$/m)`,
+      `Set ${TOKEN_KEY} in the environment.`,
+    ];
+    const dir = repo({ 'real.env': `${real.join('\n')}\n`, 'placeholders.md': `${placeholders.join('\n')}\n` });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(hits(result.stdout)).toEqual(
+      real.map((_, index) => ({ path: 'real.env', line: index + 1, rule: 'operator-token' })),
+    );
   });
 
   it('repository passes with no allowlist', () => {

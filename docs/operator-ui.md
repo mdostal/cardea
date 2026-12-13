@@ -112,10 +112,46 @@ background with its stream connected; push to a closed app is out of scope.
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
   `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
-- The bearer travels in the `Authorization` header only, never in an address or a cookie, and the
-  session keeps it in memory. A 401 signs out; a `confirm_required` answer shows the exact text and
+- The bearer travels in the `Authorization` header only, never in an address or a cookie (see
+  "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
   sends the call again with it once accepted; HTTP 202 is a pending approval to finish at the terminal
   with `cardea approve <id>`.
+
+## Signing in
+
+The operator listener serves the built app under `/ui/` (any path below it falls back to
+`index.html`, so a reload on `/ui/calls` works) with the CSP above plus `X-Content-Type-Options:
+nosniff` and `Referrer-Policy: no-referrer`. When `apps/operator-ui/dist` is missing, `/ui/` is a plain
+page naming `npm run build --workspace @cardea/operator-ui`. The public listener never serves it.
+
+- **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+  `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
+  limits the receptionists; `--name <label>` names the device); it prints the address and an
+  eight-character code once. The screen posts `{code, device, remember}` as JSON to
+  `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
+  JSON request with a Host the listener answers to, is rate limited, and answers every failure with
+  a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
+  pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
+  token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
+  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it.
+- **Staying signed in.** `src/api/session.ts` keeps the token in memory and in `sessionStorage`
+  (12 hours, gone when the tab closes). With "stay signed in on this device" ticked it uses
+  `localStorage` instead and the token lasts 30 days. The server re-reads the token's record on every
+  request, so expiry and revocation take effect at once.
+- **Revoking a device.** "Sign out" in the top bar calls `ui.sessions.revoke` for this browser's own
+  session, then forgets the token. The "Devices" page (`/devices`, linked from the top bar;
+  `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
+  out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
+  `cardea ui sessions revoke <id>`.
+- **A phone on the network.** The operator listener is loopback by default. A phone needs an https
+  address of your own in front of it (a private tunnel or a reverse proxy), with that host name in
+  `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. Plain http over the network
+  (`CARDEA_HOST=0.0.0.0`) works as a page but sends the token unencrypted, and the browser will not
+  install the app or show notifications there.
+- **Until the operator API lands (f6b).** The listener serves `POST /api/v1/operations/<name>` for
+  `ui.sessions.list` and `ui.sessions.revoke` only; every other operation answers 404, and an
+  admin operation from a browser token answers 403 `approval_required`. Limiting a browser token to
+  its paired receptionists is enforced once the other operations are served.
 
 ## Event stream
 
@@ -201,6 +237,49 @@ schema accepts, and every untrusted field they read is one the schema marks. The
 `ui.calls_list_render_ms` (`test/screens/list-metric.test.tsx`) reports the median of ten renders of
 200 calls; the target is 100 ms.
 
+## Setup wizard and settings
+
+`/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`
+(`src/wizard/`) are the browser front end of the setup wizard and the settings of the selected
+receptionist. They have no plan, rule or adapter of their own: every step comes from `wizard.next`,
+every setting from `settings.show`, and applying runs the existing operations.
+
+- **Wizard** (`Wizard.tsx`, `StepForm.tsx`, `Field.tsx`): one step per screen, as `wizard.next`
+  returns it for the answers so far, with progress dots, Back and Next. Each field is drawn from its
+  kind alone: `text` and `number` are inputs, `choice` is a set of options, `boolean` is two options
+  with the step's own yes/no wording. A `silent` field is not shown and keeps its default. Next sends
+  the answers to `wizard.next`; when the plan's checks reject one, the same step comes back with the
+  messages, shown beside their fields. Steps the plan filters out with `when` never appear. The
+  browser validates nothing itself. Draft answers live in the page's memory only, never in
+  `localStorage`, `sessionStorage`, a cookie or the address.
+- **Secrets** (`SecretHandOff.tsx`): a `secret` field has no input. The step says "Secrets are typed
+  at a terminal, never in a browser" and shows the exact command `wizard.next` names for it. While the
+  page is visible it asks `wizard.next` again every 5 seconds and shows a tick once the value is
+  held; it only ever learns whether a value is held. `wizard.next` refuses any value sent for a secret
+  field, naming the field and never echoing the value.
+- **Review** (`Review.tsx`): what will be created or changed, as the terminal's review page reads it,
+  then the apply action: `receptionist.add` with the whole answers document for a new receptionist
+  (one transactional apply, so pressing it again never adds the receptionist twice),
+  `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
+  resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
+  with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
+  is approved in the browser.
+- **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
+  setting edited in place and saved through `settings.set` with confirmation. Settings in the
+  approval-required class (the level and whether it may respond, recording defaults, the fixed
+  conversation rules and safety limits, adapters, install settings) carry a lock and the note "takes
+  effect only after approval at a terminal"; changing one creates a pending approval and the value
+  shown stays the one in force. Adapters are changed only through "Reconfigure", which opens the
+  wizard for that capability. The screen links to Devices.
+- **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
+  model, and a device without them sees the operation's own refusal.
+
+Tests: UI.76 to UI.80 in `test/wizard/` and `test/screens/settings.test.tsx`;
+`test/wizard/no-capability-ids.test.ts` fails if a capability id, adapter id or provider name is
+written into the wizard or settings code. The server side is
+`apps/receptionist/test/operations/wizard-next.test.ts`, which also checks that the terminal and the
+browser see the same steps.
+
 ## Talk page
 
 `/talk` (`src/screens/Talk.tsx`) is a typed test conversation in which the operator is the caller
@@ -240,9 +319,9 @@ variable name appears there.
 
 `npm run ui:e2e` builds the app, serves it from `e2e/fake-server.mjs` (a stand-in listener on a free
 local port, with the CSP above) and opens it in headless Chromium at 400 x 720 and at 1200 px. It
-checks the shell, the navigation and both layouts, with no CSP violation and no request to another
-origin. A production build starts signed out until `ui-auth-session` lands, so the switcher shows
-"Receptionists unavailable".
+signs in with a pairing code on the sign-in screen (the stand-in accepts a fixed sample code), then
+checks the shell, the navigation, the receptionist switcher and both layouts, with no CSP violation
+and no request to another origin.
 
 Without an installed browser it prints `skipped: no browser installed` and exits 0. Install one with
 `npx playwright-core install chromium-headless-shell`, or point `CARDEA_UI_E2E_CHROMIUM` at an existing

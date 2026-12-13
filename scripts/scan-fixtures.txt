@@ -1,0 +1,5 @@
+# Test fixtures the personal-data scan (scripts/scan.mjs) lets through its file
+# rules: a tracked secrets.env, database file or Cardea home layout is refused
+# unless its exact path is listed here. Every entry must sit under test/fixtures/.
+# The line rules still apply to a listed file, so its content must be placeholders.
+# One path per line; blank lines and # comments are skipped.

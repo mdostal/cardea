@@ -10,7 +10,7 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
-const { cliServices, cliStartService } = await import('./services.js');
+const { cliWiring, cliStartService } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal } = await import('./prompt.js');
@@ -19,10 +19,12 @@ const { askAtTerminal } = await import('./prompt.js');
 setPrivateUmask();
 
 const start = cliStartService(process.env);
+const { services, collect } = cliWiring(process.env);
 
 const program = createProgram({
   registry: operations,
-  services: cliServices(process.env),
+  services,
+  collect,
   // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
   startService: async (home) => {
     const service = await start(home);

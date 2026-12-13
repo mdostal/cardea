@@ -70,7 +70,14 @@ describe('migration 0005 (UI.8)', () => {
     expect(await tables(store)).toContain('call_events');
     const versions = await store.all<{ version: string }>('select version from schema_migrations order by version');
     expect(versions.map((v) => v.version)).toContain('0005');
-    expect(await store.all('select * from calls')).toEqual(callsBefore);
+    // 0006 (s1-recording-minimum) adds two columns to `calls`; a call written before it holds null in both.
+    expect(await store.all('select * from calls')).toEqual(
+      (callsBefore as Record<string, unknown>[]).map((row) => ({
+        ...row,
+        recording_mode: null,
+        audio_recording_id: null,
+      })),
+    );
     expect(await store.all('select * from call_events')).toEqual([]);
     const columns = await store.all<{ name: string; pk: number }>(
       "select name, pk from pragma_table_info('call_events')",
