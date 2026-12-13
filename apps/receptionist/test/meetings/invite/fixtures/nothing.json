@@ -1,0 +1,8 @@
+{
+  "name": "No way in",
+  "input": {
+    "location": "Conference room 3",
+    "description": "Agenda: placeholder items. Call me on my mobile if you are late."
+  },
+  "expected": { "platform": "unknown", "reason": "no_way_in" }
+}

@@ -10,6 +10,7 @@ import Fastify from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
+import { registerCommands as registerChannels } from '../../src/cli/commands/channels.js';
 import { registerCommands as registerContacts } from '../../src/cli/commands/contacts.js';
 import { registerCommands as registerDataHandling } from '../../src/cli/commands/data-handling.js';
 import { registerCommands as registerDevPhone } from '../../src/cli/commands/dev-phone.js';
@@ -166,6 +167,19 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'calls release': 'calls.live.release',
       'calls forward': 'calls.live.forward',
       'calls end': 'calls.live.end',
+    });
+    expect(programFindings(program, [])).toEqual([]);
+  });
+
+  it('channels wrap operations', () => {
+    const program = new Command('cardea');
+    registerChannels(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({
+      'channels list': 'channels.list',
+      'channels connect': 'channels.connect',
+      'channels audience': 'channels.audience',
+      'channels disconnect': 'channels.disconnect',
     });
     expect(programFindings(program, [])).toEqual([]);
   });

@@ -6,7 +6,7 @@
 // No output holds a secret.
 import { z } from 'zod';
 import { type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
-import { OperationError } from '../registry.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
 import { answerValue } from './setup.js';
@@ -72,6 +72,8 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
 const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   recording: 'Change how calls on this receptionist are recorded or announced.',
   safety: 'Change the fixed conversation rules (the safety block); the rules hash changes.',
+  notices:
+    "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
 };
 
 /** Setting a retention period may shorten it, and a shorter one deletes data sooner. */
@@ -86,7 +88,7 @@ const protectedChange = (key: string): string | undefined => {
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), or the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove). Raising the level or letting it respond needs a confirmation; any recording or safety change needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day). Raising the level or letting it respond needs a confirmation; any recording, safety or notices change needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -96,7 +98,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   approvalRequiredWhen: ({ key, value }) =>
     RAISES[key]?.value === value || protectedChange(key) !== undefined || mayShorten(key, value),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | retention.*=<days>',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | retention.*=<days>',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value || protectedChange(key) !== undefined || mayShorten(key, value),
@@ -109,7 +111,12 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
-    if (!result.ok) throw new OperationError(result.reason);
+    if (!result.ok) {
+      // `channels` is written only by the `channels.*` operations (channels plan 4.2). Its refusal
+      // names no input beyond the fixed key, so every surface, the API included, shows it.
+      if (key === 'channels') throw new RefusedOperationError(result.reason);
+      throw new OperationError(result.reason);
+    }
     const { receptionist, setting, changed, revision } = result;
     return { receptionist, setting, changed, revision, next: `cardea settings show ${receptionist}` };
   },

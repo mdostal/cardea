@@ -34,7 +34,7 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
       return run((store) => store.listPending());
     },
 
-    async approve(id: string, approver: string): Promise<ApprovalResult> {
+    async approve(id, approver, opts): Promise<ApprovalResult> {
       const record = await run((store) => store.get(id));
       if (record === undefined) {
         return { ok: false, reason: 'not_found', message: `No approval with id "${id}".` };
@@ -58,6 +58,7 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
         confirmedVia: 'prompt',
         requestedVia: record.surface,
         services: deps.services,
+        ...(opts?.secrets === undefined ? {} : { secrets: opts.secrets }),
       });
       const output = await deps.ops.invoke(ctx, record.operation, storedInput, { confirmed: true });
       const updated = await run((store) => store.markApplied(id, approver));

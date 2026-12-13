@@ -227,6 +227,39 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', step: 'finish' },
     output: { slug: 'studio', step: 'finish', live: 0, sessions: [] },
   },
+  'channels.connect': {
+    input: { slug: 'studio', adapter: 'channel.test-chat' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'channel.test-chat',
+      changed: true,
+      revision: 2,
+      lines: [],
+      next: 'cardea channels list studio',
+    },
+  },
+  'channels.audience': {
+    input: { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'channel.test-chat',
+      changed: true,
+      revision: 2,
+      lines: [],
+      next: 'cardea channels list studio',
+    },
+  },
+  'channels.disconnect': {
+    input: { slug: 'studio', adapter: 'channel.test-chat' },
+    output: {
+      receptionist: 'studio',
+      adapter: 'channel.test-chat',
+      changed: true,
+      revision: 2,
+      lines: [],
+      next: 'cardea channels list studio',
+    },
+  },
   'knowledge.add': {
     input: { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays, nine to five.' },
     output: { entry: KNOWLEDGE_ENTRY },

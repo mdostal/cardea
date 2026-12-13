@@ -60,8 +60,11 @@ export interface TextRunnerDeps {
   resolveContact?(aliasId: string): string;
   clock: { now(): number };
   timers?: TextTimers;
-  /** Idle time and flood limits; checked against their upper bounds. `null` turns one off. */
-  limits?: Partial<TextChannelLimits>;
+  /**
+   * Idle time and flood limits; checked against their upper bounds. `null` turns one off. A function
+   * is asked each time a limit applies, so a changed setting holds from the next message.
+   */
+  limits?: Partial<TextChannelLimits> | (() => Partial<TextChannelLimits>);
   /** Where session notes are published as `channel.note`: the receptionist's bus and this channel's id. */
   events?: { bus: ConversationEventBus; scopeId: string; channelId: string };
   onNote?(note: TextRunnerNote): void;
@@ -113,7 +116,9 @@ const textOf = (parts: readonly ContentPart[]) => parts.map((p) => (p.type === '
 
 /** The parts of a text adapter plus the runner's `run`: the complete text channel. */
 export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps): TextChannel {
-  const limits = textLimits(deps.limits);
+  const given = deps.limits;
+  const fixed = typeof given === 'function' ? undefined : textLimits(given);
+  const limits = (): Readonly<TextChannelLimits> => fixed ?? textLimits((given as () => Partial<TextChannelLimits>)());
   const timers: TextTimers = deps.timers ?? {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -204,12 +209,13 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   }
 
   function armIdle(session: Session) {
-    if (limits.idleMinutes === null) return;
+    const { idleMinutes } = limits();
     timers.clearTimeout(session.idle);
+    if (idleMinutes === null) return;
     session.idle = timers.setTimeout(() => {
       if (session.running) armIdle(session);
       else void end(session, { by: 'caller_hung_up' });
-    }, limits.idleMinutes * MINUTE_MS);
+    }, idleMinutes * MINUTE_MS);
   }
 
   /** Ends a session once: the closing line if a limit ended it between turns, then the record. */
@@ -304,11 +310,11 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   async function begin(thread: ThreadRef, aliasId: string, key: string): Promise<Session | undefined> {
     const contactId = resolveContact(aliasId);
     const daily = windowOf(perDay, aliasId);
-    if (!within(daily, limits.sessionsPerDay, DAY_MS)) {
+    if (!within(daily, limits().sessionsPerDay, DAY_MS)) {
       await overLimit(daily, 'sessionsPerDay', aliasId, thread);
       return undefined;
     }
-    if (!within(connection, limits.connectionSessionsPerDay, DAY_MS)) {
+    if (!within(connection, limits().connectionSessionsPerDay, DAY_MS)) {
       await overLimit(connection, 'connectionSessionsPerDay', aliasId, thread);
       return undefined;
     }
@@ -390,7 +396,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       return oncePerDay(`audience\u0000${aliasId}`, event.thread, TEXT_LINES.operatorOnly);
     }
     const minute = windowOf(perMinute, aliasId);
-    if (!within(minute, limits.messagesPerMinute, MINUTE_MS)) {
+    if (!within(minute, limits().messagesPerMinute, MINUTE_MS)) {
       return overLimit(minute, 'messagesPerMinute', aliasId, event.thread);
     }
 
@@ -437,8 +443,8 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     ...(parts.progress === undefined ? {} : { progress: parts.progress.bind(parts) }),
     ...(parts.notify === undefined ? {} : { notify: parts.notify.bind(parts) }),
 
-    async run(given, signal) {
-      host = given;
+    async run(onHost, signal) {
+      host = onHost;
       if (signal.aborted || stop.signal.aborted) return drain();
       const onAbort = () => void drain();
       signal.addEventListener('abort', onAbort, { once: true });

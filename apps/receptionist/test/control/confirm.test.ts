@@ -28,6 +28,9 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'numbers.buy': { slug: 'studio', country: 'US', number: '+14155550100' },
   'numbers.bind': { slug: 'studio' },
   'ui.sessions.revoke': { id: 'ui_0123456789abcdef' },
+  // Narrowing only: widening to guests needs a person's approval, never a typed confirmation.
+  'channels.audience': { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
+  'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
@@ -78,6 +81,16 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'ui.sessions.revoke') {
         return { revoked: true, id: 'ui_0123456789abcdef' };
+      }
+      if (op.name === 'channels.audience' || op.name === 'channels.disconnect') {
+        return {
+          receptionist: 'studio',
+          adapter: 'channel.test-chat',
+          changed: true,
+          revision: 2,
+          lines: [],
+          next: 'cardea channels list studio',
+        };
       }
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };

@@ -110,6 +110,71 @@ export type RetentionSettings = z.infer<typeof retention>;
 
 const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
 
+/** Who a text channel serves (channels plan 4.3): only the operator, or guests as well. */
+export const AUDIENCES = ['operator_only', 'guests'] as const;
+export type Audience = (typeof AUDIENCES)[number];
+
+/** At most this many text channels on one receptionist (channels plan 4.2). */
+export const CHANNELS_MAX = 8;
+
+/**
+ * One connected text channel. `adapters.channel` stays the live phone channel; these run beside it.
+ * Whether the id names a `message` channel of this build is checked against the registry
+ * (`channelsProblem` in src/settings/channels.ts), which this schema cannot see.
+ */
+const channelEntry = z.strictObject({
+  id: adapterId.refine((id) => id.startsWith('channel.'), 'a connected channel is a channel adapter'),
+  settings: z.record(z.string(), z.unknown()),
+  audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
+});
+
+const channels = z
+  .array(channelEntry)
+  .max(CHANNELS_MAX, `channels holds at most ${CHANNELS_MAX} text channels`)
+  .superRefine((entries, ctx) => {
+    const seen = new Set<string>();
+    entries.forEach((entry, i) => {
+      if (seen.has(entry.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'id'],
+          message: `${entry.id} is connected twice; one connection per adapter`,
+        });
+      }
+      seen.add(entry.id);
+    });
+  });
+
+/**
+ * The text limits (channels plan 4.1): each key is optional, its default is also its hard upper
+ * bound except `idle_minutes`, which defaults to 30 and may go up to 240.
+ */
+export const TEXT_LIMITS = {
+  idle_minutes: { default: 30, max: 240 },
+  messages_per_minute: { default: 20, max: 20 },
+  sessions_per_contact_day: { default: 10, max: 10 },
+  sessions_per_day: { default: 200, max: 200 },
+} as const;
+export type TextLimitKey = keyof typeof TEXT_LIMITS;
+
+const limit = (key: TextLimitKey) =>
+  z
+    .number({ error: () => `text.${key} must be a whole number` })
+    .int(`text.${key} must be a whole number`)
+    .min(1, `text.${key} must be at least 1`)
+    .max(TEXT_LIMITS[key].max, `text.${key} must be at most ${TEXT_LIMITS[key].max}`)
+    .optional();
+
+const text = z.strictObject({
+  idle_minutes: limit('idle_minutes'),
+  messages_per_minute: limit('messages_per_minute'),
+  sessions_per_contact_day: limit('sessions_per_contact_day'),
+  sessions_per_day: limit('sessions_per_day'),
+});
+
+/** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
+const notices = z.strictObject({ include_summary: flag('notices.include_summary') });
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -120,10 +185,27 @@ export const settingsDocument = z.strictObject({
   /** Optional: a document without it keeps everything (`retentionOf`). */
   retention: retention.optional(),
   adapters: z.record(capabilityId, adapterChoice.nullable()),
+  // Optional, so a document stored before them parses unchanged; the version is not bumped.
+  channels: channels.optional(),
+  text: text.optional(),
+  notices: notices.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export type AdapterChoice = z.infer<typeof adapterChoice>;
+export type ChannelEntry = z.infer<typeof channelEntry>;
+export type TextLimits = { [K in TextLimitKey]: number };
+
+/** The text limits of a document, each stored value or its default. */
+export function textLimitsOf(document: SettingsDocument): TextLimits {
+  const stored = document.text ?? {};
+  return {
+    idle_minutes: stored.idle_minutes ?? TEXT_LIMITS.idle_minutes.default,
+    messages_per_minute: stored.messages_per_minute ?? TEXT_LIMITS.messages_per_minute.default,
+    sessions_per_contact_day: stored.sessions_per_contact_day ?? TEXT_LIMITS.sessions_per_contact_day.default,
+    sessions_per_day: stored.sessions_per_day ?? TEXT_LIMITS.sessions_per_day.default,
+  };
+}
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {

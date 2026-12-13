@@ -10,6 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { createNoticeDispatcher } from '../channels/notices.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
@@ -37,7 +38,14 @@ import { storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
-import { createSettingsChooser, createSettingsServices } from '../settings/service.js';
+import { textLimitsOf } from '../settings/schema.js';
+import {
+  createSettingsChooser,
+  createSettingsServices,
+  readSettings,
+  receptionistSettings,
+} from '../settings/service.js';
+import { readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { readTunnelStatus } from '../tunnel/status.js';
@@ -53,6 +61,9 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
+import { createChannelsServices } from './channels-services.js';
+import type { ConnectedChannelView } from './connected-channels.js';
+import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { hasRetentionPeriod, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
@@ -89,6 +100,8 @@ export interface StartServiceOptions {
   mechanism?: AdapterMechanism;
   /** Test seam: the start hooks to run instead of the static `startHooks` list. */
   hooks?: readonly StartHook[];
+  /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
+  channelsPollMs?: number;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -104,6 +117,8 @@ export interface StartedService {
   readonly listeners: Listeners;
   /** The process's conversation event bus and live journal; the event stream follows them. */
   readonly events: { readonly bus: ConversationEventBus; readonly journal: LiveJournal };
+  /** Every ready receptionist's connected text channels as they stand now. */
+  channels(): { slug: string; channels: ConnectedChannelView[] }[];
   close(): Promise<void>;
 }
 
@@ -147,9 +162,8 @@ export function instanceServices(
   mechanism: AdapterMechanism = createAdapterMechanism(),
 ): OperationServices {
   // The settings services check an adapter choice against this mechanism's registry.
-  const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = createSettingsServices({
-    registry: mechanism.registry,
-  });
+  const settingsServices = createSettingsServices({ registry: mechanism.registry });
+  const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
@@ -210,6 +224,12 @@ export function instanceServices(
     setAdapter,
     showInstallSettings,
     setInstallSetting,
+    // Without the running side: a change here is read by the running service within seconds.
+    channels: createChannelsServices({
+      registry: mechanism.registry,
+      settings: settingsServices,
+      open: (home) => mechanism.open(home),
+    }),
     recordUiAudit,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -325,10 +345,64 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           live,
           warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
         });
+  // The connected text channels of every ready receptionist, side by side with its phone channel
+  // (channels plan 4.2). They need the stored settings, like the Talk page.
+  const warnFor = (slug: string, error: unknown, message: string) =>
+    logger.warn({ err: error, receptionist: slug }, message);
+  const connected: ConnectedSide | undefined =
+    mechanism.stored === undefined
+      ? undefined
+      : createConnectedSide({
+          home,
+          registry: mechanism.registry,
+          runtime: openedHome,
+          settings: mechanism.stored,
+          live,
+          async read(slug) {
+            // Asked every few seconds while calls are live, so it must never take a write lock.
+            const { document } = await readReceptionistFile(home, slug, readSettings);
+            return { channels: document.channels ?? [], text: textLimitsOf(document) };
+          },
+          ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
+          warn: warnFor,
+        });
+  const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
-    ...instanceServices(env, mechanism),
+    ...baseServices,
     ...live.services,
     ...(talk === undefined ? {} : { talk }),
+    ...(connected === undefined
+      ? {}
+      : {
+          channels: createChannelsServices({
+            registry: mechanism.registry,
+            settings: createSettingsServices({ registry: mechanism.registry }),
+            open: (h) => mechanism.open(h),
+            running: (h, slug) => (h === home ? connected.get(slug) : undefined),
+          }),
+          async receptionistStatus(h) {
+            const rows = await baseServices.receptionistStatus(h);
+            if (h !== home) return rows;
+            const views = new Map(connected.views().map((v) => [v.slug, v.channels]));
+            return rows.map((row) => {
+              const channels = views.get(row.slug);
+              if (channels === undefined || channels.length === 0) return row;
+              return {
+                ...row,
+                channels: channels.map(({ id, state, reason }) => ({
+                  adapter: id,
+                  state,
+                  ...(reason === undefined ? {} : { reason }),
+                })),
+              };
+            });
+          },
+          async doctor(h) {
+            const findings = await baseServices.doctor(h);
+            if (h === home) findings.push(...channelFindings(connected));
+            return findings;
+          },
+        }),
     // A removal runs in the CLI's process; the calls it must not delete under are here.
     liveRemoval: createLiveRemoval({
       home,
@@ -339,6 +413,27 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     }),
   };
   const records = createCallRecordsService();
+  // One notice per taken message, or per conversation that needs the operator, to every running
+  // operator-only channel (channels plan 4.3). The caller's text only with `notices.include_summary`.
+  let operatorUrl: string | undefined;
+  const notices =
+    connected === undefined
+      ? undefined
+      : createNoticeDispatcher({
+          bus,
+          channelsOf: (slug) => connected.get(slug),
+          async includeSummary(slug) {
+            const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
+            return document.notices?.include_summary === true;
+          },
+          async summary(slug, messageId) {
+            const parsed = parseSlug(slug);
+            if (!parsed.ok) return undefined;
+            return (await (await records.callRecords(home, parsed.slug)).getMessage(messageId))?.summary;
+          },
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
   const streams = createEventStream({
     bus,
     journal,
@@ -361,6 +456,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   let stopHooks: () => Promise<void>;
   let closing: Promise<void> | undefined;
   try {
+    // One channel that cannot start is reported with its reason; the phone and the rest still run.
+    await connected?.start(receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug));
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
       const open = openedHome();
@@ -369,8 +466,13 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       mount = createMount({
         adapters: routed,
         resolveBinding: (routeId) => bindings.resolveBinding(routeId),
-        // Asked on every request and never kept, so a settings revision serves the next request.
-        resolve: (scopeId, capability) => open.resolver.get(scopeId, capability),
+        // Asked on every request and never kept, so a settings revision serves the next request. A
+        // connected text channel answers its own routes while it runs; once it stops or is
+        // disconnected its binding names an adapter the resolver does not return, and is refused.
+        resolve: channelAwareResolve(
+          (scopeId, capability) => open.resolver.get(scopeId, capability),
+          (scopeId) => connected?.get(scopeId),
+        ),
         onFault: ({ stage, adapterId, error }) => logger.warn({ err: error, stage, adapterId }, 'public route failed'),
       });
     }
@@ -443,12 +545,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   } catch (error) {
     streams.dispose();
     await talk?.dispose().catch(() => undefined);
+    notices?.close();
+    await connected?.close().catch(() => undefined);
     live.close();
     journal.close();
     await closePublicSide().catch(() => undefined);
     throw error;
   }
 
+  operatorUrl = urlOf(listeners.operator);
   // What is older than a receptionist's retention period is deleted now and once a day.
   const retention: RetentionSchedule = startRetention({
     receptionists: () => receptionistStatus(home),
@@ -458,13 +563,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   });
 
   return {
-    operatorUrl: urlOf(listeners.operator),
+    operatorUrl,
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
     receptionists,
     // Without the public listener nothing can reach a routed adapter.
     answering: listeners.public === undefined ? [] : answering,
     listeners,
     events: { bus, journal },
+    channels: () => connected?.views() ?? [],
     // Streams end first so no client holds a listener open, then hooks, newest first, then the listeners, then what the public side held open. A second call waits for the first.
     close() {
       closing ??= (async () => {
@@ -476,6 +582,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
         await talk?.dispose();
+        // Each connected channel's signal is aborted once; its open sessions finish and are recorded,
+        // and the notices of their outcomes are sent before the channels go.
+        await notices?.settled();
+        notices?.close();
+        await connected?.close();
         await closePublicSide();
         journal.close();
       })();
@@ -484,7 +595,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   };
 }
 
-/** True when a ready receptionist's settings name one of the adapters that declare routes. */
+/** The ready receptionists whose settings name an adapter that declares routes, as a channel or a connected text channel. */
 async function usingRoutedAdapter(
   mechanism: AdapterMechanism,
   home: HomePath,
@@ -496,6 +607,17 @@ async function usingRoutedAdapter(
   try {
     for (const receptionist of receptionists) {
       if (receptionist.state !== 'ready') continue;
+      // A connected text channel whose adapter declares routes is answered on the public listener too.
+      try {
+        const stored = await receptionistSettings(home, receptionist.slug as Slug);
+        const entries = stored.ok ? (stored.settings.document.channels ?? []) : [];
+        if (entries.some((entry) => routed.some((adapter) => adapter.adapterId === entry.id))) {
+          slugs.push(receptionist.slug);
+          continue;
+        }
+      } catch {
+        // As below: the settings check reports settings that cannot be read.
+      }
       for (const adapter of routed) {
         try {
           const choice = await open.choose(receptionist.slug as Slug, adapter.capability);
@@ -639,4 +761,23 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     open,
     doctor: (home) => homeAdapterFindings(core, home),
   };
+}
+
+/** A connected channel that did not start, as a doctor finding with its reason. */
+function channelFindings(connected: ConnectedSide): DoctorFinding[] {
+  const findings: DoctorFinding[] = [];
+  for (const { slug, channels } of connected.views()) {
+    for (const channel of channels) {
+      if (channel.state === 'running') {
+        findings.push({ level: 'ok', message: `${slug} ${channel.id}: running for ${channel.audience}.` });
+      } else if (channel.state === 'failed') {
+        findings.push({
+          level: 'fail',
+          message: `${slug} ${channel.id}: did not start: ${channel.reason ?? 'unknown reason'}`,
+          fix: `Fix the cause named above, or run cardea channels disconnect ${slug} ${channel.id}.`,
+        });
+      }
+    }
+  }
+  return findings;
 }
