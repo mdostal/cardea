@@ -116,6 +116,22 @@ const CASES: Case[] = [
   },
 ];
 
+describe('noteActivity', () => {
+  it('restarts the silence count and nothing else', async () => {
+    const clock = fakeClock();
+    const conversation = await start({ clock, limits: limits({ maxSilenceMs: 3_000, maxDurationMs: 10_000 }) });
+    for (let i = 0; i < 3; i += 1) {
+      clock.advance(3_000);
+      conversation.noteActivity();
+      expect(conversation.tick()).toBeUndefined();
+    }
+    expect(conversation.state()).toMatchObject({ turns: 0, history: [] });
+    clock.advance(1_001);
+    conversation.noteActivity();
+    expect(conversation.tick()).toEqual({ verdict: 'end', reason: 'limit_duration' });
+  });
+});
+
 describe('limits (S1.10)', () => {
   it.each(CASES)('limit $name ends the conversation', async (c) => {
     const clock = fakeClock();

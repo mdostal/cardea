@@ -25,6 +25,7 @@ import {
   type SetupMessage,
   textMessage,
 } from './codec.js';
+import { speechMs } from './speech-time.js';
 
 /** The socket the channel hands the runtime: one carrier connection, text frames only. */
 export interface RelaySocket {
@@ -131,6 +132,8 @@ export function createRelaySession(
   let inFlight: AbortController | undefined;
   let queue: Promise<void> = Promise.resolve();
   const dtmfTimes: number[] = [];
+  /** When the line the carrier is speaking should be over; the carrier does not say when it is. */
+  let speakingUntil = opts.clock.now() + speechMs(conversation.openingLine ?? '');
 
   let resolveDone: (end: RelayEnd) => void = () => {};
   const done = new Promise<RelayEnd>((resolve) => {
@@ -169,6 +172,12 @@ export function createRelaySession(
     }
     emit({ type: 'ended', by: end.by });
     resolveDone(end);
+  };
+
+  /** Sends one line to be spoken and counts the time that takes: a line waits for the one before it. */
+  const say = (line: string, last: boolean): void => {
+    send(textMessage(line, { last, interruptible: opts.interruptible }));
+    speakingUntil = Math.max(speakingUntil, opts.clock.now()) + speechMs(line);
   };
 
   const endFromEngine = (closing: readonly string[]): void => {
@@ -213,7 +222,7 @@ export function createRelaySession(
       return;
     }
     lines.forEach((line, i) => {
-      send(textMessage(line, { last: i === lines.length - 1, interruptible: opts.interruptible }));
+      say(line, i === lines.length - 1);
     });
   };
 
@@ -230,8 +239,14 @@ export function createRelaySession(
         setup ??= message;
         return;
       case 'prompt':
-        // Partial prompts arrive only when asked for; a turn starts on the final one.
-        if (!message.last || message.voicePrompt.trim() === '') return;
+        if (message.voicePrompt.trim() === '') return;
+        // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
+        if (!message.last) {
+          conversation.noteActivity?.();
+          return;
+        }
+        // The caller has had their say, so the line before it is over, however long it was guessed to be.
+        speakingUntil = opts.clock.now();
         enqueue(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
         return;
       case 'dtmf': {
@@ -247,6 +262,7 @@ export function createRelaySession(
       }
       case 'interrupt':
         inFlight?.abort();
+        speakingUntil = opts.clock.now();
         conversation.noteInterrupted?.(message.utteranceUntilInterrupt);
         emit({ type: 'barge_in', heardText: message.utteranceUntilInterrupt });
         return;
@@ -261,9 +277,11 @@ export function createRelaySession(
   const timers = (() => {
     const handle = opts.timers.setInterval(() => {
       if (ended) return;
+      if (opts.clock.now() < speakingUntil) conversation.noteActivity?.();
       const verdict = conversation.tick();
       if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) {
-        endForLimit(verdict.reason, verdict.verdict, []);
+        const line = conversation.outcome()?.finalLine;
+        endForLimit(verdict.reason, verdict.verdict, line === undefined ? [] : [line]);
       }
     }, TICK_MS);
     let cleared = false;
@@ -319,7 +337,7 @@ export function createRelaySession(
     },
     speak(text) {
       mustBeLive();
-      send(textMessage(text, { last: true, interruptible: opts.interruptible }));
+      say(text, true);
     },
     handOff(targetId, handOffOpts) {
       mustBeLive();

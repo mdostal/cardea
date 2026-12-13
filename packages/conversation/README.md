@@ -39,6 +39,7 @@ The `@cardea/conversation/testing` entry exports `guardPipeline`, a test pipelin
 - **Model failure.** A malformed answer gets one repair call with a notice asking for the required format. A failed call (any `LlmError`, or any other error, counted as `unavailable`) speaks the apology line; a second failure in a row ends with the hand-off line, a `take_message` outcome and cause `model_failure`. A success resets the run.
 - **Abort.** When the per-turn signal or the session signal fires during a turn, the model call is abandoned and the turn emits nothing and records nothing. `end(cause)` aborts the session signal; after the end, the handler yields nothing.
 - **Interrupt.** `noteInterrupted(heard)` replaces the last assistant line in history with what the caller actually heard (or removes it when nothing was heard).
+- **Activity.** `noteActivity()` says somebody is speaking right now, so the silence limit counts from that moment. The engine sees text only: whoever speaks it calls this while a line is being spoken and while the other party is still talking. It changes nothing else.
 
 Limits are counted in code, outside the model, by the limit counter. Each breach ends the conversation with the scripted limit line, a `take_message` outcome, cause `limit` and the verdict `{ verdict: "end", reason }`:
 
@@ -48,7 +49,7 @@ Limits are counted in code, outside the model, by the limit counter. Each breach
 | `maxDurationMs` | time since creation, by the injected `Clock` | `limit_duration` |
 | `maxRepeatedReplies` | replies whose normalised text (lower case, runs of non-letters and non-digits to one space, trimmed) was already said in this session | `limit_repeat` |
 | `maxOutputCharsPerTurn` | characters of one reply | `limit_output` |
-| `maxSilenceMs` | time since the last activity, checked by `tick()` when no turn is running | `limit_silence` |
+| `maxSilenceMs` | time since the last turn, reply or `noteActivity()`, checked by `tick()` when no turn is running | `limit_silence` |
 | `maxTokensPerTurn` | output tokens of one model call; also sent as `maxOutputTokens` | `limit_tokens` |
 | `maxCostUnits` | input tokens plus four times output tokens, summed over the session (a proxy until the cost study, D40) | `limit_cost` |
 | `maxDtmfPerMinute` | DTMF digits in a sliding 60-second window | `limit_dtmf` |

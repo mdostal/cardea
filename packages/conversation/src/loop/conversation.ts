@@ -130,6 +130,12 @@ export interface Conversation {
   /** The caller cut the last reply short; history keeps only what was heard. */
   noteInterrupted(heardText: string): void;
   /**
+   * Somebody is speaking right now, either side: the silence limit counts from here. The channel or
+   * runtime calls it while a line is being spoken and while the other party is still talking; the
+   * engine cannot see either. Nothing else changes, and the duration limit keeps counting.
+   */
+  noteActivity(): void;
+  /**
    * Adds a line exchanged outside a model turn to the history, as it happens: the other party's as
    * `party`, whatever was said to them as `assistant`. The model is not called, and the line is
    * history only: never a rule, a notice or a context part. The limits and the monitor see a party
@@ -545,6 +551,10 @@ export async function createConversation(
     }
   };
 
+  const noteActivity = (): void => {
+    lastActivity = cfg.clock.now();
+  };
+
   const noteExchange = (line: ExchangedLine): GuardVerdict | undefined => {
     if ('party' in line) checkTurn(line.party);
     if (current) return undefined;
@@ -580,6 +590,7 @@ export async function createConversation(
     signal: session.signal,
     tick,
     noteInterrupted,
+    noteActivity,
     noteExchange,
     outcome: () => current,
     state,
