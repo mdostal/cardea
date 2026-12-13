@@ -10,9 +10,8 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
-const { serveMemoryStdio } = await import('../adapters/memory/mcp/bundled-server.js');
 const { startMcpStdio } = await import('../control/mcp/stdio.js');
-const { cliWiring, cliStartService, cliOpenTalk } = await import('./services.js');
+const { cliWiring, cliStartService, cliStartMemoryServer, cliOpenTalk } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal } = await import('./prompt.js');
@@ -53,9 +52,7 @@ const program = createProgram({
     process.once('SIGTERM', stop);
     return 0;
   },
-  startMemoryServer: async (filePath) => {
-    await serveMemoryStdio({ filePath });
-  },
+  startMemoryServer: cliStartMemoryServer,
   openTalk: cliOpenTalk(process.env),
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
