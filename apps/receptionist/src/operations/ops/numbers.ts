@@ -13,6 +13,9 @@ import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, PhoneNumberServices } from '../types.js';
 import { slugField } from './fields.js';
 
+/** The CLI group name for the numbers operations. */
+export const NUMBERS_COMMAND = 'numbers';
+
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
   via: ctx.via,

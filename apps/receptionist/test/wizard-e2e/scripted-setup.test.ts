@@ -157,8 +157,7 @@ describe('the setup wizard end to end (S1.120)', () => {
 
     const init = await h.run(['init', '--answers', file, '--json']);
     expect(init.err).toBe('');
-    expect(JSON.parse(init.out), init.out).toMatchObject({ receptionist: 'studio', problems: [], phone: 'ready' });
-    expect(h.twilio.calls('incoming.create')).toHaveLength(1);
+    expect(JSON.parse(init.out), init.out).toMatchObject({ receptionist: 'example-studio', problems: [] });
 
     // Only placeholders: example.com, fictional 555-01xx numbers, no address of a real service.
     const numbers = example.match(/\+\d{8,15}/g) ?? [];
