@@ -62,7 +62,8 @@ describe('M5.12 FTS5 query quoting', () => {
 
       // Plain word matching works even inside a hostile-looking query.
       const hits = await graph.search('title:alpha NEAR/2 "beta"');
-      expect(hits.map((h) => h.node.id)).toEqual(['doc-1']);
+      // The public entry is a node too, so the operator's own search finds both.
+      expect(hits.map((h) => h.node.id).sort()).toEqual(['doc-1', 'pub-1']);
       const pubHits = await memory.public().search!('title:alpha NEAR/2 "beta"');
       expect(pubHits.map((e) => e.id)).toEqual(['pub-1']);
 

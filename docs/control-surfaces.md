@@ -117,6 +117,13 @@ Each operation reads only the named receptionist's own file (D10).
 
 A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept, and those after the operator started it again. Retention and deletion of these records come in E5.
 
+## Knowledge
+
+| Operation | CLI | Scopes | Returns |
+| --- | --- | --- | --- |
+| `knowledge.public` | `cardea knowledge public <slug>` | `read_sensitive` | Exactly what a caller could hear from the receptionist: id, kind (`faq`, `offer`, `info`), title, body and date of each public entry. It reads through the same door as a conversation (`docs/memory.md`). Only operator-written text is public, so the fields are plain |
+| `doctor.fix` | `cardea doctor --fix` | `write` | Rebuilds each receptionist's public knowledge from its entries and says what changed, as `doctor` findings. It makes nothing public that was not |
+
 ## Live calls and call events
 
 | Operation | CLI | Scopes | Returns |

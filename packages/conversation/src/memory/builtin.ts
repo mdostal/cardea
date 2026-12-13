@@ -170,11 +170,46 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
           return Object.freeze(results);
         };
 
-  const reader: PublicKnowledgeReader = Object.freeze({
+  const ownReader: PublicKnowledgeReader = Object.freeze({
     list: publicEntries,
     get: async (id: string) => (await publicEntries()).find((item) => item.id === id),
     ...(publicSearch !== undefined ? { search: publicSearch } : {}),
   });
+  const reader: PublicKnowledgeReader = graphStorage?.publicReader ?? ownReader;
+
+  /**
+   * Keeps the node of a public entry that was stored with `put` in step with its record, for a
+   * storage that projects nodes itself. A node the graph holds for another reason is left as it is.
+   */
+  const syncEntryNode = async (
+    graph: GraphStorage,
+    key: string,
+    previous: PublicEntry | undefined,
+    next: PublicEntry | undefined,
+    provenance: StoredNodeRow['provenance'],
+  ): Promise<void> => {
+    if (previous !== undefined && previous.id !== next?.id) {
+      if ((await graph.getNode(previous.id))?.props.key === key) {
+        await graph.deleteNode(previous.id);
+        await graph.removeText('all', previous.id);
+      }
+    }
+    if (next === undefined) return;
+    const held = await graph.getNode(next.id);
+    if (held !== undefined && held.props.key !== key) return;
+    await graph.putNode({
+      id: next.id,
+      kind: next.kind,
+      title: next.title,
+      body: next.body,
+      props: { key },
+      visibility: 'public',
+      provenance,
+      created_at: held?.created_at ?? next.updated_at,
+      updated_at: next.updated_at,
+    });
+    await graph.indexText('all', next.id, next.title, next.body);
+  };
 
   const features: MemoryFeatures = Object.freeze({
     graph: graphStorage !== undefined,
@@ -224,7 +259,7 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
           await graphStorage.deleteKeysForNode(id);
           await graphStorage.deleteEdgesForNode(id);
           await graphStorage.removeText('all', id);
-          await graphStorage.removeText('public', id);
+          if (graphStorage.publicReader === undefined) await graphStorage.removeText('public', id);
           return deleted;
         });
       },
@@ -353,7 +388,7 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
               keysRemoved += await graphStorage.deleteKeysForNode(node.id);
               edgesRemoved += await graphStorage.deleteEdgesForNode(node.id);
               await graphStorage.removeText('all', node.id);
-              await graphStorage.removeText('public', node.id);
+              if (graphStorage.publicReader === undefined) await graphStorage.removeText('public', node.id);
             }
             const kvKeys = await readStringList(contactIndexKey(contactId));
             let recordsRemoved = 0;
@@ -393,6 +428,7 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
       const { json, contactId, visibility, provenance } = checkPut(key, value, putOpts);
       const parsedValue: unknown = JSON.parse(json);
       await serial(async () => {
+        const before = contactId === undefined ? parsePublicEntry((await stored(undefined, key))?.value) : undefined;
         await storage.set(slot(contactId, key), JSON.stringify({ v: 1, value: parsedValue, visibility, provenance }));
         if (contactId !== undefined) {
           await trackContactKey(contactId, key);
@@ -405,7 +441,9 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
         if (visibility !== 'public' && listed) {
           await storage.set(PUBLIC_INDEX, JSON.stringify(index.filter((item) => item !== key)));
         }
-        if (graphStorage !== undefined) {
+        if (graphStorage?.publicReader !== undefined) {
+          await syncEntryNode(graphStorage, key, before, parsedPublic, provenance);
+        } else if (graphStorage !== undefined) {
           if (parsedPublic !== undefined) {
             await graphStorage.indexText('public', parsedPublic.id, parsedPublic.title, parsedPublic.body);
           } else {

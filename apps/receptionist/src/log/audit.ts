@@ -121,6 +121,13 @@ export type CarrierStopReason = (typeof CARRIER_STOP_REASONS)[number];
 export const TAKEOVER_ACTION = 'takeover_action';
 export const TAKEOVER_ACTIONS = ['say', 'take', 'release', 'forward_now', 'end'] as const;
 
+/**
+ * A row of the public projection was not handed out (D38): it was no valid entry, or its node does not
+ * give it. The row names the entry's id and the closed reason, never its text.
+ */
+export const PUBLIC_ENTRY_DROPPED = 'public_entry_dropped';
+export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const;
+
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -132,6 +139,7 @@ export const AUDIT_KINDS = [
   ...RECORD_AUDIT_KINDS,
   RECORDING_STATE_CHANGED,
   TAKEOVER_ACTION,
+  PUBLIC_ENTRY_DROPPED,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -310,6 +318,12 @@ const auditRow = z
       action: z.enum(TAKEOVER_ACTIONS),
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),
+    z.strictObject({
+      kind: z.literal(PUBLIC_ENTRY_DROPPED),
+      ...base,
+      subjectId: typedId.optional(),
+      reason: z.enum(PUBLIC_ENTRY_DROP_REASONS),
+    }),
   ])
   .superRefine((row, ctx) => {
     if (row.kind !== SETTINGS_CHANGED) return;
@@ -459,6 +473,13 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, from_value, to_value, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.sessionId, r.from, r.to, r.reason, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.kind === PUBLIC_ENTRY_DROPPED) {
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, reason, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId ?? null, r.reason, ...meta],
     );
     return;
   }

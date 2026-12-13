@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import type { MemoryProvenance } from '@cardea/conversation';
 import { type GraphStorage, KNOWLEDGE_ID_PATTERN, PublicEntrySchema } from '@cardea/conversation/public';
+import { rebuildProjection } from '../../../knowledge/projection.js';
 import type { SqlStore } from './graph-storage.js';
 
 function readProvenance(stored: unknown): MemoryProvenance {
@@ -36,8 +37,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Copies existing `memory.builtin` records in `adapter_kv` into `kg_nodes`, `kg_fts`, `kg_public`
- * and `kg_public_fts`. Idempotent: a marker row ensures it runs at most once per database.
+ * Copies existing `memory.builtin` records in `adapter_kv` into `kg_nodes` and `kg_fts`, then builds
+ * the public projection from the nodes. A public record the operator did not write becomes a node, but
+ * never part of the projection. Idempotent: a marker row ensures it runs at most once per database.
  */
 export async function moveKvToGraph(db: SqlStore, graphStorage: GraphStorage): Promise<MoveKvResult> {
   const marker = await db.get<{ value: string }>('select value from adapter_kv where key = ?', [KV_MOVE_MARKER_KEY]);
@@ -132,21 +134,11 @@ export async function moveKvToGraph(db: SqlStore, graphStorage: GraphStorage): P
         updated_at: parsed.updated_at,
       });
       await graphStorage.indexText('all', parsed.id, parsed.title, parsed.body);
-      await db.run(
-        `insert into kg_public (id, kind, title, body, updated_at)
-         values (?, ?, ?, ?, ?)
-         on conflict (id) do update set
-           kind = excluded.kind,
-           title = excluded.title,
-           body = excluded.body,
-           updated_at = excluded.updated_at`,
-        [parsed.id, parsed.kind, parsed.title, parsed.body, parsed.updated_at],
-      );
-      await graphStorage.indexText('public', parsed.id, parsed.title, parsed.body);
       publicEntries++;
     }
   }
 
+  await rebuildProjection(db);
   await db.run('insert into adapter_kv (key, value) values (?, ?) on conflict (key) do nothing', [
     KV_MOVE_MARKER_KEY,
     now,

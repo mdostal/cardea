@@ -21,14 +21,17 @@
 // removed and built again, and when it does not it is refused and left as it is.
 import { closeSync, constants, lstatSync, readFileSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DoctorFinding } from '@cardea/conversation';
+import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import { z } from 'zod';
 import { callRecordsFromStores } from '../calls/sqlite-store.js';
 import { mkdirPrivate, openPrivate } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { createOperatorToken, readOperatorToken } from '../home/token.js';
+import { projectionIsCurrent, rebuildProjection } from '../knowledge/projection.js';
+import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { newOpaqueId } from '../log/audit.js';
 import type {
-  CallRecordsAccess,
   CreateResult,
   InitItem,
   InitResult,
@@ -748,33 +751,82 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
 }
 
 /**
- * One receptionist's messages and call records (s1-call-records-ops). The registry and the
- * receptionist handles of a home stay open for the life of the process, one set per home, and only
- * the named receptionist's own file is opened (D10).
+ * One receptionist's messages and call records (s1-call-records-ops), and its public knowledge. The
+ * registry and the receptionist handles of a home stay open for the life of the process, one set per
+ * home, and only the named receptionist's own file is opened (D10).
  */
-export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> {
-  const homes = new Map<HomePath, Promise<(slug: Slug) => Promise<CallRecordsAccess>>>();
+export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> & {
+  publicKnowledge(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
+  /** Says which receptionist's public knowledge is not what its entries give; with `fix`, rebuilds each. */
+  publicKnowledgeFindings(home: HomePath, opts?: { fix?: boolean }): Promise<DoctorFinding[]>;
+} {
+  const homes = new Map<HomePath, Promise<ReceptionistStores>>();
+  const storesOf = (home: HomePath): Promise<ReceptionistStores> => {
+    if (!isInitialised(home)) return Promise.reject(new Error(notInitialised(home)));
+    let stores = homes.get(home);
+    if (stores === undefined) {
+      stores = openSystemStore(home).then((registry) => new ReceptionistStores(home, registry));
+      homes.set(home, stores);
+      stores.catch(() => homes.delete(home));
+    }
+    return stores;
+  };
   return {
-    callRecords: async (home, slug) => {
-      if (!isInitialised(home)) throw new Error(notInitialised(home));
-      let records = homes.get(home);
-      if (records === undefined) {
-        records = openSystemStore(home).then((registry) =>
-          callRecordsFromStores(new ReceptionistStores(home, registry)),
-        );
-        homes.set(home, records);
-        records.catch(() => homes.delete(home));
+    callRecords: async (home, slug) => callRecordsFromStores(await storesOf(home))(slug),
+    publicKnowledge: async (home, slug) => publicKnowledgeFor(await (await storesOf(home)).get(slug)),
+    async publicKnowledgeFindings(home, { fix = false } = {}) {
+      const stores = await storesOf(home);
+      const findings: DoctorFinding[] = [];
+      for (const { slug, state } of await listReceptionists(home)) {
+        // One that is blocked or being removed is reported by the checks that say why.
+        if (state !== 'ready') continue;
+        try {
+          const store = await stores.get(slug);
+          const current = await projectionIsCurrent(store);
+          if (!fix) {
+            if (current) continue;
+            findings.push({
+              level: 'warn',
+              message: `${slug}: the public knowledge does not match its entries; what differs is never said to a caller.`,
+              fix: 'Run cardea doctor --fix to rebuild it.',
+            });
+            continue;
+          }
+          const { before, after } = await rebuildProjection(store);
+          findings.push({
+            level: 'ok',
+            message: current
+              ? `${slug}: the public knowledge was up to date (${after} entries).`
+              : `${slug}: rebuilt the public knowledge: ${after} entries, ${before} before.`,
+          });
+        } catch (error) {
+          findings.push({
+            level: fix ? 'fail' : 'warn',
+            message: `${slug}: the public knowledge could not be ${fix ? 'rebuilt' : 'checked'}: ${reasonOf(error)}`,
+            fix: 'Fix the cause named above and run cardea doctor again.',
+          });
+        }
       }
-      return (await records)(slug);
+      return findings;
     },
   };
 }
 
+const records = createCallRecordsService();
+
+/** The `doctor` findings about public knowledge. */
+export const { publicKnowledgeFindings } = records;
+
 /**
- * The registry and call-record functions of `ctx.services`. `initInstance` and `createReceptionist`
+ * The registry, call-record and public-knowledge functions of `ctx.services`. `initInstance` and `createReceptionist`
  * reach the operations through the setup wizard (wizard/setup.ts), which ends in the functions above.
  */
-export const coreServices: Pick<OperationServices, 'listReceptionists' | 'callRecords'> = {
+export const coreServices: Pick<
+  OperationServices,
+  'listReceptionists' | 'callRecords' | 'publicKnowledge' | 'doctorFix'
+> = {
   listReceptionists,
-  ...createCallRecordsService(),
+  callRecords: records.callRecords,
+  publicKnowledge: records.publicKnowledge,
+  doctorFix: (home) => records.publicKnowledgeFindings(home, { fix: true }),
 };
