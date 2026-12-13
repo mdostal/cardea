@@ -97,3 +97,17 @@ export function createDoctorContext(opts: {
     env: (name) => opts.env(name),
   });
 }
+
+/**
+ * The stored form of one adapter's storage key: `<adapter-id>/<key>`. An
+ * adapter id holds no `/`, so the first `/` always ends the prefix and one
+ * adapter's keys can never fall inside another's. Every `ScopeStorage` a host
+ * hands out goes through this, so an adapter addresses only its own prefix.
+ */
+export function adapterStorageKey(adapterId: string, key: string): string {
+  if (typeof adapterId !== 'string' || adapterId.length === 0 || adapterId.includes('/')) {
+    throw new TypeError('an adapter id must be a non-empty string without "/"');
+  }
+  if (typeof key !== 'string' || key.length === 0) throw new TypeError('a storage key must be a non-empty string');
+  return `${adapterId}/${key}`;
+}
