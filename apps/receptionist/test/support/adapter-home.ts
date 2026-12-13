@@ -71,6 +71,7 @@ export function adapterCli(home: HomePath, opts: AdapterMechanismOptions = {}): 
     initInstance: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     createReceptionist: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     listReceptionists: vi.fn(async () => []),
+    receptionistStatus: vi.fn(async () => []),
     callRecords: vi.fn(async () => {
       throw new Error('callRecords is not used here');
     }),
