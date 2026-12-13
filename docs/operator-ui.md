@@ -201,6 +201,29 @@ schema accepts, and every untrusted field they read is one the schema marks. The
 `ui.calls_list_render_ms` (`test/screens/list-metric.test.tsx`) reports the median of ten renders of
 200 calls; the target is 100 ms.
 
+## Talk page
+
+`/talk` (`src/screens/Talk.tsx`) is a typed test conversation in which the operator is the caller
+("You are the caller in this test"). "Start" calls `talk.start` with the selected receptionist, the
+text box calls `talk.say` with each line, and "End" calls `talk.end`. The conversation runs on the
+local channel of the operator service (`apps/receptionist/src/channels/local/`), on the same host as
+every other channel.
+
+- **Transcript**: drawn only from the event stream, opened for the session `talk.start` returned and
+  filtered to it, then reduced and drawn like the live panel. The replies `talk.say` returns sit in
+  the envelope's `untrusted` part and are not drawn.
+- **Outcome**: one line from trusted codes and the configured target's label: "Would forward to
+  <label> (simulated)." or "Message taken.". A forward is never dialled from this page.
+- **Limits**: two open test conversations per receptionist; a third start shows the server's message.
+  A conversation idle for 5 minutes ends through the silence limit.
+- **Voice note**: `talk.voice` says only whether local voice is configured. When it is, the page says
+  the voice page is opened from the link `cardea start` prints on this computer; it never shows a voice
+  link or anything that holds a token. When it is not, the page says nothing about voice.
+- **Scopes**: `talk.start`, `talk.say` and `talk.end` need `write`; `talk.voice` needs `read`.
+
+`test/screens/talk.test.tsx` covers a typed conversation from start to outcome, the voice note, and
+that the page sends what the talk operations accept.
+
 ## Development against a running listener
 
 ```

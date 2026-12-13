@@ -194,6 +194,12 @@ cardea talk studio --config ./screening.json \
 
 No flag takes a secret. Until the setup wizard sets up the model, a typed session reads it from the environment, for this check only: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
 
+### Talk to it in the browser
+
+The operator UI's Talk page (`/talk`) holds the same kind of typed test conversation from the browser: you are the caller, "Start" opens a conversation with the selected receptionist, each line you type is one caller turn, and "End" hangs up. It runs on the local channel (`channel.local`) of the operator service, on the same host as every other channel, so the engine, forwarding gate, output guard and monitor are the ones a call gets. A forward is simulated and shows as `would forward to <label> (simulated)`; a taken message shows as `message taken`. The transcript is drawn from the event stream. What you type is caller text with no extra trust, and the replies come back only as marked untrusted data. A receptionist holds at most two of these conversations at once, and one left idle for 5 minutes ends through the silence limit (a message is taken).
+
+The page calls four operations, also on the CLI as `cardea talk-session start <slug> [--caller <label>]`, `say <session> <text>`, `end <session>` and `voice <slug>`: `talk.start`, `talk.say` and `talk.end` need `write`, and `talk.voice` (`read`) says only whether local voice is set up, never a link or token. The sessions live in the running operator service, so a one-shot `cardea talk-session start` with no service running fails and says to run `cardea start`. When local voice is set up, the page says that the voice page is opened from the link `cardea start` prints on this computer. `cardea talk` is unchanged.
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).
