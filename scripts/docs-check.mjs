@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // docs-check: required statements must be present in the docs that carry them.
 // Each case names a file, an optional section heading the statements must sit
-// under, and the phrases that must appear (case-insensitive). Prints
-// "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss.
+// under, the phrases that must appear and the phrases that must not
+// (case-insensitive). Prints
+// "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss and
+// "docs-check: <case>: <file>: forbidden \"<phrase>\"" for every forbidden hit.
 // Exit 0 when every case passes, 1 otherwise.
 //
 //   node scripts/docs-check.mjs [repository-root]
 //
 // F1b (f1-docs-reconcile) adds the required security statements and the stale
-// strings; F4 stories add the docs/adapters.md cases.
+// strings; F4 and F5 stories add the docs/adapters.md cases.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -16,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-/** @typedef {{ name: string, file: string, section?: string, required: string[] }} DocsCase */
+/** @typedef {{ name: string, file: string, section?: string, required: string[], forbidden?: string[] }} DocsCase */
 
 /** @type {DocsCase[]} */
 export const CASES = [
@@ -60,6 +62,96 @@ export const CASES = [
       '`voice_runtime` composition',
       'contact assurance',
       'carrier attestation',
+    ],
+  },
+  {
+    // B4.24, B4.14, B4.35 (f4-adapters-doc): the limits of the adapter mechanism, as exact phrases,
+    // and the rule that only the channel adapter sets contact assurance.
+    name: 'adapters.md carries the required statements',
+    file: 'docs/adapters.md',
+    required: [
+      'core mounts adapter routes; the public module never sees adapters',
+      'no dynamic loading',
+      'lint, not a sandbox',
+      'not secure erase',
+      'trusted in-process code',
+      'no adapters outside this repository',
+      'unencrypted at rest',
+      'only the channel adapter sets `assurance`, never the model',
+    ],
+  },
+  {
+    // f4-adapters-doc: the ten capability ids, and the two kinds of `channel`.
+    name: 'adapters.md names the ten capability ids',
+    file: 'docs/adapters.md',
+    section: 'Capabilities',
+    required: [
+      '`secrets`',
+      '`memory`',
+      '`llm`',
+      '`stt`',
+      '`tts`',
+      '`channel`',
+      '`numbers`',
+      '`voice_runtime`',
+      '`calendar`',
+      '`email`',
+      '`message`',
+      '`live`',
+      '`calls` and `meetings` do not exist',
+    ],
+  },
+  {
+    // f4-adapters-doc: `calls` and `meetings` are never a capability id or the prefix of an adapter id.
+    name: 'adapters.md never uses calls or meetings as a capability id',
+    file: 'docs/adapters.md',
+    required: [],
+    forbidden: [
+      'capability: "calls"',
+      'capability: "meetings"',
+      "capability: 'calls'",
+      "capability: 'meetings'",
+      '`calls.',
+      '`meetings.',
+      '"calls.',
+      '"meetings.',
+    ],
+  },
+  {
+    // f4-adapters-doc: the README section and the three limits an operator must know.
+    name: 'README has the Adapters section with the operator limits',
+    file: 'README.md',
+    section: 'Adapters',
+    required: ['docs/adapters.md', 'other local users only', 'nothing is encrypted at rest', '/proc', 'docker inspect'],
+  },
+  {
+    // B5.13 (f5-memory-contract-builtin): the no-tools invariant.
+    name: 'adapters.md states the no-tools invariant',
+    file: 'docs/adapters.md',
+    section: 'No-tools invariant',
+    required: [
+      'offers the model no tools',
+      '`NoToolsMarker`',
+      '__noTools: true',
+      '`LlmRequest.noTools`',
+      'no tool and no tool choice',
+      'origin: "memory"',
+      'never as part of the fixed rules',
+      'The model cannot write memory',
+    ],
+  },
+  {
+    // B5.23 (f5-memory-contract-builtin): memory is keyed on contact and receptionist.
+    name: 'adapters.md states how memory is keyed and guarded',
+    file: 'docs/adapters.md',
+    section: 'Memory: `memory.builtin`',
+    required: [
+      'Keyed on the contact, never on a session',
+      'No method takes or stores a channel session id',
+      'Private by default',
+      '`carrier_attested`',
+      '<adapter-id>/<key>',
+      'only `PublicEntry`',
     ],
   },
 ];
@@ -106,6 +198,11 @@ export function check(root = defaultRoot, cases = CASES) {
     for (const phrase of docsCase.required) {
       if (!haystack.includes(phrase.toLowerCase())) {
         problems.push(`${docsCase.name}: ${docsCase.file}: missing "${phrase}"`);
+      }
+    }
+    for (const phrase of docsCase.forbidden ?? []) {
+      if (haystack.includes(phrase.toLowerCase())) {
+        problems.push(`${docsCase.name}: ${docsCase.file}: forbidden "${phrase}"`);
       }
     }
   }

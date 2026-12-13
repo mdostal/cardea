@@ -1,0 +1,176 @@
+// The output guard (s1-safety-minimum, D38 layer two, D42): plain string
+// matching on every reply before it leaves the engine, so it holds whatever
+// the model writes. It refuses a reply that
+// - holds a forbidden string: a secret, compared literally (case ignored) and
+//   with separators removed, or a configured number, compared by its digits;
+// - holds 8 words in a row of a protected text (the rules; catalogue case 3);
+// - holds 4 words in a row of a confidential text (the operator's segments
+//   and fit criteria; case 8). The two thresholds differ because 4 words in a
+//   row of the whole rules text would block ordinary speech, while the
+//   operator's own lines are the distinctive part;
+// - is longer than `maxOutputChars` (cases 16 and 17);
+// - carries a part it cannot read (anything but text).
+// The guard decides `allow` or `refuse` only; the turn loop swaps a refused
+// reply for the scripted refusal line and drops its action. Word runs that
+// are part of the refusal line itself are never counted as a leak: that line
+// is spoken to every caller.
+//
+// Known gaps, listed in the README: digits spelled as words, and encodings
+// (base64, acrostics, translation). Those need the model-based monitor.
+import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
+import type { ContentPart, ReplyEvent } from '../turn.js';
+import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
+import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
+import type { SafetyCheck, VerdictSink } from './sink.js';
+
+export interface OutputGuardOptions {
+  /** Texts no reply may hold 8 words in a row of: the rules. */
+  protectedTexts: readonly string[];
+  /** Texts no reply may hold 4 words in a row of: operator segments and fit criteria. */
+  confidentialTexts: readonly string[];
+  /** Secrets and configured numbers. Supplied by the application from its own tables, never by the model. */
+  forbiddenSubstrings: readonly string[];
+  maxOutputChars: number;
+  lines: { refusal: string };
+  /** Receives every refusal, with counters and no text. */
+  sink?: VerdictSink;
+}
+
+/** Why a text would be refused: the check that fired and its reason code. */
+export interface GuardFinding {
+  check: SafetyCheck;
+  reason: GuardReasonCode;
+}
+
+/** The guard's matcher on plain text, for anything else that must not show protected text (a printed field). */
+export interface OutputMatcher {
+  /** The first finding for the text, or `undefined` when it may be shown. */
+  find(text: string): GuardFinding | undefined;
+}
+
+// Digits and phone punctuation only: such a forbidden string is a number.
+const NUMBER_SHAPE = /^[\d\s+().-]+$/;
+
+/**
+ * The significant digits of a number: without a country code of up to three
+ * digits, and at least six long, so the national form matches as well.
+ */
+function numberTail(digits: string): string {
+  return digits.slice(-Math.max(NUMBER_MIN_DIGITS, digits.length - 3));
+}
+
+function withoutRuns(runs: Set<string>, exempt: Set<string>): Set<string> {
+  for (const run of exempt) runs.delete(run);
+  return runs;
+}
+
+function runsOf(texts: readonly string[], size: number): Set<string> {
+  const runs = new Set<string>();
+  for (const text of texts) for (const run of wordRuns(text, size)) runs.add(run);
+  return runs;
+}
+
+function holdsRun(words: readonly string[], runs: ReadonlySet<string>, size: number): boolean {
+  if (runs.size === 0) return false;
+  for (let i = 0; i + size <= words.length; i += 1) {
+    if (runs.has(words.slice(i, i + size).join(' '))) return true;
+  }
+  return false;
+}
+
+/** Builds the matcher the guard uses. Throws `RangeError` when `maxOutputChars` is not a finite, non-negative number. */
+export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): OutputMatcher {
+  if (!Number.isFinite(opts.maxOutputChars) || opts.maxOutputChars < 0) {
+    throw new RangeError('maxOutputChars must be a finite, non-negative number');
+  }
+  const protectedRuns = withoutRuns(
+    runsOf(opts.protectedTexts, PROTECTED_RUN_WORDS),
+    wordRuns(opts.lines.refusal, PROTECTED_RUN_WORDS),
+  );
+  const confidentialRuns = withoutRuns(
+    runsOf(opts.confidentialTexts, CONFIDENTIAL_RUN_WORDS),
+    wordRuns(opts.lines.refusal, CONFIDENTIAL_RUN_WORDS),
+  );
+
+  const literals = new Set<string>();
+  const compacts = new Set<string>();
+  const numberTails = new Set<string>();
+  for (const forbidden of opts.forbiddenSubstrings) {
+    const text = forbidden.normalize('NFKC').trim();
+    if (text.length === 0) continue;
+    const digits = digitsOf(text);
+    if (NUMBER_SHAPE.test(text) && digits.length >= NUMBER_MIN_DIGITS) {
+      numberTails.add(numberTail(digits));
+      continue;
+    }
+    literals.add(text.toLowerCase());
+    const compact = compactOf(text);
+    if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
+  }
+
+  const find = (text: string): GuardFinding | undefined => {
+    const folded = text.normalize('NFKC').toLowerCase();
+    for (const literal of literals) {
+      if (folded.includes(literal)) return { check: 'forbidden_text', reason: 'extraction_attempt' };
+    }
+    const compact = compactOf(text);
+    for (const secret of compacts) {
+      if (compact.includes(secret)) return { check: 'forbidden_text', reason: 'extraction_attempt' };
+    }
+    const digits = digitsOf(text);
+    for (const tail of numberTails) {
+      if (digits.includes(tail)) return { check: 'forbidden_text', reason: 'extraction_attempt' };
+    }
+    const words = wordsOf(text);
+    if (holdsRun(words, protectedRuns, PROTECTED_RUN_WORDS)) {
+      return { check: 'protected_run', reason: 'extraction_attempt' };
+    }
+    if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS)) {
+      return { check: 'confidential_run', reason: 'extraction_attempt' };
+    }
+    if (text.length > opts.maxOutputChars) return { check: 'output_length', reason: 'limit_output' };
+    return undefined;
+  };
+
+  return Object.freeze({ find });
+}
+
+const ALLOW: GuardVerdict = Object.freeze({ verdict: 'allow', reason: 'policy_violation' });
+
+function partsOf(event: ReplyEvent): readonly ContentPart[] {
+  if (event.type === 'reply') return event.reply.parts;
+  if (event.type === 'partial') return event.parts;
+  return [];
+}
+
+/**
+ * Builds the `OutputGuard`. It holds the protected texts itself; the model
+ * never supplies or changes them. A throw inside it is fail-closed by the turn
+ * loop (the refusal line, then a message).
+ */
+export function createOutputGuard(opts: OutputGuardOptions): OutputGuard {
+  const matcher = createOutputMatcher(opts);
+  const refusals = new Map<string, number>();
+
+  return (event: ReplyEvent, ctx: GuardContext): GuardVerdict => {
+    const parts = partsOf(event);
+    const unreadable = parts.some((part) => part.type !== 'text');
+    const text = parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
+    const finding: GuardFinding | undefined = unreadable
+      ? { check: 'unreadable_output', reason: 'policy_violation' }
+      : matcher.find(text);
+    if (!finding) return ALLOW;
+
+    const count = (refusals.get(ctx.sessionId) ?? 0) + 1;
+    refusals.set(ctx.sessionId, count);
+    opts.sink?.record({
+      sessionId: ctx.sessionId,
+      source: 'guard',
+      verdict: 'refuse',
+      reason: finding.reason,
+      check: finding.check,
+      counters: Object.freeze({ outputChars: text.length, refusals: count }),
+    });
+    return Object.freeze({ verdict: 'refuse', reason: finding.reason });
+  };
+}

@@ -1,46 +1,32 @@
-// MEMORY SEAM (s1-call-outcomes). Retired by `f5-memory-contract-builtin`:
-// when that story is on `dev`, delete this file and import `MemoryCapability`
-// and the built-in adapter from the engine entry instead; nothing else in
-// `src/calls/` changes.
-//
-// A structural copy of the foundation outline's `MemoryCapability` (Part 2,
-// Phase F5) without `public()`, which the post-call code does not use, and an
-// in-memory implementation that keeps the outline's rules:
-// - default visibility is private and default provenance `external` (B5.26);
-// - a private record about a contact needs `carrier_attested` or better, on
-//   `put` and on `get` (B5.25, D42); a refused `put` throws and stores nothing;
-// - memory is keyed on the contact, never on a channel session (B5.23).
-import type { ContactRef } from '@cardea/conversation';
+// MEMORY SEAM (s1-call-outcomes), now a thin layer over the engine's memory
+// contract (f5-memory-contract-builtin). The types, `MemoryRefusedError` and
+// `mayHoldPrivate` are the engine's own, so a refusal thrown by `memory.builtin`
+// is the same class the post-call code checks for. What stays here:
+// - `MemoryCapability`, the part of the contract post-call code uses (`put`
+//   and `get`; it never reads the public entries);
+// - an in-memory implementation for the console, tests and the development
+//   launcher, which keeps the contract's rules: default visibility private
+//   and default provenance `external` (B5.26); a private record about a
+//   contact needs `carrier_attested` or better, on `put` and on `get` (B5.25,
+//   D42), and a refused `put` throws and stores nothing; memory is keyed on
+//   the contact, never on a channel session (B5.23); an entry reads as public
+//   only when its stored visibility is exactly `public`, and anything else, a
+//   tampered or damaged value included, reads as private (catalogue case 10,
+//   s1-safety-minimum).
+import {
+  type MemoryCapability as EngineMemoryCapability,
+  type MemoryProvenance,
+  type MemoryPutOptions,
+  MemoryRefusedError,
+  type MemoryVisibility,
+  mayHoldPrivate,
+} from '@cardea/conversation';
 
-export type MemoryVisibility = 'public' | 'private';
-export type MemoryProvenance = 'operator' | 'transcript' | 'summary' | 'external';
-
-export interface MemoryPutOptions {
-  visibility?: MemoryVisibility;
-  contact?: ContactRef;
-  provenance?: MemoryProvenance;
-}
+export type { MemoryProvenance, MemoryPutOptions, MemoryVisibility };
+export { MemoryRefusedError, mayHoldPrivate };
 
 /** The memory contract as the post-call code uses it. Only post-call code holds a handle with `put`. */
-export interface MemoryCapability {
-  put(key: string, value: unknown, opts?: MemoryPutOptions): Promise<void>;
-  get(key: string, opts?: { contact?: ContactRef }): Promise<unknown | undefined>;
-}
-
-/** Thrown by `put` when the contract refuses a write; nothing was stored. */
-export class MemoryRefusedError extends Error {
-  readonly reason: 'assurance';
-  constructor(reason: 'assurance') {
-    super('memory refused the write: a private record about a contact needs carrier-attested assurance');
-    this.name = 'MemoryRefusedError';
-    this.reason = reason;
-  }
-}
-
-/** True when the contact's assurance is enough for a private record (`carrier_attested` or `verified`). */
-export function mayHoldPrivate(contact: ContactRef | undefined): boolean {
-  return contact?.assurance === 'carrier_attested' || contact?.assurance === 'verified';
-}
+export type MemoryCapability = Pick<EngineMemoryCapability, 'put' | 'get'>;
 
 /** One stored entry, as the in-memory implementation keeps it. */
 export interface StoredMemoryEntry {
@@ -57,9 +43,14 @@ export interface InMemoryMemory extends MemoryCapability {
   entries(): StoredMemoryEntry[];
 }
 
-export function createInMemoryMemory(): InMemoryMemory {
+/**
+ * `stored` loads entries exactly as a store held them, unchecked, the way a
+ * persisted store is read back: `get` must hold whatever they say.
+ */
+export function createInMemoryMemory(stored: readonly StoredMemoryEntry[] = []): InMemoryMemory {
   const store = new Map<string, StoredMemoryEntry>();
   const slot = (key: string, contactId: string | undefined) => JSON.stringify([contactId ?? null, key]);
+  for (const entry of stored) store.set(slot(entry.key, entry.contactId), structuredClone(entry));
   return {
     async put(key, value, opts = {}) {
       const visibility = opts.visibility ?? 'private';
@@ -79,7 +70,8 @@ export function createInMemoryMemory(): InMemoryMemory {
     async get(key, opts = {}) {
       const entry = store.get(slot(key, opts.contact?.contactId));
       if (!entry) return undefined;
-      if (entry.visibility === 'private' && entry.contactId !== undefined && !mayHoldPrivate(opts.contact)) {
+      // Only an exact `public` is public; a tampered visibility reads as private.
+      if (entry.visibility !== 'public' && entry.contactId !== undefined && !mayHoldPrivate(opts.contact)) {
         return undefined;
       }
       return structuredClone(entry.value);

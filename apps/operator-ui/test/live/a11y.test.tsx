@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeClient, defaultHandlers } from '../support/fake-client';
 import { push, renderPanel, transcript } from '../support/live';
 import { NO_FIT_MESSAGE } from '../support/recorded';
+import { callRow, taken } from '../support/records';
 import { fakeServices } from '../support/render';
 
 /** happy-dom does no layout: give the log a size so scrolling means something. */
@@ -66,14 +67,7 @@ describe('UI.41 accessibility', () => {
     const { client } = createFakeClient({
       ...defaultHandlers(),
       'calls.list': () => ({
-        calls: [
-          {
-            id: 'call-1',
-            started_at: '2026-12-12T09:00:00.000Z',
-            ended_at: '2026-12-12T09:02:00.000Z',
-            outcome: { kind: 'message_taken', why: 'no_fit' },
-          },
-        ],
+        calls: [callRow(1, taken('m-1'), 180)],
       }),
     });
     renderPanel({ services: fakeServices({ client }) });

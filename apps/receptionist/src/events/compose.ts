@@ -4,8 +4,22 @@
 // host. The outcome sink is decorated first because the host passes each
 // call's outcome to it inside `finish`, so `message.taken` lands before
 // `session.ended`.
+//
+// With `record` (ui-event-store-ops), the outcome sink is the receptionist's SQLite file and the
+// call is written after `session.ended`: the sink only takes the outcome, and the finish wrapper
+// writes the call, its message and the session's journal (`journal.drain`) in the call's one
+// end-of-call transaction. `finish` still waits for the write, and a failed write still fails it.
 import type { RecordingControl } from '@cardea/conversation';
-import type { ConversationHost, LiveChannelAdapter, OutcomeSink, RuntimeEvent } from '../contracts/index.js';
+import { type CallFacts, type InCallTransaction, recordCall } from '../calls/sqlite-store.js';
+import type {
+  CallOutcome,
+  ConversationHost,
+  LiveChannelAdapter,
+  LiveConversation,
+  OutcomeSink,
+  RuntimeEvent,
+} from '../contracts/index.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { ConversationEventBus } from './bus.js';
 import {
   type EventingHost,
@@ -17,7 +31,20 @@ import {
   withForwardEvents,
   withRecordingEvents,
 } from './instrument.js';
+import type { LiveJournal } from './journal.js';
+import { createSqliteEventStore } from './sqlite-event-store.js';
 import type { SessionRef } from './types.js';
+
+type OutcomeEntry = Parameters<OutcomeSink['record']>[0];
+
+/** Where finished calls and their events are written. */
+export interface RecordCallsDeps {
+  store: ReceptionistStore;
+  journal: LiveJournal;
+  /** What the host gathered in memory about the session. */
+  facts(sessionId: string): CallFacts;
+  now(): string;
+}
 
 export interface ComposeEventsDeps<C extends LiveChannelAdapter, S extends OutcomeSink> {
   bus: ConversationEventBus;
@@ -27,6 +54,8 @@ export interface ComposeEventsDeps<C extends LiveChannelAdapter, S extends Outco
   outcomeSink?: S;
   channel?: C;
   recording?: RecordingControl;
+  /** Write each finished call with its events; the outcome sink is then the store's (no `outcomeSink`). */
+  record?: RecordCallsDeps;
 }
 
 export interface ComposedEvents<C extends LiveChannelAdapter, S extends OutcomeSink> {
@@ -42,13 +71,85 @@ export function composeEvents<C extends LiveChannelAdapter, S extends OutcomeSin
   deps: ComposeEventsDeps<C, S>,
 ): ComposedEvents<C, S> {
   const { bus } = deps;
-  const outcomeSink = deps.outcomeSink ? outcomeEvents(deps.outcomeSink, bus) : undefined;
+  if (deps.record && deps.outcomeSink) throw new TypeError('composeEvents: pass record or outcomeSink, not both');
+  const recorder = deps.record ? endOfCallRecorder(deps.record) : undefined;
+  const sink = (recorder?.sink as S | undefined) ?? deps.outcomeSink;
+  const outcomeSink = sink ? outcomeEvents(sink, bus) : undefined;
   const inner = typeof deps.host === 'function' ? deps.host({ outcomeSink }) : deps.host;
+  const host = withEvents(inner, bus, deps.meta);
   return {
-    host: withEvents(inner, bus, deps.meta),
+    host: recorder ? recorder.wrap(host) : host,
     outcomeSink,
     channel: deps.channel ? withForwardEvents(deps.channel, bus) : undefined,
     recording: deps.recording ? withRecordingEvents(deps.recording, bus) : undefined,
     runtimeSink: (ref, next) => runtimeEventSink(bus, ref, next),
+  };
+}
+
+/**
+ * The deferred store sink and the finish wrapper that writes the call once `session.ended` is
+ * published, so the stored events include it and the outcome's `message.taken`.
+ */
+function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(host: EventingHost): EventingHost } {
+  const pending = new Map<string, { entry: OutcomeEntry; endedAt: string }>();
+  const events = createSqliteEventStore(deps.store);
+  const writeEvents: InCallTransaction = async (tx, callId) => {
+    await events.writeAll(tx, callId, deps.journal.drain(callId)?.events ?? []);
+  };
+
+  const persist = async (sessionId: string) => {
+    const found = pending.get(sessionId);
+    if (found === undefined) return;
+    pending.delete(sessionId);
+    const { entry, endedAt } = found;
+    await recordCall(
+      deps.store,
+      {
+        callId: entry.sessionId,
+        contactId: entry.contactId,
+        outcome: entry.outcome,
+        endedAt,
+        facts: deps.facts(entry.sessionId),
+        ...(entry.message ? { message: entry.message } : {}),
+        ...(entry.summary !== undefined ? { summary: entry.summary } : {}),
+        ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
+      },
+      'system',
+      writeEvents,
+    );
+  };
+
+  const wrapConversation = (inner: LiveConversation): LiveConversation => ({
+    get sessionId() {
+      return inner.sessionId;
+    },
+    get signal() {
+      return inner.signal;
+    },
+    handler: (turn, signal) => inner.handler(turn, signal),
+    tick: () => inner.tick(),
+    outcome: () => inner.outcome(),
+    async finish(how): Promise<CallOutcome> {
+      try {
+        const outcome = await inner.finish(how);
+        await persist(inner.sessionId);
+        return outcome;
+      } finally {
+        pending.delete(inner.sessionId);
+      }
+    },
+  });
+
+  return {
+    sink: {
+      async record(entry) {
+        pending.set(entry.sessionId, { entry, endedAt: deps.now() });
+      },
+    },
+    wrap: (host) => ({
+      async begin(init) {
+        return wrapConversation(await host.begin(init));
+      },
+    }),
   };
 }

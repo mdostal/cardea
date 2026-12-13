@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AuditActor,
-  type AuditKind,
+  type InstallAuditKind,
   newOpaqueId,
   recordReceptionistCreated,
+  type SystemAuditKind,
+  UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
 import { migrate } from './migrate.js';
@@ -36,9 +38,18 @@ export interface ReceptionistRow {
 
 export interface SystemAuditEntry {
   id: string;
-  kind: AuditKind;
+  kind: SystemAuditKind;
   at: string;
   receptionistId: string | null;
+}
+
+/** One row of `route_bindings`, with the slug of the receptionist it belongs to. */
+export interface RouteBindingRow {
+  routeId: string;
+  receptionistId: string;
+  slug: Slug;
+  adapterId: string;
+  createdAt: string;
 }
 
 export interface SystemStore {
@@ -57,9 +68,28 @@ export interface SystemStore {
     receptionist: Store,
     input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
   ): Promise<void>;
+  /**
+   * Records a receptionist directory that was built by this instance but never registered (a crash
+   * after the rename): the same rows as `registerReceptionist`, with the kind `receptionist_recovered`.
+   */
+  adoptReceptionist(
+    receptionist: Store,
+    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
+  ): Promise<void>;
+  /** Writes the `system_audit` row for a removed directory of a receptionist that was never registered. */
+  recordUnfinishedRemoved(): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
   setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
+  /** Writes an install-level `system_audit` row: one that names no receptionist. */
+  recordInstallAudit(kind: InstallAuditKind): Promise<void>;
   listSystemAudit(): Promise<SystemAuditEntry[]>;
+  /** The binding stored under exactly this route id, or `undefined`. Never matches a slug or a receptionist id. */
+  findRouteBinding(routeId: string): Promise<RouteBindingRow | undefined>;
+  /**
+   * The binding of one receptionist and adapter: the existing one, or a new one under `routeId`.
+   * Throws when no receptionist has that id.
+   */
+  ensureRouteBinding(input: { routeId: string; receptionistId: string; adapterId: string }): Promise<RouteBindingRow>;
   close(): Promise<void>;
 }
 
@@ -71,6 +101,31 @@ interface RawRow {
   state: ReceptionistState;
   last_error: string | null;
   created_at: string;
+}
+
+interface RawBinding {
+  route_id: string;
+  receptionist_id: string;
+  slug: string;
+  adapter_id: string;
+  created_at: string;
+}
+
+const SELECT_BINDING =
+  'select b.route_id, b.receptionist_id, r.slug, b.adapter_id, b.created_at from route_bindings b join receptionists r on r.id = b.receptionist_id';
+
+function toBinding(raw: RawBinding): RouteBindingRow {
+  const parsed = parseSlug(raw.slug);
+  if (!parsed.ok) {
+    throw new StoreOpenError('bad_registry_slug', `the registry holds an invalid slug (${parsed.reason})`);
+  }
+  return {
+    routeId: raw.route_id,
+    receptionistId: raw.receptionist_id,
+    slug: parsed.slug,
+    adapterId: raw.adapter_id,
+    createdAt: raw.created_at,
+  };
 }
 
 const SELECT_ROW = 'select id, slug, brand, blurb, state, last_error, created_at from receptionists';
@@ -90,6 +145,13 @@ function toRow(raw: RawRow): ReceptionistRow {
     lastError: raw.last_error,
     createdAt: raw.created_at,
   };
+}
+
+async function insertRow(tx: Store, input: { id: string; slug: Slug; brand: string; blurb: string }): Promise<void> {
+  await tx.run(
+    "insert into receptionists (id, slug, brand, blurb, state, created_at) values (?, ?, ?, ?, 'ready', ?)",
+    [input.id, input.slug, input.brand, input.blurb, new Date().toISOString()],
+  );
 }
 
 /** Opens `<home>/instance.db`, creating and migrating it when needed. The home must already exist. */
@@ -133,13 +195,16 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     },
     registerReceptionist: (receptionist, input) =>
       recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, (tx) =>
-        tx
-          .run(
-            "insert into receptionists (id, slug, brand, blurb, state, created_at) values (?, ?, ?, ?, 'ready', ?)",
-            [input.id, input.slug, input.brand, input.blurb, new Date().toISOString()],
-          )
-          .then(() => undefined),
+        insertRow(tx, input),
       ),
+    adoptReceptionist: (receptionist, input) =>
+      recordReceptionistCreated(
+        receptionist,
+        store,
+        { receptionistId: input.id, actor: input.actor, kind: 'receptionist_recovered' },
+        (tx) => insertRow(tx, input),
+      ),
+    recordUnfinishedRemoved: () => writeSystemAudit(store, { kind: UNFINISHED_RECEPTIONIST_REMOVED }),
     setReceptionistState: (id, state, lastError) =>
       store.transaction(async (tx) => {
         const before = await tx.get<{ state: ReceptionistState }>('select state from receptionists where id = ?', [id]);
@@ -152,12 +217,32 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
           });
         }
       }),
+    recordInstallAudit: (kind) => writeSystemAudit(store, { kind }),
     listSystemAudit: async () =>
       (
-        await store.all<{ id: string; kind: AuditKind; at: string; receptionist_id: string | null }>(
+        await store.all<{ id: string; kind: SystemAuditKind; at: string; receptionist_id: string | null }>(
           'select id, kind, at, receptionist_id from system_audit order by at, rowid',
         )
       ).map((row) => ({ id: row.id, kind: row.kind, at: row.at, receptionistId: row.receptionist_id })),
+    findRouteBinding: async (routeId) => {
+      const raw = await store.get<RawBinding>(`${SELECT_BINDING} where b.route_id = ?`, [routeId]);
+      return raw === undefined ? undefined : toBinding(raw);
+    },
+    ensureRouteBinding: ({ routeId, receptionistId, adapterId }) =>
+      store.transaction(async (tx) => {
+        const known = await tx.get('select 1 as found from receptionists where id = ?', [receptionistId]);
+        if (known === undefined) throw new Error(`no receptionist with id ${receptionistId} in the registry`);
+        await tx.run(
+          'insert into route_bindings (route_id, receptionist_id, adapter_id, created_at) values (?, ?, ?, ?) on conflict (receptionist_id, adapter_id) do nothing',
+          [routeId, receptionistId, adapterId, new Date().toISOString()],
+        );
+        const raw = await tx.get<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ? and b.adapter_id = ?`, [
+          receptionistId,
+          adapterId,
+        ]);
+        if (raw === undefined) throw new Error('the route binding was not stored');
+        return toBinding(raw);
+      }),
     close: () => store.close(),
   };
 }

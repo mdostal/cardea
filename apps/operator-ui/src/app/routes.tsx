@@ -1,19 +1,24 @@
 // The screens, one line each. A screen story replaces its placeholder by changing its own line only.
 import type { ReactNode } from 'react';
+import { CallsScreen } from '../screens/Calls';
 import { LivePanel } from '../screens/LivePanel';
+import { Messages } from '../screens/Messages';
 import { Placeholder } from '../screens/Placeholder';
+import { Talk } from '../screens/Talk';
 
 export interface ScreenRoute {
   path: string;
+  /** The route pattern when it differs from `path` (a screen with sub-pages); `path` is the nav link. */
+  pattern?: string;
   label: string;
   screen: ReactNode;
 }
 
 export const routes: readonly ScreenRoute[] = [
   { path: '/live', label: 'Live', screen: <LivePanel /> },
-  { path: '/calls', label: 'Calls', screen: <Placeholder title="Calls" story="ui-calls-messages" /> },
-  { path: '/messages', label: 'Messages', screen: <Placeholder title="Messages" story="ui-calls-messages" /> },
-  { path: '/talk', label: 'Talk', screen: <Placeholder title="Talk" story="ui-talk-page" /> },
+  { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
+  { path: '/messages', label: 'Messages', screen: <Messages /> },
+  { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/settings', label: 'Settings', screen: <Placeholder title="Settings" story="ui-wizard-settings" /> },
   { path: '/approvals', label: 'Approvals', screen: <Placeholder title="Approvals" story="ui-approvals-queue" /> },
 ];

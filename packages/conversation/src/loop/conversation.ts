@@ -19,10 +19,11 @@ import {
   type ConversationMonitor,
   type GuardContext,
   type GuardVerdict,
+  type MonitorEvent,
   type OutputGuard,
   validateLimits,
 } from '../safety-types.js';
-import type { NoToolsMarker } from '../seam/foundation-types.js';
+import type { NoToolsMarker } from '../trust/no-tools.js';
 import type { ContactRef, ContentPart, ReplyEvent, Turn, TurnHandler } from '../turn.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction, type TurnDecision, TurnDecisionSchema } from './actions.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
@@ -116,6 +117,9 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | typ
   promise.catch(() => {});
   return Promise.race([promise, aborted]).finally(() => signal.removeEventListener('abort', onAbort));
 }
+
+/** What a throwing monitor counts as: hand off to a message. */
+const MONITOR_FAILED: GuardVerdict = Object.freeze({ verdict: 'handoff', reason: 'policy_violation' });
 
 const TAKE_MESSAGE: DecisionAction = Object.freeze({ type: 'take_message', message: Object.freeze({}) });
 const END_NO_FIT: DecisionAction = Object.freeze({ type: 'end', reason: 'no_fit' });
@@ -234,8 +238,23 @@ export async function createConversation(
     }
   };
 
+  /** The verdict that acts: one that closes the conversation before a `refuse`; `allow` and no opinion never act. */
   const merge = (...verdicts: (GuardVerdict | undefined)[]): GuardVerdict | undefined =>
+    verdicts.find((v) => v !== undefined && closing(v) !== undefined) ??
     verdicts.find((v) => v !== undefined && v.verdict !== 'allow');
+
+  /**
+   * Asks the monitor. A monitor that throws fails closed: the conversation
+   * hands off with the scripted line and a message, whatever the event was.
+   */
+  const observe = (event: MonitorEvent): GuardVerdict | undefined => {
+    if (!cfg.monitor) return undefined;
+    try {
+      return cfg.monitor.observe(event);
+    } catch {
+      return MONITOR_FAILED;
+    }
+  };
 
   /** Validates a proposed action: forward only to a configured id, then the gate, then the same check again. */
   const validate = (proposed: DecisionAction): DecisionAction => {
@@ -286,10 +305,10 @@ export async function createConversation(
       counter.note({ type: 'turn' }),
       counter.note({ type: 'elapsed', ms: now - startedAt }),
     ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = [cfg.monitor?.observe({ type: 'turn', sessionId, turn })];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = [observe({ type: 'turn', sessionId, turn })];
     for (const part of turn.parts) {
       if (part.type !== 'dtmf') continue;
-      monitorVerdicts.push(cfg.monitor?.observe({ type: 'dtmf', sessionId, digits: part.digits }));
+      monitorVerdicts.push(observe({ type: 'dtmf', sessionId, digits: part.digits }));
       for (const _digit of part.digits) {
         counters.dtmf += 1;
         limitVerdicts.push(counter.note({ type: 'dtmf', atMs: now }));
@@ -388,7 +407,7 @@ export async function createConversation(
     counters.repeatedReplies = counter.totals().repeats;
     if (replyBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', replyBreach);
     const event = replyEvent(text);
-    const seen = merge(cfg.monitor?.observe({ type: 'reply', sessionId, event }));
+    const seen = merge(observe({ type: 'reply', sessionId, event }));
     if (seen) {
       const closes = closing(seen);
       if (closes) return yield* close(closes.line, closes.action, 'guard', seen);
@@ -436,7 +455,7 @@ export async function createConversation(
       session.abort();
       return breach;
     }
-    const seen = idle ? cfg.monitor?.observe({ type: 'silence', sessionId, silentMs }) : undefined;
+    const seen = idle ? observe({ type: 'silence', sessionId, silentMs }) : undefined;
     const closes = seen && closing(seen);
     if (!seen || !closes) return undefined;
     finish(closes.action, 'guard', seen, closes.line);

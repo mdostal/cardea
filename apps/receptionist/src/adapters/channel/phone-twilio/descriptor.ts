@@ -1,0 +1,134 @@
+// The `channel.phone-twilio` descriptor (s1-phone-twilio, D16 to D19, D45): strict settings, one
+// receptionist-only secret, the five route templates, one wizard step and an offline doctor.
+//
+// The secret. A scope's secrets are namespaced by adapter, so this channel cannot read the token
+// `numbers.twilio` holds. It declares its own `AUTH_TOKEN`, used only to check the carrier's
+// signatures; the wizard copies the token already entered for the number after a yes
+// (`reuse_carrier_token`), so the operator is not asked for it twice.
+//
+// The id. The plan names this adapter `channel.phone.twilio`; adapter ids hold one dot (the grammar
+// scoped secrets and scope directories check), so the id is `channel.phone-twilio`, in the form the
+// foundation's paper adapter used.
+//
+// What a running channel needs besides its settings and that secret (the public address, the
+// receptionist's contact salt, its screening settings, the carrier-speech runtime) is handed in as
+// `PhoneTwilioWiring` by whoever builds the descriptor (see src/phone/wiring.ts). Built without it,
+// the descriptor describes the adapter (routes, settings, doctor) and `create` fails naming why. The
+// static adapter list gains the wired descriptor with the wizard (s1-wizard-e2e); until then a call
+// runs through `cardea dev-phone`.
+import type { AdapterDescriptor, DoctorFinding, RouteTemplate, Scope, WizardStep } from '@cardea/conversation';
+import { createPhoneTwilioChannel, PHONE_TWILIO_ID, type PhoneTwilioChannel, type PhoneTwilioDeps } from './adapter.js';
+import { PHONE_ROUTES } from './handlers.js';
+import { DEFAULT_MAX_CONCURRENT_CALLS, PhoneTwilioSettingsSchema } from './settings.js';
+
+export const PHONE_TWILIO_SECRET = 'AUTH_TOKEN';
+
+/** The five routes: four signed form posts, read as raw bytes, and the relay socket. */
+export const PHONE_TWILIO_ROUTES: readonly RouteTemplate[] = Object.freeze([
+  { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.voice, rawBody: true },
+  { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.action, rawBody: true },
+  { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.whisper, rawBody: true },
+  { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.dialResult, rawBody: true },
+  { kind: 'ws', method: 'GET', pathSuffix: PHONE_ROUTES.relay },
+] as const);
+
+/** Everything a channel needs that is neither its own settings nor its own secret. */
+export type PhoneTwilioWiring = Omit<PhoneTwilioDeps, 'settings' | 'authToken'>;
+
+const CALLS_STEP: WizardStep = {
+  id: 'calls',
+  title: 'Phone calls',
+  help: [
+    'A caller dials your number, the carrier turns their speech into text for Cardea, and Cardea either rings your phone and connects the caller once you press 1, or takes a message.',
+    'If you do not answer, are busy or do not press 1, the caller is asked for a message instead; your voicemail never takes the call.',
+    'On a trial carrier account the caller first hears the carrier’s trial notice, and Cardea can only ring numbers verified on that account.',
+  ].join('\n'),
+  fields: [
+    {
+      name: 'whisperAccept',
+      label: 'Ask me to press 1 before a caller is connected',
+      kind: 'boolean',
+      required: false,
+    },
+    {
+      name: 'maxConcurrentCalls',
+      label: `Calls answered at once (default ${DEFAULT_MAX_CONCURRENT_CALLS}); the next caller hears busy`,
+      kind: 'text',
+      required: false,
+    },
+    {
+      name: 'reuse_carrier_token',
+      label: 'Check incoming calls with the Twilio Auth Token already entered for the number',
+      kind: 'boolean',
+      required: true,
+    },
+  ],
+  check(answers) {
+    const calls = answers.maxConcurrentCalls;
+    if (typeof calls === 'string' && calls.trim() !== '' && !/^([1-9]|1\d|20)$/.test(calls.trim())) {
+      return 'Calls answered at once must be a whole number from 1 to 20, or left empty.';
+    }
+    return undefined;
+  },
+};
+
+/**
+ * Builds the descriptor. `wire` supplies what a channel needs for one receptionist; without it the
+ * descriptor describes the adapter (list, show, doctor, routes) and `create` fails naming why.
+ */
+export function phoneTwilioDescriptor(
+  wire?: (scope: Scope) => PhoneTwilioWiring | Promise<PhoneTwilioWiring>,
+): AdapterDescriptor<'channel'> {
+  return {
+    descriptorVersion: 1,
+    id: PHONE_TWILIO_ID,
+    capability: 'channel',
+    title: 'Phone (Twilio)',
+    summary:
+      'Answers calls to a Twilio number, holds the screening conversation, then rings the operator (press 1 to accept) or takes a message.',
+    firstParty: false,
+    routes: PHONE_TWILIO_ROUTES,
+    settingsVersion: 1,
+    settingsSchema: PhoneTwilioSettingsSchema,
+    secrets: [
+      {
+        name: PHONE_TWILIO_SECRET,
+        purpose: 'Checks that each call webhook and relay connection really comes from the Twilio account.',
+        required: true,
+        receptionistOnly: true,
+      },
+    ],
+    wizardSteps: [CALLS_STEP],
+    async doctor(ctx) {
+      const findings: DoctorFinding[] = [];
+      if (await ctx.hasSecret(PHONE_TWILIO_SECRET)) {
+        findings.push({
+          level: 'ok',
+          message: 'The token that checks incoming calls is set (not checked online by the doctor).',
+        });
+      } else {
+        findings.push({
+          level: 'fail',
+          message: `The token that checks incoming calls is not set: ${PHONE_TWILIO_SECRET}. Every call is refused until it is.`,
+          fix: `Run the setup wizard's phone calls step for ${ctx.scopeId}, or cardea secrets set ${ctx.scopeId} ${PHONE_TWILIO_SECRET}.`,
+        });
+      }
+      return findings;
+    },
+    async create(scope, settings): Promise<PhoneTwilioChannel> {
+      const parsed = PhoneTwilioSettingsSchema.parse(settings ?? {});
+      if (wire === undefined) {
+        throw new Error(
+          `${PHONE_TWILIO_ID}: phone calls are not wired to a receptionist's settings in this version; run a call with cardea dev-phone.`,
+        );
+      }
+      const wiring = await wire(scope);
+      return createPhoneTwilioChannel({
+        ...wiring,
+        settings: parsed,
+        // Read at each check, so a rotated token serves the next request; an unset one refuses every call.
+        authToken: async () => (await scope.secrets.get(PHONE_TWILIO_SECRET))?.reveal(),
+      });
+    },
+  };
+}

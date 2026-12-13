@@ -5,6 +5,7 @@
 // Caller-derived columns are untrusted data; this module stores and returns them as text and
 // never interprets them.
 import type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from '../contracts/index.js';
+import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../operations/types.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
@@ -37,6 +38,12 @@ export interface CallWrite {
   summary?: string;
   memory?: CallMemoryNote;
 }
+
+/**
+ * Extra writes that join a call's end-of-call transaction, after its message and before its audit
+ * row: the call's conversation events (ui-event-store-ops). A throw rolls the whole call back.
+ */
+export type InCallTransaction = (tx: Store, callId: string) => Promise<void>;
 
 /** Facts for a call the host did not describe (a bare `CallRecordPort.save`). */
 export const UNKNOWN_CALL_FACTS: CallFacts = Object.freeze({
@@ -78,13 +85,15 @@ async function insertMessage(tx: Store, message: MessageRecord, callId: string |
 }
 
 /**
- * Writes one call in a single transaction: call, kept turns, message (linked to the call) and a
- * `call_recorded` audit row carrying ids and the outcome kind only, never text.
+ * Writes one call in a single transaction: call, kept turns, message (linked to the call),
+ * whatever `inTransaction` adds (the call's events) and a `call_recorded` audit row carrying ids
+ * and the outcome kind only, never text.
  */
 export async function recordCall(
   store: ReceptionistStore,
   call: CallWrite,
   actor: AuditActor = 'system',
+  inTransaction?: InCallTransaction,
 ): Promise<void> {
   const facts = call.facts;
   const turns = keptTurns(facts);
@@ -120,6 +129,7 @@ export async function recordCall(
       ]);
     }
     if (call.message) await insertMessage(tx, call.message, call.callId);
+    if (inTransaction) await inTransaction(tx, call.callId);
     await writeAudit(tx, {
       kind: 'call_recorded',
       actor,
@@ -135,24 +145,30 @@ export async function recordCall(
 
 /**
  * The `OutcomeSink` for a receptionist's file: `record` is the one write per call. `facts` hands
- * over what the host gathered in memory for the session; `now` stamps `endedAt`.
+ * over what the host gathered in memory for the session; `now` stamps `endedAt`;
+ * `inTransaction` adds writes to the call's transaction.
  */
 export function createSqliteOutcomeSink(
   store: ReceptionistStore,
-  deps: { facts(sessionId: string): CallFacts; now(): string },
+  deps: { facts(sessionId: string): CallFacts; now(): string; inTransaction?: InCallTransaction },
 ): OutcomeSink {
   return {
     async record(entry) {
-      await recordCall(store, {
-        callId: entry.sessionId,
-        contactId: entry.contactId,
-        outcome: entry.outcome,
-        endedAt: deps.now(),
-        facts: deps.facts(entry.sessionId),
-        ...(entry.message ? { message: entry.message } : {}),
-        ...(entry.summary !== undefined ? { summary: entry.summary } : {}),
-        ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
-      });
+      await recordCall(
+        store,
+        {
+          callId: entry.sessionId,
+          contactId: entry.contactId,
+          outcome: entry.outcome,
+          endedAt: deps.now(),
+          facts: deps.facts(entry.sessionId),
+          ...(entry.message ? { message: entry.message } : {}),
+          ...(entry.summary !== undefined ? { summary: entry.summary } : {}),
+          ...(entry.memory !== undefined ? { memory: entry.memory } : {}),
+        },
+        'system',
+        deps.inTransaction,
+      );
     },
   };
 }
@@ -240,6 +256,7 @@ const toMessageRecord = (m: StoredMessage): MessageRecord => ({
 
 /** Reads and the one later write (`read_at`) over one receptionist's file. */
 export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAccess {
+  const events = createSqliteEventStore(store);
   return {
     async listMessages({ unreadOnly, limit }) {
       const rows = await store.all<MessageRow>(
@@ -282,6 +299,11 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       );
       return { call: toStoredCall(row), turns };
     },
+    async listEvents(callId, afterSeq, limit) {
+      const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
+      if (row === undefined) return undefined;
+      return events.list(callId, afterSeq, limit);
+    },
   };
 }
 
@@ -322,20 +344,26 @@ export class SqliteCallStore implements CallRecordPort {
   constructor(
     private readonly store: ReceptionistStore,
     private readonly facts: (callId: string) => CallFacts = () => UNKNOWN_CALL_FACTS,
+    private readonly inTransaction?: InCallTransaction,
   ) {
     this.#access = createCallRecordsAccess(store);
   }
 
   async save(record: CallRecord): Promise<void> {
-    await recordCall(this.store, {
-      callId: record.callId,
-      contactId: record.contactId,
-      outcome: record.outcome,
-      endedAt: record.endedAt,
-      facts: this.facts(record.callId),
-      ...(record.summary !== undefined ? { summary: record.summary } : {}),
-      ...(record.memory !== undefined ? { memory: record.memory } : {}),
-    });
+    await recordCall(
+      this.store,
+      {
+        callId: record.callId,
+        contactId: record.contactId,
+        outcome: record.outcome,
+        endedAt: record.endedAt,
+        facts: this.facts(record.callId),
+        ...(record.summary !== undefined ? { summary: record.summary } : {}),
+        ...(record.memory !== undefined ? { memory: record.memory } : {}),
+      },
+      'system',
+      this.inTransaction,
+    );
   }
 
   async get(callId: string): Promise<CallRecord | undefined> {

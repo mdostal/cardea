@@ -56,7 +56,7 @@ describe('UI.90 in-page alert', () => {
       const fake = stubNotifications(support, secure);
       document.title = 'Cardea';
       const services = fakeServices();
-      const app = renderApp({ services, path: '/calls' });
+      const app = renderApp({ services, path: '/settings' });
       await waitFor(() => expect(services.stream.open()).toBe(1));
       expect(screen.queryByRole('alert'), name).toBeNull();
 
@@ -80,7 +80,7 @@ describe('UI.90 in-page alert', () => {
   it('dismiss hides the banner until the next call', async () => {
     const user = userEvent.setup();
     const services = fakeServices();
-    renderApp({ services, path: '/calls' });
+    renderApp({ services, path: '/settings' });
     await waitFor(() => expect(services.stream.open()).toBe(1));
     act(() => services.stream.push(callStarted()));
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));

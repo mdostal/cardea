@@ -4,7 +4,7 @@
 // source-scan test in test/store/slug.test.ts fails if any other module joins the
 // receptionists directory name with a variable.
 import { randomBytes } from 'node:crypto';
-import { lstatSync, mkdirSync, realpathSync, rmdirSync, type Stats } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, realpathSync, rmdirSync, rmSync, type Stats } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
 /** Branded instance home path. f2-home-token declares it in home/resolve.ts; until then this structural alias stands in. */
@@ -199,4 +199,110 @@ export function makeReceptionistDirExclusive(dir: ReceptionistDir): { ok: true }
     return { ok: false, reason: `cannot check ${dir} after creating it: ${(error as Error).message}` };
   }
   return { ok: true };
+}
+
+const WORK_DIR_PATTERN = /^\.tmp-(.+)-[0-9a-f]{16}$/;
+
+/**
+ * The work directories a crashed create left behind: every entry of `<home>/receptionists` named
+ * `.tmp-<slug>-<random>` whose slug passes parseSlug. Any other entry is not Cardea's and is not
+ * listed. A home with no receptionists directory has none.
+ */
+export function leftoverWorkDirs(
+  home: HomePath,
+): { ok: true; dirs: ReceptionistDir[] } | { ok: false; reason: string } {
+  const root = join(home, RECEPTIONISTS_DIR);
+  try {
+    const rootStat = lstatOrUndefined(root);
+    if (rootStat === undefined) return { ok: true, dirs: [] };
+    if (rootStat.isSymbolicLink()) {
+      return { ok: false, reason: `${root} is a symlink; replace it with a real directory (Cardea refuses symlinks)` };
+    }
+    if (!rootStat.isDirectory()) {
+      return { ok: false, reason: `${root} is not a directory; move it aside and run cardea init` };
+    }
+    const dirs = readdirSync(root)
+      .sort()
+      .filter((name) => {
+        const slug = WORK_DIR_PATTERN.exec(name)?.[1];
+        return slug !== undefined && parseSlug(slug).ok;
+      })
+      .map((name) => join(root, name) as ReceptionistDir);
+    return { ok: true, dirs };
+  } catch (error) {
+    return { ok: false, reason: `cannot read ${root}: ${(error as Error).message}` };
+  }
+}
+
+/**
+ * Every entry of `<home>/receptionists`, sorted by name, each with its `lstat` result, for doctor
+ * to compare with the registry. Links are reported, never followed. None when the receptionists
+ * directory is missing or is not a real directory.
+ */
+export function receptionistsEntries(home: HomePath): { name: string; path: string; stat: Stats }[] {
+  const root = join(home, RECEPTIONISTS_DIR);
+  const rootStat = lstatOrUndefined(root);
+  if (rootStat === undefined || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return [];
+  return readdirSync(root)
+    .sort()
+    .map((name) => ({ name, path: join(root, name) }))
+    .flatMap(({ name, path }) => {
+      const stat = lstatOrUndefined(path);
+      return stat === undefined ? [] : [{ name, path, stat }];
+    });
+}
+
+/**
+ * Removes a receptionist directory and everything in it: a leftover work directory, or the directory
+ * of a create whose registry row was never written. Runs the checks of the contained join first: the
+ * receptionists directory and the entry must be real directories and the entry's realpath must sit
+ * inside the receptionists directory. Links inside the tree are unlinked, never followed. `removed`
+ * is false when nothing was there.
+ */
+export function removeReceptionistDir(
+  dir: ReceptionistDir,
+): { ok: true; removed: boolean } | { ok: false; reason: string } {
+  try {
+    const root = join(dir, '..');
+    const rootStat = lstatOrUndefined(root);
+    if (rootStat === undefined) return { ok: true, removed: false };
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+      return { ok: false, reason: `${root} is not a real directory; replace it with one (Cardea refuses symlinks)` };
+    }
+    const entry = lstatOrUndefined(dir);
+    if (entry === undefined) return { ok: true, removed: false };
+    if (entry.isSymbolicLink()) {
+      return { ok: false, reason: `${dir} is a symlink and Cardea will not follow or remove it; remove the link` };
+    }
+    if (!entry.isDirectory()) return { ok: false, reason: `${dir} is not a directory; remove it` };
+    const realDir = realpathSync(dir);
+    if (!isStrictlyInside(realpathSync(root), realDir)) {
+      return { ok: false, reason: `${dir} resolves to ${realDir}, outside ${root}; remove the entry` };
+    }
+    rmSync(dir, { recursive: true, force: true });
+    return { ok: true, removed: true };
+  } catch (error) {
+    return { ok: false, reason: `cannot remove ${dir}: ${(error as Error).message}` };
+  }
+}
+
+/**
+ * Every entry of a receptionist directory, the directory itself first, each with its `lstat`
+ * result. Only real directories are descended into, so a link is reported and never followed.
+ */
+export function receptionistTree(
+  dir: ReceptionistDir,
+  lstat: (path: string) => Stats = lstatSync,
+): { path: string; stat: Stats }[] {
+  const entries: { path: string; stat: Stats }[] = [];
+  const pending: string[] = [dir];
+  for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
+    const stat = lstat(path);
+    entries.push({ path, stat });
+    if (stat.isDirectory() && !stat.isSymbolicLink()) {
+      const parent = path;
+      pending.push(...readdirSync(parent).map((name) => join(parent, name)));
+    }
+  }
+  return entries;
 }

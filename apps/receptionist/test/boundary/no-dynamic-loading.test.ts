@@ -22,6 +22,8 @@ const BOOTSTRAP = join('cli', 'main.ts');
 /** Files that may list a directory, each with what they list. None of it is an adapter. */
 const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('store', 'migrate.ts')]: 'the numbered .sql migration files',
+  [join('store', 'slug.ts')]:
+    'leftover work directories, the receptionist directories doctor checks and the tree of a receptionist directory being adopted',
 };
 
 const LISTING_CALLS = ['readdir', 'readdirSync', 'opendir', 'opendirSync', 'glob', 'globSync'];
