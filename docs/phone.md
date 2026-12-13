@@ -12,7 +12,7 @@ The carrier account, the number, the model and the public address are set up by 
 4. **The outcome.** One of three things happens:
    - **Forward.** A caller who fits is forwarded to the target the screening settings name. The number that is dialled comes from the settings only, never from anything in the call.
    - **Message.** A caller who does not fit, or who asks to leave a message, has a message taken, and the call ends.
-   - **End.** The caller hangs up, or a limit (time, turns, silence) ends the call.
+   - **End.** The caller hangs up, or a limit (time, turns, silence) ends the call with the closing line from the screening settings. Silence means nobody is speaking: the 15 seconds start when the receptionist has finished its line or the caller has stopped talking, not before.
 
 Each call ends with exactly one recorded outcome.
 

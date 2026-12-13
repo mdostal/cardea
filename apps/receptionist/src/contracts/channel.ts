@@ -68,6 +68,12 @@ export interface LiveConversation {
    */
   noteInterrupted?(heardText: string): void;
   /**
+   * Somebody is speaking right now, the receptionist or the caller, so the silence limit counts from
+   * here. A runtime that speaks calls it for as long as either side does. Optional for hosts
+   * without an engine behind them.
+   */
+  noteActivity?(): void;
+  /**
    * Keeps a line exchanged while a person answers instead of the model (ui-takeover-ops). The
    * limits and the monitor still count the caller's; a verdict that ended the conversation is
    * returned. Optional for hosts without an engine behind them.

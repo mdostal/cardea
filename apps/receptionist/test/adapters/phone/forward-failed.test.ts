@@ -71,6 +71,39 @@ describe('phone channel failed forward (S1.96)', () => {
     await rig.stop();
   });
 
+  it('a caller who hangs up while leaving the message leaves no conversation behind', async () => {
+    const open = new Set<string>();
+    const rig = phoneRig({
+      llm: scriptedLlm(await fixtureDecisions('fit-forward.convo.yaml')),
+      wrapEngine: (host) => ({
+        async begin(init) {
+          const live = await host.begin(init);
+          open.add(live.sessionId);
+          return {
+            ...live,
+            async finish(how) {
+              open.delete(live.sessionId);
+              return live.finish(how);
+            },
+            discard: () => void open.delete(live.sessionId),
+          };
+        },
+      }),
+    });
+    const call = await rig.carrier.call();
+    await call.connect();
+    await call.say(...CALLER_LINES);
+    await call.sessionEnded();
+    await call.operator({ kind: 'unreached', status: 'busy' });
+    await call.connect();
+    expect(open.size).toBe(2);
+    await call.hangUp();
+    expect(rig.channel.activeCalls()).toBe(0);
+    expect(rig.outcomes).toHaveLength(1);
+    expect([...open]).toEqual([]);
+    await rig.stop();
+  });
+
   it('a caller who is gone when the dial fails is not reconnected', async () => {
     const rig = phoneRig({ llm: scriptedLlm(await fixtureDecisions('fit-forward.convo.yaml')) });
     const call = await rig.carrier.call();

@@ -401,7 +401,8 @@ Everything a handler receives comes from a stranger. It is data, never instructi
 - Sending the reply as `text` tokens, the last one marked `last: true`.
 - Barge-in: `interrupt` aborts the turn in flight (nothing more is sent for it), and the engine is told what the caller actually heard, so the next model call's history keeps only that.
 - The key-press limit (`maxDtmfPerMinute`, default 30 in any 60 seconds). Past it, the session speaks one line and ends.
-- Polling the engine's monitor once a second and ending the call on an `end` or `handoff` verdict.
+- Telling the engine when somebody is speaking (`noteActivity`), so the silence limit counts silence only. The carrier does not say when it has finished a line, so the time a line takes is estimated from its text, on the slow side (`speech-time.ts`); the caller's side comes from the carrier's unfinished prompts (`partialPrompts`, `last: false`), which start no turn and are neither kept nor logged.
+- Polling the engine's monitor once a second and ending the call on an `end` or `handoff` verdict, with the configured closing line.
 - Ending the call: the closing line goes out first, then `end` with handoff data `{ v: 1, kind: "forward" | "message" | "end", targetId? }`. The handoff data carries an operator target id, never a phone number; a target that is not an id becomes `message`.
 - The kill path, `terminate`. It is idempotent, never waits on the model, and resolves within 500 ms.
 - The drain rule. `dispose()` refuses new sockets with close code 1013, lets live sessions run, and resolves when the last one ends.
