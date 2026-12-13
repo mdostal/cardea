@@ -60,6 +60,8 @@ export async function running(adapter: AdapterDescriptor<'memory'> = other) {
         await store.exec(
           `UPDATE adapter_kv SET value=json_set(value,'$.visibility','PUBLIC') WHERE key LIKE 'memory.builtin/e:%'`,
         );
+        // The built-in memory speaks from its projection, which must not outlive the node's visibility.
+        await store.exec(`UPDATE kg_nodes SET visibility='private'`);
       } finally {
         await store.close();
       }

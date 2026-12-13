@@ -6,7 +6,7 @@ describe('R0.14 memory swap (B5.11)', () => {
   it("swap leaves both sides' data untouched", async () => {
     const { studio, swap } = await running();
     const reader = studio.public();
-    await studio.put('hours', faq, { visibility: 'public' });
+    await studio.put('hours', faq, { visibility: 'public', provenance: 'operator' });
     expect(await reader.list()).toEqual([faq]);
     await swap('memory.other');
     expect(await reader.list()).toEqual([]);

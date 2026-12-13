@@ -38,6 +38,14 @@ describe('R0.18 approval-required surfaces', () => {
     expect(approvalRequiredList(operations)).toMatchInlineSnapshot(`
       [
         {
+          "operation": "contacts.forget",
+          "when": "always",
+        },
+        {
+          "operation": "memory.export",
+          "when": "always",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },
@@ -59,7 +67,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.*",
+          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | retention.*=<days>",
         },
         {
           "operation": "settings.wizard",
