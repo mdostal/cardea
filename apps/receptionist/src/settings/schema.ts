@@ -113,7 +113,11 @@ const channels = z
     const seen = new Set<string>();
     entries.forEach((entry, i) => {
       if (seen.has(entry.id)) {
-        ctx.addIssue({ code: 'custom', path: [i, 'id'], message: `${entry.id} is connected twice; one connection per adapter` });
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'id'],
+          message: `${entry.id} is connected twice; one connection per adapter`,
+        });
       }
       seen.add(entry.id);
     });

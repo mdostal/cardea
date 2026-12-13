@@ -72,7 +72,8 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
 const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   recording: 'Change how calls on this receptionist are recorded or announced.',
   safety: 'Change the fixed conversation rules (the safety block); the rules hash changes.',
-  notices: "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
+  notices:
+    "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
 };
 
 const protectedChange = (key: string): string | undefined => {

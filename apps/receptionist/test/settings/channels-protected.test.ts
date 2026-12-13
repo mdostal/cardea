@@ -28,7 +28,11 @@ describe('C4.18 settings: channels and notices.include_summary are not set aroun
       control: createApiPlugin(operations, { home: h.home, services: h.service as never, approvals }),
     });
     await app.ready();
-    const mcp = createMcpServer(operations, { home: h.home, services: h.service as never, approvals }, { scope: 'full' });
+    const mcp = createMcpServer(
+      operations,
+      { home: h.home, services: h.service as never, approvals },
+      { scope: 'full' },
+    );
     const api = (key: string, value: string) =>
       app.inject({
         method: 'POST',

@@ -23,7 +23,12 @@ export interface ChannelContext {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   audience(): 'operator_only' | 'guests';
   /** The `text` limits as stored now, each value or its default. */
-  limits(): { idle_minutes: number; messages_per_minute: number; sessions_per_contact_day: number; sessions_per_day: number };
+  limits(): {
+    idle_minutes: number;
+    messages_per_minute: number;
+    sessions_per_contact_day: number;
+    sessions_per_day: number;
+  };
   clock: { now(): number };
   /** The contact a platform alias belongs to; the identity until contact links exist. */
   resolveContact(aliasId: string): string;

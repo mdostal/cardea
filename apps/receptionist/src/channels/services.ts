@@ -43,7 +43,8 @@ const LABEL_MAX = 200;
 
 function messageAdapter(registry: Registry, id: string): AdapterDescriptor<string> | undefined {
   const adapter = registry.get(id);
-  if (adapter === undefined || adapter.capability !== 'channel' || channelKindOf(adapter) !== 'message') return undefined;
+  if (adapter === undefined || adapter.capability !== 'channel' || channelKindOf(adapter) !== 'message')
+    return undefined;
   return adapter;
 }
 
@@ -161,15 +162,24 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
     },
 
     async audience(home, { slug, adapter, audience }, by): Promise<ChannelChangeResult> {
-      const result = await deps.settings.setChannel(home, { slug, adapter, change: { kind: 'audience', audience } }, by);
+      const result = await deps.settings.setChannel(
+        home,
+        { slug, adapter, change: { kind: 'audience', audience } },
+        by,
+      );
       // The running channel reads its audience live: the next message is answered under the new one.
       await deps.running?.(home, slug)?.sync();
-      return changed(result, adapter, [`${adapter} on ${slug} now serves ${audience === 'guests' ? 'guests' : 'the operator only'}.`]);
+      return changed(result, adapter, [
+        `${adapter} on ${slug} now serves ${audience === 'guests' ? 'guests' : 'the operator only'}.`,
+      ]);
     },
 
     async disconnect(home, { slug, adapter }, by): Promise<ChannelChangeResult> {
       if (by.confirmedVia === undefined) {
-        return { ok: false, reason: `disconnecting ${adapter} needs a confirmation from a person or --yes; nothing changed.` };
+        return {
+          ok: false,
+          reason: `disconnecting ${adapter} needs a confirmation from a person or --yes; nothing changed.`,
+        };
       }
       const running = deps.running?.(home, slug);
       // Finish first: the channel's open sessions end and are recorded before anything is removed.

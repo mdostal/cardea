@@ -375,8 +375,7 @@ export type ChannelsListResult =
   | Refused;
 
 export type ChannelChangeResult =
-  | { ok: true; receptionist: Slug; adapter: string; changed: boolean; revision: number; lines: string[] }
-  | Refused;
+  { ok: true; receptionist: Slug; adapter: string; changed: boolean; revision: number; lines: string[] } | Refused;
 
 /**
  * The functions behind the `channels` operations (channels plan 4.2). Connecting and widening an

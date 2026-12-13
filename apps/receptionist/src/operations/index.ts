@@ -12,6 +12,12 @@ import {
   callsLiveTakeOperation,
 } from './ops/calls-live.js';
 import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
+import {
+  channelsAudienceOperation,
+  channelsConnectOperation,
+  channelsDisconnectOperation,
+  channelsListOperation,
+} from './ops/channels.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import {
@@ -58,6 +64,10 @@ export const ALL_OPERATIONS = [
   settingsWizardOperation,
   settingsInstallShowOperation,
   settingsInstallSetOperation,
+  channelsListOperation,
+  channelsConnectOperation,
+  channelsAudienceOperation,
+  channelsDisconnectOperation,
   statusGetOperation,
   doctorRunOperation,
   tokenRotateOperation,

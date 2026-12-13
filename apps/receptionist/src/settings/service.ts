@@ -34,6 +34,7 @@ import {
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
+import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { protectedBlockOf } from './protected.js';
@@ -45,12 +46,11 @@ import {
   SEGMENTS_MAX,
   SHIPPED_RULES_VERSIONS,
 } from './safety.js';
-import { channelProblem } from './channels.js';
 import {
   type AdapterChoice,
   type Audience,
-  type ChannelEntry,
   CHANNELS_MAX,
+  type ChannelEntry,
   LEVELS,
   parseSettingsDocument,
   RULE_BLOCK_NAME,
@@ -58,9 +58,9 @@ import {
   SettingsError,
   TEXT_LIMITS,
   type TextLimitKey,
-  textLimitsOf,
   TYPE_IDS,
   type TypeId,
+  textLimitsOf,
 } from './schema.js';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
@@ -670,7 +670,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const channels: readonly ChannelEntry[] = current.channels ?? [];
         const index = channels.findIndex((entry) => entry.id === adapterId);
         const entry = index === -1 ? undefined : channels[index];
-        const audited = (key: string, from: string, to: string, confirmed: boolean) =>
+        const audited =
+          (key: string, from: string, to: string, confirmed: boolean) =>
           ({ receptionistId }: { receptionistId: string }): AuditRow => ({
             kind: SETTINGS_CHANGED,
             receptionistId,
@@ -692,7 +693,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           const problem = channelProblem(added, registry);
           if (problem !== undefined) {
             throw new SettingsError(
-              registry.get(adapterId) === undefined ? `${named} is not a channel adapter; run cardea adapters list` : problem,
+              registry.get(adapterId) === undefined
+                ? `${named} is not a channel adapter; run cardea adapters list`
+                : problem,
             );
           }
           const parsed = registry.get(adapterId)?.settingsSchema.parse(change.settings) as Record<string, unknown>;
