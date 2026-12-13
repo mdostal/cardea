@@ -1,0 +1,168 @@
+id: j3-calendar-google
+epic: cardea-s2-meetings
+title: 'Calendar adapter: Google Calendar'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- j3-calendar-contract-ics
+needs_foundation:
+- f4-secrets-local
+- f6-wizard-plan-runner
+- f4-conformance-testing
+- f3-doctor
+hard_gates: []
+wave: J3-W2
+action_id: J3-07
+description: |
+  Track C (calendar). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The third calendar adapter, `calendar.google`: reads events from one Google calendar through the provider's API with a read-only grant obtained by the wizard. WHY. Many operators keep their calendar there, the API gives live reads and structured conference details (link and dial-in) that do not have to be parsed from text, and it is the third adapter D24 asks for.
+
+  IN SCOPE.
+  - A build-time check, done first: the client package (`@googleapis/calendar` 20.2.0, Apache-2.0, read on 2026-12-13) or plain requests; the current rules for an installed-application grant on a loopback address; and how long a refresh token lives for an app that is not published. Recorded in the pull request.
+  - Wizard step: walks the operator through creating the client id (the wizard explains each step; nothing is asked for beforehand), then runs the grant on the operator's machine: a loopback listener on a random port, PKCE, a checked `state`, the read-only events scope and nothing wider. Client secret and refresh token go to the secret store.
+  - `apps/receptionist/src/adapters/calendar/google/`: refreshes the access token, lists every event of the chosen calendar in the window on each read, following pages to the end (no change token: a partial answer must never look like a cancellation, and the window is small), and maps the structured conference details to the contract's `conference` entries, which the parser checks like any other text.
+  - A provider mode in the fake calendar server (token endpoint and events endpoint), the subject file, an offline doctor check, a section in `docs/calendar.md`.
+
+  OUT OF SCOPE. Writing to the calendar or any scope beyond reading events. Push notifications from the provider (they need a public address; polling is enough). Other providers' APIs (Microsoft's is deferred; its calendars are reachable through a feed).
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/conformance/calendar.test.ts apps/receptionist/test/adapters/calendar apps/receptionist/test/wizard; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-calendar-google` from `dev`, pushed before the first edit; one pull request to `dev` titled "Calendar adapter: Google Calendar". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.59 — Given the adapter as a subject file with the fake provider, When the calendar suite runs, Then every case passes
+  with no change to the suite. Test: `apps/receptionist/test/conformance/calendar.test.ts` > "Google adapter passes the suite"'
+- 'J3.60 — Given the wizard grant with a fake browser step, When it runs, Then the listener binds to loopback only on a random
+  port and closes after one request, the request carries PKCE and a `state`, a reply with a wrong `state` is refused, and
+  the scope requested is exactly the read-only events scope. Test: `apps/receptionist/test/wizard/calendar-google.grant.test.ts`
+  > "grant on the operator''s machine, read-only"'
+- 'J3.61 — Given an expired access token, a revoked refresh token and a refresh that fails once, When events are read, Then
+  the first refreshes and succeeds, the second fails with `unauthorised` and the doctor names the re-grant command, and the
+  third retries once and no more. Test: `apps/receptionist/test/adapters/calendar/google.token.test.ts` > "token refresh and
+  its failures"'
+- 'J3.62 — Given a window of three pages, an event removed between two reads, and a read whose second page fails, When events
+  are read, Then each good read returns the whole window, the removed event is absent from the second, and the failed one
+  returns what it had with `complete: false`. Test: `apps/receptionist/test/adapters/calendar/google.window.test.ts` >
+  "always the whole window"'
+- 'J3.63 — Given an event with structured conference details (a link and two dial-in entries with pins) and nothing in its
+  text, When it is read and parsed, Then the `conference` entries give the same link and dial-in as the equivalent text
+  invitation, and an entry on an unknown host is not recognised. Test:
+  `apps/receptionist/test/adapters/calendar/google.conference.test.ts` > "structured conference details reach the parser"'
+- 'J3.64 — Given a client secret, a refresh token and an access token containing markers, When the grant, reads, failures
+  and doctor run, Then the markers appear only in the secret store and never in a log line, event, settings file, address
+  shown to the operator after the grant, or error. Test: `apps/receptionist/test/adapters/calendar/google.secret.test.ts`
+  > "tokens are secrets"'
+- 'J3.65 — Given an operator API client and an MCP client, When each tries to choose this adapter or start the grant, Then
+  each gets a pending approval or a refusal and no grant starts; only the wizard in a terminal runs it. Test: `apps/receptionist/test/wizard/calendar-google.surfaces.test.ts`
+  > "the grant starts only in the terminal"'
+- 'J3.66 — Given the repository, When the boundary test reads imports, Then any provider client package is imported only under
+  `src/adapters/calendar/google/` and is pinned to an exact version. Test: `apps/receptionist/test/boundary/calendar-parser-import.test.ts`
+  > "provider client stays behind the adapter"'
+metric:
+  name: acceptance tests passing
+  target: 8 of 8, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Do the build-time check; record the package, the grant rules and the refresh-token lifetime in the pull request.
+    If an unpublished app's token expires within days, document the re-grant path and make the doctor report it.
+  agent: architect
+- id: s2
+  description: Add the provider mode to the fake server; write the subject file and the failing tests.
+  agent: tester
+  depends_on:
+  - s1
+- id: s3
+  description: Write the wizard grant, the adapter and the doctor check until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the section to `docs/calendar.md` and the adapter to `docs/adapters.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `scripts/verify`.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/test/support/fake-calendar.ts
+  - apps/receptionist/test/conformance/calendar-readers/
+  - docs/calendar.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - '@googleapis/calendar or plain requests (checked at build time)'
+design_decisions:
+- 'The operator''s own client id, created with the wizard''s help: Cardea is self-hosted and ships no shared application secret
+  (D8, D45).'
+- 'Polling the whole window, not push and not a change token: a read of changes only would make every unchanged event look cancelled, and push needs a public address for a calendar, which this adapter should not require.'
+- Conference details are rendered to text and parsed by the one parser, so the host allow-list and the number policy apply
+  to them as to any invitation.
+risks:
+- 'Not verified in this plan: the refresh-token lifetime for an unpublished app (it may be as short as a week) and the current
+  grant rules. Mitigation: the first step checks; the doctor reports an expired grant with the command to renew it; the feed
+  adapter needs no grant.'
+- 'Creating a client id is several steps for a non-technical operator. Mitigation: the wizard walks through them; `docs/calendar.md`
+  recommends the feed adapter as the simple path.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Section in `docs/calendar.md`, with the feed adapter named as the simpler path.
+- concern: trust-boundary
+  applies: true
+  note: Provider responses are data under the contract schema; conference details pass the same parser rules.
+- concern: guest-leak-prevention
+  applies: true
+  note: Read-only scope; selection drops other events before storage.
+- concern: identity-isolation
+  applies: true
+  note: One chosen calendar; the grant is the narrowest read scope.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Read only; the grant starts only in the terminal.
+- concern: receptionist-scoping
+  applies: true
+  note: Client id, tokens and calendar choice are per receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: The wizard obtains everything; nothing is a prerequisite (D45).
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: Uses the existing `settings.adapter`; no new operation.
+- concern: reuse-before-build
+  applies: true
+  note: The provider's client or plain requests, chosen at build time; the grant flow follows the provider's published pattern.
+- concern: conversation-safety
+  applies: false
+  note: No conversation here.
+parallel_allowed: true
+parallel_rationale: bounded-slice

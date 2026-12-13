@@ -1,0 +1,190 @@
+id: j3-browser-join
+epic: cardea-s2-meetings
+title: Joining by link with a local browser bot
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- j3-meeting-join-contract
+- j3-meetings-store-policy-ops
+needs_foundation:
+- f4-registry-resolver
+- f6-wizard-plan-runner
+- f3-doctor
+- f4-conformance-testing
+- f6b-approvals
+hard_gates: []
+wave: J3-W2
+action_id: J3-10
+description: |
+  Track J (joiners). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The second way in (plan section 4.4, D33): `channel.meet-browser`, an adapter that joins a meeting by its link through an open-source browser bot running as a separate local service on the operator's machine, and passes speech in both directions. WHY. Some meetings have no dial-in number. A self-hosted bot keeps the meeting's audio on the operator's machine, which fits a self-hosted product; it is wrapped behind the same contract, not rebuilt (D29).
+
+  IN SCOPE.
+  - A build-time check, done first: read the candidate's repository (joinly; Attendee is the alternative) for its licence, the image name and a version to pin by digest, the exact names and inputs of its join, leave, speak and transcript tools, how it reports the waiting room, and whether its interface can require a secret. This plan read only third-party descriptions of it. If neither candidate can join, speak and report a transcript through a local interface under a licence the reuse brief accepts, stop and raise it on the ticket as `needs-operator` with the evidence; do not write a browser automation in this story.
+  - `apps/receptionist/src/adapters/channel/meet-browser/`: `canJoin` (a link on a platform the bot supports), `join` (asks the bot to join with the fixed display name; reports `waiting` while in the waiting room and settles as `joined`, `refused` or `failed`), `MeetingMedia` over the bot's speak tool and transcript, run by the shared text session, `leave`.
+  - The adapter talks only to a loopback address; any other address is refused in settings and at connect.
+  - An echo guard: transcript segments that are the receptionist's own speech are not fed back as turns.
+  - Wizard step, reached through `meetings.joiners.add`: explains that this joiner needs a container runtime, prints one command pinned by digest and bound to loopback for the operator to run, waits for the service, and tests it. Cardea does not start, stop or pull containers.
+  - If the bot's interface offers a secret, the wizard sets one and the adapter sends it; if it does not, `docs/meetings.md` says that anything on the machine can reach the bot while it runs.
+  - A fake bot service in `apps/receptionist/test/support/`, the subject file, a doctor check (service reachable on loopback, version as pinned).
+
+  OUT OF SCOPE. Starting or managing containers. Bundling a browser. Reading or writing meeting chat. Video, screen sharing. Signing in to a platform account. The hosted bot.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/adapters/meet-browser apps/receptionist/test/conformance/meeting-join.test.ts; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-browser-join` from `dev`, pushed before the first edit; one pull request to `dev` titled "Joining by link with a local browser bot". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.92 — Given the adapter as a subject file with the fake bot service, declaring the abilities the build-time check
+  confirmed, When the meeting-join suite runs, Then every case passes with no change to the suite. Test:
+  `apps/receptionist/test/conformance/meeting-join.test.ts` > "browser joiner passes the suite"'
+- 'J3.93 — Given a service address that is not loopback, in settings, in an answers file or returned by a redirect, When the
+  adapter is configured or connects, Then it is refused before any request and the reason names loopback. Test: `apps/receptionist/test/adapters/meet-browser/loopback.test.ts`
+  > "talks to this machine only"'
+- 'J3.94 — Given `meetings.joiners.add` for this adapter over the API and MCP, When called, Then a pending approval is created
+  and nothing is configured; When approved and run in the terminal with a fake prompt, Then the wizard prints one command
+  containing an image pinned by digest and a loopback bind, runs no container command itself, and adds the joiner only after
+  its test succeeds. Test: `apps/receptionist/test/wizard/meet-browser.test.ts` > "set up in the terminal; Cardea starts no
+  container"'
+- 'J3.95 — Given the fake bot reporting each of its states (joined, in the waiting room, denied by the host, meeting not
+  found, platform sign-in required, crashed), When `join` runs, Then the results are `joined`, `waiting` reported and the
+  join still open, `refused: not_admitted`, `failed: bad_target`, `refused: sign_in_required` and `failed: provider_error`,
+  with no text from the bot in any of them. Test: `apps/receptionist/test/adapters/meet-browser/states.test.ts` > "bot states
+  map to the contract"'
+- 'J3.96 — Given transcript segments from the fake bot, some of them the receptionist''s own words just spoken, some repeated
+  and some out of order, When they are handled, Then each participant utterance becomes one turn in order, the receptionist''s
+  own speech becomes none, and the receptionist''s replies go out through the speak tool once each. Test: `apps/receptionist/test/adapters/meet-browser/speech.test.ts`
+  > "hears participants, not itself"'
+- 'J3.97 — Given a meeting in progress, When the bot service stops answering, Then within the documented time the media
+  reports `lost`, the meeting ends with that reason and one event, no reconnect loop runs, and `leave` is attempted once.
+  Test: `apps/receptionist/test/adapters/meet-browser/lost.test.ts` > "a dead bot ends the meeting cleanly"'
+- 'J3.98 — Given the fake bot delivering chat messages and speaker names with markers, When they arrive, Then chat is dropped
+  inside the adapter, speaker names are passed only as labels marked untrusted, and neither appears in a log line or an event.
+  Test: `apps/receptionist/test/adapters/meet-browser/untrusted.test.ts` > "chat dropped, names are labels"'
+- 'J3.99 — Given the repository, When the boundary test reads imports and `apps/receptionist/package.json`, Then any client
+  package the adapter uses is a runtime dependency pinned to an exact version and is imported only under `src/adapters/channel/meet-browser/`.
+  Test: `apps/receptionist/test/boundary/meet-browser-import.test.ts` > "the client stays behind the adapter"'
+- 'J3.100 — Given a receptionist with this joiner and every network function replaced by one that throws, When `cardea doctor`
+  runs, Then the check reports the service as not reachable with the command to start it, and does not throw. Test: `apps/receptionist/test/adapters/meet-browser/doctor.test.ts`
+  > "doctor says how to start the bot"'
+metric:
+  name: acceptance tests passing
+  target: 9 of 9, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Do the build-time check on the candidate's own repository; record licence, image digest, tool names and the
+    choice in the pull request, or stop and raise `needs-operator`.
+  agent: architect
+- id: s2
+  description: Write the fake bot service from what the check found, the subject file and the failing tests.
+  agent: tester
+  depends_on:
+  - s1
+- id: s3
+  description: Write the adapter, the state mapping, speech and transcript handling and the echo guard.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the wizard step and the doctor check.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write the browser-bot section of `docs/meetings.md` and add the adapter to `docs/adapters.md` and the reuse
+    brief.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `scripts/verify`.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/
+  - apps/receptionist/src/meetings/joiners.ts
+  - apps/receptionist/src/contracts/meeting.ts
+  - apps/receptionist/test/support/
+  - apps/receptionist/test/conformance/meeting-joiners/
+  - docs/meetings.md
+  - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - a local browser-bot service (joinly or Attendee, checked at build time)
+design_decisions:
+- 'A separate local service the operator starts with one printed command, not a container Cardea manages: Cardea stays one
+  process with no container privileges, and the joiner is optional (question Q4).'
+- 'Loopback only: the bot hears meetings, so it must not be reachable from, or pointed at, another machine.'
+- The bot does speech-to-text and text-to-speech itself if that is how it works; the adapter passes text. If the check finds
+  it passes audio instead, the adapter uses Cardea's own `stt` and `tts` capabilities.
+risks:
+- 'Not verified in this plan: the candidate''s licence, tool names, waiting-room reporting and whether its interface can require
+  a secret (only third-party descriptions were read). Mitigation: the first step, with a stop condition.'
+- 'Meeting platforms change their pages and block automated browsers; this joiner will break from time to time. Mitigation:
+  it is optional, pinned, behind the contract; the runner falls back once; `docs/meetings.md` says dial-in is the dependable
+  tier.'
+- 'A platform''s terms may not allow automated participants. Mitigation: stated to the operator in the wizard step before
+  the joiner is added.'
+- 'A browser with audio is heavy for a small machine. Mitigation: stated in the wizard step; one meeting at a time (the `busy`
+  rule).'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Browser-bot section in `docs/meetings.md`; adapter in `docs/adapters.md`; reuse brief updated with what was chosen
+    and rejected.
+- concern: trust-boundary
+  applies: true
+  note: 'Everything from the bot is data: states map to enums, chat is dropped, names are untrusted labels.'
+- concern: guest-leak-prevention
+  applies: true
+  note: The bot receives only the link, the display name and the words to speak.
+- concern: identity-isolation
+  applies: true
+  note: Joins as a named guest; signs in to no account of the operator.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Off unless added in the terminal; loopback only; no reconnect loop.
+- concern: receptionist-scoping
+  applies: true
+  note: A joiner entry belongs to one receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: Optional; the wizard prints the one command and tests the result. A receptionist without it still joins by dial-in.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: Added and removed through the existing `meetings.joiners.add` and `.remove`; no new operation.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps an existing open-source meeting bot (D29); no browser automation is written here.
+- concern: conversation-safety
+  applies: true
+  note: Passes the same suite; the adapter cannot start a conversation, only the runner can.
+parallel_allowed: true
+parallel_rationale: bounded-slice
