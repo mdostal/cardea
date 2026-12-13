@@ -11,7 +11,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | Id | Declared by | What it is | Adapters in this build |
 | --- | --- | --- | --- |
 | `secrets` | engine | Where adapter secrets are kept. | `secrets.local` |
-| `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin` |
+| `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin`, `memory.mcp` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
 | `tts` | engine | Text to speech. | none |
@@ -468,3 +468,21 @@ The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` 
 - **Errors.** Every Twilio failure becomes a `NumbersError` of kind `auth`, `not_found`, `quota` or `unavailable` with a message Cardea writes itself; the carrier's message, which can echo the account SID, is never copied, and no credential reaches a message or a log line.
 - **Doctor.** Offline: it reports missing credentials as a failure naming the wizard step that sets them, and makes no network call.
 - **Contract suite.** `apps/receptionist/test/conformance/numbers.suite.ts` runs against this adapter (over a fake HTTP client) and an in-memory fake; later carriers run it unchanged (D24, D25).
+
+## Memory: `memory.mcp`
+
+`memory.mcp` is Cardea’s first external memory adapter (D18, D33). It connects to any local Model Context Protocol (MCP) memory server over stdio through the official `@modelcontextprotocol/client` SDK (`2.5.0`, Apache-2.0), imported in one file only (`apps/receptionist/src/adapters/memory/mcp/client.ts`).
+
+- **Bundled default and custom servers.** By default (`server: "bundled"`), the adapter runs Cardea’s own file-backed MCP memory server (`cardea memory-server`), storing one JSON file in the adapter’s scope directory, so nothing has to be installed or arranged beforehand (D45). For a custom server (`server: "custom"`), set `command`, optional `args` (up to 16), optional `env_secret_names` (passed from the secrets store; no other environment variables are inherited), optional `tool_map`, and `timeout_ms` (default 5,000). The process is started directly without a shell and stopped when the receptionist stops.
+- **Feature table.** Features are declared dynamically from the tools the server lists:
+
+| Feature | Required tools |
+| --- | --- |
+| `graph` | All eight reference tools (`create_entities`, `create_relations`, `add_observations`, `delete_entities`, `delete_relations`, `read_graph`, `search_nodes`, `open_nodes`) |
+| `search` | `search_nodes` |
+| `erase` | `delete_entities` plus `read_graph` or `open_nodes` |
+| `export` | `read_graph` |
+
+- **Data lives in the external system and is not copied.** Swapping a receptionist to `memory.mcp` (`cardea settings adapter <slug> memory memory.mcp`) does not migrate or mirror existing data: new per-contact call summaries, contacts, and account records are written to the MCP server while earlier built-in data stays at rest in Cardea’s database. Public knowledge always stays in Cardea’s own database — `memory.mcp`’s `public()` reader is always empty, so external text never reaches callers as public knowledge. To load or refill public knowledge, use `cardea knowledge import`.
+- **Trust and outage behaviour.** Every entity is prefixed with `<scopeId>/`; foreign entities are ignored, malformed envelopes are treated as absent and private, and responses are capped at 256 KB and 500 entities per call. During an outage or timeout, reads return nothing and up to 100 writes are queued in the receptionist’s `adapter_kv` (surviving restarts); beyond 100 the oldest write is dropped, counted, and audited with no memory text. `cardea doctor` reports the queued and dropped counts.
+

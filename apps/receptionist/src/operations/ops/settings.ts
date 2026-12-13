@@ -149,8 +149,13 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,
-    describe: ({ slug, capability, adapter }) =>
-      `Change the ${capability} adapter of ${slug} to ${adapter}: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
+    describe: ({ slug, capability, adapter }) => {
+      const base = `Change the ${capability} adapter of ${slug} to ${adapter}: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on.`;
+      if (capability === 'memory' && adapter !== 'memory.builtin' && adapter !== 'none') {
+        return `${base} After this swap, new call summaries per contact, contacts, and account records will be stored in ${adapter} (outside Cardea's own database), while public knowledge and call records stay in Cardea's database.`;
+      }
+      return base;
+    },
     scriptable: true,
   },
   async handler(ctx, { slug, capability, adapter }) {

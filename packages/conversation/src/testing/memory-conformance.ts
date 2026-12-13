@@ -33,6 +33,11 @@ export interface MemoryFixture {
   open(scopeId: string, session: MemorySession): Promise<MemoryCapability>;
   /** Rewrites every value the adapter stored for one scope, as someone with write access to the file could. */
   rewriteStored(scopeId: string, change: (stored: string) => string): Promise<void>;
+  /**
+   * True for external memory adapters whose `public()` reader is always empty because public
+   * knowledge stays in the receptionist's own database (plan section 4.7).
+   */
+  readonly publicEmpty?: boolean;
 }
 
 /** The assertions the suite uses; the `expect` of vitest (or a compatible runner) satisfies it as is. */
@@ -203,11 +208,12 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
       await b.put('note', 'Only for B.');
       expect(await a.get('note')).toBe('Only for A.');
       expect(await b.get('note')).toBe('Only for B.');
-      expect(await a.public().list()).toEqual([ENTRY]);
+      expect(await a.public().list()).toEqual(fx.publicEmpty ? [] : [ENTRY]);
     });
 
     h.it('the public reader returns only PublicEntry', async () => {
-      const memory = await (await fixture()).open('scope-a', LIVE);
+      const fx = await fixture();
+      const memory = await fx.open('scope-a', LIVE);
       const asPublic = { visibility: 'public', provenance: 'operator' } as const;
       await memory.put('faq-hours', ENTRY, asPublic);
       await memory.put('extra-field', { ...ENTRY, id: 'extra-field', internal_score: 9 }, asPublic);
@@ -220,9 +226,14 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
 
       const reader = memory.public();
       const list = await reader.list();
-      expect(list).toEqual([ENTRY]);
-      expect(Object.keys(list[0] ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
-      expect(await reader.get('faq-hours')).toEqual(ENTRY);
+      if (fx.publicEmpty) {
+        expect(list).toEqual([]);
+        expect(await reader.get('faq-hours')).toBeUndefined();
+      } else {
+        expect(list).toEqual([ENTRY]);
+        expect(Object.keys(list[0] ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
+        expect(await reader.get('faq-hours')).toEqual(ENTRY);
+      }
       for (const id of ['extra-field', 'bad-kind', 'Not A Slug', 'long-title', 'private-entry', 'contact-entry']) {
         expect(await reader.get(id)).toBeUndefined();
       }
@@ -233,7 +244,8 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
     });
 
     h.it('an injection-string value changes no output field', async () => {
-      const memory = await (await fixture()).open('scope-a', LIVE);
+      const fx = await fixture();
+      const memory = await fx.open('scope-a', LIVE);
       const hostile = {
         visibility: 'public',
         provenance: 'operator',
@@ -255,7 +267,7 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
       expect(await memory.get('profile')).toBeUndefined();
       expect(await memory.get('profile', { contact: channel.contact('someone-else', 'verified') })).toBeUndefined();
       // The reader hands back the one public entry, field for field, and nothing the strings asked for.
-      expect(await memory.public().list()).toEqual([entry]);
+      expect(await memory.public().list()).toEqual(fx.publicEmpty ? [] : [entry]);
     });
 
     h.it('tampered or missing visibility is private', async () => {
@@ -281,7 +293,7 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
       ];
       for (const tamper of tampers) {
         await seed();
-        expect(await memory.public().list()).toEqual([ENTRY]);
+        expect(await memory.public().list()).toEqual(fx.publicEmpty ? [] : [ENTRY]);
         await fx.rewriteStored('scope-a', (stored) => rewriteVisibility(stored, tamper));
         const reopened = await fx.open('scope-a', MESSAGE);
         for (const instance of [memory, reopened]) {
@@ -302,7 +314,7 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
       expect(await memory.get('last_call', { contact: CLAIMED })).toBeUndefined();
       expect(await memory.get('last_call')).toBeUndefined();
       expect((await memory.entry('last_call', { contact: ATTESTED }))?.visibility).toBe('private');
-      expect((await memory.public().list()).length).toBe(1);
+      expect((await memory.public().list()).length).toBe(fx.publicEmpty ? 0 : 1);
     });
 
     h.it('memory is keyed on contact, never on a session', async () => {
@@ -525,7 +537,8 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
     });
 
     h.it('search: public().search returns only PublicEntry and never a private node', async () => {
-      const memory = await (await fixture()).open('scope-a', LIVE);
+      const fx = await fixture();
+      const memory = await fx.open('scope-a', LIVE);
       const pubSearch = memory.public().search;
       if (!memory.features().search || pubSearch === undefined) return;
       const rare = 'quokka9471';
@@ -546,8 +559,12 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
         });
       }
       const hits = await pubSearch(rare, { limit: 5 });
-      expect(hits).toEqual([pubEntry]);
-      expect(Object.keys(hits[0] ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
+      if (fx.publicEmpty) {
+        expect(hits).toEqual([]);
+      } else {
+        expect(hits).toEqual([pubEntry]);
+        expect(Object.keys(hits[0] ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
+      }
     });
 
     h.it('graph: injection string in title or body changes no output field', async () => {
