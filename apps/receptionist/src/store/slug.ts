@@ -235,6 +235,24 @@ export function leftoverWorkDirs(
 }
 
 /**
+ * Every entry of `<home>/receptionists`, sorted by name, each with its `lstat` result, for doctor
+ * to compare with the registry. Links are reported, never followed. None when the receptionists
+ * directory is missing or is not a real directory.
+ */
+export function receptionistsEntries(home: HomePath): { name: string; path: string; stat: Stats }[] {
+  const root = join(home, RECEPTIONISTS_DIR);
+  const rootStat = lstatOrUndefined(root);
+  if (rootStat === undefined || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return [];
+  return readdirSync(root)
+    .sort()
+    .map((name) => ({ name, path: join(root, name) }))
+    .flatMap(({ name, path }) => {
+      const stat = lstatOrUndefined(path);
+      return stat === undefined ? [] : [{ name, path, stat }];
+    });
+}
+
+/**
  * Removes a receptionist directory and everything in it: a leftover work directory, or the directory
  * of a create whose registry row was never written. Runs the checks of the contained join first: the
  * receptionists directory and the entry must be real directories and the entry's realpath must sit

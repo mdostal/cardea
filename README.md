@@ -151,11 +151,31 @@ Where the service listens:
 | `CARDEA_PORT` | `8752` | Port of the operator listener. |
 | `CARDEA_PUBLIC_PORT` | unset | Port of the public listener. While it is unset the public listener is off. |
 | `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
-| `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved: nothing reads it in this version. |
+| `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved for the providers; in this version only `cardea doctor` reads it. |
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
 The public listener is a separate listener on its own port. It is off by default; with `CARDEA_PUBLIC_PORT` set it starts, serves nothing in this version (every path answers the same 404), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+
+## Doctor
+
+`cardea doctor` (the `doctor.run` operation) checks the instance and prints every finding with its level, what is wrong and the fix. It changes nothing and uses no network. `--json` prints the findings as a JSON array of `{level, message, fix?}`.
+
+```sh
+cardea doctor                                    # every check, ok or not
+cardea doctor --json                             # the same as a JSON array; exit 1 when any is a fail
+```
+
+| Level | Meaning |
+| --- | --- |
+| `fail` | Something is broken or unsafe; fix it before you rely on Cardea. `doctor` exits non-zero when any finding is a `fail`. |
+| `warn` | Cardea runs, but something needs your attention (for example SQLite without FTS5, or a receptionist directory with no registry entry). |
+| `note` | Information, or an optional piece that is absent; nothing to fix. |
+| `ok` | The check passed. |
+
+What it checks: the Node version; that this Node's SQLite has FTS5 (a `warn` without it) and enforces foreign keys; that the home exists, is initialised, is writable and is outside any git work tree; the modes of every `.db`, `.db-wal`, `.db-shm` and `secrets.env` in the home and in each receptionist directory; that the operator port (and the public port, when the public listener is on) is free; that every registry entry has its directory and every receptionist directory has its registry entry; the listener settings; whether the repository hooks are installed when Cardea runs from a checkout; and each receptionist's adapter checks.
+
+Loose modes block: a database, journal or `secrets.env` that group or other can read (anything other than `0600`) is a `fail`, never a `warn`, and the fix is the `chmod 600` command for that file. A port in use is a `fail` naming `CARDEA_PORT` or `CARDEA_PUBLIC_PORT`. `CARDEA_HOST=0.0.0.0` outside a container (without `CARDEA_IN_CONTAINER=1`) is a `warn`; any other non-loopback bind is a `note` that the port must never be published to the internet. When the public listener is on, `CARDEA_PUBLIC_BASE_URL` must be a plain `https` URL: unset is a `warn`, and a value that is not `https` or holds a user name, password, query or fragment is a `fail`. `doctor` never prints that value, a secret or the operator token. Each check runs on its own, so one failure never hides another; a check that cannot run is a `fail` naming it.
 
 ## Talk to a receptionist (`cardea talk`)
 
@@ -254,7 +274,7 @@ cardea doctor                          # includes the adapter findings and each 
 - `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability with no adapter is reported as "not available in this version" and is not an error; a failing finding exits non-zero and names the fix.
 - Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.
 
-The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`; the `doctor` command and the loading of command modules by the `cardea` binary arrive with the first-run and service commands, so until then the adapter commands run through `registerCommands` in `apps/receptionist/src/cli/commands/adapters.ts`, as the tests do.
+The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`; `cardea doctor` prints its findings after the instance checks of `runDoctor` (`apps/receptionist/src/core/doctor.ts`), each prefixed with the receptionist's slug.
 
 Each time the resolver selects an adapter for a session it writes an `adapter_selected` row to that receptionist's `audit_log`, with the session id and the adapter id.
 

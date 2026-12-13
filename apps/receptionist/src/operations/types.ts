@@ -221,6 +221,8 @@ export interface OperationServices extends AdapterServices {
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
+  /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
+  doctor(home: HomePath): Promise<DoctorFinding[]>;
 }
 
 export interface OperationContext {
