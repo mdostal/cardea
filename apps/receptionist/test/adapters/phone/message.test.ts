@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedLlm } from '../../../src/channels/scripted.js';
 import { deriveContactId } from '../../../src/contracts/index.js';
+import { eventually } from '../../support/fake-carrier.js';
 import { FAKE_CALLER } from '../../support/fake-relay.js';
 import { fixtureDecisions, phoneRig, TEST_SALT } from './helpers.js';
 
@@ -52,6 +53,28 @@ describe('phone channel message (S1.97)', () => {
     expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'caller_hung_up' }]);
     expect(rig.channel.activeCalls()).toBe(0);
     expect(call.answer.twiml?.children.map((c) => c.name)).toEqual(['Hangup']);
+  });
+
+  it('a hang-up reported before the socket closes is still a caller hang-up', async () => {
+    const rig = phoneRig({ llm: scriptedLlm(await fixtureDecisions('no-fit-message.convo.yaml')) });
+    const call = await rig.carrier.call();
+    const relay = await call.connect();
+    await call.say('Hi, this is Jordan Example.');
+    // The carrier sends both signals at once; here the request overtakes the socket's close.
+    await call.sessionEnded({ CallStatus: 'completed', SessionStatus: 'completed' });
+    relay.hangUp();
+    await eventually(() => rig.channel.activeCalls() === 0);
+    expect(rig.outcomes.map((entry) => entry.outcome)).toEqual([{ kind: 'ended', why: 'caller_hung_up' }]);
+  });
+
+  it('a relay that fails while the call goes on is not recorded as a hang-up', async () => {
+    const rig = phoneRig({ llm: scriptedLlm(await fixtureDecisions('no-fit-message.convo.yaml')) });
+    const call = await rig.carrier.call();
+    await call.connect();
+    await call.say('Hi, this is Jordan Example.');
+    await call.sessionEnded({ CallStatus: 'in-progress', SessionStatus: 'failed' });
+    expect(rig.outcomes.map((entry) => entry.outcome)).not.toContainEqual({ kind: 'ended', why: 'caller_hung_up' });
+    await rig.stop();
   });
 
   it('a call whose relay never opens is released by the sweep', async () => {

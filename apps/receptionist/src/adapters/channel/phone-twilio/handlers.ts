@@ -214,6 +214,8 @@ interface Call {
   /** The runtime session attached to the open relay socket, if any. */
   sessionId?: string;
   forward?: PendingForward;
+  /** The carrier reported the whole call over while its session still ran: the caller hung up. */
+  callOver?: boolean;
   /** The configured target the operator put the call through to; it then stands in for the engine's outcome. */
   operatorTarget?: string;
   /** The answer to the webhook that put the call in its current phase, for a repeated delivery. */
@@ -486,7 +488,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       await endCall(call, failedForward(call, action?.type === 'take_message' ? action.message : undefined));
       return;
     }
-    if (end.by === 'caller') {
+    if (end.by === 'caller' || call.callOver === true) {
       await endCall(call, { by: 'caller_hung_up' });
       return;
     }
@@ -718,7 +720,9 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       return xml(call.replay.body);
     }
     if (call.phase === 'talking' || call.phase === 'fallback') {
-      // The carrier says the relay is over while the session still runs: the relay failed.
+      // The carrier says the relay is over while the session still runs. Either the caller hung up and
+      // this request overtook the socket's close (the call itself is over), or the relay failed.
+      if (formValue(auth.params, 'CallStatus') === 'completed') call.callOver = true;
       if (call.sessionId !== undefined) {
         void runtime.terminate(call.sessionId, 'carrier_session_ended').catch(() => {});
       }
