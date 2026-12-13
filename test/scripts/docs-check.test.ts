@@ -38,6 +38,10 @@ const REQUIRED: Array<{ file: string; statement: string }> = [
     file: 'docs/control-surfaces.md',
     statement: "a stdio mcp client acts with the operator's own authority; it is the operator",
   },
+  {
+    file: 'docs/control-surfaces.md',
+    statement: 'reference the header file, never paste the token',
+  },
 ];
 
 /** The stale strings, split so this file never reads as stale itself. */
