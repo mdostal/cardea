@@ -25,7 +25,7 @@ import {
   type PlanField,
   SECRET_PROVIDED,
 } from './plan.js';
-import { IDENTITY_STEP, presetOf, TYPE_STEP } from './steps/core.js';
+import { IDENTITY_STEP, isSetupCapability, presetOf, TYPE_STEP } from './steps/core.js';
 import { RECORDING_STEP } from './steps/recording.js';
 
 /** The largest file a `*_FILE` reference may name: a single key or token fits many times over. */
@@ -104,7 +104,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     for (const field of step.fields) fields.set(field.name, field);
   }
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.
-  for (const capability of registry.capabilities.filter((id) => id !== 'secrets')) {
+  for (const capability of registry.capabilities.filter(isSetupCapability)) {
     const adapters = registry.byCapability(capability);
     if (adapters.length === 0) continue;
     // Every adapter and "none": whether a type requires the capability is checked by the run.
