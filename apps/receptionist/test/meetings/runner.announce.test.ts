@@ -43,7 +43,7 @@ describe('meeting runner: announcement and display name (J3.05)', () => {
     expect(rig.fake.modelCalls()).toBe(0);
     const media = base.media[0] as ScriptedTextMedia;
     expect(media.spoken).toHaveLength(1);
-    const opening = media.spoken[0]!;
+    const opening = media.spoken[0] ?? '';
     expect(opening).toMatch(/AI assistant/i);
     expect(opening).toContain(ANSWERS_FOR);
 

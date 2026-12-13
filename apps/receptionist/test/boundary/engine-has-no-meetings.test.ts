@@ -4,8 +4,8 @@
 // same; the existing feature name `can_join_meeting` and capability id `calendar` stay as they are.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import * as conversation from '@cardea/conversation';
 import type { ChannelFeature } from '@cardea/conversation';
+import * as conversation from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { CAPABILITY_IDS } from '../../src/capabilities.js';
 
