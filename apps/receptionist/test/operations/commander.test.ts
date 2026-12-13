@@ -185,6 +185,7 @@ describe('registerOperationCommand', () => {
       output: z.strictObject({ done: z.boolean() }),
       surfaces: { cli: true, api: true, mcp: true },
       scopes: ['admin'],
+      mutates: true,
       confirm: { required: () => true, describe: () => 'This resets the example.', scriptable },
       handler,
     });

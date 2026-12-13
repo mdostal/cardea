@@ -102,6 +102,7 @@ export const numbersSearchOperation: Operation<typeof searchInput, typeof search
   output: searchOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, country, area_code, contains, limit }) {
     const offers = await carrier(() =>
       phoneNumbers(ctx).search(ctx.home, slug, {
@@ -143,6 +144,7 @@ export const numbersBuyOperation: Operation<typeof buyInput, typeof buyOutput> =
   output: buyOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   confirm: {
     required: () => true,
     describe: ({ slug, number }) =>
@@ -184,6 +186,7 @@ export const numbersBindOperation: Operation<typeof bindInput, typeof bindOutput
   output: bindOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   confirm: {
     required: () => true,
     describe: ({ slug }) => `Point the calls to ${slug}’s phone number at this install.`,
@@ -215,6 +218,7 @@ export const tunnelStatusOperation: Operation<typeof tunnelInput, typeof tunnelO
   output: tunnelOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     if (ctx.services.tunnelStatus === undefined) {
       throw new OperationError('This build has no public address wired.');

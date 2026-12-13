@@ -17,6 +17,7 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   output: addOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   setup: plainSetup,
   async handler(ctx, answers) {
     const result = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, plainSetup.answers(answers)));
@@ -44,6 +45,7 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     const rows = await ctx.services.listReceptionists(ctx.home);
     return { receptionists: rows.map(({ slug, brand, state }) => ({ slug, brand, state })) };

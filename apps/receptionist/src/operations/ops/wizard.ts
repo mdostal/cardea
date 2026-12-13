@@ -169,6 +169,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
   output: nextOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, input): Promise<NextOutput> {
     const { registry, secretPresent } = wizardServices(ctx);
     const secrets = secretFields(registry);

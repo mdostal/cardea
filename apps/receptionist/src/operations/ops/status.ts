@@ -14,6 +14,7 @@ export const statusGetOperation: Operation<typeof statusInput, typeof statusOutp
   output: statusOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     const rows = await ctx.services.receptionistStatus(ctx.home);
     return {

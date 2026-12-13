@@ -6,6 +6,7 @@ import type { EventStreams } from '../control/events-stream/index.js';
 import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
 import { version } from '../core/version.js';
 import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';
+import type { BearerAuthOptions } from './auth.js';
 import { createOperatorServer, type OperatorUiMount } from './operator.js';
 import { createPublicServer } from './public.js';
 import type { StatusEntry } from './routes/status.js';
@@ -19,6 +20,8 @@ export interface StartListenersOptions {
   config: ListenConfig;
   /** The current operator token; read on every request. */
   readToken(): Promise<string>;
+  /** Optional token-record resolver (`tokens.json` + `secrets.env`). */
+  resolveBearer?: BearerAuthOptions['resolveBearer'];
   listReceptionists(): Promise<StatusEntry[]>;
   /** Writes a `system_audit` row; a rejection aborts startup. */
   audit(row: PublicListenerAuditRow): Promise<void>;
@@ -58,7 +61,11 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     host: config.operator.host,
     port: config.operator.port,
     logger: log,
-    api: { readToken: opts.readToken, listReceptionists: opts.listReceptionists },
+    api: {
+      readToken: opts.readToken,
+      ...(opts.resolveBearer === undefined ? {} : { resolveBearer: opts.resolveBearer }),
+      listReceptionists: opts.listReceptionists,
+    },
     ...(opts.control ? { control: opts.control } : {}),
     ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
     ...(opts.ui === undefined ? {} : { ui: opts.ui }),

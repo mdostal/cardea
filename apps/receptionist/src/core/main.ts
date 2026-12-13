@@ -12,12 +12,12 @@ import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
-import { allowedHostsFrom } from '../control/guards.js';
+import { allowedHostsFrom, registerGuards } from '../control/guards.js';
 import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
-import { createTokenReader, secretsPath } from '../home/token.js';
+import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
 import type { InstallAuditKind } from '../log/audit.js';
@@ -331,17 +331,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       });
     }
     try {
-      listeners = await startListeners({
-        config,
-        readToken: createTokenReader(secretsPath(home)),
-        listReceptionists: () => receptionistStatus(home),
-        audit: ({ kind }) => recordAudit(home, kind),
-        log: logger,
-        // The operator API and optional MCP Streamable HTTP (CARDEA_MCP_HTTP=1), on the operator listener only.
-        control: async (server) => {
-          await server.register(createApiPlugin(operations, { home, services }));
+      const controlPlugin = Object.assign(
+        async (app: FastifyInstance) => {
+          registerGuards(app, { bindHost: config.operator.host, env });
+          await app.register(createApiPlugin(operations, { home, services }));
           if (env.CARDEA_MCP_HTTP === '1') {
-            await server.register(
+            await app.register(
               createMcpHttpPlugin(
                 operations,
                 { home, services },
@@ -352,6 +347,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             );
           }
         },
+        { [Symbol.for('skip-override')]: true },
+      );
+      listeners = await startListeners({
+        config,
+        readToken: createTokenReader(secretsPath(home)),
+        resolveBearer: createTokenResolver(home),
+        listReceptionists: () => receptionistStatus(home),
+        audit: ({ kind }) => recordAudit(home, kind),
+        log: logger,
+        // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
+        control: controlPlugin,
         ui: createOperatorUi({
           home,
           env,

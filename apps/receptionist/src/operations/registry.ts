@@ -56,6 +56,12 @@ function check(op: AnyOperation): void {
       throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, read_sensitive, write or admin`);
     }
   }
+  if (typeof op.mutates !== 'boolean') {
+    throw invalid(op, 'needs an explicit boolean mutates flag');
+  }
+  if (op.mutates && !op.scopes.includes('write') && !op.scopes.includes('admin')) {
+    throw invalid(op, 'mutates state and must declare write or admin scope');
+  }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
 }
 
