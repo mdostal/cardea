@@ -74,7 +74,42 @@ Package layout (npm workspaces, Node 24.15+):
 - `apps/operator-ui/`: the operator live view (D46), served on the operator listener only.
 - `scripts/`: `verify` (the local gate), `scan`, `docs-check`, `gate-summary` and other repo checks.
 - `test/`: repo-level tests (scripts, docs, parity); each package also has its own `test/`.
-- `docs/`: deep dive, `adapters.md`, `contributing.md`.
+- `docs/`: deep dive, `adapters.md`, `contributing.md`, `handoff-epic-2.md`.
+
+Source layout (recorded from the tree):
+
+- `packages/conversation/src/`:
+  - `capabilities/`: capability ids, `AdapterDescriptor`, registry, resolver, scoped handles, secret key grammar.
+  - `loop/`: conversation turn loop, limit counters, actions, model input framing.
+  - `memory/`: `MemoryCapability` contract, `memory.builtin`, `PublicEntry`, `guardedPublicReader`, graph storage.
+  - `safety/`: deterministic safety monitor, output guard, input normalisation, defaults, event sink.
+  - `testing/`: `defineConformance`, `memoryConformance`, in-memory `ScopeStorage`, test adapters and guard pipeline.
+  - `trust/`: `NoToolsMarker` and shipped `FIXED_RULES` (`composeRules`).
+  - Top-level types and entries: `index.ts`, `public.ts`, `secret.ts`, `turn.ts`, `parts.ts`, `rules.ts`, `session.ts`, `transport.ts`, `llm.ts`, `voice-runtime.ts`, `safety-types.ts`, `selector.ts`, `doctor-types.ts`, `wizard-types.ts`, `route-grammar.ts`.
+- `apps/receptionist/src/`:
+  - `adapters/`: static `ADAPTERS` registry, `secrets.local`, LLM adapters, numbers, voice runtime, translation, channels.
+  - `calls/`: call records, transcripts and message storage/queries.
+  - `channels/`: local and scripted conversation channel hosts.
+  - `cli/`: `cardea` CLI entry and thin command wrappers over operations.
+  - `contracts/`: application-level adapter contracts (`channel`, `numbers`, `voice_runtime`, `public-routes`, `screening`, `outcome`, `contact`, `translation`).
+  - `control/`: operator HTTP API plugin/OpenAPI, MCP server (stdio and HTTP), operator UI static/pairing routes, SSE event stream, approvals gate/store, untrusted envelope, guards, exclusions.
+  - `core/`: composition root (`main.ts`), `init`, `start`, `doctor`, start hooks, adapter wiring.
+  - `events/`: typed conversation event bus.
+  - `home/`: instance home resolution, private file/dir guards (`0700`/`0600`), operator token management.
+  - `http/`: operator and public Fastify listeners, bearer auth, `/health` and `/api/v1/status` routes.
+  - `lifecycle/`: receptionist removal, backup and restore.
+  - `log/`: structured logger, secret/body redaction, audit log writers.
+  - `operations/`: single operations registry shared by CLI, API and MCP.
+  - `phone/`: phone setup, number binding, forward targets, dev launcher.
+  - `public/`: public route mounting, opaque route ids, route grammar.
+  - `recording/`: recording policy, stop detector, host/operator controls, carrier recorder.
+  - `safety/`: application safety factories.
+  - `screening/`: screening rules and fixtures.
+  - `settings/`: receptionist settings schema, presets, service, install-level `public_base_url`, protected `safety` and `recording` blocks.
+  - `store/`: `node:sqlite` wrapper (`sqlite.ts`), migrations, slug containment (`slug.ts`), namespaced `ScopeStorage`.
+  - `translation/`: optional translation subscriber and reply helpers.
+  - `tunnel/`: public address / `cloudflared` tunnel management, pinned binary check, start hook.
+  - `wizard/`: setup wizard plan, runner, answers file, apply/rollback, and step definitions.
 
 ## Conventions
 
