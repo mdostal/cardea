@@ -11,9 +11,28 @@ import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
-import type { TakeoverAccess } from '../takeover/types.js';
+import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 
 import type { OperationScope } from './scopes.js';
+
+/** The running service's side of a removal; both refuse a receptionist the registry does not show as `removing`. */
+export interface LiveRemovalAccess {
+  /** No new call from now on; resolves when no call is in progress or after `waitMs`, with how many are. */
+  refuse(
+    home: HomePath,
+    slug: Slug,
+    waitMs: number,
+  ): Promise<{ ok: true; live: number } | { ok: false; reason: string }>;
+  /**
+   * Ends what is in progress with the closing line, waits for the records, and closes what the service
+   * has open of the receptionist. `sessions` are the ids of every session live since the first `refuse`.
+   */
+  finish(
+    home: HomePath,
+    slug: Slug,
+    by: TakeoverActor,
+  ): Promise<{ ok: true; sessions: string[]; ended: number } | { ok: false; reason: string }>;
+}
 
 export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
 export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
@@ -322,6 +341,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * that runs no calls (the CLI), where the `calls.live.*` controls fail naming why.
    */
   takeover?(home: HomePath, slug: Slug): Promise<TakeoverAccess>;
+  /**
+   * What the running service does for a receptionist that is being removed (PANT-2407). Absent in a
+   * process that runs no calls (the CLI), where `receptionist.release` fails naming why.
+   */
+  liveRemoval?: LiveRemovalAccess;
   /**
    * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
    * the number (at most once) and binds it. Absent where the build has no phone path wired.

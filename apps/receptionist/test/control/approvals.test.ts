@@ -5,7 +5,7 @@ import Fastify from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProgram } from '../../src/cli/program.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
-import { APPROVAL_TTL_MS, createApprovalStore } from '../../src/control/approvals/store.js';
+import { APPROVAL_TTL_MS, createApprovalStore, newApprovalId } from '../../src/control/approvals/store.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
@@ -187,6 +187,35 @@ describe('R0.5, R0.15, R0.18 terminal-only approvals', () => {
     const program = createProgram(runtime);
     await program.parseAsync(['node', 'cardea', 'approve', pending.id]);
     expect(exitCode).toBe(1);
+    expect(stderr).toMatch(/terminal|TTY/i);
+  });
+
+  it('an approval id never starts with a dash, which the command line would read as an option', () => {
+    const dash = Buffer.alloc(16, 0xfb); // '-' is the base64url digit 62.
+    const plain = Buffer.alloc(16, 1);
+    expect(dash.toString('base64url')).toMatch(/^-/);
+    const draws = [dash, dash, plain];
+    expect(newApprovalId(() => draws.shift() as Buffer)).toBe(plain.toString('base64url'));
+    expect(draws).toEqual([]);
+    for (let i = 0; i < 2000; i += 1) expect(newApprovalId()).toMatch(/^[A-Za-z0-9_][A-Za-z0-9_-]{21}$/);
+  });
+
+  it('an id stored before that rule is still accepted after --', async () => {
+    const home = makeTempHome();
+    await (await initRegistryDb(home)).close();
+    let stderr = '';
+    const program = createProgram({
+      registry: operations,
+      services: makeStubServices().services,
+      env: { CARDEA_HOME: home },
+      stdout() {},
+      stderr(text) {
+        stderr += text;
+      },
+      setExitCode() {},
+      isTerminal: false,
+    });
+    await program.parseAsync(['node', 'cardea', 'approve', '--', `-${'a'.repeat(21)}`]);
     expect(stderr).toMatch(/terminal|TTY/i);
   });
 

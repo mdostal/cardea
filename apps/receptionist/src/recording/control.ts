@@ -88,10 +88,11 @@ export interface RecordingSessions {
   unconfirmed(sessionId: string): boolean;
   /**
    * Tries the unconfirmed stops of a session again, after each of `STOP_RETRY_MS` and once more when
-   * the session ends. `confirmed` runs once, when the last of them is confirmed and recording was not
+   * the session ends. `onDone` runs once, with `carrier_confirmed` when the last of them is confirmed
+   * or `carrier_never_confirmed` when the try at call end fails too, provided recording was not
    * started again meanwhile.
    */
-  retryStop(sessionId: string, confirmed: () => void): void;
+  retryStop(sessionId: string, onDone: (outcome: 'carrier_confirmed' | 'carrier_never_confirmed') => void): void;
   /** True once after a late confirmation, when the caller had asked to stop and is still to be told. */
   takeLateStop(sessionId: string): boolean;
   /** True once the caller asked to stop: nothing starts a recording of this call again. */
@@ -127,8 +128,8 @@ interface Entry {
   notice?: RecordingChange['reason'];
   /** Recordings that were told to stop and are not known to have stopped. */
   unconfirmed: Set<AudioHandle>;
-  /** Set while retries run: reports the confirmation of the last one. */
-  confirmed?: () => void;
+  /** Set while retries run: reports the confirmation or final failure of the last one. */
+  onStopDone?: (outcome: 'carrier_confirmed' | 'carrier_never_confirmed') => void;
   cancelRetry?: () => void;
   lateStop: boolean;
   stoppedByCaller: boolean;
@@ -190,14 +191,14 @@ export function createRecordingSessions(
       }
     }
     if (entry.unconfirmed.size > 0) return;
-    const { confirmed } = entry;
-    entry.confirmed = undefined;
+    const { onStopDone } = entry;
+    entry.onStopDone = undefined;
     entry.cancelRetry?.();
     entry.cancelRetry = undefined;
     // Started again meanwhile: the old recording is over, and the call is being recorded all the same.
-    if (confirmed === undefined || entry.state !== 'stopped') return;
+    if (onStopDone === undefined || entry.state !== 'stopped') return;
     entry.lateStop = entry.stoppedByCaller;
-    confirmed();
+    onStopDone('carrier_confirmed');
   };
 
   const refusal = (entry: Entry): 'already_recording' | 'stopped_by_caller' | 'not_live' | undefined => {
@@ -301,13 +302,19 @@ export function createRecordingSessions(
       return { result: 'started', from };
     },
     unconfirmed: (sessionId) => (entries.get(sessionId)?.unconfirmed.size ?? 0) > 0,
-    retryStop(sessionId, confirmed) {
+    retryStop(sessionId, onDone) {
       const entry = entries.get(sessionId);
       if (entry === undefined || entry.unconfirmed.size === 0) return;
-      entry.confirmed = confirmed;
+      entry.onStopDone = onDone;
       entry.cancelRetry?.();
       if (!entry.live) {
-        void tryAgain(entry);
+        void tryAgain(entry).then(() => {
+          if (entry.unconfirmed.size > 0) {
+            const done = entry.onStopDone;
+            entry.onStopDone = undefined;
+            if (done !== undefined && entry.state === 'stopped') done('carrier_never_confirmed');
+          }
+        });
         return;
       }
       const next = (attempt: number): void => {
@@ -369,7 +376,14 @@ export function createRecordingSessions(
       if (entry.state === 'recording') {
         await stopAudio(entry).catch((error) => warn(error, 'a carrier recording could not be stopped at call end'));
       }
-      if (entry.unconfirmed.size > 0) await tryAgain(entry);
+      if (entry.unconfirmed.size > 0) {
+        await tryAgain(entry);
+        if (entry.unconfirmed.size > 0) {
+          const done = entry.onStopDone;
+          entry.onStopDone = undefined;
+          if (done !== undefined && entry.state === 'stopped') done('carrier_never_confirmed');
+        }
+      }
     },
     facts(sessionId) {
       const entry = entries.get(sessionId);
@@ -434,7 +448,7 @@ export async function followUnconfirmedStop(
     await deps.audit?.(change);
   };
   // First, so that nothing that fails below leaves the recording running.
-  deps.sessions.retryStop(sessionId, () => void tell('carrier_confirmed').catch(() => undefined));
+  deps.sessions.retryStop(sessionId, (outcome) => void tell(outcome).catch(() => undefined));
   await tell('carrier_unconfirmed');
 }
 

@@ -65,6 +65,24 @@ describe('resolver (B4.5)', () => {
     expect(toy.creates).toEqual(['r1']);
   });
 
+  it('release disposes the instances of one scope and leaves the others', async () => {
+    const toy = counted(drainingAdapter('toy.a'));
+    const { resolver } = setup([toy], () => ({ adapterId: 'toy.a', settings: {}, revision: 1 }));
+    const gone = await resolver.get('r1', 'toy');
+    const kept = await resolver.get('r2', 'toy');
+    if (!gone.ok || !kept.ok) throw new Error('expected both to resolve');
+    await resolver.release('r1');
+    expect((gone.instance as DrainingInstance).disposed).toBe(true);
+    expect((kept.instance as DrainingInstance).disposeCalled).toBe(false);
+    const again = await resolver.get('r2', 'toy');
+    expect(again.ok && again.instance).toBe(kept.instance);
+    // The scope is not closed for good: the host decides whether it is still served.
+    const rebuilt = await resolver.get('r1', 'toy');
+    expect(rebuilt.ok && rebuilt.instance !== gone.instance).toBe(true);
+    expect(toy.creates).toEqual(['r1', 'r2', 'r1']);
+    await resolver.release('nobody');
+  });
+
   it('a revision change rebuilds and disposes the old instance', async () => {
     const toy = counted(drainingAdapter('toy.a'));
     let revision = 1;

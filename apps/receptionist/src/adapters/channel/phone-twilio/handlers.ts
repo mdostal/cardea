@@ -231,6 +231,8 @@ export interface PhoneCalls {
   forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
   /** Calls in the table now. */
   activeCalls(): number;
+  /** Refuses new calls from now on and returns at once; the calls in the table go on. */
+  refuse(): void;
   /** Refuses new calls and resolves when every call in the table has ended. */
   drain(): Promise<void>;
   /** Ends every call now; for a listener that is going away, when no webhook can arrive any more. */
@@ -856,6 +858,9 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     forward,
     forwardNow,
     activeCalls: () => calls.size,
+    refuse() {
+      draining = true;
+    },
     async drain() {
       draining = true;
       await settled();

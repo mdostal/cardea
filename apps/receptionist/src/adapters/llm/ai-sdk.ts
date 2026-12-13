@@ -32,6 +32,7 @@ import {
   TypeValidationError,
 } from 'ai';
 import { type LlmFailure, toLlmError } from './errors.js';
+import { isLoopback } from './loopback.js';
 import type { LlmProviderId } from './models.js';
 import { renderModelInput } from './render.js';
 
@@ -105,7 +106,33 @@ export function createAiSdkLlm(opts: AiSdkLlmOptions): LlmAdapter {
       generate: () => Promise.reject(toLlmError(id, { type: 'no_key' })),
     });
   }
-  return llmOverModel(opts.providerId, opts.model, providerModel(opts));
+  const model = providerModel(opts);
+  const adapter = llmOverModel(opts.providerId, opts.model, model);
+  // Only a model server on this machine loads its model on demand, and only there is an extra call free.
+  const local = opts.baseUrl !== undefined && isLoopback(new URL(opts.baseUrl).hostname);
+  return local ? Object.freeze({ ...adapter, warm: warmOver(id, model) }) : adapter;
+}
+
+/** The longest a model may take to load. Nothing waits for it but the next `warm`. */
+export const WARM_TIMEOUT_MS = 120_000;
+
+/** Asks for one token on a fixed prompt, which makes the server load the model; one request at a time. */
+function warmOver(id: string, model: LanguageModel): (signal: AbortSignal) => Promise<void> {
+  let running: Promise<void> | undefined;
+  return (signal) => {
+    running ??= (async () => {
+      const deadline = AbortSignal.timeout(WARM_TIMEOUT_MS);
+      try {
+        const abortSignal = AbortSignal.any([signal, deadline]);
+        await generateText({ model, prompt: 'Hello', maxOutputTokens: 1, maxRetries: 0, abortSignal });
+      } catch (error) {
+        throw toLlmError(id, classify(error, signal, deadline));
+      } finally {
+        running = undefined;
+      }
+    })();
+    return running;
+  };
 }
 
 /**

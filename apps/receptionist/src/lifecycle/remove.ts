@@ -2,8 +2,11 @@
 // Order:
 //   1. Optional backup (`--backup-to`)
 //   2. Set state `removing` in registry (refuses new conversations)
-//   3. Drain live sessions up to `drainSeconds` (default 60s; `--now` ends immediately)
-//   4. Remove route bindings and stop adapters
+//   3. Drain live sessions up to `drainSeconds` (default 60s; `--now` ends immediately). The running
+//      service holds them, so the operation asks it (lifecycle/service-drain.ts); with no service
+//      running there are none.
+//   4. Remove route bindings and stop adapters; then check that every call that was live has its
+//      record in the file, and report the ones that do not (`callsNotKept`)
 //   5. Delete `<home>/receptionists/<slug>/` (contained, no symlinks)
 //   6. Optionally purge unshared secrets (`--purge-secrets`; shared secrets are always kept)
 //   7. Delete registry row and write tombstone (slug, time, counts) to `system_audit`
@@ -33,8 +36,15 @@ export interface RemovalCounts {
 export interface RemoveHooks {
   /** Called after `removing` state is committed in the registry. */
   onAfterMarkRemoving?: () => Promise<void> | void;
-  /** Drains live sessions for `slug` up to `timeoutMs` (0 when `--now`). */
-  drainSessions?: (opts: { slug: Slug; timeoutMs: number; forceNow: boolean }) => Promise<void>;
+  /**
+   * Drains live sessions for `slug` up to `timeoutMs` (0 when `--now`), then ends what is left. May
+   * answer with the ids of the sessions that were live, whose records are then checked.
+   */
+  drainSessions?: (opts: {
+    slug: Slug;
+    timeoutMs: number;
+    forceNow: boolean;
+  }) => Promise<undefined | { sessions: readonly string[] }>;
   /** Stops adapters / closes open store handles for `slug` before deleting files. */
   stopAdapters?: (slug: Slug) => Promise<void>;
   /** Called right before deleting `<home>/receptionists/<slug>/` (test seam for crash injection). */
@@ -50,6 +60,8 @@ export type RemoveResult =
       routeBindingsRemoved: number;
       secretsPurged: string[];
       secretsKept: string[];
+      /** Calls that were live when the removal began and left no record in the file before it was deleted. */
+      callsNotKept: string[];
       backupDir?: string;
       statement: ErasureStatement;
     }
@@ -89,6 +101,27 @@ async function readCountsIfPresent(dir: string): Promise<{ counts: RemovalCounts
     }
   } catch {
     return { counts: empty, providerRecordings: 0 };
+  }
+}
+
+/** The ids among `sessions` with no row in `calls`; all of them when the file cannot be read. */
+async function sessionsWithoutRecord(dir: string, sessions: readonly string[]): Promise<string[]> {
+  if (sessions.length === 0) return [];
+  const dbPath = join(dir, RECEPTIONIST_DB);
+  try {
+    if (lstatSync(dbPath).isSymbolicLink()) return [...sessions];
+    const store = await openStore(dbPath, { applicationId: RECEPTIONIST_APPLICATION_ID });
+    try {
+      const missing: string[] = [];
+      for (const id of sessions) {
+        if (!(await store.get('select 1 as found from calls where id = ?', [id]))) missing.push(id);
+      }
+      return missing;
+    } finally {
+      await store.close();
+    }
+  } catch {
+    return [...sessions];
   }
 }
 
@@ -243,7 +276,7 @@ export async function removeReceptionist(
     if (!dirCheck.ok) return { ok: false, reason: dirCheck.reason };
 
     // Read counts and classify secrets before deleting anything.
-    const { counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir);
+    let { counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir);
     const { unshared, shared } = await classifySecretsForRemoval(home, slug, sys, input.adapterRegistry);
 
     // Optional backup first (only if DB still exists).
@@ -267,15 +300,17 @@ export async function removeReceptionist(
 
     // 2. Drain live sessions (default 60s, or 0 when --now).
     const timeoutMs = input.now ? 0 : (input.drainSeconds ?? 60) * 1000;
-    if (input.hooks?.drainSessions) {
-      await input.hooks.drainSessions({ slug, timeoutMs, forceNow: Boolean(input.now) });
-    }
+    const drained = await input.hooks?.drainSessions?.({ slug, timeoutMs, forceNow: Boolean(input.now) });
 
     // 3. Remove route bindings and stop adapters.
     const routeBindingsRemoved = await sys.deleteRouteBindings(row.id);
     if (input.hooks?.stopAdapters) {
       await input.hooks.stopAdapters(slug);
     }
+    // The calls that just ended wrote their records; count them, and name any that did not.
+    const sessions = drained?.sessions ?? [];
+    const callsNotKept = await sessionsWithoutRecord(dirCheck.dir, sessions);
+    if (sessions.length > 0) ({ counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir));
 
     // 4. Delete `<home>/receptionists/<slug>/` (contained, no symlinks).
     await input.hooks?.onBeforeDeleteDir?.(dirCheck.dir);
@@ -317,6 +352,7 @@ export async function removeReceptionist(
       routeBindingsRemoved,
       secretsPurged,
       secretsKept,
+      callsNotKept,
       ...(backupDir !== undefined ? { backupDir } : {}),
       statement,
     };
