@@ -96,4 +96,78 @@ describe('remote surfaces and the phone path (S1.126)', () => {
     expect(h.twilio.calls('incoming.create')).toHaveLength(before + 2);
     expect((await h.run(['doctor'])).exitCode).toBe(0);
   });
+
+  it('numbers.buy and numbers.bind change nothing remotely and run at the terminal once confirmed', async () => {
+    // A purchase that fails once leaves the receptionist with no number and its phone path pending.
+    install = fakeInstall({ twilio: { errors: { 'incoming.create': { status: 503 } } } });
+    const h = install;
+    expect((await h.run(['init', '--answers', h.answersFile()])).err).toBe('');
+    h.twilio.setError('incoming.create', undefined);
+    const before = carrierChanges(h).length;
+
+    for (const name of ['numbers.buy', 'numbers.bind']) {
+      expect(operations.get(name)?.confirm?.scriptable).toBe(false);
+      expect(operations.get(name)?.scopes).toEqual(['admin']);
+    }
+    expect(operations.get('numbers.search')?.scopes).toEqual(['read']);
+    expect(operations.get('tunnel.status')?.scopes).toEqual(['read']);
+
+    // A read-only search is allowed remotely and buys nothing.
+    const deps = { home: h.home, services: h.services };
+    const api = apiClient(deps, ADMIN);
+    const mcp = mcpClient(deps, ADMIN);
+    const searched = await api.post('numbers.search', { slug: SLUG, area_code: '415' });
+    expect(searched.status).toBe(200);
+    const offers = (searched.data as { offers: { e164: string; monthly_price?: unknown }[] }).offers;
+    expect(offers.length).toBeGreaterThan(0);
+    const wanted = offers[0]?.e164 as string;
+    const requests = h.twilio.requests.length;
+
+    // Buying and binding over the API and MCP: refused, with or without a claimed confirmation.
+    const remote = [
+      ['numbers.buy', { slug: SLUG, number: wanted }, `cardea numbers buy ${SLUG}`],
+      ['numbers.bind', { slug: SLUG }, `cardea numbers bind ${SLUG}`],
+    ] as const;
+    for (const [name, input, command] of remote) {
+      for (const call of [
+        () => api.post(name, input),
+        () => api.post(name, input, { confirmed: true }),
+        () => mcp.callTool(name, input),
+        () => mcp.callTool(name, input, { confirmed: true }),
+      ]) {
+        const answer = await call();
+        expect(answer.status).toBe(400);
+        expect(answer.data).toBeUndefined();
+      }
+      const claimed = await mcp.callTool(name, input, { confirmed: true });
+      expect(claimed.error).toContain(command);
+      expect(claimed.error).toContain('Nothing was changed');
+      expect((await apiClient(deps, { scopes: ['read', 'write'] }).post(name, input)).status).toBe(403);
+    }
+    expect(h.twilio.requests).toHaveLength(requests);
+    expect(carrierChanges(h)).toHaveLength(before);
+
+    // --yes is not a person at the terminal either.
+    const scripted = await h.run(['numbers', 'buy', SLUG, wanted, '--yes', '--json']);
+    expect(scripted.exitCode).not.toBe(0);
+    expect(carrierChanges(h)).toHaveLength(before);
+
+    // At the terminal, after the person confirms: one purchase, and a repeat keeps the number.
+    const creates = h.twilio.calls('incoming.create').length;
+    const bought = await h.run(['numbers', 'buy', SLUG, wanted, '--json'], { confirm: true });
+    expect(bought.err).toBe('');
+    expect(JSON.parse(bought.out)).toMatchObject({ receptionist: SLUG, number: wanted, how: 'bought' });
+    const again = await h.run(['numbers', 'buy', SLUG, wanted, '--json'], { confirm: true });
+    expect(JSON.parse(again.out)).toMatchObject({ how: 'kept' });
+    // The one attempt init made failed at the carrier; the terminal adds exactly one purchase.
+    expect(h.twilio.calls('incoming.create')).toHaveLength(creates + 1);
+
+    // Bound by cardea start, since the quick tunnel has no address before it starts.
+    const bound = await h.run(['numbers', 'bind', SLUG, '--json'], { confirm: true });
+    expect(bound.err).toBe('');
+    expect(JSON.parse(bound.out)).toMatchObject({ receptionist: SLUG, number: wanted, bound: 'at_start' });
+
+    const tunnel = await h.run(['tunnel', 'status', '--json']);
+    expect(JSON.parse(tunnel.out)).toMatchObject({ provider: 'cloudflared' });
+  });
 });
