@@ -3,15 +3,14 @@
 import { describe, expect, it } from 'vitest';
 import { APPROVED, knowledgeHome } from './ops-support.js';
 
-describe('knowledge.add (M5.24)', () => {
-  it('adds three entries, exactly one public, all with provenance operator', async () => {
+describe('M5.24 add entries, one public', () => {
+  it('adds an offer, a FAQ and an experience statement, exactly one public, all with provenance operator', async () => {
     const h = await knowledgeHome();
     await h.invoke('knowledge.add', {
       slug: 'studio',
       kind: 'offer',
       title: 'Design review',
       body: 'A two-hour review of an existing product design.',
-      tags: 'experience',
     });
     await h.invoke(
       'knowledge.add',
@@ -20,9 +19,10 @@ describe('knowledge.add (M5.24)', () => {
     );
     await h.invoke('knowledge.add', {
       slug: 'studio',
-      kind: 'policy',
-      title: 'No pricing by phone',
-      body: 'Never quote a price; offer a call back.',
+      kind: 'info',
+      title: 'Similar work',
+      body: 'Has worked on things like this.',
+      tags: 'experience',
     });
 
     const listed = (await h.invoke('knowledge.list', { slug: 'studio' })) as {
@@ -31,7 +31,7 @@ describe('knowledge.add (M5.24)', () => {
     expect(listed.entries).toHaveLength(3);
     expect(listed.entries.filter((entry) => entry.public).map((entry) => entry.id)).toEqual(['opening-hours']);
     expect(new Set(listed.entries.map((entry) => entry.provenance))).toEqual(new Set(['operator']));
-    expect(listed.entries.find((entry) => entry.id === 'design-review')?.tags).toEqual(['experience']);
+    expect(listed.entries.find((entry) => entry.id === 'similar-work')?.tags).toEqual(['experience']);
 
     expect(await h.publicIds()).toEqual(['kn-opening-hours']);
   });

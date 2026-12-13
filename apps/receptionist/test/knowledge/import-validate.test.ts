@@ -46,7 +46,7 @@ const CASES: { name: string; text: string; message: RegExp }[] = [
   },
 ];
 
-describe('knowledge.import validation (M5.27)', () => {
+describe('M5.27 file is validated before any write', () => {
   for (const testCase of CASES) {
     it(`refuses the whole file for ${testCase.name}, naming the entry and field`, async () => {
       const h = await knowledgeHome();

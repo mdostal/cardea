@@ -12,7 +12,7 @@ interface ShownContact {
 
 const PERSON = { slug: 'studio', kind: 'person', name: 'Sam Example', email: 'Sam@Example.com', phone: '+15555550123' };
 
-describe('contacts (M5.28)', () => {
+describe('M5.28 find by key and relation window', () => {
   it('finds a past client by either key and shows the relation as ended', async () => {
     const h = await knowledgeHome();
     const added = (await h.invoke('contacts.add', PERSON)) as { created: boolean; adapter: string };

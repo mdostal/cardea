@@ -25,7 +25,7 @@ async function listedIds(h: KnowledgeHome): Promise<string[]> {
   return listed.entries.map((entry) => entry.id).sort();
 }
 
-describe('knowledge.import (M5.26)', () => {
+describe('M5.26 import is idempotent', () => {
   it('adds 10, a rerun changes nothing, and --prune removes the 2 entries the file dropped', async () => {
     const h = await knowledgeHome();
     const ten = importYaml(faqEntries(10));

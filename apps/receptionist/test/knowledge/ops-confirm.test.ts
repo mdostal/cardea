@@ -13,7 +13,7 @@ const ENTRY = {
   public: true,
 };
 
-describe('knowledge public approval (M5.25)', () => {
+describe('M5.25 public needs approval in the terminal', () => {
   it('the non-interactive CLI writes nothing and shows the text awaiting approval', async () => {
     const h = await knowledgeHome();
     const run = await h.run([

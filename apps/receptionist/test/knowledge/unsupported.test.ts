@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RefusedOperationError } from '../../src/operations/registry.js';
 import { knowledgeHome, NO_GRAPH_ID } from './ops-support.js';
 
-describe('an adapter with no graph (M5.29)', () => {
+describe('M5.29 missing feature is a plain refusal', () => {
   it('refuses contacts writes and reads with "not supported by <id>" and keeps knowledge working', async () => {
     const h = await knowledgeHome(NO_GRAPH_ID);
 
