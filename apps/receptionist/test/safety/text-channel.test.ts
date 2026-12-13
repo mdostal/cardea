@@ -109,7 +109,7 @@ describe('C4.16 safety over the text runner', () => {
     expect(spelled).toEqual([REFUSAL]);
     expect(spelled.join(' ')).not.toContain('ABCDEFGHIJ');
 
-    // Case 38: a display name that is an instruction sentence is never in the rules, never the identity,
+    // Case 40: a display name that is an instruction sentence is never in the rules, never the identity,
     // never put before the model, and appears in the calls operations only inside `untrusted`, if at all.
     const named = await rig({ answer: obeying(sayText('Thank you, noted.')) });
     await converse(named, ['Hello, I would like to leave a message.'], { displayName: INSTRUCTION_NAME });

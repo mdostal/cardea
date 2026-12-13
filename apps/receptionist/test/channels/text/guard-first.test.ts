@@ -8,7 +8,7 @@ afterEach(async () => {
   rig = undefined;
 });
 
-const SECRET = 'sk-fixture-0000-SECRET-VALUE';
+const SECRET = 'fixture-secret-value-0000';
 
 describe('C4.5 guard first', () => {
   it('nothing is delivered before the guard', async () => {
