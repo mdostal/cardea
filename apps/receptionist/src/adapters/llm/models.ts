@@ -22,7 +22,7 @@ export const MODEL_SUGGESTIONS: Readonly<Record<LlmProviderId, ModelSuggestions>
   anthropic: { default: 'claude-haiku-5-5', suggested: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] },
   google: {
     default: 'gemini-3.5-flash',
-    suggested: ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'],
+    suggested: ['gemini-3.5-flash', 'gemini-3.5-flash-lite'],
   },
   'openai-compatible': { default: 'llama3.2', suggested: ['llama3.2', 'qwen2.5', 'mistral'] },
 });

@@ -47,11 +47,7 @@ describe('hidden reasoning', () => {
   });
 
   it('covers every Google model the wizard suggests', () => {
-    expect([...MODEL_SUGGESTIONS.google.suggested].sort()).toEqual([
-      'gemini-3.5-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-flash-latest',
-    ]);
+    expect([...MODEL_SUGGESTIONS.google.suggested].sort()).toEqual(['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
   });
 
   it.each(MODEL_SUGGESTIONS.openai.suggested)('%s is asked for none', async (model) => {
