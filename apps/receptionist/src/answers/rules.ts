@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const ANSWERS_BLOCK = 'answers';
 export const ANSWERS_VERSION = 1;
 
-/** The public entry kinds answers may come from; a public `policy` entry is heard as `info`. */
+/** The public entry kinds answers may come from. */
 export const ANSWER_SOURCES = ['faq', 'offer', 'info'] as const;
 export type AnswerSource = (typeof ANSWER_SOURCES)[number];
 

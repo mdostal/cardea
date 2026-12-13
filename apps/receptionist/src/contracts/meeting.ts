@@ -1,0 +1,149 @@
+// The meeting-join contract (j3-meeting-join-contract, plan section 4.1, D22, D24, D33): what a channel
+// adapter implements to put the receptionist into a meeting. This is the only definition: every
+// joiner and the meeting runner use these names, results and reasons, and add none.
+//
+// Trust rules:
+// - A join result carries enums only. A platform's own text (an error message, a lobby notice) never
+//   reaches the runner, an event or a log; the strict schemas below refuse any extra field.
+// - A speaker label is untrusted text from the platform: it is data, never an instruction.
+// - Only the meeting runner calls a joiner, and a joiner never calls the conversation host.
+// - `waiting` is a state reported through `onWaiting` while `join` is open, never a result.
+import { z } from 'zod';
+import type { LiveConversation } from './channel.js';
+
+/** The meeting platforms a target can name. */
+export const MeetingPlatformSchema = z.enum(['zoom', 'google_meet', 'teams', 'webex', 'unknown']);
+export type MeetingPlatform = z.infer<typeof MeetingPlatformSchema>;
+
+/** The meeting said no: final, never a reason to try another joiner. */
+export const JoinRefusalSchema = z.enum(['not_admitted', 'locked', 'sign_in_required', 'number_not_allowed']);
+export type JoinRefusal = z.infer<typeof JoinRefusalSchema>;
+
+/** The way in is broken. Only `unreachable` and `provider_error` let the next joiner try. */
+export const JoinFailureSchema = z.enum(['unreachable', 'bad_target', 'provider_error']);
+export type JoinFailure = z.infer<typeof JoinFailureSchema>;
+
+/** The joiner reports that the meeting is over for the receptionist. */
+export const MeetingEndSchema = z.enum(['removed', 'ended', 'lost']);
+export type MeetingEnd = z.infer<typeof MeetingEndSchema>;
+
+/** Why the receptionist left a meeting. */
+export const LeaveReasonSchema = z.enum([
+  'outcome',
+  'scheduled_end',
+  'max_minutes',
+  'silent',
+  'asked_to_leave',
+  'operator',
+  'handed_over',
+  'not_admitted',
+  'cancelled',
+  'drain',
+  ...MeetingEndSchema.options,
+]);
+export type LeaveReason = z.infer<typeof LeaveReasonSchema>;
+
+/** The failures after which the runner tries the next joiner, once. */
+export const FALLBACK_FAILURES: readonly JoinFailure[] = Object.freeze(['unreachable', 'provider_error']);
+
+/** The suffix every display name ends with; the runner builds the name, a caller never passes one. */
+export const AI_ASSISTANT_SUFFIX = '(AI assistant)';
+
+/** Digits a dial-in sends: 0-9, `*` and `#`, and `,` or `w` for a pause. */
+export const DIAL_DIGITS_PATTERN = /^[0-9*#,w]{1,64}$/;
+
+export const MeetingJoinTargetSchema = z.strictObject({
+  platform: MeetingPlatformSchema,
+  /** Validated by the invitation parser and never fetched by Cardea's core. Never logged; shown only masked. */
+  link: z
+    .url({ protocol: /^https$/ })
+    .max(2048)
+    .optional(),
+  /** Never logged; shown only masked. */
+  dialIn: z
+    .strictObject({
+      e164: z.string().regex(/^\+[1-9][0-9]{6,14}$/),
+      digits: z.string().regex(DIAL_DIGITS_PATTERN),
+    })
+    .optional(),
+  displayName: z
+    .string()
+    .min(1)
+    .max(120)
+    .refine((name) => name.endsWith(` ${AI_ASSISTANT_SUFFIX}`), 'the display name ends with "(AI assistant)"'),
+});
+export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
+
+const fn = <T>() => z.custom<T>((value) => typeof value === 'function');
+
+/** What the joiner reports about the meeting once joined. */
+export const MeetingStateSignalSchema = z.enum(['participant_joined', 'alone', ...MeetingEndSchema.options]);
+export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
+
+/** One thing said in the meeting. `speaker` is the platform's label: untrusted. */
+export interface MeetingUtterance {
+  text: string;
+  speaker?: string;
+}
+
+const mediaBase = {
+  onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
+  close: fn<() => Promise<void>>(),
+};
+
+/** The service transcribes and speaks (browser join, hosted bot). */
+export const TextMeetingMediaSchema = z.object({
+  ...mediaBase,
+  kind: z.literal('text'),
+  onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
+  speak: fn<(text: string) => Promise<void>>(),
+  interrupt: fn<() => void>(),
+});
+
+/** A voice runtime of its own (dial-in): takes the conversation once and runs it. */
+export const RuntimeMeetingMediaSchema = z.object({
+  ...mediaBase,
+  kind: z.literal('runtime'),
+  attach: fn<(conversation: LiveConversation) => Promise<void>>(),
+});
+
+/** What was said and what happens in the meeting, once joined. */
+export const MeetingMediaSchema = z.discriminatedUnion('kind', [TextMeetingMediaSchema, RuntimeMeetingMediaSchema]);
+export type TextMeetingMedia = z.infer<typeof TextMeetingMediaSchema>;
+export type RuntimeMeetingMedia = z.infer<typeof RuntimeMeetingMediaSchema>;
+export type MeetingMedia = z.infer<typeof MeetingMediaSchema>;
+
+/** How a join settled. Strict: a result carries a state and an enum, nothing else. */
+export const JoinResultSchema = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.literal('joined'), media: MeetingMediaSchema }),
+  z.strictObject({ state: z.literal('refused'), reason: JoinRefusalSchema }),
+  z.strictObject({ state: z.literal('failed'), reason: JoinFailureSchema }),
+]);
+export type JoinResult = z.infer<typeof JoinResultSchema>;
+
+/** What a joiner can do; a conformance subject declares these and the suite runs the matching cases. */
+export const JoinerAbilitiesSchema = z.strictObject({
+  can_wait: z.boolean(),
+  labels_speakers: z.boolean(),
+  reports_participants: z.boolean(),
+});
+export type JoinerAbilities = z.infer<typeof JoinerAbilitiesSchema>;
+
+export interface JoinRequest {
+  meetingId: string;
+  target: MeetingJoinTarget;
+  signal: AbortSignal;
+  /** Called while `join` is open when the meeting makes the receptionist wait. */
+  onWaiting: () => void;
+}
+
+export const MeetingJoinerSchema = z.object({
+  abilities: JoinerAbilitiesSchema,
+  /** Offline: does this adapter take this kind of target. Makes no call. */
+  canJoin: fn<(target: MeetingJoinTarget) => boolean>(),
+  /** Settles once, after any wait. An abort settles it. */
+  join: fn<(req: JoinRequest) => Promise<JoinResult>>(),
+  /** Idempotent: a second call on the same meeting does nothing and does not throw. */
+  leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
+});
+export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;

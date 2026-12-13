@@ -8,11 +8,15 @@ import type { Clock } from '@cardea/conversation';
 import {
   type ConversationEvent,
   ConversationEventSchema,
+  type MeetingStateEvent,
+  MeetingStateEventSchema,
   type NewConversationEvent,
+  type NewMeetingStateEvent,
   type SessionRef,
 } from './types.js';
 
 export type EventListener = (event: ConversationEvent) => unknown;
+export type MeetingStateListener = (event: MeetingStateEvent) => unknown;
 
 /** Counters for the bus itself: what was published, rejected by the schema, or thrown by a listener. */
 export interface EventBusStats {
@@ -34,12 +38,22 @@ export interface ConversationEventBus {
    * can address their events.
    */
   session(sessionId: string): SessionRef | undefined;
+  /**
+   * Publishes a `meeting.state` (j3-meeting-join-contract): numbered in the receptionist's one
+   * sequence, stamped and validated, then sent only to `subscribeMeetings` listeners of that
+   * receptionist, never to `subscribe` or `subscribeAll`, so the live-call journal and the live list
+   * never see it. Throws only on an invalid event.
+   */
+  publishMeeting(event: NewMeetingStateEvent): MeetingStateEvent;
+  /** The meeting states of one receptionist: the operator's stream. Returns the unsubscribe function. */
+  subscribeMeetings(filter: { scopeId: string }, fn: MeetingStateListener): () => void;
   stats(): EventBusStats;
 }
 
 const ALL = Symbol('all');
 // Prefixed so a scope id can never be the emitter's special `error` event.
 const scopeKey = (scopeId: string) => `scope:${scopeId}`;
+const meetingKey = (scopeId: string) => `meeting:${scopeId}`;
 
 /** Builds the default bus. `clock` stamps `at`; tests pass a fake. */
 export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
@@ -52,8 +66,8 @@ export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
   // Each listener is guarded on its own: a throw or a rejected promise is
   // counted and swallowed, and the next listener still runs.
   const guard =
-    (fn: EventListener) =>
-    (event: ConversationEvent): void => {
+    <E>(fn: (event: E) => unknown) =>
+    (event: E): void => {
       try {
         const result = fn(event);
         if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
@@ -101,6 +115,26 @@ export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
       emitter.on(ALL, listener);
       return () => {
         emitter.off(ALL, listener);
+      };
+    },
+    publishMeeting(input) {
+      const seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      const parsed = MeetingStateEventSchema.safeParse({ ...input, seq, at: new Date(opts.clock.now()).toISOString() });
+      if (!parsed.success) {
+        counters.rejected += 1;
+        throw new Error(`invalid meeting.state event: ${parsed.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+      }
+      seqs.set(input.scopeId, seq);
+      const event = parsed.data as MeetingStateEvent;
+      counters.published += 1;
+      emitter.emit(meetingKey(event.scopeId), event);
+      return event;
+    },
+    subscribeMeetings(filter, fn) {
+      const listener = guard(fn);
+      emitter.on(meetingKey(filter.scopeId), listener);
+      return () => {
+        emitter.off(meetingKey(filter.scopeId), listener);
       };
     },
     session: (sessionId) => sessions.get(sessionId),

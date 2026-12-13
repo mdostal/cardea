@@ -4,6 +4,7 @@
 // `recording` and `safety` are reserved blocks: they are stored, validated and shown, and nothing
 // outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
+import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 
@@ -181,6 +182,109 @@ const text = z.strictObject({
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
 const notices = z.strictObject({ include_summary: flag('notices.include_summary') });
 
+/** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
+export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
+/** Which calendar events are invitations: those that list `invite_address`, or every event. */
+export const MEETING_SELECT = ['attendee', 'every_event'] as const;
+/** The ways into a meeting, in the order they are tried by default (D33). */
+export const JOIN_KINDS = ['dial_in', 'browser', 'hosted'] as const;
+export type JoinKind = (typeof JOIN_KINDS)[number];
+/** What is a turn in a meeting: everything said, or only what is said to the receptionist. */
+export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
+
+export const TRUSTED_ORGANISERS_MAX = 100;
+export const JOINERS_MAX = 8;
+export const DIAL_IN_COUNTRIES_MAX = 20;
+
+/** The whole-number meeting settings: default and limits. Every one is finite (D42). */
+export const MEETING_NUMBERS = {
+  'dial_in.settle_seconds': { default: 8, min: 1, max: 60 },
+  sync_minutes: { default: 5, min: 1, max: 60 },
+  join_before_seconds: { default: 30, min: 0, max: 600 },
+  late_join_minutes: { default: 10, min: 0, max: 60 },
+  admit_wait_seconds: { default: 300, min: 30, max: 900 },
+  operator_wait_seconds: { default: 120, min: 30, max: 600 },
+  max_minutes: { default: 60, min: 1, max: 240 },
+  max_joins_per_day: { default: 8, min: 1, max: 50 },
+  keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
+} as const;
+export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
+
+export const meetingNumberAllowed = (key: MeetingNumberKey): string =>
+  `a whole number from ${MEETING_NUMBERS[key].min} to ${MEETING_NUMBERS[key].max}`;
+
+const meetingNumber = (key: MeetingNumberKey) => {
+  const error = () => `meetings.${key} must be ${meetingNumberAllowed(key)}`;
+  const { min, max } = MEETING_NUMBERS[key];
+  return z.number({ error }).int({ error }).min(min, { error }).max(max, { error }).optional();
+};
+
+const meetingChoice = <const T extends readonly [string, ...string[]]>(key: string, values: T) =>
+  z.enum(values, { error: () => `meetings.${key} must be ${values.join(', ')}` }).optional();
+
+/**
+ * An address as it is stored and compared: lower case and ASCII only, so an organiser's address that
+ * merely looks like a trusted one never equals it.
+ */
+export const MEETING_ADDRESS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
+
+const meetingAddress = (key: string) =>
+  z
+    .string()
+    .max(254, `meetings.${key} must be an email address in lower case`)
+    .regex(MEETING_ADDRESS, `meetings.${key} must be an email address in lower case`);
+
+const noRepeats = (values: readonly string[]): boolean => new Set(values).size === values.length;
+
+const joinOrder = `meetings.order must be one or more of ${JOIN_KINDS.join(', ')}, each at most once`;
+const countries = `meetings.dial_in.allowed_countries must be at most ${DIAL_IN_COUNTRIES_MAX} two-letter country codes, each once`;
+
+/**
+ * Meetings (meetings plan 4.6). Every key is optional and only what was changed is stored;
+ * `meetingsOf` fills in the defaults. `joiners` is written by the `meetings.joiners.*` operations
+ * only, and whether an id names a joiner of this build is checked there, against the registry.
+ */
+const meetings = z.strictObject({
+  auto_join: meetingChoice('auto_join', AUTO_JOIN),
+  trusted_organisers: z
+    .array(meetingAddress('trusted_organisers'))
+    .max(TRUSTED_ORGANISERS_MAX, `meetings.trusted_organisers must be at most ${TRUSTED_ORGANISERS_MAX} addresses`)
+    .refine(noRepeats, 'meetings.trusted_organisers must hold each address once')
+    .optional(),
+  select: meetingChoice('select', MEETING_SELECT),
+  invite_address: meetingAddress('invite_address').optional(),
+  joiners: z
+    .array(adapterChoice)
+    .max(JOINERS_MAX, `meetings.joiners must be at most ${JOINERS_MAX} joiners`)
+    .refine((entries) => noRepeats(entries.map((entry) => entry.id)), 'meetings.joiners must name each adapter once')
+    .optional(),
+  order: z
+    .array(z.enum(JOIN_KINDS, { error: () => joinOrder }))
+    .min(1, joinOrder)
+    .refine(noRepeats, joinOrder)
+    .optional(),
+  record_audio: flag('meetings.record_audio').optional(),
+  listen: meetingChoice('listen', MEETING_LISTEN),
+  dial_in: z
+    .strictObject({
+      allowed_countries: z
+        .array(z.string().refine((code): boolean => isSupportedCountry(code), countries))
+        .max(DIAL_IN_COUNTRIES_MAX, countries)
+        .refine(noRepeats, countries)
+        .optional(),
+      settle_seconds: meetingNumber('dial_in.settle_seconds'),
+    })
+    .optional(),
+  sync_minutes: meetingNumber('sync_minutes'),
+  join_before_seconds: meetingNumber('join_before_seconds'),
+  late_join_minutes: meetingNumber('late_join_minutes'),
+  admit_wait_seconds: meetingNumber('admit_wait_seconds'),
+  operator_wait_seconds: meetingNumber('operator_wait_seconds'),
+  max_minutes: meetingNumber('max_minutes'),
+  max_joins_per_day: meetingNumber('max_joins_per_day'),
+  keep_days: meetingNumber('keep_days'),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -195,6 +299,7 @@ export const settingsDocument = z.strictObject({
   channels: channels.optional(),
   text: text.optional(),
   notices: notices.optional(),
+  meetings: meetings.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -210,6 +315,62 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
     messages_per_minute: stored.messages_per_minute ?? TEXT_LIMITS.messages_per_minute.default,
     sessions_per_contact_day: stored.sessions_per_contact_day ?? TEXT_LIMITS.sessions_per_contact_day.default,
     sessions_per_day: stored.sessions_per_day ?? TEXT_LIMITS.sessions_per_day.default,
+  };
+}
+
+/** The meeting settings of a receptionist with every default filled in. */
+export interface MeetingSettings {
+  auto_join: (typeof AUTO_JOIN)[number];
+  /** Lower case; empty until the operator adds one, so every invitation is held. */
+  trusted_organisers: readonly string[];
+  select: (typeof MEETING_SELECT)[number];
+  /** Lower case. Not set until the calendar's wizard step asked for it. */
+  invite_address?: string;
+  joiners: readonly AdapterChoice[];
+  order: readonly JoinKind[];
+  record_audio: boolean;
+  listen: (typeof MEETING_LISTEN)[number];
+  dial_in: {
+    /** Empty means the country of the receptionist's own number and no other, never any country. */
+    allowed_countries: readonly string[];
+    settle_seconds: number;
+  };
+  sync_minutes: number;
+  join_before_seconds: number;
+  late_join_minutes: number;
+  admit_wait_seconds: number;
+  operator_wait_seconds: number;
+  max_minutes: number;
+  max_joins_per_day: number;
+  keep_days: number;
+}
+
+/** The meeting settings of a document, each stored value or its default. */
+export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): MeetingSettings {
+  const stored = document.meetings ?? {};
+  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds'>) =>
+    stored[key] ?? MEETING_NUMBERS[key].default;
+  return {
+    auto_join: stored.auto_join ?? 'trusted_organisers',
+    trusted_organisers: stored.trusted_organisers ?? [],
+    select: stored.select ?? 'attendee',
+    ...(stored.invite_address === undefined ? {} : { invite_address: stored.invite_address }),
+    joiners: stored.joiners ?? [],
+    order: stored.order ?? JOIN_KINDS,
+    record_audio: stored.record_audio ?? false,
+    listen: stored.listen ?? 'conversation',
+    dial_in: {
+      allowed_countries: stored.dial_in?.allowed_countries ?? [],
+      settle_seconds: stored.dial_in?.settle_seconds ?? MEETING_NUMBERS['dial_in.settle_seconds'].default,
+    },
+    sync_minutes: number('sync_minutes'),
+    join_before_seconds: number('join_before_seconds'),
+    late_join_minutes: number('late_join_minutes'),
+    admit_wait_seconds: number('admit_wait_seconds'),
+    operator_wait_seconds: number('operator_wait_seconds'),
+    max_minutes: number('max_minutes'),
+    max_joins_per_day: number('max_joins_per_day'),
+    keep_days: number('keep_days'),
   };
 }
 

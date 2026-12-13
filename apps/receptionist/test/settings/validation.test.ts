@@ -17,7 +17,12 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'recording.audio_default, recording.per_call_override, recording.announce, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, safety.rules_version, ' +
         'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, text.idle_minutes, ' +
-        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day\n',
+        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, meetings.auto_join, ' +
+        'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
+        'meetings.invite_address, meetings.order, meetings.record_audio, meetings.listen, ' +
+        'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
+        'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
+        'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.keep_days\n',
     );
     // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
     expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(

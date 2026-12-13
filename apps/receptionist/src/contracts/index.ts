@@ -20,6 +20,7 @@ export type {
   ThreadRef,
 } from './channel.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
+export * from './meeting.js';
 export {
   NUMBERS_SEARCH_CAP,
   type NumberOffer,

@@ -2,8 +2,11 @@
 // contact and the receptionist, never on a channel session.
 import { createHmac } from 'node:crypto';
 
-/** The channels a contact id is derived for. `scripted` is the scripted text adapter of the tests. */
-export type ContactIdKind = 'phone' | 'console' | 'voice-local' | 'local' | 'scripted';
+/**
+ * The channels a contact id is derived for. `scripted` is the scripted text adapter of the tests;
+ * `meeting` is one meeting, keyed on its invitation's event uid (j3-meeting-join-contract).
+ */
+export type ContactIdKind = 'phone' | 'console' | 'voice-local' | 'local' | 'scripted' | 'meeting';
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the

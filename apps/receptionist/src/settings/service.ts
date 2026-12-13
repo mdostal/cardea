@@ -9,6 +9,7 @@
 // rules inside `response_rules`, whose widening needs a person (D41).
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
+import { isSupportedCountry } from 'libphonenumber-js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
@@ -47,7 +48,7 @@ import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
-import { protectedBlockOf } from './protected.js';
+import { isKeepPeriod, protectedBlockOf } from './protected.js';
 import {
   fixedRulesFor,
   rulesHashOf,
@@ -58,9 +59,20 @@ import {
 } from './safety.js';
 import {
   type AdapterChoice,
+  AUTO_JOIN,
   CHANNELS_MAX,
   type ChannelEntry,
+  DIAL_IN_COUNTRIES_MAX,
+  JOIN_KINDS,
   LEVELS,
+  MEETING_ADDRESS,
+  MEETING_LISTEN,
+  MEETING_NUMBERS,
+  MEETING_SELECT,
+  type MeetingNumberKey,
+  type MeetingSettings,
+  meetingNumberAllowed,
+  meetingsOf,
   parseSettingsDocument,
   RETENTION_DAYS_MAX,
   type RetentionSettings,
@@ -70,6 +82,7 @@ import {
   SettingsError,
   TEXT_LIMITS,
   type TextLimitKey,
+  TRUSTED_ORGANISERS_MAX,
   TYPE_IDS,
   type TypeId,
   textLimitsOf,
@@ -306,6 +319,55 @@ const textLimit = (key: TextLimitKey): Settable<number> => ({
   write: (document, value) => ({ ...document, text: { ...document.text, [key]: value } }),
 });
 
+/** The document with some meeting keys changed; only what was set is stored. */
+const withMeetings = (
+  document: SettingsDocument,
+  change: NonNullable<SettingsDocument['meetings']>,
+): SettingsDocument => ({ ...document, meetings: { ...document.meetings, ...change } });
+
+/** A meeting key that holds one of a closed set of words, or a flag. */
+const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio'>(
+  key: K,
+  allowed: string,
+  parse: (value: string) => MeetingSettings[K] | typeof INVALID,
+): Settable<MeetingSettings[K]> => ({
+  allowed,
+  parse,
+  read: (document) => meetingsOf(document)[key],
+  write: (document, value) => withMeetings(document, { [key]: value }),
+});
+
+/** A meeting key that holds a whole number within its limits. */
+const meetingNumber = (key: MeetingNumberKey): Settable<number> => ({
+  allowed: meetingNumberAllowed(key),
+  parse: (value) => {
+    const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
+    return n >= MEETING_NUMBERS[key].min && n <= MEETING_NUMBERS[key].max ? n : INVALID;
+  },
+  read: (document) => {
+    const meetings = meetingsOf(document);
+    return key === 'dial_in.settle_seconds' ? meetings.dial_in.settle_seconds : meetings[key];
+  },
+  write: (document, value) =>
+    key === 'dial_in.settle_seconds'
+      ? withMeetings(document, { dial_in: { ...document.meetings?.dial_in, settle_seconds: value } })
+      : withMeetings(document, { [key]: value }),
+  ...(key === 'keep_days' ? { raises: (from: number, to: number) => to < from } : {}),
+});
+
+/** An email address as it is stored, or INVALID. */
+const address = (value: string): string | typeof INVALID => {
+  const lower = value.trim().toLowerCase();
+  return lower.length <= 254 && MEETING_ADDRESS.test(lower) ? lower : INVALID;
+};
+
+/** The items of a comma-separated list. */
+const listed = (value: string): string[] => value.split(',').map((item) => item.trim());
+
+/** How the dial-in countries read: an empty list is the receptionist's own country, never any country. */
+const countriesText = (document: SettingsDocument): string =>
+  meetingsOf(document).dial_in.allowed_countries.join(',') || 'own';
+
 /** A segment is one line of text: no line breaks or other control characters, not blank. */
 const SEGMENT = /^[^\p{Cc}]+$/u;
 
@@ -384,7 +446,98 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
   'text.sessions_per_day': textLimit('sessions_per_day'),
+  'meetings.auto_join': meetingWord('auto_join', AUTO_JOIN.join(', '), oneOf(AUTO_JOIN)),
+  'meetings.trusted_organisers.add': {
+    allowed: (document) =>
+      meetingsOf(document).trusted_organisers.length >= TRUSTED_ORGANISERS_MAX
+        ? `added to fewer than ${TRUSTED_ORGANISERS_MAX} trusted organisers; remove one first`
+        : 'an email address',
+    parse: (value, document) => {
+      const trusted = meetingsOf(document).trusted_organisers;
+      const added = address(value);
+      if (added === INVALID) return INVALID;
+      if (trusted.includes(added)) return trusted;
+      return trusted.length >= TRUSTED_ORGANISERS_MAX ? INVALID : [...trusted, added];
+    },
+    read: (document) => meetingsOf(document).trusted_organisers,
+    write: (document, value) => withMeetings(document, { trusted_organisers: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.trusted_organisers.remove': {
+    allowed: (document) =>
+      meetingsOf(document).trusted_organisers.length === 0
+        ? 'the address of a trusted organiser; there are none'
+        : 'the address of a trusted organiser; run cardea settings show',
+    parse: (value, document) => {
+      const trusted = meetingsOf(document).trusted_organisers;
+      const removed = address(value);
+      return removed !== INVALID && trusted.includes(removed) ? trusted.filter((one) => one !== removed) : INVALID;
+    },
+    read: (document) => meetingsOf(document).trusted_organisers,
+    write: (document, value) => withMeetings(document, { trusted_organisers: [...value] }),
+  } satisfies Settable<readonly string[]>,
+  'meetings.select': meetingWord('select', MEETING_SELECT.join(' or '), oneOf(MEETING_SELECT)),
+  'meetings.invite_address': {
+    allowed: 'an email address, or none',
+    parse: (value) => (value === 'none' ? null : address(value)),
+    read: (document) => meetingsOf(document).invite_address ?? null,
+    write: (document, value) => {
+      const { invite_address: _before, ...rest } = document.meetings ?? {};
+      return { ...document, meetings: value === null ? rest : { ...rest, invite_address: value } };
+    },
+  } satisfies Settable<string | null>,
+  'meetings.order': {
+    allowed: `one or more of ${JOIN_KINDS.join(', ')}, each at most once, separated by commas`,
+    parse: (value) => {
+      const kinds = listed(value).map(oneOf(JOIN_KINDS));
+      const known = kinds.filter((kind) => kind !== INVALID);
+      return known.length === kinds.length && new Set(known).size === known.length ? known : INVALID;
+    },
+    read: (document) => meetingsOf(document).order,
+    write: (document, value) => withMeetings(document, { order: [...value] }),
+  } satisfies Settable<MeetingSettings['order']>,
+  'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
+  'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.dial_in.allowed_countries': {
+    allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
+    parse: (value) => {
+      if (value === 'own') return [];
+      const codes = listed(value.toUpperCase());
+      const valid = codes.every((code) => isSupportedCountry(code)) && new Set(codes).size === codes.length;
+      return valid && codes.length <= DIAL_IN_COUNTRIES_MAX ? codes : INVALID;
+    },
+    read: (document) => meetingsOf(document).dial_in.allowed_countries,
+    write: (document, value) =>
+      withMeetings(document, { dial_in: { ...document.meetings?.dial_in, allowed_countries: [...value] } }),
+    audited: { key: 'meetings.dial_in.allowed_countries', value: countriesText },
+  } satisfies Settable<readonly string[]>,
+  ...Object.fromEntries(
+    (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [`meetings.${key}`, meetingNumber(key)]),
+  ),
 });
+
+/** The rows of the meetings block: every key, set or not. A joiner is shown by its id, never its settings. */
+function meetingRows(document: SettingsDocument): SettingsView['settings'] {
+  const { dial_in, ...meetings } = meetingsOf(document);
+  const list = (values: readonly string[]) => (values.length === 0 ? 'none' : values.join(', '));
+  return [
+    { setting: 'meetings.auto_join', value: meetings.auto_join },
+    { setting: 'meetings.trusted_organisers', value: list(meetings.trusted_organisers) },
+    { setting: 'meetings.select', value: meetings.select },
+    { setting: 'meetings.invite_address', value: meetings.invite_address ?? 'none' },
+    { setting: 'meetings.joiners', value: list(meetings.joiners.map((joiner) => joiner.id)) },
+    { setting: 'meetings.order', value: list(meetings.order) },
+    { setting: 'meetings.record_audio', value: meetings.record_audio },
+    { setting: 'meetings.listen', value: meetings.listen },
+    {
+      setting: 'meetings.dial_in.allowed_countries',
+      value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),
+    },
+    ...(Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => ({
+      setting: `meetings.${key}`,
+      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : meetings[key],
+    })),
+  ];
+}
 
 /** A value as its audit row holds it: one of the closed words, or a hash, the audit writer accepts. */
 const auditValue = (value: unknown): string => (value === null ? 'not_chosen' : String(value));
@@ -453,6 +606,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
+    ...meetingRows(document),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {
@@ -586,6 +740,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
     setSetting: (home, { slug, key, value }, by) =>
       apply(home, slug, (current) => {
         const settable = Object.hasOwn(SETTABLE, key) ? SETTABLE[key] : undefined;
+        if (key === 'meetings.joiners') {
+          throw new SettingsError(
+            'meetings.joiners is not a setting to type: a joiner is added with its own questions and secrets, by the operation meetings.joiners.add',
+          );
+        }
         if (settable === undefined) {
           // The key is echoed only when it has the shape of a key; anything else may be a value typed by mistake.
           const named = SETTING_KEY.test(key) ? key : 'that';
@@ -608,7 +767,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           throw needsAPerson(key);
         }
         if (raised && by.confirmedVia === undefined)
-          throw needsConfirmation(`${key.startsWith('retention.') ? 'shortening' : 'raising'} ${key}`);
+          throw needsConfirmation(`${isKeepPeriod(key) ? 'shortening' : 'raising'} ${key}`);
         const next = settable.write(current, to);
         const { audited } = settable;
         const values = audited

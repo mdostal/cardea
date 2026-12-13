@@ -3,20 +3,27 @@
 // phone path only; every other path keeps a transcript and nothing else. No imports: the wizard's
 // recording step reads this text.
 
-/** `text` is every text channel (c4-channel-message-contract): never audio capable. */
-export type RecordingPath = 'phone' | 'browser_voice' | 'terminal' | 'text';
+/**
+ * `text` is every text channel (c4-channel-message-contract): never audio capable. `meeting` is a
+ * meeting the receptionist joined (j3-meeting-join-contract): notes as for a call, audio only when
+ * the meeting setting allows it and the joiner can record.
+ */
+export type RecordingPath = 'phone' | 'browser_voice' | 'terminal' | 'text' | 'meeting';
 
 export const RECORDING_PATH_STATEMENTS: Readonly<Record<RecordingPath, string>> = Object.freeze({
   phone: 'Phone: audio can be recorded through the carrier.',
   browser_voice: 'Browser voice: transcript only.',
   terminal: 'Terminal: transcript only.',
   text: 'Text channels: transcript only.',
+  meeting: 'Meetings: transcript only.',
 });
 
 /** The statements, in the order the wizard shows them. */
 export const RECORDING_PATHS_TEXT = [
   'What is recorded, by how a caller reaches the receptionist:',
-  ...(['phone', 'browser_voice', 'terminal', 'text'] as const).map((path) => `- ${RECORDING_PATH_STATEMENTS[path]}`),
+  ...(['phone', 'browser_voice', 'terminal', 'text', 'meeting'] as const).map(
+    (path) => `- ${RECORDING_PATH_STATEMENTS[path]}`,
+  ),
   'A caller can ask for recording to stop and it stops; nobody on a call can start it or change this setting.',
 ].join('\n');
 
