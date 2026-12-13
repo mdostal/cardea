@@ -20,6 +20,7 @@ import {
   fullAnswers,
   MODEL_KEY,
   SLUG,
+  SPEECH_KEY,
 } from '../support/fake-providers.js';
 
 let install: FakeInstall | undefined;
@@ -78,6 +79,7 @@ describe('remote surfaces and the phone path (S1.126)', () => {
       answers,
       secrets: new Map([
         ['llm.openai.API_KEY', Secret.of(MODEL_KEY)],
+        ['voice_runtime.livekit.OPENAI_API_KEY', Secret.of(SPEECH_KEY)],
         ['numbers.twilio.ACCOUNT_SID', Secret.of(CARRIER_SID)],
         ['numbers.twilio.AUTH_TOKEN', Secret.of(CARRIER_TOKEN)],
       ]),

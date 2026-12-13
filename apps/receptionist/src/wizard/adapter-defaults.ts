@@ -22,4 +22,12 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'numbers.twilio': Object.freeze({ country: 'US' }),
     // The receptionist greets as the call is answered, and a caller may talk over a reply.
     'voice_runtime.carrier_speech': Object.freeze({ greetingMode: 'welcome', interruptible: true }),
+    // Browser voice: OpenAI speech with its default voice. Copying the model key and downloading the
+    // server are each an explicit yes; a "no" to both leaves the path of an installed server to give.
+    'voice_runtime.livekit': Object.freeze({
+      stt_provider: 'openai',
+      tts_voice: 'alloy',
+      reuse_model_for_speech: false,
+      fetch_server: false,
+    }),
   });
