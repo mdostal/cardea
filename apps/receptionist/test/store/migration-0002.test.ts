@@ -34,7 +34,13 @@ async function contents(path: string): Promise<unknown> {
   const store = await openStore(path);
   try {
     const out: Record<string, unknown> = {};
-    for (const name of await tables(store)) out[name] = await store.all(`select * from "${name}" order by rowid`);
+    for (const name of await tables(store)) {
+      try {
+        out[name] = await store.all(`select * from "${name}" order by rowid`);
+      } catch {
+        out[name] = await store.all(`select * from "${name}"`);
+      }
+    }
     return out;
   } finally {
     await store.close();
@@ -70,13 +76,29 @@ describe('R0.4 forward migrations on an existing home', () => {
     const stores = new ReceptionistStores(home, registry);
     expect(await stores.loadAll()).toEqual({ ready: [a.slug, b.slug], blocked: [] });
     const store = await stores.get(a.slug);
-    expect(await versions(store)).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
+    expect(await versions(store)).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008']);
     expect(await tables(store)).toEqual([
       'adapter_kv',
       'audit_log',
       'call_events',
       'call_turns',
       'calls',
+      'kg_edges',
+      'kg_fts',
+      'kg_fts_config',
+      'kg_fts_content',
+      'kg_fts_data',
+      'kg_fts_docsize',
+      'kg_fts_idx',
+      'kg_node_keys',
+      'kg_nodes',
+      'kg_public',
+      'kg_public_fts',
+      'kg_public_fts_config',
+      'kg_public_fts_content',
+      'kg_public_fts_data',
+      'kg_public_fts_docsize',
+      'kg_public_fts_idx',
       'messages',
       'meta',
       'profile',

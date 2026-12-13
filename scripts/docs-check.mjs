@@ -275,6 +275,20 @@ export const CASES = [
     section: heading,
     required: [],
   })),
+  {
+    // M5-G (m5-graph-sqlite-builtin): docs/memory.md describes the graph, kinds, relations, file location, search and isolation.
+    name: 'memory.md describes the built-in knowledge graph',
+    file: 'docs/memory.md',
+    required: [
+      'receptionists/<slug>/cardea.db',
+      'each receptionist has its own',
+      'kg_nodes',
+      'kg_public_fts',
+      'relates_to_operator',
+      'fts5',
+      'plain words',
+    ],
+  },
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */

@@ -3,7 +3,9 @@
 // only its own prefix, and the Store reaches only that receptionist's file, so one receptionist's
 // adapters never read another's. There is no way to list keys.
 import { adapterStorageKey, type ScopeStorage } from '@cardea/conversation';
-import type { Store } from './sqlite.js';
+import { registerBuiltinSqliteHost } from '../adapters/memory/builtin/index.js';
+import { ensureContactSalt } from './contact-salt.js';
+import { hasSqliteFts5, type Store } from './sqlite.js';
 
 /** The table the settings migration creates: `adapter_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`. */
 export const ADAPTER_KV_TABLE = 'adapter_kv';
@@ -15,6 +17,19 @@ export async function hasAdapterStorage(store: Store): Promise<boolean> {
   ]);
   return table !== undefined;
 }
+
+const STORE_BY_STORAGE = new WeakMap<ScopeStorage, Store>();
+
+/** Returns the underlying receptionist `Store` for a `ScopeStorage` created by `createSqliteScopeStorage`. */
+export function storeForScopeStorage(storage: ScopeStorage): Store | undefined {
+  return STORE_BY_STORAGE.get(storage);
+}
+
+registerBuiltinSqliteHost({
+  storeForScopeStorage,
+  ensureContactSalt: (store) => ensureContactSalt(store as Store),
+  hasFts5: hasSqliteFts5,
+});
 
 /** One adapter's storage in one receptionist's file. `store` is that receptionist's own Store. */
 export function createSqliteScopeStorage(store: Store, adapterId: string): ScopeStorage {
@@ -38,5 +53,7 @@ export function createSqliteScopeStorage(store: Store, adapterId: string): Scope
       await store.run('delete from adapter_kv where key = ?', [adapterStorageKey(adapterId, key)]);
     },
   };
-  return Object.freeze(storage);
+  const frozen = Object.freeze(storage);
+  STORE_BY_STORAGE.set(frozen, store);
+  return frozen;
 }

@@ -2,31 +2,30 @@
 // and through the adapter mechanism keeps each receptionist's memory in that receptionist's own
 // file. The `adapter_kv` table comes with the receptionist settings migration.
 import type { ContactRef, MemoryCapability } from '@cardea/conversation';
-import { memoryBuiltin } from '@cardea/conversation/public';
 import { type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../../src/adapters/index.js';
+import { memoryBuiltin } from '../../../src/adapters/memory/builtin/index.js';
 import { rememberCall } from '../../../src/calls/memory-writer.js';
 import type { ChooseAdapter } from '../../../src/core/adapters.js';
 import { createAdapterMechanism } from '../../../src/core/main.js';
-import { RECEPTIONIST_APPLICATION_ID } from '../../../src/store/receptionist-store.js';
+import { migrate } from '../../../src/store/migrate.js';
+import { RECEPTIONIST_APPLICATION_ID, RECEPTIONIST_MIGRATIONS } from '../../../src/store/receptionist-store.js';
 import type { HomePath } from '../../../src/store/slug.js';
 import { openStore, type Store } from '../../../src/store/sqlite.js';
 import { createSqliteScopeStorage } from '../../../src/store/storage.js';
 import { receptionistDbPath } from '../../store/fixtures.js';
 import { homeWith } from '../../support/adapter-home.js';
 
-const CREATE_ADAPTER_KV = 'CREATE TABLE adapter_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)';
-
-/** A conformance fixture over SQLite: one in-memory database per scope, as one file per receptionist. */
+/** A conformance fixture over SQLite: one in-memory migrated database per scope, as one file per receptionist. */
 function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
   const stores = new Map<string, Promise<Store>>();
   const storeOf = (scopeId: string): Promise<Store> => {
     let store = stores.get(scopeId);
     if (store === undefined) {
       store = openStore(':memory:').then(async (opened) => {
-        await opened.exec(CREATE_ADAPTER_KV);
+        await migrate(opened, RECEPTIONIST_MIGRATIONS);
         return opened;
       });
       stores.set(scopeId, store);
@@ -49,6 +48,17 @@ function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
       const store = await storeOf(scopeId);
       for (const row of await store.all<{ key: string; value: string }>('select key, value from adapter_kv')) {
         await store.run('update adapter_kv set value = ? where key = ?', [change(row.value), row.key]);
+      }
+      await store.exec('pragma ignore_check_constraints = on');
+      try {
+        for (const row of await store.all<{ id: string; visibility: string }>('select id, visibility from kg_nodes')) {
+          const rewritten = JSON.parse(change(JSON.stringify({ visibility: row.visibility }))) as {
+            visibility?: string;
+          };
+          await store.run('update kg_nodes set visibility = ? where id = ?', [rewritten.visibility ?? '', row.id]);
+        }
+      } finally {
+        await store.exec('pragma ignore_check_constraints = off');
       }
     },
     async dispose() {
@@ -83,6 +93,20 @@ const ATTESTED: ContactRef = { contactId: 'contact-example-1', assurance: 'carri
 const CLAIMED: ContactRef = { contactId: 'contact-example-1', assurance: 'claimed' };
 
 describe('R0.6 memory.builtin in the application', () => {
+  it('builtin over SQLite passes the full suite', async () => {
+    const fixture = sqliteFixture();
+    try {
+      const mem = await fixture.open('suite-check', { sessionId: 'suite-1', channel: 'live' });
+      expect(mem.features()).toEqual({ graph: true, search: true, erase: true, export: true });
+      expect(typeof mem.graph).toBe('function');
+      expect(typeof mem.forget).toBe('function');
+      expect(typeof mem.export).toBe('function');
+      expect(typeof mem.public().search).toBe('function');
+    } finally {
+      await fixture.dispose();
+    }
+  });
+
   it('is registered in the static adapter list', () => {
     expect(ADAPTERS).toContain(memoryBuiltin);
     expect(memoryBuiltin).toMatchObject({ id: 'memory.builtin', capability: 'memory', firstParty: true });

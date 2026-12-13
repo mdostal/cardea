@@ -276,8 +276,16 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
       },
 
       async neighbours(id, neighbourOpts = {}) {
-        const maxDepth = Math.min(Math.max(1, neighbourOpts.depth ?? 1), KNOWLEDGE_NEIGHBOURS_MAX_DEPTH);
+        const maxDepth = Math.min(Math.max(1, neighbourOpts.depth ?? 1), KNOWLEDGE_NEIGHBOURS_MAX_DEPTH) as 1 | 2 | 3;
         const at = neighbourOpts.at ?? new Date().toISOString();
+        if (graphStorage.neighbours !== undefined) {
+          const rows = await graphStorage.neighbours(id, {
+            ...(neighbourOpts.rel !== undefined ? { rel: neighbourOpts.rel } : {}),
+            depth: maxDepth,
+            at,
+          });
+          return Object.freeze(rows.map(hydrateNode));
+        }
         const visited = new Set<string>([id]);
         const result: KnowledgeNode[] = [];
         let frontier: string[] = [id];

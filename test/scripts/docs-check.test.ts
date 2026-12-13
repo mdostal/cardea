@@ -21,6 +21,7 @@ const CHECKED = [
   'docs/adapters.md',
   'docs/control-surfaces.md',
   'docs/first-receptionist.md',
+  'docs/memory.md',
   'docs/receptionist-lifecycle.md',
   'docs/handoff-epic-2.md',
   'packages/conversation/README.md',
