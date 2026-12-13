@@ -8,7 +8,7 @@
 
 ## Summary
 
-23 findings. Five blocked (H1, T1, P1, H2, P2); all five are fixed in the plan and the stories. Sixteen more are fixed, one is partly disputed with evidence (H4), and one is partly accepted (C3). The story count stays at 12; acceptance criteria went from 90 to 99 (M5.91 to M5.99 are new).
+23 findings. Five blocked (H1, T1, P1, H2, P2); all five are fixed in the plan and the stories. Sixteen more are fixed, one is partly accepted (C3) and one is left to the operator (C5). The story count stays at 12; acceptance criteria went from 90 to 99 (M5.91 to M5.99 are new).
 
 | Id | Score | Finding in one line | Answer |
 |---|---|---|---|
@@ -24,7 +24,7 @@
 | V2 | 65 | `imported` was both a relation name and a relation value; provenance per command was unclear | fixed |
 | T3 | 65 | `carrier_attested` attests a number, not a person; tests could not reach it on the console | fixed |
 | P3 | 65 | New adversarial cases were not registered in the safety test catalogue | fixed |
-| H4 | 60 | Baseline commit, migration numbers, operation count and recording were stale | fixed, count disputed |
+| H4 | 60 | Baseline commit, migration numbers, operation count and recording were stale | fixed |
 | C2 | 60 | The account commands had no parity, scope or approval criterion | fixed |
 | C3 | 58 | The types story is too big for medium | partly accepted |
 | H5 | 55 | `removing` breaks a `CHECK` constraint; `retention` breaks the strict settings object | fixed |
@@ -51,7 +51,7 @@
 - **H1 (88, blocking).** Location: `memory.account.set <contact>`, `contacts.forget <contact>`, M5.36. Reference: `deriveContactId(salt, kind, normalised)` in `apps/receptionist/src/contracts/contact.ts`; kinds `phone`, `console`, `voice-local`, `local`; `checkPut` in the memory contract refuses a private write without assurance. Question: how does the operator name the person a record belongs to, and how is it written when a caller-side `put` is refused? Fix: plan 4.11. One helper, `contactIdFor`, used by every command that names a person; phone keys in the graph carry the derived id; the contract gains an operator-side `putForContact` whose read stays assurance-gated (M5.92); the account commands take a phone number and gain a bulk import (M5.96); M5.36 uses a test channel that presents a phone contact (M5.93 proves the lookup).
 - **H2 (82, blocking).** Location: three fallback sentences in the projection, knowledge and response-rules stories; plan section 6. Reference: `guardedPublicReader`, the untrusted envelope and approvals are not on `dev`. Fix: each story has a `hard_gates` list and a "HARD GATES" paragraph; the fallbacks are deleted; plan section 6 has a hard-gate column and says there are no stand-ins. Stories without a gate (seven of twelve) can still start.
 - **H3 (75).** Location: `m5-memory-mem0-adapter`. Fix: the build-time gate also checks for an embedding model that needs no new operator prerequisite (the `llm` provider's own, or one wizard step, D45); otherwise the story ends as a written "not shipped".
-- **H4 (60).** Fix: baseline is `102a7d3`; receptionist migrations 0001 to 0006 are taken (0006 is recording), registry has 0001, 0002 and 0004; recording is covered in erase, retention, backup and remove. Disputed: the reviewer counted a different number of operations. `grep -c "name: '" apps/receptionist/src/operations/ops/*.ts` on `102a7d3` sums to 26, so the plan's number stands.
+- **H4 (60).** Fix: baseline is `102a7d3`; receptionist migrations 0001 to 0006 are taken (0006 is recording), registry has 0001, 0002 and 0004; recording is covered in erase, retention, backup and remove. The operation count was 26 in the draft; `grep -c "name: '" apps/receptionist/src/operations/ops/*.ts` on `102a7d3` sums to 27 (the draft missed `init`), and the plan now says 27.
 - **H5 (55).** Reference: registry `receptionists.state` has `check (state in ('ready', 'blocked'))`; `settingsDocument` is a `z.strictObject`. Fix: a registry migration rebuilds the table and `ReceptionistState` gains `removing` (M5.98); `retention` is one optional top-level settings key with defaults and no version bump; the plan's "no new top-level key" is corrected.
 
 ## Unresolved tensions
