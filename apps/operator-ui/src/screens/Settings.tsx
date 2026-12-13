@@ -239,13 +239,11 @@ export function Settings() {
 
   return (
     <section aria-labelledby="screen-title" className="settings-screen">
-      <h1 id="screen-title">
-        Settings
-        {slug ? <span className="muted"> · {slug}</span> : null}
-      </h1>
+      <h1 id="screen-title">Settings</h1>
+      {slug ? <p className="small muted">Receptionist {slug}</p> : null}
       {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
       <p className="small muted">
-        <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>Approvals</Link>).
+        <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>pending approvals</Link>).
       </p>
       <nav className="actions" aria-label="More settings">
         <Link href={SETUP_PATH}>Set up another receptionist</Link>

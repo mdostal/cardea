@@ -153,10 +153,8 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   return (
     <section aria-labelledby="screen-title" className="wizard">
-      <h1 id="screen-title">
-        {title}
-        {slug ? <span className="muted"> · {slug}</span> : null}
-      </h1>
+      <h1 id="screen-title">{title}</h1>
+      {slug ? <p className="small muted">Receptionist {slug}</p> : null}
       {plan ? (
         <>
           <p className="small muted wizard-progress">
