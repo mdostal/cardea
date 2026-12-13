@@ -16,6 +16,8 @@ import { createProgram } from '../../src/cli/program.js';
 import { inspectAdapter } from '../../src/core/doctor.js';
 import { coreServices } from '../../src/core/init.js';
 import { type AdapterMechanism, createAdapterMechanism } from '../../src/core/main.js';
+import { receptionistStatus } from '../../src/core/status.js';
+import { rotateOperatorToken } from '../../src/core/token.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -82,6 +84,10 @@ function extensionHome(): ExtensionHome {
   const mechanism = createAdapterMechanism({ env: {}, adapters: ADAPTERS });
   const services: OperationServices = {
     ...coreServices,
+    receptionistStatus,
+    rotateOperatorToken,
+    // The doctor is checked through the adapter mechanism below, not through `cardea doctor`.
+    doctor: async () => [],
     ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, osUser: () => OS_USER }),
     ...mechanism.services,
     ...createSettingsServices({ registry: mechanism.registry, osUser: () => OS_USER }),
