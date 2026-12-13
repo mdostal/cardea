@@ -16,6 +16,7 @@ import { useSelection, useServices } from '../app/services';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { OutcomeCard } from '../live/OutcomeCard';
+import { RecordingToggle } from '../live/RecordingToggle';
 import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
 import { SessionSwitcher } from '../live/SessionSwitcher';
 import { TakeoverBar } from '../live/TakeoverBar';
@@ -96,6 +97,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
         <div className="live" data-session={view.session.id}>
           <SessionSwitcher live={live} selected={view.session.id} onSelect={setChosen} />
           <LiveHeader key={view.session.id} view={view} now={now} />
+          {slug && !view.outcome ? <RecordingToggle key={`r-${view.session.id}`} slug={slug} view={view} /> : null}
           {translated ? (
             <label className="translation-switch">
               <input

@@ -21,6 +21,8 @@ When you release the conversation, the model has everything that was said while 
 | `calls.live.forward` | `cardea calls forward <slug> <id> [--target <target-id>]` | Puts the call through now to a configured forward target, the first one unless you name another | yes |
 | `calls.live.end` | `cardea calls end <slug> <id>` | Speaks the configured closing line and ends the call. Doing it twice changes nothing | yes |
 
+The recording of the call has two controls of its own, `calls.recording.stop` and `calls.recording.start`: you can start one that is off or that you stopped, the caller hears the announcement first, and after the caller asked to stop nobody can start it ([recording.md](recording.md#the-operator-can-stop-it-and-start-it)).
+
 All five need the `write` scope and act on the live calls of the one receptionist you name; another receptionist's call is `not_live`. The session id is in `calls.live.list`, with the `controls` that call accepts and `forward_target`, the id and label of the target `calls.live.forward` uses when you name none (null when there is none). In the browser, the live panel has the same controls: see [operator-ui.md](operator-ui.md#the-controls-of-a-live-call).
 
 A refused control answers with a fixed message that starts with one of these codes, and changes nothing:
@@ -38,7 +40,7 @@ A refused control answers with a fixed message that starts with one of these cod
 
 The live calls are in the process that answers them: `cardea start`. The controls reach a call through **that service's operator API** (`POST /api/v1/operations/calls.live.*`), and `release` and `end` also through its MCP endpoint (`/mcp`, when `CARDEA_MCP_HTTP=1`).
 
-Every `cardea` command is a process of its own and holds no calls, so `cardea calls say|take|release|forward|end` fail with "A live call can only be steered from the running Cardea service, which holds the live calls; this process runs none." `cardea calls recording-stop` and `cardea mcp` over stdio have the same limit, and `cardea calls live` lists no call. A conversation in `cardea talk` runs inside that command and cannot be steered from a second terminal.
+Every `cardea` command is a process of its own and holds no calls, so `cardea calls say|take|release|forward|end` fail with "A live call can only be steered from the running Cardea service, which holds the live calls; this process runs none." `cardea calls recording-stop`, `recording-start` and `cardea mcp` over stdio have the same limit, and `cardea calls live` lists no call. A conversation in `cardea talk` runs inside that command and cannot be steered from a second terminal.
 
 ```sh
 header=<a new file outside any git repository>

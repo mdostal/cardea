@@ -23,6 +23,7 @@ import type { ConversationEvent } from '../../src/events/types.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
+import { RecordingStartError } from '../../src/recording/index.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
 import type { ScreeningSetup } from '../../src/screening/index.js';
 import type { Slug } from '../../src/store/slug.js';
@@ -197,7 +198,15 @@ export function takeoverRig(opts: TakeoverRigOptions = {}) {
         wrapEngine: (inner) => withTakeover(inner, service),
       }),
   });
-  side.join(RIG_SLUG as Slug, { stopRecording: { stop: async () => 'not_live' }, takeover: service });
+  side.join(RIG_SLUG as Slug, {
+    recording: {
+      stop: async () => 'not_live',
+      start: async () => {
+        throw new RecordingStartError('not_live');
+      },
+    },
+    takeover: service,
+  });
 
   const services = {
     takeover: side.services.takeover,

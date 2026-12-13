@@ -1,5 +1,6 @@
 // The live panel's header: the accent dot, "Live call", the elapsed time, the caller label (outside
-// text, so through `UntrustedText`), the short call id, the channel, recording and the monitor.
+// text, so through `UntrustedText`), the short call id, the channel, the monitor and, once the call ended,
+// how it was recorded.
 // The clock is injectable (`now`) so tests and replays control time; the timer freezes at the end.
 import { useEffect, useState } from 'react';
 import { UntrustedText } from '../components/UntrustedText';
@@ -56,10 +57,20 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
       <p className="small muted live-meta">
         <span>call {shortId(session.id)}</span>
         {session.channel ? <span> · {session.channel.kind === 'live' ? 'phone' : 'message'}</span> : null}
-        <span>
-          {' '}
-          · {recording === 'stopped' ? 'recording stopped' : recording === 'recording' ? 'recording' : 'not recording'}
-        </span>
+        {/* While the call is live, RecordingToggle says it, with its control. */}
+        {ended ? (
+          <span>
+            {' '}
+            ·{' '}
+            {recording === 'stopped'
+              ? 'recording stopped'
+              : recording !== 'recording'
+                ? 'not recording'
+                : view.recordingMode === 'transcript_only'
+                  ? 'transcript only'
+                  : 'recording'}
+          </span>
+        ) : null}
         <span className={verdict && verdict.verdict !== 'allow' ? 'live-monitor warn' : 'live-monitor'}>
           {' '}
           · {monitor}

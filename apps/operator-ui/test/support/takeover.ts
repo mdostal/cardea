@@ -10,6 +10,10 @@ import {
   callsLiveSayOperation,
   callsLiveTakeOperation,
 } from '../../../receptionist/src/operations/ops/calls-live.ts';
+import {
+  callsRecordingStartOperation,
+  callsRecordingStopOperation,
+} from '../../../receptionist/src/operations/ops/calls-recording.ts';
 import { TAKEOVER_REFUSALS } from '../../../receptionist/src/takeover/types.ts';
 import { createOperationsClient } from '../../src/api/client';
 import type { StreamEvent } from '../../src/api/events';
@@ -24,6 +28,8 @@ export const LIVE_OPERATIONS = {
   callsLiveReleaseOperation,
   callsLiveForwardOperation,
   callsLiveEndOperation,
+  callsRecordingStopOperation,
+  callsRecordingStartOperation,
 };
 const byName = new Map(Object.values(LIVE_OPERATIONS).map((op) => [op.name as string, op]));
 
@@ -45,7 +51,7 @@ export interface TakeoverServer {
   /** The ones that ran: a confirmed one carries its `confirm`. */
   ran: Ran[];
   /** The next call of `name` is refused with this code. */
-  refuse(name: string, code: keyof typeof TAKEOVER_REFUSALS, message?: string): void;
+  refuse(name: string, code: string, message?: string): void;
   forwardTarget: { id: string; label: string } | null;
 }
 
@@ -58,7 +64,8 @@ export function takeoverServer(): TakeoverServer {
     sent: [],
     ran: [],
     forwardTarget: { id: 'front', label: 'Front desk' },
-    refuse: (name, code, message = TAKEOVER_REFUSALS[code]) => refusals.set(name, `${code}: ${message}`),
+    refuse: (name, code, message = TAKEOVER_REFUSALS[code as keyof typeof TAKEOVER_REFUSALS] ?? 'Refused.') =>
+      refusals.set(name, `${code}: ${message}`),
     fetch: (async (url: string, init: RequestInit) => {
       const name = decodeURIComponent(String(url).split('/').at(-1) ?? '');
       const input = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -113,8 +120,10 @@ const event = (type: string, data: Record<string, unknown>, untrusted: StreamEve
   sessionId: CALL,
 });
 
-export const started = (controls: readonly string[] = ALL_CONTROLS, mode = 'screen') =>
-  event('session.started', { mode, controls, channel: { id: 'phone', kind: 'live' } });
+export const started = (controls: readonly string[] = ALL_CONTROLS, mode = 'screen', recording = 'audio') =>
+  event('session.started', { mode, controls, recording, channel: { id: 'phone', kind: 'live' } });
+export const recordingState = (from: string, to: string, reason: string) =>
+  event('recording.state', { from, to, reason });
 export const takeover = (
   action: 'take' | 'release' | 'say' | 'forward_now' | 'end',
   mode: 'model' | 'operator',

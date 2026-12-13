@@ -10,7 +10,7 @@ import {
   callsLiveSayOperation,
   callsLiveTakeOperation,
 } from '../../operations/ops/calls-live.js';
-import { callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
+import { callsRecordingStartOperation, callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
 
 const sessionArg = {
   name: 'id',
@@ -23,7 +23,7 @@ export function registerCommands(program: Command): void {
   const calls = program
     .command('calls')
     .description(
-      "Read a receptionist's call records, live calls and call events; steer a live call; stop its recording.",
+      "Read a receptionist's call records, live calls and call events; steer a live call; stop or start its recording.",
     );
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
   registerOperationCommand(calls, callsShowOperation, {
@@ -46,6 +46,10 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(calls, callsRecordingStopOperation, {
     name: 'recording-stop',
+    arguments: [slugArg, sessionArg],
+  });
+  registerOperationCommand(calls, callsRecordingStartOperation, {
+    name: 'recording-start',
     arguments: [slugArg, sessionArg],
   });
   registerOperationCommand(calls, callsLiveSayOperation, {

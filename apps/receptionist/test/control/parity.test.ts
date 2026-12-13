@@ -33,6 +33,7 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.say',
   'calls.live.take',
   'calls.live.forward',
+  'calls.recording.start',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
