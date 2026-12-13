@@ -38,6 +38,12 @@ export class TakeoverError extends Error {
   }
 }
 
+/** A configured forward target as an operator sees it. */
+export interface ForwardTargetView {
+  id: string;
+  label: string;
+}
+
 /** The live controls of one receptionist. Every method rejects with a `TakeoverError` when it changes nothing. */
 export interface TakeoverAccess {
   /** Speaks one line to the caller now, word for word, whoever holds the conversation. */
@@ -46,6 +52,11 @@ export interface TakeoverAccess {
   take(sessionId: string, by: TakeoverActor): Promise<void>;
   /** Hands the conversation back to the model. */
   release(sessionId: string, by: TakeoverActor): Promise<void>;
+  /**
+   * Where `forward` without a target would put this call: the first configured target, by its id and
+   * its label. Null when none is configured or the session cannot be put through. Never a number.
+   */
+  forwardTarget(sessionId: string): Promise<ForwardTargetView | null>;
   /** Puts the call through to a configured target, by default the first. Resolves once the channel was told, not when somebody answers. */
   forward(
     sessionId: string,

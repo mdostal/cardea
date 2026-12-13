@@ -110,9 +110,9 @@ export interface TakeoverServiceDeps {
   clock: Clock;
   timers: TakeoverTimers;
   bus: ConversationEventBus;
-  /** The receptionist's targets (ids only, first one first) and closing lines, as its settings hold them now. */
+  /** The receptionist's targets (ids and labels, first one first) and closing lines, as its settings hold them now. */
   screening(): Promise<{
-    forwardTargets: readonly { id: string }[];
+    forwardTargets: readonly { id: string; label: string }[];
     closingLines: { forwarded: string; limit: string };
   }>;
   /** The protected values the receptionist holds; no line may carry one. */
@@ -273,6 +273,14 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
       ...(mode === 'screen' ? (['forward_now'] as const) : []),
       'end',
     ],
+
+    async forwardTarget(sessionId) {
+      const state = sessions.get(sessionId);
+      if (!steerable(state) || state.conversation.mode !== 'screen') return null;
+      // Settings that cannot be read now name no target; the live list must still show the call.
+      const target = (await deps.screening().catch(() => undefined))?.forwardTargets[0];
+      return target === undefined ? null : { id: target.id, label: target.label };
+    },
 
     say: (sessionId, line, by) =>
       inOrder(sessionId, async (state) => {

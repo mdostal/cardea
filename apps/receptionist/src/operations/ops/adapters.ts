@@ -123,6 +123,7 @@ export const adaptersCheckOperation: Operation<typeof checkInput, typeof checkOu
   input: checkInput,
   output: checkOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, capability }) {

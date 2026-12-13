@@ -322,6 +322,20 @@ export function listUiSessions(home: HomePath, now: Date = new Date()): UiSessio
     .map(publicView);
 }
 
+/**
+ * Adds `slug` to the receptionists the session `id` may reach: a browser that just set up a
+ * receptionist goes on to its settings. An unknown id (another kind of token) changes nothing.
+ */
+export function extendUiSession(home: HomePath, id: string, slug: string): void {
+  withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const session = sessions.find((s) => s.id === id);
+    if (session === undefined || session.receptionists.includes(slug)) return;
+    session.receptionists = [...session.receptionists, slug];
+    storeUiSessions(home, sessions);
+  });
+}
+
 /** Removes the record `id`; true when there was one. A running service refuses its token on the next request. */
 export function revokeUiSession(home: HomePath, id: string): boolean {
   return withHomeLock(home, UI_SESSIONS_FILE, () => {

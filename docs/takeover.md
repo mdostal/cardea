@@ -21,7 +21,7 @@ When you release the conversation, the model has everything that was said while 
 | `calls.live.forward` | `cardea calls forward <slug> <id> [--target <target-id>]` | Puts the call through now to a configured forward target, the first one unless you name another | yes |
 | `calls.live.end` | `cardea calls end <slug> <id>` | Speaks the configured closing line and ends the call. Doing it twice changes nothing | yes |
 
-All five need the `write` scope and act on the live calls of the one receptionist you name; another receptionist's call is `not_live`. The session id is in `calls.live.list`, with the `controls` that call accepts.
+All five need the `write` scope and act on the live calls of the one receptionist you name; another receptionist's call is `not_live`. The session id is in `calls.live.list`, with the `controls` that call accepts and `forward_target`, the id and label of the target `calls.live.forward` uses when you name none (null when there is none). In the browser, the live panel has the same controls: see [operator-ui.md](operator-ui.md#the-controls-of-a-live-call).
 
 A refused control answers with a fixed message that starts with one of these codes, and changes nothing:
 

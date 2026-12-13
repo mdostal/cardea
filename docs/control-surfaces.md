@@ -78,6 +78,29 @@ Every operation declares the scopes a caller needs:
 
 The operator at the terminal holds every scope. A token holds the scopes it was issued with (f6b-scopes-tokens). An operation that declares `read` can still return sensitive fields; it fills them only when the caller holds `read_sensitive` (`maySeeSensitive(ctx)`), and otherwise returns them as `null` with `sensitive_withheld: true`.
 
+A token limited to named receptionists reaches only those: the registry refuses an operation whose `slugArg` names another one with `403`, before the handler runs and before a pending approval is stored. Every operation that takes a receptionist declares `slugArg` (a test checks it), and the lists (`receptionist.list`, `status.get`, `approvals.list`) leave the others out.
+
+## Browser sessions
+
+A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`, `read_sensitive` and `write`, never `admin`, for the paired receptionists. Its scopes are not enough on their own: it may call only what `apps/receptionist/src/control/ui/browser-operations.ts` names, so a new operation never reaches a browser by accident.
+
+| Screen | Operations |
+| --- | --- |
+| Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
+| Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
+| Calls and messages | `calls.list`, `calls.show`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
+| Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
+| Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
+
+What a browser session can never do:
+
+- **Approve.** A change in the approval-required class answers `202` with a pending approval and changes nothing, whatever confirmation the request carries. `approvals.list` only reads; `cardea approve <id>` at a terminal is the only way to apply one.
+- **Take or return a secret.** `receptionist.add` and `settings.wizard` refuse a protected answer from a browser, inline or as a `_FILE` path, before it is used or stored. No operation returns one.
+- **Handle tokens.** `token.rotate` and every other `admin` operation answers `403` `approval_required`; the rest of the operations not listed above answer `403` `forbidden`.
+- **Leave the operator listener.** The public listener has none of these routes, and `/mcp` refuses a browser session.
+
+The guards above apply to each of these calls and to the stream: Host, `Origin` and `Sec-Fetch-Site`, JSON only, the rate limit, and a fresh look at the session record on every request. A session that reaches every receptionist of the install may add one with the wizard and then reaches it too; a session limited to some may not add any.
+
 ## Messages and calls
 
 Each operation reads only the named receptionist's own file (D10).
@@ -97,7 +120,7 @@ A call is written once, at call end, in one transaction: the call row, its turns
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
-| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts and its last event `seq`; with `read_sensitive`, also the caller label |
+| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts, where a put-through would go (`forward_target`: the id and label of the first configured target, or null; never a number) and its last event `seq`; with `read_sensitive`, also the caller label |
 | `calls.events` | `cardea calls events <slug> <id> [--after-seq n] [--limit n] [--wait-ms ms] [--follow]` | `read_sensitive` | The events of one call after `after_seq`, oldest first (default limit 50, at most 500), with `source` (`live` or `store`), `ended`, `last_seq` and any `gap` |
 
 | `calls.live.say` | `cardea calls say <slug> <id> "<line>"` | `write` | Speaks one line to the caller, word for word: `spoken` and who answers now (`mode`) |
@@ -122,7 +145,7 @@ The events are written with the call, once, at call end: see [events.md](events.
 
 `GET /api/v1/events/stream?slug=<slug>[&session=<id>]` is the streaming form of `calls.events`. It is served on the operator listener only (default `http://127.0.0.1:8752`) and never on the public listener, which answers 404 for it. Without `session` it carries every live session of the receptionist; with `session` it carries that one session, read from the live journal or, for a finished call, from the events kept with the call record.
 
-- **Bearer and scope.** The token comes from the `Authorization: Bearer <token>` header only. A token in the query string or a cookie is never read and gets 401. The token needs `read_sensitive`, the scope of `calls.events`, or it gets 403. A token limited to other receptionists also gets 403. No frame is sent before these checks pass. In this version there is one operator token, which holds every scope and every receptionist; per-token scopes and receptionist limits come with the token records (f6b-scopes-tokens), and the route already checks them.
+- **Bearer and scope.** The token comes from the `Authorization: Bearer <token>` header only. A token in the query string or a cookie is never read and gets 401. The token needs `read_sensitive`, the scope of `calls.events`, or it gets 403. A token limited to other receptionists also gets 403. No frame is sent before these checks pass. The operator token, a token record and a browser session are all accepted, each with the scopes and receptionists of its record. While a stream is open its token is looked up again every 5 seconds, and the stream closes once the token is rotated, revoked or expired.
 - **Headers.** `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store` and `X-Accel-Buffering: no`. There is never a CORS header, so a browser page on another origin cannot read the stream.
 - **Frames.** Each event is one frame: `id: <seq>`, `event: <type>` and a single `data:` line holding the JSON `{"data", "untrusted", "at", "sessionId"}`. Caller text is only under `untrusted`, as `{text, source, truncated}` (see below). A line starting with `:` is a heartbeat comment, sent every 15 seconds.
 - **Resume.** Send `Last-Event-ID: <seq>` (a plain decimal; anything else gets 400) to get the events after it: first what the live journal (or the store, for a finished call) holds, then live events, with no duplicate. `seq` counts per receptionist. When the journal no longer holds the events after the id, the stream starts at what it still holds; poll `calls.events` with `after_seq` to see a `gap`.
@@ -239,7 +262,7 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
 Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
-- List pending changes with `cardea approvals list` and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).
+- List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).
 - Approval storage and decision handling sit behind `ApprovalsPort` (`apps/receptionist/src/control/approvals/port.ts`): standalone mode uses the terminal implementation, and Pantheon mode can plug in Consus later.
 
 ## Exclusion list

@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
-import type { Operation, OperationContext, TalkOutcome, TalkSessions } from '../types.js';
+import { mayReach, type Operation, type OperationContext, type TalkOutcome, type TalkSessions } from '../types.js';
 import { slugField } from './fields.js';
 
 const sessionIdField = z
@@ -66,6 +66,19 @@ function sessions(ctx: OperationContext): TalkSessions {
   return talk;
 }
 
+/**
+ * The sessions, for a call that names one by its id. A caller limited to some receptionists gets the
+ * same answer for a conversation of another one as for an id that does not exist.
+ */
+function sessionsHolding(ctx: OperationContext, sessionId: string): TalkSessions {
+  const talk = sessions(ctx);
+  const slug = talk.slugOf(sessionId);
+  if (ctx.receptionists !== undefined && (slug === undefined || !mayReach(ctx, slug))) {
+    throw new OperationError('no open talk session with that id; start one with talk.start');
+  }
+  return talk;
+}
+
 const startInput = z.strictObject({ slug: slugField, caller_label: callerLabelField });
 const startOutput = z.strictObject({
   session_id: z.string(),
@@ -80,6 +93,7 @@ export const talkStartOperation: Operation<typeof startInput, typeof startOutput
   input: startInput,
   output: startOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, caller_label }) {
@@ -107,7 +121,7 @@ export const talkSayOperation: Operation<typeof sayInput, typeof sayOutput> = {
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { session_id, text }) {
-    const result = await sessions(ctx).say(ctx.home, { sessionId: session_id, text });
+    const result = await sessionsHolding(ctx, session_id).say(ctx.home, { sessionId: session_id, text });
     if (!result.ok) throw new OperationError(result.reason);
     return { session_id, replies: result.replies, outcome: result.ended ? outcomeOf(result.ended) : null };
   },
@@ -125,7 +139,7 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { session_id }) {
-    const result = await sessions(ctx).end(ctx.home, { sessionId: session_id });
+    const result = await sessionsHolding(ctx, session_id).end(ctx.home, { sessionId: session_id });
     if (!result.ok) throw new OperationError(result.reason);
     return { session_id, outcome: outcomeOf(result) };
   },
@@ -143,6 +157,7 @@ export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput
   input: voiceInput,
   output: voiceOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug }) {

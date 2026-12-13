@@ -1,4 +1,4 @@
-// Interactive terminal handlers for `cardea approvals list` and `cardea approve <id>` (F6b, D41).
+// The interactive terminal handler of `cardea approve <id>` (F6b, D41).
 // Lives under operations/interactive/ so cli/commands/approvals.ts stays a thin wrapper (B2.18).
 import { userInfo } from 'node:os';
 import { createTerminalApprovals } from '../../control/approvals/terminal.js';
@@ -11,26 +11,6 @@ function currentOsUser(): string {
   } catch {
     return 'unknown';
   }
-}
-
-export async function runApprovalsList(
-  opts: { home?: string },
-  runtime: CliRuntime,
-): Promise<{
-  approvals: Array<{ id: string; operation: string; summary: string; surface: string; expires_at: string }>;
-}> {
-  const home = resolveHome({ flag: opts.home, env: runtime.env });
-  const port = createTerminalApprovals({ home, ops: runtime.registry, services: runtime.services });
-  const pending = await port.list();
-  return {
-    approvals: pending.map((p) => ({
-      id: p.id,
-      operation: p.operation,
-      summary: p.summary,
-      surface: p.surface,
-      expires_at: new Date(p.expiresAt).toISOString(),
-    })),
-  };
 }
 
 export async function runApprove(

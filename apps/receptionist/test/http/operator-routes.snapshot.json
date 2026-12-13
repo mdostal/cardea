@@ -4,6 +4,7 @@
   { "method": "POST", "url": "/api/v1/operations/adapters.check" },
   { "method": "POST", "url": "/api/v1/operations/adapters.list" },
   { "method": "POST", "url": "/api/v1/operations/adapters.show" },
+  { "method": "POST", "url": "/api/v1/operations/approvals.list" },
   { "method": "POST", "url": "/api/v1/operations/calls.events" },
   { "method": "POST", "url": "/api/v1/operations/calls.list" },
   { "method": "POST", "url": "/api/v1/operations/calls.live.end" },

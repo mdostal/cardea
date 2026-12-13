@@ -160,30 +160,25 @@ export function Shell() {
           Cardea
         </span>
         <Switcher />
-        <Link href={INSTALL_PATH} className="small">
-          Install
-        </Link>
-        <Link href={DEVICES_PATH} className="small">
-          Devices
-        </Link>
-        {poppedOut ? null : (
-          <Button variant="secondary" onClick={() => popOut(base)}>
-            Pop out
-          </Button>
-        )}
-        <SignOutButton />
+        <div className="shell-actions">
+          <Link href={INSTALL_PATH} className="small">
+            Install
+          </Link>
+          <Link href={DEVICES_PATH} className="small">
+            Devices
+          </Link>
+          {poppedOut ? null : (
+            <Button variant="secondary" onClick={() => popOut(base)}>
+              Pop out
+            </Button>
+          )}
+          <SignOutButton />
+        </div>
       </header>
-      {wide ? (
-        <>
-          <aside aria-label="Navigation pane">{nav}</aside>
-          {main}
-        </>
-      ) : (
-        <>
-          {main}
-          {nav}
-        </>
-      )}
+      {/* The screen keeps its place in both layouts, so turning a tablet loses no half-typed line. */}
+      {wide ? <aside aria-label="Navigation pane">{nav}</aside> : null}
+      {main}
+      {wide ? null : nav}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 // monitor, forward) are fixed phrases from `text.ts`. The log follows new lines unless the operator
 // has scrolled up; then a "New lines" button brings them back to the end. When translation is on, a
 // line's translation sits under it (`TranslationLine`) unless the operator has hidden translations.
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { UntrustedText } from '../components/UntrustedText';
 import type { Line, SpokenLine } from './reduce';
@@ -98,6 +98,17 @@ export function LiveTranscript({
     if (pinned.current) log.scrollTop = log.scrollHeight;
     else setUnseen(true);
   }, [last]);
+
+  // The log also shrinks and grows with what is under it (the controls); at the bottom it stays there.
+  useEffect(() => {
+    const log = ref.current;
+    if (!log || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, []);
 
   function onScroll() {
     const log = ref.current;

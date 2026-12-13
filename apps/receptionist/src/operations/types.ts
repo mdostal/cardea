@@ -360,6 +360,17 @@ export interface OperationContext {
    * scope. A handler uses it to withhold sensitive fields from an operation a `read` token may call.
    */
   readonly scopes?: readonly OperationScope[];
+  /**
+   * The receptionists the caller's token is limited to. Absent for a caller with no limit. The registry
+   * refuses an operation whose `slugArg` names another one; a handler that answers about several, or
+   * takes a receptionist some other way, asks `mayReach`.
+   */
+  readonly receptionists?: readonly string[];
+}
+
+/** True when the caller may act on and read the receptionist `slug`. */
+export function mayReach(ctx: OperationContext, slug: string): boolean {
+  return ctx.receptionists === undefined || ctx.receptionists.includes(slug);
 }
 
 /** True when the caller may read sensitive fields (transcripts, caller records). */
@@ -403,6 +414,7 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   /** Never holds a secret value. An optional `next` string is the next command to run. */
   output: O;
   surfaces: Record<OperationVia, boolean>;
+  /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
   class?: 'approval_required';
   /** Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys. */

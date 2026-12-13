@@ -173,11 +173,35 @@ export type TalkOutcome =
   | { kind: 'message_taken'; message_id: string; why: string }
   | { kind: 'ended'; why: string };
 
+/** Which live call a control acts on. */
+export interface LiveCallRef {
+  slug: string;
+  session_id: string;
+}
+
+/** What the panel reads of a live call from `calls.live.list`; everything else comes from the stream. */
+export interface LiveCallSummary {
+  session_id: string;
+  controls: string[];
+  /** Where "Put through" sends this call: a configured target's id and label, never a number. */
+  forward_target: { id: string; label: string } | null;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
+  'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
+  'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };
+  'calls.live.take': { input: LiveCallRef; output: { session_id: string; mode: 'operator' } };
+  'calls.live.release': { input: LiveCallRef; output: { session_id: string; mode: 'model' } };
+  'calls.live.forward': {
+    /** A configured target by its id; the first one when left out. There is no field for a number. */
+    input: LiveCallRef & { target_id?: string };
+    output: { session_id: string; target_id: string; simulated: boolean };
+  };
+  'calls.live.end': { input: LiveCallRef; output: { session_id: string; ended: true; changed: boolean } };
   'calls.events': { input: { slug: string; call_id: string; limit?: number }; output: { events: CallEvent[] } };
   'messages.list': { input: { slug: string; unread?: boolean; limit?: number }; output: { messages: MessageRecord[] } };
   'messages.show': { input: { slug: string; id: string }; output: { message: MessageRecord } };
@@ -197,9 +221,9 @@ export interface Operations {
     input: WizardAnswers & { slug: string; brand: string; blurb: string };
     output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
   };
-  /** Reconfigures one capability of a receptionist (f6-settings-wizard-cmd; not on `dev` yet, built against its seam). */
+  /** Reconfigures one capability of a receptionist; the capability's answers sit beside `slug`, as in the wizard. */
   'settings.wizard': {
-    input: { slug: string; capability?: string; answers: WizardAnswers };
+    input: WizardAnswers & { slug: string; capability: string };
     output: { receptionist: string; next: string };
   };
   'settings.show': { input: { slug: string }; output: SettingsView };

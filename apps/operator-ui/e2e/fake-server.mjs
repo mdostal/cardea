@@ -1,5 +1,7 @@
 // A stand-in for the operator listener, for the browser smoke: it serves the built app from `dist`
 // with the operator UI's Content-Security-Policy and answers a few operations with fixed sample data.
+// Each of its two receptionists has one call in progress (`liveCalls`): the event stream replays it and
+// the live controls change it as the service does, with the same confirmations and events.
 // Bound to 127.0.0.1 on a free port; nothing here reaches the network.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -30,6 +32,88 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
+const SESSION_ID = 'ui_0123456789abcdef';
+
+/** A sample call per receptionist; `studio` is on a channel that cannot speak a line of the operator's. */
+function liveCalls() {
+  const call = (slug, sessionId, controls) => {
+    const listeners = new Set();
+    const events = [];
+    const state = { slug, sessionId, controls, mode: 'model', events, listeners };
+    state.publish = (type, data, untrusted) => {
+      const seq = events.length + 1;
+      const body = { data, untrusted, at: new Date().toISOString(), sessionId, channel: { id: 'phone', kind: 'live' } };
+      const frame = `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify(body)}\n\n`;
+      events.push(frame);
+      for (const listener of listeners) listener(frame);
+    };
+    const text = (value, source) => ({ text: { text: value, source, truncated: false } });
+    state.publish(
+      'session.started',
+      { mode: 'screen', controls, channel: { id: 'phone', kind: 'live' } },
+      {
+        caller: { text: 'Riley Sample', source: 'party', truncated: false },
+      },
+    );
+    state.publish('reply.spoken', { turn: 0, by: 'model' }, text('Good morning. Who is calling?', 'assistant'));
+    state.publish('turn.heard', { turn: 1, modality: 'audio' }, text('It is about <b>a delivery</b>.', 'party'));
+    state.spoken = (line) => state.publish('reply.spoken', { turn: 1, by: 'operator' }, text(line, 'operator'));
+    return state;
+  };
+  return [
+    call('front-desk', 'c0a80117-0001', ['say', 'take', 'release', 'forward_now', 'end', 'stop_recording']),
+    call('studio', 'c0a80117-0002', ['forward_now', 'end', 'stop_recording']),
+  ];
+}
+
+/** The confirmation each control asks for, in the operation's own words. */
+const CONFIRM = {
+  'calls.live.take': (i) =>
+    `Take live call ${i.session_id} of ${i.slug}? The receptionist stops answering until you release it.`,
+  'calls.live.forward': (i) =>
+    `Put live call ${i.session_id} of ${i.slug} through now to ${
+      i.target_id ? `the configured target ${i.target_id}` : 'the first configured target'
+    }?`,
+  'calls.live.end': (i) => `End live call ${i.session_id} of ${i.slug} now?`,
+};
+
+/** Runs one live operation on the sample calls; returns `[status, body]`. */
+function liveOperation(calls, name, input) {
+  const data = (value) => [200, { data: value, untrusted: {} }];
+  const call = calls.find((c) => c.slug === input.slug);
+  if (name === 'calls.live.list') {
+    const row = call && {
+      session_id: call.sessionId,
+      takeover_mode: call.mode,
+      controls: call.controls,
+      forward_target: { id: 'operator', label: 'Front desk' },
+    };
+    return data({ sessions: row && call.mode !== 'ended' ? [row] : [] });
+  }
+  if (!call || call.sessionId !== input.session_id || call.mode === 'ended') {
+    return [400, { error: { code: 'invalid_input', message: 'not_live: this call is not live.' } }];
+  }
+  const expected = CONFIRM[name]?.(input);
+  if (expected !== undefined && input.confirm !== expected) {
+    return [409, { error: { code: 'confirm_required', message: 'Confirmation required', confirm: expected } }];
+  }
+  const state = (action) => call.publish('takeover.state', { mode: call.mode, action, operatorSessionId: SESSION_ID });
+  if (name === 'calls.live.say') {
+    state('say');
+    call.spoken(input.line);
+  } else if (name === 'calls.live.take' || name === 'calls.live.release') {
+    call.mode = name === 'calls.live.take' ? 'operator' : 'model';
+    state(name === 'calls.live.take' ? 'take' : 'release');
+  } else if (name === 'calls.live.end') {
+    state('end');
+    call.mode = 'ended';
+    call.publish('session.ended', { outcome: 'ended', why: 'operator_ended' });
+  } else {
+    return [404, { error: { code: 'not_found', message: 'Unknown operation.' } }];
+  }
+  return data({ session_id: call.sessionId });
+}
+
 const OPERATIONS = {
   'receptionist.list': () => ({
     data: {
@@ -55,6 +139,9 @@ export async function startFakeServer(options = {}) {
   const dist = options.dist ?? fileURLToPath(new URL('../dist', import.meta.url));
   /** @type {{ method: string; url: string; authorization: string | undefined }[]} */
   const requests = [];
+  /** What the live controls sent, in order. @type {{ name: string; input: Record<string, unknown> }[]} */
+  const live = [];
+  const calls = liveCalls();
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
@@ -71,7 +158,7 @@ export async function startFakeServer(options = {}) {
         return json(response, 401, { error: { code: 'unauthorized', message: 'That code did not work.' } });
       return json(response, 200, {
         token: FAKE_TOKEN,
-        id: 'ui_0123456789abcdef',
+        id: SESSION_ID,
         expires_at: new Date(Date.now() + 12 * 3600_000).toISOString(),
         scopes: ['read', 'read_sensitive', 'write'],
         receptionists: ['front-desk', 'studio'],
@@ -82,7 +169,24 @@ export async function startFakeServer(options = {}) {
       if (request.headers.authorization !== `Bearer ${FAKE_TOKEN}`) {
         return json(response, 401, { error: { code: 'unauthorized', message: 'Sign in again.' } });
       }
+      if (url.pathname === '/api/v1/events/stream') {
+        const call = calls.find((c) => c.slug === url.searchParams.get('slug'));
+        response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+        const after = Number(request.headers['last-event-id'] ?? 0);
+        response.write(`: open\n\n${(call?.events ?? []).slice(after).join('')}`);
+        const listener = (frame) => response.write(frame);
+        call?.listeners.add(listener);
+        request.on('close', () => call?.listeners.delete(listener));
+        return;
+      }
       const name = url.pathname.slice('/api/v1/operations/'.length);
+      if (request.method === 'POST' && name.startsWith('calls.live.')) {
+        let body = '';
+        for await (const chunk of request) body += chunk;
+        const input = JSON.parse(body);
+        if (name !== 'calls.live.list') live.push({ name, input });
+        return json(response, ...liveOperation(calls, name, input));
+      }
       const operation = request.method === 'POST' ? OPERATIONS[name] : undefined;
       if (!operation) return json(response, 404, { error: { code: 'not_found', message: 'Unknown operation.' } });
       return json(response, 200, operation());
@@ -106,6 +210,12 @@ export async function startFakeServer(options = {}) {
   return {
     url: `http://127.0.0.1:${address.port}`,
     requests,
-    close: () => new Promise((resolve) => server.close(() => resolve(undefined))),
+    live,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve(undefined));
+        // An open event stream would keep it waiting.
+        server.closeAllConnections();
+      }),
   };
 }

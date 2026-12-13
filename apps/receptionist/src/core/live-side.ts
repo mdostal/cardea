@@ -75,6 +75,10 @@ export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJ
           say: async (sessionId, line, by) => (await holding(sessionId)).say(sessionId, line, by),
           take: async (sessionId, by) => (await holding(sessionId)).take(sessionId, by),
           release: async (sessionId, by) => (await holding(sessionId)).release(sessionId, by),
+          forwardTarget: async (sessionId) =>
+            of(slug)
+              .find((receptionist) => receptionist.takeover?.knows(sessionId))
+              ?.takeover?.forwardTarget(sessionId) ?? null,
           forward: async (sessionId, targetId, by) => (await holding(sessionId)).forward(sessionId, targetId, by),
           end: async (sessionId, by) => (await holding(sessionId)).end(sessionId, by),
         };

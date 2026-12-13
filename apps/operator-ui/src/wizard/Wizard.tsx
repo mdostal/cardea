@@ -135,8 +135,7 @@ export function Wizard({ slug, capability }: WizardProps) {
   };
 
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
-    if (slug)
-      return client.call('settings.wizard', { slug, ...(capability ? { capability } : {}), answers }, { confirm });
+    if (slug && capability) return client.call('settings.wizard', { ...answers, slug, capability }, { confirm });
     return client.call(
       'receptionist.add',
       { ...answers, slug: text(answers.slug), brand: text(answers.brand), blurb: text(answers.blurb) },

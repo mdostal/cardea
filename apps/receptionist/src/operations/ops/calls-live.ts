@@ -56,6 +56,7 @@ export const callsLiveSayOperation: Operation<typeof sayInput, typeof sayOutput>
   input: sayInput,
   output: sayOutput,
   surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, session_id, line }) {
@@ -74,6 +75,7 @@ export const callsLiveTakeOperation: Operation<typeof takeInput, typeof modeOutp
   input: takeInput,
   output: modeOutput,
   surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   confirm: {
@@ -94,6 +96,7 @@ export const callsLiveReleaseOperation: Operation<typeof takeInput, typeof modeO
   input: takeInput,
   output: modeOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, session_id }) {
@@ -123,6 +126,7 @@ export const callsLiveForwardOperation: Operation<typeof forwardInput, typeof fo
   input: forwardInput,
   output: forwardOutput,
   surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   confirm: {
@@ -152,6 +156,7 @@ export const callsLiveEndOperation: Operation<typeof takeInput, typeof endOutput
   input: takeInput,
   output: endOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   confirm: {

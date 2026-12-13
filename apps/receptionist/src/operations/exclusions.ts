@@ -22,10 +22,6 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
   // f6b-approvals: human terminal approval must happen outside API and MCP (D41).
   {
-    command: 'approvals list',
-    reason: 'lists pending approvals for a human operator at the terminal',
-  },
-  {
     command: 'approve',
     reason: 'applies a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
   },

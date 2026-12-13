@@ -1,13 +1,13 @@
 // The browser smoke for the operator UI, run by `npm run ui:e2e` (plain Node, which strips the types).
 // It builds the app, serves it from the fake operator listener with the real CSP, opens it in headless
-// Chromium at the design width (400 x 720) and checks the shell. Without an installed Chromium it
+// Chromium at the design width (400 x 720), checks the shell and steers the sample call. Without an installed Chromium it
 // prints `skipped: no browser installed` and exits 0, so the command is safe on any machine.
 // Install a browser with `npx playwright-core install chromium-headless-shell`, or name an existing
 // Chromium binary in `CARDEA_UI_E2E_CHROMIUM`.
 import { fileURLToPath } from 'node:url';
-import { type Browser, chromium } from 'playwright-core';
+import { type Browser, chromium, type Page } from 'playwright-core';
 import { build } from 'vite';
-import { FAKE_CODE, startFakeServer } from './fake-server.mjs';
+import { FAKE_CODE, type FakeServer, startFakeServer } from './fake-server.mjs';
 
 export const SKIP_LINE = 'skipped: no browser installed';
 
@@ -25,6 +25,40 @@ async function launch(): Promise<Browser | null> {
 function fail(message: string): never {
   console.error(`ui:e2e failed: ${message}`);
   process.exit(1);
+}
+
+/** Watches the sample call, takes it over, says a line and ends it, as the operator does on a phone. */
+async function steerTheCall(page: Page, sent: FakeServer['live'], problems: string[]) {
+  const controls = page.getByRole('region', { name: 'Call controls' });
+  const log = page.getByRole('log');
+  const confirm = async (title: string, go: string) => {
+    const sheet = page.getByRole('alertdialog', { name: title });
+    await sheet.getByRole('button', { name: go }).click();
+    await sheet.waitFor({ state: 'detached' });
+  };
+  // What the caller said is text, whatever it looks like.
+  await log.getByText('It is about <b>a delivery</b>.').waitFor();
+  await controls.getByText('Cardea is answering').waitFor();
+
+  // Cancelled: nothing happens. Confirmed: the banner comes with the event.
+  await controls.getByRole('button', { name: 'End', exact: true }).click();
+  await confirm('End this call?', 'Cancel');
+  await controls.getByRole('button', { name: 'Take over' }).click();
+  await confirm('Take over this call?', 'Take over');
+  await controls.getByText('You have the conversation').waitFor();
+
+  // The box has the focus: type and press Enter.
+  await page.keyboard.type('Good morning, you are through to me.');
+  await page.keyboard.press('Enter');
+  await log.getByText('Good morning, you are through to me.').waitFor();
+
+  await controls.getByRole('button', { name: 'End', exact: true }).click();
+  await confirm('End this call?', 'End call');
+  await page.getByRole('region', { name: 'Call outcome' }).waitFor();
+  const ran = sent.filter((r) => r.name === 'calls.live.say' || 'confirm' in r.input).map((r) => r.name);
+  if (ran.join() !== 'calls.live.take,calls.live.say,calls.live.end') problems.push(`the controls sent ${ran.join()}`);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  if (wide) problems.push('the live panel is wider than a phone');
 }
 
 async function main() {
@@ -74,6 +108,8 @@ async function main() {
     // Signed in, the switcher lists the receptionists with the session's token.
     await page.getByRole('combobox').waitFor();
 
+    await steerTheCall(page, server.live, problems);
+
     await page.getByRole('link', { name: 'Calls' }).click();
     await page.getByRole('heading', { level: 1, name: 'Calls' }).waitFor();
 
@@ -88,7 +124,9 @@ async function main() {
   }
 
   if (problems.length > 0) fail(problems.join('\n'));
-  console.log('ui:e2e ok: sign-in, shell, navigation and layouts render under the CSP with no off-origin requests');
+  console.log(
+    'ui:e2e ok: sign-in, shell, live controls, navigation and layouts work under the CSP with no off-origin requests',
+  );
 }
 
 await main();

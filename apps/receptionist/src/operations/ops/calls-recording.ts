@@ -29,6 +29,7 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
   input: stopInput,
   output: stopOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   confirm: {

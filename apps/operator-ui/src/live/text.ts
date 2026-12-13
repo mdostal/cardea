@@ -91,7 +91,10 @@ export function eventLineText(line: EventLine): string {
     case 'recording':
       return line.code === 'stopped' ? 'recording stopped, lines from here are not stored' : 'recording on';
     case 'takeover':
-      return line.code === 'take' ? 'operator took over' : 'operator handed back to Cardea';
+      if (line.code === 'take') return 'operator took over';
+      return line.reason === 'idle'
+        ? 'handed back to Cardea after two minutes without a line'
+        : 'operator handed back to Cardea';
   }
 }
 
@@ -123,4 +126,49 @@ export function clock(ms: number): string {
 /** The short form of a session id for the header and the switcher. */
 export function shortId(id: string): string {
   return id.length > 10 ? `…${id.slice(-8)}` : id;
+}
+
+/**
+ * What a refused control says, by the server's code (`TAKEOVER_REFUSALS`); `takeover-ops.test.ts`
+ * checks that every code has its words.
+ */
+export const REFUSALS: Record<string, string> = {
+  not_live: 'This call has ended or is already being put through. Nothing was done.',
+  unsupported_by_runtime: 'Not available on this channel: its voice cannot speak a line of yours.',
+  already_taken: 'Another device already has this conversation. Nothing was changed.',
+  not_taken: 'Nobody has this conversation; Cardea is answering.',
+  unknown_target: 'That forward target is no longer set up. Nothing was done.',
+  no_target: 'No forward target is set up. Nothing was done.',
+  message_only: 'A put-through already failed on this call; it can only take a message now.',
+  line_refused: 'The line was not spoken.',
+};
+
+/** Why a line was refused, by a word of the server's fixed sentence; none of them repeats the line. */
+const LINE_REFUSALS: readonly [RegExp, string][] = [
+  [/\bempty\b/, 'The line is empty.'],
+  [/\blonger than\b/, 'The line is too long; 500 characters at most.'],
+  [/\bpassword\b/, 'The line looks like it holds a key, a token or a password, so it was not spoken.'],
+  [/\bat most\b/, 'One line every two seconds at most. Try again in a moment.'],
+];
+
+/**
+ * The fixed words for a control that failed. The server answers `invalid_input` with `<code>: <fixed
+ * sentence>`; only the code decides what is shown, so nothing in an answer reaches the page as it is.
+ */
+export function refusalText(code: string, message: string): string {
+  const named = Object.hasOwn(REFUSALS, code) ? code : (/^([a-z_]+):/.exec(message)?.[1] ?? code);
+  if (named === 'line_refused') {
+    return LINE_REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ?? (REFUSALS.line_refused as string);
+  }
+  if (Object.hasOwn(REFUSALS, named)) return REFUSALS[named] as string;
+  if (code === 'forbidden') return 'This device is not allowed to steer calls.';
+  if (code === 'rate_limited') return 'Too many requests from this device. Wait a moment and try again.';
+  if (code === 'network') return 'The operator listener did not answer. The call goes on; try again.';
+  return 'That did not work. The call goes on; try again.';
+}
+
+/** A configured target's label for a control, or the neutral words when it could be a number. */
+export function forwardLabel(label: string | undefined): string {
+  if (!label || (label.match(/\d/g)?.length ?? 0) >= 5) return 'the forward target';
+  return label;
 }

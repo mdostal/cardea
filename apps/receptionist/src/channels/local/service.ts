@@ -39,6 +39,7 @@ export interface LocalTalk extends TalkSessions {
 }
 
 interface Opened {
+  slug: Slug;
   receptionist: LocalReceptionist;
   channel: LocalChannel;
 }
@@ -60,6 +61,7 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
     let entry = opened.get(key);
     if (!entry) {
       entry = opts.receptionist(home, slug).then((receptionist) => ({
+        slug,
         receptionist,
         channel: createLocalChannel({
           salt: receptionist.salt,
@@ -121,6 +123,7 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
         return failure(error);
       }
     },
+    slugOf: (sessionId) => bySession.get(sessionId)?.slug,
     async voiceConfigured(home, slug) {
       try {
         return (await open(home, slug)).receptionist.voiceConfigured;

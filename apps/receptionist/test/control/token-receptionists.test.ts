@@ -16,6 +16,7 @@ import {
 } from '../../src/home/token.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { createOperationContext } from '../../src/operations/context.js';
+import { operations } from '../../src/operations/index.js';
 import { bindOperations, createOperationRegistry, ForbiddenOperationError } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices } from '../../src/operations/types.js';
 import { bearer, captureLogger, RECEPTIONISTS, track } from '../http/support.js';
@@ -153,5 +154,13 @@ describe('R0.18 per-receptionist token restriction (B6b.26)', () => {
     expect(() => createMcpServer(unwrappedRegistry, { home, services })).toThrow(
       /declares slugArg "slug" but is registered without the registry wrapper/,
     );
+  });
+
+  it('every operation that takes a receptionist says which field names it', () => {
+    const undeclared = operations.operations.filter(
+      (op) => op.input instanceof z.ZodObject && 'slug' in op.input.shape && op.slugArg === undefined,
+    );
+    // These check it themselves: one creates the receptionist, the other takes the slug as an answer.
+    expect(undeclared.map((op) => op.name).sort()).toEqual(['receptionist.add', 'wizard.next']);
   });
 });

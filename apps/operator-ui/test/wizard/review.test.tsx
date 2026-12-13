@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { settingsWizardOperation } from '../../../receptionist/src/operations/ops/settings.ts';
 import type { Confirm } from '../../src/api/client';
 import { APPROVALS_PATH, Review, WAITING } from '../../src/wizard/Review';
 import { Wizard } from '../../src/wizard/Wizard';
@@ -14,7 +15,7 @@ const CONFIRM_TEXT = 'apply the wizard answers to front-desk';
 function renderReview(reply: (body: Record<string, unknown>) => Reply) {
   const { client, seen: all } = clientOver({ 'settings.wizard': reply });
   const apply = (confirm: Confirm) =>
-    client.call('settings.wizard', { slug: 'front-desk', answers: { tone: 'plain' } }, { confirm });
+    client.call('settings.wizard', { slug: 'front-desk', capability: 'llm', tone: 'plain' }, { confirm });
   const rendered = renderScreen(<Review lines={LINES} unavailable={['calendar']} label="Apply" apply={apply} />, {
     services: fakeServices({ client }),
   });
@@ -93,5 +94,28 @@ describe('a new receptionist', () => {
     expect(writes.map((request) => request.name)).toEqual(['receptionist.add']);
     expect(writes[0]?.body).toMatchObject({ slug: 'front-desk', tone: 'plain', account: 'acct-example' });
     expect(Object.keys(writes[0]?.body ?? {})).not.toContain('access');
+  });
+});
+
+describe('one capability', () => {
+  it('is reconfigured with the answers where the real settings.wizard takes them', async () => {
+    const user = userEvent.setup();
+    const plan = fakePlan(() => true);
+    const { client, seen } = clientOver({
+      'wizard.next': (body) => ok(plan(body as { answers: Record<string, string | boolean> })),
+      'settings.wizard': () => pending('ap-0002'),
+    });
+    renderScreen(<Wizard slug="front-desk" capability="llm" />, { services: fakeServices({ client }) });
+    await user.type(await screen.findByRole('textbox', { name: /Short name/ }), 'other');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('textbox', { name: /Account name/ });
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const buttons = await screen.findAllByRole('button');
+    await user.click(buttons.at(-1) as HTMLElement);
+    expect(await screen.findByText('cardea approve ap-0002')).toBeTruthy();
+    const sent = seen.find((request) => request.name === 'settings.wizard')?.body;
+    // No answer can point the change at another receptionist than the one on screen.
+    expect(sent).toMatchObject({ slug: 'front-desk', capability: 'llm', tone: 'plain' });
+    expect(settingsWizardOperation.input.safeParse(sent).success).toBe(true);
   });
 });

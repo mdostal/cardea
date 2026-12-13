@@ -7,12 +7,12 @@ import Fastify, {
 } from 'fastify';
 import type { Logger } from 'pino';
 import {
+  bearerAuthorizer,
   type EventStreams,
-  operatorTokenAuthorizer,
   registerEventsStreamRoute,
   type StreamAuthorize,
 } from '../control/events-stream/index.js';
-import { type BearerAuthOptions, registerBearerAuth } from './auth.js';
+import { type BearerAuthOptions, type BearerResolvers, registerBearerAuth } from './auth.js';
 import { registerHealthRoute } from './routes/health.js';
 import { registerStatusRoute, type StatusRouteDeps } from './routes/status.js';
 
@@ -37,9 +37,10 @@ export interface OperatorServerOptions {
   ui?: OperatorUiMount;
   /**
    * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
-   * `authorize` defaults to the operator token, which holds every scope and every receptionist.
+   * `authorize` defaults to the tokens of this listener: the operator token, token records and browser
+   * sessions, each with the scopes and receptionists of its record.
    */
-  events?: { streams: EventStreams; authorize?: StreamAuthorize };
+  events?: { streams: EventStreams; authorize?: StreamAuthorize; recheckMs?: number };
 }
 
 /** A route that needs no bearer token, and why. */
@@ -128,27 +129,27 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   openLists.set(server, open);
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) {
+    const tokens: BearerResolvers = {
+      readToken: opts.api.readToken,
+      ...(opts.api.resolveBearer === undefined ? {} : { resolveBearer: opts.api.resolveBearer }),
+      ...(ui === undefined ? {} : { resolveUiToken: ui.resolveUiToken }),
+    };
     if (opts.control) server.register(opts.control);
     else registerStatusRoute(server, opts.api);
-    const apiOpts = opts.api;
     const authPlugin = Object.assign(
       async (app: FastifyInstance) => {
-        registerBearerAuth(app, {
-          readToken: apiOpts.readToken,
-          ...(apiOpts.resolveBearer === undefined ? {} : { resolveBearer: apiOpts.resolveBearer }),
-          open: open.map((route) => route.url),
-          ...(ui === undefined ? {} : { resolveUiToken: ui.resolveUiToken }),
-        });
+        registerBearerAuth(app, { ...tokens, open: open.map((route) => route.url) });
       },
       { [Symbol.for('skip-override')]: true },
     );
     server.register(authPlugin);
-  }
-  if (opts.api !== undefined && opts.events !== undefined) {
-    registerEventsStreamRoute(server, {
-      streams: opts.events.streams,
-      authorize: opts.events.authorize ?? operatorTokenAuthorizer(opts.api.readToken),
-    });
+    if (opts.events !== undefined) {
+      registerEventsStreamRoute(server, {
+        streams: opts.events.streams,
+        authorize: opts.events.authorize ?? bearerAuthorizer(tokens),
+        ...(opts.events.recheckMs === undefined ? {} : { recheckMs: opts.events.recheckMs }),
+      });
+    }
   }
   ui?.register(server);
   return server;

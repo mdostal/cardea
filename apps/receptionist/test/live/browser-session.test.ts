@@ -1,0 +1,383 @@
+// PANT-2312: what a browser signed in with a pairing code can do against the service `cardea start`
+// runs, over its real HTTP listener, and what it is refused. The browser gets the operations its
+// screens call (src/control/ui/browser-operations.ts) and nothing else.
+import { readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BROWSER_OPERATIONS } from '../../src/control/ui/browser-operations.js';
+import { revokeUiSession, secretsPath } from '../../src/home/token.js';
+import { operations } from '../../src/operations/index.js';
+import { openSystemStore } from '../../src/store/system-store.js';
+import { type SignedInBrowser, signInBrowser } from '../support/browser-session.js';
+import { waitFor } from '../support/fake-carrier-net.js';
+import { SLUG } from '../support/fake-providers.js';
+import { type LivePhone, livePhone, OTHER_SLUG, sayAll, until } from '../support/live-phone.js';
+
+let phone: LivePhone | undefined;
+afterEach(async () => {
+  await phone?.close();
+  phone = undefined;
+});
+
+async function service(opts?: Parameters<typeof livePhone>[0]): Promise<LivePhone> {
+  phone = await livePhone(opts);
+  return phone;
+}
+
+async function liveCall(p: LivePhone) {
+  const call = await p.carrier.call();
+  const relay = await call.connect();
+  await waitFor(() => relay.isOpen());
+  await until(async () => (await p.live()).length === 1);
+  const id = (await p.live())[0]?.session_id ?? '';
+  return { call, relay, id, input: { slug: SLUG, session_id: id } };
+}
+
+const pending = async (browser: SignedInBrowser) =>
+  (await browser.call('approvals.list')).body.data.approvals as { id: string; operation: string; surface: string }[];
+
+/** Reads an open stream until `check` holds for what has arrived, then stops reading. */
+async function readUntil(response: Response, check: (text: string) => boolean): Promise<string> {
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  while (!check(text)) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+  }
+  await reader.cancel();
+  return text;
+}
+
+describe('a browser signed in with a pairing code', () => {
+  it('reads what its screens show: receptionists, calls, messages, settings, the wizard and approvals', async () => {
+    const p = await service();
+    const { call, relay, id } = await liveCall(p);
+    p.h.script([{ say: 'Thank you, Riley.', action: null }]);
+    await sayAll(relay, ['Hello, this is Riley Sample.']);
+    const browser = await signInBrowser(p);
+
+    const list = await browser.call('receptionist.list');
+    expect(list.status).toBe(200);
+    expect(list.body.data.receptionists.map((r: { slug: string }) => r.slug).sort()).toEqual([OTHER_SLUG, SLUG].sort());
+
+    const live = await browser.call('calls.live.list', { slug: SLUG });
+    expect(live.body.data.sessions[0]).toMatchObject({ session_id: id, takeover_mode: 'model' });
+    const events = await browser.call('calls.events', { slug: SLUG, session_id: id });
+    expect(events.status).toBe(200);
+    // What the caller said comes back only as marked data.
+    expect(JSON.stringify(events.body.data)).not.toContain('Riley');
+    expect(JSON.stringify(events.body.untrusted)).toContain('Riley Sample');
+
+    await call.hangUp();
+    await until(async () => (await browser.call('calls.list', { slug: SLUG })).body.data.calls.length === 1);
+    const shown = await browser.call('calls.show', { slug: SLUG, id });
+    expect(shown.status).toBe(200);
+    expect(shown.body.data.call.sensitive_withheld).toBe(false);
+    expect((await browser.call('messages.list', { slug: SLUG })).status).toBe(200);
+
+    expect((await browser.call('settings.show', { slug: SLUG })).body.data.receptionist).toBe(SLUG);
+    expect((await browser.call('settings.install.show')).status).toBe(200);
+    const step = await browser.call('wizard.next', { slug: SLUG, capability: 'llm', answers: {} });
+    expect(step.status).toBe(200);
+    expect(await pending(browser)).toEqual([]);
+    expect((await browser.call('talk.voice', { slug: SLUG })).status).toBe(200);
+    expect((await browser.call('ui.sessions.list')).body.data.sessions[0].id).toBe(browser.id);
+  });
+
+  it('follows the event stream of a live call and steers the call', async () => {
+    const p = await service();
+    const { call, relay, id, input } = await liveCall(p);
+    const browser = await signInBrowser(p);
+    const stream = await browser.stream(SLUG);
+    expect(stream.status).toBe(200);
+
+    // Take needs its exact confirmation; nothing happens without it.
+    const asked = await browser.call('calls.live.take', input);
+    expect(asked.status).toBe(409);
+    expect(asked.body.error).toEqual({
+      code: 'confirm_required',
+      message: 'Confirmation required',
+      confirm: `Take live call ${id} of ${SLUG}? The receptionist stops answering until you release it.`,
+    });
+    expect((await browser.call('calls.live.take', { ...input, confirm: 'yes' })).status).toBe(409);
+    expect((await p.live())[0]?.takeover_mode).toBe('model');
+
+    expect((await browser.confirmed('calls.live.take', input)).body.data).toEqual({ session_id: id, mode: 'operator' });
+    expect((await browser.call('calls.live.say', { ...input, line: 'Robin here, good morning.' })).status).toBe(200);
+    expect(relay.texts().at(-1)?.token).toBe('Robin here, good morning.');
+    // The stream names the browser session that holds the conversation, which is how a page knows it is its own.
+    const text = await readUntil(stream, (t) => t.includes('Robin here'));
+    expect(text).toContain('event: takeover.state');
+    expect(text).toContain(`"operatorSessionId":"${browser.id}"`);
+
+    // A second browser is told who is first, and may still release and end.
+    const second = await signInBrowser(p);
+    const refused = await second.confirmed('calls.live.take', input);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toMatch(/^already_taken: /);
+    expect((await second.call('calls.live.release', input)).body.data.mode).toBe('model');
+    expect((await browser.confirmed('calls.live.forward', input)).body.data.target_id).toBe('operator');
+    await waitFor(() => !relay.isOpen());
+    await call.sessionEnded();
+    expect((await call.operator({ kind: 'accept' })).bridged).toBe(true);
+    await call.bridgedCallEnds();
+  });
+
+  it('is refused every operation no screen uses, with nothing done', async () => {
+    const p = await service();
+    const { relay, input } = await liveCall(p);
+    const browser = await signInBrowser(p);
+    const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
+    const inputs: Record<string, object> = {
+      'receptionist.restore': { from: '/nonexistent' },
+      'adapters.list': {},
+      'adapters.show': { adapter: 'secrets.local' },
+      'adapters.check': { slug: SLUG, capability: 'secrets' },
+      'settings.adapter': { slug: SLUG, capability: 'memory', adapter: 'none' },
+      'status.get': {},
+      'doctor.run': {},
+      'token.rotate': { confirm: 'rotate the operator token' },
+      'calls.recording.stop': input,
+      'numbers.buy': { slug: SLUG, number: '+14155550100' },
+      'tunnel.status': {},
+    };
+    const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
+    expect(closed.map((op) => op.name).sort()).toEqual([
+      'adapters.check',
+      'adapters.list',
+      'adapters.show',
+      'calls.recording.stop',
+      'doctor.run',
+      'numbers.bind',
+      'numbers.buy',
+      'numbers.search',
+      'receptionist.backup',
+      'receptionist.remove',
+      'receptionist.restore',
+      'settings.adapter',
+      'status.get',
+      'token.rotate',
+      'tunnel.status',
+    ]);
+    for (const op of closed) {
+      const answer = await browser.confirmed(op.name, inputs[op.name] ?? { slug: SLUG });
+      expect(answer.status, op.name).toBe(403);
+      expect(answer.body.error.code, op.name).toBe(op.scopes.includes('admin') ? 'approval_required' : 'forbidden');
+    }
+    // `init` and approving have no API form at all.
+    for (const name of ['init', 'approve', 'approvals.approve', 'token.show']) {
+      expect((await browser.call(name, { id: 'x' })).status, name).toBe(404);
+    }
+    // Nothing waits for approval, no token changed and the call still runs.
+    expect(await pending(browser)).toEqual([]);
+    expect(readFileSync(secretsPath(p.h.home), 'utf8')).toBe(secrets);
+    expect(relay.isOpen()).toBe(true);
+    expect((await p.live())[0]?.recording_state).toBe('recording');
+  });
+
+  it('can only ask for a change that needs approval: it answers 202 and changes nothing', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p);
+    const before = (await browser.call('settings.show', { slug: SLUG })).body.data;
+    const install = (await browser.call('settings.install.show')).body.data;
+
+    for (const [name, input] of [
+      ['settings.set', { slug: OTHER_SLUG, key: 'response_rules.may_respond', value: 'true' }],
+      ['settings.set', { slug: SLUG, key: 'recording.audio_default', value: 'false' }],
+      ['settings.install.set', { key: 'public_base_url', value: 'https://calls.example.com' }],
+      ['settings.wizard', { slug: SLUG, capability: 'memory', 'adapters.memory': 'none' }],
+    ] as const) {
+      const answer = await browser.call(name, input);
+      expect(answer.status, name).toBe(202);
+      expect(answer.body.data.pending_approval.id, name).toBeTruthy();
+      // Sending a confirmation, even the described change word for word, does not carry it out: it
+      // waits all the same, or is refused by an operation that takes none.
+      const confirm = answer.body.data.pending_approval.summary as string;
+      expect([202, 400], name).toContain((await browser.call(name, { ...input, confirm })).status);
+    }
+    const waiting = await pending(browser);
+    expect(waiting.map((a) => a.operation).sort()).toEqual([
+      'settings.install.set',
+      'settings.set',
+      'settings.set',
+      'settings.wizard',
+    ]);
+    // Reading an approval is all there is: no operation takes its id.
+    for (const { id } of waiting) {
+      expect((await browser.call('approve', { id })).status).toBe(404);
+      expect((await browser.call('approvals.approve', { id })).status).toBe(404);
+    }
+    expect((await browser.call('settings.show', { slug: SLUG })).body.data).toEqual(before);
+    expect((await browser.call('settings.install.show')).body.data).toEqual(install);
+    // The terminal shows the same list.
+    const listed = JSON.parse((await p.h.run(['approvals', 'list', '--json'])).out) as { approvals: unknown[] };
+    expect(listed.approvals).toEqual((await browser.call('approvals.list')).body.data.approvals);
+  });
+
+  it('never takes a protected value, inline or as a file path, and never repeats one', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p);
+    const value = 'SENTINEL-FROM-A-BROWSER-0000';
+    const add = { slug: 'third-desk', brand: 'Third Desk', blurb: 'Third.', 'recording.audio_default': false };
+    for (const [name, input] of [
+      ['receptionist.add', { ...add, 'adapters.llm': 'llm.openai', 'llm.openai.API_KEY': value }],
+      ['receptionist.add', { ...add, 'adapters.llm': 'llm.openai', 'llm.openai.API_KEY_FILE': `/etc/${value}` }],
+      ['settings.wizard', { slug: SLUG, capability: 'llm', 'llm.openai.API_KEY': value }],
+      ['settings.wizard', { slug: SLUG, capability: 'llm', 'llm.openai.API_KEY_FILE': `/etc/${value}` }],
+      ['wizard.next', { slug: SLUG, capability: 'llm', answers: { 'llm.openai.API_KEY': value } }],
+    ] as const) {
+      const answer = await browser.confirmed(name, input);
+      expect(answer.status, name).toBe(400);
+      expect(JSON.stringify(answer.body), name).not.toContain(value);
+    }
+    expect(await pending(browser)).toEqual([]);
+    expect((await browser.call('receptionist.list')).body.data.receptionists).toHaveLength(2);
+    const store = await openSystemStore(p.h.home);
+    try {
+      expect(JSON.stringify(await store.listSystemAudit())).not.toContain(value);
+    } finally {
+      await store.close();
+    }
+    expect(p.h.printed()).not.toContain(value);
+    // And none comes back: not from the settings, not from its own session record.
+    const settings = JSON.stringify((await browser.call('settings.show', { slug: SLUG })).body);
+    expect(settings).not.toContain('SENTINEL');
+    expect(JSON.stringify((await browser.call('ui.sessions.list')).body)).not.toContain(browser.token);
+  });
+
+  it('reaches only the receptionists it was paired for', async () => {
+    const p = await service();
+    const { id, relay } = await liveCall(p);
+    const browser = await signInBrowser(p, '--receptionist', OTHER_SLUG);
+    const other = { slug: SLUG, session_id: id };
+
+    const list = await browser.call('receptionist.list');
+    expect(list.body.data.receptionists.map((r: { slug: string }) => r.slug)).toEqual([OTHER_SLUG]);
+    const status = await fetch(`${p.operatorUrl}/api/v1/status`, { headers: browser.headers });
+    expect(((await status.json()) as { receptionists: { slug: string }[] }).receptionists.map((r) => r.slug)).toEqual([
+      OTHER_SLUG,
+    ]);
+    for (const [name, input] of [
+      ['calls.live.list', { slug: SLUG }],
+      ['calls.live.say', { ...other, line: 'Hello.' }],
+      ['calls.live.take', other],
+      ['calls.live.release', other],
+      ['calls.live.forward', other],
+      ['calls.live.end', other],
+      ['calls.list', { slug: SLUG }],
+      ['calls.show', { slug: SLUG, id }],
+      ['calls.events', other],
+      ['messages.list', { slug: SLUG }],
+      ['messages.show', { slug: SLUG, id: 'm1' }],
+      ['messages.mark_read', { slug: SLUG, id: 'm1' }],
+      ['settings.show', { slug: SLUG }],
+      ['settings.set', { slug: SLUG, key: 'type', value: 'x' }],
+      ['settings.set', { slug: SLUG, key: 'level', value: 'responding' }],
+      ['settings.wizard', { slug: SLUG, capability: 'memory' }],
+      ['wizard.next', { slug: SLUG, answers: {} }],
+      ['wizard.next', { answers: { slug: SLUG } }],
+      ['talk.start', { slug: SLUG }],
+      ['talk.voice', { slug: SLUG }],
+      // It does not reach every receptionist of the install, so it adds none.
+      ['receptionist.add', { slug: 'third-desk', brand: 'Third', blurb: 'Third.', 'recording.audio_default': false }],
+    ] as const) {
+      const answer = await browser.confirmed(name, input);
+      expect(answer.status, `${name} ${JSON.stringify(input)}`).toBe(403);
+    }
+    expect((await browser.stream(SLUG)).status).toBe(403);
+    expect((await browser.call('calls.list', { slug: OTHER_SLUG })).status).toBe(200);
+    expect(relay.isOpen()).toBe(true);
+
+    // A change waiting for the other receptionist is not shown to it.
+    await p.api('settings.set', { slug: SLUG, key: 'recording.audio_default', value: 'false' });
+    expect(await pending(browser)).toEqual([]);
+    expect(await pending(await signInBrowser(p))).toHaveLength(1);
+  });
+
+  it('a session that reaches every receptionist can add one, and then reaches it too', async () => {
+    const p = await service();
+    const browser = await signInBrowser(p);
+    const added = await browser.confirmed('receptionist.add', {
+      slug: 'third-desk',
+      brand: 'Third Desk',
+      blurb: 'Third.',
+      'recording.audio_default': false,
+    });
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    expect((await browser.call('settings.show', { slug: 'third-desk' })).status).toBe(200);
+    // Another browser, paired before, does not gain it.
+    const second = await signInBrowser(p, '--receptionist', SLUG);
+    expect((await second.call('settings.show', { slug: 'third-desk' })).status).toBe(403);
+  });
+
+  it('keeps the origin, host and JSON guards on every operation and on the stream', async () => {
+    const p = await service();
+    const { relay, input } = await liveCall(p);
+    const browser = await signInBrowser(p);
+    const names = Object.keys(BROWSER_OPERATIONS);
+    for (const name of names) {
+      for (const headers of [{ origin: 'https://evil.example' }, { 'sec-fetch-site': 'cross-site' }]) {
+        expect((await browser.call(name, input, headers)).status, name).toBe(403);
+      }
+      expect((await browser.call(name, input, { 'content-type': 'text/plain' })).status, name).toBe(415);
+    }
+    expect((await browser.call('calls.live.end', input, { authorization: undefined })).status).toBe(401);
+    expect((await browser.stream(SLUG, { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await browser.stream(SLUG, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+    expect((await browser.stream(SLUG, { authorization: undefined })).status).toBe(401);
+    // A name that only resolves to this machine (DNS rebinding); fetch cannot set Host, so plain HTTP.
+    const { hostname, port } = new URL(p.operatorUrl);
+    const rebound = await new Promise<number | undefined>((resolve, reject) => {
+      const req = httpRequest(
+        {
+          hostname,
+          port,
+          method: 'POST',
+          path: '/api/v1/operations/calls.live.end',
+          headers: { ...browser.headers, host: 'evil.example' },
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        },
+      );
+      req.on('error', reject);
+      req.end(JSON.stringify(input));
+    });
+    expect(rebound).toBe(403);
+    expect(relay.isOpen()).toBe(true);
+  }, 60_000);
+
+  it('has no way in on the public listener or over MCP', async () => {
+    const p = await service({ env: { CARDEA_MCP_HTTP: '1' } });
+    const browser = await signInBrowser(p);
+    for (const path of ['/api/v1/operations/receptionist.list', '/api/v1/ui/session', '/mcp']) {
+      const answer = await fetch(`${p.publicUrl}${path}`, { method: 'POST', headers: browser.headers, body: '{}' });
+      expect(answer.status, path).toBe(404);
+    }
+    const stream = await fetch(`${p.publicUrl}/api/v1/events/stream?slug=${SLUG}`, { headers: browser.headers });
+    expect(stream.status).toBe(404);
+    const mcp = await fetch(`${p.operatorUrl}/mcp`, {
+      method: 'POST',
+      headers: { ...browser.headers, accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    expect(mcp.status).toBe(403);
+  });
+
+  it('a signed-out browser is refused on its next request, and its open stream ends', async () => {
+    const p = await service();
+    const { input } = await liveCall(p);
+    const browser = await signInBrowser(p);
+    const stream = await browser.stream(SLUG);
+    expect(stream.status).toBe(200);
+    revokeUiSession(p.h.home, browser.id);
+    const from = Date.now();
+    expect((await browser.confirmed('calls.live.end', input)).status).toBe(401);
+    expect((await browser.stream(SLUG)).status).toBe(401);
+    await readUntil(stream, () => false);
+    expect(Date.now() - from).toBeLessThan(8_000);
+  }, 20_000);
+});

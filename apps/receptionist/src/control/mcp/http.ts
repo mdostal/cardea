@@ -24,7 +24,7 @@ export interface McpHttpPluginOptions {
 
 /**
  * Mounts Streamable HTTP MCP at `/mcp` on the operator listener only when `CARDEA_MCP_HTTP=1`.
- * Enforces Host validation and bearer auth, and serves the same tools as stdio for the caller's scope (B6b.14).
+ * Enforces Host validation and bearer auth, refuses browser sessions, and serves the same tools as stdio for the caller's scope (B6b.14).
  */
 export function createMcpHttpPlugin(
   ops: OperationRegistry,
@@ -73,6 +73,11 @@ export function createMcpHttpPlugin(
       const caller = callerOf(request);
       if (caller === undefined) {
         return apiError(reply, 'unauthorized');
+      }
+      // A browser session is for the operator UI, which uses the operator API. Here it would reach
+      // every tool its scopes allow, past the list of what a browser may call.
+      if (caller.kind === 'ui') {
+        return apiError(reply, 'forbidden');
       }
       reply.hijack();
       await serverFor(caller).handleStreamableHttpRequest(request.raw, reply.raw, request.body);

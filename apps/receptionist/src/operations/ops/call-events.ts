@@ -32,6 +32,8 @@ const liveOutput = z.strictObject({
       takeover_mode: z.enum(['model', 'operator']),
       recording_state: z.enum(['recording', 'stopped']),
       controls: z.array(z.string()),
+      /** Where `calls.live.forward` puts this call when it names no target: an id and its label, never a number. */
+      forward_target: z.strictObject({ id: z.string(), label: z.string() }).nullable(),
       last_seq: z.number().int().nonnegative(),
       /** True when the caller's scopes do not include `read_sensitive`; the caller label is then null. */
       sensitive_withheld: z.boolean(),
@@ -47,13 +49,17 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
   input: liveInput,
   output: liveOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug }) {
     const live = await liveCallsOf(ctx, slug);
     const sensitive = maySeeSensitive(ctx);
+    const rows = live?.list() ?? [];
+    const takeover = rows.length === 0 ? undefined : await ctx.services.takeover?.(ctx.home, slug);
+    const targets = await Promise.all(rows.map((s) => takeover?.forwardTarget(s.sessionId) ?? null));
     return {
-      sessions: (live?.list() ?? []).map((s) => ({
+      sessions: rows.map((s, index) => ({
         session_id: s.sessionId,
         started_at: s.startedAt,
         channel: { id: s.channel.id, kind: s.channel.kind },
@@ -61,6 +67,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
         takeover_mode: s.takeover,
         recording_state: s.recording,
         controls: [...s.controls],
+        forward_target: targets[index] ?? null,
         last_seq: s.lastSeq,
         sensitive_withheld: !sensitive,
         caller_label: sensitive ? (s.caller?.text ?? null) : null,
@@ -173,6 +180,7 @@ export const callsEventsOperation: Operation<typeof eventsInput, typeof eventsOu
   input: eventsInput,
   output: eventsOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read_sensitive'],
   mutates: false,
   async handler(ctx, input) {
