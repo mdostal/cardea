@@ -18,6 +18,7 @@ import { writeAudit } from '../log/audit.js';
 import type { RecordingAccess } from '../operations/types.js';
 import {
   type CallRecorder,
+  carrierStopReporter,
   createHostRecording,
   createOperatorRecordingStart,
   createOperatorRecordingStop,
@@ -26,6 +27,7 @@ import {
   type HostRecording,
   type RecordingChange,
   recordingPolicyOf,
+  writeRecordingAudit,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import type { ScreeningSetup } from '../screening/index.js';
@@ -189,25 +191,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
 
     const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
+    const audit = (change: RecordingChange): Promise<void> =>
+      writeRecordingAudit(store, store.receptionistId, change);
+    const reported = onChange === undefined ? {} : { onChange };
     const sessions = createRecordingSessions({
       warn,
       onAudioFailed: (sessionId) =>
         onChange?.({ sessionId, from: 'recording', to: 'transcript_only', reason: 'carrier_failed' }),
+      onCarrierStop: carrierStopReporter({ audit, ...reported, warn }),
     });
-    const audit = async (change: RecordingChange): Promise<void> => {
-      await writeAudit(store, {
-        kind: 'recording_state_changed',
-        actor: change.reason === 'operator' ? 'operator' : 'system',
-        receptionistId: store.receptionistId,
-        at: change.at,
-        sessionId: change.sessionId,
-        from: change.from,
-        to: change.to,
-        reason: change.reason,
-        ...(change.surface === undefined ? {} : { surface: change.surface }),
-      });
-    };
-    const reported = onChange === undefined ? {} : { onChange };
     const recording = createHostRecording({
       receptionist: slug,
       policy: recordingPolicyOf(store),

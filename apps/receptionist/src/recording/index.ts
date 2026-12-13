@@ -2,16 +2,21 @@
 // the caller's stop, the operator's stop and what each path records.
 export {
   type AudioHandle,
+  type CarrierStop,
+  carrierStopReporter,
   createRecordingControl,
   createRecordingSessions,
   type RecordingChange,
   type RecordingControlDeps,
   type RecordingFacts,
   type RecordingMode,
+  type RecordingNotice,
   type RecordingSessions,
   RecordingStopError,
   type ResumeResult,
+  STOP_RETRY_DELAYS_MS,
 } from './control.js';
+export { writeRecordingAudit } from './audit-rows.js';
 export {
   announcedGreeting,
   type CallRecorder,
@@ -23,6 +28,7 @@ export {
   RecordingNotChosenError,
   type SessionRecording,
   STOP_NOTICES,
+  UNCONFIRMED_STOP_NOTICES,
 } from './host.js';
 export { createOperatorRecordingStop } from './operator.js';
 export {

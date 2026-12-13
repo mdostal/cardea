@@ -190,6 +190,9 @@ export const EVENT_SCHEMAS = {
       from: z.enum(['recording', 'transcript_only', 'stopped']),
       to: z.enum(['recording', 'transcript_only', 'stopped']),
       reason: z.enum(['caller_request', 'operator', 'carrier_failed']),
+      // A stop the carrier did not confirm (`unconfirmed`), and what came of it later: `confirmed`
+      // or `never_confirmed`, as a `stopped` to `stopped` event. The transcript is stopped either way.
+      carrier: z.enum(['unconfirmed', 'confirmed', 'never_confirmed']).optional(),
     }),
     untrusted: untrusted({}),
   },

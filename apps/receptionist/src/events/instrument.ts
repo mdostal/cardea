@@ -324,9 +324,10 @@ export function forwardReports(bus: ConversationEventBus): ForwardReports {
 /** Publishes a recording change that already took effect (`RecordingControlDeps.onChange`). */
 export function recordingReports(bus: ConversationEventBus) {
   return (change: { sessionId: string } & EventData<'recording.state'>): void => {
-    const { sessionId, from, to, reason } = change;
+    const { sessionId, from, to, reason, carrier } = change;
     const ref = bus.session(sessionId);
-    if (ref) emitSafely(bus, { ...ref, type: 'recording.state', data: { from, to, reason } });
+    const data = { from, to, reason, ...(carrier === undefined ? {} : { carrier }) };
+    if (ref) emitSafely(bus, { ...ref, type: 'recording.state', data });
   };
 }
 

@@ -110,6 +110,14 @@ export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
 export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
 
 /**
+ * What the carrier said about stopping a call's audio recording (PANT-2399): it did not confirm a
+ * stop, a later try confirmed it, or it never confirmed it. The outcome is kept in the `to_value`
+ * column and who asked in `reason`; closed words only.
+ */
+export const RECORDING_CARRIER_STOP = 'recording_carrier_stop';
+export const CARRIER_STOP_OUTCOMES = ['unconfirmed', 'confirmed', 'never_confirmed'] as const;
+
+/**
  * An operator acted on a live call (ui-takeover-ops): which action, on which session, through which
  * surface and token; never a line. A takeover that went back to the model by itself has actor
  * `system` and no surface. The action is kept in the `reason` column, which holds closed words only.
@@ -127,6 +135,7 @@ export const AUDIT_KINDS = [
   ...APPROVAL_AUDIT_KINDS,
   ...RECORD_AUDIT_KINDS,
   RECORDING_STATE_CHANGED,
+  RECORDING_CARRIER_STOP,
   TAKEOVER_ACTION,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
@@ -300,6 +309,14 @@ const auditRow = z
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),
     z.strictObject({
+      kind: z.literal(RECORDING_CARRIER_STOP),
+      ...base,
+      sessionId,
+      outcome: z.enum(CARRIER_STOP_OUTCOMES),
+      reason: z.enum(RECORDING_CHANGE_REASONS),
+      surface: z.enum(AUDIT_SURFACES).optional(),
+    }),
+    z.strictObject({
       kind: z.literal(TAKEOVER_ACTION),
       ...base,
       sessionId,
@@ -455,6 +472,13 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, from_value, to_value, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.sessionId, r.from, r.to, r.reason, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.kind === RECORDING_CARRIER_STOP) {
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, to_value, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.sessionId, r.outcome, r.reason, r.surface ?? null, ...meta],
     );
     return;
   }

@@ -18,7 +18,7 @@ import {
   type TurnHandler,
 } from '@cardea/conversation';
 import type { RecordingChangeReason } from '../log/audit.js';
-import type { AudioHandle, RecordingMode, RecordingSessions } from './control.js';
+import type { AudioHandle, RecordingMode, RecordingNotice, RecordingSessions } from './control.js';
 import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
 import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
@@ -32,7 +32,8 @@ export const RECORDING_ANNOUNCEMENT =
 
 /**
  * Said first in the reply to the turn that stopped the recording, so the caller always hears that it
- * was done, whatever the model says. Not said when the carrier could not stop the recording.
+ * was done, whatever the model says. Not said while the carrier has not confirmed the stop; said with
+ * the next reply once a later try confirms it.
  */
 export const STOP_ACKNOWLEDGEMENT = 'I have stopped the recording.';
 
@@ -41,6 +42,22 @@ export const STOP_NOTICES: Readonly<Record<RecordingChangeReason, string>> = Obj
   caller_request: "recording was stopped at the caller's request",
   operator: 'recording was stopped by the operator',
 });
+
+/**
+ * What the model is told instead while the carrier has not confirmed the stop: that it was asked for,
+ * never that it happened. Data, not a rule.
+ */
+export const UNCONFIRMED_STOP_NOTICES: Readonly<Record<RecordingChangeReason, string>> = Object.freeze({
+  caller_request:
+    'the caller asked to stop the recording; no more of the conversation is kept, but the carrier has not confirmed that the audio recording stopped',
+  operator:
+    'the operator asked to stop the recording; no more of the conversation is kept, but the carrier has not confirmed that the audio recording stopped',
+});
+
+/** The notice text for what the model should be told after a stop. */
+export function stopNoticeText(notice: RecordingNotice): string {
+  return (notice.confirmed ? STOP_NOTICES : UNCONFIRMED_STOP_NOTICES)[notice.reason];
+}
 
 /** The receptionist's recording question is unanswered, so no call goes live. */
 export class RecordingNotChosenError extends Error {
@@ -170,7 +187,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const recorder = deps.recorder;
       let turns = 0;
       /** True while a turn is answered whose model calls carry the stop notice. */
-      let notice: RecordingChangeReason | undefined;
+      let notice: RecordingNotice | undefined;
 
       const startAudio = (): void => {
         if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
@@ -181,7 +198,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       async function* handle(inner: TurnHandler, turn: Parameters<TurnHandler>[0], signal: AbortSignal) {
         turns += 1;
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
-        let acknowledge = false;
+        // A stop the carrier confirmed late is acknowledged with this reply.
+        let acknowledge = sessions.takeAcknowledgement(sessionId);
         // The turn that asks to stop is kept; nothing after it is.
         sessions.noteTurn(sessionId, 'party', said.trim());
         // Asked once: after the caller's own stop there is nothing left that a second request could
@@ -235,7 +253,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
               ? inner.generate(req)
               : inner.generate({
                   ...req,
-                  input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(STOP_NOTICES[notice])]),
+                  input: buildModelInput(req.input.rules, [...req.input.context, systemNotice(stopNoticeText(notice))]),
                 }),
         }),
         handler: (inner) => (turn, signal) => handle(inner, turn, signal),
