@@ -78,7 +78,12 @@ export interface RecordingSessions {
   stop(
     sessionId: string,
     reason?: RecordingChangeReason,
-  ): Promise<{ result: 'stopped'; audioError?: unknown } | { result: 'already_stopped' | 'not_live' }>;
+  ): Promise<
+    | { result: 'stopped'; audioError?: unknown }
+    /** `nowFinal`: the operator had stopped it, and the caller asks for the first time. */
+    | { result: 'already_stopped'; nowFinal?: true }
+    | { result: 'not_live' }
+  >;
   /** True while the carrier has not confirmed that a recording of this call stopped. */
   unconfirmed(sessionId: string): boolean;
   /**
@@ -326,8 +331,9 @@ export function createRecordingSessions(
       const entry = entries.get(sessionId);
       if (!entry?.live) return { result: 'not_live' };
       entry.stopRequests += 1;
-      if (reason === 'caller_request') entry.stoppedByCaller = true;
-      if (entry.state === 'stopped') return { result: 'already_stopped' };
+      const nowFinal = reason === 'caller_request' && !entry.stoppedByCaller;
+      if (nowFinal) entry.stoppedByCaller = true;
+      if (entry.state === 'stopped') return { result: 'already_stopped', ...(nowFinal ? { nowFinal } : {}) };
       // The state flips before anything is awaited: a second request finds it stopped.
       entry.state = 'stopped';
       entry.stoppedAtTurn = entry.turns.length;
@@ -435,7 +441,8 @@ export async function followUnconfirmedStop(
 /**
  * The engine's `RecordingControl` over a receptionist's sessions. `stop` is the only member.
  * The first `stop` of a live session stops the carrier recording and the transcript, writes one
- * audit row and reports the change; every later one, and one for a session that is not live, does
+ * audit row and reports the change. A caller's first request after an operator's stop is reported too,
+ * because it is final; every later one, and one for a session that is not live, does
  * nothing.
  */
 export function createRecordingControl(deps: RecordingControlDeps): RecordingControl {
@@ -443,26 +450,29 @@ export function createRecordingControl(deps: RecordingControlDeps): RecordingCon
   return Object.freeze({
     async stop(sessionId: string): Promise<void> {
       const outcome = await deps.sessions.stop(sessionId, deps.reason);
-      if (outcome.result !== 'stopped') {
-        // Whoever asks now must not be told that it stopped either.
-        if (outcome.result === 'already_stopped' && deps.sessions.unconfirmed(sessionId))
-          throw new RecordingStopError();
-        return;
+      if (outcome.result === 'not_live') return;
+      if (outcome.result === 'stopped') deps.sessions.noteStopped(sessionId, deps.reason);
+      // A caller who asks after the operator stopped changes one thing: it cannot be started again.
+      if (outcome.result === 'stopped' || outcome.nowFinal) {
+        const change: RecordingChange = {
+          sessionId,
+          from: outcome.result === 'stopped' ? 'recording' : 'stopped',
+          to: 'stopped',
+          reason: deps.reason,
+          ...(deps.surface === undefined ? {} : { surface: deps.surface }),
+          at: now(),
+        };
+        await deps.audit?.(change);
+        try {
+          deps.onChange?.(change);
+        } catch {
+          // Reporting a change never undoes it.
+        }
       }
-      deps.sessions.noteStopped(sessionId, deps.reason);
-      const change: RecordingChange = {
-        sessionId,
-        from: 'recording',
-        to: 'stopped',
-        reason: deps.reason,
-        ...(deps.surface === undefined ? {} : { surface: deps.surface }),
-        at: now(),
-      };
-      await deps.audit?.(change);
-      try {
-        deps.onChange?.(change);
-      } catch {
-        // Reporting a change never undoes it.
+      if (outcome.result === 'already_stopped') {
+        // Whoever asks now must not be told that it stopped either.
+        if (deps.sessions.unconfirmed(sessionId)) throw new RecordingStopError();
+        return;
       }
       if (outcome.audioError !== undefined) {
         await followUnconfirmedStop(deps, sessionId);

@@ -81,6 +81,8 @@ The recording counts as stopped and no more text is kept from the moment somebod
 - Cardea asks the carrier again after 2, 5 and 15 seconds, and once more when the call ends. When one of them works, the warning goes away, and a caller who had asked hears the sentence with the next reply.
 - Both are events and audit rows from and to `stopped`, with the reason `carrier_unconfirmed` and then `carrier_confirmed`. When the second never comes, check the recording in the carrier's console.
 
+A caller who asks after the operator stopped is a change too, from and to `stopped` with `caller_request`: from then on it cannot be started again.
+
 Every change is a `recording.state` event with `from`, `to` and the reason: `caller_request`, `operator`, or `carrier_failed` when the carrier did not start the recording a call began with, which then keeps a transcript only.
 
 ## Consent and retention are the operator's to decide

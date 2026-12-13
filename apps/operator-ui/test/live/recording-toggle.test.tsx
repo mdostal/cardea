@@ -95,4 +95,14 @@ describe('UI.60 the recording toggle', () => {
     expect(state()).toBe('Recording: stopped by the caller');
     expect(button('Start recording')).toBeNull();
   });
+
+  it('takes the start away when the caller asks after the operator stopped', () => {
+    const { services } = renderLiveCall({ events: [started(WITH_START)] });
+    push(services, [recordingState('recording', 'stopped', 'operator')]);
+    expect(button('Start recording')).toBeTruthy();
+    push(services, [recordingState('stopped', 'stopped', 'caller_request')]);
+    expect(state()).toBe('Recording: stopped by the caller');
+    expect(button('Start recording')).toBeNull();
+    expect(screen.getByText('the caller asked not to be recorded')).toBeTruthy();
+  });
 });

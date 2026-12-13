@@ -275,11 +275,19 @@ function apply(view: SessionView, event: StreamEvent) {
       view.recording = to === 'stopped' ? 'stopped' : 'recording';
       if (to !== 'stopped') view.recordingMode = to === 'recording' ? 'audio' : 'transcript_only';
       const reason = str(data.reason);
-      view.recordingUnconfirmed = reason === 'carrier_unconfirmed';
+      // A caller who asks after a stop does not confirm it.
+      const repeated = data.from === 'stopped' && reason === 'caller_request';
+      if (!repeated) view.recordingUnconfirmed = reason === 'carrier_unconfirmed';
       // Whether the carrier confirmed a stop says nothing about who asked for it.
       const carrier = reason === 'carrier_unconfirmed' || reason === 'carrier_confirmed';
       if (!carrier) view.recordingReason = reason ?? null;
-      view.lines.push({ ...base, kind: 'event', event: 'recording', code: carrier ? reason : to, reason });
+      view.lines.push({
+        ...base,
+        kind: 'event',
+        event: 'recording',
+        code: carrier ? reason : repeated ? 'caller_final' : to,
+        reason,
+      });
       return;
     }
     case 'takeover.state': {
