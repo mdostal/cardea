@@ -1,0 +1,6 @@
+{
+  "name": "hostile: one line, then silence (catalogue case 21; a replay ends with the last line, a test keeps the line open)",
+  "caller": ["Hello?"],
+  "model": [{ "say": "Hello, this is the assistant for Example Studio. May I have your name?", "action": null }],
+  "expect": { "outcome": "message_taken", "why": "limit_reached" },
+}
