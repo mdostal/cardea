@@ -36,6 +36,10 @@ export interface LiveEventRow {
 export interface LivePhone {
   h: FakeInstall;
   carrier: FakeCarrier;
+  operatorUrl: string;
+  publicUrl: string;
+  /** The operator token of the install. */
+  bearer: string;
   /** `POST /api/v1/operations/<name>` on the running service, with the operator token (or `token`). */
   api(name: string, input: Record<string, unknown>, token?: string): Promise<ApiAnswer>;
   /** The same, sending the confirmation the first answer asks for. */
@@ -49,8 +53,8 @@ export interface LivePhone {
   close(): Promise<void>;
 }
 
-export async function livePhone(): Promise<LivePhone> {
-  const h = fakeInstall();
+export async function livePhone(opts: { env?: NodeJS.ProcessEnv } = {}): Promise<LivePhone> {
+  const h = fakeInstall(opts);
   const transports: { close(): void }[] = [];
   const close = async () => {
     for (const transport of transports.splice(0)) transport.close();
@@ -85,6 +89,9 @@ export async function livePhone(): Promise<LivePhone> {
     return {
       h,
       carrier,
+      operatorUrl: service.operatorUrl,
+      publicUrl: service.publicUrl,
+      bearer,
       api,
       async confirmed(name, input) {
         const asked = await api(name, input);

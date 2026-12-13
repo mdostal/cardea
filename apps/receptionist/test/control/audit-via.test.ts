@@ -76,6 +76,26 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', session_id: 'call-1' },
     output: { session_id: 'call-1', recording: 'stopped', changed: true },
   },
+  'calls.live.say': {
+    input: { slug: 'studio', session_id: 'call-1', line: 'One moment please.' },
+    output: { session_id: 'call-1', spoken: true, mode: 'model' },
+  },
+  'calls.live.take': {
+    input: { slug: 'studio', session_id: 'call-1' },
+    output: { session_id: 'call-1', mode: 'operator' },
+  },
+  'calls.live.release': {
+    input: { slug: 'studio', session_id: 'call-1' },
+    output: { session_id: 'call-1', mode: 'model' },
+  },
+  'calls.live.forward': {
+    input: { slug: 'studio', session_id: 'call-1' },
+    output: { session_id: 'call-1', target_id: 'operator', simulated: false },
+  },
+  'calls.live.end': {
+    input: { slug: 'studio', session_id: 'call-1' },
+    output: { session_id: 'call-1', ended: true, changed: true },
+  },
   'numbers.buy': {
     input: { slug: 'studio', country: 'US', number: '+14155550100' },
     output: { receptionist: 'studio', number: '+14155550100', how: 'bought', next: 'cardea numbers bind studio' },

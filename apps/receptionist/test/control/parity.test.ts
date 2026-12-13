@@ -23,7 +23,17 @@ const TOKEN = 'parity-test-token-placeholder';
  * Any addition to `EXCLUSIONS` fails this test until this constant and its per-surface reasons
  * are updated in the same reviewed PR (B6b.15).
  */
-const EXPECTED_EXCLUSIONS = ['init', 'start', 'mcp', 'token show', 'secret entry', 'approve'] as const;
+const EXPECTED_EXCLUSIONS = [
+  'init',
+  'start',
+  'mcp',
+  'token show',
+  'secret entry',
+  'approve',
+  'calls.live.say',
+  'calls.live.take',
+  'calls.live.forward',
+] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);
 
