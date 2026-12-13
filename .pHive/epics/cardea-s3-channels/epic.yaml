@@ -1,27 +1,86 @@
 name: cardea-s3-channels
 title: "Text channels: the same agent is reachable in Slack and other text channels, with one identity and one memory across voice and text"
-status: backlog   # outline only (operator sign-off, 2026-12-12); run /plugin-hive:plan in full before executing
+status: planned   # planned in full under PANT-2195 (2026-12-13); stories are agent-ready, build starts when the story tickets are picked up
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls
 version_bump: minor   # proposed
-order_note: "epic 4 of 5; epics 3 (meetings) and 4 may swap"
-decisions: [D17, D22, D27, D29, D30, D32, D33, D36]
-open_for_planning:
-  - "Email outreach (campaigns, first points of contact) is a later part of this epic, gated on the email presentation study (D36): whether and how the assistant says it is an assistant, signature wording, and operator mailbox versus its own; web research plus a panel of about a hundred simulated personas; the operator decides from the results. No outreach is built before the study is done"
-  - "Slack first through the Vercel Chat SDK behind the channel adapter (message kind); which other Chat SDK adapters follow (Teams, Google Chat, Discord, Telegram, WhatsApp, Gmail); pin the SDK version, it moves fast"
-  - "Contact identity linking: channel identities as (channel, normalised external id) rows mapped to one contact; link only by verified proof or operator approval, never by caller-id alone; pairing codes for direct messages"
-  - "A2A exposure with the A2A SDK: agent card, tasks, context id per contact; per-peer bearer tokens; same trust boundary as the operator surfaces (guest text is data)"
-  - "Shared memory across voice and text: one contact record per receptionist read from both channel kinds, never keyed on a channel session"
-  - "Which channels may answer guests directly and which only reach the operator; response rules interplay with the later memory epic"
-  - "Operations for channels (connect, link, unlink, list) on the CLI, API and MCP"
-stories:   # outline, not agent-ready
-  - {id: channel-message-contract, status: backlog, depends_on: [], title: "channel capability message kind contract and conformance suite: threads, edits, streaming, features; the Chat SDK adapter wraps behind it"}
-  - {id: slack-adapter, status: backlog, depends_on: [channel-message-contract], title: "Slack through the Chat SDK behind the channel adapter, with wizard steps, doctor and webhook or socket-mode connection"}
-  - {id: contact-identity-linking, status: backlog, depends_on: [channel-message-contract], title: "Identity rows per channel mapped to a contact; link by verified proof or operator approval; operations to approve, link and unlink"}
-  - {id: shared-memory-voice-text, status: backlog, depends_on: [contact-identity-linking], title: "One contact record read and written from voice and text; test that a session id never keys memory"}
-  - {id: a2a-exposure, status: backlog, depends_on: [contact-identity-linking], title: "Expose a receptionist as an A2A agent (agent card, tasks, messages) on the operator-controlled surface, with auth and audit"}
-  - {id: more-text-channels, status: backlog, depends_on: [slack-adapter], title: "A second and third text channel adapter (D24) passing the same message-kind contract suite"}
-  - {id: channels-acceptance, status: backlog, depends_on: [shared-memory-voice-text, a2a-exposure, more-text-channels], title: "Acceptance: the same contact is recognised in Slack and by phone after operator-approved linking, and an A2A peer can hand the receptionist a task"}
-  - {id: email-presentation-study, status: backlog, depends_on: [], title: "Research item (D36): email presentation study; must finish before email outreach is built"}
-  - {id: email-outreach, status: backlog, depends_on: [email-presentation-study, channels-acceptance], title: "Later part, gated on the presentation study (D36): email outreach through an email adapter, sending identity and wording as the study decides"}
+order_note: "epic 4 of 5; nothing here needs epic 3 (meetings), so the two may run in either order (operator question Q6)"
+decisions: [D8, D10, D17, D22, D24, D27, D29, D30, D32, D33, D36, D38, D41, D42, D43, D44, D45, D47]
+done_when: >-
+  One receptionist runs its phone channel, three text channels (Slack and two more) and A2A side by side. The message
+  kind of the channel contract is frozen after all of them pass one conformance suite. A new channel serves only the
+  operator until a person approves guests. A text identity and a phone number become one contact only by an approved
+  operator command or a pairing code proved on both channels, never by content, and a linked contact has one memory
+  across voice and text. Another agent can talk to a receptionist over A2A under that receptionist's own public route
+  with its own token, held like a caller. Every operation is on the CLI, the API and MCP. The email presentation study
+  is written and waits for the operator's decision. The acceptance story is green with scripts/verify ending VERIFY OK.
+  Then dev -> main.
+plan_doc: .pHive/epics/cardea-s3-channels/docs/channels-plan.md
+grill_record: .pHive/epics/cardea-s3-channels/docs/grill-record.md
+tracks:
+  M: {name: "Message contract, runner and several channels", stories: [c4-channel-message-contract, c4-channels-settings-ops]}
+  T: {name: "Text adapters", stories: [c4-slack-adapter, c4-telegram-adapter, c4-discord-adapter]}
+  I: {name: "Identity and shared memory", stories: [c4-contact-identity-linking, c4-shared-memory-voice-text]}
+  A: {name: "Agent-to-agent", stories: [c4-a2a-exposure]}
+  E: {name: "Email study", stories: [c4-email-presentation-study]}
+  converge: {name: "Acceptance, contract freeze and handoff", stories: [c4-channels-acceptance]}
+critical_path: [c4-channel-message-contract, c4-slack-adapter, c4-telegram-adapter, c4-channels-acceptance]   # c4-channels-settings-ops runs beside the contract and c4-discord-adapter beside Telegram; both are equally on the path
+stories:
+  - {id: c4-channel-message-contract, action_id: C4-01, track: M, wave: C4-W0, complexity: large, depends_on: [], needs_foundation: [f4-engine-types, f4-conformance-testing, f4-safety-types, f2-operations-layer], hard_gates: [], start_now: true}
+  - {id: c4-channels-settings-ops, action_id: C4-02, track: M, wave: C4-W0, complexity: large, depends_on: [], needs_foundation: [f5-settings-model, f2-operations-layer, f6b-approvals, f6b-api-from-operations, f4-registry-resolver, f6-wizard-plan-runner, f4-secrets-local], hard_gates: [], start_now: true}
+  - {id: c4-email-presentation-study, action_id: C4-03, track: E, wave: C4-W0, complexity: medium, depends_on: [], needs_foundation: [], hard_gates: [], start_now: true}
+  - {id: c4-slack-adapter, action_id: C4-04, track: T, wave: C4-W1, complexity: large, depends_on: [c4-channel-message-contract, c4-channels-settings-ops], needs_foundation: [f4-registry-resolver, f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing], hard_gates: [], start_now: false}
+  - {id: c4-contact-identity-linking, action_id: C4-05, track: I, wave: C4-W1, complexity: large, depends_on: [c4-channel-message-contract, c4-channels-settings-ops], needs_foundation: [f2-store-migrate, f2-operations-layer, f6b-approvals, f5-settings-model, f6b-untrusted-envelope], hard_gates: [], start_now: false}
+  - {id: c4-a2a-exposure, action_id: C4-06, track: A, wave: C4-W1, complexity: large, depends_on: [c4-channel-message-contract, c4-channels-settings-ops], needs_foundation: [f3-listeners-auth, f6b-listener-isolation, f6b-approvals, f2-operations-layer, f2-store-migrate, f4-conformance-testing], hard_gates: [], start_now: false}
+  - {id: c4-shared-memory-voice-text, action_id: C4-07, track: I, wave: C4-W2, complexity: medium, depends_on: [c4-contact-identity-linking], needs_foundation: [f5-memory-contract-builtin, f4-safety-types], hard_gates: [], start_now: false}
+  - {id: c4-telegram-adapter, action_id: C4-08, track: T, wave: C4-W2, complexity: medium, depends_on: [c4-slack-adapter], needs_foundation: [f4-registry-resolver, f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing], hard_gates: [], start_now: false}
+  - {id: c4-discord-adapter, action_id: C4-09, track: T, wave: C4-W2, complexity: medium, depends_on: [c4-slack-adapter], needs_foundation: [f4-registry-resolver, f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing], hard_gates: [], start_now: false}
+  - {id: c4-channels-acceptance, action_id: C4-10, track: converge, wave: C4-W3, complexity: medium, depends_on: [c4-channel-message-contract, c4-channels-settings-ops, c4-slack-adapter, c4-contact-identity-linking, c4-a2a-exposure, c4-shared-memory-voice-text, c4-telegram-adapter, c4-discord-adapter], needs_foundation: [f7-handoff-dod, f6b-api-from-operations, f6b-mcp-server, f6b-listener-isolation], hard_gates: [], start_now: false}
+outline_coverage:
+  channel-message-contract: [c4-channel-message-contract]
+  slack-adapter: [c4-slack-adapter]
+  contact-identity-linking: [c4-contact-identity-linking]
+  shared-memory-voice-text: [c4-shared-memory-voice-text]
+  a2a-exposure: [c4-a2a-exposure]
+  more-text-channels: [c4-telegram-adapter, c4-discord-adapter]
+  channels-acceptance: [c4-channels-acceptance]
+  email-presentation-study: [c4-email-presentation-study]
+  email-outreach: []   # not planned here: its own epic after the operator decides from the study (D36, question Q5)
+  "open item: email outreach gated on the presentation study": [c4-email-presentation-study]
+  "open item: Slack first through the Chat SDK, which adapters follow, pin the version": [c4-slack-adapter, c4-telegram-adapter, c4-discord-adapter]
+  "open item: contact identity linking by proof or operator approval, pairing codes": [c4-contact-identity-linking]
+  "open item: A2A exposure with agent card, tasks, context id and per-peer tokens": [c4-a2a-exposure]
+  "open item: shared memory across voice and text": [c4-shared-memory-voice-text]
+  "open item: which channels answer guests and which only reach the operator": [c4-channels-settings-ops]
+  "open item: operations for channels on the CLI, API and MCP": [c4-channels-settings-ops, c4-contact-identity-linking, c4-a2a-exposure]
+changes_from_outline:
+  - "a2a-exposure depended on contact-identity-linking and said 'on the operator-controlled surface'. It now depends on the message contract and the channel operations instead: a peer is its own contact and needs no link, and A2A is served only under the receptionist's bound route on the public listener, never on the operator listener (plan section 4.6). The operator is asked to confirm that move (question Q4)."
+  - "more-text-channels is two stories, one per adapter, so each is built, checked and merged on its own. A failed package check goes back to the operator (question Q1); no story picks a substitute platform."
+  - "c4-channels-settings-ops is new: settings hold one channel today, so several channels, audiences and notices need their own story."
+  - "email-outreach is moved out of this epic (question Q5)."
+uses_from_other_epics:
+  cardea-s0-foundation: "operations layer, approvals, API and MCP from operations, untrusted envelope, listener isolation, settings model, wizard plan runner, secrets, conformance harness, store migrations (all on dev)"
+  cardea-s1-conversation-calls: "s1-contracts (channel contract), s1-console-channel, s1-public-endpoint-binding (bound public routes), s1-call-outcomes (records), s1-safety-minimum (guard, limits), ui-live-panel and ui-takeover-ops (live view and takeover); all on dev"
+  cardea-s3-memory-rules: "not required. No per-person erase operation is on dev; c4-contact-identity-linking ships the link store's removeForContact and the handoff says the story that adds an erase operation must call it. What a receptionist may say to a guest is that epic's response rules, the same on every channel."
+  cardea-s2-meetings: "not required. If it lands first and changes how channel adapters are held in settings, c4-channels-settings-ops adopts that shape (plan section 4.2)."
+operator_questions:
+  - {id: Q1, question: "Which two text channels follow Slack?", recommended: "Telegram and Discord: both can run without a public address and need only a bot token. WhatsApp and Teams need a business or tenant approval first. If either fails its package check at build time, the story comes back to you instead of choosing another."}
+  - {id: Q2, question: "Slack connection: socket mode or webhooks by default?", recommended: "Socket mode, so a receptionist works on the operator's machine with no public address; webhook mode stays available."}
+  - {id: Q3, question: "Should a new channel start as operator_only, with guests turned on by an approval?", recommended: "Yes."}
+  - {id: Q4, question: "A2A: serve peers on the public listener under the receptionist's own route (the outline said the operator-controlled surface), with no root /.well-known card, and authenticate peers with one bearer token each?", recommended: "Yes. The operator listener carries the control API, so outside agents are kept off it. A root card and OAuth for peers are deferred."}
+  - {id: Q5, question: "Move email outreach out of this epic into its own, started after you decide from the study?", recommended: "Yes."}
+  - {id: Q6, question: "May this epic start before epic 3 (meetings)?", recommended: "Yes. Nothing in it needs meetings."}
+  - {id: Q7, question: "May people link their own phone and chat identity with a pairing code, or only you?", recommended: "Only the operator by default; self-pairing is built and off, turned on by an approval."}
+  - {id: Q8, question: "The study's persona panel is simulated with a language model on the provider set in the wizard. Run it with about a hundred personas as D36 says?", recommended: "Yes, about one hundred personas and at most 600 model calls; the report states the cost."}
+deferred:
+  - "Email outreach and any email channel (after the study and the operator's decision)"
+  - "Forwarding or handing a text thread to a person on the same platform; several other parties in one thread; answering in shared channels"
+  - "Reading attachments, images or links"
+  - "Cardea calling other agents (A2A client); A2A streaming and push notifications; a root agent card; OAuth for peers"
+  - "Operator commands written in a chat channel"
+  - "SMS, WhatsApp, Teams and Google Chat"
+  - "A per-person erase operation (the memory epic); this epic ships only the link store's removal function"
+  - "Moving history written before a link onto the linked contact"
+  - "Persisting text sessions across restarts; renaming calls in tables and commands"
+  - "Pantheon-mode identity (Rolodex) behind the same link interface"
