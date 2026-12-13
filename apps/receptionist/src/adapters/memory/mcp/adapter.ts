@@ -774,7 +774,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
           const next = new Set<string>();
           for (const current of frontier) {
             for (const edge of edges) {
-              const target = edge.from === current ? edge.to : edge.to === current ? edge.from : undefined;
+              const target = edge.from === current ? edge.to : undefined;
               if (target !== undefined && !visited.has(target)) {
                 visited.add(target);
                 next.add(target);

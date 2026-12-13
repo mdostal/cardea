@@ -25,8 +25,11 @@ import { createMcpSdkServer } from '../../src/control/mcp/sdk.js';
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
-/** The one application file allowed to import the MCP SDK (B6b.1, D33). */
-const WRAPPER = ['control', 'mcp', 'sdk.ts'].join(sep);
+/** The application files allowed to import the MCP SDK: server wrapper (B6b.1) and memory client wrapper (M5.55). */
+const WRAPPERS = [
+  ['adapters', 'memory', 'mcp', 'client.ts'].join(sep),
+  ['control', 'mcp', 'sdk.ts'].join(sep),
+].sort();
 
 const isMcpSdk = (specifier: string) => specifier.startsWith('@modelcontextprotocol/');
 
@@ -177,7 +180,7 @@ describe('R0.18 MCP SDK spike (B6b.1)', () => {
   });
 
   it('only sdk.ts imports the MCP SDK', () => {
-    expect(sdkImporters(appSrc)).toEqual([WRAPPER]);
+    expect(sdkImporters(appSrc)).toEqual(WRAPPERS);
 
     // The engine still lists only the zod peer: the SDK stays in the application.
     const engine = readJson(join(repoRoot, 'packages', 'conversation', 'package.json'));
