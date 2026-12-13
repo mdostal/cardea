@@ -1,4 +1,10 @@
-import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, LogController } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyPluginAsync,
+  type FastifyReply,
+  LogController,
+} from 'fastify';
 import type { Logger } from 'pino';
 import {
   type EventStreams,
@@ -20,6 +26,7 @@ export interface OperatorServerOptions {
    * checks the bearer token on every route but `/health`; without it the listener serves `/health` only.
    */
   api?: StatusRouteDeps & { readToken(): Promise<string> };
+  control?: FastifyPluginAsync;
   /**
    * The operator UI (ui-auth-session), built by the composition root: its routes, the ones of them
    * that need no token, and the `ui` token resolver. Only with `api`; the public server has no such option.
@@ -124,7 +131,10 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     });
   }
   registerHealthRoute(server, opts.version);
-  if (opts.api !== undefined) registerStatusRoute(server, opts.api);
+  if (opts.api !== undefined) {
+    if (opts.control) server.register(opts.control);
+    else registerStatusRoute(server, opts.api);
+  }
   if (opts.api !== undefined && opts.events !== undefined) {
     registerEventsStreamRoute(server, {
       streams: opts.events.streams,

@@ -28,6 +28,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
   description: 'List the browsers signed in to the operator UI, with their device label and expiry.',
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx) {
     return {
@@ -60,6 +61,7 @@ export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof rev
   description: 'Sign a browser out of the operator UI; its token stops working on the next request, without a restart.',
   input: revokeInput,
   output: revokeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   confirm: {
     required: (input) => input.confirm !== revokeSentence(input.id),

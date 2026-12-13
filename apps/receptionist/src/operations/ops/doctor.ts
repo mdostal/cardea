@@ -19,6 +19,7 @@ export const doctorRunOperation: Operation<typeof doctorInput, typeof doctorOutp
     'Check the instance (Node, SQLite, home, file modes, ports, registry, adapters) and say how to fix each problem.',
   input: doctorInput,
   output: doctorOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx) {
     return ctx.services.doctor(ctx.home);

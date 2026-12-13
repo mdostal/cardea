@@ -32,6 +32,7 @@ export const adaptersListOperation: Operation<typeof listInput, typeof listOutpu
     'List all capabilities or one capability with their adapters: the active one, the alternatives beside it, or "not available in this version".',
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx, { capability: filter }) {
     const listing = await ctx.services.listAdapters(ctx.home);
@@ -81,6 +82,7 @@ export const adaptersShowOperation: Operation<typeof showInput, typeof showOutpu
     'Show one adapter: its settings fields, the names of the protected values it declares, its wizard steps and its doctor check. Values are never shown.',
   input: showInput,
   output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx, { adapter }) {
     const details = await ctx.services.showAdapter(ctx.home, adapter);
@@ -118,6 +120,7 @@ export const adaptersCheckOperation: Operation<typeof checkInput, typeof checkOu
     'Check the adapter a receptionist uses for a capability, offline: its doctor findings, a memory self-test for memory, and, where the adapter declares the probe name, a set, read and delete of it.',
   input: checkInput,
   output: checkOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx, { slug, capability }) {
     const result = await ctx.services.checkAdapter(ctx.home, { slug, capability });

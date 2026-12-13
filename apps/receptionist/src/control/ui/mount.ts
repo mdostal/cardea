@@ -1,14 +1,12 @@
 // What the operator listener adds for the operator UI (ui-auth-session): the shell, the pairing
-// exchange, the interim operations route and the `ui` token resolver. Built by the composition root
+// exchange, and the `ui` token resolver. Built by the composition root
 // (core/main.ts) and handed to createOperatorServer, so `http/` imports nothing from here.
 import type { FastifyInstance } from 'fastify';
 import type { HomePath } from '../../home/resolve.js';
 import { createUiSessionReader } from '../../home/token.js';
-import { callerOf } from '../../http/auth.js';
 import type { OpenRoute, OperatorUiMount } from '../../http/operator.js';
-import type { OperationRegistry, OperationServices, UiAuditKind } from '../../operations/types.js';
+import type { UiAuditKind } from '../../operations/types.js';
 import { allowedHostsFrom } from '../guards.js';
-import { registerOperationsRoute } from './operations-route.js';
 import { registerSessionRoute, SESSION_ROUTE } from './session-route.js';
 import { registerUiShell, UI_SHELL_ROUTES } from './static.js';
 
@@ -30,8 +28,6 @@ export interface OperatorUiOptions {
   env: Record<string, string | undefined>;
   /** The address the operator listener binds. */
   bindHost: string;
-  registry: OperationRegistry;
-  services: OperationServices;
   audit(kind: UiAuditKind): Promise<void>;
   /** Test seams. */
   dist?: string;
@@ -58,12 +54,6 @@ export function createOperatorUi(opts: OperatorUiOptions): OperatorUiMount {
         policy: { bindHost: opts.bindHost, allowedHosts: allowedHostsFrom(opts.env) },
         audit: opts.audit,
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
-      });
-      registerOperationsRoute(app, {
-        home: opts.home,
-        registry: opts.registry,
-        services: opts.services,
-        callerOf: (request) => callerOf(request as Parameters<typeof callerOf>[0]),
       });
     },
   };
