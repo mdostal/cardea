@@ -1,21 +1,20 @@
 // The answers file (R0.5, R0.16, B6.4, B6.13 to B6.15): the answers of a scripted run, behind
 // `--answers <file>`. The file is untrusted text and is read strictly: the `yaml` package parses it
-// as a document and a walk over its nodes refuses tags, anchors and aliases; a duplicate or unknown
-// key is refused; every refusal names the line and column, or the field.
+// as a document, a walk over the parser's tokens refuses tags, anchors and aliases, and a duplicate
+// or unknown key is refused; every refusal names the line and column, or the field.
 //
 // A protected value is never in the file. A `secret` field is answered only by `<field>_FILE`, the
 // path of a private file holding the value: a regular file, not a symlink, mode 0600 (nothing for
-// group or others), outside any git work tree and no larger than SECRET_FILE_MAX_BYTES; a relative
-// path is read from the answers file's directory and `~/` is the home directory. A value that
-// looks like a key or token in any other field is refused too. Setup never raises `may_respond`.
+// group or others), outside any git work tree and no larger than SECRET_FILE_MAX_BYTES. A relative
+// path is read from the answers file's directory. A value that looks like a key or token in any
+// other field is refused too. Setup never raises `may_respond`.
 //
 // Nested mappings are a shorthand for dotted keys: `recording: { audio_default: true }` is the field
 // `recording.audio_default`, and `numbers.twilio: { country: US }` is `numbers.twilio.country`.
 import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { type Answers, type Registry, Secret } from '@cardea/conversation';
-import { isMap, isScalar, isSeq, LineCounter, type Node, Parser, parseDocument } from 'yaml';
+import { isMap, isScalar, isSeq, LineCounter, type Node, Parser, parseDocument, type YAMLMap } from 'yaml';
 import {
   type AnswerValue,
   adapterChoiceKey,
@@ -89,11 +88,13 @@ const LONG_RUN = /[A-Za-z0-9+/=]{20,}/g;
  */
 export function isTokenShaped(value: string): boolean {
   if (TOKEN_PREFIXES.some((pattern) => pattern.test(value))) return true;
-  return value.split(/\s+/).some(
-    (word) =>
-      /^[A-Za-z0-9+/=_.-]{32,}$/.test(word) &&
-      [...word.matchAll(LONG_RUN)].some((run) => /[A-Za-z]/.test(run[0]) && /[0-9]/.test(run[0])),
-  );
+  return value
+    .split(/\s+/)
+    .some(
+      (word) =>
+        /^[A-Za-z0-9+/=_.-]{32,}$/.test(word) &&
+        [...word.matchAll(LONG_RUN)].some((run) => /[A-Za-z]/.test(run[0]) && /[0-9]/.test(run[0])),
+    );
 }
 
 /** Every key an answers file may hold: the wizard's own fields and those of every registered adapter. */
@@ -163,7 +164,9 @@ export function parseAnswers(
         { field: key, position },
       );
     }
-    const target = key.endsWith(FILE_REFERENCE_SUFFIX) ? fields.get(key.slice(0, -FILE_REFERENCE_SUFFIX.length)) : undefined;
+    const target = key.endsWith(FILE_REFERENCE_SUFFIX)
+      ? fields.get(key.slice(0, -FILE_REFERENCE_SUFFIX.length))
+      : undefined;
     if (target?.kind === 'secret') {
       references.push(entry);
       continue;
@@ -194,11 +197,7 @@ export function parseAnswers(
     if (typeof value !== 'string' || value.trim() === '') {
       throw new AnswersFileError(source, `${key} must be the path of a file.`, { field: key, position });
     }
-    const target = value.startsWith('~/')
-      ? join(homedir(), value.slice(2))
-      : isAbsolute(value)
-        ? value
-        : resolve(opts.baseDir, value);
+    const target = isAbsolute(value) ? value : resolve(opts.baseDir, value);
     secrets.set(name, readSecretFile(source, key, target, position));
   }
 
@@ -229,7 +228,7 @@ function readEntries(text: string, source: string): Entry[] {
   }
   const entries: Entry[] = [];
   const seen = new Set<string>();
-  const walk = (map: typeof doc.contents, prefix: string) => {
+  const walk = (map: YAMLMap, prefix: string) => {
     for (const pair of map.items) {
       const keyNode = pair.key as Node;
       const position = at(keyNode.range?.[0] ?? 0);
@@ -260,7 +259,10 @@ function readEntries(text: string, source: string): Entry[] {
 const REFUSED_TOKENS: Readonly<Record<string, string>> = { tag: 'a tag', anchor: 'an anchor', alias: 'an alias' };
 
 /** Every tag, anchor and alias token in a parsed token tree, in source order. */
-function refusedTokens(tree: unknown, found: { type: string; offset: number }[] = []): { type: string; offset: number }[] {
+function refusedTokens(
+  tree: unknown,
+  found: { type: string; offset: number }[] = [],
+): { type: string; offset: number }[] {
   if (Array.isArray(tree)) {
     for (const item of tree) refusedTokens(item, found);
   } else if (typeof tree === 'object' && tree !== null) {
@@ -281,7 +283,8 @@ function scalarAnswer(value: unknown): AnswerValue {
 
 /** Opens the file a `*_FILE` reference names, refusing it unless it is fit to hold a protected value. */
 function readSecretFile(source: string, key: string, path: string, position: Position): Secret {
-  const refuse = (reason: string) => new AnswersFileError(source, `${key}: ${path} ${reason}`, { field: key, position });
+  const refuse = (reason: string) =>
+    new AnswersFileError(source, `${key}: ${path} ${reason}`, { field: key, position });
   let link: ReturnType<typeof lstatSync>;
   try {
     link = lstatSync(path);
@@ -327,12 +330,7 @@ function insideGitWorkTree(file: string): boolean {
  * Refuses a file that leaves a required field of its plan without an answer: what a scripted run
  * would stop on, reported before anything else is done. Declared defaults count as answers.
  */
-function checkRequired(
-  source: string,
-  registry: Registry,
-  given: Answers,
-  secrets: ReadonlyMap<string, Secret>,
-): void {
+function checkRequired(source: string, registry: Registry, given: Answers, secrets: ReadonlyMap<string, Secret>): void {
   const answers: Record<string, AnswerValue> = { ...given };
   for (const name of secrets.keys()) answers[name] = SECRET_PROVIDED;
   // A default can choose an adapter, which adds that adapter's steps: fill until nothing changes.

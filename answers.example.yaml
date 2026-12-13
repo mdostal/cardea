@@ -32,10 +32,9 @@ type: incoming-calls
 adapters:
   memory: memory.builtin
   # numbers: numbers.twilio
-
 # numbers.twilio:
-#   ACCOUNT_SID_FILE: ~/.config/cardea-example/twilio-account-sid
-#   AUTH_TOKEN_FILE: ~/.config/cardea-example/twilio-auth-token
+#   ACCOUNT_SID_FILE: twilio-account-sid
+#   AUTH_TOKEN_FILE: twilio-auth-token
 #   number_choice: search_and_buy
 #   country: US
 

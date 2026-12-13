@@ -103,16 +103,20 @@ describe('R0.16 answers file (B6.4)', () => {
     // Built from parts so the repository's own token scan does not read these lines as tokens.
     const shaped = [`sk-${'ant-'}${'a1B2'.repeat(8)}`, `gh${'p_'}${'Z9y8'.repeat(9)}`, 'f00d'.repeat(8)];
     for (const value of shaped) {
-      const error = refusal(() =>
-        loadAnswersFile(writeAnswers(dir, [...BASE, `blurb: ${value}`]), testRegistry()),
-      );
+      const error = refusal(() => loadAnswersFile(writeAnswers(dir, [...BASE, `blurb: ${value}`]), testRegistry()));
       expect(error.field).toBe('blurb');
       expect(error.message).toContain('looks like a key or token');
       expect(error.message).not.toContain(value);
     }
     // Ordinary text, a long slug-like name included, is not token-shaped.
     const fine = loadAnswersFile(
-      writeAnswers(dir, ['slug: studio', 'brand: Example Studio', 'blurb: example-design-consulting-studio-2026', 'recording:', '  audio_default: false']),
+      writeAnswers(dir, [
+        'slug: studio',
+        'brand: Example Studio',
+        'blurb: example-design-consulting-studio-2026',
+        'recording:',
+        '  audio_default: false',
+      ]),
       testRegistry(),
     );
     expect(fine.answers.blurb).toBe('example-design-consulting-studio-2026');
@@ -165,20 +169,20 @@ describe('R0.5 answers file secret references (B6.13)', () => {
     { name: 'missing', reason: 'does not exist', target: (dir) => join(dir, 'nothing-here.key') },
   ];
 
-  it.each(cases)('file reference target rules: a target that is $name is rejected naming the field and the reason', ({
-    reason,
-    target,
-  }) => {
-    const dir = scratch();
-    const path = target(dir);
-    const error = refusal(() =>
-      loadAnswersFile(writeAnswers(dir, [...BASE, ...NUMBERS, `  ACCOUNT_KEY_FILE: ${path}`]), testRegistry()),
-    );
-    expect(error.field).toBe(`${KEY}_FILE`);
-    expect(error.message).toContain(`${KEY}_FILE`);
-    expect(error.message).toContain(reason);
-    expect(error.message).not.toContain(FAKE_VALUE);
-  });
+  it.each(cases)(
+    'file reference target rules: a target that is $name is rejected naming the field and the reason',
+    ({ reason, target }) => {
+      const dir = scratch();
+      const path = target(dir);
+      const error = refusal(() =>
+        loadAnswersFile(writeAnswers(dir, [...BASE, ...NUMBERS, `  ACCOUNT_KEY_FILE: ${path}`]), testRegistry()),
+      );
+      expect(error.field).toBe(`${KEY}_FILE`);
+      expect(error.message).toContain(`${KEY}_FILE`);
+      expect(error.message).toContain(reason);
+      expect(error.message).not.toContain(FAKE_VALUE);
+    },
+  );
 
   it('the cap is 64 KiB and a relative reference is read beside the answers file', () => {
     expect(SECRET_FILE_MAX_BYTES).toBe(64 * 1024);
@@ -194,7 +198,9 @@ describe('R0.5 answers file secret references (B6.13)', () => {
   it('a _FILE reference is accepted for a protected field only, and never beside an inline value', () => {
     const dir = scratch();
     const key = secretFile(dir);
-    const notSecret = refusal(() => loadAnswersFile(writeAnswers(dir, [...BASE, `brand_FILE: ${key}`]), testRegistry()));
+    const notSecret = refusal(() =>
+      loadAnswersFile(writeAnswers(dir, [...BASE, `brand_FILE: ${key}`]), testRegistry()),
+    );
     expect(notSecret.message).toContain('brand_FILE');
     expect(notSecret.message).toContain('unknown key');
   });
@@ -207,7 +213,12 @@ describe('R0.16 answers file is safe-loaded (B6.14)', () => {
     { name: 'an anchor', lines: ['slug: &name studio', 'brand: Example Studio'], position: '1:7', reason: 'anchor' },
     { name: 'an alias', lines: ['brand: Example Studio', 'blurb: *x'], position: '2:8', reason: 'alias' },
     { name: 'an unknown key', lines: ['slug: studio', 'colour: blue'], position: '2:1', reason: 'unknown key colour' },
-    { name: 'an unknown nested key', lines: ['recording:', '  volume: 3'], position: '2:3', reason: 'unknown key recording.volume' },
+    {
+      name: 'an unknown nested key',
+      lines: ['recording:', '  volume: 3'],
+      position: '2:3',
+      reason: 'unknown key recording.volume',
+    },
     { name: 'a duplicate key', lines: ['slug: studio', 'slug: other'], position: '2:1', reason: 'unique' },
     {
       name: 'a key given twice through nesting',
@@ -219,17 +230,16 @@ describe('R0.16 answers file is safe-loaded (B6.14)', () => {
     { name: 'a document that is not a mapping', lines: ['- slug'], position: '1:1', reason: 'mapping' },
   ];
 
-  it.each(cases)('yaml is safe-loaded and strict: $name is rejected naming the position', ({
-    lines,
-    position,
-    reason,
-  }) => {
-    const dir = scratch();
-    const path = writeAnswers(dir, lines);
-    const error = refusal(() => loadAnswersFile(path, testRegistry()));
-    expect(error.message).toContain(`${path}:${position}`);
-    expect(error.message).toContain(reason);
-  });
+  it.each(cases)(
+    'yaml is safe-loaded and strict: $name is rejected naming the position',
+    ({ lines, position, reason }) => {
+      const dir = scratch();
+      const path = writeAnswers(dir, lines);
+      const error = refusal(() => loadAnswersFile(path, testRegistry()));
+      expect(error.message).toContain(`${path}:${position}`);
+      expect(error.message).toContain(reason);
+    },
+  );
 });
 
 describe('R0.16 answers.example.yaml', () => {
