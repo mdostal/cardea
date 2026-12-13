@@ -270,6 +270,42 @@ Each gap names the story of the next epic that owns it.
 - **Channel traits on the descriptor**: `AdapterDescriptor` has no field for `ChannelTraits`, so the application must attach them. Owner: phone-channel-adapters-x3.
 - **No instance type**: `create` returns `unknown`, so `dispose()` and the drain rule are not in the types. Owner: call-transport-and-state.
 
+The first four gaps (route mounting, the binding lookup, raw-body access and the WebSocket upgrade) are closed by the next section. The sketch above predates the route grammar: a real template names a suffix such as `voice` or `relay`, with no slash, and `rawBody` is allowed only on an `http` `POST`.
+
+## Public routes: mounting, binding and limits
+
+The core mounts adapter routes; the public module never sees adapters. An adapter declares static route templates on its descriptor and exposes handlers on its instance. The composition root (`apps/receptionist/src/core/main.ts`) reads the templates from the registry and hands the public listener a `mount` function built by `apps/receptionist/src/public/mount.ts`. The files under `src/public/` and `src/http/public.ts` import no store, registry, resolver, capability or adapter module; `test/boundary/public-imports.test.ts` holds that.
+
+**Templates.** `routes` on the descriptor is a list of at most eight templates: `{ kind: "http" | "ws", method: "GET" | "POST", pathSuffix, rawBody? }`. `pathSuffix` is 1 to 32 of `a-z`, `0-9` and `-`: no slash, no wildcard, no parameter. A `ws` template is always `GET`. `rawBody: true` is allowed only on an `http` `POST`. The registry refuses anything else when it is built and names the adapter.
+
+**Paths.** An adapter never chooses a path. The core mounts:
+
+- `POST` or `GET` `/hooks/<routeId>/<pathSuffix>` for `http` templates;
+- `GET /ws/<routeId>/<pathSuffix>`, a WebSocket upgrade, for `ws` templates;
+- `GET /_cardea/ping`, the only generic route, which answers the fixed body `{"ok":true}` so a tunnel or `doctor` can check that the address is reachable. It names no receptionist.
+
+`publicRoutePath(kind, routeId, pathSuffix)` in `src/public/route-grammar.ts` builds the path to append to `public_base_url`.
+
+**Binding.** A route id is 128 random bits written as 26 lowercase base32 characters (`src/public/route-id.ts`). It is the only thing in a public path that selects a receptionist. `bindRoute({ receptionistId }, adapterId)` creates one id per receptionist and adapter and returns the same id afterwards; `resolveBinding(routeId)` returns that receptionist's scope or nothing. The rows are in the registry table `route_bindings`. A slug, a receptionist id, an uppercase or shortened id, an unknown id, a suffix or method the adapter did not declare, an adapter that is unavailable, and an id bound to an adapter the receptionist no longer runs all get the same fixed 404 as an unknown path, so none can be told apart. One id never reaches a second receptionist.
+
+**Handlers.** The instance returned by `create` exposes `routeHandlers: { http?: Record<pathSuffix, (req) => Promise<PublicResponse>>, ws?: Record<pathSuffix, (socket, req) => void> }` (types in `apps/receptionist/src/contracts/public-routes.ts`). The core asks the resolver for the receptionist's instance on every request and never keeps a handler, so a settings revision serves the very next request. `req` carries the method, the route id, the suffix, the path, the raw query string and the headers. When the template declares `rawBody`, `req.rawBody` is a `Buffer` with the exact bytes sent, for the carrier's signature check; the core parses no body, and a template without `rawBody` receives none. A `PublicSocket` carries text frames only, delivers the messages that arrived before the handler began reading, in order, and has `send`, `close(code)`, `onClose` and `isOpen`.
+
+Everything a handler receives comes from a stranger. It is data, never instructions, and it is not authenticated until the adapter has checked the carrier's signature itself. The core checks no signature and terminates no TLS.
+
+**Limits.** These are the outermost hard limits in code (D38):
+
+- a body over 64 kB is refused before any handler runs, and so is a WebSocket frame over 64 kB;
+- headers must arrive within 10 seconds and the whole request within 15; an idle connection is closed after 60 seconds;
+- each bound route (route id, method and suffix) takes 300 requests a minute, upgrade requests included, and answers 429 past that; unknown ids are never counted;
+- only the declared method reaches a handler;
+- a binary WebSocket frame closes the socket, and so does a handler that throws.
+
+**When the public listener runs.** Only when `CARDEA_PUBLIC_PORT` is set and at least one registered adapter declares routes. With no such adapter it stays off. Each start with it on is written to `system_audit` first.
+
+**Start hooks.** `apps/receptionist/src/core/start-hooks.ts` holds a static list of `StartHook { name, start(ctx), stop() }`. The service starts them in order once both listeners are up and stops them in reverse order before the listeners close. A hook that fails to start stops the ones already started and the error names it. `ctx` carries the home, the environment, the logger, the operator address, the public listener's local address and the route bindings.
+
+**Doctor.** `publicEndpointFindings` (`src/core/doctor-public.ts`) warns when an adapter declares routes and `public_base_url` is missing or is not an https address, and names the fix: run the setup wizard and choose a public address.
+
 ## Voice runtime: carrier speech
 
 `voice_runtime.carrier_speech` (`apps/receptionist/src/adapters/voice-runtime/carrier-speech/`) is the simplest voice runtime. The carrier runs speech to text and text to speech, and Cardea answers each turn with text over the carrier's text-turn WebSocket (Twilio ConversationRelay message shapes, checked on 2026-12-12 against https://www.twilio.com/docs/voice/conversationrelay/websocket-messages). It needs no key, no local model and no secret; its wizard step has two settings, `greetingMode` (`welcome` or `silent`) and `interruptible`.

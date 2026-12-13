@@ -48,6 +48,15 @@ export interface SystemAuditEntry {
   osUser?: string;
 }
 
+/** One row of `route_bindings`, with the slug of the receptionist it belongs to. */
+export interface RouteBindingRow {
+  routeId: string;
+  receptionistId: string;
+  slug: Slug;
+  adapterId: string;
+  createdAt: string;
+}
+
 export interface SystemStore {
   readonly home: HomePath;
   /** Generated on the first open and stored in the registry `meta`; every receptionist file carries it too. */
@@ -86,6 +95,13 @@ export interface SystemStore {
    * Returns false, writing nothing, when the stored value is already `value`.
    */
   setInstallSetting(key: string, value: string, by: { surface?: AuditSurface; osUser?: string }): Promise<boolean>;
+  /** The binding stored under exactly this route id, or `undefined`. Never matches a slug or a receptionist id. */
+  findRouteBinding(routeId: string): Promise<RouteBindingRow | undefined>;
+  /**
+   * The binding of one receptionist and adapter: the existing one, or a new one under `routeId`.
+   * Throws when no receptionist has that id.
+   */
+  ensureRouteBinding(input: { routeId: string; receptionistId: string; adapterId: string }): Promise<RouteBindingRow>;
   close(): Promise<void>;
 }
 
@@ -97,6 +113,31 @@ interface RawRow {
   state: ReceptionistState;
   last_error: string | null;
   created_at: string;
+}
+
+interface RawBinding {
+  route_id: string;
+  receptionist_id: string;
+  slug: string;
+  adapter_id: string;
+  created_at: string;
+}
+
+const SELECT_BINDING =
+  'select b.route_id, b.receptionist_id, r.slug, b.adapter_id, b.created_at from route_bindings b join receptionists r on r.id = b.receptionist_id';
+
+function toBinding(raw: RawBinding): RouteBindingRow {
+  const parsed = parseSlug(raw.slug);
+  if (!parsed.ok) {
+    throw new StoreOpenError('bad_registry_slug', `the registry holds an invalid slug (${parsed.reason})`);
+  }
+  return {
+    routeId: raw.route_id,
+    receptionistId: raw.receptionist_id,
+    slug: parsed.slug,
+    adapterId: raw.adapter_id,
+    createdAt: raw.created_at,
+  };
 }
 
 const SELECT_ROW = 'select id, slug, brand, blurb, state, last_error, created_at from receptionists';
@@ -231,6 +272,25 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
           ...(by.osUser ? { osUser: by.osUser } : {}),
         });
         return true;
+      }),
+    findRouteBinding: async (routeId) => {
+      const raw = await store.get<RawBinding>(`${SELECT_BINDING} where b.route_id = ?`, [routeId]);
+      return raw === undefined ? undefined : toBinding(raw);
+    },
+    ensureRouteBinding: ({ routeId, receptionistId, adapterId }) =>
+      store.transaction(async (tx) => {
+        const known = await tx.get('select 1 as found from receptionists where id = ?', [receptionistId]);
+        if (known === undefined) throw new Error(`no receptionist with id ${receptionistId} in the registry`);
+        await tx.run(
+          'insert into route_bindings (route_id, receptionist_id, adapter_id, created_at) values (?, ?, ?, ?) on conflict (receptionist_id, adapter_id) do nothing',
+          [routeId, receptionistId, adapterId, new Date().toISOString()],
+        );
+        const raw = await tx.get<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ? and b.adapter_id = ?`, [
+          receptionistId,
+          adapterId,
+        ]);
+        if (raw === undefined) throw new Error('the route binding was not stored');
+        return toBinding(raw);
       }),
     close: () => store.close(),
   };
