@@ -10,7 +10,9 @@ import { formatError } from '../output.js';
 const collect = (value: string, previous: string[] = []) => [...previous, value];
 
 export function registerCommands(program: Command): void {
-  const ui = program.command('ui').description('Sign a browser in to the operator UI, list and revoke browser sessions.');
+  const ui = program
+    .command('ui')
+    .description('Sign a browser in to the operator UI, list and revoke browser sessions.');
   ui.command('pair')
     .description('Print the operator UI address and a one-time pairing code, at a terminal only.')
     .option('--receptionist <slug>', 'a receptionist the browser may see; repeat for more (default: all)', collect)

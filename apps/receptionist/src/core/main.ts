@@ -3,10 +3,13 @@ import { type AdapterDescriptor, createRegistry, createResolver, type Registry }
 import type { FastifyInstance } from 'fastify';
 import { ADAPTERS } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { createOperatorUi } from '../control/ui/mount.js';
 import { createTokenReader, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
+import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
-import type { AdapterServices, ReceptionistStatus } from '../operations/types.js';
+import { operations } from '../operations/index.js';
+import type { AdapterServices, OperationServices, ReceptionistStatus, UiAuditKind } from '../operations/types.js';
 import type { HomePath } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import {
@@ -20,9 +23,10 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import type { AdapterFinding } from './doctor.js';
-import { isInitialised, notInitialised } from './init.js';
+import { coreServices, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig } from './listen-config.js';
 import { receptionistStatus } from './status.js';
+import { rotateOperatorToken } from './token.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -34,6 +38,8 @@ export interface StartServiceOptions {
   logger?: Logger;
   /** Test seam: listen here instead of where the environment says (port 0 is an ephemeral port). */
   config?: ListenConfig;
+  /** Test seam: serve the operator UI from this directory instead of `apps/operator-ui/dist`. */
+  uiDist?: string;
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -64,6 +70,21 @@ function bindError(error: unknown): unknown {
   );
 }
 
+/** Writes an install-level `system_audit` row of `kind`. */
+async function recordAudit(home: HomePath, kind: InstallAuditKind): Promise<void> {
+  const registry = await openSystemStore(home);
+  try {
+    await registry.recordInstallAudit(kind);
+  } finally {
+    await registry.close();
+  }
+}
+
+/** Writes the `system_audit` row of a browser-session change (ui-auth-session). */
+export function recordUiAudit(home: HomePath, kind: UiAuditKind): Promise<void> {
+  return recordAudit(home, kind);
+}
+
 /**
  * The composition root of the service. It refuses a home that holds no instance, loads every
  * receptionist (one that cannot open is reported as blocked and the rest still start), then starts
@@ -81,21 +102,31 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const logger = opts.logger ?? createLogger();
 
   const receptionists = await receptionistStatus(home);
+  const services: OperationServices = {
+    ...coreServices,
+    receptionistStatus,
+    rotateOperatorToken,
+    ...createAdapterMechanism({ logger }).services,
+    recordUiAudit,
+  };
   let listeners: Listeners;
   try {
     listeners = await startListeners({
       config,
       readToken: createTokenReader(secretsPath(home)),
       listReceptionists: () => receptionistStatus(home),
-      audit: async ({ kind }) => {
-        const registry = await openSystemStore(home);
-        try {
-          await registry.recordInstallAudit(kind);
-        } finally {
-          await registry.close();
-        }
-      },
+      audit: ({ kind }) => recordAudit(home, kind),
       log: logger,
+      // The operator UI and its pairing exchange, on the operator listener only (ui-auth-session).
+      ui: createOperatorUi({
+        home,
+        env: opts.env ?? process.env,
+        bindHost: config.operator.host,
+        registry: operations,
+        services,
+        audit: (kind) => recordUiAudit(home, kind),
+        ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
+      }),
       // The public listener serves nothing in this version; a later epic mounts its routes here.
       mount: () => {},
     });

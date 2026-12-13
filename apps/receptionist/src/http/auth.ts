@@ -33,8 +33,7 @@ export function bearerToken(header: string | string[] | undefined): string | und
  * or a browser's `ui` token (ui-auth-session), which holds only its record's scopes and receptionists.
  */
 export type BearerCaller =
-  | { kind: 'operator' }
-  | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
+  { kind: 'operator' } | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
 
 const callers = new WeakMap<FastifyRequest, BearerCaller>();
 
@@ -83,7 +82,8 @@ export function registerBearerAuth(app: FastifyInstance, opts: BearerAuthOptions
         callers.set(request, { kind: 'operator' });
         return;
       }
-      const ui = opts.resolveUiToken === undefined ? undefined : await opts.resolveUiToken(presented).catch(() => undefined);
+      const ui =
+        opts.resolveUiToken === undefined ? undefined : await opts.resolveUiToken(presented).catch(() => undefined);
       if (ui !== undefined) {
         callers.set(request, { kind: 'ui', ...ui });
         return;

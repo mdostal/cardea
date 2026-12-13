@@ -5,7 +5,7 @@ import type { Logger } from 'pino';
 import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
 import { version } from '../core/version.js';
 import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';
-import { createOperatorServer } from './operator.js';
+import { createOperatorServer, type OperatorUiMount } from './operator.js';
 import { createPublicServer } from './public.js';
 import type { StatusEntry } from './routes/status.js';
 
@@ -24,6 +24,8 @@ export interface StartListenersOptions {
   log: Logger;
   /** Adds routes to the public listener. Only the composition root passes one; nothing does in this epic. */
   mount?(app: FastifyInstance): void;
+  /** The operator UI, for the operator listener only (ui-auth-session). */
+  ui?: OperatorUiMount;
 }
 
 export interface Listeners {
@@ -53,6 +55,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     port: config.operator.port,
     logger: log,
     api: { readToken: opts.readToken, listReceptionists: opts.listReceptionists },
+    ...(opts.ui === undefined ? {} : { ui: opts.ui }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);

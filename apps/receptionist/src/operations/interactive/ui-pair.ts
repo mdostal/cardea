@@ -42,7 +42,8 @@ export async function runUiPair(
   }
   const home = resolveHome({ flag: opts.home, env: io.env });
   const known = (await io.services.listReceptionists(home)).map((r) => String(r.slug));
-  const chosen = opts.receptionist === undefined || opts.receptionist.length === 0 ? known : [...new Set(opts.receptionist)];
+  const chosen =
+    opts.receptionist === undefined || opts.receptionist.length === 0 ? known : [...new Set(opts.receptionist)];
   const unknown = chosen.filter((slug) => !known.includes(slug));
   if (unknown.length > 0) {
     throw new Error(`No receptionist ${unknown.join(', ')}. Run \`cardea receptionist list\` to see them.`);

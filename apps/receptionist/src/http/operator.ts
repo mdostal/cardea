@@ -1,6 +1,6 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, LogController } from 'fastify';
 import type { Logger } from 'pino';
-import { registerBearerAuth } from './auth.js';
+import { type BearerAuthOptions, registerBearerAuth } from './auth.js';
 import { registerHealthRoute } from './routes/health.js';
 import { registerStatusRoute, type StatusRouteDeps } from './routes/status.js';
 
@@ -14,10 +14,36 @@ export interface OperatorServerOptions {
    * checks the bearer token on every route but `/health`; without it the listener serves `/health` only.
    */
   api?: StatusRouteDeps & { readToken(): Promise<string> };
+  /**
+   * The operator UI (ui-auth-session), built by the composition root: its routes, the ones of them
+   * that need no token, and the `ui` token resolver. Only with `api`; the public server has no such option.
+   */
+  ui?: OperatorUiMount;
 }
 
-/** The route path that needs no token. */
-const OPEN_ROUTES = ['/health'] as const;
+/** A route that needs no bearer token, and why. */
+export interface OpenRoute {
+  url: string;
+  reason: string;
+}
+
+export interface OperatorUiMount {
+  openRoutes: readonly OpenRoute[];
+  resolveUiToken: NonNullable<BearerAuthOptions['resolveUiToken']>;
+  register(app: FastifyInstance): void;
+}
+
+/** The route that needs no token on every operator listener. */
+const OPEN_ROUTES: readonly OpenRoute[] = [
+  { url: '/health', reason: 'the liveness probe: answers {"status":"ok"} and the version, nothing else' },
+];
+
+const openLists = new WeakMap<FastifyInstance, readonly OpenRoute[]>();
+
+/** The routes of `server` that need no bearer token, with their reasons; the route inventory test reads it. */
+export function openOperatorRoutes(server: FastifyInstance): OpenRoute[] {
+  return [...(openLists.get(server) ?? [])];
+}
 
 export interface RouteEntry {
   method: string;
@@ -39,7 +65,7 @@ function notFound(reply: FastifyReply): FastifyReply {
 
 /**
  * Builds the operator listener; the caller listens on `host` and `port`. Trust rule: this instance
- * serves operator routes only, GET only, and anything else, `/public/*` and `/webhooks/*` included,
+ * serves operator routes only, and anything else, `/public/*` and `/webhooks/*` included,
  * is a 404 that does not repeat the request. Fastify's own request log is off because it writes the
  * whole URL, and a token put in a query string must not reach a log; the line written here holds
  * the method, the matched route and the status.
@@ -76,8 +102,18 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
     );
   });
 
-  if (opts.api !== undefined) registerBearerAuth(server, { readToken: opts.api.readToken, open: OPEN_ROUTES });
+  const ui = opts.api === undefined ? undefined : opts.ui;
+  const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? [])];
+  openLists.set(server, open);
+  if (opts.api !== undefined) {
+    registerBearerAuth(server, {
+      readToken: opts.api.readToken,
+      open: open.map((route) => route.url),
+      ...(ui === undefined ? {} : { resolveUiToken: ui.resolveUiToken }),
+    });
+  }
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) registerStatusRoute(server, opts.api);
+  ui?.register(server);
   return server;
 }
