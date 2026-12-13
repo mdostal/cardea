@@ -48,7 +48,7 @@ function setup(voice: boolean) {
     'talk.end': ({ session_id }) => ({ session_id, outcome: FORWARD }),
   });
   const services = fakeServices({ client });
-  return { calls, services, ...renderScreen(<Talk />, { services }) };
+  return { calls, ...renderScreen(<Talk />, { services }) };
 }
 
 function push(services: ReturnType<typeof setup>['services'], events: readonly StreamEvent[]) {
