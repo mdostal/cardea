@@ -29,7 +29,7 @@ const WRITERS = ['settings', 'operations'];
  * conversation.
  */
 const ALLOWED: Record<string, string> = {
-  [join('cli', 'services.ts')]: 'builds the operation services the CLI, API and MCP run',
+  [join('core', 'main.ts')]: 'builds the operation services the CLI, API and MCP run',
   [join('core', 'init.ts')]: 'seeds the settings of a receptionist it creates',
   [join('store', 'system-store.ts')]: 'the install-settings table, written only by settings/service.ts',
 };
@@ -50,10 +50,10 @@ const WRITE_MODULES = [join('settings', 'service')];
 
 /**
  * Exports of a write module that only read: a module outside the writers may import these by name
- * (setup reads the chosen adapters and the OS user it records). Any other import of a write module,
+ * (setup reads adapters and the OS user, recording reads the policy). Any other import of a write module,
  * a namespace import or a re-export included, is a finding.
  */
-const READ_EXPORTS = ['osUserName', 'createSettingsChooser'];
+const READ_EXPORTS = ['osUserName', 'createSettingsChooser', 'readSettings'];
 
 /** True when every import of `specifier` in `file` names only `READ_EXPORTS`. */
 function readsOnly(file: string, specifier: string): boolean {
@@ -153,7 +153,7 @@ function planted(files: Record<string, string>): { src: string; engine: string }
       "export function createSettingsServices() {}\nexport const sql = 'insert into settings (document) values (?)';\n",
     'src/operations/ops/settings.ts':
       "import { createSettingsServices } from '../../settings/service.js';\nexport const ops = createSettingsServices;\n",
-    'src/cli/services.ts':
+    'src/core/main.ts':
       "import { createSettingsServices } from '../settings/service.js';\nexport { createSettingsServices };\n",
     'src/calls/host.ts': 'export const host = 1;\n',
     'engine/session.ts': 'export const session = 1;\n',
@@ -191,6 +191,10 @@ describe('R0.15 settings: no write path from the engine (B5.24)', () => {
       'src/wizard/apply.ts',
       "import { osUserName, createSettingsServices as make } from '../settings/service.js';\nexport { osUserName, make };\n",
     ],
+    [
+      'src/recording/reader.ts',
+      "import { readSettings, seedSettings as seed } from '../settings/service.js';\nexport { readSettings, seed };\n",
+    ],
     ['src/wizard/setup.ts', "export { createSettingsChooser } from '../settings/service.js';\n"],
     ['src/wizard/steps/core.ts', "export const load = () => import('../../settings/service.js');\n"],
     [
@@ -220,7 +224,8 @@ describe('R0.15 settings: no write path from the engine (B5.24)', () => {
   it('accepts settings writes in settings/, operations/ and the allowed composition roots, and read-only imports', () => {
     const { src, engine } = planted({
       'src/core/init.ts': "import { seedSettings } from '../settings/service.js';\nexport { seedSettings };\n",
-      // Reading is not writing.
+      'src/recording/reader.ts':
+        "import { readSettings } from '../settings/service.js';\nexport const read = readSettings;\n",
       'src/wizard/apply.ts': "import { osUserName } from '../settings/service.js';\nexport const who = osUserName;\n",
       'src/wizard/setup.ts':
         "import { createSettingsChooser as chooser } from '../settings/service.js';\nexport { chooser };\n",

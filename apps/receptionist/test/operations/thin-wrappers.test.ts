@@ -152,6 +152,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'calls show': 'calls.show',
       'calls live': 'calls.live.list',
       'calls events': 'calls.events',
+      'calls recording-stop': 'calls.recording.stop',
     });
     expect(programFindings(program, [])).toEqual([]);
   });

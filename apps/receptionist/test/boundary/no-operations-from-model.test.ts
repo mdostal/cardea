@@ -107,6 +107,8 @@ describe('R0.15 settings: no operation from the visitor-facing model (B5.27)', (
         join('calls', 'host.ts'),
         join('calls', 'sqlite-store.ts'),
         join('channels', 'host.ts'),
+        join('recording', 'host.ts'),
+        join('recording', 'control.ts'),
         join('channels', 'local', 'service.ts'),
         join('screening', 'source.ts'),
         join('safety', 'factories.ts'),

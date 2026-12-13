@@ -33,6 +33,10 @@ export interface StoredCall {
   counters: Record<string, number>;
   recordingState: 'on' | 'off' | 'stopped';
   transcriptStoppedAtTurn: number | null;
+  /** `audio` when the carrier recorded the call, `transcript_only` otherwise; null for a call written before this was kept. */
+  recordingMode: 'audio' | 'transcript_only' | null;
+  /** The carrier's id of the audio recording; null when no audio was recorded. */
+  audioRecordingId: string | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;

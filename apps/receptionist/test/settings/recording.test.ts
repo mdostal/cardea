@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { settingsDocument } from '../../src/settings/schema.js';
+import { mentionsRecordingField } from '../support/recording-fields.js';
 import { OS_USER, settingsHome, snapshot } from './helpers.js';
 
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
@@ -126,35 +126,37 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     ]);
   });
 
-  it('nothing reads the recording block yet', () => {
+  // s1-recording-minimum: the block now takes effect, through exactly one reader outside
+  // src/settings, `recording/reader.ts`. (This test was "nothing reads the recording block yet".)
+  it('one module outside settings reads the recording block', () => {
     const settingsDir = resolve(appSrc, 'settings');
     const inSettings = (path: string) => path === settingsDir || path.startsWith(`${settingsDir}${sep}`);
     const outside = listSourceFiles(appSrc).filter((file) => !inSettings(file));
     expect(outside.length).toBeGreaterThan(50);
 
     // Grep: no module outside src/settings names a field of the block or reaches into it, except
-    // setup, which asks the recording question (B6.19) and hands the answer to the seed: the
-    // wizard's recording step, the plan's note on answer keys and the flag that maps to the answer.
-    // None of them reads the stored block.
-    const FIELD =
-      /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
-    const mentions = outside
-      .filter((file) => FIELD.test(readFileSync(file, 'utf8')))
-      .map((file) => relative(appSrc, file))
-      .sort();
-    expect(mentions).toEqual([
+    // the one reader and setup's writers below.
+    // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
+    // and turns its own answers into the choice to store, the plan notes the answer keys and setup
+    // maps a flag to the answer and hands it to the seed. They write the block; none reads it.
+    const WRITERS = [
       join('operations', 'ops', 'setup.ts'),
       join('wizard', 'plan.ts'),
       join('wizard', 'steps', 'recording.ts'),
-    ]);
+    ];
+    const READER = join('recording', 'reader.ts');
+    const mentions = outside
+      .filter(mentionsRecordingField)
+      .map((file) => relative(appSrc, file))
+      .filter((file) => !WRITERS.includes(file));
+    expect(mentions).toEqual([READER]);
     // The pattern does find the block where it lives.
-    expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);
+    expect(listSourceFiles(settingsDir).some(mentionsRecordingField)).toBe(true);
 
-    // Imports: the settings modules are reached from the CLI's services (to build the operation
-    // services), the create path (to seed a new receptionist), setup, which reads the type presets,
-    // hands its choices to the seed and reads the adapters of the receptionist it made, and the
-    // settings.set operation, which reads the list of protected keys (B5.27) and nothing else.
-    // None reads a block.
+    // Imports: the settings modules are reached from the composition root (to build the operation
+    // services for the CLI and the running service), the create path (to seed a new receptionist) and
+    // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
+    // receptionist it made; settings.set imports only the protected keys. The one reader is the recording reader.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -164,9 +166,10 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .map((file) => relative(appSrc, file))
       .sort();
     expect(importers).toEqual([
-      join('cli', 'services.ts'),
       join('core', 'init.ts'),
+      join('core', 'main.ts'),
       join('operations', 'ops', 'settings.ts'),
+      READER,
       join('wizard', 'apply.ts'),
       join('wizard', 'setup.ts'),
       join('wizard', 'steps', 'core.ts'),

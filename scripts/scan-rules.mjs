@@ -9,10 +9,20 @@
 //   url-host      a URL (or bare host) on an IPv4 literal or a private-network name
 //   calendar-url  a calendar feed or share URL whose host is not a placeholder
 //   token-prefix  a credential with a well-known provider prefix, or a PEM private key
+//   operator-token  a CARDEA_OPERATOR_TOKEN line (KEY=value, KEY: value) whose value
+//                 looks real: 16 or more token characters and no placeholder word
 //   host-path     a path under a user home (home, var-home, Users, tilde-slash) or a
 //                 host root from the scrub's prefix table
 //   abs-path      a path under the srv or mnt root, or a Windows drive letter
 //   denylist      an entry of the external denylist (added by scan.mjs)
+//
+// File rules, judged on the tracked path alone (scan.mjs prints them as path:0):
+//   secrets-file  a file named secrets.env
+//   db-file       a database file (*.db, instance.db, *.db-wal, *.db-shm, *.sqlite)
+//   instance-home a file under a Cardea home layout: an instance/ directory or
+//                 receptionists/<slug>/
+// A test fixture listed in scripts/scan-fixtures.txt is exempt from the file rules
+// (not from the line rules).
 //
 // Placeholders that pass: example.com, example.org and any .test host, plus the
 // other reserved names of RFC 2606 and RFC 6761 (.example, .invalid, localhost).
@@ -127,6 +137,18 @@ const TOKEN_PREFIXES = [
 ].map((pattern) => new RegExp(`(?<![A-Za-z0-9_-])${pattern.source}`));
 const PRIVATE_KEY = /-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/;
 
+// The operator token key, then `=` or `:` (an optional quote around the key), then the value up to a
+// quote or whitespace. The value counts when it is made of token characters only, is at least 16 long
+// (the real token is 43) and holds no placeholder word; `<token>`, `${TOKEN}`, `tok`, `xxxx` pass.
+const OPERATOR_TOKEN = /CARDEA_OPERATOR_TOKE[N]['"]?\s*[=:]\s*['"]?([^\s'"\x60]*)/g;
+const TOKEN_VALUE = /^[A-Za-z0-9_+/=.~-]{16,}$/;
+const PLACEHOLDER_VALUE = /placeholder|example|changeme|change-me|redacted|dummy|fake|your[_-]?token|^(.)\1*$/i;
+
+/** True when `value` looks like a real operator token rather than a placeholder. */
+function isRealTokenValue(value) {
+  return TOKEN_VALUE.test(value) && !PLACEHOLDER_VALUE.test(value);
+}
+
 /** The fixed rules, in print order. Each `test` takes one line and says whether it hits. */
 export const RULES = [
   {
@@ -151,11 +173,30 @@ export const RULES = [
     name: 'token-prefix',
     test: (line) => PRIVATE_KEY.test(line) || TOKEN_PREFIXES.some((pattern) => pattern.test(line)),
   },
+  {
+    name: 'operator-token',
+    test: (line) => [...line.matchAll(OPERATOR_TOKEN)].some((match) => isRealTokenValue(match[1])),
+  },
   ...['host-path', 'abs-path'].map((name) => ({
     name,
     test: (line) => pathRules.some(({ rule, pattern }) => rule === name && pattern.test(line)),
   })),
 ];
+
+const DB_FILE = /\.(?:db|db-wal|db-shm|db-journal|sqlite3?)$/i;
+
+/**
+ * The file rules, in print order. Each `test` takes a tracked path (slash-separated, relative to the
+ * repository root) and says whether the file must not be tracked at all, whatever it holds.
+ */
+export const FILE_RULES = [
+  { name: 'secrets-file', test: (path) => /(?:^|\/)secrets\.env$/.test(path) },
+  { name: 'db-file', test: (path) => DB_FILE.test(path) },
+  { name: 'instance-home', test: (path) => /(?:^|\/)(?:instance\/|receptionists\/[^/]+\/)/.test(path) },
+];
+
+/** Only files under this directory may be listed as fixtures exempt from the file rules. */
+export const FIXTURE_ROOT = 'test/fixtures/';
 
 /** The denylist rule: a case-insensitive substring match on any entry. Entries are never printed. */
 export function denylistRule(entries) {

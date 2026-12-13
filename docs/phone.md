@@ -72,6 +72,7 @@ What it asks for:
 - `--config <file>`: the screening settings `cardea talk --config` takes (`docs/screening.md`), including the forward target and its number. To change the phone or speech settings, wrap it: `{ "screening": { ... }, "phone": { "whisperAccept": true }, "speech": { "language": "en-GB" } }`.
 - `--public-url <https-url>`: the https address the carrier reaches this machine at, a scheme and a host only. The launcher listens on `127.0.0.1:8753` (`CARDEA_PUBLIC_PORT` and `CARDEA_PUBLIC_HOST` change that); point a tunnel for the public address at it.
 - `CARDEA_DEV_PHONE_AUTH_TOKEN` in the environment: the carrier account's auth token, used to check signatures. No flag takes a secret.
+- To record call audio through the carrier, add `"recordAudio": true` to the wrapped config and set `CARDEA_DEV_PHONE_ACCOUNT_SID` (the carrier account's id) in the environment. The caller then hears the recording announcement before the greeting and can say "stop recording" (`docs/recording.md`). Left out, no audio is recorded.
 - `CARDEA_TALK_PROVIDER`, `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` (and `CARDEA_TALK_BASE_URL`) in the environment: the model, exactly as `cardea talk` reads it.
 
 When it starts it prints one address, the voice webhook, to set on the number in the carrier's console (HTTP POST). Cardea gives the carrier every other address itself. The address stays the same across restarts for the same token and public address. Each call then ends with one outcome line in the terminal; Ctrl-C hangs up any live call and stops the listener.

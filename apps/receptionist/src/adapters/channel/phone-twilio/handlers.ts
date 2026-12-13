@@ -159,6 +159,13 @@ export interface PhoneCallDeps {
   forwardTargets: ForwardTargetResolver;
   /** The line the carrier speaks as the relay opens; `undefined` for a silent start. */
   openingLine(mode: RelayMode): Promise<string | undefined>;
+  /**
+   * What must be said before the greeting of a new call (s1-recording-minimum): the recording
+   * announcement while audio is recorded, `undefined` otherwise. A rejection means the
+   * receptionist's recording question is unanswered: the call is refused with a busy signal and
+   * never answered. Absent, nothing is announced.
+   */
+  recordingAnnouncement?(): Promise<string | undefined>;
   runtime: CarrierSpeechRuntime;
   /** The conversation host, once the channel runs. */
   host(): ConversationHost | undefined;
@@ -372,12 +379,18 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   const relayUrl = (base: string, routeId: string): string =>
     `${base.replace(/^https:/, 'wss:')}${publicRoutePath('ws', routeId, PHONE_ROUTES.relay)}`;
 
-  const relayTwiml = async (base: string, routeId: string, mode: RelayMode): Promise<string> => {
+  const relayTwiml = async (
+    base: string,
+    routeId: string,
+    mode: RelayMode,
+    recordingAnnouncement?: string,
+  ): Promise<string> => {
     const greeting = await deps.openingLine(mode);
     return connectRelay({
       relayUrl: relayUrl(base, routeId),
       actionUrl: hookUrl(base, routeId, PHONE_ROUTES.action),
       ...(greeting === undefined ? {} : { greeting }),
+      ...(recordingAnnouncement === undefined ? {} : { recordingAnnouncement }),
       ...(deps.language === undefined ? {} : { language: deps.language }),
       interruptible,
       parameters: { mode },
@@ -410,7 +423,16 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       signatureValid: true,
       callSid,
     });
-    const body = await relayTwiml(auth.base, req.routeId, 'screen');
+    // The announcement is said once, as the call is answered; the reopened relay after a failed
+    // forward does not repeat it.
+    let announcement: string | undefined;
+    try {
+      announcement = await deps.recordingAnnouncement?.();
+    } catch (error) {
+      warn(error, 'a call was refused: the recording choice could not be read');
+      return xml(busyAndHangup());
+    }
+    const body = await relayTwiml(auth.base, req.routeId, 'screen', announcement);
 
     // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
     if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
