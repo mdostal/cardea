@@ -2,6 +2,7 @@
 // engine's own suite. Keeping storage behind this port keeps `@cardea/conversation`
 // free of SQLite (D22, M5.8).
 import type { KnowledgeKeyKind, KnowledgePropValue, MemoryProvenance, MemoryVisibility } from './contract.js';
+import type { PublicKnowledgeReader } from './public-entry.js';
 
 /** Normalises a lookup key value by kind so different spellings match identically (M5.6). */
 export function normaliseKey(kind: KnowledgeKeyKind, value: string): string {
@@ -84,6 +85,12 @@ export interface GraphStorage {
   indexText(index: TextIndexName, id: string, title: string, body: string): Promise<void>;
   removeText(index: TextIndexName, id: string): Promise<void>;
   searchText(index: TextIndexName, query: string, limit: number): Promise<readonly TextSearchHit[]>;
+
+  /**
+   * Set by a storage that decides by itself, on every node write and removal, what is public. It is
+   * then the only source of `public()`, and the built-in memory never writes the `public` text index.
+   */
+  readonly publicReader?: PublicKnowledgeReader;
 }
 
 /** An in-memory `GraphStorage` with a `rewriteRaw` hook for tamper tests. */

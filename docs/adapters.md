@@ -283,9 +283,10 @@ The install-level setting `public_base_url` is stored in the registry database (
 
 Every consumer that reads public knowledge from a memory adapter goes through `guardedPublicReader(getMemory)` (`packages/conversation/src/memory/public-reader.ts`), exported only from the optional `@cardea/conversation/public` subpath (never from the root `@cardea/conversation` entry).
 
-- **Per-request resolution.** `guardedPublicReader` calls `getMemory()` on every `list()` or `get(id)` call rather than caching an adapter from startup, so a swapped or disposed adapter is never read again.
+- **Per-request resolution.** `guardedPublicReader` calls `getMemory()` on every `list()`, `get(id)` or `search(query)` call rather than caching an adapter from startup, so a swapped or disposed adapter is never read again.
 - **Strict parse and field stripping.** Each returned item is copied field by field for only the five `PublicEntry` fields (`id`, `kind`, `title`, `body`, `updated_at`), strict-parsed against the closed `PublicEntry` schema, and returned as a fresh frozen object. Extra fields from a hostile adapter are stripped, and a malformed entry is dropped individually without failing the rest of the read.
-- **Fail closed.** If no memory adapter is configured, if the adapter throws, or if it does not respond within `PUBLIC_READER_TIMEOUT_MS` (2000 ms), the reader fails closed and returns an empty list (`[]`) or `undefined`—never stale data from a previous adapter.
+- **Fail closed.** If no memory adapter is configured, if the adapter throws, or if it does not respond within `PUBLIC_READER_TIMEOUT_MS` (2000 ms), the reader fails closed and returns an empty list (`[]`) or `undefined`—never stale data from a previous adapter. `search` answers empty when the adapter has none, and never returns more than five entries.
+- **A conversation does not use an adapter's public entries.** What a caller can hear is read from the receptionist's own database whatever adapter is selected, through `publicKnowledgeFor` (see `docs/memory.md`, "What a caller can hear").
 
 ## Memory: `memory.builtin`
 

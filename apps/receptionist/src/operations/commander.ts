@@ -120,12 +120,15 @@ export interface CommandSpec {
     description: string;
     next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
   };
+  /** A flag that calls another operation with the same input instead (e.g. `doctor --fix`). */
+  instead?: { flags: string; description: string; operation: AnyOperation };
   /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
   exitCode?(output: unknown): number;
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
 const operationNames = new WeakMap<Command, string>();
+const insteadNames = new WeakMap<Command, string>();
 
 function root(command: Command): Command {
   let current = command;
@@ -145,6 +148,11 @@ export function cliRuntimeOf(command: Command): CliRuntime {
   return runtime;
 }
 
+/** Every operation a command can call: the one it wraps, and the one a flag calls instead. */
+export function operationsOf(command: Command): string[] {
+  return [operationNames.get(command), insteadNames.get(command)].filter((name) => name !== undefined);
+}
+
 /** The operation a command wraps, or undefined for a command registerOperationCommand did not create. */
 export function operationOf(command: Command): string | undefined {
   return operationNames.get(command);
@@ -160,9 +168,9 @@ function issueText(error: ZodError, labels: ReadonlyMap<string, string>): string
     .join('\n');
 }
 
-/** Registers `operation` as the command `spec.name` under `parent` and returns the new command. */
-export function registerOperationCommand(parent: Command, operation: AnyOperation, spec: CommandSpec): Command {
-  const command = parent.command(spec.name).description(operation.description);
+/** Registers `wrapped` as the command `spec.name` under `parent` and returns the new command. */
+export function registerOperationCommand(parent: Command, wrapped: AnyOperation, spec: CommandSpec): Command {
+  const command = parent.command(spec.name).description(wrapped.description);
   const labels = new Map<string, string>();
   for (const arg of spec.arguments ?? []) {
     const shown = arg.optional === true ? `[${arg.name}]` : `<${arg.name}>`;
@@ -179,7 +187,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .option('--json', 'print the result as JSON')
     .option('-y, --yes', 'confirm without asking, where the operation allows a script to confirm');
-  if (operation.setup !== undefined) {
+  if (wrapped.setup !== undefined) {
     command.option(
       '--answers <file>',
       'take the setup answers from a file and ask nothing; a protected value is named by a <field>_FILE key, never written in it',
@@ -187,10 +195,10 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
   }
   const follow = spec.follow ? new Option(spec.follow.flags, spec.follow.description) : undefined;
   if (follow) command.addOption(follow);
-  operationNames.set(command, operation.name);
-  const untrusted = untrustedPaths(operation.output)
-    .filter((p) => p.source !== 'operator')
-    .map((p) => p.path);
+  const instead = spec.instead ? new Option(spec.instead.flags, spec.instead.description) : undefined;
+  if (instead) command.addOption(instead);
+  operationNames.set(command, wrapped.name);
+  if (spec.instead) insteadNames.set(command, spec.instead.operation.name);
 
   command.action(async (...args: unknown[]) => {
     const self = args.at(-1) as Command;
@@ -198,6 +206,11 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
     const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
+    const switched = instead !== undefined && self.getOptionValue(instead.attributeName()) === true;
+    const operation = switched && spec.instead !== undefined ? spec.instead.operation : wrapped;
+    const untrusted = untrustedPaths(operation.output)
+      .filter((p) => p.source !== 'operator')
+      .map((p) => p.path);
     let input: Record<string, unknown> = {};
     (spec.arguments ?? []).forEach((arg, i) => {
       if (args[i] !== undefined) input[arg.field] = args[i];

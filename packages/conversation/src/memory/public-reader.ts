@@ -13,7 +13,12 @@
 //   cannot change what the adapter stores.
 // Exported from the optional `@cardea/conversation/public` entry only.
 import type { MemoryCapability } from './contract.js';
-import { type PublicEntry, type PublicKnowledgeReader, parsePublicEntry } from './public-entry.js';
+import {
+  PUBLIC_SEARCH_MAX_LIMIT,
+  type PublicEntry,
+  type PublicKnowledgeReader,
+  parsePublicEntry,
+} from './public-entry.js';
 
 /** How long a public read may take before the guarded reader gives up and answers empty. A constant, not a setting (D38). */
 export const PUBLIC_READER_TIMEOUT_MS = 2000;
@@ -58,9 +63,12 @@ function guardEntry(value: unknown): PublicEntry | undefined {
   }
 }
 
+/** What the guard needs of a memory: its public reader and nothing else. */
+export type PublicSource = Pick<MemoryCapability, 'public'>;
+
 /** The adapter's public reader, fetched fresh for this one request. */
 async function currentReader(
-  getMemory: () => Promise<MemoryCapability | undefined>,
+  getMemory: () => Promise<PublicSource | undefined>,
 ): Promise<PublicKnowledgeReader | undefined> {
   const memory = await getMemory();
   return memory?.public();
@@ -70,13 +78,12 @@ async function currentReader(
  * A `PublicKnowledgeReader` over whatever memory `getMemory` returns at the time of each call.
  * It strict-parses, strips extra fields, clones and freezes every entry, and fails closed to an
  * empty answer when the memory is missing, throws or does not answer within `PUBLIC_READER_TIMEOUT_MS`.
+ * `search` is always there and answers empty when the memory has none.
  */
-export function guardedPublicReader(getMemory: () => Promise<MemoryCapability | undefined>): PublicKnowledgeReader {
-  const list = async (): Promise<readonly PublicEntry[]> => {
-    const raw = await withinTimeout(async () => {
-      const reader = await currentReader(getMemory);
-      return reader === undefined ? [] : await reader.list();
-    });
+export function guardedPublicReader(
+  getMemory: () => Promise<PublicSource | undefined>,
+): Required<PublicKnowledgeReader> {
+  const guardList = (raw: unknown): readonly PublicEntry[] => {
     if (raw === TIMED_OUT || !Array.isArray(raw)) return Object.freeze([]);
     const entries: PublicEntry[] = [];
     const seen = new Set<string>();
@@ -87,6 +94,30 @@ export function guardedPublicReader(getMemory: () => Promise<MemoryCapability | 
       entries.push(entry);
     }
     return Object.freeze(entries);
+  };
+
+  const list = async (): Promise<readonly PublicEntry[]> =>
+    guardList(
+      await withinTimeout(async () => {
+        const reader = await currentReader(getMemory);
+        return reader === undefined ? [] : await reader.list();
+      }),
+    );
+
+  const search = async (query: string, opts?: { limit?: number }): Promise<readonly PublicEntry[]> => {
+    if (typeof query !== 'string') return Object.freeze([]);
+    const wanted = opts?.limit ?? PUBLIC_SEARCH_MAX_LIMIT;
+    const limit = Number.isFinite(wanted)
+      ? Math.min(Math.max(1, Math.trunc(wanted)), PUBLIC_SEARCH_MAX_LIMIT)
+      : PUBLIC_SEARCH_MAX_LIMIT;
+    const entries = guardList(
+      await withinTimeout(async () => {
+        const reader = await currentReader(getMemory);
+        return reader?.search === undefined ? [] : await reader.search(query, { limit });
+      }),
+    );
+    // An adapter that answers with more than it was asked for is cut to the limit.
+    return entries.length <= limit ? entries : Object.freeze(entries.slice(0, limit));
   };
 
   const get = async (id: string): Promise<PublicEntry | undefined> => {
@@ -101,5 +132,5 @@ export function guardedPublicReader(getMemory: () => Promise<MemoryCapability | 
     return entry?.id === id ? entry : undefined;
   };
 
-  return Object.freeze({ list, get });
+  return Object.freeze({ list, get, search });
 }
