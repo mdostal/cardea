@@ -248,11 +248,13 @@ describe('R0.7 listeners and trust boundary', () => {
     );
     expect(builders.map((file) => relative(appSrc, file))).toEqual([join('core', 'main.ts')]);
 
-    // The operator routes snapshot is unchanged: nothing of the mount is on the operator listener.
+    // Nothing of the mount is on the operator listener: its routes are the operator's own (the event
+    // stream of ui-sse-stream, status and health) and nothing else.
     const snapshot = JSON.parse(
       readFileSync(new URL('../http/operator-routes.snapshot.json', import.meta.url), 'utf8'),
     ) as unknown;
     expect(snapshot).toEqual([
+      { method: 'GET', url: '/api/v1/events/stream' },
       { method: 'GET', url: '/api/v1/status' },
       { method: 'GET', url: '/health' },
     ]);
