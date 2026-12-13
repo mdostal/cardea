@@ -337,7 +337,7 @@ function receptionistDirs(home: HomePath): string[] {
     .map((name) => join(root, name))
     .filter((path) => {
       const stat = statOrUndefined(path);
-      return stat !== undefined && stat.isDirectory() && !stat.isSymbolicLink();
+      return stat?.isDirectory() === true;
     });
 }
 

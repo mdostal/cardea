@@ -47,7 +47,7 @@ export async function cardea(env: NodeJS.ProcessEnv, ...argv: string[]): Promise
   let exitCode = 0;
   const runtime: CliRuntime = {
     registry: operations,
-    services: cliServices(),
+    services: cliServices(env),
     env,
     startService: startForTest(env),
     stdout: (text) => out.push(text),

@@ -66,6 +66,8 @@ export interface CommandSpec {
     description: string;
     next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
   };
+  /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
+  exitCode?(output: unknown): number;
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -154,6 +156,8 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       while (next !== undefined) {
         const output = await runtime.registry.invoke(ctx, operation.name, next, { confirmed });
         runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const code = spec.exitCode?.(output) ?? 0;
+        if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;
       }
     } catch (error) {

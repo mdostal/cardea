@@ -30,6 +30,7 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
       { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
     ]),
     receptionistStatus: vi.fn(async () => [{ slug: 'studio', brand: 'Example Studio', state: 'ready' as const }]),
+    doctor: vi.fn(async () => [{ level: 'ok' as const, message: 'all good' }]),
     listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
