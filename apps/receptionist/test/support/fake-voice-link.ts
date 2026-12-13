@@ -51,6 +51,11 @@ export class FakeVoiceWorker {
     this.send({ t: 'interrupted', heard });
   }
 
+  /** The receptionist (`agent`) or the caller started (`on`) or stopped speaking, as the worker hears it. */
+  speaking(who: 'agent' | 'caller', on: boolean): void {
+    this.send({ t: 'speaking', who, on });
+  }
+
   /** The caller left the room or closed the page. */
   hangUp(): void {
     this.leave();

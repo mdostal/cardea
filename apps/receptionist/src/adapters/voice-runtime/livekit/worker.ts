@@ -33,7 +33,7 @@ import {
 } from '@livekit/agents';
 import * as openai from '@livekit/agents-plugin-openai';
 import * as silero from '@livekit/agents-plugin-silero';
-import { type CardeaMessage, connectLink, type WorkerLink } from './link.js';
+import { type CardeaMessage, connectLink, speechChange, type WorkerLink } from './link.js';
 
 /** The worker's settings, read once from its environment. */
 export interface WorkerEnv {
@@ -170,6 +170,14 @@ export default defineAgent({
         firstAudioSent = true;
         link.send({ t: 'first_audio', atMs: Date.now() });
       }
+      // Cardea counts silence only while nobody is speaking, so it is told when the agent starts and stops.
+      const change = speechChange('agent', ev.oldState, ev.newState);
+      if (change) link.send(change);
+    });
+    // The same for the caller, from voice activity detection: a long answer is not silence.
+    session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
+      const change = speechChange('caller', ev.oldState, ev.newState);
+      if (change) link.send(change);
     });
     // An interrupted reply is kept with only the words the caller heard; that is the barge-in's heard text.
     session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (ev) => {

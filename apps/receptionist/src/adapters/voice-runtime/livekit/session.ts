@@ -47,7 +47,10 @@ export interface VoiceSession {
   terminate(reasonCode: string, opts?: { speak?: string }): void;
 }
 
-/** How often the session polls the conversation for silence and duration limits. */
+/**
+ * How often the session polls the conversation for silence and duration limits. While the worker
+ * reports that the receptionist or the caller is speaking, each poll first tells the engine so.
+ */
 export const TICK_MS = 1000;
 
 const quietLog: VoiceLog = { warn: () => {} };
@@ -63,6 +66,8 @@ export function createVoiceSession(
   let ended = false;
   let inFlight: AbortController | undefined;
   let queue: Promise<void> = Promise.resolve();
+  /** Who is speaking right now, as the worker last reported it. */
+  const speaking = { agent: false, caller: false };
 
   let resolveDone: (end: VoiceEnd) => void = () => {};
   const done = new Promise<VoiceEnd>((resolve) => {
@@ -155,6 +160,11 @@ export function createVoiceSession(
       case 'first_audio':
         emit({ type: 'first_audio', atMs: message.atMs });
         return;
+      case 'speaking':
+        speaking[message.who] = message.on;
+        // Starting or stopping, the silence limit counts from this moment.
+        conversation.noteActivity?.();
+        return;
       case 'left':
         finish({ by: 'caller', reasonCode: 'caller_left', how: { by: 'caller_hung_up' } });
         return;
@@ -164,6 +174,9 @@ export function createVoiceSession(
   const timers = (() => {
     const handle = opts.timers.setInterval(() => {
       if (ended) return;
+      // Speech is not silence. The duration limit is not held back by this, so a worker stuck on
+      // "speaking" cannot keep the call open past it.
+      if (speaking.agent || speaking.caller) conversation.noteActivity?.();
       const verdict = conversation.tick();
       if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) endForLimit(verdict.reason);
     }, TICK_MS);
