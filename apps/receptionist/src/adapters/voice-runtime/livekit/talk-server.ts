@@ -8,7 +8,6 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
@@ -53,15 +52,15 @@ interface Grant {
 
 /**
  * The page files under `apps/receptionist/web/` (the same depth from `src/` and `dist/`) and the
- * `livekit-client` UMD bundle's path in `node_modules`. The bundle is resolved as a file to serve, never
- * imported here.
+ * `livekit-client` UMD bundle's path in `node_modules`: the package's ESM entry is resolved and the UMD
+ * bundle beside it in `dist/` is served. The bundle is a file to serve, never imported here.
  */
 export function talkAssets(): TalkServerOptions['assets'] {
   const web = fileURLToPath(new URL('../../../../web/', import.meta.url));
   return {
     html: `${web}talk.html`,
     js: `${web}talk.js`,
-    client: createRequire(import.meta.url).resolve('livekit-client'),
+    client: fileURLToPath(new URL('livekit-client.umd.js', import.meta.resolve('livekit-client'))),
   };
 }
 

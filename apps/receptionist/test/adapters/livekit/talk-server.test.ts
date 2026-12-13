@@ -93,7 +93,7 @@ describe('livekit talk server', () => {
 
     // A non-loopback Host (DNS rebinding) or Origin (another site) is refused and spends nothing.
     const guarded = server.issue('talk-example-4');
-    for (const headers of [
+    for (const headers of <Record<string, string>[]>[
       { host: `cardea.example.com:${port}` },
       { host: `127.0.0.1:${port + 1}` },
       { origin: 'http://attacker.example' },

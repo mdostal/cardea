@@ -5,8 +5,9 @@
 import { type ContactRef, defaultLimits, type LlmRequest, rulesHash, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { type BridgeChunk, createEngineLlmNode } from '../../../src/adapters/voice-runtime/livekit/bridge.js';
-import { createConversationHost, unsafeDevGuard } from '../../../src/channels/host.js';
+import { createConversationHost } from '../../../src/channels/host.js';
 import { SCRIPT_EPOCH_MS, scriptedLlm } from '../../../src/channels/scripted.js';
+import { createSafetyFactories } from '../../../src/safety/factories.js';
 import { createScreeningPolicy } from '../../../src/screening/index.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { createScriptedConversation, scriptedModel } from '../../support/scripted-conversation.js';
@@ -78,6 +79,7 @@ describe('livekit bridge', () => {
     const inner = scriptedLlm(decisions);
     const requests: LlmRequest<unknown>[] = [];
     let nextId = 0;
+    const safety = createSafetyFactories({ limits: defaultLimits, clock: { now: () => SCRIPT_EPOCH_MS } });
     const host = createConversationHost({
       loadConfig: async () => config,
       llm: async () => ({
@@ -90,7 +92,8 @@ describe('livekit bridge', () => {
       clock: { now: () => SCRIPT_EPOCH_MS },
       newId: () => `voice-${++nextId}`,
       outcomeSink: { record: async () => {} },
-      guardFactory: (info) => unsafeDevGuard('test', info, { numbers: [], secrets: [] }),
+      guardFactory: safety.guardFactory,
+      monitorFactory: safety.monitorFactory,
       limits: defaultLimits,
     });
     const conversation = await host.begin({ channelSessionRef: 'talk-example-1', contact: CONTACT });
