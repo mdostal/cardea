@@ -13,6 +13,7 @@ import {
 } from './ops/calls-live.js';
 import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
+import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
@@ -84,6 +85,9 @@ export const ALL_OPERATIONS = [
   callsLiveForwardOperation,
   callsLiveEndOperation,
   knowledgePublicOperation,
+  contactsForgetOperation,
+  memoryExportOperation,
+  retentionRunOperation,
   wizardNextOperation,
   numbersSearchOperation,
   numbersBuyOperation,

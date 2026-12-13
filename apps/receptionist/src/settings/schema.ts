@@ -86,6 +86,28 @@ const safety = z.strictObject({
   operator_segments: z.array(z.string().max(4000)).max(64),
 });
 
+/** How many days a period may be. */
+export const RETENTION_DAYS_MAX = 3650;
+
+const days = (name: string) =>
+  z
+    .number({
+      error: () => `retention.${name} must be a whole number of days from 1 to ${RETENTION_DAYS_MAX}, or keep`,
+    })
+    .int()
+    .min(1)
+    .max(RETENTION_DAYS_MAX)
+    .nullable()
+    .default(null);
+
+/** How long what is stored about callers is kept, in days; null keeps it. */
+const retention = z.strictObject({
+  transcripts_days: days('transcripts_days'),
+  contacts_days: days('contacts_days'),
+  recordings_days: days('recordings_days'),
+});
+export type RetentionSettings = z.infer<typeof retention>;
+
 const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
 
 export const settingsDocument = z.strictObject({
@@ -95,11 +117,18 @@ export const settingsDocument = z.strictObject({
   response_rules: responseRules,
   recording,
   safety,
+  /** Optional: a document without it keeps everything (`retentionOf`). */
+  retention: retention.optional(),
   adapters: z.record(capabilityId, adapterChoice.nullable()),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export type AdapterChoice = z.infer<typeof adapterChoice>;
+
+/** The retention periods of a document; every one is null, keep, unless the operator set it. */
+export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {
+  return document.retention ?? { transcripts_days: null, contacts_days: null, recordings_days: null };
+}
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */
 export function describeIssues(error: z.ZodError): string {

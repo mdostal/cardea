@@ -7,7 +7,7 @@ import { removeReceptionist } from '../../lifecycle/remove.js';
 import { drainThroughService } from '../../lifecycle/service-drain.js';
 import { buildErasureStatement } from '../../lifecycle/statement.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
-import type { Operation } from '../types.js';
+import { type Operation, surfaceOf } from '../types.js';
 import { slugField } from './fields.js';
 
 const statementSchema = z.strictObject({
@@ -43,7 +43,7 @@ export const receptionistBackupOperation: Operation<typeof backupInput, typeof b
     const result = await backupReceptionist(ctx.home, {
       slug: input.slug,
       to: input.to,
-      via: ctx.via,
+      via: surfaceOf(ctx),
       ...(ctx.services.wizard?.registry ? { adapterRegistry: ctx.services.wizard.registry } : {}),
     });
     if (!result.ok) throw new OperationError(result.reason);
@@ -86,7 +86,7 @@ export const receptionistRestoreOperation: Operation<typeof restoreInput, typeof
     const result = await restoreReceptionist(ctx.home, {
       from: input.from,
       ...(input.as !== undefined ? { asSlug: input.as } : {}),
-      via: ctx.via,
+      via: surfaceOf(ctx),
       actor: ctx.actor,
     });
     if (!result.ok) throw new OperationError(result.reason);
@@ -155,7 +155,7 @@ export const receptionistRemoveOperation: Operation<typeof removeInput, typeof r
   async handler(ctx, input) {
     const result = await removeReceptionist(ctx.home, {
       slug: input.slug,
-      via: ctx.via,
+      via: surfaceOf(ctx),
       ...(input.backupTo !== undefined ? { backupTo: input.backupTo } : {}),
       ...(input.now !== undefined ? { now: input.now } : {}),
       ...(input.drainSeconds !== undefined ? { drainSeconds: input.drainSeconds } : {}),

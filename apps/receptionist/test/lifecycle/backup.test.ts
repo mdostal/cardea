@@ -1,8 +1,11 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
+import { instanceServices } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { backupReceptionist, MANIFEST_FILE } from '../../src/lifecycle/backup-restore.js';
+import { operations } from '../../src/operations/index.js';
 import {
   openReceptionistStore,
   RECEPTIONIST_APPLICATION_ID,
@@ -100,5 +103,27 @@ describe('receptionist.backup (M5.78)', () => {
     // Over API, target outside <home>/backups/ is refused.
     const apiRefused = await backupReceptionist(home, { slug, to: dest, via: 'api' });
     expect(apiRefused.ok).toBe(false);
+  });
+
+  it('an approved request keeps the limits of the surface that asked', async () => {
+    const home = scratch('cardea-backup-approved-') as HomePath;
+    await seedReceptionist(home, 'studio', { calls: 1 });
+    const dest = scratch('cardea-backup-elsewhere-');
+    const port = createTerminalApprovals({ home, ops: operations, services: instanceServices({}) });
+    const ask = (to: string) =>
+      port.request({
+        operation: 'receptionist.backup',
+        receptionistSlug: 'studio',
+        input: { slug: 'studio', to },
+        summary: 'Back up studio',
+        surface: 'api',
+      });
+    const outside = await ask(dest);
+    await expect(port.approve(outside.id, 'operator')).rejects.toThrow(/backups/);
+    expect(readdirSync(dest)).toEqual([]);
+
+    const inside = await ask(join(home, 'backups'));
+    expect(await port.approve(inside.id, 'operator')).toMatchObject({ ok: true });
+    expect(readdirSync(join(home, 'backups'))).toHaveLength(1);
   });
 });

@@ -25,6 +25,7 @@ import {
 import { type ConversationEventBus, forwardReports, runtimeEventSink } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
+import type { CallRecorder } from '../recording/host.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -72,6 +73,25 @@ function phoneReports(bus: ConversationEventBus): PhoneCallReports {
   };
 }
 
+/** The carrier's recorder over a receptionist's stored account; undefined when its numbers are on no carrier that records. */
+export async function storedRecorder(
+  deps: Pick<StoredPhoneDeps, 'slug' | 'runtime' | 'registry'>,
+): Promise<CallRecorder | undefined> {
+  const { slug, runtime, registry } = deps;
+  const numbers = registry.get(NUMBERS_TWILIO_ID);
+  const usesTwilioNumbers = (await runtime.choose(slug, 'numbers'))?.adapterId === NUMBERS_TWILIO_ID;
+  if (numbers === undefined || !usesTwilioNumbers) return undefined;
+  return createTwilioRecorder({
+    ...(twilioHttpClientOf(numbers) === undefined ? {} : { httpClient: twilioHttpClientOf(numbers) }),
+    async credentials() {
+      const scoped = runtime.access.secretsFor(slug, numbers);
+      const accountSid = await scoped.get(TWILIO_SECRET_NAMES.accountSid);
+      const authToken = await scoped.get(TWILIO_SECRET_NAMES.authToken);
+      return accountSid === undefined || authToken === undefined ? undefined : { accountSid, authToken };
+    },
+  });
+}
+
 /**
  * Everything one receptionist's phone channel needs besides its own settings and its own secret,
  * with the conversation host it runs on. Fails, naming the fix, when the receptionist's settings
@@ -93,20 +113,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
   };
 
   // The carrier records the call under the operator's own account, with the account the number is on.
-  const numbers = registry.get(NUMBERS_TWILIO_ID);
-  const usesTwilioNumbers = (await runtime.choose(slug, 'numbers'))?.adapterId === NUMBERS_TWILIO_ID;
-  const recorder =
-    numbers !== undefined && usesTwilioNumbers
-      ? createTwilioRecorder({
-          ...(twilioHttpClientOf(numbers) === undefined ? {} : { httpClient: twilioHttpClientOf(numbers) }),
-          async credentials() {
-            const scoped = runtime.access.secretsFor(slug, numbers);
-            const accountSid = await scoped.get(TWILIO_SECRET_NAMES.accountSid);
-            const authToken = await scoped.get(TWILIO_SECRET_NAMES.authToken);
-            return accountSid === undefined || authToken === undefined ? undefined : { accountSid, authToken };
-          },
-        })
-      : undefined;
+  const recorder = await storedRecorder({ slug, runtime, registry });
 
   const clock = { now: () => Date.now() };
   // The channel is opened over this wiring, so the operator's output gets to know it afterwards.

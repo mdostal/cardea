@@ -59,6 +59,11 @@ export class RecordingNotChosenError extends Error {
 export interface CallRecorder {
   start(channelSessionRef: string): Promise<{ recordingId: string }>;
   stop(channelSessionRef: string, recordingId: string): Promise<void>;
+  /**
+   * Deletes a finished recording at the carrier, for good. Absent when the carrier offers no deletion.
+   * Resolves when the carrier no longer has it, also when it was already gone.
+   */
+  delete?(recordingId: string): Promise<void>;
 }
 
 export interface RecordingPath {

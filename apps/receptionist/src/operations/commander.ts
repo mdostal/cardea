@@ -267,7 +267,7 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       // A person who confirmed the change at the wizard's review is not asked a second time.
       const confirmedVia: ConfirmedVia | undefined = reviewed
         ? 'prompt'
-        : await confirmation(operation, input, opts.yes === true, runtime);
+        : await confirmation(operation, input, opts.yes === true, runtime, home);
       const ctx = createOperationContext({
         home,
         via: 'cli',
@@ -371,13 +371,18 @@ async function confirmation(
   input: Record<string, unknown>,
   yes: boolean,
   runtime: CliRuntime,
+  home: HomePath,
 ): Promise<ConfirmedVia | undefined> {
   const confirm = operation.confirm;
   if (confirm === undefined) return undefined;
   const parsed = operation.input.safeParse(input);
   // An invalid input fails in invoke with the field errors.
   if (!parsed.success || !confirm.required(parsed.data)) return undefined;
-  const description = confirm.describe(parsed.data);
+  let description = confirm.describe(parsed.data);
+  if (confirm.preview !== undefined) {
+    const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
+    description = `${description}\n${await confirm.preview(ctx, parsed.data)}\n`;
+  }
   const scriptable = isScriptable(confirm, parsed.data);
   if (yes && scriptable) return 'yes-flag';
   if (yes || runtime.confirm === undefined) {

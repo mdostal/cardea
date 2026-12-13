@@ -127,6 +127,6 @@ When the host finishes the session, the recorder takes the session's events out 
 
 After a `recording.state` stop, `markStored` decides what is kept: text events (`turn.heard`, `reply.spoken`, `reply.translated`, `translation.ready`) are not written at all, other events are written without their text, and the stop, `message.taken` and `session.ended` are kept whole. Live readers see the same events with `stored: false` on the ones that will not be kept.
 
-The operations `calls.live.list` and `calls.events` read the journal and the store; see [control-surfaces.md](control-surfaces.md#live-calls-and-call-events) for the commands, scopes and the quoted-text rule. Streaming (SSE), retention and incremental writes during a call are not built yet. `cardea talk` and the scripted channel still use a printing outcome sink, not `record`, so they keep no call record or events yet.
+The operations `calls.live.list` and `calls.events` read the journal and the store; see [control-surfaces.md](control-surfaces.md#live-calls-and-call-events) for the commands, scopes and the quoted-text rule. Stored events are deleted with their call's transcript (see [data-handling.md](data-handling.md)). Incremental writes during a call are not built yet. `cardea talk` and the scripted channel still use a printing outcome sink, not `record`, so they keep no call record or events yet.
 
 The public listener must not import `src/events`; `test/boundary/public-imports.test.ts` enforces it.

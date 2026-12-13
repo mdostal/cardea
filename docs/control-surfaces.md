@@ -115,7 +115,17 @@ Each operation reads only the named receptionist's own file (D10).
 | `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live` |
 | `calls.recording.start` | `cardea calls recording-start <slug> <session-id>` | `write`, with a confirmation; not on MCP | Speaks the recording announcement to the caller, then starts the audio recording of a live call: `recording: "recording"`. Refused once the caller asked to stop, and where the channel cannot record audio |
 
-A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept, and those after the operator started it again. Retention and deletion of these records come in E5.
+A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept, and those after the operator started it again.
+
+## Erasing, exporting and retention
+
+| Operation | CLI | Scopes | Returns |
+| --- | --- | --- | --- |
+| `contacts.forget` | `cardea contacts forget <slug> --phone <number>` (or `--email`, `--contact`) | `admin`, approval-required | How many rows of each kind were erased, and the ids of recordings the provider still holds |
+| `memory.export` | `cardea memory export <slug> --to <file>` | `admin`, approval-required | The file and its counts, never its contents. Over the API and MCP the file goes directly under `<home>/exports/` |
+| `retention.run` | `cardea retention run <slug> [--dry-run]` | `write` | What was deleted, or with `dry_run` what would be. It deletes only what the stored periods allow, and setting a period is approval-required |
+
+An approved request runs with the limits of the surface that asked: a file or directory asked for over the API must still be under `<home>/exports/` or `<home>/backups/`. Once an approval is decided or expires, what it asked for is removed from the approvals table. What these operations do is in [data-handling.md](data-handling.md).
 
 ## Knowledge and contacts
 

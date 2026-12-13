@@ -49,7 +49,10 @@ import {
   type AdapterChoice,
   LEVELS,
   parseSettingsDocument,
+  RETENTION_DAYS_MAX,
+  type RetentionSettings,
   RULE_BLOCK_NAME,
+  retentionOf,
   type SettingsDocument,
   SettingsError,
   TYPE_IDS,
@@ -249,6 +252,19 @@ const recordingFlag = (field: 'per_call_override' | 'announce'): Settable<boolea
   write: (document, value) => ({ ...document, recording: { ...document.recording, [field]: value } }),
 });
 
+/** A retention period: a shorter one deletes data sooner, so it needs a confirmation. */
+const retentionDays = (field: keyof RetentionSettings): Settable<number | null> => ({
+  allowed: `a whole number of days from 1 to ${RETENTION_DAYS_MAX}, or keep`,
+  parse: (value) => {
+    if (value === 'keep') return null;
+    const days = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : Number.NaN;
+    return days <= RETENTION_DAYS_MAX ? days : INVALID;
+  },
+  read: (document) => retentionOf(document)[field],
+  write: (document, value) => ({ ...document, retention: { ...retentionOf(document), [field]: value } }),
+  raises: (from, to) => to !== null && (from === null || to < from),
+});
+
 /** A change of the safety block: audited as the rules hash before and after, never the text. */
 const safetyChange = (
   auditKey: 'rules_version' | 'operator_segments',
@@ -293,6 +309,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
+  'retention.transcripts_days': retentionDays('transcripts_days'),
+  'retention.contacts_days': retentionDays('contacts_days'),
+  'retention.recordings_days': retentionDays('recordings_days'),
   'safety.rules_version': safetyChange('rules_version', {
     allowed: `${SHIPPED_RULES_VERSIONS.join(' or ')} (the rules versions this build ships)`,
     parse: (value, { safety }) => {
@@ -373,6 +392,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     },
     { setting: 'recording.per_call_override', value: document.recording.per_call_override },
     { setting: 'recording.announce', value: document.recording.announce },
+    ...Object.entries(retentionOf(document)).map(([field, days]) => ({
+      setting: `retention.${field}`,
+      value: days ?? 'keep',
+    })),
     { setting: 'safety.rules_version', value: document.safety.rules_version },
     {
       setting: 'safety.rules_hash',
@@ -546,7 +569,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         if (raised && key === 'response_rules.may_respond' && !(by.via === 'cli' && by.confirmedVia === 'prompt')) {
           throw needsAPerson(key);
         }
-        if (raised && by.confirmedVia === undefined) throw needsConfirmation(`raising ${key}`);
+        if (raised && by.confirmedVia === undefined)
+          throw needsConfirmation(`${key.startsWith('retention.') ? 'shortening' : 'raising'} ${key}`);
         const next = settable.write(current, to);
         const { audited } = settable;
         const values = audited

@@ -156,7 +156,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // Imports: the settings modules are reached from the composition root (to build the operation
     // services for the CLI and the running service), the create path (to seed a new receptionist) and
     // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
-    // receptionist it made; settings.set imports only the protected keys. The one reader is the recording reader.
+    // receptionist it made; the retention sweep reads its periods; settings.set imports only the protected keys. The one reader is the recording reader.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -167,6 +167,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .sort();
     expect(importers).toEqual([
       join('cli', 'services.ts'),
+      join('core', 'data-handling.ts'),
       join('core', 'init.ts'),
       join('core', 'main.ts'),
       join('core', 'receptionist-runtime.ts'),

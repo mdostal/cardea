@@ -24,6 +24,7 @@ const CHECKED = [
   'docs/memory.md',
   'docs/knowledge.md',
   'docs/receptionist-lifecycle.md',
+  'docs/data-handling.md',
   'docs/handoff-epic-2.md',
   'packages/conversation/README.md',
   '.pHive/CONTEXT.md',

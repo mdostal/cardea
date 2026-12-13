@@ -53,6 +53,7 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
+import { hasRetentionPeriod, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   coreServices,
@@ -202,6 +203,7 @@ export function instanceServices(
     },
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
+    dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -447,6 +449,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     throw error;
   }
 
+  // What is older than a receptionist's retention period is deleted now and once a day.
+  const retention: RetentionSchedule = startRetention({
+    receptionists: () => receptionistStatus(home),
+    expires: (slug) => hasRetentionPeriod(home, slug),
+    open: (slug) => openDataHandling(mechanism, home, slug),
+    log: logger,
+  });
+
   return {
     operatorUrl: urlOf(listeners.operator),
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
@@ -461,6 +471,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
+        await retention.stop();
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.

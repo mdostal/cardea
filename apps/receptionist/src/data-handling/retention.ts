@@ -1,0 +1,190 @@
+// The retention sweep (plan section 4.9). Everything is kept until the operator sets a period. Then
+// what is older is deleted: the words of a call (its turns, events and summary; the row keeps the
+// outcome), its recordings, and contacts nobody gave a relation to that have been idle for the period.
+// The plan is made first and then carried out, so a dry run reports what a run would delete.
+import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
+import { clearWriteAheadLog } from '../store/sqlite.js';
+import { type DataScope, eraseFound, NOTES } from './erase.js';
+import {
+  callsOf,
+  countPerson,
+  type FoundPerson,
+  findPerson,
+  type RecordedCallRow,
+  readPeople,
+  toRecordedCall,
+} from './person.js';
+import { eraseRecording } from './recordings.js';
+import { type DataHandlingBy, DataHandlingRefusal, type RetentionReport } from './types.js';
+
+export type RetentionPeriods = RetentionReport['periods'];
+
+/** Where a person node keeps the operator's relation to them; the closed values are in knowledge/kinds.ts. */
+export const RELATION_PROP = 'operator_relation';
+
+/** The relation values that give a person nothing: an import made them, or nobody knows. */
+const UNPRIVILEGED = new Set(['imported', 'unknown']);
+
+const DAY_MS = 86_400_000;
+
+const before = (now: Date, days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
+
+/** The people whose period has passed: no operator-set relation, and nothing heard of them since `cutoff`. */
+async function idlePeople(scope: DataScope, cutoff: string): Promise<FoundPerson[] | undefined> {
+  const { memory } = scope;
+  if (!memory.features().erase || memory.forget === undefined) return undefined;
+  const read = await readPeople(memory, scope.salt);
+  if (read === undefined) return undefined;
+  const privileged = new Set<string>();
+  for (const { node, contactIds } of read.people) {
+    if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) for (const id of contactIds) privileged.add(id);
+  }
+  const idle: FoundPerson[] = [];
+  for (const { node, contactIds } of read.people) {
+    if (!UNPRIVILEGED.has(String(node.props[RELATION_PROP]))) continue;
+    // A number shared with somebody the operator gave a relation to keeps both.
+    if (contactIds.some((id) => privileged.has(id))) continue;
+    const last = await scope.db.get<{ at: string | null }>(
+      `select max(at) as at from (
+         select max(ended_at) as at from calls where contact_id in (select value from json_each(?))
+         union all select max(created_at) from messages where contact_id in (select value from json_each(?)))`,
+      [JSON.stringify(contactIds), JSON.stringify(contactIds)],
+    );
+    const heard = [node.created_at, last?.at ?? '', ...contactIds.map((id) => read.lastInteraction.get(id) ?? '')];
+    if (heard.some((at) => at >= cutoff)) continue;
+    const [first] = contactIds;
+    const found =
+      first === undefined
+        ? { contactIds: [], nodeIds: [node.id], localNodeIds: scope.ownGraph ? [node.id] : [] }
+        : await findPerson(scope.db, scope, { contact: first });
+    idle.push(found);
+  }
+  return idle;
+}
+
+/** Runs the sweep, or with `dryRun` reports what it would delete and changes nothing. */
+export async function sweep(
+  scope: DataScope,
+  periods: RetentionPeriods,
+  opts: { dryRun: boolean },
+  by: DataHandlingBy,
+): Promise<RetentionReport> {
+  const { db } = scope;
+  const now = scope.now();
+  const notes: string[] = [];
+  const report: RetentionReport = {
+    dryRun: opts.dryRun,
+    periods,
+    transcripts: { calls: 0, turns: 0, events: 0 },
+    recordings: { due: 0, deleted: 0, held: 0 },
+    contacts: { people: 0, calls: 0, messages: 0 },
+    notes,
+  };
+  if (Object.values(periods).every((days) => days === null)) {
+    notes.push('No retention period is set, so everything is kept.');
+    return report;
+  }
+
+  let people: FoundPerson[] = [];
+  if (periods.contacts_days !== null) {
+    const idle = await idlePeople(scope, before(now, periods.contacts_days));
+    if (idle === undefined) notes.push(`${scope.adapterId} cannot list and erase contacts, so none expire.`);
+    else people = idle;
+  }
+  const leaving = new Set<string>();
+  for (const person of people) {
+    const counts = await countPerson(db, person);
+    report.contacts.people += 1;
+    report.contacts.calls += counts.calls;
+    report.contacts.messages += counts.messages;
+    for (const call of await callsOf(db, person.contactIds)) leaving.add(call.id);
+  }
+
+  // A call of a person who is erased goes with them, so it is not counted twice.
+  let transcripts: string[] = [];
+  if (periods.transcripts_days !== null) {
+    const rows = await db.all<{ id: string }>(
+      `select id from calls c where ended_at < ? and (summary is not null
+         or exists (select 1 from call_turns t where t.call_id = c.id)
+         or exists (select 1 from call_events e where e.call_id = c.id))`,
+      [before(now, periods.transcripts_days)],
+    );
+    transcripts = rows.map((row) => row.id).filter((id) => !leaving.has(id));
+    const ids = JSON.stringify(transcripts);
+    const count = async (table: 'call_turns' | 'call_events') =>
+      Number(
+        (
+          await db.get<{ n: number }>(
+            `select count(*) as n from ${table} where call_id in (select value from json_each(?))`,
+            [ids],
+          )
+        )?.n ?? 0,
+      );
+    report.transcripts = {
+      calls: transcripts.length,
+      turns: await count('call_turns'),
+      events: await count('call_events'),
+    };
+  }
+
+  let recorded: ReturnType<typeof toRecordedCall>[] = [];
+  if (periods.recordings_days !== null) {
+    const rows = await db.all<RecordedCallRow>(
+      `select id, channel_id, audio_recording_id, more_audio_recording_ids from calls
+       where ended_at < ? and (audio_recording_id is not null or more_audio_recording_ids is not null)`,
+      [before(now, periods.recordings_days)],
+    );
+    recorded = rows.map(toRecordedCall).filter((call) => !leaving.has(call.id));
+    report.recordings.due = recorded.reduce((n, call) => n + call.recordingIds.length, 0);
+  }
+  if (opts.dryRun) return report;
+
+  for (const person of people) await eraseFound(scope, person, by);
+
+  for (const call of recorded) {
+    const held: string[] = [];
+    for (const id of call.recordingIds) {
+      let outcome: 'deleted' | 'held' = 'held';
+      try {
+        outcome = await eraseRecording(scope, call, id);
+      } catch (error) {
+        // The carrier cannot be reached now: the id stays and the next sweep tries again.
+        if (!(error instanceof DataHandlingRefusal)) throw error;
+      }
+      report.recordings[outcome]++;
+      if (outcome === 'held') held.push(id);
+    }
+    // The ids of recordings the provider still holds stay, or nobody could find them again.
+    await db.run('update calls set audio_recording_id = ?, more_audio_recording_ids = ? where id = ?', [
+      held[0] ?? null,
+      held.length > 1 ? JSON.stringify(held.slice(1)) : null,
+      call.id,
+    ]);
+  }
+  if (report.recordings.held > 0) {
+    notes.push('Some recordings past their period are still held by the provider; their ids stay with the calls.');
+  }
+
+  await db.transaction(async (tx) => {
+    const ids = JSON.stringify(transcripts);
+    await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
+    await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
+    await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
+    await writeAudit(tx, {
+      kind: RETENTION_SWEPT,
+      receptionistId: scope.receptionistId,
+      at: now.toISOString(),
+      ...by,
+      counts: {
+        calls: report.transcripts.calls,
+        turns: report.transcripts.turns,
+        events: report.transcripts.events,
+        recordings_deleted: report.recordings.deleted,
+        recordings_held: report.recordings.held,
+        people: report.contacts.people,
+      },
+    });
+  });
+  if (!(await clearWriteAheadLog(db))) notes.push(NOTES.busy);
+  return report;
+}
