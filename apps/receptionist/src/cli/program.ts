@@ -12,6 +12,7 @@ import { registerCommands as registerReceptionist } from './commands/receptionis
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
 import { registerCommands as registerTalk } from './commands/talk.js';
+import { registerCommands as registerToken } from './commands/token.js';
 
 export function createProgram(runtime: CliRuntime): Command {
   const program = new Command('cardea').description('Cardea, the AI receptionist.');
@@ -30,6 +31,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerStart(program);
   registerStatus(program);
   registerDoctor(program);
+  registerToken(program);
   registerMessages(program);
   registerCalls(program);
   registerTalk(program);

@@ -73,6 +73,7 @@ export function adapterCli(home: HomePath, opts: AdapterMechanismOptions = {}): 
     listReceptionists: vi.fn(async () => []),
     receptionistStatus: vi.fn(async () => []),
     doctor: vi.fn(async () => []),
+    rotateOperatorToken: vi.fn(async () => ({ tokenId: 'sha256:000000000000' })),
     callRecords: vi.fn(async () => {
       throw new Error('callRecords is not used here');
     }),

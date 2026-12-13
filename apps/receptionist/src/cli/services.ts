@@ -5,6 +5,7 @@ import { runDoctor } from '../core/doctor.js';
 import { coreServices, isInitialised } from '../core/init.js';
 import { createAdapterMechanism, type StartedService, startService } from '../core/main.js';
 import { receptionistStatus } from '../core/status.js';
+import { rotateOperatorToken } from '../core/token.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationServices } from '../operations/types.js';
 
@@ -14,6 +15,7 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
   return {
     ...coreServices,
     receptionistStatus,
+    rotateOperatorToken,
     ...mechanism.services,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });

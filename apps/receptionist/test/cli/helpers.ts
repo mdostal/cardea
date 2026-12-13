@@ -42,6 +42,15 @@ function startForTest(env: NodeJS.ProcessEnv): NonNullable<CliRuntime['startServ
 }
 
 export async function cardea(env: NodeJS.ProcessEnv, ...argv: string[]): Promise<CliRun> {
+  return cardeaWith({}, env, ...argv);
+}
+
+/** `cardea` with runtime fields of the test's own, such as `isTerminal` and `ask`. */
+export async function cardeaWith(
+  overrides: Pick<CliRuntime, 'isTerminal' | 'ask'>,
+  env: NodeJS.ProcessEnv,
+  ...argv: string[]
+): Promise<CliRun> {
   const out: string[] = [];
   const err: string[] = [];
   let exitCode = 0;
@@ -50,6 +59,7 @@ export async function cardea(env: NodeJS.ProcessEnv, ...argv: string[]): Promise
     services: cliServices(env),
     env,
     startService: startForTest(env),
+    ...overrides,
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
     setExitCode: (code) => {

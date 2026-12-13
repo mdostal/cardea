@@ -24,6 +24,14 @@ export function assertHomeSafe(path: string): void {
   }
 }
 
+/**
+ * The git work tree that holds the real location of `path` (symlinks followed, a missing tail judged
+ * by its nearest existing ancestor), or undefined when there is none.
+ */
+export function gitWorkTreeOf(path: string): string | undefined {
+  return enclosingWorkTree(realpathOfNearest(resolve(path)));
+}
+
 /** Sets the process umask to 077. Call it before Cardea creates any file. */
 export function setPrivateUmask(): void {
   process.umask(PRIVATE_UMASK);
