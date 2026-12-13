@@ -47,8 +47,18 @@ it('every operation has a validated route', async () => {
     expect(res.body).not.toContain('outside text');
   }
   const status = await app.inject({ method: 'POST', url: '/api/v1/operations/status.get', headers, payload: {} });
-  expect(status.json()).toEqual({ receptionists: RECEPTIONISTS });
-  expect((await app.inject({ url: '/api/v1/status', headers })).json()).toEqual(status.json());
+  expect(status.json()).toEqual({
+    data: {
+      receptionists: RECEPTIONISTS.map(({ brand: _brand, ...rest }) => rest),
+    },
+    untrusted: Object.fromEntries(
+      RECEPTIONISTS.map((r, i) => [
+        `receptionists[${i}].brand`,
+        { text: r.brand, source: 'operator', truncated: false },
+      ]),
+    ),
+  });
+  expect((await app.inject({ url: '/api/v1/status', headers })).json()).toEqual({ receptionists: RECEPTIONISTS });
 });
 
 it('openapi document lists exactly the api operations', async () => {
@@ -96,7 +106,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   );
   const post = (name: string) =>
     app.inject({ method: 'POST', url: `/api/v1/operations/${name}`, headers, payload: {} });
-  expect((await post('context')).json()).toEqual({ ok: true });
+  expect((await post('context')).json()).toEqual({ data: { ok: true }, untrusted: {} });
   const invalid = await post('probe');
   expect(invalid.statusCode).toBeGreaterThanOrEqual(400);
   expect(invalid.body).not.toContain('outside text');
