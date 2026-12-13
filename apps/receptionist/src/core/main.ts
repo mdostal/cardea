@@ -1,5 +1,11 @@
 import type { AddressInfo } from 'node:net';
-import { type AdapterDescriptor, createRegistry, createResolver, type Registry } from '@cardea/conversation';
+import {
+  type AdapterDescriptor,
+  createRegistry,
+  createResolver,
+  type DoctorFinding,
+  type Registry,
+} from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { ADAPTERS } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
@@ -22,7 +28,7 @@ import {
   openHomeAccess,
   withFixedSecrets,
 } from './adapters.js';
-import type { AdapterFinding } from './doctor.js';
+import { type AdapterFinding, runDoctor } from './doctor.js';
 import { coreServices, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig } from './listen-config.js';
 import { receptionistStatus } from './status.js';
@@ -86,6 +92,43 @@ export function recordUiAudit(home: HomePath, kind: UiAuditKind): Promise<void> 
 }
 
 /**
+ * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
+ * what `doctor` checks the listener settings against.
+ */
+export function instanceServices(env: NodeJS.ProcessEnv, logger?: Logger): OperationServices {
+  const mechanism = createAdapterMechanism(logger ? { logger } : {});
+  return {
+    ...coreServices,
+    receptionistStatus,
+    rotateOperatorToken,
+    ...mechanism.services,
+    recordUiAudit,
+    async doctor(home: HomePath): Promise<DoctorFinding[]> {
+      const findings = await runDoctor({ home, env });
+      // An uninitialised home has no receptionists; the instance checks already say to run init.
+      if (!isInitialised(home)) return findings;
+      try {
+        const adapters = await mechanism.doctor(home);
+        for (const { receptionist, adapter, level, message, fix } of adapters) {
+          // Most adapter messages already start with the adapter id; name it once.
+          const text = message.startsWith(`${adapter}:`)
+            ? `${receptionist} ${message}`
+            : `${receptionist} ${adapter}: ${message}`;
+          findings.push(fix === undefined ? { level, message: text } : { level, message: text, fix });
+        }
+      } catch (error) {
+        findings.push({
+          level: 'fail',
+          message: `The adapter checks could not run: ${error instanceof Error ? error.message : String(error)}`,
+          fix: 'Fix the cause named above and run cardea doctor again.',
+        });
+      }
+      return findings;
+    },
+  };
+}
+
+/**
  * The composition root of the service. It refuses a home that holds no instance, loads every
  * receptionist (one that cannot open is reported as blocked and the rest still start), then starts
  * the listeners. Trust rules: the operator listener binds loopback unless `CARDEA_HOST` says
@@ -102,13 +145,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const logger = opts.logger ?? createLogger();
 
   const receptionists = await receptionistStatus(home);
-  const services: OperationServices = {
-    ...coreServices,
-    receptionistStatus,
-    rotateOperatorToken,
-    ...createAdapterMechanism({ logger }).services,
-    recordUiAudit,
-  };
+  const services = instanceServices(opts.env ?? process.env, logger);
   let listeners: Listeners;
   try {
     listeners = await startListeners({
