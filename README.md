@@ -127,7 +127,21 @@ kill %1                                          # stops the service
 
 A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
 
-The operator listener serves two routes, both `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it.
+The operator listener serves two routes, both `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
+
+### Operator token
+
+```sh
+header=<a new file outside any git repository>
+cardea token show --header-file "$header"         # writes "Authorization: Bearer <token>", mode 0600
+curl -s -H @"$header" http://127.0.0.1:8752/api/v1/status   # 200
+cardea token rotate                                # asks you to type "rotate the operator token"
+cardea token rotate --confirm "rotate the operator token"
+```
+
+`cardea token show --header-file <path>` writes the token as the single line `Authorization: Bearer <token>` to a new file with mode `0600`, for `curl -H @<path>`; the token never appears on the command line or in the shell history. It refuses a symlink, a path inside a git work tree, and a file that is already there unless it is a header file it wrote before. Without `--header-file`, `token show` prints the token only at a terminal and only after you type "show the operator token"; when standard output is a pipe or a file it refuses and names `--header-file`. `token show` is not an operation and has no API or MCP form.
+
+`cardea token rotate` (the `token.rotate` operation, scope `admin`) replaces the token with 32 new random bytes: `<home>/secrets.env` is rewritten through a temp file in the same directory and a rename, mode `0600`, and the install audit records `token_rotated`. It prints an id of the new token (`sha256:` and 12 hex digits), never the token. A running service refuses the old token from its next request on, without a restart; write the header file again after a rotation.
 
 Where the service listens:
 

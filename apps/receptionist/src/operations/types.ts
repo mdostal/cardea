@@ -177,6 +177,8 @@ export interface OperationServices extends AdapterServices {
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
   /** Opens every receptionist and reports each as ready, or blocked with the reason. */
   receptionistStatus(home: HomePath): Promise<ReceptionistStatus[]>;
+  /** Replaces the operator token and writes the `token_rotated` audit row; returns the new token's id, never the token. */
+  rotateOperatorToken(home: HomePath): Promise<{ tokenId: string }>;
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
   /**
