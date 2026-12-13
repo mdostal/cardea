@@ -1,5 +1,6 @@
 // What the CLI hands the operations layer and the `start` command: the instance and receptionist
-// functions joined with the adapter services, and the function that starts the service.
+// functions joined with the adapter services and the settings services (which check an adapter
+// choice against the composition root's registry), and the function that starts the service.
 import type { DoctorFinding } from '@cardea/conversation';
 import { runDoctor } from '../core/doctor.js';
 import { coreServices, isInitialised } from '../core/init.js';
@@ -8,15 +9,24 @@ import { receptionistStatus } from '../core/status.js';
 import { rotateOperatorToken } from '../core/token.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationServices } from '../operations/types.js';
+import { createSettingsServices } from '../settings/service.js';
 
 /** The services the CLI runs on; `env` is what `doctor` checks the listener settings against. */
 export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServices {
   const mechanism = createAdapterMechanism();
+  const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = createSettingsServices({
+    registry: mechanism.registry,
+  });
   return {
     ...coreServices,
     receptionistStatus,
     rotateOperatorToken,
     ...mechanism.services,
+    showSettings,
+    setSetting,
+    setAdapter,
+    showInstallSettings,
+    setInstallSetting,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
       // An uninitialised home has no receptionists; the instance checks already say to run init.
