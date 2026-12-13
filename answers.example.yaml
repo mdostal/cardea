@@ -1,0 +1,60 @@
+# Answers for a scripted setup:  cardea init --answers answers.yaml
+#
+# One answer per line, as key: value. Values are text, true or false. Copy this file outside the
+# repository and change it there; every value below is a placeholder (example.com, fictional numbers).
+#
+# A key or token is never written here. A key ending in _FILE names a file that holds one, on a
+# single line; the path is absolute, or relative to this file. Setup refuses a protected value given
+# inline, an answer it does not ask for, and a missing recording choice. Nothing in this file can
+# make the receptionist respond on its own (may_respond is not an answer of setup).
+
+# --- Your receptionist ---
+slug: studio
+brand: "Example Studio"
+blurb: "Design consulting."
+type: incoming-calls
+
+# --- The model: llm.openai, llm.anthropic, llm.google or llm.openai-compatible ---
+adapters.llm: llm.openai
+llm.openai.model: gpt-5.4-mini
+llm.openai.API_KEY_FILE: /run/secrets/example-model-key
+# A local model server instead:
+#   adapters.llm: llm.openai-compatible
+#   llm.openai-compatible.baseUrl: "http://127.0.0.1:11434/v1"
+#   llm.openai-compatible.model: llama3.2
+
+# --- Screening: who is put through (separate several with ";"), and the greeting ---
+screening.fit_criteria: "A client with an active project; someone asking for a quote"
+screening.greeting: ""
+
+# --- Where a fit caller is put through. Leave the number empty to take messages only. ---
+forward.number: "+12025550123"
+forward.label: "the owner"
+
+# --- Recording: has no default, so it must be answered ---
+recording.audio_default: true
+
+# --- How people reach it. false: the terminal only, and nothing below is needed. ---
+reach.phone: true
+
+# --- The carrier account (Twilio). Both values are protected: name the files that hold them. ---
+numbers.twilio.ACCOUNT_SID_FILE: /run/secrets/example-carrier-account-sid
+numbers.twilio.AUTH_TOKEN_FILE: /run/secrets/example-carrier-auth-token
+# search_and_buy, use_existing or skip
+numbers.twilio.number_choice: search_and_buy
+numbers.twilio.country: US
+numbers.twilio.area_code: "202"
+
+# --- The number. Name it, or let a script buy the first number its search finds. ---
+# phone.number: "+12025550100"
+phone.buy: first_match
+
+# --- Calls: you press 1 before a caller is connected; at most this many calls at once ---
+channel.phone-twilio.whisperAccept: true
+channel.phone-twilio.maxConcurrentCalls: "3"
+channel.phone-twilio.same_account_as_number: true
+
+# --- The public address: cloudflared (a quick tunnel, new address on every start) or own_url ---
+public_address.provider: cloudflared
+# public_address.provider: own_url
+# public_address.url: "https://calls.example.com"
