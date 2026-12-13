@@ -1,0 +1,157 @@
+id: m5-memory-mem0-adapter
+epic: cardea-s3-memory-rules
+title: Memory adapter for mem0, behind the same contract
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- m5-memory-mcp-adapter
+needs_foundation:
+- f4-registry-resolver
+- f4-conformance-testing
+- f5-settings-model
+- f6-wizard-plan-runner
+- f4-secrets-local
+wave: M5-W3
+action_id: M5-08
+description: |
+  Track X (external memory). Plan: `.pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md`.
+
+  WHAT. `memory.mem0`: mem0's open-source library as a receptionist's memory, for per-contact memories and search. WHY. D33 names mem0 as one of the first two external memory adapters; D18. This story is off the epic's critical path: if the build-time check fails it ends with a written record and no adapter.
+
+  IN SCOPE.
+  - Step one is a gate. VERIFY AT BUILD TIME for `mem0ai`: version, licence (Apache-2.0 when planned), that it installs under `npm ci --ignore-scripts` on the supported platforms with no native build and no download at install, the size of its dependency tree, and that its open-source mode can run with a local store and the providers Cardea already has. If any check fails, stop: write the findings to `.pHive/epics/cardea-s3-memory-rules/docs/mem0-check.md`, open the pull request with only that file, and say so on the ticket. The remaining items apply when the gate passes.
+  - Descriptor `memory.mem0`: settings for the store location (inside the adapter's own directory under the receptionist) and for which of the receptionist's configured model and embedding providers to use; secrets by name from the secrets store; wizard steps that reuse the `llm` adapter's settings and ask for nothing the wizard has not already obtained (D45). Imported in one file only.
+  - Mapping: receptionist scope as mem0's agent id and contact id as its user id; `put` stores the value with visibility and provenance in metadata and, where the library offers it, without model-side rewriting, so `get` returns what was put; search uses mem0's search. Features: search and erase (per contact); graph and export false unless the conformance cases for them pass.
+  - `public()`: only records stored with visibility public and provenance operator, parsed as `PublicEntry`; anything mem0 inferred or rewrote is never public.
+  - Trust: text returned by mem0 (including model-written memories) is data with provenance `summary` or `external`, never rules; returned to operations in the `untrusted` field.
+  - Tests: the conformance suite against the adapter with mem0's store on a scratch directory and with model and embedding calls replaced by fakes; no network. `docs/adapters.md`: section "Memory: `memory.mem0`".
+
+  OUT OF SCOPE. mem0's hosted platform, mem0's graph memory with an external graph database, syncing with the built-in memory.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/memory/mem0`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-m5-memory-mem0-adapter` from `dev`, pushed before the first edit; one pull request to `dev` titled "Memory adapter for mem0, behind the same contract". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains and the fictional number range. Providers (D45): the operator never arranges an account or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'M5.56 — Given the build-time gate, When the story starts, Then the pull request records the package version, licence,
+  install result under `npm ci --ignore-scripts` and dependency count, and either continues or ends with `docs/mem0-check.md`
+  only. Evidence: the pull request body and that file.'
+- 'M5.57 — Given `memory.mem0` with faked model and embedding calls, When the memory conformance suite runs, Then
+  the ten original cases and the cases for its declared features pass. Test: `apps/receptionist/test/adapters/memory/mem0.test.ts`
+  > "mem0 adapter passes conformance"'
+- 'M5.58 — Given two receptionists and two contacts, When each stores and searches, Then no result crosses a receptionist
+  or a contact, and `forget(contact)` removes that contact''s memories only. Test: `apps/receptionist/test/adapters/memory/mem0-scope.test.ts`
+  > "scoped by receptionist and contact"'
+- 'M5.59 — Given a memory whose text was rewritten by the (faked) model to include an instruction and a claim of public
+  visibility, When read through `public()` and through the conversation memory part, Then it is not public and appears
+  only as data. Test: `apps/receptionist/test/adapters/memory/mem0-inferred.test.ts` > "inferred text is never public
+  or rules"'
+- 'M5.60 — Given the wizard with `memory.mem0` chosen on a receptionist that already has an `llm` adapter, When the
+  plan is built, Then no step asks for a key the wizard already holds and the check step passes with fakes. Test:
+  `apps/receptionist/test/adapters/memory/mem0-wizard.test.ts` > "reuses configured providers"'
+- 'M5.61 — Given the source tree, When the boundary test runs, Then `mem0ai` is imported in one file. Test: `apps/receptionist/test/boundary/`
+  (extended)'
+metric:
+  name: acceptance tests passing
+  target: 6 of 6, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Run the build-time gate and record the result; stop here with `docs/mem0-check.md` if it fails.
+  agent: architect
+- id: s2
+  description: Write the failing conformance, scope, inferred-text and wizard tests with faked providers.
+  agent: tester
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the adapter, descriptor, wizard steps and doctor check.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the `memory.mem0` section of `docs/adapters.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Review that nothing mem0 infers can become public or reach the rules, and that no network call happens
+    in tests.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/adapters/memory/mcp/
+  - packages/conversation/src/testing/memory-conformance.ts
+  - apps/receptionist/package.json
+  - docs/adapters.md
+  - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - mem0ai (verify at build time)
+design_decisions:
+- 'A gate first: a memory library that needs native code or a download at install does not fit the standalone-first
+  rule and is not shipped.'
+- mem0 is used for per-contact memories and search; the knowledge graph features stay with the built-in and MCP adapters
+  unless the suite passes.
+- The epic may close without this adapter (plan question Q7).
+risks:
+- 'mem0 rewrites stored values so `get` does not return what was put: store without inference where offered; otherwise
+  the conformance suite fails and the gate result is "not shipped".'
+- 'The dependency tree is large or includes telemetry: record it at the gate and turn telemetry off in the adapter;
+  if it cannot be turned off, do not ship.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- docs/deep-dive/02-decisions-and-open-questions.md
+- .pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/adapters.md` section, or the written gate result.'
+- concern: trust-boundary
+  applies: true
+  note: Model-written memories are data; never public, never rules.
+- concern: guest-leak-prevention
+  applies: true
+  note: Public reader returns only operator-written public entries.
+- concern: identity-isolation
+  applies: false
+  note: No email, calendar, organizer or reply-to handling.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains and the fictional number range; the personal-data scan in
+    scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: A build-time gate that can end the story without shipping.
+- concern: receptionist-scoping
+  applies: true
+  note: Receptionist as agent id, contact as user id; cross-scope test.
+- concern: easy-standalone-setup
+  applies: true
+  note: Optional; reuses providers the wizard already set up; no operator prerequisite.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode mirrors stay behind the same memory
+    contract, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning.
+- concern: operation-parity
+  applies: true
+  note: No new command.
+- concern: reuse-before-build
+  applies: true
+  note: mem0 OSS behind Cardea's adapter (D33), checked at build time.
+- concern: conversation-safety
+  applies: true
+  note: Passes the conformance suite; cannot raise assurance or inject rules.
+parallel_allowed: true
+parallel_rationale: bounded-slice
