@@ -244,6 +244,23 @@ export const CASES = [
     file: 'docs/control-surfaces.md',
     required: ['reference the header file, never paste the token'],
   },
+  {
+    // M5.85 (m5-receptionist-remove-backup): receptionist-lifecycle.md states what is and is not erased.
+    name: 'receptionist-lifecycle.md carries the erasure statement',
+    file: 'docs/receptionist-lifecycle.md',
+    section: 'What is erased and what is not',
+    required: [
+      'knowledge, contacts, calls, transcripts, messages, settings',
+      'adapter files',
+      'route bindings',
+      'backups already made',
+      'recordings at the carrier',
+      'stays rented until you release it',
+      'external memory system',
+      '--purge-secrets',
+      'log files',
+    ],
+  },
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */

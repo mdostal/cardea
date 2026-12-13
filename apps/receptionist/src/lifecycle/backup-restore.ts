@@ -18,6 +18,7 @@ import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
+import { newOpaqueId } from '../log/audit.js';
 import type { OperationVia } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
 import { listMigrations, migrate } from '../store/migrate.js';
@@ -37,7 +38,6 @@ import {
   type Slug,
 } from '../store/slug.js';
 import { openStore } from '../store/sqlite.js';
-import { newOpaqueId } from '../log/audit.js';
 import { openSystemStore } from '../store/system-store.js';
 import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from './paths.js';
 import { buildErasureStatement, type ErasureStatement } from './statement.js';
@@ -79,7 +79,12 @@ export type RestoreResult =
     }
   | { ok: false; reason: string };
 
-const DB_FILES_SKIP = new Set<string>([RECEPTIONIST_DB, `${RECEPTIONIST_DB}-wal`, `${RECEPTIONIST_DB}-shm`, 'secrets.env']);
+const DB_FILES_SKIP = new Set<string>([
+  RECEPTIONIST_DB,
+  `${RECEPTIONIST_DB}-wal`,
+  `${RECEPTIONIST_DB}-shm`,
+  'secrets.env',
+]);
 
 function formatTimestamp(date: Date): string {
   return date.toISOString().replace(/[:.]/g, '-');
@@ -94,7 +99,9 @@ async function collectAdapterMetadata(
   const secretSet = new Set<string>();
   try {
     const { document } = await readSettings(store);
-    const adapters = document.adapters as Record<string, { id?: string | null } | string | null | undefined> | undefined;
+    const adapters = document.adapters as
+      | Record<string, { id?: string | null } | string | null | undefined>
+      | undefined;
     if (adapters && typeof adapters === 'object') {
       for (const value of Object.values(adapters)) {
         const id = typeof value === 'string' ? value : value && typeof value === 'object' ? value.id : undefined;
@@ -181,7 +188,10 @@ export async function backupReceptionist(
     const stamp = formatTimestamp(input.now ?? new Date());
     const backupDir = join(targetParent, `${slug}-${stamp}`);
     if (existsSync(backupDir)) {
-      return { ok: false, reason: `Backup target ${backupDir} already exists; choose another directory or wait a moment.` };
+      return {
+        ok: false,
+        reason: `Backup target ${backupDir} already exists; choose another directory or wait a moment.`,
+      };
     }
     mkdirSync(backupDir, { recursive: false, mode: 0o700 });
     chmodSync(backupDir, 0o700);
@@ -189,6 +199,7 @@ export async function backupReceptionist(
     const store = await openReceptionistStore(home, slug, sys);
     try {
       const dbDest = join(backupDir, RECEPTIONIST_DB);
+      if (!store.vacuumInto) throw new Error('store does not support vacuumInto');
       await store.vacuumInto(dbDest);
       chmodSync(dbDest, 0o600);
 
@@ -297,7 +308,7 @@ export async function restoreReceptionist(
 
   // Check schema version against shipped migrations.
   const shipped = listMigrations(RECEPTIONIST_MIGRATIONS);
-  const maxShipped = shipped.length > 0 ? shipped[shipped.length - 1]!.version : '0000';
+  const maxShipped = shipped[shipped.length - 1]?.version ?? '0000';
   if (manifest.schemaVersion > maxShipped) {
     return {
       ok: false,
@@ -321,7 +332,10 @@ export async function restoreReceptionist(
   const sys = await openSystemStore(home);
   try {
     if ((await sys.getReceptionist(slug)) !== undefined) {
-      return { ok: false, reason: `Receptionist ${slug} already exists; pass --as <new-slug> to restore under a free slug.` };
+      return {
+        ok: false,
+        reason: `Receptionist ${slug} already exists; pass --as <new-slug> to restore under a free slug.`,
+      };
     }
 
     const finalDirCheck = containedReceptionistDir(home, slug);
@@ -372,7 +386,9 @@ export async function restoreReceptionist(
             [sys.instanceId],
           );
         });
-        const profile = await store.get<{ brand: string; blurb: string }>('select brand, blurb from profile where singleton = 1');
+        const profile = await store.get<{ brand: string; blurb: string }>(
+          'select brand, blurb from profile where singleton = 1',
+        );
         if (profile) {
           brand = profile.brand;
           blurb = profile.blurb;

@@ -98,7 +98,14 @@ export async function seedReceptionist(
         await store.run(
           `insert into messages (id, call_id, contact_id, caller_name, summary, summary_provenance, created_at)
            values (?, ?, ?, ?, ?, 'summary', ?)`,
-          [`msg-${slug}-${i}`, callCount > 0 ? `call-${slug}-0` : null, `contact-${i}`, 'Caller Example', `Hello ${i}`, now],
+          [
+            `msg-${slug}-${i}`,
+            callCount > 0 ? `call-${slug}-0` : null,
+            `contact-${i}`,
+            'Caller Example',
+            `Hello ${i}`,
+            now,
+          ],
         );
       }
 

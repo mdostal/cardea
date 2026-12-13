@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
 import { backupReceptionist, MANIFEST_FILE } from '../../src/lifecycle/backup-restore.js';
-import { openReceptionistStore, RECEPTIONIST_APPLICATION_ID, RECEPTIONIST_DB } from '../../src/store/receptionist-store.js';
+import {
+  openReceptionistStore,
+  RECEPTIONIST_APPLICATION_ID,
+  RECEPTIONIST_DB,
+} from '../../src/store/receptionist-store.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { makeScratchTracker, seedReceptionist, writeSecretsEnv } from './helpers.js';

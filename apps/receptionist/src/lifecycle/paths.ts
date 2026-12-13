@@ -33,7 +33,10 @@ export function assertUnderHomeBackups(
     mkdirSync(backupsRoot, { recursive: false, mode: 0o700 });
   }
   if (!existsSync(backupsRoot)) {
-    return { ok: false, reason: `${backupsRoot} does not exist; over the API or MCP, backup paths must be under <home>/backups/` };
+    return {
+      ok: false,
+      reason: `${backupsRoot} does not exist; over the API or MCP, backup paths must be under <home>/backups/`,
+    };
   }
   const rootStat = lstatSync(backupsRoot);
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
@@ -70,11 +73,7 @@ export function assertUnderHomeBackups(
  * Recursively copies regular files and directories from `src` to `dst`, skipping symlinks and
  * any entry whose name is in `skipNames` (always skips `secrets.env`).
  */
-export function copyTreeNoSymlinks(
-  src: string,
-  dst: string,
-  opts: { skipNames?: ReadonlySet<string> } = {},
-): void {
+export function copyTreeNoSymlinks(src: string, dst: string, opts: { skipNames?: ReadonlySet<string> } = {}): void {
   const skip = opts.skipNames ?? new Set<string>();
   mkdirSync(dst, { recursive: true, mode: 0o700 });
   for (const name of readdirSync(src).sort()) {

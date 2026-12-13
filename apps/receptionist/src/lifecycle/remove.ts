@@ -16,11 +16,7 @@ import { localSecretsPath } from '../adapters/secrets-local.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationVia } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
-import {
-  openReceptionistStore,
-  RECEPTIONIST_APPLICATION_ID,
-  RECEPTIONIST_DB,
-} from '../store/receptionist-store.js';
+import { openReceptionistStore, RECEPTIONIST_APPLICATION_ID, RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, removeReceptionistDir, type Slug } from '../store/slug.js';
 import { openStore } from '../store/sqlite.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -69,10 +65,9 @@ async function readCountsIfPresent(dir: string): Promise<{ counts: RemovalCounts
     const store = await openStore(dbPath, { applicationId: RECEPTIONIST_APPLICATION_ID });
     try {
       const countOf = async (table: string): Promise<number> => {
-        const exists = await store.get(
-          "select 1 as found from sqlite_master where type = 'table' and name = ?",
-          [table],
-        );
+        const exists = await store.get("select 1 as found from sqlite_master where type = 'table' and name = ?", [
+          table,
+        ]);
         if (!exists) return 0;
         const row = await store.get<{ n: number }>(`select count(*) as n from ${table}`);
         return Number(row?.n ?? 0);
@@ -103,7 +98,9 @@ async function readAdapterIds(home: HomePath, slug: Slug, sys: SystemStore): Pro
     const store = await openReceptionistStore(home, slug, sys);
     try {
       const { document } = await readSettings(store);
-      const adapters = document.adapters as Record<string, { id?: string | null } | string | null | undefined> | undefined;
+      const adapters = document.adapters as
+        | Record<string, { id?: string | null } | string | null | undefined>
+        | undefined;
       if (!adapters || typeof adapters !== 'object') return [];
       const ids: string[] = [];
       for (const value of Object.values(adapters)) {

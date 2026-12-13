@@ -46,7 +46,7 @@ export interface Store {
   run(sql: string, params?: unknown[]): Promise<{ changes: number }>;
   transaction<T>(fn: (tx: Store) => Promise<T>): Promise<T>;
   /** Writes a consistent snapshot of this database to `destPath` using SQLite `VACUUM INTO`. */
-  vacuumInto(destPath: string): Promise<void>;
+  vacuumInto?(destPath: string): Promise<void>;
   close(): Promise<void>;
 }
 

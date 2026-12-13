@@ -7,7 +7,12 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { migrate } from '../../src/store/migrate.js';
 import { parseSlug } from '../../src/store/slug.js';
 import { openStore } from '../../src/store/sqlite.js';
-import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../../src/store/system-store.js';
+import {
+  INSTANCE_DB,
+  openSystemStore,
+  REGISTRY_APPLICATION_ID,
+  REGISTRY_MIGRATIONS,
+} from '../../src/store/system-store.js';
 
 const dirs: string[] = [];
 
@@ -57,9 +62,7 @@ describe('registry migration 0006_removing_state (M5.98)', () => {
       ['route-1', rec1, 'channel.phone-twilio', now],
     );
     // Confirm 'removing' was rejected before migration 0006.
-    await expect(
-      raw.run("update receptionists set state = 'removing' where id = ?", [rec1]),
-    ).rejects.toThrow();
+    await expect(raw.run("update receptionists set state = 'removing' where id = ?", [rec1])).rejects.toThrow();
     await raw.close();
 
     // Now open with all migrations (including 0006_removing_state.sql).

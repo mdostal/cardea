@@ -6,6 +6,11 @@ import { callsListOperation, callsShowOperation } from './ops/calls.js';
 import { callsRecordingStopOperation } from './ops/calls-recording.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
+import {
+  receptionistBackupOperation,
+  receptionistRemoveOperation,
+  receptionistRestoreOperation,
+} from './ops/lifecycle.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import {
   numbersBindOperation,
@@ -13,11 +18,6 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
-import {
-  receptionistBackupOperation,
-  receptionistRemoveOperation,
-  receptionistRestoreOperation,
-} from './ops/lifecycle.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import {
   settingsAdapterOperation,
