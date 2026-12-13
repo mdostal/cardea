@@ -172,5 +172,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
 
   const core: AdapterCoreOptions = { registry, choose, open };
   const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
-  return { registry, services: { ...createAdapterServices(core), wizard }, open, doctor: (home) => homeAdapterFindings(core, home) };
+  return {
+    registry,
+    services: { ...createAdapterServices(core), wizard },
+    open,
+    doctor: (home) => homeAdapterFindings(core, home),
+  };
 }

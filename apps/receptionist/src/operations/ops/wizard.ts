@@ -2,8 +2,9 @@
 // same plan the terminal wizard builds (buildWizardPlan) from the answers so far and says which step
 // still needs an answer. It never takes a protected value: a value for a `secret` field is refused,
 // naming the field and never repeating the value, and the reply only says whether one is held.
-import type { Answers, Registry } from '@cardea/conversation';
+import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
+import { parseSlug } from '../../store/slug.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
@@ -14,7 +15,15 @@ import {
   SECRET_PROVIDED,
   stepProblems,
 } from '../../wizard/plan.js';
-import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, TYPE_KEY, TYPE_PRESETS, VERIFY_STEP_ID } from '../../wizard/steps/core.js';
+import {
+  APPLY_STEP_ID,
+  presetOf,
+  REVIEW_STEP_ID,
+  reviewLines,
+  TYPE_KEY,
+  TYPE_PRESETS,
+  VERIFY_STEP_ID,
+} from '../../wizard/steps/core.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext, WizardServices } from '../types.js';
 import { slugField } from './fields.js';
@@ -64,8 +73,8 @@ const nextOutput = z.strictObject({
    * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
    * it does, so the plan goes on without it.
    */
-  secrets: z.array(
-    z.strictObject({ key: z.string(), present: z.boolean(), after_apply: z.boolean(), command: z.string() }),
+  protected_values: z.array(
+    z.strictObject({ field: z.string(), present: z.boolean(), after_apply: z.boolean(), command: z.string() }),
   ),
   /** What apply will create or change, one line per answer; empty until every step is answered. */
   review: z.array(z.string()),
@@ -146,16 +155,9 @@ function stepView(step: PlanStep): z.infer<typeof stepOutput> {
   };
 }
 
-/** One line per answer apply will use; a protected value shows as held, never as itself. */
-function reviewOf(steps: readonly PlanStep[], answers: Answers): string[] {
-  return steps.flatMap((step) =>
-    step.fields.flatMap((field) => {
-      const value: AnswerValue = answers[field.name];
-      if (value === undefined || value === '') return [];
-      const shown = field.kind === 'secret' ? 'held at the terminal' : String(value);
-      return [`${field.label}: ${shown}`];
-    }),
-  );
+/** The protected values still to be typed once the receptionist exists, as empty answers. */
+function pendingAfterApply(held: ReadonlyMap<string, { after_apply: boolean }>): Record<string, string> {
+  return Object.fromEntries([...held].filter(([, secret]) => secret.after_apply).map(([key]) => [key, '']));
 }
 
 /** Says which wizard step still needs an answer, on the same plan the terminal wizard builds. */
@@ -170,17 +172,21 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const { registry, secretPresent } = wizardServices(ctx);
     const secrets = secretFields(registry);
 
+    const answeredSlug = typeof input.answers.slug === 'string' ? parseSlug(input.answers.slug) : undefined;
+    const commandSlug = input.slug ?? (answeredSlug?.ok === true ? answeredSlug.slug : undefined);
     // A protected value is typed at a terminal, never sent here: refuse it, naming only the field.
     for (const key of Object.keys(input.answers)) {
       const secret = secrets.get(key) ?? secrets.get(key.replace(/_FILE$/, ''));
       if (secret !== undefined) {
         throw new OperationError(
-          `${key} is a protected value; it is never sent from a browser. Type it at a terminal: ${secretCommand(input.slug, secret.capability)}`,
+          `${key} is a protected value; it is never sent from a browser. Type it at a terminal: ${secretCommand(commandSlug, secret.capability)}`,
         );
       }
     }
     if (input.capability !== undefined && !registry.capabilities.includes(input.capability)) {
-      throw new OperationError(`${input.capability} is not a capability; choose one of: ${registry.capabilities.join(', ')}`);
+      throw new OperationError(
+        `${input.capability} is not a capability; choose one of: ${registry.capabilities.join(', ')}`,
+      );
     }
     if (input.capability !== undefined && input.slug === undefined) {
       throw new OperationError('Reconfiguring one capability needs the receptionist: pass slug.');
@@ -195,12 +201,13 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     if (input.preset !== undefined && answers[TYPE_KEY] === undefined) answers[TYPE_KEY] = input.preset;
     if (input.slug !== undefined) answers.slug = input.slug;
     const slug = typeof answers.slug === 'string' && answers.slug !== '' ? answers.slug : undefined;
-    const registered =
-      slug !== undefined && (await ctx.services.listReceptionists(ctx.home)).some((row) => row.slug === slug);
+    const row =
+      slug === undefined ? undefined : (await ctx.services.listReceptionists(ctx.home)).find((r) => r.slug === slug);
+    const registered = row !== undefined;
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as
     // answers are added, so settle it until no new protected field appears.
-    const held = new Map<string, NextOutput['secrets'][number]>();
+    const held = new Map<string, NextOutput['protected_values'][number]>();
     for (;;) {
       const plan = buildWizardPlan(registry, presetOf(answers), answers);
       const asked = plan.steps.flatMap((step) => step.fields).filter((field) => secrets.has(field.name));
@@ -210,11 +217,11 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         const secret = secrets.get(field.name);
         if (secret === undefined) continue;
         const present =
-          registered && slug !== undefined
-            ? await secretPresent(ctx.home, { slug, adapterId: secret.adapterId, name: secret.name })
+          row !== undefined
+            ? await secretPresent(ctx.home, { slug: row.slug, adapterId: secret.adapterId, name: secret.name })
             : false;
         held.set(field.name, {
-          key: field.name,
+          field: field.name,
           present,
           after_apply: !registered,
           command: secretCommand(slug, secret.capability),
@@ -232,9 +239,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
         : (steps.find((step) => stepProblems(registry, preset, step.id, answers).length > 0) ?? null);
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
-      next === null
-        ? []
-        : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
+      next === null ? [] : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
 
     return {
@@ -243,8 +248,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       unavailable: [...plan.unavailable],
       progress: { index, total: steps.length },
       problems,
-      secrets: [...held.values()].filter((secret) => asked.has(secret.key)),
-      review: next === null ? reviewOf(steps, answers) : [],
+      protected_values: [...held.values()].filter((value) => asked.has(value.field)),
+      // The terminal's own review page; a value still to be typed after apply reads "not set".
+      review: next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }) : [],
     };
   },
 };
