@@ -23,6 +23,21 @@ export const LIFECYCLE_AUDIT_KINDS = [
  */
 export const UNFINISHED_RECEPTIONIST_REMOVED = 'unfinished_receptionist_removed';
 
+/** The service started with the public listener on (B3.5). An install-level row: it names no receptionist. */
+export const PUBLIC_LISTENER_ENABLED = 'public_listener_enabled';
+
+/** An install-level setting changed; the only settings kind `system_audit` holds. */
+export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
+
+/** Every kind `system_audit` holds. */
+export const SYSTEM_AUDIT_KINDS = [
+  ...LIFECYCLE_AUDIT_KINDS,
+  UNFINISHED_RECEPTIONIST_REMOVED,
+  PUBLIC_LISTENER_ENABLED,
+  INSTALL_SETTING_CHANGED,
+] as const;
+export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
+
 /** The resolver selected an adapter for a session (B4.34). */
 export const ADAPTER_SELECTED = 'adapter_selected';
 
@@ -31,9 +46,6 @@ export const SETTINGS_CHANGED = 'settings_changed';
 
 /** The adapter of one capability of one receptionist changed, or was seeded. */
 export const ADAPTER_CHANGED = 'adapter_changed';
-
-/** An install-level setting changed; the only settings kind `system_audit` holds. */
-export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 
 /** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
 export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
@@ -182,6 +194,11 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
   }),
+  z.strictObject({
+    kind: z.literal(PUBLIC_LISTENER_ENABLED),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
 ]);
 
 /** One `system_audit` row in the registry. */
@@ -255,7 +272,7 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     id,
     r.kind,
     at,
-    r.receptionistId ?? null,
+    r.kind === PUBLIC_LISTENER_ENABLED ? null : (r.receptionistId ?? null),
   ]);
 }
 

@@ -100,6 +100,15 @@ export interface ReceptionistSummary {
   state: ReceptionistState;
 }
 
+/** One receptionist as `status.get` and `GET /api/v1/status` show it. */
+export interface ReceptionistStatus {
+  slug: string;
+  brand: string;
+  state: ReceptionistState;
+  /** Why a blocked receptionist cannot be used: a short code, never a path or a secret. */
+  reason?: string;
+}
+
 /** One row of `adapters list`: an adapter under its capability, or a capability that has none. */
 export interface AdapterListEntry {
   capability: string;
@@ -212,6 +221,8 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   initInstance(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<InitResult>;
   createReceptionist(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<CreateResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
+  /** Opens every receptionist and reports each as ready, or blocked with the reason. */
+  receptionistStatus(home: HomePath): Promise<ReceptionistStatus[]>;
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
   /**

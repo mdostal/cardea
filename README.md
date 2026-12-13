@@ -81,8 +81,6 @@ Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fa
 npm ci && npm run build
 cardea() { npm run -s cardea -- "$@"; }
 cardea version                                   # 0.1.0-dev.0
-cardea start &                                   # 127.0.0.1:8752
-curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
 npm test -w @cardea/conversation -- boundary     # passes
 npm test -- no-workflows gate-summary            # passes
 npm run verify          # VERIFY OK <commit> <date>
@@ -91,7 +89,7 @@ scripts/gate-summary
 
 `npm run -s cardea -- <command>` is the same CLI without the function. `scripts/smoke` runs the "First run" commands below this way from a fresh clone of `HEAD`, as a step of `scripts/verify`; it needs `TMPDIR` (or `CARDEA_SMOKE_SCRATCH`) pointing at a scratch directory outside the repository.
 
-`CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
+On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". Create an instance (First run) before starting the service (Service).
 
 ## First run
 
@@ -110,6 +108,40 @@ CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blu
 `init` prints the resolved home, what it created, what already existed and one next command; it never prints the operator token, and no command takes a secret as a flag. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
 
 If `init` or `receptionist add` is interrupted, run the same command again; that is the recovery path. A half-built work directory (`receptionists/.tmp-<slug>-<random>`) left by the interrupted run is removed, and the removal is recorded in the install audit. If the run got as far as the receptionist's own directory but not its registry entry, the next run of that slug adopts the directory instead of building a new one and says so: `recovered: receptionist` from `init`, `recovered: true` from `receptionist add`. "Recovered" means the receptionist keeps the id, brand and blurb it was built with; nothing is created twice and the answers of the second run are not applied. A directory is adopted only when it provably belongs to this instance: its database carries this instance's id and a receptionist id no other receptionist uses, everything in it is owned by the current user, directories are `0700` and files `0600`, and it holds no symlink. Any other directory in the way, including a receptionist directory copied from another instance, is refused with its path and the reason, and is never deleted or changed: move it aside or choose another slug.
+
+## Service
+
+`cardea start` runs the service on an initialised home. It needs nothing else configured and uses no network. Run it after First run:
+
+```sh
+cardea start &                                   # the URL and one line per receptionist
+curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status       # 401
+cardea status                                    # studio, personal: ready
+cardea start                                     # refuses: port 8752 is already in use
+CARDEA_PUBLIC_PORT=8752 cardea start             # refuses: one port for both listeners
+kill %1                                          # stops the service
+```
+
+`start` prints the address of the operator listener, one line per receptionist (`slug`, brand, then `ready` or `blocked: <reason>`) and the line "Not connected to any channel yet: this version cannot take calls". That last line is the plain truth of this version: the service runs and answers its operator, but no phone number or other channel is connected, so nothing answers a call yet. On a home that was never initialised `start` refuses and names `cardea init`; when the port is taken it refuses with the bind error and names `CARDEA_PORT`. `SIGINT` (Ctrl-C) or `SIGTERM` stops it.
+
+A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
+
+The operator listener serves two routes, both `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it.
+
+Where the service listens:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CARDEA_HOST` | `127.0.0.1` | Address of the operator listener. |
+| `CARDEA_PORT` | `8752` | Port of the operator listener. |
+| `CARDEA_PUBLIC_PORT` | unset | Port of the public listener. While it is unset the public listener is off. |
+| `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
+| `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved: nothing reads it in this version. |
+
+Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
+
+The public listener is a separate listener on its own port. It is off by default; with `CARDEA_PUBLIC_PORT` set it starts, serves nothing in this version (every path answers the same 404), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
 
 ## Talk to a receptionist (`cardea talk`)
 
@@ -140,7 +172,7 @@ The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a stat
 
 The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check` and `npm run smoke` (`scripts/smoke`, the clean-clone first-run check). On success its last line is `VERIFY OK <commit> <date>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check) and `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service). On success its last line is `VERIFY OK <commit> <date>`.
 
 `scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 

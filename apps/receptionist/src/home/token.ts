@@ -3,6 +3,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { closeSync, constants, existsSync, fsyncSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { openPrivate } from './guards.js';
@@ -55,6 +56,38 @@ export function readOperatorToken(home: HomePath): Secret {
     throw new Error(`No operator token in ${target}. Run \`cardea init\` to create one.`);
   }
   return Secret.of(value);
+}
+
+/**
+ * A reader of the operator token in the secrets file at `tokenFilePath`, for the bearer check.
+ * Trust rule: the token is never cached for the life of the process. Every call looks at the file,
+ * and the file is read again whenever its modification time (or its size or inode, which a
+ * replace-by-rename changes) differs from the last read, so a rotated token is the one the next
+ * request is checked against and the old one stops working. A missing file or token throws, and
+ * the failure is not remembered. The message names the file and never the token.
+ */
+export function createTokenReader(tokenFilePath: string): () => Promise<string> {
+  let last: { stamp: string; token: string } | undefined;
+  return async () => {
+    let stamp: string;
+    let text: string;
+    try {
+      const info = await stat(tokenFilePath, { bigint: true });
+      stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (last?.stamp === stamp) return last.token;
+      text = await readFile(tokenFilePath, 'utf8');
+    } catch {
+      last = undefined;
+      throw new Error(`The operator token file ${tokenFilePath} could not be read. Run \`cardea init\` to create one.`);
+    }
+    const token = parseEnv(text).get(OPERATOR_TOKEN_KEY);
+    if (token === undefined || token === '') {
+      last = undefined;
+      throw new Error(`No operator token in ${tokenFilePath}. Run \`cardea init\` to create one.`);
+    }
+    last = { stamp, token };
+    return token;
+  };
 }
 
 function parseEnv(text: string): Map<string, string> {

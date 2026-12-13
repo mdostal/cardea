@@ -62,7 +62,14 @@ describe('.env.example', () => {
   });
 
   it('names the instance settings', () => {
-    for (const name of ['CARDEA_HOME', 'CARDEA_HOST', 'CARDEA_PORT']) {
+    for (const name of [
+      'CARDEA_HOME',
+      'CARDEA_HOST',
+      'CARDEA_PORT',
+      'CARDEA_PUBLIC_PORT',
+      'CARDEA_PUBLIC_HOST',
+      'CARDEA_PUBLIC_BASE_URL',
+    ]) {
       expect(
         lines.some((line) => new RegExp(`^#\\s*${name}=?$`).test(line.trim())),
         name,

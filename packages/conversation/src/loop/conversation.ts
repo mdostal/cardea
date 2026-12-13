@@ -23,7 +23,7 @@ import {
   type OutputGuard,
   validateLimits,
 } from '../safety-types.js';
-import type { NoToolsMarker } from '../seam/foundation-types.js';
+import type { NoToolsMarker } from '../trust/no-tools.js';
 import type { ContactRef, ContentPart, ReplyEvent, Turn, TurnHandler } from '../turn.js';
 import { ActionSchema, DECISION_CAPS, type DecisionAction, type TurnDecision, TurnDecisionSchema } from './actions.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';

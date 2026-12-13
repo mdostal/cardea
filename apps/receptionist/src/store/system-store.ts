@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AuditActor,
-  type AuditKind,
   type AuditSurface,
   newOpaqueId,
+  type PUBLIC_LISTENER_ENABLED,
   recordReceptionistCreated,
+  type SystemAuditKind,
   UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
@@ -38,7 +39,7 @@ export interface ReceptionistRow {
 
 export interface SystemAuditEntry {
   id: string;
-  kind: AuditKind;
+  kind: SystemAuditKind;
   at: string;
   receptionistId: string | null;
   /** Set on `install_setting_changed` rows only: the key that changed, never its value. */
@@ -75,6 +76,8 @@ export interface SystemStore {
   recordUnfinishedRemoved(): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
   setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
+  /** Writes an install-level `system_audit` row: one that names no receptionist. */
+  recordInstallAudit(kind: typeof PUBLIC_LISTENER_ENABLED): Promise<void>;
   listSystemAudit(): Promise<SystemAuditEntry[]>;
   /** The stored install-level settings by key; the caller validates what it reads. */
   installSettings(): Promise<Record<string, string>>;
@@ -185,11 +188,12 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
           });
         }
       }),
+    recordInstallAudit: (kind) => writeSystemAudit(store, { kind }),
     listSystemAudit: async () =>
       (
         await store.all<{
           id: string;
-          kind: AuditKind;
+          kind: SystemAuditKind;
           at: string;
           receptionist_id: string | null;
           setting_key: string | null;

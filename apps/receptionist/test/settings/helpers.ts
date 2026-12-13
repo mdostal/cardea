@@ -8,6 +8,7 @@ import { ADAPTERS } from '../../src/adapters/index.js';
 import { createProgram } from '../../src/cli/program.js';
 import { coreServices, createReceptionist, initInstance } from '../../src/core/init.js';
 import { type AdapterMechanism, createAdapterMechanism } from '../../src/core/main.js';
+import { receptionistStatus } from '../../src/core/status.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
@@ -95,7 +96,7 @@ export async function settingsHome(): Promise<SettingsHome> {
       let code = 0;
       const program = createProgram({
         registry: operations,
-        services: { ...coreServices, ...mechanism.services, ...service },
+        services: { ...coreServices, receptionistStatus, ...mechanism.services, ...service },
         env: { CARDEA_HOME: home, CARDEA_TEST: '1' },
         stdout: (text) => out.push(text),
         stderr: (text) => err.push(text),
