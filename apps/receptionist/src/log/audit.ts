@@ -209,6 +209,11 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
+  // A connected text channel (channels plan 4.2): its adapter id added or removed, never its settings.
+  [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
+  [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
+  [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
+  [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
 ];
 
 const auditedValues = (key: string): z.ZodType<string> | undefined =>

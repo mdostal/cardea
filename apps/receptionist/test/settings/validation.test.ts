@@ -15,7 +15,8 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(unknown.err).toBe(
       'error: colour is not a setting that can be set; choose one of: type, level, response_rules.may_respond, ' +
         'recording.audio_default, recording.per_call_override, recording.announce, safety.rules_version, ' +
-        'safety.operator_segments.add, safety.operator_segments.remove\n',
+        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, text.idle_minutes, ' +
+        'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day\n',
     );
     // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
     expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(

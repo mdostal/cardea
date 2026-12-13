@@ -1,0 +1,95 @@
+// Test-only text channels (channels plan 4.2): message-kind channel adapters a test can connect,
+// start, fail, notify and route to. Nothing here reaches a network.
+import type { AdapterDescriptor, RouteTemplate } from '@cardea/conversation';
+import { z } from 'zod';
+import type { MessageChannelDescriptor } from '../../src/channels/kind.js';
+import type { ConversationHost, MessageChannelAdapter } from '../../src/contracts/channel.js';
+
+/** What a test sees of one created text channel. */
+export interface TextChannelProbe {
+  /** Each start: the scope it ran in and the signal it was given. */
+  runs: { scopeId: string; signal: AbortSignal; host: ConversationHost }[];
+  /** Each notice the channel was asked to send. */
+  notices: { scopeId: string; text: string }[];
+  /** The secret the adapter read from its scope when it was created. */
+  tokens: (string | undefined)[];
+  /** How many times each run's signal aborted. */
+  aborts: number;
+}
+
+export interface TextChannelOptions {
+  /** Throws this reason when started. */
+  failsOnStart?: string;
+  /** Has no `notify`. */
+  noNotify?: boolean;
+  /** `notify` throws. */
+  notifyThrows?: boolean;
+  routes?: readonly RouteTemplate[];
+  /** Serves a public route with this handler. */
+  handle?: (request: unknown) => unknown;
+}
+
+/** A message-kind channel adapter for tests: one setting, one secret, one wizard step. */
+export function textChannel(
+  id: `channel.${string}`,
+  probe: TextChannelProbe = newProbe(),
+  opts: TextChannelOptions = {},
+): MessageChannelDescriptor<'channel'> {
+  const descriptor: AdapterDescriptor<'channel'> = {
+    descriptorVersion: 1,
+    id,
+    capability: 'channel',
+    title: `Test text channel ${id}`,
+    summary: 'A text channel for tests.',
+    firstParty: true,
+    ...(opts.routes === undefined ? {} : { routes: opts.routes }),
+    settingsVersion: 1,
+    settingsSchema: z.strictObject({ workspace: z.string().min(1).max(64).optional() }),
+    secrets: [{ name: 'BOT_TOKEN', purpose: 'Signs in to the test chat service.', required: true }],
+    wizardSteps: [
+      {
+        id: `${id}-step`,
+        title: 'Test chat service',
+        fields: [
+          { name: 'workspace', label: 'Workspace', kind: 'text', required: false },
+          { name: 'BOT_TOKEN', label: 'Bot token', kind: 'secret', required: true },
+        ],
+      },
+    ],
+    doctor: async () => [{ level: 'ok', message: `${id} is ready` }],
+    create: async (scope) => {
+      probe.tokens.push((await scope.secrets.get('BOT_TOKEN'))?.reveal());
+      const adapter: MessageChannelAdapter & {
+        notify?(notice: { text: string }): Promise<void>;
+        handle?(request: unknown): unknown;
+      } = {
+        traits: { kind: 'message', features: [] },
+        async run(host, signal) {
+          if (opts.failsOnStart !== undefined) throw new Error(opts.failsOnStart);
+          probe.runs.push({ scopeId: scope.id, signal, host });
+          signal.addEventListener('abort', () => probe.aborts++, { once: true });
+          await new Promise<void>((resolve) => {
+            if (signal.aborted) resolve();
+            else signal.addEventListener('abort', () => resolve(), { once: true });
+          });
+        },
+        async dispose() {},
+        ...(opts.noNotify
+          ? {}
+          : {
+              async notify(notice: { text: string }) {
+                if (opts.notifyThrows) throw new Error('the test chat service is down');
+                probe.notices.push({ scopeId: scope.id, text: notice.text });
+              },
+            }),
+        ...(opts.handle === undefined ? {} : { handle: opts.handle }),
+      };
+      return adapter;
+    },
+  };
+  return { ...descriptor, channelKind: 'message' };
+}
+
+export function newProbe(): TextChannelProbe {
+  return { runs: [], notices: [], tokens: [], aborts: 0 };
+}

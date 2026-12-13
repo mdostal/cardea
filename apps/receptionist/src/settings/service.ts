@@ -52,6 +52,9 @@ import {
   RULE_BLOCK_NAME,
   type SettingsDocument,
   SettingsError,
+  TEXT_LIMITS,
+  type TextLimitKey,
+  textLimitsOf,
   TYPE_IDS,
   type TypeId,
 } from './schema.js';
@@ -260,6 +263,17 @@ const safetyChange = (
   audited: { key: `safety.${auditKey}`, value: (document) => rulesHashOf(document.safety) },
 });
 
+/** A text limit (channels plan 4.1): a whole number from 1 to the key's hard upper bound. */
+const textLimit = (key: TextLimitKey): Settable<number> => ({
+  allowed: `a whole number from 1 to ${TEXT_LIMITS[key].max}`,
+  parse: (value) => {
+    const n = /^[1-9][0-9]{0,2}$/.test(value) ? Number(value) : 0;
+    return n >= 1 && n <= TEXT_LIMITS[key].max ? n : INVALID;
+  },
+  read: (document) => textLimitsOf(document)[key],
+  write: (document, value) => ({ ...document, text: { ...document.text, [key]: value } }),
+});
+
 /** A segment is one line of text: no line breaks or other control characters, not blank. */
 const SEGMENT = /^[^\p{Cc}]+$/u;
 
@@ -323,6 +337,18 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       return { ...safety, operator_segments: safety.operator_segments.filter((_, i) => i !== at - 1) };
     },
   }),
+  // Protected (settings/protected.ts): caller text then leaves the machine for a chat provider.
+  'notices.include_summary': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.notices?.include_summary ?? false,
+    write: (document, value) => ({ ...document, notices: { include_summary: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  'text.idle_minutes': textLimit('idle_minutes'),
+  'text.messages_per_minute': textLimit('messages_per_minute'),
+  'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
+  'text.sessions_per_day': textLimit('sessions_per_day'),
 });
 
 /** A value as its audit row holds it: one of the closed words, or a hash, the audit writer accepts. */
@@ -384,6 +410,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
           setting: `safety.operator_segments.${i + 1}`,
           value: segment,
         }))),
+    { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
+    ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
+    // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
+    ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {
