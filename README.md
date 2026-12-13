@@ -140,7 +140,7 @@ kill %1                                          # stops the service
 
 A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
 
-The operator listener serves three routes, all `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. `/api/v1/events/stream` streams conversation events as Server-Sent Events: see [docs/control-surfaces.md](docs/control-surfaces.md#event-stream-server-sent-events). The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
+The operator listener serves `/health`, `/api/v1/status`, `/api/v1/events/stream`, the operator UI under `/ui/` and its sign-in route (see "Operator UI" below). `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. `/api/v1/events/stream` streams conversation events as Server-Sent Events: see [docs/control-surfaces.md](docs/control-surfaces.md#event-stream-server-sent-events). The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
 
 ### Operator token
 
@@ -165,6 +165,7 @@ Where the service listens:
 | `CARDEA_PUBLIC_PORT` | unset | Port of the public listener. While it is unset the public listener is off. |
 | `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
 | `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved for the providers; in this version only `cardea doctor` reads it. |
+| `CARDEA_UI_HOSTS` | unset | Extra host names the operator UI may be reached by, comma-separated (an https name of your own in front of the operator listener). Loopback names and the listener's own address are always accepted. |
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
@@ -252,9 +253,24 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 ## Operator UI
 
-The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).
+The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.
 
-**Install it.** The UI installs as an app: on a computer, open it at the loopback address (`http://127.0.0.1:8752/ui/` once the listener serves it) in Chrome or Edge and use the install icon in the address bar, or the "Install" link in the top bar; on Android use the browser menu, "Install app"; on an iPhone or iPad use Safari's Share button, "Add to Home Screen". Browsers install apps and show notifications only on a secure address. Loopback counts; a phone reaching your computer over the network does not, so a phone needs an https address of your own in front of the operator listener. Over plain http the UI still works as a page.
+**Sign in.** A browser signs in with a one-time pairing code from the terminal of the machine running Cardea:
+
+```sh
+cardea ui pair                                     # every receptionist
+cardea ui pair --receptionist studio --name Phone  # one receptionist, a device label
+```
+
+`ui pair` prints the UI address and an eight-character code such as `ABCD-EFGH`, once. Type it on the sign-in screen. The code works once, for five minutes; a new `ui pair` replaces an unused one; five wrong codes in a minute lock pairing for that minute and leave a `ui_pairing_locked` row in `system_audit`. Only a hash of the code is stored. `ui pair` runs at a terminal only and has no API or MCP form. The browser gets its own token with the scopes `read`, `read_sensitive` and `write` (never `admin`) for the receptionists named at pairing; it is kept in the tab's `sessionStorage` and lasts 12 hours.
+
+**Stay signed in.** Tick "stay signed in on this device" on the sign-in screen and the token is kept in `localStorage` and lasts 30 days. Leave it off on a shared device.
+
+**Revoke a device.** "Sign out" in the top bar revokes this browser's token. The "Devices" page lists every signed-in browser and signs any of them out; at the terminal, `cardea ui sessions list` and `cardea ui sessions revoke <id>` do the same (the `ui.sessions.list` and `ui.sessions.revoke` operations). A revoked token is refused on its next request, without a restart. `cardea token rotate` does not sign browsers out; revoke them here.
+
+**A phone on the network.** The operator listener is loopback by default, so a phone cannot reach it. To use the UI from a phone, put an https address of your own (a private tunnel or a reverse proxy on your network) in front of the operator listener and list its host name in `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. With `CARDEA_HOST=0.0.0.0` the listener also accepts its own network address, but that is plain http: the browser then neither installs the app nor shows notifications, and the token crosses the network unencrypted. Requests from any other origin, or with a Host header the listener does not answer to, are refused.
+
+**Install it.** The UI installs as an app: on a computer, open it at the loopback address (`http://127.0.0.1:8752/ui/`) in Chrome or Edge and use the install icon in the address bar, or the "Install" link in the top bar; on Android use the browser menu, "Install app"; on an iPhone or iPad use Safari's Share button, "Add to Home Screen". Browsers install apps and show notifications only on a secure address. Loopback counts; a phone reaching your computer over the network does not, so a phone needs an https address of your own in front of the operator listener. Over plain http the UI still works as a page.
 
 **Call alerts.** When a call starts on the selected receptionist, a banner shows above every screen and the tab title changes; this needs no permission and works everywhere. If you turn on call notifications (the button on the "Install" page; the browser asks only then, never on load), a notification "Cardea: a call has started" names the receptionist and never the caller; clicking it opens the live panel. An optional short tone can be turned on on the same page. Alerts work while the UI is open or in the background, not when it is closed.
 

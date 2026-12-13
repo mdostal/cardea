@@ -1,0 +1,84 @@
+// The operator UI shell under `/ui/` (ui-auth-session, UI.32). `@fastify/static` serves the built
+// `apps/operator-ui/dist`; a path that is not a file gets `index.html`, so a reload on a screen works.
+// Trust rules: mounted on the operator listener only (the public server has no option for it); every
+// response carries the CSP below, `nosniff` and `no-referrer`; the shell needs no token, because the
+// browser has none until it signs in, and holds nothing but the built files. When `dist` is missing a
+// plain page names the build command.
+import { existsSync, statSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fastifyStatic from '@fastify/static';
+import type { FastifyInstance } from 'fastify';
+
+export const UI_PREFIX = '/ui/';
+
+/** The routes of the shell; each needs no bearer token. */
+export const UI_SHELL_ROUTES = ['/ui', '/ui/', '/ui/*'] as const;
+
+export const UI_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; " +
+  "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+export const UI_HEADERS: Readonly<Record<string, string>> = {
+  'content-security-policy': UI_CSP,
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
+
+/** `apps/operator-ui/dist`, from this file in `src/control/ui` or its build in `dist/control/ui`. */
+export const DEFAULT_UI_DIST = fileURLToPath(new URL('../../../../operator-ui/dist', import.meta.url));
+
+export const BUILD_COMMAND = 'npm run build --workspace @cardea/operator-ui';
+
+const MISSING_PAGE =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cardea operator UI</title></head>' +
+  `<body><p>The operator UI is not built. Run <code>${BUILD_COMMAND}</code> and reload this page.</p></body></html>\n`;
+
+/** The file under `root` that `rel` names, when there is one and it stays inside `root`. */
+function fileIn(root: string, rel: string): string | undefined {
+  if (rel === '' || rel.includes('\0')) return undefined;
+  const full = resolve(root, rel);
+  if (!full.startsWith(root + sep)) return undefined;
+  try {
+    return statSync(full).isFile() ? full.slice(root.length + 1) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The file to send for `rel`: the file itself; for a screen path one level down or more, a built
+ * asset it names relatively (the bundle is built with base `./`); otherwise `index.html`.
+ */
+function pick(root: string, rel: string): string {
+  const direct = fileIn(root, rel);
+  if (direct !== undefined) return direct;
+  const asset = rel.lastIndexOf('assets/');
+  if (asset > 0) {
+    const nested = fileIn(root, rel.slice(asset));
+    if (nested !== undefined) return nested;
+  }
+  return 'index.html';
+}
+
+export function registerUiShell(app: FastifyInstance, opts: { dist?: string } = {}): void {
+  const root = resolve(opts.dist ?? DEFAULT_UI_DIST);
+  const built = existsSync(resolve(root, 'index.html'));
+  app.register(async (scope) => {
+    scope.addHook('onSend', async (_request, reply, payload) => {
+      for (const [name, value] of Object.entries(UI_HEADERS)) reply.header(name, value);
+      return payload;
+    });
+    if (built) await scope.register(fastifyStatic, { root, serve: false, dotfiles: 'deny', index: false });
+    scope.get('/ui', async (_request, reply) => reply.redirect(UI_PREFIX));
+    for (const url of ['/ui/', '/ui/*']) {
+      scope.get(url, async (request, reply) => {
+        if (!built) return reply.type('text/html; charset=utf-8').send(MISSING_PAGE);
+        const rel = (request.params as { '*'?: string })['*'] ?? '';
+        const file = pick(root, rel);
+        if (file === 'index.html') reply.header('cache-control', 'no-cache');
+        return reply.sendFile(file);
+      });
+    }
+  });
+}

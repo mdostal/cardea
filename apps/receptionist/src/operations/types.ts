@@ -320,7 +320,15 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   wizard?: WizardServices;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
+  /**
+   * Writes an install-level `system_audit` row about browser sessions (ui-auth-session). Absent in a
+   * stub: the session change is then made without the row.
+   */
+  recordUiAudit?(home: HomePath, kind: UiAuditKind): Promise<void>;
 }
+
+/** The `system_audit` kinds about browser sessions. */
+export type UiAuditKind = 'ui_pairing_locked' | 'ui_session_created' | 'ui_session_revoked';
 
 export interface OperationContext {
   readonly home: HomePath;

@@ -32,8 +32,23 @@ export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 /** The operator token was rotated (B3.11). An install-level row; it never holds the token or its id. */
 export const TOKEN_ROTATED = 'token_rotated';
 
+/**
+ * Browser sessions (ui-auth-session): five wrong pairing codes in a minute locked pairing; a browser
+ * signed in with a pairing code; a browser session was revoked. Install-level rows; none holds a
+ * code, a token or a device label.
+ */
+export const UI_PAIRING_LOCKED = 'ui_pairing_locked';
+export const UI_SESSION_CREATED = 'ui_session_created';
+export const UI_SESSION_REVOKED = 'ui_session_revoked';
+
 /** Install-level kinds: rows that name no receptionist. */
-export const INSTALL_AUDIT_KINDS = [PUBLIC_LISTENER_ENABLED, TOKEN_ROTATED] as const;
+export const INSTALL_AUDIT_KINDS = [
+  PUBLIC_LISTENER_ENABLED,
+  TOKEN_ROTATED,
+  UI_PAIRING_LOCKED,
+  UI_SESSION_CREATED,
+  UI_SESSION_REVOKED,
+] as const;
 export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
 
 /** Every kind `system_audit` holds. */
