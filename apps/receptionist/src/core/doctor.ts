@@ -7,9 +7,9 @@
 // as a `note`. Nothing here uses the network: adapter checks are offline.
 
 import { spawnSync } from 'node:child_process';
-import { accessSync, existsSync, constants as fsConstants, lstatSync, readdirSync, type Stats } from 'node:fs';
+import { accessSync, existsSync, constants as fsConstants, lstatSync, type Stats } from 'node:fs';
 import { createServer } from 'node:net';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AdapterDescriptor,
@@ -22,9 +22,10 @@ import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { redact } from '../log/redact.js';
-import { containedReceptionistDir, parseSlug, RECEPTIONISTS_DIR, type ReceptionistDir } from '../store/slug.js';
+import { RECEPTIONIST_DB } from '../store/receptionist-store.js';
+import { containedReceptionistDir, parseSlug, type ReceptionistDir, receptionistsEntries } from '../store/slug.js';
 import { openSqlite, openStore } from '../store/sqlite.js';
-import { openSystemStore } from '../store/system-store.js';
+import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { inspectOrphan, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from './listen-config.js';
 
@@ -192,7 +193,6 @@ type Check = (ctx: DoctorRunContext) => Promise<DoctorFinding[]> | DoctorFinding
 
 /** Group and other bits: any of them set on a private file is a blocking `fail`. */
 const LOOSE_BITS = 0o077;
-const PRIVATE_FILE_SUFFIXES = ['.db', '.db-wal', '.db-shm'] as const;
 const SECRETS_FILE_NAME = 'secrets.env';
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 const WORK_DIR = /^\.tmp-.+-[0-9a-f]{16}$/;
@@ -313,56 +313,41 @@ const homeCheck: Check = ({ home }) => {
   return findings;
 };
 
-/** The private files of one directory: databases with their journals, and secrets.env. */
-function privateFiles(dir: string): string[] {
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return [];
-  }
-  return names
-    .filter((name) => name === SECRETS_FILE_NAME || PRIVATE_FILE_SUFFIXES.some((suffix) => name.endsWith(suffix)))
-    .sort()
-    .map((name) => join(dir, name));
+/** The real receptionist directories, registered or not; a link is never followed. */
+function receptionistDirs(home: HomePath): string[] {
+  return receptionistsEntries(home)
+    .filter(({ stat }) => stat.isDirectory())
+    .map(({ path }) => path);
 }
 
-/** The registered and unregistered receptionist directories, never followed through a link. */
-function receptionistDirs(home: HomePath): string[] {
-  const root = join(home, RECEPTIONISTS_DIR);
-  const rootStat = statOrUndefined(root);
-  if (rootStat === undefined || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return [];
-  return readdirSync(root)
-    .sort()
-    .map((name) => join(root, name))
-    .filter((path) => {
-      const stat = statOrUndefined(path);
-      return stat?.isDirectory() === true;
-    });
-}
+/** The private files a directory may hold: its database with the journals, and its secrets.env. */
+const privateFiles = (dir: string, database: string): string[] =>
+  [database, `${database}-wal`, `${database}-shm`, SECRETS_FILE_NAME].map((name) => join(dir, name));
 
 const modesCheck: Check = ({ home }) => {
   if (statOrUndefined(home)?.isDirectory() !== true) return [];
   const findings: DoctorFinding[] = [];
   let checked = 0;
-  for (const dir of [home, ...receptionistDirs(home)]) {
-    for (const path of privateFiles(dir)) {
-      const stat = statOrUndefined(path);
-      if (stat === undefined) continue;
-      checked++;
-      if (stat.isSymbolicLink() || !stat.isFile()) {
-        findings.push({
-          level: 'fail',
-          message: `${path} is not a regular file.`,
-          fix: 'Replace it with the real file; Cardea refuses symlinks for its databases and secrets.',
-        });
-      } else if ((stat.mode & LOOSE_BITS) !== 0) {
-        findings.push({
-          level: 'fail',
-          message: `${path} has mode ${octalMode(stat.mode)}, so other users can read it.`,
-          fix: `Run chmod 600 ${path}`,
-        });
-      }
+  const files = [
+    ...privateFiles(home, INSTANCE_DB),
+    ...receptionistDirs(home).flatMap((dir) => privateFiles(dir, RECEPTIONIST_DB)),
+  ];
+  for (const path of files) {
+    const stat = statOrUndefined(path);
+    if (stat === undefined) continue;
+    checked++;
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      findings.push({
+        level: 'fail',
+        message: `${path} is not a regular file.`,
+        fix: 'Replace it with the real file; Cardea refuses symlinks for its databases and secrets.',
+      });
+    } else if ((stat.mode & LOOSE_BITS) !== 0) {
+      findings.push({
+        level: 'fail',
+        message: `${path} has mode ${octalMode(stat.mode)}, so other users can read it.`,
+        fix: `Run chmod 600 ${path}`,
+      });
     }
   }
   if (findings.length === 0 && checked > 0) {
@@ -499,8 +484,8 @@ const registryCheck: Check = async ({ home }) => {
       }
     }
     const registered = new Set<string>(rows.map((row) => row.slug));
-    for (const path of receptionistDirs(home)) {
-      const name = basename(path);
+    for (const { name, path, stat } of receptionistsEntries(home)) {
+      if (!stat.isDirectory()) continue;
       if (registered.has(name)) continue;
       if (WORK_DIR.test(name)) {
         findings.push({
