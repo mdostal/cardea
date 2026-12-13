@@ -175,7 +175,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
     },
 
     async disconnect(home, { slug, adapter }, by): Promise<ChannelChangeResult> {
-      if (by.confirmedVia === undefined) {
+      if (by.confirmedVia === undefined && by.typedConfirmation !== true) {
         return {
           ok: false,
           reason: `disconnecting ${adapter} needs a confirmation from a person or --yes; nothing changed.`,

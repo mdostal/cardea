@@ -467,6 +467,9 @@ export function receptionistSettings(
   );
 }
 
+/** A confirmed change: a person or --yes on the CLI, or the exact confirmation text over the API or MCP. */
+const confirmedOn = (by: ChangeBy): boolean => by.confirmedVia !== undefined || by.typedConfirmation === true;
+
 const needsConfirmation = (what: string): SettingsError =>
   new SettingsError(`${what} needs a confirmation from a person or --yes; nothing changed.`);
 
@@ -712,7 +715,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           if (entry.audience === change.audience) return { setting: `${setting}.audience`, next: null };
           const widens = change.audience === 'guests';
           if (widens && !byPerson) throw needsAPerson('channels.audience');
-          if (!widens && by.confirmedVia === undefined) throw needsConfirmation(`narrowing ${named} to operator_only`);
+          if (!widens && !confirmedOn(by)) throw needsConfirmation(`narrowing ${named} to operator_only`);
           const updated = channels.map((item, at) => (at === index ? { ...item, audience: change.audience } : item));
           return {
             setting: `${setting}.audience`,
@@ -721,7 +724,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           };
         }
 
-        if (by.confirmedVia === undefined) throw needsConfirmation(`disconnecting ${named}`);
+        if (!confirmedOn(by)) throw needsConfirmation(`disconnecting ${named}`);
         return {
           setting,
           next: { ...current, channels: channels.filter((_, at) => at !== index) },

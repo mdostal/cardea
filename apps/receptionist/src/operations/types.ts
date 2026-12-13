@@ -200,6 +200,12 @@ export interface ChangeBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
+  /**
+   * An API or MCP caller sent the operation's exact confirmation text, checked by the registry before
+   * the handler ran. Enough for a confirmed change (narrowing or disconnecting a channel); never for one
+   * that needs a person at the terminal.
+   */
+  typedConfirmation?: true;
   client?: string;
   tokenId?: string;
 }

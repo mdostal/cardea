@@ -24,6 +24,9 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
   ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
 });
 
+/** Who makes a change the registry let through only once its confirmation was given on this surface. */
+const confirmedBy = (ctx: OperationContext): ChangeBy => ({ ...changedBy(ctx), typedConfirmation: true });
+
 const channelsOf = (services: OperationServices): ChannelsServices => {
   if (services.channels === undefined) throw new OperationError('channels are not available in this build.');
   return services.channels;
@@ -175,7 +178,8 @@ export const channelsAudienceOperation: Operation<typeof audienceInput, typeof c
     scriptable: ({ audience }) => audience !== 'guests',
   },
   async handler(ctx, { slug, adapter, audience }) {
-    return changed(await channelsOf(ctx.services).audience(ctx.home, { slug, adapter, audience }, changedBy(ctx)));
+    // The registry ran this only after the confirmation (or, to widen, the approval) was given.
+    return changed(await channelsOf(ctx.services).audience(ctx.home, { slug, adapter, audience }, confirmedBy(ctx)));
   },
 };
 
@@ -199,6 +203,7 @@ export const channelsDisconnectOperation: Operation<typeof disconnectInput, type
     scriptable: true,
   },
   async handler(ctx, { slug, adapter }) {
-    return changed(await channelsOf(ctx.services).disconnect(ctx.home, { slug, adapter }, changedBy(ctx)));
+    // The registry ran this only after the confirmation was given.
+    return changed(await channelsOf(ctx.services).disconnect(ctx.home, { slug, adapter }, confirmedBy(ctx)));
   },
 };

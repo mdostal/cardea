@@ -15,6 +15,10 @@ export interface TextChannelProbe {
   tokens: (string | undefined)[];
   /** How many times each run's signal aborted. */
   aborts: number;
+  /** The live audience the latest instance was given (channels plan 4.3). */
+  audience?: () => string;
+  /** Each request its http routes answered. */
+  requests: { route: string; rawBody?: string }[];
 }
 
 export interface TextChannelOptions {
@@ -27,6 +31,12 @@ export interface TextChannelOptions {
   routes?: readonly RouteTemplate[];
   /** Serves a public route with this handler. */
   handle?: (request: unknown) => unknown;
+  /** Begins this many sessions when it starts (each a placeholder contact). */
+  sessions?: number;
+  /** Runs once its signal aborts, before `run` returns: where it finishes and records its sessions. */
+  onStop?: () => Promise<void>;
+  /** Answers its http routes, recording each request with its raw body in `probe.requests`. */
+  serveRoutes?: boolean;
 }
 
 /** A message-kind channel adapter for tests: one setting, one secret, one wizard step. */
@@ -57,7 +67,9 @@ export function textChannel(
       },
     ],
     doctor: async () => [{ level: 'ok', message: `${id} is ready` }],
-    create: async (scope) => {
+    create: async (scope, _settings, context?: unknown) => {
+      const live = (context as { audience?: () => string } | undefined)?.audience;
+      if (live !== undefined) probe.audience = live;
       probe.tokens.push((await scope.secrets.get('BOT_TOKEN'))?.reveal());
       const adapter: MessageChannelAdapter & {
         notify?(notice: { text: string }): Promise<void>;
@@ -68,10 +80,14 @@ export function textChannel(
           if (opts.failsOnStart !== undefined) throw new Error(opts.failsOnStart);
           probe.runs.push({ scopeId: scope.id, signal, host });
           signal.addEventListener('abort', () => probe.aborts++, { once: true });
+          for (let i = 0; i < (opts.sessions ?? 0); i++) {
+            await host.begin({ channelSessionRef: `${id}-session-${i}`, contact: { id: `contact-${i}` } as never });
+          }
           await new Promise<void>((resolve) => {
             if (signal.aborted) resolve();
             else signal.addEventListener('abort', () => resolve(), { once: true });
           });
+          await opts.onStop?.();
         },
         async dispose() {},
         ...(opts.noNotify
@@ -83,6 +99,27 @@ export function textChannel(
               },
             }),
         ...(opts.handle === undefined ? {} : { handle: opts.handle }),
+        ...(opts.serveRoutes
+          ? {
+              routeHandlers: {
+                http: Object.fromEntries(
+                  (opts.routes ?? [])
+                    .filter((route) => route.kind === 'http')
+                    .map((route) => [
+                      route.pathSuffix,
+                      async (request: { rawBody?: Buffer | string }) => {
+                        probe.requests.push({
+                          route: route.pathSuffix,
+                          ...(request.rawBody === undefined ? {} : { rawBody: request.rawBody.toString() }),
+                        });
+                        return { status: 200, headers: { 'content-type': 'text/plain' }, body: `handled by ${id}` };
+                      },
+                    ]),
+                ),
+                ws: {},
+              },
+            }
+          : {}),
       };
       return adapter;
     },
@@ -91,5 +128,5 @@ export function textChannel(
 }
 
 export function newProbe(): TextChannelProbe {
-  return { runs: [], notices: [], tokens: [], aborts: 0 };
+  return { runs: [], notices: [], tokens: [], aborts: 0, requests: [] };
 }
