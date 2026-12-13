@@ -3,6 +3,9 @@ import { type AdapterDescriptor, createRegistry, createResolver, type Registry }
 import type { FastifyInstance } from 'fastify';
 import { ADAPTERS } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { createEventStream } from '../control/events-stream/index.js';
+import { type ConversationEventBus, createEventBus } from '../events/bus.js';
+import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { createTokenReader, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
@@ -10,7 +13,7 @@ import { createLogger, type Logger } from '../log/logger.js';
 import type { AdapterServices, ReceptionistStatus } from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
-import type { HomePath } from '../store/slug.js';
+import { type HomePath, parseSlug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import {
   type AdapterCoreOptions,
@@ -23,7 +26,7 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import type { AdapterFinding } from './doctor.js';
-import { isInitialised, notInitialised } from './init.js';
+import { createCallRecordsService, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig } from './listen-config.js';
 import { runStartHooks, type StartHook, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
@@ -53,6 +56,8 @@ export interface StartedService {
   /** Every receptionist as it loaded at startup: ready, or blocked with the reason. */
   readonly receptionists: readonly ReceptionistStatus[];
   readonly listeners: Listeners;
+  /** The process's conversation event bus and live journal; the event stream follows them. */
+  readonly events: { readonly bus: ConversationEventBus; readonly journal: LiveJournal };
   close(): Promise<void>;
 }
 
@@ -122,6 +127,25 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   }
 
   const receptionists = await receptionistStatus(home);
+
+  // The event stream (ui-sse-stream) follows this process's bus: live sessions from the journal,
+  // finished calls from the receptionist's own file. It is mounted on the operator listener only.
+  const clock = { now: () => Date.now() };
+  const bus = createEventBus({ clock });
+  const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
+  const records = createCallRecordsService();
+  const streams = createEventStream({
+    bus,
+    journal,
+    store: {
+      async listEvents(scopeId, sessionId, afterSeq, limit) {
+        const slug = parseSlug(scopeId);
+        if (!slug.ok) return undefined;
+        return (await records.callRecords(home, slug.slug)).listEvents(sessionId, afterSeq, limit);
+      },
+    },
+  });
+
   let runtime: HomeRuntime | undefined;
   let bindingStore: SystemStore | undefined;
   const closePublicSide = async (): Promise<void> => {
@@ -161,6 +185,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           }
         },
         log: logger,
+        events: streams,
         ...(mount === undefined ? {} : { mount }),
       });
     } catch (error) {
@@ -184,6 +209,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       throw error;
     }
   } catch (error) {
+    streams.dispose();
+    journal.close();
     await closePublicSide().catch(() => undefined);
     throw error;
   }
@@ -193,12 +220,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
     receptionists,
     listeners,
-    // Hooks first, newest first, then the listeners, then what the public side held open. A second call waits for the first.
+    events: { bus, journal },
+    // Streams end first so no client holds a listener open, then hooks, newest first, then the listeners, then what the public side held open. A second call waits for the first.
     close() {
       closing ??= (async () => {
+        streams.dispose();
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         await closePublicSide();
+        journal.close();
       })();
       return closing;
     },
