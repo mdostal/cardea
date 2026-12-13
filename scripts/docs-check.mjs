@@ -232,6 +232,12 @@ export const CASES = [
     section: 'The guarded reader',
     required: ['guardedPublicReader', '@cardea/conversation/public', 'fail closed', 'PublicEntry'],
   },
+  {
+    // B6b.23 (f6b-mcp-server): control-surfaces.md carries the stdio MCP authority warning.
+    name: 'control-surfaces.md carries the stdio warning',
+    file: 'docs/control-surfaces.md',
+    required: ["a stdio mcp client acts with the operator's own authority; it is the operator"],
+  },
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */
