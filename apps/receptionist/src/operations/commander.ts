@@ -14,7 +14,7 @@ import type { ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import { loadAnswersFile } from '../wizard/answers-file.js';
 import { createOperationContext } from './context.js';
-import { OperationError } from './registry.js';
+import { isScriptable, OperationError } from './registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
 
 /** What `start` prints of the service it started. */
@@ -40,16 +40,16 @@ export interface CliRuntime {
    */
   startService?(home: HomePath): Promise<RunningService>;
   /**
-   * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
-   * without it a confirmation a script may not give fails with the fix.
+   * Optional confirmation callback. The CLI entry point supplies `ask` for typed confirmation.
    */
   confirm?(description: string): Promise<boolean>;
   /**
    * The terminal front end of setup (cli/prompt): asks a person for the answers the flags left
    * out and returns them with the protected values typed at the masked prompt. Without it, or with
-   * `--yes`, a setup command asks nothing and takes its answers from the flags alone.
+   * `--yes`, a setup command asks nothing and takes its answers from the flags alone. `scope` is set
+   * for `settings wizard`: the answers then name a receptionist of `home` and one capability of it.
    */
-  collect?(answers: Answers): Promise<CollectedSetup>;
+  collect?(answers: Answers, scope?: CollectScope): Promise<CollectedSetup>;
   /**
    * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
    * supplies it from the composition root. Absent, `talk` needs `--config`.
@@ -64,14 +64,28 @@ export interface CliRuntime {
   ask?(question: string): Promise<string>;
 }
 
-export type CollectedSetup =
-  { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
+/** What `collect` is told of a `settings wizard` run: the home its receptionist lives in. */
+export interface CollectScope {
+  wizard: 'capability';
+  home: HomePath;
+}
 
-/** An input field read from a positional argument, e.g. `<slug>`. */
+export type CollectedSetup =
+  | {
+      ok: true;
+      answers: Answers;
+      secrets: ReadonlyMap<string, Secret>;
+      /** True when a person confirmed the change at the review: it counts as the operation's confirmation. */
+      confirmed?: boolean;
+    }
+  | { ok: false; reason: string };
+
+/** An input field read from a positional argument, e.g. `<slug>`, or `[capability]` when `optional`. */
 export interface CommandArgumentSpec {
   name: string;
   field: string;
   description: string;
+  optional?: boolean;
 }
 
 /** An input field read from an option, e.g. `--brand <name>`. */
@@ -147,8 +161,9 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
   const command = parent.command(spec.name).description(operation.description);
   const labels = new Map<string, string>();
   for (const arg of spec.arguments ?? []) {
-    command.argument(`<${arg.name}>`, arg.description);
-    labels.set(arg.field, `<${arg.name}>`);
+    const shown = arg.optional === true ? `[${arg.name}]` : `<${arg.name}>`;
+    command.argument(shown, arg.description);
+    labels.set(arg.field, shown);
   }
   const options = (spec.options ?? []).map((o) => {
     const option = new Option(o.flags, o.description);
@@ -179,7 +194,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
     let input: Record<string, unknown> = {};
     (spec.arguments ?? []).forEach((arg, i) => {
-      input[arg.field] = args[i];
+      if (args[i] !== undefined) input[arg.field] = args[i];
     });
     try {
       for (const { option, field, read } of options) {
@@ -192,25 +207,38 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       }
       // A setup command without --yes asks a person for what the flags left out; the operation
       // then checks and applies those answers exactly as it does a script's.
+      const home = resolveHome({ flag: opts.home, env: runtime.env });
       let secrets: ReadonlyMap<string, Secret> | undefined;
+      let reviewed = false;
       if (operation.setup !== undefined && opts.answers !== undefined) {
         // An answers file is a script: nothing is asked. A flag given beside it wins over the file.
         const loaded = loadAnswersFile(opts.answers);
         if (!loaded.ok) throw new OperationError(loaded.reason);
         input = { ...operation.setup.input(loaded.answers), ...input };
         secrets = loaded.secrets;
-      } else if (operation.setup !== undefined && runtime.collect !== undefined && opts.yes !== true) {
-        const collected = await runtime.collect(operation.setup.answers(input));
+      } else if (
+        operation.setup !== undefined &&
+        runtime.collect !== undefined &&
+        opts.yes !== true &&
+        !(operation.setup.wizard === 'capability' && input.capability === 'phone')
+      ) {
+        const answers = operation.setup.answers(input);
+        const collected = await (operation.setup.wizard === 'capability'
+          ? runtime.collect(answers, { wizard: 'capability', home })
+          : runtime.collect(answers));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;
+        reviewed = collected.confirmed === true;
       }
       if (spec.ask !== undefined && input[spec.ask.field] === undefined) {
         if (runtime.isTerminal !== true || runtime.ask === undefined) throw new OperationError(spec.ask.missing);
         input[spec.ask.field] = await runtime.ask(spec.ask.question);
       }
-      const confirmedVia = await confirmation(operation, input, opts.yes === true, runtime);
-      const home = resolveHome({ flag: opts.home, env: runtime.env });
+      // A person who confirmed the change at the wizard's review is not asked a second time.
+      const confirmedVia: ConfirmedVia | undefined = reviewed
+        ? 'prompt'
+        : await confirmation(operation, input, opts.yes === true, runtime);
       const ctx = createOperationContext({
         home,
         via: 'cli',
@@ -302,10 +330,16 @@ async function confirmation(
   // An invalid input fails in invoke with the field errors.
   if (!parsed.success || !confirm.required(parsed.data)) return undefined;
   const description = confirm.describe(parsed.data);
-  if (yes && confirm.scriptable) return 'yes-flag';
-  if (runtime.confirm === undefined) {
+  const scriptable = isScriptable(confirm, parsed.data);
+  if (yes && scriptable) return 'yes-flag';
+  if (yes || runtime.confirm === undefined) {
+    if (!yes && !scriptable && runtime.isTerminal === true && runtime.ask) {
+      const answer = await runtime.ask(`${description} Type yes to confirm.`);
+      if (answer !== 'yes') throw new OperationError('Cancelled; nothing changed.');
+      return 'prompt';
+    }
     throw new OperationError(
-      confirm.scriptable
+      scriptable
         ? `${description} Re-run with --yes to confirm.`
         : `${description} A person must confirm this in an interactive terminal; --yes does not apply.`,
     );

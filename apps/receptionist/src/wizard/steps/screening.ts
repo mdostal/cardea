@@ -7,7 +7,8 @@
 // is validated and stored in international form; it lives in the settings and nowhere else, and the
 // model only ever sees the target's label.
 import type { Answers } from '@cardea/conversation';
-import { parseScreeningConfig, SCREENING_SETTINGS_VERSION, ScreeningConfigError } from '../../screening/index.js';
+import { parseScreeningConfig, ScreeningConfigError } from '../../screening/index.js';
+import { SCREENING_SETTINGS_VERSION } from '../../settings/screening-source.js';
 import type { CoreWizardStep } from '../plan.js';
 
 export const SCREENING_STEP_ID = 'screening';

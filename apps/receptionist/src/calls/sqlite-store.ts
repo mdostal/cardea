@@ -7,11 +7,11 @@
 import type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from '../contracts/index.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
-import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../operations/types.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
+import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from './records.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
 export interface CallFacts {

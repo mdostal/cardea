@@ -27,7 +27,8 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
-import { type ScreeningSettingsDocument, type ScreeningSetup, settingsConfigSource } from '../screening/index.js';
+import type { ScreeningSetup } from '../screening/index.js';
+import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
@@ -104,9 +105,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const salt = await ensureContactSalt(store);
     const source = settingsConfigSource({
       readSettings: () => deps.settings.document(store),
-      writeSettings: async () => {
-        throw new Error('a running receptionist never writes its settings');
-      },
     });
     const screening = async (): Promise<ScreeningSetup> => {
       try {

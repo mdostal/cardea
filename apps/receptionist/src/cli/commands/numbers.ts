@@ -8,12 +8,15 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from '../../operations/ops/numbers.js';
+import { NUMBERS_CAPABILITY } from '../../wizard/steps/core.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const country = { flags: '--country <code>', field: 'country', description: 'two-letter country code (default US)' };
 
 export function registerCommands(program: Command): void {
-  const numbers = program.command('numbers').description("Search, buy and bind a receptionist's phone number.");
+  const numbers = program
+    .command(NUMBERS_CAPABILITY)
+    .description("Search, buy and bind a receptionist's phone number.");
   registerOperationCommand(numbers, numbersSearchOperation, {
     name: 'search',
     arguments: [slugArg],

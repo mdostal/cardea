@@ -3,9 +3,9 @@
 // application, never in the engine.
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
-import type { CallOutcome } from '../contracts/outcome.js';
+import type { CallRecordsAccess } from '../calls/records.js';
+import type { TalkSessions } from '../channels/local/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
-import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -13,6 +13,8 @@ import type { ReceptionistState } from '../store/system-store.js';
 
 import type { OperationScope } from './scopes.js';
 
+export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
+export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
 export { OPERATION_SCOPES, type OperationScope } from './scopes.js';
 
 /** The surface a call came through. */
@@ -104,65 +106,6 @@ export interface SetupRequest {
    */
   secrets?: ReadonlyMap<string, Secret>;
   by: { actor: AuditActor; via: OperationVia };
-}
-
-/** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
-export interface StoredMessage {
-  id: string;
-  callId: string | null;
-  contactId: string;
-  callerName: string | null;
-  callbackNumber: string | null;
-  reason: string | null;
-  note: string | null;
-  summary: string;
-  createdAt: string;
-  readAt: string | null;
-}
-
-/** One stored call. `outcome` is the typed `CallOutcome`; `summary` and turn text are untrusted. */
-export interface StoredCall {
-  id: string;
-  contactId: string;
-  startedAt: string;
-  endedAt: string;
-  channelId: string;
-  runtimeId: string;
-  modelId: string;
-  rulesHash: string;
-  outcome: CallOutcome;
-  counters: Record<string, number>;
-  recordingState: 'on' | 'off' | 'stopped';
-  transcriptStoppedAtTurn: number | null;
-  /** `audio` when the carrier recorded the call, `transcript_only` otherwise; null for a call written before this was kept. */
-  recordingMode: 'audio' | 'transcript_only' | null;
-  /** The carrier's id of the audio recording; null when no audio was recorded. */
-  audioRecordingId: string | null;
-  summary: string | null;
-  memory: string | null;
-  messageId: string | null;
-}
-
-export interface StoredTurn {
-  idx: number;
-  role: 'party' | 'assistant' | 'operator';
-  text: string;
-}
-
-/** One receptionist's calls and messages, read from its own database file only (D10). */
-export interface CallRecordsAccess {
-  listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
-  getMessage(id: string): Promise<StoredMessage | undefined>;
-  /** Sets `read_at` once and writes the `message_read` audit row in the same transaction; undefined when no such message. */
-  markMessageRead(
-    id: string,
-    at: string,
-    audit: { actor: AuditActor },
-  ): Promise<{ readAt: string; changed: boolean } | undefined>;
-  listCalls(opts: { limit: number }): Promise<StoredCall[]>;
-  getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
-  /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
-  listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
 }
 
 export interface ReceptionistSummary {
@@ -271,6 +214,30 @@ export type SettingsShowResult = ({ ok: true } & SettingsView) | Refused;
 export type SettingsChangeResult =
   { ok: true; receptionist: Slug; setting: string; changed: boolean; revision: number } | Refused;
 
+/** One `settings wizard` run: one capability of one receptionist, its answers and the values typed for it. */
+export interface SettingsWizardRequest {
+  slug: Slug;
+  capability: string;
+  /** The answers of that capability's steps only: its adapter choice and the chosen adapter's own fields. */
+  answers: Answers;
+  /** Protected values handed over beside the answers, keyed like their fields. */
+  secrets?: ReadonlyMap<string, Secret>;
+  /** Who runs it; replacing the adapter in use needs `confirmedVia` (B5.15). */
+  by: ChangeBy;
+}
+
+export type SettingsWizardResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      capability: string;
+      /** The adapter the capability uses now, or null for none. */
+      adapter: string | null;
+      changed: boolean;
+      revision: number;
+    }
+  | Refused;
+
 export type InstallShowResult = { ok: true; public_base_url: string | null } | Refused;
 
 export type InstallSetResult = { ok: true; setting: string; changed: boolean } | Refused;
@@ -303,36 +270,6 @@ export interface RecordingStopAccess {
   stop(sessionId: string, by: { via: OperationVia }): Promise<'stopped' | 'already_stopped' | 'not_live'>;
 }
 
-/** A test conversation's outcome for the talk operations: a forward target by id and label, never a number. */
-export interface TalkOutcome {
-  outcome: CallOutcome;
-  /** The forward target's label from the receptionist's settings, when the outcome is a forward. */
-  targetLabel?: string;
-}
-
-/** What one `talk.say` turn gave back: the receptionist's replies (model text) and, once it ended, the outcome. */
-export interface TalkTurn {
-  replies: string[];
-  ended?: TalkOutcome;
-}
-
-type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
-
-/**
- * The local text conversations of the talk page (ui-talk-page), held by the long-running operator
- * service. A session is addressed by its id; the slug only picks the receptionist at start.
- */
-export interface TalkSessions {
-  start(
-    home: HomePath,
-    input: { slug: Slug; callerLabel: string },
-  ): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
-  say(home: HomePath, input: { sessionId: string; text: string }): Promise<TalkResult<TalkTurn>>;
-  end(home: HomePath, input: { sessionId: string }): Promise<TalkResult<TalkOutcome>>;
-  /** Whether local voice is set up for the receptionist; never a link or a token. */
-  voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
-}
-
 /**
  * The core functions operation handlers call. Declared here and supplied by `core/` (f2-init-commands),
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
@@ -343,6 +280,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
   createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
+  /**
+   * Runs the steps of one capability of an existing receptionist on the answers, with no terminal,
+   * and applies them: that capability's adapter choice and settings, and its protected values.
+   */
+  settingsWizard(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
   /** Opens every receptionist and reports each as ready, or blocked with the reason. */
   receptionistStatus(home: HomePath): Promise<ReceptionistStatus[]>;
@@ -378,7 +320,15 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   wizard?: WizardServices;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
+  /**
+   * Writes an install-level `system_audit` row about browser sessions (ui-auth-session). Absent in a
+   * stub: the session change is then made without the row.
+   */
+  recordUiAudit?(home: HomePath, kind: UiAuditKind): Promise<void>;
 }
+
+/** The `system_audit` kinds about browser sessions. */
+export type UiAuditKind = 'ui_pairing_locked' | 'ui_session_created' | 'ui_session_revoked';
 
 export interface OperationContext {
   readonly home: HomePath;
@@ -412,17 +362,23 @@ export function maySeeSensitive(ctx: OperationContext): boolean {
 export interface OperationSetup {
   answers(input: Readonly<Record<string, unknown>>): Answers;
   input(answers: Answers): Record<string, unknown>;
+  /**
+   * `capability` for an operation that reconfigures one capability of an existing receptionist:
+   * the answers then hold `slug` and `capability` beside that capability's own answers. Absent for setup.
+   */
+  wizard?: 'capability';
 }
 
 /**
  * An operation needing confirmation. `required` decides from the input whether this call needs it,
  * `describe` says what will happen (static wording plus validated input, never secret), and
  * `scriptable: false` means a script (`--yes`, an API or MCP call) cannot give it: a person must.
+ * It may be decided from the input, where one operation changes both kinds of setting.
  */
 export interface OperationConfirm<I> {
   required(input: I): boolean;
   describe(input: I): string;
-  scriptable: boolean;
+  scriptable: boolean | ((input: I) => boolean);
 }
 
 export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {

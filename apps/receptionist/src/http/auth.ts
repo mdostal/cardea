@@ -28,9 +28,28 @@ export function bearerToken(header: string | string[] | undefined): string | und
   return header.match(BEARER)?.[1];
 }
 
+/**
+ * Who a request that passed the bearer check came from: the operator token, which holds every scope,
+ * or a browser's `ui` token (ui-auth-session), which holds only its record's scopes and receptionists.
+ */
+export type BearerCaller =
+  { kind: 'operator' } | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
+
+const callers = new WeakMap<FastifyRequest, BearerCaller>();
+
+/** The caller of a request that passed the bearer check; undefined on an open route. */
+export function callerOf(request: FastifyRequest): BearerCaller | undefined {
+  return callers.get(request);
+}
+
 export interface BearerAuthOptions {
   /** The current operator token; called on every request, so a rotated token takes effect at once. */
   readToken(): Promise<string>;
+  /**
+   * Looks a presented token up among the `ui` token records; called on every request after the
+   * operator token did not match, so a revoked or expired record is refused at once.
+   */
+  resolveUiToken?(presented: string): Promise<Omit<Extract<BearerCaller, { kind: 'ui' }>, 'kind'> | undefined>;
   /** Route paths that need no token. Every other route, present or future, needs one. */
   open: readonly string[];
 }
@@ -59,7 +78,16 @@ export function registerBearerAuth(app: FastifyInstance, opts: BearerAuthOptions
         // The cause may quote the secrets file; say only that it could not be read.
         expected = undefined;
       }
-      if (expected !== undefined && expected !== '' && tokensMatch(presented, expected)) return;
+      if (expected !== undefined && expected !== '' && tokensMatch(presented, expected)) {
+        callers.set(request, { kind: 'operator' });
+        return;
+      }
+      const ui =
+        opts.resolveUiToken === undefined ? undefined : await opts.resolveUiToken(presented).catch(() => undefined);
+      if (ui !== undefined) {
+        callers.set(request, { kind: 'ui', ...ui });
+        return;
+      }
       reason = expected === undefined || expected === '' ? 'the operator token could not be read' : 'wrong token';
     }
 

@@ -1,5 +1,9 @@
 # Cardea, the pre-booking receptionist god
 
+Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
+
+The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
+
 In Pantheon, **Cardea** is the front desk that takes the first call 100% of the time. She conducts the initial conversation with inbound visitors, vets who they are and what they actually want, files pure networking/partner/vendor contacts cleanly into **Rolodex** with zero calendar time burned, and only graduates verified VIPs, active pipeline contacts, or genuinely qualified buyers onto your calendar — complete with instant **Call Openers**, a **1-screen Cheatsheet**, and an internal-only **Pre-Call Dossier** copied straight into your linked calendar description or inbox.
 
 ## Why Cardea (Mythology & History)
@@ -24,7 +28,7 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 
 ## What Cardea does
 
-1. **Takes the first call 100% (chat-first front desk; voice via Echo later).** Public visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
+1. **Takes the first call 100% (phone calls first, then meetings; text channels later, D21 and D32).** Callers and visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
 2. **Resolves provenance & trust in seconds.** Cross-checks **Rolodex** (contacts/clients/VIPs), **Suada** (sales/lead pipeline), **GigRadar** (job/recruiter pipeline), **Mnemosyne** (prior memory), and allow/blocklists. Known clients, warm referrals, and active pipeline contacts fast-track immediately.
 3. **Runs automated OSINT & fit vetting on strangers.** Inspects domain registration age (RDAP), DNS/MX alignment, live company site footprint, claimed vs. actual business model, and cold-pitch / reseller / mismatch red flags.
 4. **Enforces a 5-way routing policy.**
@@ -38,9 +42,11 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
    - **1-Screen Cheatsheet** (provenance, company reality check, red flags, 3 sharp questions)
    - **Direct link to full notes & pre-work**
    - Automatically copies that compact block + notes link into your **linked private/companion calendar event description** (never guest-visible) and/or **emails it to your linked inbox** before the call.
-6. **Feeds outcomes back into Pantheon.** One-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
+6. **Feeds outcomes back.** In Pantheon mode, one-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
 
 ## Where she sits in Pantheon
+
+Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D9); standalone Cardea needs none of these services. The table is the planned mapping for that mode.
 
 | Sibling god | Relationship |
 |---|---|
@@ -56,21 +62,21 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 | **Argus** (`:4327/4328`) | Observability — OTEL traces for intake latency, vetting accuracy, Rolodex conversions, and calendar hours saved. |
 | **Vesta** / **Vulcan** | Config registry & repo/service provisioning when Cardea is tacked into `pantheon-v2`. |
 
-## L2 Service Contract (proposed)
+## Service contract
 
-- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`)
-- **Proposed port**: `CARDEA_PORT` (default `8752`, loopback/internal compose network; public intake routes exposed exclusively through `pantheon-v2` edge allowlist or marketing-site server proxy)
+- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`); in Pantheon mode it registers as an L2 service under the same id.
+- **Port**: `CARDEA_PORT` (default `8752`) on `CARDEA_HOST` (default `127.0.0.1`, loopback only). Public routes, when a later epic adds them, live on a separate public listener; the operator API and MCP never do.
 - **Health endpoint**: `GET /health` → `{"status":"ok","service":"cardea","version":"..."}`
-- **Multi-brand native**: every intake surface, policy set, calendar connection, and sender identity is scoped by `brand_id`.
+- **Several receptionists per install**: every record, setting, secret, adapter choice and memory entry is scoped by receptionist (`receptionists/<slug>/`). A brand is a label on a receptionist; two receptionists may share a brand and stay separate.
 
 ## State
 
-**Preface & deep-dive complete (pre-code).** Queued to tack into `pantheon-v2` and enter Minerva / `plugin-hive` planning as soon as Ariadne finishes.
+**The standalone foundation epic (S0) is in progress**, followed by the conversation engine and phone calls. See `KICKOFF.md` for the epic order and `.pHive/epics/` for the stories.
 
-- [`KICKOFF.md`](KICKOFF.md) — scope, vertical slices (S0–S6), hard lines, and Pantheon tack-on checklist
+- [`KICKOFF.md`](KICKOFF.md) — scope, epic order, vertical slices (S0–S6), hard lines, and the deferred Pantheon tack-on checklist
 - [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) — problem anatomy, first-call chat + Rolodex-only model, 6-stage pipeline, openers/cheatsheet/dossier contract
 - [`docs/deep-dive/01-architecture-and-contracts.md`](docs/deep-dive/01-architecture-and-contracts.md) — system boundaries, threat model, API/MCP/webhook contracts, Cal.com/Google Calendar/Email adapters, data schema, and Pantheon manifest
-- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions D1–D8
+- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions
 - [`docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`](docs/deep-dive/03-oss-voice-telephony-and-cost-model.md) — OSS true voice AI receptionist, phone number provisioning, unit cost model, no-show circle-back, and standalone vs. Pantheon mode
 
 ## Quickstart
@@ -143,7 +149,7 @@ kill %1                                          # stops the service
 
 A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
 
-The operator listener serves three routes, all `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. `/api/v1/events/stream` streams conversation events as Server-Sent Events: see [docs/control-surfaces.md](docs/control-surfaces.md#event-stream-server-sent-events). The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
+The operator listener serves `/health`, `/api/v1/status`, `/api/v1/events/stream`, the operator UI under `/ui/` and its sign-in route (see "Operator UI" below). `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. `/api/v1/events/stream` streams conversation events as Server-Sent Events: see [docs/control-surfaces.md](docs/control-surfaces.md#event-stream-server-sent-events). The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
 
 ### Operator token
 
@@ -168,6 +174,7 @@ Where the service listens:
 | `CARDEA_PUBLIC_PORT` | unset | Port of the public listener. While it is unset the public listener is off. |
 | `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
 | `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved for the providers; in this version only `cardea doctor` reads it. |
+| `CARDEA_UI_HOSTS` | unset | Extra host names the operator UI may be reached by, comma-separated (an https name of your own in front of the operator listener). Loopback names and the listener's own address are always accepted. |
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
@@ -215,6 +222,16 @@ docker stop cardea                               # SIGTERM stops the service
 
 If a port must be published, publish it only to the host's loopback, as `-p 127.0.0.1:8752:8752`, never to every address.
 
+## Security notes
+
+Read these before you put real calls or secrets into Cardea.
+
+- **File modes protect against other local users only.** The instance home is created with directories at mode 0700 and files at 0600. That keeps other accounts on the machine out; it does not protect against root or anything that runs as your own user.
+- **Everything is unencrypted at rest.** The stores (`instance.db`, each `cardea.db`), `secrets.env` and the operator token are plain files. Nothing is encrypted at rest; use full-disk encryption if the machine needs it.
+- **Deleting is not secure erase.** Removing a secret, a message, a call record or a receptionist deletes it through SQLite or the file system; the bytes may stay on disk, in SQLite free pages and in backups until they are overwritten.
+- **Adapters are trusted in-process code.** An adapter runs in the Cardea process with its full rights; the boundary tests are a lint, not a sandbox. There is no dynamic loading: the adapters of a build are the static `ADAPTERS` list in `apps/receptionist/src/adapters/index.ts`, nothing is loaded from a path, a directory listing or the environment, and a new adapter means a code change that goes through review.
+- **Secrets in environment variables are visible.** A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`; prefer the interactive prompt or a `_FILE` file.
+
 ## Talk to a receptionist (`cardea talk`)
 
 `cardea talk <slug>` holds one text conversation with a receptionist in the terminal: you type as the caller, the receptionist answers, and the conversation goes through the same host, engine, forwarding gate, output guard and monitor as a phone call. It never dials: a forward ends as `would forward to <label>`. Ctrl-D or Ctrl-C hangs up. When the conversation ends it prints one outcome line (`message taken (no fit)`, `would forward to Studio desk`, `ended (caller hung up)`) and, for a taken message, the stored fields. A reply that would read out the fixed rules, the operator's segments and fit criteria, a target's number or the model key is replaced by a fixed refusal line, and a stored field that holds any of them prints as `(withheld)`. A caller who repeats themselves, or gets the same reply three times, is handed off to a message.
@@ -258,9 +275,24 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 ## Operator UI
 
-The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app meant to be served by the operator listener under `/ui/`; the listener does not serve it yet (planned in the operator UI plan).
+The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.
 
-**Install it.** The UI installs as an app: on a computer, open it at the loopback address (`http://127.0.0.1:8752/ui/` once the listener serves it) in Chrome or Edge and use the install icon in the address bar, or the "Install" link in the top bar; on Android use the browser menu, "Install app"; on an iPhone or iPad use Safari's Share button, "Add to Home Screen". Browsers install apps and show notifications only on a secure address. Loopback counts; a phone reaching your computer over the network does not, so a phone needs an https address of your own in front of the operator listener. Over plain http the UI still works as a page.
+**Sign in.** A browser signs in with a one-time pairing code from the terminal of the machine running Cardea:
+
+```sh
+cardea ui pair                                     # every receptionist
+cardea ui pair --receptionist studio --name Phone  # one receptionist, a device label
+```
+
+`ui pair` prints the UI address and an eight-character code such as `ABCD-EFGH`, once. Type it on the sign-in screen. The code works once, for five minutes; a new `ui pair` replaces an unused one; five wrong codes in a minute lock pairing for that minute and leave a `ui_pairing_locked` row in `system_audit`. Only a hash of the code is stored. `ui pair` runs at a terminal only and has no API or MCP form. The browser gets its own token with the scopes `read`, `read_sensitive` and `write` (never `admin`) for the receptionists named at pairing; it is kept in the tab's `sessionStorage` and lasts 12 hours.
+
+**Stay signed in.** Tick "stay signed in on this device" on the sign-in screen and the token is kept in `localStorage` and lasts 30 days. Leave it off on a shared device.
+
+**Revoke a device.** "Sign out" in the top bar revokes this browser's token. The "Devices" page lists every signed-in browser and signs any of them out; at the terminal, `cardea ui sessions list` and `cardea ui sessions revoke <id>` do the same (the `ui.sessions.list` and `ui.sessions.revoke` operations). A revoked token is refused on its next request, without a restart. `cardea token rotate` does not sign browsers out; revoke them here.
+
+**A phone on the network.** The operator listener is loopback by default, so a phone cannot reach it. To use the UI from a phone, put an https address of your own (a private tunnel or a reverse proxy on your network) in front of the operator listener and list its host name in `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. With `CARDEA_HOST=0.0.0.0` the listener also accepts its own network address, but that is plain http: the browser then neither installs the app nor shows notifications, and the token crosses the network unencrypted. Requests from any other origin, or with a Host header the listener does not answer to, are refused.
+
+**Install it.** The UI installs as an app: on a computer, open it at the loopback address (`http://127.0.0.1:8752/ui/`) in Chrome or Edge and use the install icon in the address bar, or the "Install" link in the top bar; on Android use the browser menu, "Install app"; on an iPhone or iPad use Safari's Share button, "Add to Home Screen". Browsers install apps and show notifications only on a secure address. Loopback counts; a phone reaching your computer over the network does not, so a phone needs an https address of your own in front of the operator listener. Over plain http the UI still works as a page.
 
 **Call alerts.** When a call starts on the selected receptionist, a banner shows above every screen and the tab title changes; this needs no permission and works everywhere. If you turn on call notifications (the button on the "Install" page; the browser asks only then, never on load), a notification "Cardea: a call has started" names the receptionist and never the caller; clicking it opens the live panel. An optional short tone can be turned on on the same page. Alerts work while the UI is open or in the background, not when it is closed.
 
@@ -277,6 +309,8 @@ The code lives in two npm workspaces: the engine `packages/conversation` (`@card
 `npm run scrub:host-paths` (`node scripts/scrub-host-paths.mjs`) rewrites known host roots to placeholders in every tracked file, the same way every time; a second run changes nothing. The prefix table at the top of the script is the one source: the scan's `host-path` rule reads it too. `npm run scrub:host-paths -- --check` rewrites nothing, lists the offending files one per line and exits 1 when there are any; file arguments limit either mode to those files. The scrub never writes outside the repository and skips symlinks.
 
 `npm run hooks:install` sets `core.hooksPath` to `scripts/hooks`. Its pre-commit hook runs `scan --staged` and the scrub `--check` on the staged files and refuses the commit when either fails. The hook is a convenience, not a control: `git commit --no-verify` skips it, and a clone without `hooks:install` never runs it. The scan in `scripts/verify` is the check that counts.
+
+`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, and the `docs/adapters.md` cases) or when a stale string from an earlier plan is back in the docs a newcomer reads. The lists are at the top of the script.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
@@ -316,6 +350,8 @@ cardea settings set studio level responding --yes             # raising the leve
 cardea settings set studio response_rules.may_respond true --yes
 cardea settings set studio recording.audio_default false      # true, false or unset
 cardea settings adapter studio memory none --yes              # <slug> <capability> <adapter-id|none>
+cardea settings wizard studio memory                          # the setup wizard's steps for one capability
+cardea settings wizard studio memory --adapter memory.builtin --yes
 cardea settings install show
 cardea settings install set public_base_url https://cardea.example.com
 ```
@@ -323,13 +359,14 @@ cardea settings install set public_base_url https://cardea.example.com
 - `settings set` takes `type`, `level`, `response_rules.may_respond`, `recording.audio_default`, `recording.per_call_override` and `recording.announce`. Any other key, a value the key does not allow, or a document the schema rejects fails naming the problem, and nothing changes. Setting `type` changes the label only; it does not apply the type's other values again.
 - Raising `level` to `responding` and setting `may_respond` to `true` need a confirmation: a person at the prompt, or `--yes`. Lowering either needs none.
 - `settings adapter` always asks for a confirmation, because it states what a change of adapter means: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on. The adapter must be registered for that capability and its own settings schema must accept its settings; an adapter with required settings is set up by the setup wizard. `secrets` is always `secrets.local`.
+- `settings wizard <slug> [capability]` runs the setup wizard's steps for one capability of an existing receptionist: the adapter choice (Enter keeps the one in use), then the chosen adapter's own questions and protected values, then a review. Without `[capability]` it asks which one; only the capabilities the receptionist's type asks about during setup can be chosen, never `secrets`. Nothing outside that capability is asked or changed: an answer for another capability is refused by name. Confirming at the review counts as the confirmation `settings adapter` needs; with `--yes` nothing is asked, `--adapter <id|none>` gives the choice, and an adapter question with a declared default takes it. A protected value is typed at the masked prompt only and goes to `secrets.env`; if the change is refused or fails, the protected values this run wrote are put back as they were. When the stored choice changes (the adapter or its settings) it writes one `adapter_changed` audit row, as `settings adapter` does; a run that only replaces a protected value writes none.
 - The `recording` block decides what is recorded ([`docs/recording.md`](docs/recording.md)). `audio_default` is "not chosen" until someone chooses, and a receptionist whose choice is not made takes no call; there is no silent default for audio. `announce` cannot be `false` while `audio_default` is `true`. The `safety` block is shown and cannot be set here.
 - `settings show` prints no secret. A rule block inside `response_rules` that belongs to another feature is shown by name and version only, and an adapter settings field whose name says it holds a credential is shown as `[redacted]`.
 - Every change writes one row to the receptionist's `audit_log`: the key, the surface (`cli`) and the OS user, how the confirmation was given (`prompt` or `yes-flag`), and the value before and after only for `type`, `level`, `may_respond`, the recording flags and adapter ids. No other setting value and no secret is written. The values seeded at creation are audited too, marked `seeded`.
 - Every change bumps `meta.settings_revision` in the receptionist's file. A running service reads the settings and the revision on each request, so it sees a change made by the CLI on the next one.
 - The install-level setting `public_base_url` is stored in the registry file. It must be an `https` URL with no credentials, query or fragment. When the public listener is on, `doctor` checks the stored value; the environment variable `CARDEA_PUBLIC_BASE_URL` is used only while none is stored.
 
-The migrations behind this are `src/store/migrations/receptionist/0003_settings.sql` and `src/store/migrations/registry/0002_install_settings.sql`. A home made by an earlier version is upgraded in place the next time it is opened, and a receptionist that predates settings reads as the default type until its first change stores them. The settings operations are `settings.show`, `settings.set`, `settings.adapter`, `settings.install.show` and `settings.install.set`. Not wired yet: the resolver still uses this version's fixed adapter choice, the start check that blocks a receptionist whose stored settings name an unknown adapter is a function (`checkStoredSettings`), and the `doctor` finding for the stored `public_base_url` is a function (`installDoctorFindings`) that `cardea doctor` does not call yet: `cardea doctor` checks the environment variable only.
+The migrations behind this are `src/store/migrations/receptionist/0003_settings.sql` and `src/store/migrations/registry/0002_install_settings.sql`. A home made by an earlier version is upgraded in place the next time it is opened, and a receptionist that predates settings reads as the default type until its first change stores them. The settings operations are `settings.show`, `settings.set`, `settings.adapter`, `settings.wizard`, `settings.install.show` and `settings.install.set`. Not wired yet: the resolver still uses this version's fixed adapter choice, the start check that blocks a receptionist whose stored settings name an unknown adapter is a function (`checkStoredSettings`), and the `doctor` finding for the stored `public_base_url` is a function (`installDoctorFindings`) that `cardea doctor` does not call yet: `cardea doctor` checks the environment variable only.
 
 ### Adapters
 

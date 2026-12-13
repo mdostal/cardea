@@ -9,7 +9,16 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { ADAPTER_FIELD_DEFAULTS } from './adapter-defaults.js';
-import { APPLY_STEP, IDENTITY_STEP, REVIEW_STEP, TYPE_STEP, VERIFY_STEP } from './steps/core.js';
+import {
+  APPLY_STEP,
+  CHANNEL_CAPABILITY,
+  IDENTITY_STEP,
+  NUMBERS_CAPABILITY,
+  REVIEW_STEP,
+  TYPE_STEP,
+  VERIFY_STEP,
+  VOICE_RUNTIME_CAPABILITY,
+} from './steps/core.js';
 import { NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
@@ -193,7 +202,7 @@ interface StepGroup {
  * the voice runtime, then the carrier account and the number, then the channel, whose step refers
  * to the account already entered.
  */
-const REACH_STEP_ORDER: readonly string[] = ['voice_runtime', 'numbers', 'channel'];
+const REACH_STEP_ORDER: readonly string[] = [VOICE_RUNTIME_CAPABILITY, NUMBERS_CAPABILITY, CHANNEL_CAPABILITY];
 
 /**
  * The local voice adapter whose own steps the "browser voice" answer adds, or `undefined` when browser
@@ -202,14 +211,15 @@ const REACH_STEP_ORDER: readonly string[] = ['voice_runtime', 'numbers', 'channe
  */
 export function localVoiceAdapter(registry: Registry, answers: Answers): AdapterDescriptor<string> | undefined {
   if (!reachesByBrowserVoice(answers)) return undefined;
-  if (answers[adapterChoiceKey('voice_runtime')] === LOCAL_VOICE_ADAPTER) return undefined;
-  return registry.byCapability('voice_runtime').find((adapter) => adapter.id === LOCAL_VOICE_ADAPTER);
+  if (answers[adapterChoiceKey(VOICE_RUNTIME_CAPABILITY)] === LOCAL_VOICE_ADAPTER) return undefined;
+  return registry.byCapability(VOICE_RUNTIME_CAPABILITY).find((adapter) => adapter.id === LOCAL_VOICE_ADAPTER);
 }
 
 function resolve(
   registry: Registry,
   preset: TypePreset,
   answers: Answers,
+  only?: string,
 ): { steps: ResolvedStep[]; unavailable: string[] } {
   // Two groups: the capabilities asked before the conversation steps (the model among them), and
   // the ones that follow from how people reach the receptionist (channel, numbers, voice runtime).
@@ -222,6 +232,7 @@ function resolve(
   let stagesNumber = false;
   let needsPublicAddress = false;
   for (const ask of preset.asks) {
+    if (only !== undefined && ask.capability !== only) continue;
     const adapters = registry.byCapability(ask.capability);
     if (adapters.length === 0) {
       unavailable.push(ask.capability);
@@ -242,7 +253,7 @@ function resolve(
     else group.adapterSteps.push(...steps);
     if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
     if (
-      ask.capability === 'numbers' &&
+      ask.capability === NUMBERS_CAPABILITY &&
       chosen.wizardSteps.some((step) => step.fields.some((field) => field.name === NUMBER_CHOICE_FIELD)) &&
       own[NUMBER_CHOICE_FIELD] !== undefined &&
       own[NUMBER_CHOICE_FIELD] !== 'skip'
@@ -255,6 +266,20 @@ function resolve(
     ...[...reachSteps.keys()].filter((c) => !REACH_STEP_ORDER.includes(c)),
   ]) {
     reach.adapterSteps.push(...(reachSteps.get(capability) ?? []));
+  }
+  // One capability reconfigured on its own: its choice and its adapter's steps, then review and apply.
+  if (only !== undefined) {
+    return {
+      steps: [
+        ...before.choices,
+        ...reach.choices,
+        ...before.adapterSteps,
+        ...reach.adapterSteps,
+        coreStep(REVIEW_STEP),
+        coreStep(APPLY_STEP),
+      ],
+      unavailable,
+    };
   }
   const browserVoice = localVoiceAdapter(registry, answers);
   const browserVoiceSteps =
@@ -325,13 +350,17 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
  * Builds the plan for these answers. The order is: identity, type; the adapter choice of every
  * capability the type asks about that is not part of how people reach the receptionist, then those
  * adapters' own steps (the model's among them); screening; the forward target; recording, for a
- * type that records; how people reach it; the browser voice steps when that was chosen; the choices and steps of the channel, numbers and voice
- * runtime adapters; the number and the public address when the phone path was chosen; review,
- * apply, verify. A path not chosen adds no step. A step with nothing to answer is never `next`:
- * review, apply and verify are carried out by the runner once `next` is `null`.
+ * type that records; how people reach it; the browser voice steps when that was chosen; the choices
+ * and steps of the channel, numbers and voice runtime adapters; the number and the public address
+ * when the phone path was chosen; review, apply, verify. A path not chosen adds no step. A step
+ * with nothing to answer is never `next`: review, apply and verify are carried out by the runner
+ * once `next` is `null`.
+ *
+ * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
+ * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */
-export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers): WizardPlan {
-  const { steps, unavailable } = resolve(registry, preset, answers);
+export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers, only?: string): WizardPlan {
+  const { steps, unavailable } = resolve(registry, preset, answers, only);
   const next = steps.find((step) => problemsOf(step, answers).length > 0);
   return { steps: steps.map((step) => step.view), next: next?.view ?? null, unavailable };
 }
@@ -340,7 +369,13 @@ export function buildWizardPlan(registry: Registry, preset: TypePreset, answers:
  * Why one step of the plan cannot be taken as answered: one line per field without a usable answer,
  * or the step's own check when every field has one. Empty when the step is complete or not in the plan.
  */
-export function stepProblems(registry: Registry, preset: TypePreset, stepId: string, answers: Answers): string[] {
-  const step = resolve(registry, preset, answers).steps.find((candidate) => candidate.view.id === stepId);
+export function stepProblems(
+  registry: Registry,
+  preset: TypePreset,
+  stepId: string,
+  answers: Answers,
+  only?: string,
+): string[] {
+  const step = resolve(registry, preset, answers, only).steps.find((candidate) => candidate.view.id === stepId);
   return step === undefined ? [] : problemsOf(step, answers);
 }

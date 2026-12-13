@@ -47,7 +47,10 @@ export interface SettingsHome {
   /** Adds a receptionist of `type` through the real create path. */
   add(name: string, type?: TypeId): Promise<void>;
   /** Runs `cardea <argv>` on this home. `confirm` plays the person at the prompt. */
-  run(argv: string[], opts?: { confirm?: CliRuntime['confirm'] }): Promise<{ out: string; err: string; code: number }>;
+  run(
+    argv: string[],
+    opts?: Pick<CliRuntime, 'confirm' | 'ask' | 'isTerminal'>,
+  ): Promise<{ out: string; err: string; code: number }>;
   /** The stored settings row and revision of one receptionist. */
   stored(name: string): Promise<{ document: unknown; revision: string | undefined }>;
   audit(name: string): Promise<Record<string, unknown>[]>;
@@ -114,7 +117,7 @@ export async function settingsHome(): Promise<SettingsHome> {
         setExitCode: (value) => {
           code = value;
         },
-        ...(opts.confirm ? { confirm: opts.confirm } : {}),
+        ...opts,
       });
       await program.parseAsync(argv, { from: 'user' });
       return { out: out.join(''), err: err.join(''), code };

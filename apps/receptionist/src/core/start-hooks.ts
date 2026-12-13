@@ -1,21 +1,13 @@
 // What runs at `cardea start` after the listeners are up (S1.77). The list is static: a story adds
 // one line to `startHooks`; nothing is discovered or loaded by name (B4.14). Hooks start in list
 // order and stop in reverse order.
-import type { Logger } from '../log/logger.js';
 import { phoneStartHook } from '../phone/start-hook.js';
 import type { RouteBindings } from '../public/binding.js';
-import type { HomePath } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
+import type { BaseStartHookContext, StartHook as GenericStartHook } from './start-hook-types.js';
 
 /** What the composition root hands every hook when it starts. */
-export interface StartHookContext {
-  home: HomePath;
-  env: Readonly<Record<string, string | undefined>>;
-  log: Logger;
-  /** The operator listener, as bound. */
-  operatorUrl: string;
-  /** The public listener's own local address, as bound; absent while the public listener is off. */
-  publicUrl?: string;
+export interface StartHookContext extends BaseStartHookContext {
   /** Route bindings of this home; absent while the public listener is off. */
   bindings?: RouteBindings;
   /** The open home the public routes resolve their adapters with; absent while the public listener is off. */
@@ -27,12 +19,7 @@ export interface StartHookContext {
   };
 }
 
-export interface StartHook {
-  /** Names the hook in a start failure. */
-  name: string;
-  start(ctx: StartHookContext): Promise<void>;
-  stop(): Promise<void>;
-}
+export type StartHook = GenericStartHook<StartHookContext>;
 
 /**
  * The hooks of this build, in start order: the phone path (`phone/start-hook.ts`), which starts the

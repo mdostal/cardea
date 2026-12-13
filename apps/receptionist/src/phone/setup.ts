@@ -25,6 +25,8 @@ export interface PhoneSetupCore {
     input: { slug: Slug; capability: string; patch: Record<string, unknown> },
     by: ChangeBy,
   ): Promise<void>;
+  /** Writes one install-level setting (such as `public_base_url`) through the settings service. */
+  setInstall(home: HomePath, key: string, value: string, by: ChangeBy): Promise<void>;
 }
 
 export interface PhoneSetupOutcome {
@@ -207,7 +209,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
             install: {
               get: async (key) => (await system.installSettings())[key],
               async set(key, value) {
-                await system.setInstallSetting(key, value, { surface: by.via });
+                await core.setInstall(home, key, value, by);
               },
             },
             async saveNumber(number) {

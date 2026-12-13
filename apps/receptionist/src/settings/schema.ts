@@ -2,8 +2,8 @@
 // one JSON value in the receptionist's own file; nothing here reads or writes a file.
 //
 // `recording` and `safety` are reserved blocks: they are stored, validated and shown, and nothing
-// outside src/settings reads them yet (D26, B5.22). The rules that protect the safety block arrive
-// with the safety settings story; until then no command changes it.
+// outside src/settings reads them yet (D26, B5.22). Only a person confirming at the CLI prompt
+// changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { z } from 'zod';
 
 export const SETTINGS_VERSION = 1;

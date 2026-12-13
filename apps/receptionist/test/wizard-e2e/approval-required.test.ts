@@ -11,6 +11,7 @@
 import { Secret } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { operations } from '../../src/operations/index.js';
+import { isScriptable } from '../../src/operations/registry.js';
 import { apiClient, mcpClient } from '../support/control-clients.js';
 import {
   CARRIER_SID,
@@ -43,11 +44,11 @@ describe('remote surfaces and the phone path (S1.126)', () => {
     const requests = h.twilio.requests.length;
 
     const operation = operations.get('settings.wizard');
-    expect(operation?.confirm?.scriptable).toBe(false);
+    expect(operation?.confirm && isScriptable(operation.confirm, { slug: SLUG, capability: 'phone' })).toBe(false);
     const deps = { home: h.home, services: h.services };
     const api = apiClient(deps, ADMIN);
     const mcp = mcpClient(deps, ADMIN);
-    const input = { slug: SLUG, section: 'phone' };
+    const input = { slug: SLUG, capability: 'phone' };
 
     // Without a confirmation, and with one the client claims: refused, naming the terminal command.
     for (const call of [

@@ -19,7 +19,7 @@ import {
 import type { RecordingChangeReason } from '../log/audit.js';
 import type { AudioHandle, RecordingMode, RecordingSessions } from './control.js';
 import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
-import { type RecordingPolicy, recordingNotChosen } from './reader.js';
+import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
 
 /**

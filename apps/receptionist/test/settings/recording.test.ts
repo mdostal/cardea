@@ -1,14 +1,17 @@
-import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { settingsDocument } from '../../src/settings/schema.js';
+import { mentionsRecordingField } from '../support/recording-fields.js';
 import { OS_USER, settingsHome, snapshot } from './helpers.js';
 
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 
 type Recording = { audio_default: boolean | null; per_call_override: boolean; announce: boolean };
+
+/** Every recording change needs a person at the prompt (B5.27); this one says yes. */
+const PERSON = { confirm: async () => true };
 
 const recording = async (h: Awaited<ReturnType<typeof settingsHome>>, name = 'studio') =>
   ((await h.stored(name)).document as { recording: Recording }).recording;
@@ -27,9 +30,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     expect(shown.out).toMatch(/^recording\.per_call_override\s+true$/m);
     expect(shown.out).toMatch(/^recording\.announce\s+true$/m);
 
-    // An unknown key or a wrong type is rejected naming the key, and nothing changes.
+    // An unknown key or a wrong type is rejected naming the key, and nothing changes, even when a person confirms.
     const before = await snapshot(h);
-    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value]);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
     expect((await set('recording.video_default', 'true')).err).toMatch(
       /^error: recording\.video_default is not a setting that can be set/,
     );
@@ -73,7 +76,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
 
   it('announce stays true when audio is on', async () => {
     const h = await settingsHome();
-    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value]);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
     const rule =
       'error: the settings are not valid: recording.announce cannot be false while recording.audio_default is true: ' +
       'callers are told when audio is recorded\n';
@@ -97,13 +100,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
 
   it('recording is audited', async () => {
     const h = await settingsHome();
-    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value]);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
     await set('recording.audio_default', 'true');
     await set('recording.per_call_override', 'false');
     await set('recording.audio_default', 'unset');
     await set('recording.announce', 'false');
 
-    // Like any settings change: one row each, with the key, from and to.
+    // Like any settings change: one row each, with the key, from and to, and confirmed by a person (B5.27).
     const row = (setting_key: string, from_value: string, to_value: string) => ({
       kind: 'settings_changed',
       actor: 'operator',
@@ -112,7 +115,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       to_value,
       surface: 'cli',
       os_user: OS_USER,
-      confirmed_via: null,
+      confirmed_via: 'prompt',
       seeded: null,
     });
     expect((await h.audit('studio')).filter((entry) => entry.seeded === null)).toEqual([
@@ -133,8 +136,6 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
 
     // Grep: no module outside src/settings names a field of the block or reaches into it, except
     // the one reader and setup's writers below.
-    const FIELD =
-      /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
     // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
     // and turns its own answers into the choice to store, the plan notes the answer keys and setup
     // maps a flag to the answer and hands it to the seed. They write the block; none reads it.
@@ -145,17 +146,17 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     ];
     const READER = join('recording', 'reader.ts');
     const mentions = outside
-      .filter((file) => FIELD.test(readFileSync(file, 'utf8')))
+      .filter(mentionsRecordingField)
       .map((file) => relative(appSrc, file))
       .filter((file) => !WRITERS.includes(file));
     expect(mentions).toEqual([READER]);
     // The pattern does find the block where it lives.
-    expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);
+    expect(listSourceFiles(settingsDir).some(mentionsRecordingField)).toBe(true);
 
-    // Imports: the settings modules are reached from the CLI's services (to build the operation
-    // services), the create path (to seed a new receptionist) and setup, which reads the type
-    // presets, hands its choices to the seed and reads the adapters of the receptionist it made;
-    // none of those reads a block. The one reader is the recording reader.
+    // Imports: the settings modules are reached from the composition root (to build the operation
+    // services for the CLI and the running service), the create path (to seed a new receptionist) and
+    // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
+    // receptionist it made; settings.set imports only the protected keys. The one reader is the recording reader.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -167,11 +168,19 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     expect(importers).toEqual([
       join('cli', 'services.ts'),
       join('core', 'init.ts'),
+      join('core', 'main.ts'),
+      join('core', 'receptionist-runtime.ts'),
+      join('operations', 'ops', 'settings.ts'),
       READER,
       join('wizard', 'apply.ts'),
       join('wizard', 'setup.ts'),
       join('wizard', 'steps', 'core.ts'),
+      join('wizard', 'steps', 'screening.ts'),
     ]);
+    const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))
+      .map((ref) => ref.specifier)
+      .filter((specifier) => specifier.includes('settings/'));
+    expect(opImports).toEqual(['../../settings/protected.js']);
   });
 });
 

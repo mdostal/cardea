@@ -1,22 +1,43 @@
 import type { AddressInfo } from 'node:net';
-import { type AdapterDescriptor, createRegistry, createResolver, type Registry } from '@cardea/conversation';
+import {
+  type AdapterDescriptor,
+  createRegistry,
+  createResolver,
+  type DoctorFinding,
+  type Registry,
+} from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createEventStream } from '../control/events-stream/index.js';
+import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { createTokenReader, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
+import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
-import type { AdapterServices, ReceptionistStatus, WizardServices } from '../operations/types.js';
+import { operations } from '../operations/index.js';
+import type {
+  AdapterServices,
+  OperationServices,
+  ReceptionistStatus,
+  UiAuditKind,
+  WizardServices,
+} from '../operations/types.js';
+import { createPhoneSetup } from '../phone/setup.js';
+import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
+import { recordingDoctorFindings } from '../recording/reader.js';
+import { createSettingsChooser, createSettingsServices } from '../settings/service.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
+import { readTunnelStatus } from '../tunnel/status.js';
+import { createSetupServices } from '../wizard/setup.js';
 import {
   type AdapterCoreOptions,
   type ChooseAdapter,
@@ -28,12 +49,13 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
-import type { AdapterFinding } from './doctor.js';
-import { createCallRecordsService, isInitialised, notInitialised } from './init.js';
+import { type AdapterFinding, runDoctor } from './doctor.js';
+import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
+import { rotateOperatorToken } from './token.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -45,6 +67,8 @@ export interface StartServiceOptions {
   logger?: Logger;
   /** Test seam: listen here instead of where the environment says (port 0 is an ephemeral port). */
   config?: ListenConfig;
+  /** Test seam: serve the operator UI from this directory instead of `apps/operator-ui/dist`. */
+  uiDist?: string;
   /** Test seam: the adapter mechanism to read route templates from and resolve handlers with. */
   mechanism?: AdapterMechanism;
   /** Test seam: the start hooks to run instead of the static `startHooks` list. */
@@ -81,6 +105,121 @@ function bindError(error: unknown): unknown {
       'Stop the service that holds it, or set CARDEA_PORT (CARDEA_PUBLIC_PORT for the public listener) to a free port.',
     { cause: error },
   );
+}
+
+/** Writes an install-level `system_audit` row of `kind`. */
+async function recordAudit(home: HomePath, kind: InstallAuditKind): Promise<void> {
+  const registry = await openSystemStore(home);
+  try {
+    await registry.recordInstallAudit(kind);
+  } finally {
+    await registry.close();
+  }
+}
+
+/** Writes the `system_audit` row of a browser-session change (ui-auth-session). */
+export function recordUiAudit(home: HomePath, kind: UiAuditKind): Promise<void> {
+  return recordAudit(home, kind);
+}
+
+/**
+ * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
+ * what `doctor` checks the listener settings against. `startService` passes its own adapter mechanism.
+ */
+export function instanceServices(
+  env: NodeJS.ProcessEnv,
+  mechanism: AdapterMechanism = createAdapterMechanism(),
+): OperationServices {
+  // The settings services check an adapter choice against this mechanism's registry.
+  const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = createSettingsServices({
+    registry: mechanism.registry,
+  });
+  // The phone path's staged effects: the number found or bought is written into the receptionist's
+  // own adapter settings, through the same audited change every other settings change takes.
+  const phone = createPhoneSetup({
+    open: mechanism.open,
+    async patchAdapter(home, { slug, capability, patch }, by) {
+      const chooser = createSettingsChooser(home);
+      let current: Awaited<ReturnType<typeof chooser.choose>>;
+      try {
+        current = await chooser.choose(slug, capability);
+      } finally {
+        await chooser.close();
+      }
+      if (current === null || current === undefined) {
+        throw new Error(`${slug} has no ${capability} adapter to store this in.`);
+      }
+      const settings = { ...((current.settings ?? {}) as Record<string, unknown>), ...patch };
+      const result = await setAdapter(home, { slug, capability, adapter: current.adapterId, settings }, by);
+      if (!result.ok) throw new Error(result.reason);
+    },
+    async setInstall(home, key, value, by) {
+      const store = await openSystemStore(home);
+      try {
+        await store.setInstallSetting(key, value, { surface: by.via });
+      } finally {
+        await store.close();
+      }
+    },
+  });
+  return {
+    ...coreServices,
+    receptionistStatus,
+    rotateOperatorToken,
+    ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, phone }),
+    async finishPhoneSetup(home, slug, by) {
+      const outcome = await phone.finish(home, slug, by);
+      if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
+      return {
+        ok: true,
+        receptionist: slug,
+        state: outcome.state,
+        lines:
+          outcome.state === 'pending'
+            ? [...outcome.lines, `phone: pending (${outcome.reason ?? 'not finished'}).`]
+            : outcome.lines,
+      };
+    },
+    phoneNumbers: {
+      search: (home, slug, query) => phone.search(home, slug, query),
+      buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
+      bind: (home, slug) => phone.bind(home, slug),
+    },
+    tunnelStatus: readTunnelStatus,
+    ...mechanism.services,
+    showSettings,
+    setSetting,
+    setAdapter,
+    showInstallSettings,
+    setInstallSetting,
+    recordUiAudit,
+    async doctor(home: HomePath): Promise<DoctorFinding[]> {
+      const findings = await runDoctor({ home, env });
+      // An uninitialised home has no receptionists; the instance checks already say to run init.
+      if (!isInitialised(home)) return findings;
+      try {
+        const adapters = await mechanism.doctor(home);
+        for (const { receptionist, adapter, level, message, fix } of adapters) {
+          // Most adapter messages already start with the adapter id; name it once.
+          const text = message.startsWith(`${adapter}:`)
+            ? `${receptionist} ${message}`
+            : `${receptionist} ${adapter}: ${message}`;
+          findings.push(fix === undefined ? { level, message: text } : { level, message: text, fix });
+        }
+        // A receptionist that could take a call with its recording question unanswered is a failure.
+        findings.push(...(await recordingDoctorFindings(home)));
+        // A phone path whose number was never found, bought or bound cannot take a call.
+        findings.push(...(await phoneDoctorFindings(home)));
+      } catch (error) {
+        findings.push({
+          level: 'fail',
+          message: `The adapter checks could not run: ${error instanceof Error ? error.message : String(error)}`,
+          fix: 'Fix the cause named above and run cardea doctor again.',
+        });
+      }
+      return findings;
+    },
+  };
 }
 
 /**
@@ -141,6 +280,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       logger.info('public listener not started: no receptionist uses an adapter that declares routes');
     }
   }
+  // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
+  const services = instanceServices(env, mechanism);
 
   // The event stream (ui-sse-stream) follows this process's bus: live sessions from the journal,
   // finished calls from the receptionist's own file. It is mounted on the operator listener only.
@@ -190,15 +331,18 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         config,
         readToken: createTokenReader(secretsPath(home)),
         listReceptionists: () => receptionistStatus(home),
-        audit: async ({ kind }) => {
-          const registry = await openSystemStore(home);
-          try {
-            await registry.recordInstallAudit(kind);
-          } finally {
-            await registry.close();
-          }
-        },
+        audit: ({ kind }) => recordAudit(home, kind),
         log: logger,
+        // The operator UI and its pairing exchange, on the operator listener only (ui-auth-session).
+        ui: createOperatorUi({
+          home,
+          env,
+          bindHost: config.operator.host,
+          registry: operations,
+          services,
+          audit: (kind) => recordUiAudit(home, kind),
+          ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
+        }),
         events: streams,
         ...(mount === undefined ? {} : { mount }),
       });

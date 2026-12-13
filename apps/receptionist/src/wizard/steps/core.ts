@@ -19,6 +19,15 @@ export const BRAND_KEY = 'brand';
 export const BLURB_KEY = 'blurb';
 export const TYPE_KEY = 'type';
 
+export const CHANNEL_CAPABILITY = 'channel';
+export const NUMBERS_CAPABILITY = 'numbers';
+export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
+
+/** Whether setup asks about `capability`: protected values always go to the local secrets file. */
+export function isSetupCapability(capability: string): boolean {
+  return capability !== 'secrets';
+}
+
 /**
  * What a type asks about: every capability but `secrets` (protected values always go to the local
  * secrets file). Memory is required; the others may stay without an adapter, which is what Enter
@@ -26,7 +35,7 @@ export const TYPE_KEY = 'type';
  */
 function asks(memoryDefault: string | null): readonly CapabilityAsk[] {
   return Object.freeze(
-    CAPABILITY_IDS.filter((capability) => capability !== 'secrets').map((capability): CapabilityAsk => {
+    CAPABILITY_IDS.filter(isSetupCapability).map((capability): CapabilityAsk => {
       if (capability !== 'memory') return { capability, required: false };
       return memoryDefault === null
         ? { capability, required: true }

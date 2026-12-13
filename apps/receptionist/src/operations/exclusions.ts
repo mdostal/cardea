@@ -17,6 +17,13 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
   // f3-token-cmds: F6b's parity exclusion list names it with the same reason.
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
+  // ui-auth-session: prints a one-time pairing code that signs a browser in.
+  {
+    command: 'ui pair',
+    reason:
+      'prints a pairing code that grants a browser a session; API: a session must be granted at the terminal, ' +
+      'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
+  },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // s1-phone-twilio: hidden. Since s1-wizard-e2e a call is set up by the wizard and served by `start`;
   // this stays as a development aid that needs no instance home.

@@ -32,8 +32,23 @@ export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 /** The operator token was rotated (B3.11). An install-level row; it never holds the token or its id. */
 export const TOKEN_ROTATED = 'token_rotated';
 
+/**
+ * Browser sessions (ui-auth-session): five wrong pairing codes in a minute locked pairing; a browser
+ * signed in with a pairing code; a browser session was revoked. Install-level rows; none holds a
+ * code, a token or a device label.
+ */
+export const UI_PAIRING_LOCKED = 'ui_pairing_locked';
+export const UI_SESSION_CREATED = 'ui_session_created';
+export const UI_SESSION_REVOKED = 'ui_session_revoked';
+
 /** Install-level kinds: rows that name no receptionist. */
-export const INSTALL_AUDIT_KINDS = [PUBLIC_LISTENER_ENABLED, TOKEN_ROTATED] as const;
+export const INSTALL_AUDIT_KINDS = [
+  PUBLIC_LISTENER_ENABLED,
+  TOKEN_ROTATED,
+  UI_PAIRING_LOCKED,
+  UI_SESSION_CREATED,
+  UI_SESSION_REVOKED,
+] as const;
 export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
 
 /** Every kind `system_audit` holds. */
@@ -87,6 +102,24 @@ export type AuditSurface = (typeof AUDIT_SURFACES)[number];
 export const CONFIRMED_VIA = ['prompt', 'yes-flag'] as const;
 export type ConfirmedVia = (typeof CONFIRMED_VIA)[number];
 
+/**
+ * A conversation session started (B5.24). Reserved: the conversation story (E2) writes it, with
+ * the hash of the composed rules the session ran under and never their text. It is not one of
+ * AUDIT_KINDS yet, so nothing can write it before its column exists.
+ */
+export const SESSION_STARTED = 'session_started';
+
+/** The SHA-256 hex of a composed rules text. */
+const rulesHash = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** The row E2 writes when a session starts: the session and the rules hash, no other field. */
+export const sessionStartedRow = z.strictObject({
+  kind: z.literal(SESSION_STARTED),
+  sessionId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/),
+  rulesHash,
+});
+export type SessionStartedRow = z.infer<typeof sessionStartedRow>;
+
 /** What an adapter column holds when a capability has no adapter. */
 export const NO_ADAPTER = 'none';
 
@@ -116,14 +149,16 @@ const BOOLEAN_VALUES = ['true', 'false'] as const;
 
 /**
  * The only settings whose value may enter the audit (B5.4), each with the closed set its `from` and
- * `to` are checked against: the type, the level, whether the receptionist may respond, and the
- * flags of the reserved recording block. A change of any other key is recorded by key alone.
+ * `to` are checked against: the type, the level, whether the receptionist may respond, the flags of
+ * the reserved recording block, and for the safety block the rules hash before and after (B5.24),
+ * never the rule text. A change of any other key is recorded by key alone.
  */
 const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] = [
   [/^type$/, z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)],
   [/^level$/, z.enum(['basic', 'responding'])],
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
+  [/^safety\.(rules_version|operator_segments)$/, rulesHash],
 ];
 
 const auditedValues = (key: string): z.ZodType<string> | undefined =>

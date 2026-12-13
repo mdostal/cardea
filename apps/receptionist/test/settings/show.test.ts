@@ -1,3 +1,4 @@
+import { composeRules, FIXED_RULES } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ADAPTERS } from '../../src/adapters/index.js';
@@ -29,6 +30,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'recording.per_call_override  true',
         'recording.announce           true',
         'safety.rules_version         1',
+        `safety.rules_hash            ${composeRules(FIXED_RULES, []).hash}`,
         'safety.operator_segments     none',
         'capability     adapter         settings',
         'secrets        secrets.local   fixed',

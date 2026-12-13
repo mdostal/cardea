@@ -9,19 +9,19 @@
 # make the receptionist respond on its own (may_respond is not an answer of setup).
 
 # --- Your receptionist ---
-slug: studio
+slug: example-studio
 brand: "Example Studio"
-blurb: "Design consulting."
+blurb: "Design consulting for example.com clients."
 type: incoming-calls
 
 # --- The model: llm.openai, llm.anthropic, llm.google or llm.openai-compatible ---
-adapters.llm: llm.openai
-llm.openai.model: gpt-5.4-mini
-llm.openai.API_KEY_FILE: /run/secrets/example-model-key
-# A local model server instead:
-#   adapters.llm: llm.openai-compatible
-#   llm.openai-compatible.baseUrl: "http://127.0.0.1:11434/v1"
-#   llm.openai-compatible.model: llama3.2
+# A local model server needs no API key; uncomment the OpenAI block below to use a hosted model.
+adapters.llm: llm.openai-compatible
+llm.openai-compatible.baseUrl: "http://127.0.0.1:11434/v1"
+llm.openai-compatible.model: llama3.2
+# adapters.llm: llm.openai
+# llm.openai.model: gpt-5.4-mini
+# llm.openai.API_KEY_FILE: /run/secrets/example-model-key
 
 # --- Screening: who is put through (separate several with ";"), and the greeting ---
 screening.fit_criteria: "A client with an active project; someone asking for a quote"
@@ -37,26 +37,26 @@ recording.audio_default: true
 # --- How people reach it. false: the terminal only, and nothing below is needed. ---
 # true also asks for the speech provider, its key file and the local server (voice_runtime.livekit.*).
 reach.browser_voice: false
-reach.phone: true
+reach.phone: false
 
-# --- The carrier account (Twilio). Both values are protected: name the files that hold them. ---
-numbers.twilio.ACCOUNT_SID_FILE: /run/secrets/example-carrier-account-sid
-numbers.twilio.AUTH_TOKEN_FILE: /run/secrets/example-carrier-auth-token
-# search_and_buy, use_existing or skip
-numbers.twilio.number_choice: search_and_buy
-numbers.twilio.country: US
-numbers.twilio.area_code: "202"
+# --- The carrier account (Twilio). Set reach.phone: true and uncomment below to answer a phone number. ---
+# numbers.twilio.ACCOUNT_SID_FILE: /run/secrets/example-carrier-account-sid
+# numbers.twilio.AUTH_TOKEN_FILE: /run/secrets/example-carrier-auth-token
+# # search_and_buy, use_existing or skip
+# numbers.twilio.number_choice: search_and_buy
+# numbers.twilio.country: US
+# numbers.twilio.area_code: "202"
 
 # --- The number. Name it, or let a script buy the first number its search finds. ---
 # phone.number: "+12025550100"
-phone.buy: first_match
+# phone.buy: first_match
 
 # --- Calls: you press 1 before a caller is connected; at most this many calls at once ---
-channel.phone-twilio.whisperAccept: true
-channel.phone-twilio.maxConcurrentCalls: "3"
-channel.phone-twilio.same_account_as_number: true
+# channel.phone-twilio.whisperAccept: true
+# channel.phone-twilio.maxConcurrentCalls: "3"
+# channel.phone-twilio.same_account_as_number: true
 
 # --- The public address: cloudflared (a quick tunnel, new address on every start) or own_url ---
-public_address.provider: cloudflared
+# public_address.provider: cloudflared
 # public_address.provider: own_url
 # public_address.url: "https://calls.example.com"

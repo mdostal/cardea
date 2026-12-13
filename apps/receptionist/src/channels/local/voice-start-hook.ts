@@ -16,7 +16,7 @@ import {
   startLocalVoice,
 } from '../../adapters/voice-runtime/livekit/local.js';
 import type { CallOutcome, ConversationHost } from '../../contracts/index.js';
-import type { StartHook, StartHookContext } from '../../core/start-hooks.js';
+import type { StartHook, BaseStartHookContext as StartHookContext } from '../../core/start-hook-types.js';
 
 /** One receptionist with local voice configured, opened by the composition root. */
 export interface VoiceReceptionist {
