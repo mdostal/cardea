@@ -49,7 +49,7 @@ function buildTestRegistry() {
     description: 'Reads caller transcript.',
     input: z.strictObject({}),
     output: z.strictObject({
-      transcript: untrusted(z.string(), { source: 'transcript' }),
+      transcript: untrusted(z.string(), { source: 'party' }),
     }),
     surfaces: { cli: true, api: true, mcp: true },
     scopes: ['read_sensitive'],
