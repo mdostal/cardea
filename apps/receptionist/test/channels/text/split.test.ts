@@ -49,7 +49,7 @@ describe('C4.6 long replies', () => {
     // characters, an operator's line at 500), so it goes to the runner's send, which every reply
     // that is not the model's goes through.
     const sessionId = r.ofType('session.started')[0]?.sessionId as string;
-    await r.channel.send(sessionId, LONG);
+    await r.channel.send?.(sessionId, LONG);
     await r.settle();
     const fromSend = r.texts('D-alpha').slice(fromModel.length);
     expectSplit(fromSend, LONG);

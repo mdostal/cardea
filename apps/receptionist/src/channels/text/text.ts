@@ -3,6 +3,7 @@
 import { INBOUND_TEXT_CAP, MAX_REPLY_PARTS } from './limits.js';
 
 /** Control characters other than line feed and tab, and the bidirectional marks and overrides. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
 const STRIPPED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;
 
 export interface CleanText {

@@ -8,7 +8,10 @@ import { MESSAGE_CASES, type MessageHarnessFile, type MessagePlatformHarness } f
 
 const THREAD = 'D0BROKEN';
 
-function over(parts: MessageChannelParts, platform: ReturnType<typeof scriptedTextChannel>['platform']): MessagePlatformHarness {
+function over(
+  parts: MessageChannelParts,
+  platform: ReturnType<typeof scriptedTextChannel>['platform'],
+): MessagePlatformHarness {
   return {
     parts,
     thread: { id: THREAD },

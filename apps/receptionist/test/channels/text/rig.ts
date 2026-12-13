@@ -19,6 +19,7 @@ import { createEventBus } from '../../../src/events/bus.js';
 import { composeEvents } from '../../../src/events/compose.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS } from '../../../src/events/journal.js';
 import type { ConversationEvent } from '../../../src/events/types.js';
+import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
 import {
   type CallRecorder,
@@ -27,12 +28,11 @@ import {
   createRecordingControl,
   createRecordingSessions,
 } from '../../../src/recording/index.js';
-import type { ScreeningSetup } from '../../../src/screening/index.js';
 import { createSafetyFactories } from '../../../src/safety/factories.js';
+import type { ScreeningSetup } from '../../../src/screening/index.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { withTakeover } from '../../../src/takeover/host-wrapper.js';
 import { createTakeoverService, messageOutput } from '../../../src/takeover/service.js';
-import { operations } from '../../../src/operations/index.js';
 import { context, homeWith } from '../../calls-store/fixtures.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
@@ -122,7 +122,10 @@ export async function textRig(opts: TextRigOptions = {}) {
   // The takeover service reaches the thread through the running channel, built below.
   let channel: ReturnType<typeof runTextChannel> | undefined;
   const service = createTakeoverService({
-    output: messageOutput({ send: (sessionId, text) => (channel as NonNullable<typeof channel>).send(sessionId, text) }),
+    output: messageOutput({
+      send: (sessionId, text) =>
+        (channel as NonNullable<typeof channel>).send?.(sessionId, text) ?? Promise.reject(new Error('no send')),
+    }),
     clock: time.clock,
     timers: time.timers,
     bus,

@@ -56,9 +56,7 @@ describe('C4.10 flood limits', () => {
     expect(rig.model.requests).toHaveLength(10);
     expect(floodLines(rig)).toHaveLength(1);
     expect(rig.texts('D-alpha').at(-1)).toBe(TEXT_LINES.flood);
-    expect(
-      rig.notes.filter((n) => n.note === 'limit_reached').map((n) => 'limit' in n && [n.limit, n.told]),
-    ).toEqual([
+    expect(rig.notes.filter((n) => n.note === 'limit_reached').map((n) => 'limit' in n && [n.limit, n.told])).toEqual([
       ['sessionsPerDay', true],
       ['sessionsPerDay', false],
     ]);
@@ -74,9 +72,7 @@ describe('C4.10 flood limits', () => {
     expect(rig.model.requests).toHaveLength(200);
     expect(rig.texts('D-201')).toEqual([TEXT_LINES.flood]);
     expect(rig.texts('D-202')).toEqual([]);
-    expect(
-      rig.notes.filter((n) => n.note === 'limit_reached').map((n) => 'limit' in n && [n.limit, n.told]),
-    ).toEqual([
+    expect(rig.notes.filter((n) => n.note === 'limit_reached').map((n) => 'limit' in n && [n.limit, n.told])).toEqual([
       ['connectionSessionsPerDay', true],
       ['connectionSessionsPerDay', false],
     ]);

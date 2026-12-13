@@ -36,6 +36,7 @@ describe('C4.8 inbound text', () => {
     const [text, cut, files] = party.map((p) => (p.type === 'text' ? p.text : ''));
     expect(Array.from(text ?? '')).toHaveLength(4_000);
     for (const hidden of HIDDEN) expect(text).not.toContain(hidden);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
     expect(LONG.replace(/[\u0000\u0007\u001b‮⁦‏]/g, '')).toContain(text);
     expect(cut).toBe('[The message was cut at 4000 characters.]');
     // The turn says there were two attachments, and nothing of them.

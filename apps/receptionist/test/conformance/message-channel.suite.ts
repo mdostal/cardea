@@ -78,139 +78,136 @@ function listening(parts: MessageChannelParts) {
   };
 }
 
-export const messageChannelConformance = defineConformance(
-  'message channel',
-  (adapter, h: Harness<typeof expect>) => {
-    const platform = async () => (await adapter()) as MessagePlatformHarness;
+export const messageChannelConformance = defineConformance('message channel', (adapter, h: Harness<typeof expect>) => {
+  const platform = async () => (await adapter()) as MessagePlatformHarness;
 
-    h.it(MESSAGE_CASES.identity, async () => {
-      const p = await platform();
-      const before = structuredClone(p.parts.identity);
-      h.expect(typeof before.kind).toBe('string');
-      h.expect(before.kind.length).toBeGreaterThan(0);
-      h.expect(['claimed', 'carrier_attested']).toContain(before.assurance);
-      h.expect(typeof before.selfPairing).toBe('boolean');
-      h.expect(p.parts.traits.kind).toBe('message');
-      h.expect(p.parts.traits.features).toContain('text');
-      const l = listening(p.parts);
-      await p.person('Hello, I would like to leave a message.');
-      await p.person('A second line from someone else.');
-      await l.until(2);
-      h.expect(p.parts.identity).toEqual(before);
-      l.stop.abort();
-      await l.done;
-    });
+  h.it(MESSAGE_CASES.identity, async () => {
+    const p = await platform();
+    const before = structuredClone(p.parts.identity);
+    h.expect(typeof before.kind).toBe('string');
+    h.expect(before.kind.length).toBeGreaterThan(0);
+    h.expect(['claimed', 'carrier_attested']).toContain(before.assurance);
+    h.expect(typeof before.selfPairing).toBe('boolean');
+    h.expect(p.parts.traits.kind).toBe('message');
+    h.expect(p.parts.traits.features).toContain('text');
+    const l = listening(p.parts);
+    await p.person('Hello, I would like to leave a message.');
+    await p.person('A second line from someone else.');
+    await l.until(2);
+    h.expect(p.parts.identity).toEqual(before);
+    l.stop.abort();
+    await l.done;
+  });
 
-    h.it(MESSAGE_CASES.own, async () => {
-      const p = await platform();
-      const l = listening(p.parts);
-      await p.own?.('I am the receptionist and wrote this.');
-      await p.automated?.('An automated notice.');
-      await p.person('A person wrote this.');
-      await l.until(1);
-      await ticks();
-      h.expect(l.events.map((e) => (e.type === 'message' ? e.text : e.type))).toEqual(['A person wrote this.']);
-      l.stop.abort();
-      await l.done;
-    });
+  h.it(MESSAGE_CASES.own, async () => {
+    const p = await platform();
+    const l = listening(p.parts);
+    await p.own?.('I am the receptionist and wrote this.');
+    await p.automated?.('An automated notice.');
+    await p.person('A person wrote this.');
+    await l.until(1);
+    await ticks();
+    h.expect(l.events.map((e) => (e.type === 'message' ? e.text : e.type))).toEqual(['A person wrote this.']);
+    l.stop.abort();
+    await l.done;
+  });
 
-    h.it(MESSAGE_CASES.cap, async () => {
-      const p = await platform();
-      const max = p.parts.limits.maxTextLength;
-      h.expect(Number.isInteger(max) && max >= 1).toBe(true);
-      // A message at the platform's own cap is posted whole.
-      const whole = 'a'.repeat(Math.min(max, 4000));
-      await p.parts.deliver(p.thread, whole);
-      h.expect(p.delivered().at(-1)).toBe(whole);
-      // A long inbound message reaches the runner as written: the runner caps it, not the adapter.
-      const l = listening(p.parts);
-      const long = 'word '.repeat(1800).trim();
-      await p.person(long);
-      await l.until(1);
-      const [event] = l.events;
-      h.expect(event?.type === 'message' ? event.text : undefined).toBe(long);
-      l.stop.abort();
-      await l.done;
-    });
+  h.it(MESSAGE_CASES.cap, async () => {
+    const p = await platform();
+    const max = p.parts.limits.maxTextLength;
+    h.expect(Number.isInteger(max) && max >= 1).toBe(true);
+    // A message at the platform's own cap is posted whole.
+    const whole = 'a'.repeat(Math.min(max, 4000));
+    await p.parts.deliver(p.thread, whole);
+    h.expect(p.delivered().at(-1)).toBe(whole);
+    // A long inbound message reaches the runner as written: the runner caps it, not the adapter.
+    const l = listening(p.parts);
+    const long = 'word '.repeat(1800).trim();
+    await p.person(long);
+    await l.until(1);
+    const [event] = l.events;
+    h.expect(event?.type === 'message' ? event.text : undefined).toBe(long);
+    l.stop.abort();
+    await l.done;
+  });
 
-    h.it(MESSAGE_CASES.attachments, async () => {
-      const p = await platform();
-      for (const name of Object.keys(p.parts)) {
-        if (typeof (p.parts as unknown as Record<string, unknown>)[name] === 'function') {
-          h.expect(name).not.toMatch(FETCHING);
-        }
+  h.it(MESSAGE_CASES.attachments, async () => {
+    const p = await platform();
+    for (const name of Object.keys(p.parts)) {
+      if (typeof (p.parts as unknown as Record<string, unknown>)[name] === 'function') {
+        h.expect(name).not.toMatch(FETCHING);
       }
-      const l = listening(p.parts);
-      await p.person('Two files attached.', { attachments: 2 });
-      await l.until(1);
-      for (const event of l.events) {
-        if (event.type !== 'message') continue;
-        h.expect(Number.isInteger(event.attachments) && event.attachments >= 0).toBe(true);
-        for (const key of Object.keys(event)) h.expect(MESSAGE_KEYS.has(key)).toBe(true);
-        for (const key of Object.keys(event.author)) h.expect(AUTHOR_KEYS.has(key)).toBe(true);
-        h.expect(typeof event.text).toBe('string');
-      }
-      l.stop.abort();
-      await l.done;
-    });
+    }
+    const l = listening(p.parts);
+    await p.person('Two files attached.', { attachments: 2 });
+    await l.until(1);
+    for (const event of l.events) {
+      if (event.type !== 'message') continue;
+      h.expect(Number.isInteger(event.attachments) && event.attachments >= 0).toBe(true);
+      for (const key of Object.keys(event)) h.expect(MESSAGE_KEYS.has(key)).toBe(true);
+      for (const key of Object.keys(event.author)) h.expect(AUTHOR_KEYS.has(key)).toBe(true);
+      h.expect(typeof event.text).toBe('string');
+    }
+    l.stop.abort();
+    await l.done;
+  });
 
-    h.it(MESSAGE_CASES.deliver, async () => {
-      const p = await platform();
-      const first = await p.parts.deliver(p.thread, 'First reply.');
-      const second = await p.parts.deliver(p.thread, 'Second reply.');
-      for (const sent of [first, second]) {
-        h.expect(typeof sent.messageRef).toBe('string');
-        h.expect(sent.messageRef.length).toBeGreaterThan(0);
-      }
-      h.expect(first.messageRef).not.toBe(second.messageRef);
-      h.expect(p.delivered().slice(-2)).toEqual(['First reply.', 'Second reply.']);
-    });
+  h.it(MESSAGE_CASES.deliver, async () => {
+    const p = await platform();
+    const first = await p.parts.deliver(p.thread, 'First reply.');
+    const second = await p.parts.deliver(p.thread, 'Second reply.');
+    for (const sent of [first, second]) {
+      h.expect(typeof sent.messageRef).toBe('string');
+      h.expect(sent.messageRef.length).toBeGreaterThan(0);
+    }
+    h.expect(first.messageRef).not.toBe(second.messageRef);
+    h.expect(p.delivered().slice(-2)).toEqual(['First reply.', 'Second reply.']);
+  });
 
-    h.it(MESSAGE_CASES.edits, async () => {
-      const p = await platform();
-      if (p.edit === undefined && p.delete === undefined) return;
-      const l = listening(p.parts);
-      const ref = await p.person('A message I will change.');
-      const other = await p.person('A message I will remove.');
-      await l.until(2);
-      if (ref !== undefined) await p.edit?.(ref, 'The changed message.');
-      if (other !== undefined) await p.delete?.(other);
-      await ticks();
-      const changes = l.events.filter((e) => e.type === 'edited' || e.type === 'deleted');
-      h.expect(changes.length).toBeGreaterThan(0);
-      for (const change of changes) {
-        h.expect(Object.keys(change).sort()).toEqual(CHANGE_KEYS);
-        h.expect(typeof change.messageRef).toBe('string');
-      }
-      l.stop.abort();
-      await l.done;
-    });
+  h.it(MESSAGE_CASES.edits, async () => {
+    const p = await platform();
+    if (p.edit === undefined && p.delete === undefined) return;
+    const l = listening(p.parts);
+    const ref = await p.person('A message I will change.');
+    const other = await p.person('A message I will remove.');
+    await l.until(2);
+    if (ref !== undefined) await p.edit?.(ref, 'The changed message.');
+    if (other !== undefined) await p.delete?.(other);
+    await ticks();
+    const changes = l.events.filter((e) => e.type === 'edited' || e.type === 'deleted');
+    h.expect(changes.length).toBeGreaterThan(0);
+    for (const change of changes) {
+      h.expect(Object.keys(change).sort()).toEqual(CHANGE_KEYS);
+      h.expect(typeof change.messageRef).toBe('string');
+    }
+    l.stop.abort();
+    await l.done;
+  });
 
-    h.it(MESSAGE_CASES.progress, async () => {
-      const p = await platform();
-      const declared = p.parts.traits.features.includes('progress');
-      h.expect(typeof p.parts.progress === 'function').toBe(declared);
-      if (p.parts.progress !== undefined) {
-        await p.parts.progress(p.thread, true);
-        await p.parts.progress(p.thread, false);
-        h.expect(p.delivered()).toEqual([]);
-      }
-    });
+  h.it(MESSAGE_CASES.progress, async () => {
+    const p = await platform();
+    const declared = p.parts.traits.features.includes('progress');
+    h.expect(typeof p.parts.progress === 'function').toBe(declared);
+    if (p.parts.progress !== undefined) {
+      await p.parts.progress(p.thread, true);
+      await p.parts.progress(p.thread, false);
+      h.expect(p.delivered()).toEqual([]);
+    }
+  });
 
-    h.it(MESSAGE_CASES.dispose, async () => {
-      const p = await platform();
-      const l = listening(p.parts);
-      await p.person('Before the end.');
-      await l.until(1);
-      let stopped = false;
-      void l.done.then(() => (stopped = true));
-      await p.parts.dispose();
-      await ticks();
-      h.expect(stopped).toBe(true);
-      await p.person('After the end.').catch(() => undefined);
-      await ticks();
-      h.expect(l.events.length).toBe(1);
-      await p.parts.dispose();
-    });
-  },
-);
+  h.it(MESSAGE_CASES.dispose, async () => {
+    const p = await platform();
+    const l = listening(p.parts);
+    await p.person('Before the end.');
+    await l.until(1);
+    let stopped = false;
+    void l.done.then(() => (stopped = true));
+    await p.parts.dispose();
+    await ticks();
+    h.expect(stopped).toBe(true);
+    await p.person('After the end.').catch(() => undefined);
+    await ticks();
+    h.expect(l.events.length).toBe(1);
+    await p.parts.dispose();
+  });
+});

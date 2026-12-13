@@ -20,8 +20,8 @@ import type {
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { TextChannelNote } from '../../events/types.js';
 import { RecordingNotChosenError } from '../../recording/index.js';
-import { TEXT_LINES } from './lines.js';
 import { INBOUND_TEXT_CAP, type TextChannelLimits, textLimits } from './limits.js';
+import { TEXT_LINES } from './lines.js';
 import { cleanInbound, splitReply } from './text.js';
 
 const MINUTE_MS = 60_000;
@@ -175,13 +175,20 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   }
 
   function windowOf(map: Map<string, Window>, key: string): Window {
-    let window = map.get(key);
-    if (window === undefined) map.set(key, (window = { start: deps.clock.now(), count: 0, told: false }));
+    const found = map.get(key);
+    if (found !== undefined) return found;
+    const window = { start: deps.clock.now(), count: 0, told: false };
+    map.set(key, window);
     return window;
   }
 
   /** Over a limit: one fixed line per window, then silence. */
-  async function overLimit(window: Window, limit: Extract<TextRunnerNote, { note: 'limit_reached' }>['limit'], contactId: string, thread: ThreadRef) {
+  async function overLimit(
+    window: Window,
+    limit: Extract<TextRunnerNote, { note: 'limit_reached' }>['limit'],
+    contactId: string,
+    thread: ThreadRef,
+  ) {
     const told = !window.told;
     window.told = true;
     note({ note: 'limit_reached', limit, contactId, told });
@@ -228,33 +235,39 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   /** Runs the queued messages of a session one turn at a time. */
   function pump(session: Session) {
     if (session.running || session.ended) return;
-    session.running = track((async () => {
-      try {
-        while (session.queue.length > 0 && session.ended === undefined && !session.live.signal.aborted) {
-          const pending = session.queue.shift() as Pending;
-          refs.set(`${session.thread.id}\u0000${pending.messageRef}`, { session, state: 'answered' });
-          await turn(session, pending);
-          if (session.endEvent || session.live.outcome() !== undefined) break;
+    session.running = track(
+      (async () => {
+        try {
+          while (session.queue.length > 0 && session.ended === undefined && !session.live.signal.aborted) {
+            const pending = session.queue.shift() as Pending;
+            refs.set(`${session.thread.id}\u0000${pending.messageRef}`, { session, state: 'answered' });
+            await turn(session, pending);
+            if (session.endEvent || session.live.outcome() !== undefined) break;
+          }
+        } catch (error) {
+          failed(error);
+        } finally {
+          session.running = undefined;
         }
-      } catch (error) {
-        failed(error);
-      } finally {
-        session.running = undefined;
-      }
-      if (session.ended) return;
-      if (session.endEvent || session.live.outcome() !== undefined || session.live.signal.aborted) {
-        await end(session, endedHow(session)).catch(() => {});
-      } else if (session.queue.length > 0) {
-        pump(session);
-      }
-    })());
+        if (session.ended) return;
+        if (session.endEvent || session.live.outcome() !== undefined || session.live.signal.aborted) {
+          await end(session, endedHow(session)).catch(() => {});
+        } else if (session.queue.length > 0) {
+          pump(session);
+        }
+      })(),
+    );
   }
 
   async function turn(session: Session, pending: Pending) {
     const turnParts: (ContentPart & { origin: 'party' })[] = [];
     if (pending.text.length > 0) turnParts.push({ type: 'text', text: pending.text, origin: 'party' });
     if (pending.cut) {
-      turnParts.push({ type: 'text', text: `[The message was cut at ${INBOUND_TEXT_CAP} characters.]`, origin: 'party' });
+      turnParts.push({
+        type: 'text',
+        text: `[The message was cut at ${INBOUND_TEXT_CAP} characters.]`,
+        origin: 'party',
+      });
     }
     if (pending.attachments > 0) {
       const files = pending.attachments === 1 ? '1 attachment' : `${pending.attachments} attachments`;

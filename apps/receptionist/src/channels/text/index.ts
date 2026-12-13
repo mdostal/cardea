@@ -1,4 +1,3 @@
-export { TEXT_LINES } from './lines.js';
 export {
   INBOUND_TEXT_CAP,
   MAX_REPLY_PARTS,
@@ -9,6 +8,7 @@ export {
   TextLimitError,
   textLimits,
 } from './limits.js';
+export { TEXT_LINES } from './lines.js';
 export {
   runTextChannel,
   type TextAudience,

@@ -11,7 +11,9 @@ import { MESSAGE_CASES, type MessageHarnessFile, messageChannelConformance } fro
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'message-harnesses');
 const HARNESSES: MessageHarnessFile[] = [];
-for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts')).sort()) {
+for (const file of readdirSync(dir)
+  .filter((name) => name.endsWith('.ts'))
+  .sort()) {
   const loaded = (await import(join(dir, file))) as { harness: MessageHarnessFile };
   HARNESSES.push(loaded.harness);
 }
