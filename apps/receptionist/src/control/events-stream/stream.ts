@@ -11,7 +11,7 @@
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { LiveJournal } from '../../events/journal.js';
 import { type CallEvent, isKept } from '../../events/sqlite-event-store.js';
-import type { ConversationEvent } from '../../events/types.js';
+import type { ConversationEvent, MeetingStateEvent } from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
 
 /** Where a stream's bytes go. `plugin.ts` implements it over the raw HTTP response. */
@@ -156,7 +156,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       let closed = false;
       let following = false;
       let lastSeq = req.afterSeq ?? 0;
-      const held: ConversationEvent[] = [];
+      const held: (ConversationEvent | MeetingStateEvent)[] = [];
 
       const entry = { tokenId: req.tokenId, scopeId: req.scopeId, close: () => stop(false) };
 
@@ -177,6 +177,15 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
           else if (!closed) held.push(event);
         },
       );
+      // A receptionist-wide stream also carries meeting states (j3-meeting-join-contract). They are
+      // live only: the journal never holds them, so a replay has none to send.
+      const unsubscribeMeetings =
+        req.sessionId === undefined
+          ? deps.bus.subscribeMeetings({ scopeId: req.scopeId }, (event) => {
+              if (following) send(event);
+              else if (!closed) held.push(event);
+            })
+          : () => {};
       const beat = clock.setInterval(() => {
         if (closed) return;
         sink.write(heartbeat());
@@ -187,6 +196,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
         if (closed) return;
         closed = true;
         unsubscribe();
+        unsubscribeMeetings();
         clock.clearInterval(beat);
         held.length = 0;
         open.delete(entry);
@@ -198,7 +208,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       const ready = replay(req, lastSeq).then(
         (events) => {
           for (const event of events) send(event);
-          for (const event of held.splice(0)) send(fromBus(event));
+          for (const event of held.splice(0)) send(event.type === 'meeting.state' ? event : fromBus(event));
           following = true;
         },
         () => stop(false),

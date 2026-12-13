@@ -165,3 +165,41 @@ The result has only these keys:
 The result is checked against a strict schema before it is returned, so an extra key is an error. No other text from the invitation reaches it: not the title, not words in the description, not a label.
 
 Invitation text is data. It is never model input and never appears in a log line or an event. A meeting link or dial-in digit string is never logged, and is shown only masked.
+
+## The meeting-join contract
+
+A channel adapter that puts a receptionist into a meeting implements `MeetingJoiner` (`apps/receptionist/src/contracts/meeting.ts`). Every joiner—dial-in, browser bot, or hosted bot—sits behind this single contract so they can be ordered and swapped by settings.
+
+### Types, results and reasons
+
+- **`MeetingJoinTarget`**: `{ platform, link?, dialIn?: { e164, digits }, displayName }`. The runner builds `displayName` as `<receptionist name> (AI assistant)`; callers cannot override it.
+- **`JoinResult`**: strict discriminated union—no platform text or extra fields may cross:
+  - `{ state: 'joined', media: MeetingMedia }`
+  - `{ state: 'refused', reason: JoinRefusal }` (`not_admitted` | `locked` | `sign_in_required` | `number_not_allowed`)
+  - `{ state: 'failed', reason: JoinFailure }` (`unreachable` | `provider_error` | `bad_target`)
+  - `waiting` is reported via `onWaiting()` while `join` is running; it is never a `JoinResult`.
+- **`MeetingMedia`**:
+  - `kind: 'text'` (`TextMeetingMedia`): for joiners whose service transcribes and speaks (browser, hosted). Driven by the shared text session (`apps/receptionist/src/meetings/text-session.ts`).
+  - `kind: 'runtime'` (`RuntimeMeetingMedia`): for joiners with their own voice runtime (dial-in). Takes the `LiveConversation` once via `attach(conversation)`.
+- **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
+
+### The meeting runner
+
+`createMeetingRunner` (`apps/receptionist/src/meetings/runner.ts`) is the only code that calls a `MeetingJoiner` and connects it to `ConversationHost`:
+
+1. Filters joiners by `canJoin(target)` (offline, no platform calls) and tries them in configured order.
+2. Falls back to the next joiner **at most once**, and only on `failed` with `unreachable` or `provider_error`. Any `refused` or `failed: bad_target` is final.
+3. Bounds the wait to be admitted with `admit_wait_seconds`, aborting and calling `leave(meetingId, 'not_admitted')` on timeout.
+4. On `joined`, calls `ConversationHost.begin` (no model call) with a `meeting` contact (`assurance: 'claimed'`, derived per receptionist from the event UID or normalised link/number) and sets the fixed announcement as the opening line. If `begin` refuses, closes the media and leaves without speaking.
+5. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+
+### Conformance suite and adding a joiner
+
+Every joiner must pass `apps/receptionist/test/conformance/meeting-join.suite.ts`, loaded automatically by `apps/receptionist/test/conformance/meeting-join.test.ts` for every subject file under `apps/receptionist/test/conformance/meeting-joiners/`.
+
+To add a new joiner adapter:
+
+1. Add its channel adapter id to `MEETING_JOINER_IDS` in `apps/receptionist/src/meetings/joiner-ids.ts` (adapter descriptors have no joiner flag).
+2. Declare the `can_join_meeting` feature on the created channel instance and implement `abilities`, `canJoin`, `join` and `leave`.
+3. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
+
