@@ -12,6 +12,7 @@ import { rotateOperatorToken } from '../core/token.js';
 import type { HomePath } from '../home/resolve.js';
 import type { CliRuntime } from '../operations/commander.js';
 import type { OperationServices } from '../operations/types.js';
+import { recordingDoctorFindings } from '../recording/reader.js';
 import { createSettingsServices } from '../settings/service.js';
 import { collectAnswers, createSetupServices } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
@@ -53,6 +54,8 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env): CliWiring {
               : `${receptionist} ${adapter}: ${message}`;
             findings.push(fix === undefined ? { level, message: text } : { level, message: text, fix });
           }
+          // A receptionist that could take a call with its recording question unanswered is a failure.
+          findings.push(...(await recordingDoctorFindings(home)));
         } catch (error) {
           findings.push({
             level: 'fail',

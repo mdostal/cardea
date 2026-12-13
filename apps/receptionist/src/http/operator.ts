@@ -1,5 +1,11 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, LogController } from 'fastify';
 import type { Logger } from 'pino';
+import {
+  type EventStreams,
+  operatorTokenAuthorizer,
+  registerEventsStreamRoute,
+  type StreamAuthorize,
+} from '../control/events-stream/index.js';
 import { registerBearerAuth } from './auth.js';
 import { registerHealthRoute } from './routes/health.js';
 import { registerStatusRoute, type StatusRouteDeps } from './routes/status.js';
@@ -14,6 +20,11 @@ export interface OperatorServerOptions {
    * checks the bearer token on every route but `/health`; without it the listener serves `/health` only.
    */
   api?: StatusRouteDeps & { readToken(): Promise<string> };
+  /**
+   * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
+   * `authorize` defaults to the operator token, which holds every scope and every receptionist.
+   */
+  events?: { streams: EventStreams; authorize?: StreamAuthorize };
 }
 
 /** The route path that needs no token. */
@@ -79,5 +90,11 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   if (opts.api !== undefined) registerBearerAuth(server, { readToken: opts.api.readToken, open: OPEN_ROUTES });
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) registerStatusRoute(server, opts.api);
+  if (opts.api !== undefined && opts.events !== undefined) {
+    registerEventsStreamRoute(server, {
+      streams: opts.events.streams,
+      authorize: opts.events.authorize ?? operatorTokenAuthorizer(opts.api.readToken),
+    });
+  }
   return server;
 }

@@ -6,6 +6,7 @@ import type { Clock } from '@cardea/conversation';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { CarrierSpeechRuntime } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayLog, RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
+import type { HostRecording } from '../recording/host.js';
 import type { ScreeningSetup } from '../screening/index.js';
 import { forwardTargetsFrom } from './forward-targets.js';
 
@@ -29,6 +30,8 @@ export interface PhoneWiringDeps {
   clock: Clock;
   timers: RelayTimers;
   log?: RelayLog;
+  /** The receptionist's recording (s1-recording-minimum): supplies the announcement spoken before the greeting. */
+  recording?: Pick<HostRecording, 'announcement'>;
 }
 
 /** What the caller hears when the operator could not be reached and the call returns to take a message. */
@@ -38,7 +41,7 @@ export function forwardFailedLine(setup: ScreeningSetup): string {
 
 /** Builds the channel's wiring from the settings port: forward targets and spoken lines are read per call. */
 export function phoneWiring(deps: PhoneWiringDeps): PhoneTwilioWiring {
-  const { settings } = deps;
+  const { settings, recording: recordingHooks } = deps;
   return {
     publicBaseUrl: () => settings.publicBaseUrl(),
     contactSalt: () => settings.contactSalt(),
@@ -48,6 +51,7 @@ export function phoneWiring(deps: PhoneWiringDeps): PhoneTwilioWiring {
       if (mode === 'message_only') return forwardFailedLine(setup);
       return deps.greet === false ? undefined : setup.greeting;
     },
+    ...(recordingHooks === undefined ? {} : { recordingAnnouncement: () => recordingHooks.announcement() }),
     runtime: deps.runtime,
     clock: deps.clock,
     timers: deps.timers,

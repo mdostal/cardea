@@ -2,6 +2,7 @@
 // injected by the composition root, so no file here imports a store.
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
+import type { EventStreams } from '../control/events-stream/index.js';
 import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
 import { version } from '../core/version.js';
 import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';
@@ -22,6 +23,8 @@ export interface StartListenersOptions {
   /** Writes a `system_audit` row; a rejection aborts startup. */
   audit(row: PublicListenerAuditRow): Promise<void>;
   log: Logger;
+  /** The conversation event streams, served on the operator listener only. */
+  events?: EventStreams;
   /** Adds routes to the public listener (src/public/mount.ts). Only the composition root passes one. */
   mount?(app: FastifyInstance): void;
 }
@@ -53,6 +56,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     port: config.operator.port,
     logger: log,
     api: { readToken: opts.readToken, listReceptionists: opts.listReceptionists },
+    ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);

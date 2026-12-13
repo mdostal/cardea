@@ -24,8 +24,9 @@ Each operation reads only the named receptionist's own file (D10).
 | `messages.list` | `cardea messages list <slug> [--unread]` | `read_sensitive` | Messages, newest first, with ids (default limit 50, at most 500) |
 | `messages.show` | `cardea messages show <slug> <id>` | `read_sensitive` | One message |
 | `messages.mark_read` | `cardea messages read <slug> <id>` | `write` | `read_at` and whether this call changed it; the first change writes a `message_read` audit row |
-| `calls.list` | `cardea calls list <slug>` | `read` | Calls, newest first: ids, times, channel, runtime and model ids, outcome, the message id, recording state |
-| `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters; with `read_sensitive`, also its summary and transcript |
+| `calls.list` | `cardea calls list <slug>` | `read` | Calls, newest first: ids, times, channel, runtime and model ids, outcome, the message id, recording state and `recording_mode` (`audio` or `transcript_only`) |
+| `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript and the carrier's audio recording id |
+| `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live`. Nothing starts a recording |
 
 A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept. Retention and deletion of these records come in E5.
 
@@ -45,6 +46,26 @@ A call is written once, at call end, in one transaction: the call row, its turns
 - Event text (`party`, `assistant`, `operator`, `summary`, `translation`) is marked untrusted, as below. Caller labels on `calls.live.list` are too.
 
 The events are written with the call, once, at call end: see [events.md](events.md#kept-with-the-call).
+
+## Event stream (Server-Sent Events)
+
+`GET /api/v1/events/stream?slug=<slug>[&session=<id>]` is the streaming form of `calls.events`. It is served on the operator listener only (default `http://127.0.0.1:8752`) and never on the public listener, which answers 404 for it. Without `session` it carries every live session of the receptionist; with `session` it carries that one session, read from the live journal or, for a finished call, from the events kept with the call record.
+
+- **Bearer and scope.** The token comes from the `Authorization: Bearer <token>` header only. A token in the query string or a cookie is never read and gets 401. The token needs `read_sensitive`, the scope of `calls.events`, or it gets 403. A token limited to other receptionists also gets 403. No frame is sent before these checks pass. In this version there is one operator token, which holds every scope and every receptionist; per-token scopes and receptionist limits come with the token records (f6b-scopes-tokens), and the route already checks them.
+- **Headers.** `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store` and `X-Accel-Buffering: no`. There is never a CORS header, so a browser page on another origin cannot read the stream.
+- **Frames.** Each event is one frame: `id: <seq>`, `event: <type>` and a single `data:` line holding the JSON `{"data", "untrusted", "at", "sessionId"}`. Caller text is only under `untrusted`, as `{text, source, truncated}` (see below). A line starting with `:` is a heartbeat comment, sent every 15 seconds.
+- **Resume.** Send `Last-Event-ID: <seq>` (a plain decimal; anything else gets 400) to get the events after it: first what the live journal (or the store, for a finished call) holds, then live events, with no duplicate. `seq` counts per receptionist. When the journal no longer holds the events after the id, the stream starts at what it still holds; poll `calls.events` with `after_seq` to see a `gap`.
+- **Limits.** At most 4 open streams per token and 16 per receptionist. Past either limit the answer is `429` with `{"error":{"code":"rate_limited","message":"Too many open event streams for this token or receptionist; close one and retry."}}`. A client that stops reading gets `event: reset` with `{"reason":"slow_consumer"}` and the stream is closed once more than 256 KB waits unsent for it. Publishing never waits for a client; reconnect with `Last-Event-ID` after a reset.
+- **Shutdown.** Closing the service closes every stream. A client that disconnects frees its slot and leaves no listener behind.
+
+Reference the header file; never paste the token on the command line:
+
+```sh
+header=<a new file outside any git repository>
+cardea token show --header-file "$header"
+curl -sN -H @"$header" 'http://127.0.0.1:8752/api/v1/events/stream?slug=<slug>'
+curl -sN -H @"$header" -H 'Last-Event-ID: 7' 'http://127.0.0.1:8752/api/v1/events/stream?slug=<slug>&session=<id>'
+```
 
 ## Caller text is quoted data
 

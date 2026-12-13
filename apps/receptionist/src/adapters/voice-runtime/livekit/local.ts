@@ -1,0 +1,197 @@
+// Local voice for one receptionist (s1-livekit-runtime): the glue `cardea talk --voice` and the
+// `cardea start` hook share. It starts the supervised pair (livekit-server in development mode on
+// loopback, then the agent worker), the loopback link the worker's jobs report to, and the talk page
+// server, and binds each worker job to one engine conversation through the receptionist's host. No
+// LiveKit framework import: tokens and room control come from token.ts and runtime.ts.
+//
+// The caller on the page is the operator: one contact per receptionist,
+// `deriveContactId(salt, "voice-local", "local-operator")`, assurance `claimed`.
+import { fileURLToPath } from 'node:url';
+import type { ContactRef } from '@cardea/conversation';
+import type { CallOutcome, ConversationHost } from '../../../contracts/index.js';
+import { deriveContactId } from '../../../contracts/index.js';
+import type { LiveKitSettings } from './descriptor.js';
+import { createLinkServer, type LinkServer } from './link.js';
+import { createLiveKitRuntime, type LiveKitRuntime, roomServiceFor } from './runtime.js';
+import type { VoiceLog } from './session.js';
+import { type PairChild, type PairEnd, type PairHandle, startVoicePair } from './supervisor.js';
+import { startTalkServer, type TalkServer, talkAssets } from './talk-server.js';
+import { devKeys, mintTalkToken, serverKeysEnv, talkRoomName } from './token.js';
+
+/** The server's default loopback signalling port; RTC over TCP and UDP use the next two. */
+export const DEFAULT_SIGNAL_PORT = 7880;
+
+/** The participant identity of the operator on the page. */
+export const LOCAL_OPERATOR = 'local-operator';
+
+export interface LocalVoiceOptions {
+  slug: string;
+  /** The receptionist's host: every turn goes through its engine, guard, monitor and limits. */
+  host: ConversationHost;
+  /** The receptionist's contact-id salt. */
+  salt: string;
+  settings: LiveKitSettings;
+  /** The livekit-server binary: the `serverBinary` setting or the pinned one under the home. */
+  serverBinary: string;
+  /** The speech provider's key; it goes to the worker's environment only. */
+  speechKey: string;
+  labelOf?(targetId: string): string | undefined;
+  /** The loopback signalling port; `port + 1` (TCP) and `port + 2` (UDP) carry the media. */
+  port?: number;
+  /** The worker script; the compiled `worker.js` beside this file by default. */
+  workerScript?: string;
+  /** The Node binary that runs the worker; this process's by default. */
+  nodeBinary?: string;
+  log?: VoiceLog & { child?(child: PairChild, line: string): void };
+  /** Each finished conversation's outcome. */
+  onOutcome?(outcome: CallOutcome): void;
+}
+
+export interface LocalVoice {
+  /** A one-time loopback link to the talk page, for a new room. */
+  link(): string;
+  /** Resolves when the server or the worker ends on its own, or after `stop`. */
+  readonly ended: Promise<PairEnd>;
+  stop(): Promise<void>;
+}
+
+/** The voice-local contact of the operator on the page. */
+export function localVoiceContact(salt: string): ContactRef {
+  return Object.freeze({ contactId: deriveContactId(salt, 'voice-local', LOCAL_OPERATOR), assurance: 'claimed' });
+}
+
+/** livekit-server's configuration: loopback only, a fixed TCP and UDP port for media, no external IP lookup. */
+export function serverConfigBody(port: number): string {
+  return [
+    `port: ${port}`,
+    'bind_addresses: ["127.0.0.1"]',
+    'rtc:',
+    `  tcp_port: ${port + 1}`,
+    `  udp_port: ${port + 2}`,
+    '  use_external_ip: false',
+    '  node_ip: 127.0.0.1',
+  ].join('\n');
+}
+
+const quietLog: VoiceLog = { warn: () => {} };
+
+export async function startLocalVoice(opts: LocalVoiceOptions): Promise<LocalVoice> {
+  const log = opts.log ?? quietLog;
+  const port = opts.port ?? DEFAULT_SIGNAL_PORT;
+  const keys = devKeys();
+  const contact = localVoiceContact(opts.salt);
+  // `talkRoomName` names this receptionist's rooms; a job in any other room is not ours.
+  const roomPrefix = `talk-${opts.slug}-`;
+
+  const runtime: LiveKitRuntime = createLiveKitRuntime({
+    rooms: roomServiceFor(`http://127.0.0.1:${port}`, keys.apiKey, keys.apiSecret),
+    timers: {
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+    },
+    labelOf: opts.labelOf,
+    log,
+  });
+
+  const warn = (error: unknown, msg: string): void => log.warn({ err: (error as Error).message }, msg);
+
+  // One worker job is one room and one participant: one engine conversation.
+  const links: LinkServer = await createLinkServer({
+    onLink(link, room) {
+      if (!room.startsWith(roomPrefix)) {
+        link.close();
+        return;
+      }
+      void (async () => {
+        const conversation = await opts.host.begin({ channelSessionRef: room, contact });
+        try {
+          runtime.bindLink(conversation.sessionId, link, room);
+          await runtime.attach({ sessionId: conversation.sessionId, contact, conversation, onEvent: () => {} });
+        } catch (error) {
+          warn(error, 'a voice session could not be attached');
+          link.close();
+          opts.onOutcome?.(await conversation.finish({ by: 'caller_hung_up' }));
+          return;
+        }
+        const session = runtime.session(conversation.sessionId);
+        if (session === undefined) return;
+        if (conversation.openingLine) session.greet(conversation.openingLine);
+        const end = await session.done;
+        opts.onOutcome?.(await conversation.finish(end.how));
+      })().catch((error: unknown) => {
+        warn(error, 'a voice session failed');
+        link.close();
+      });
+    },
+  });
+
+  const workerScript = opts.workerScript ?? fileURLToPath(new URL('./worker.js', import.meta.url));
+  const wsUrl = `ws://127.0.0.1:${port}`;
+  let pair: PairHandle;
+  try {
+    pair = await startVoicePair({
+      server: {
+        command: opts.serverBinary,
+        args: ['--dev', '--config-body', serverConfigBody(port)],
+        env: { LIVEKIT_KEYS: serverKeysEnv(keys) },
+      },
+      worker: {
+        command: opts.nodeBinary ?? process.execPath,
+        args: [workerScript, 'start'],
+        env: {
+          ...(process.env.PATH === undefined ? {} : { PATH: process.env.PATH }),
+          LIVEKIT_URL: wsUrl,
+          LIVEKIT_API_KEY: keys.apiKey,
+          LIVEKIT_API_SECRET: keys.apiSecret,
+          CARDEA_VOICE_LINK_PORT: String(links.port),
+          CARDEA_VOICE_LINK_KEY: links.key,
+          OPENAI_API_KEY: opts.speechKey,
+          CARDEA_STT_MODEL: opts.settings.stt.model,
+          CARDEA_TTS_MODEL: opts.settings.tts.model,
+          CARDEA_TTS_VOICE: opts.settings.tts.voice,
+          CARDEA_ENDPOINTING_MS: String(opts.settings.endpointingDelayMs),
+        },
+      },
+      serverPort: port,
+      ports: [port, port + 1],
+      ...(opts.log?.child ? { log: opts.log.child } : {}),
+    });
+  } catch (error) {
+    await links.close();
+    throw error;
+  }
+
+  let talk: TalkServer;
+  try {
+    talk = await startTalkServer({
+      slug: opts.slug,
+      assets: talkAssets(),
+      join: async (room) => ({
+        serverUrl: wsUrl,
+        accessToken: await mintTalkToken({ slug: opts.slug, room, identity: LOCAL_OPERATOR, keys }),
+      }),
+    });
+  } catch (error) {
+    await pair.stop();
+    await links.close();
+    throw error;
+  }
+
+  let stopping: Promise<void> | undefined;
+  const stop = (): Promise<void> => {
+    stopping ??= (async () => {
+      // The worker goes first: its links close, so every live session ends and the drain returns.
+      await talk.close();
+      await pair.stop();
+      await runtime.dispose();
+      await links.close();
+    })();
+    return stopping;
+  };
+
+  return {
+    link: () => talk.issue(talkRoomName(opts.slug)),
+    ended: pair.ended,
+    stop,
+  };
+}

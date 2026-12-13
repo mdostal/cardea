@@ -1,7 +1,10 @@
 // The carrier-run speech voice runtime (s1-carrier-speech-runtime). The
 // carrier does speech-to-text and text-to-speech; this runtime moves text
 // turns between the carrier's relay socket and the engine. Text only: no
-// audio, no recording, cold transfer only (the channel dials on `end`).
+// audio passes through here, and cold transfer only (the channel dials on
+// `end`). The carrier holds the call's audio, so it can record it:
+// `audioRecording` says so, and the recording itself is the carrier's call
+// recording service, driven from src/recording (s1-recording-minimum).
 import type { Clock, TerminateOptions } from '@cardea/conversation';
 import type { RuntimeCapabilities, VoiceRuntimeAdapter } from '../../../contracts/index.js';
 import { createRelaySession, type RelayLog, type RelaySession, type RelaySocket, type RelayTimers } from './session.js';
@@ -10,7 +13,7 @@ export const CARRIER_SPEECH_RUNTIME_ID = 'voice_runtime.carrier_speech';
 
 export const CARRIER_SPEECH_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   warmTransfer: false,
-  audioRecording: false,
+  audioRecording: true,
   bargeIn: true,
   textOnlyTurns: true,
 });
