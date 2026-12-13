@@ -1,5 +1,5 @@
 // What the CLI hands the operations layer and the `start` command: the instance and receptionist
-// functions joined with the adapter services, and the function that starts the service.
+// functions joined with the adapter and settings services, and the function that starts the service.
 import { instanceServices, type StartedService, startService } from '../core/main.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationServices } from '../operations/types.js';

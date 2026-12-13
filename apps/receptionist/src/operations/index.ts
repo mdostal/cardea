@@ -7,6 +7,13 @@ import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import {
+  settingsAdapterOperation,
+  settingsInstallSetOperation,
+  settingsInstallShowOperation,
+  settingsSetOperation,
+  settingsShowOperation,
+} from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
@@ -20,6 +27,11 @@ export const ALL_OPERATIONS = [
   adaptersListOperation,
   adaptersShowOperation,
   adaptersCheckOperation,
+  settingsShowOperation,
+  settingsSetOperation,
+  settingsAdapterOperation,
+  settingsInstallShowOperation,
+  settingsInstallSetOperation,
   statusGetOperation,
   doctorRunOperation,
   tokenRotateOperation,

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AuditActor,
+  type AuditSurface,
   type InstallAuditKind,
   newOpaqueId,
   recordReceptionistCreated,
@@ -41,6 +42,10 @@ export interface SystemAuditEntry {
   kind: SystemAuditKind;
   at: string;
   receptionistId: string | null;
+  /** Set on `install_setting_changed` rows only: the key that changed, never its value. */
+  settingKey?: string;
+  surface?: string;
+  osUser?: string;
 }
 
 /** One row of `route_bindings`, with the slug of the receptionist it belongs to. */
@@ -83,6 +88,13 @@ export interface SystemStore {
   /** Writes an install-level `system_audit` row: one that names no receptionist. */
   recordInstallAudit(kind: InstallAuditKind): Promise<void>;
   listSystemAudit(): Promise<SystemAuditEntry[]>;
+  /** The stored install-level settings by key; the caller validates what it reads. */
+  installSettings(): Promise<Record<string, string>>;
+  /**
+   * Stores one install-level setting and its `install_setting_changed` row in one transaction.
+   * Returns false, writing nothing, when the stored value is already `value`.
+   */
+  setInstallSetting(key: string, value: string, by: { surface?: AuditSurface; osUser?: string }): Promise<boolean>;
   /** The binding stored under exactly this route id, or `undefined`. Never matches a slug or a receptionist id. */
   findRouteBinding(routeId: string): Promise<RouteBindingRow | undefined>;
   /**
@@ -220,10 +232,47 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     recordInstallAudit: (kind) => writeSystemAudit(store, { kind }),
     listSystemAudit: async () =>
       (
-        await store.all<{ id: string; kind: SystemAuditKind; at: string; receptionist_id: string | null }>(
-          'select id, kind, at, receptionist_id from system_audit order by at, rowid',
-        )
-      ).map((row) => ({ id: row.id, kind: row.kind, at: row.at, receptionistId: row.receptionist_id })),
+        await store.all<{
+          id: string;
+          kind: SystemAuditKind;
+          at: string;
+          receptionist_id: string | null;
+          setting_key: string | null;
+          surface: string | null;
+          os_user: string | null;
+        }>('select id, kind, at, receptionist_id, setting_key, surface, os_user from system_audit order by at, rowid')
+      ).map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        at: row.at,
+        receptionistId: row.receptionist_id,
+        ...(row.setting_key === null ? {} : { settingKey: row.setting_key }),
+        ...(row.surface === null ? {} : { surface: row.surface }),
+        ...(row.os_user === null ? {} : { osUser: row.os_user }),
+      })),
+    installSettings: async () =>
+      Object.fromEntries(
+        (await store.all<{ key: string; value: string }>('select key, value from install_settings order by key')).map(
+          (row) => [row.key, row.value],
+        ),
+      ),
+    setInstallSetting: (key, value, by) =>
+      store.transaction(async (tx) => {
+        const before = await tx.get<{ value: string }>('select value from install_settings where key = ?', [key]);
+        if (before?.value === value) return false;
+        await tx.run(
+          `insert into install_settings (key, value, updated_at) values (?, ?, ?)
+           on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at`,
+          [key, value, new Date().toISOString()],
+        );
+        await writeSystemAudit(tx, {
+          kind: 'install_setting_changed',
+          key,
+          ...(by.surface ? { surface: by.surface } : {}),
+          ...(by.osUser ? { osUser: by.osUser } : {}),
+        });
+        return true;
+      }),
     findRouteBinding: async (routeId) => {
       const raw = await store.get<RawBinding>(`${SELECT_BINDING} where b.route_id = ?`, [routeId]);
       return raw === undefined ? undefined : toBinding(raw);

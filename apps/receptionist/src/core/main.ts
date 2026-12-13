@@ -19,6 +19,7 @@ import { operations } from '../operations/index.js';
 import type { AdapterServices, OperationServices, ReceptionistStatus, UiAuditKind } from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
+import { createSettingsServices } from '../settings/service.js';
 import type { HomePath } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import {
@@ -107,11 +108,20 @@ export function instanceServices(
   env: NodeJS.ProcessEnv,
   mechanism: AdapterMechanism = createAdapterMechanism(),
 ): OperationServices {
+  // The settings services check an adapter choice against this mechanism's registry.
+  const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = createSettingsServices({
+    registry: mechanism.registry,
+  });
   return {
     ...coreServices,
     receptionistStatus,
     rotateOperatorToken,
     ...mechanism.services,
+    showSettings,
+    setSetting,
+    setAdapter,
+    showInstallSettings,
+    setInstallSetting,
     recordUiAudit,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });

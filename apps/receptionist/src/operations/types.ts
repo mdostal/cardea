@@ -7,7 +7,7 @@ import type { CallOutcome } from '../contracts/outcome.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { HomePath } from '../home/resolve.js';
-import type { AuditActor } from '../log/audit.js';
+import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 
@@ -166,6 +166,52 @@ export interface AdapterServices {
   checkAdapter(home: HomePath, input: { slug: Slug; capability: string }): Promise<AdapterCheckResult>;
 }
 
+/** Who makes a settings change, for its audit row. `confirmedVia` is absent when nothing was confirmed. */
+export interface ChangeBy {
+  actor: AuditActor;
+  via: OperationVia;
+  confirmedVia?: ConfirmedVia;
+}
+
+/** What `settings show` prints: one row per setting, then the adapter of every capability. No secret. */
+export interface SettingsView {
+  receptionist: Slug;
+  /** Bumped by every change; 0 when the receptionist has no stored settings yet. */
+  revision: number;
+  settings: { setting: string; value: string | number | boolean }[];
+  adapters: { capability: string; adapter: string | null; settings: string }[];
+}
+
+type Refused = { ok: false; reason: string };
+
+export type SettingsShowResult = ({ ok: true } & SettingsView) | Refused;
+
+export type SettingsChangeResult =
+  { ok: true; receptionist: Slug; setting: string; changed: boolean; revision: number } | Refused;
+
+export type InstallShowResult = { ok: true; public_base_url: string | null } | Refused;
+
+export type InstallSetResult = { ok: true; setting: string; changed: boolean } | Refused;
+
+/** The settings functions of the core (f5-settings-model), built in cli/services.ts over the adapter registry. */
+export interface SettingsServices {
+  showSettings(home: HomePath, slug: Slug): Promise<SettingsShowResult>;
+  /** Sets one setting from its text form. Raising `level` or `may_respond` needs `by.confirmedVia`. */
+  setSetting(
+    home: HomePath,
+    input: { slug: Slug; key: string; value: string },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  /** Sets or clears (`adapter: null`) the adapter of a capability. Replacing one needs `by.confirmedVia`. */
+  setAdapter(
+    home: HomePath,
+    input: { slug: Slug; capability: string; adapter: string | null; settings?: Record<string, unknown> },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  showInstallSettings(home: HomePath): Promise<InstallShowResult>;
+  setInstallSetting(home: HomePath, input: { key: string; value: string }, by: ChangeBy): Promise<InstallSetResult>;
+}
+
 /** A test conversation's outcome for the talk operations: a forward target by id and label, never a number. */
 export interface TalkOutcome {
   outcome: CallOutcome;
@@ -201,7 +247,7 @@ export interface TalkSessions {
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
-export interface OperationServices extends AdapterServices {
+export interface OperationServices extends AdapterServices, SettingsServices {
   initInstance(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<InitResult>;
   createReceptionist(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<CreateResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
@@ -237,6 +283,8 @@ export interface OperationContext {
   readonly home: HomePath;
   readonly actor: AuditActor;
   readonly via: OperationVia;
+  /** How the caller confirmed this call, when it did; a handler passes it on to the audit row. */
+  readonly confirmedVia?: ConfirmedVia;
   readonly services: OperationServices;
   /**
    * The scopes the caller's token holds. Absent for the CLI run by the operator, who holds every
