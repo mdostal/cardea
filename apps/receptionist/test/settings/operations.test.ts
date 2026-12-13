@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createProgram } from '../../src/cli/program.js';
 import { coreServices } from '../../src/core/init.js';
 import { receptionistStatus } from '../../src/core/status.js';
+import { rotateOperatorToken } from '../../src/core/token.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 import { unusedSettingsServices } from '../support/settings-stubs.js';
@@ -51,7 +52,13 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     // Each command of `cardea settings` wraps exactly its operation.
     const program = createProgram({
       registry: operations,
-      services: { ...coreServices, receptionistStatus, ...testMechanism().services, ...unusedSettingsServices },
+      services: {
+        ...coreServices,
+        receptionistStatus,
+        rotateOperatorToken,
+        ...testMechanism().services,
+        ...unusedSettingsServices,
+      },
       env: {},
       stdout: () => {},
       stderr: () => {},

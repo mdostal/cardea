@@ -17,7 +17,7 @@ describe('R0.15 settings: a running service follows the settings revision (B5.5)
     onCleanup(() => chooser.close());
     const service = createAdapterMechanism({
       env: {},
-      adapters: [...ADAPTERS, memoryAdapter('memory.builtin'), memoryAdapter('memory.other')],
+      adapters: [...ADAPTERS, memoryAdapter('memory.other')],
       choose: (scopeId, capability) => chooser.choose(scopeId, capability),
     });
     const runtime = service.open(h.home);

@@ -132,9 +132,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // Grep: no module outside src/settings names a field of the block or reaches into it.
     const FIELD =
       /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
+    // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
+    // and turns its own answers into the choice to store. It writes the block; it never reads it.
+    const WRITERS = [join('wizard', 'plan.ts'), join('wizard', 'steps', 'recording.ts')];
     const mentions = outside
       .filter((file) => FIELD.test(readFileSync(file, 'utf8')))
-      .map((file) => relative(appSrc, file));
+      .map((file) => relative(appSrc, file))
+      .filter((file) => !WRITERS.includes(file));
     expect(mentions).toEqual([]);
     // The pattern does find the block where it lives.
     expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);

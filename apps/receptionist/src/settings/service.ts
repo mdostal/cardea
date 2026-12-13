@@ -10,6 +10,7 @@
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import {
   ADAPTER_CHANGED,
@@ -43,9 +44,6 @@ import {
   TYPE_IDS,
   type TypeId,
 } from './schema.js';
-
-/** The capability whose adapter is always `secrets.local`; no setting changes it (B4.16). */
-const SECRETS_CAPABILITY = 'secrets';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
 const SETTING_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/;
