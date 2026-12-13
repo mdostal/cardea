@@ -141,7 +141,7 @@ const PRIVATE_KEY = /-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/;
 // quote or whitespace. The value counts when it is made of token characters only, is at least 16 long
 // (the real token is 43) and holds no placeholder word; `<token>`, `${TOKEN}`, `tok`, `xxxx` pass.
 const OPERATOR_TOKEN = /CARDEA_OPERATOR_TOKE[N]['"]?\s*[=:]\s*['"]?([^\s'"\x60]*)/g;
-const TOKEN_VALUE = /^[A-Za-z0-9_+\/=.~-]{16,}$/;
+const TOKEN_VALUE = /^[A-Za-z0-9_+/=.~-]{16,}$/;
 const PLACEHOLDER_VALUE = /placeholder|example|changeme|change-me|redacted|dummy|fake|your[_-]?token|^(.)\1*$/i;
 
 /** True when `value` looks like a real operator token rather than a placeholder. */
