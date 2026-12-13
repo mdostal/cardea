@@ -246,6 +246,17 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
+  // Meetings (meetings plan 4.6). An address (invite_address, trusted_organisers) is never recorded.
+  [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
+  [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
+  [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
+  [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
+  [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
+  [
+    /^meetings\.(dial_in\.settle_seconds|[a-z_]+_(seconds|minutes|days|per_day)|max_minutes)$/,
+    z.string().regex(/^(0|[1-9][0-9]{0,3})$/),
+  ],
 ];
 
 const auditedValues = (key: string): z.ZodType<string> | undefined =>

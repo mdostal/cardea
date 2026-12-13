@@ -1,10 +1,10 @@
-// The protected settings (B5.24, B5.27): every key of the reserved recording and safety blocks, and
-// `notices.include_summary` (channels plan 4.9), that
-// `settings set` accepts. Only a person confirming at the CLI prompt changes one, whatever the
+// The protected settings (B5.24, B5.27): every key `settings set` accepts of the reserved recording
+// and safety blocks, `notices.include_summary` (channels plan 4.9) and the meeting keys that widen
+// what an invitation can do, what it can cost or who hears the meeting (meetings plan 4.6). Only a person confirming at the CLI prompt changes one, whatever the
 // value; no script, `--yes`, API or MCP call can. The `settings.set` operation asks for that
 // confirmation and the settings service refuses a change made without it.
 
-export type ProtectedBlock = 'recording' | 'safety' | 'notices';
+export type ProtectedBlock = 'recording' | 'safety' | 'notices' | 'meetings';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -15,8 +15,21 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'safety.operator_segments.remove': 'safety',
   // Sends caller text to a chat provider (channels plan 4.3, 4.9).
   'notices.include_summary': 'notices',
+  'meetings.auto_join': 'meetings',
+  'meetings.trusted_organisers.add': 'meetings',
+  'meetings.trusted_organisers.remove': 'meetings',
+  'meetings.select': 'meetings',
+  'meetings.invite_address': 'meetings',
+  'meetings.record_audio': 'meetings',
+  'meetings.dial_in.allowed_countries': 'meetings',
+  'meetings.order': 'meetings',
+  'meetings.max_minutes': 'meetings',
+  'meetings.max_joins_per_day': 'meetings',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>
   Object.hasOwn(PROTECTED_SETTINGS, key) ? PROTECTED_SETTINGS[key] : undefined;
+
+/** True for a period after which stored data is deleted: a shorter one deletes sooner, so it needs a confirmation. */
+export const isKeepPeriod = (key: string): boolean => key.startsWith('retention.') || key === 'meetings.keep_days';

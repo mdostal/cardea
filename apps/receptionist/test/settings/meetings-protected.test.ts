@@ -1,0 +1,142 @@
+// J3.33: the meeting keys that widen what an invitation can do, what it can cost or who hears the
+// meeting (meetings plan 4.6) change only when a person answers the CLI prompt, in either direction.
+import { describe, expect, it } from 'vitest';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
+import { createMcpServer } from '../../src/control/mcp/server.js';
+import { createOperatorServer } from '../../src/http/operator.js';
+import { operations } from '../../src/operations/index.js';
+import { meetingsOf, type SettingsDocument } from '../../src/settings/schema.js';
+import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { settingsHome, snapshot } from './helpers.js';
+
+const meetings = async (h: Awaited<ReturnType<typeof settingsHome>>) =>
+  meetingsOf((await h.stored('studio')).document as SettingsDocument);
+
+const DEFAULTS = {
+  auto_join: 'trusted_organisers',
+  trusted_organisers: [],
+  select: 'attendee',
+  joiners: [],
+  order: ['dial_in', 'browser', 'hosted'],
+  record_audio: false,
+  listen: 'conversation',
+  dial_in: { allowed_countries: [], settle_seconds: 8 },
+  sync_minutes: 5,
+  join_before_seconds: 30,
+  late_join_minutes: 10,
+  admit_wait_seconds: 300,
+  operator_wait_seconds: 120,
+  max_minutes: 60,
+  max_joins_per_day: 8,
+  keep_days: 30,
+};
+
+/** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
+const CHANGES: readonly (readonly [key: string, value: string, stored: Record<string, unknown>])[] = [
+  ['meetings.auto_join', 'anyone', { auto_join: 'anyone' }],
+  ['meetings.auto_join', 'off', { auto_join: 'off' }],
+  ['meetings.trusted_organisers.add', 'Host@Example.com', { trusted_organisers: ['host@example.com'] }],
+  ['meetings.trusted_organisers.remove', 'host@example.com', { trusted_organisers: [] }],
+  ['meetings.select', 'every_event', { select: 'every_event' }],
+  ['meetings.select', 'attendee', { select: 'attendee' }],
+  ['meetings.invite_address', 'desk@example.com', { invite_address: 'desk@example.com' }],
+  ['meetings.invite_address', 'none', {}],
+  ['meetings.record_audio', 'true', { record_audio: true }],
+  ['meetings.record_audio', 'false', { record_audio: false }],
+  ['meetings.dial_in.allowed_countries', 'us, GB', { dial_in: { allowed_countries: ['US', 'GB'], settle_seconds: 8 } }],
+  ['meetings.dial_in.allowed_countries', 'own', { dial_in: { allowed_countries: [], settle_seconds: 8 } }],
+  ['meetings.order', 'hosted,dial_in,browser', { order: ['hosted', 'dial_in', 'browser'] }],
+  ['meetings.order', 'dial_in', { order: ['dial_in'] }],
+  ['meetings.max_minutes', '240', { max_minutes: 240 }],
+  ['meetings.max_minutes', '5', { max_minutes: 5 }],
+  ['meetings.max_joins_per_day', '50', { max_joins_per_day: 50 }],
+  ['meetings.max_joins_per_day', '1', { max_joins_per_day: 1 }],
+];
+
+describe('J3.33 settings: the protected meeting keys', () => {
+  it('protected keys change only at the terminal prompt', async () => {
+    const h = await settingsHome();
+    expect(await meetings(h)).toEqual(DEFAULTS);
+    const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.service as never });
+    const app = createOperatorServer({
+      version: 'test',
+      host: '127.0.0.1',
+      port: 0,
+      logger: captureLogger().log,
+      api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+      control: createApiPlugin(operations, { home: h.home, services: h.service as never, approvals }),
+    });
+    await app.ready();
+    const mcp = createMcpServer(
+      operations,
+      { home: h.home, services: h.service as never, approvals },
+      { scope: 'full' },
+    );
+
+    let expected: Record<string, unknown> = { ...DEFAULTS };
+    for (const [key, value, stored] of CHANGES) {
+      const before = await snapshot(h);
+      const what = `${key} ${value}`;
+
+      const viaApi = await app.inject({
+        method: 'POST',
+        url: '/api/v1/operations/settings.set',
+        headers: bearer(TOKEN),
+        payload: { slug: 'studio', key, value },
+      });
+      expect(viaApi.statusCode, what).toBe(202);
+      expect(viaApi.json(), what).toMatchObject({ data: { pending_approval: { id: expect.any(String) } } });
+      const viaMcp = await mcp.callTool('settings.set', { slug: 'studio', key, value });
+      expect(JSON.parse(viaMcp.content[0]?.text ?? '{}'), what).toMatchObject({
+        data: { pending_approval: { id: expect.any(String) } },
+      });
+      // A script, with and without --yes.
+      for (const extra of [[], ['--yes']]) {
+        const scripted = await h.run(['settings', 'set', 'studio', key, value, ...extra]);
+        expect(scripted.code, what).toBe(1);
+        expect(scripted.err, what).toMatch(
+          /A person must confirm this in an interactive terminal; --yes does not apply\.\n$/,
+        );
+      }
+      // The service refuses it too, whatever a caller claims short of the prompt.
+      for (const by of [
+        { actor: 'operator', via: 'cli', confirmedVia: 'yes-flag' },
+        { actor: 'operator', via: 'api', confirmedVia: 'prompt' },
+        { actor: 'operator', via: 'mcp' },
+      ] as const) {
+        const direct = await h.service.setSetting(h.home, { slug: 'studio' as never, key, value }, by as never);
+        expect(direct.ok, what).toBe(false);
+      }
+      expect(await snapshot(h), what).toEqual(before);
+
+      // A person at the prompt who says no changes nothing; one who says yes changes it.
+      await h.run(['settings', 'set', 'studio', key, value], { confirm: async () => false });
+      expect(await snapshot(h), what).toEqual(before);
+      const asked: string[] = [];
+      const set = await h.run(['settings', 'set', 'studio', key, value], {
+        confirm: async (description) => {
+          asked.push(description);
+          return true;
+        },
+      });
+      expect(set.code, `${what}: ${set.err}`).toBe(0);
+      expect(asked, what).toHaveLength(1);
+      expected = { ...expected, ...stored };
+      if (key === 'meetings.invite_address' && value === 'none') delete expected.invite_address;
+      expect(await meetings(h), what).toEqual(expected);
+    }
+    await mcp.close();
+    await app.close();
+
+    // Every change is in the audit with who confirmed it, and no address is.
+    const rows = (await h.audit('studio')).filter((row) => row.seeded === null);
+    expect(rows.map((row) => row.setting_key)).toEqual(CHANGES.map(([key]) => key));
+    expect(rows.every((row) => row.confirmed_via === 'prompt')).toBe(true);
+    expect(JSON.stringify(rows)).not.toMatch(/example\.com/i);
+    expect(rows.find((row) => row.setting_key === 'meetings.dial_in.allowed_countries')).toMatchObject({
+      from_value: 'own',
+      to_value: 'US,GB',
+    });
+  });
+});
