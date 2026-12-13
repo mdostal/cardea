@@ -238,6 +238,12 @@ export const CASES = [
     file: 'docs/control-surfaces.md',
     required: ["a stdio mcp client acts with the operator's own authority; it is the operator"],
   },
+  {
+    // B6b.27 (f6b-scopes-tokens): control-surfaces.md shows the file-reference form for HTTP MCP clients.
+    name: 'control-surfaces.md shows the file-reference form',
+    file: 'docs/control-surfaces.md',
+    required: ['reference the header file, never paste the token'],
+  },
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { type BearerCaller, callerOf } from '../../http/auth.js';
-import type { OperationRegistry } from '../../operations/types.js';
+import type { TokenBinding } from '../../operations/registry.js';
+import type { OperationRegistry, OperationScope } from '../../operations/types.js';
 import { apiError } from '../api/errors.js';
 import { type OriginPolicy, validatedHost } from '../guards.js';
 import { createMcpServer, type McpScope, type McpServerHandle } from './server.js';
@@ -31,12 +32,29 @@ export function createMcpHttpPlugin(
   opts: McpHttpPluginOptions,
 ): FastifyPluginAsync {
   return async (server) => {
-    const servers = new Map<McpScope, McpServerHandle>();
-    const serverFor = (scope: McpScope): McpServerHandle => {
-      let handle = servers.get(scope);
+    const servers = new Map<string, McpServerHandle>();
+    const serverFor = (caller: BearerCaller): McpServerHandle => {
+      const scope = mcpScopeForCaller(caller);
+      if (caller.kind === 'operator') {
+        let handle = servers.get(`operator:${scope}`);
+        if (handle === undefined) {
+          handle = createMcpServer(ops, deps, { scope });
+          servers.set(`operator:${scope}`, handle);
+        }
+        return handle;
+      }
+      const token: TokenBinding = {
+        id: caller.id,
+        scopes: caller.scopes as readonly OperationScope[],
+        receptionists: caller.receptionists,
+      };
+      const key = `${caller.kind}:${caller.id}:${[...token.scopes].sort().join(',')}:${
+        token.receptionists === 'all' ? 'all' : [...token.receptionists].sort().join(',')
+      }`;
+      let handle = servers.get(key);
       if (handle === undefined) {
-        handle = createMcpServer(ops, deps, { scope });
-        servers.set(scope, handle);
+        handle = createMcpServer(ops, deps, { scope, token });
+        servers.set(key, handle);
       }
       return handle;
     };
@@ -56,9 +74,8 @@ export function createMcpHttpPlugin(
       if (caller === undefined) {
         return apiError(reply, 'unauthorized');
       }
-      const scope = mcpScopeForCaller(caller);
       reply.hijack();
-      await serverFor(scope).handleStreamableHttpRequest(request.raw, reply.raw, request.body);
+      await serverFor(caller).handleStreamableHttpRequest(request.raw, reply.raw, request.body);
     });
   };
 }

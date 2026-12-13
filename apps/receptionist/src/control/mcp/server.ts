@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Readable, Writable } from 'node:stream';
 import { version } from '../../core/version.js';
+import { assertSlugArgWrapped, bindOperations, type TokenBinding } from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
@@ -25,6 +26,8 @@ export function grantedScopesForMcp(scope: McpScope): ReadonlySet<OperationScope
 
 export interface CreateMcpServerOptions {
   scope?: McpScope;
+  /** Optional token binding; when provided, enforces the token's exact scopes and receptionist restrictions. */
+  token?: TokenBinding;
 }
 
 export interface McpServerHandle {
@@ -48,15 +51,19 @@ export function createMcpServer(
   deps: McpDeps,
   opts: CreateMcpServerOptions = {},
 ): McpServerHandle {
+  assertSlugArgWrapped(ops);
   const scope: McpScope = opts.scope ?? 'read';
-  const grantedScopes = grantedScopesForMcp(scope);
-  const allowed = operationsForScopes(ops, grantedScopes, 'mcp');
+  const effectiveOps = opts.token ? bindOperations(ops, opts.token) : ops;
+  const grantedScopes: ReadonlySet<OperationScope> = opts.token
+    ? new Set<OperationScope>(opts.token.scopes)
+    : grantedScopesForMcp(scope);
+  const allowed = operationsForScopes(effectiveOps, grantedScopes, 'mcp');
   const sdk = createMcpSdkServer({ name: 'cardea', version });
   const handlers = new Map<string, (input: unknown) => Promise<McpToolResult>>();
   let recordedClientName: string | undefined;
 
   for (const op of allowed) {
-    const tool = operationToMcpTool(op, ops, deps, grantedScopes);
+    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes);
     handlers.set(op.name, tool.handler);
     sdk.registerTool(tool);
   }

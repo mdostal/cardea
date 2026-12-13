@@ -135,3 +135,21 @@ cardea mcp --scope full      # read + read_sensitive + write + admin
 ### Streamable HTTP (`CARDEA_MCP_HTTP=1`)
 
 Streamable HTTP MCP is off by default (`/mcp` returns 404). Set `CARDEA_MCP_HTTP=1` to mount `/mcp` on the operator listener only (never on the public listener). It requires the bearer token and Host validation (`CARDEA_ALLOWED_HOSTS` / loopback) and serves the same tools as stdio for the scope the presented token allows (`read` by default, `write` when the token holds `write`, `full` when it holds `admin`).
+
+### Token records and HTTP MCP header files
+
+Separate token records keep each client's authority minimal and independently revocable:
+
+- `cardea token rotate --scope read` creates or replaces the read-only token (`read` scope only); `cardea token show --scope read --header-file <path>` writes its `0600` header file.
+- `cardea token rotate --scope mcp` creates or replaces the separate `mcp` token record (default `read` scope); `cardea token show --scope mcp --header-file <path>` writes its `0600` header file.
+- Rotating or revoking one token record never changes another, and takes effect on the next request without a restart.
+- `cardea token show` without `--header-file` refuses to print when stdout is not a terminal.
+
+For an HTTP MCP client or `curl`, reference the header file, never paste the token into a command line or repository-tracked configuration:
+
+```sh
+header=<a new file outside any git repository>
+cardea token rotate --scope mcp
+cardea token show --scope mcp --header-file "$header"
+curl -H @"$header" -H 'Content-Type: application/json' http://127.0.0.1:8752/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
