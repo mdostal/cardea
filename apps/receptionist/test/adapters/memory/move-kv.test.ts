@@ -77,7 +77,17 @@ describe('M5.11 key-value data move', () => {
         `e:${JSON.stringify([null, 'offer-advisory'])}`,
         JSON.stringify({ v: 1, value: pub2, visibility: 'public', provenance: 'operator' }),
       );
-      await seedKv.set('public-index', JSON.stringify(['faq-hours', 'offer-advisory']));
+      // A public record nobody vouched for moves as a node and is never projected.
+      await seedKv.set(
+        `e:${JSON.stringify([null, 'info-heard'])}`,
+        JSON.stringify({
+          v: 1,
+          value: { ...pub1, id: 'info-heard', kind: 'info' },
+          visibility: 'public',
+          provenance: 'transcript',
+        }),
+      );
+      await seedKv.set('public-index', JSON.stringify(['faq-hours', 'offer-advisory', 'info-heard']));
 
       // 2. Apply migration 0008 and open memory.builtin the first time.
       await migrate(store, RECEPTIONIST_MIGRATIONS);
@@ -114,6 +124,7 @@ describe('M5.11 key-value data move', () => {
       expect(listed.map((e) => e.id).sort()).toEqual(['faq-hours', 'offer-advisory']);
       const searched = await first.public().search!('retainer');
       expect(searched.map((e) => e.id)).toEqual(['offer-advisory']);
+      expect((await graph.getNode('info-heard'))?.provenance).toBe('transcript');
 
       // Marker row was written and old adapter_kv rows are left in place.
       const marker = await store.get<{ value: string }>('select value from adapter_kv where key = ?', [
@@ -123,7 +134,7 @@ describe('M5.11 key-value data move', () => {
       const oldKvCount = await store.get<{ c: number }>(
         "select count(*) as c from adapter_kv where key like 'memory.builtin/e:%'",
       );
-      expect(oldKvCount?.c).toBe(4);
+      expect(oldKvCount?.c).toBe(5);
 
       // 3. Second open changes nothing.
       const snapshotBefore = await store.all('select id, kind, title, updated_at from kg_nodes order by id');

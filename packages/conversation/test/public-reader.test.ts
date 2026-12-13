@@ -42,6 +42,37 @@ afterEach(() => {
 });
 
 describe('B5.18 guarded public reader', () => {
+  it('search is guarded like the rest: checked, cut to the limit, empty without one', async () => {
+    const asked: unknown[] = [];
+    const many = Array.from({ length: 9 }, (_, n) => ({ ...faq, id: `faq-${n}` }));
+    const reader = guardedPublicReader(async () =>
+      memoryWith({
+        list: async () => [],
+        get: async () => undefined,
+        search: async (query, opts) => {
+          asked.push([query, opts]);
+          return [{ ...faq, kind: 'secret' }, { ...offer, internal_score: 9 }, ...many] as never;
+        },
+      }),
+    );
+    const hits = await reader.search('open', { limit: 2 });
+    expect(hits).toEqual([offer, many[0]]);
+    expect(Object.isFrozen(hits[0])).toBe(true);
+    expect(await reader.search('open', { limit: 500 })).toHaveLength(5);
+    expect(await reader.search('open', { limit: Number.NaN })).toHaveLength(5);
+    expect(asked).toEqual([
+      ['open', { limit: 2 }],
+      ['open', { limit: 5 }],
+      ['open', { limit: 5 }],
+    ]);
+
+    expect(await guardedPublicReader(async () => memoryListing([faq])).search('open')).toEqual([]);
+    const failing = guardedPublicReader(async () => {
+      throw new Error('gone');
+    });
+    expect(await failing.search('open')).toEqual([]);
+  });
+
   it('bad entry is dropped, not the whole read', async () => {
     const malformed = [
       { ...faq, id: 'Bad Id!' },

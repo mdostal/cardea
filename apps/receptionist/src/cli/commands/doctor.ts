@@ -1,11 +1,17 @@
-// `cardea doctor`: a thin wrapper over the `doctor.run` operation; it exits non-zero on any `fail`.
+// `cardea doctor`: a thin wrapper over the `doctor.run` operation, and with `--fix` over `doctor.fix`;
+// it exits non-zero on any `fail`.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
-import { doctorRunOperation } from '../../operations/ops/doctor.js';
+import { doctorFixOperation, doctorRunOperation } from '../../operations/ops/doctor.js';
 
 export function registerCommands(program: Command): void {
   registerOperationCommand(program, doctorRunOperation, {
     name: 'doctor',
+    instead: {
+      flags: '--fix',
+      description: 'repair what can be recomputed (public knowledge) instead of only checking',
+      operation: doctorFixOperation,
+    },
     exitCode: (output) => ((output as { level: string }[]).some((finding) => finding.level === 'fail') ? 1 : 0),
   });
 }

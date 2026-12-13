@@ -2,6 +2,7 @@
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
+import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
@@ -357,6 +358,13 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
   wizard?: WizardServices;
+  /**
+   * What a caller can hear from one receptionist, read through the same door as a conversation.
+   * Absent in a stub; `knowledge.public` then fails naming why.
+   */
+  publicKnowledge?(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
+  /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
+  doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
   /**
