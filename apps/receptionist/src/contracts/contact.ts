@@ -3,7 +3,7 @@
 import { createHmac } from 'node:crypto';
 
 /** The channels a contact id is derived for. */
-export type ContactIdKind = 'phone' | 'console' | 'voice-local';
+export type ContactIdKind = 'phone' | 'console' | 'voice-local' | 'local';
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the

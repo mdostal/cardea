@@ -15,6 +15,7 @@ import {
   settingsShowOperation,
 } from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
+import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { createOperationRegistry } from './registry.js';
 
@@ -40,6 +41,10 @@ export const ALL_OPERATIONS = [
   callsShowOperation,
   callsLiveListOperation,
   callsEventsOperation,
+  talkStartOperation,
+  talkSayOperation,
+  talkEndOperation,
+  talkVoiceOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
