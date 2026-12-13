@@ -22,6 +22,7 @@ const CHECKED = [
   'docs/control-surfaces.md',
   'docs/first-receptionist.md',
   'docs/memory.md',
+  'docs/knowledge.md',
   'docs/receptionist-lifecycle.md',
   'docs/data-handling.md',
   'docs/handoff-epic-2.md',

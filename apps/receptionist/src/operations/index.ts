@@ -18,10 +18,11 @@ import {
   channelsDisconnectOperation,
   channelsListOperation,
 } from './ops/channels.js';
+import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
-import { knowledgePublicOperation } from './ops/knowledge.js';
+import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -106,6 +107,8 @@ export const ALL_OPERATIONS = [
   talkSayOperation,
   talkEndOperation,
   talkVoiceOperation,
+  ...KNOWLEDGE_OPERATIONS,
+  ...CONTACTS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
