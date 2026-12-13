@@ -1,9 +1,22 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import { callerOf } from '../../http/auth.js';
+import { type BearerCaller, callerOf } from '../../http/auth.js';
 import { registerStatusAlias } from '../../http/routes/status.js';
 import { createOperationContext } from '../../operations/context.js';
-import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import {
+  assertSlugArgWrapped,
+  bindOperations,
+  ConfirmationRequiredError,
+  ForbiddenOperationError,
+  type TokenBinding,
+} from '../../operations/registry.js';
+import {
+  type AnyOperation,
+  OPERATION_SCOPES,
+  type OperationContext,
+  type OperationRegistry,
+  type OperationScope,
+} from '../../operations/types.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
@@ -12,8 +25,20 @@ import { registerOpenApi } from './openapi.js';
 
 type ApiDeps = Pick<OperationContext, 'home' | 'services'>;
 
+function tokenBindingFor(caller: BearerCaller): TokenBinding {
+  if (caller.kind === 'operator') {
+    return { id: caller.id ?? 'operator', scopes: OPERATION_SCOPES, receptionists: 'all' };
+  }
+  return {
+    id: caller.id,
+    scopes: caller.scopes as readonly OperationScope[],
+    receptionists: caller.receptionists,
+  };
+}
+
 /** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
 export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyPluginAsync {
+  assertSlugArgWrapped(ops);
   return async (server) => {
     await server.register(
       async (app) => {
@@ -45,6 +70,8 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
             async (request, reply) => {
               const caller = callerOf(request);
               if (!caller) return apiError(reply, 'unauthorized');
+              const binding = tokenBindingFor(caller);
+              const bound = bindOperations(ops, binding);
               const ctx = createOperationContext({
                 ...deps,
                 via: 'api',
@@ -53,15 +80,21 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   ? { scopes: caller.scopes as readonly OperationScope[] }
                   : {}),
               });
-              // Keep the existing registry confirmation invariant without parsing transformed input twice.
-              if (op.confirm?.required(request.body)) {
-                if (caller.kind === 'ui') return browserConfirmation(reply, op.confirm.describe(request.body));
-                return apiError(reply, 'confirm_required');
+              try {
+                const parsed = await bound.invoke(ctx, op.name, request.body, { confirmed: false });
+                return buildUntrustedEnvelope(op.output, parsed, {
+                  ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
+                });
+              } catch (error) {
+                if (error instanceof ForbiddenOperationError) {
+                  return apiError(reply, 'forbidden');
+                }
+                if (error instanceof ConfirmationRequiredError) {
+                  if (caller.kind === 'ui') return browserConfirmation(reply, error.description);
+                  return apiError(reply, 'confirm_required');
+                }
+                throw error;
               }
-              const parsed = op.output.parse(await op.handler(ctx, request.body));
-              return buildUntrustedEnvelope(op.output, parsed, {
-                ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
-              });
             },
           );
         }

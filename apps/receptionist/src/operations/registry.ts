@@ -7,14 +7,36 @@ import {
   type OperationConfirm,
   type OperationContext,
   type OperationRegistry,
+  type OperationScope,
 } from './types.js';
 
 /** Lower-case segments of a-z, 0-9, "-" and "_", joined by dots: `init`, `receptionist.add`, `messages.mark_read`. */
 const OPERATION_NAME = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/;
 
+/** Internal brand proving a registry was built by `createOperationRegistry` or `bindOperations`. */
+const REGISTRY_WRAPPED = Symbol.for('cardea.operationRegistry.wrapped');
+
+/** Token record shape consumed by `bindOperations` (compatible with `home/token.ts` `TokenRecord`). */
+export interface TokenBinding {
+  readonly id: string;
+  readonly scopes: readonly OperationScope[];
+  readonly receptionists: 'all' | readonly string[];
+}
+
 /** A failure the caller can fix; the message names the fix and never holds a secret. */
 export class OperationError extends Error {
   override name = 'OperationError';
+}
+
+/** The token lacks a required scope or is not permitted to act on the addressed receptionist (B6b.26). */
+export class ForbiddenOperationError extends OperationError {
+  override name = 'ForbiddenOperationError';
+  constructor(
+    readonly operation: string,
+    readonly slug?: string,
+  ) {
+    super(`Operation ${operation} is forbidden for this token.`);
+  }
 }
 
 /** The operation needs a confirmation the call did not carry. */
@@ -64,10 +86,68 @@ function check(op: AnyOperation): void {
     throw invalid(op, 'mutates state and must declare write or admin scope');
   }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
+  if (op.slugArg !== undefined) {
+    if (typeof op.slugArg !== 'string' || op.slugArg.trim() === '') {
+      throw invalid(op, 'has an empty slugArg; name the input field that carries the receptionist slug');
+    }
+    if (op.input instanceof z.ZodObject && !(op.slugArg in op.input.shape)) {
+      throw invalid(op, `declares slugArg ${JSON.stringify(op.slugArg)} which is not a field of its input schema`);
+    }
+  }
   const unmarked = denyListedUnmarkedFields(op.output);
   if (unmarked.length > 0) {
     throw invalid(op, `has unmarked deny-listed output field(s): ${unmarked.join(', ')}; mark with untrusted(...)`);
   }
+}
+
+/**
+ * Fails the build/registration when any operation declares `slugArg` but `registry` was constructed
+ * outside `createOperationRegistry` / `bindOperations` (B6b.26).
+ */
+export function assertSlugArgWrapped(registry: OperationRegistry): void {
+  if ((registry as unknown as Record<symbol, unknown>)[REGISTRY_WRAPPED] === true) return;
+  for (const op of registry.operations) {
+    if (op.slugArg !== undefined) {
+      throw new Error(
+        `Operation ${JSON.stringify(op.name)} declares slugArg ${JSON.stringify(op.slugArg)} but is registered without the registry wrapper.`,
+      );
+    }
+  }
+}
+
+/**
+ * Wraps `registry` for a specific token record (B6b.26): enforces the token's scopes and
+ * `receptionists` restriction for every operation that declares `slugArg` before the handler runs.
+ */
+export function bindOperations(registry: OperationRegistry, token: TokenBinding): OperationRegistry {
+  assertSlugArgWrapped(registry);
+  const heldScopes = new Set<OperationScope>(token.scopes);
+  const allowedReceptionists = token.receptionists === 'all' ? undefined : new Set<string>(token.receptionists);
+
+  const bound: OperationRegistry = {
+    operations: registry.operations,
+    get: (name) => registry.get(name),
+    untrustedPaths: (operationName) => registry.untrustedPaths(operationName),
+    async invoke(ctx: OperationContext, name: string, raw: unknown, opts: InvokeOptions = {}) {
+      const op = registry.get(name);
+      if (op === undefined) {
+        return registry.invoke(ctx, name, raw, opts);
+      }
+      if (!op.scopes.every((s) => heldScopes.has(s))) {
+        throw new ForbiddenOperationError(op.name);
+      }
+      if (op.slugArg !== undefined && allowedReceptionists !== undefined) {
+        const parsed = op.input.parse(raw) as Record<string, unknown>;
+        const slug = parsed[op.slugArg];
+        if (typeof slug !== 'string' || !allowedReceptionists.has(slug)) {
+          throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);
+        }
+      }
+      return registry.invoke({ ...ctx, scopes: token.scopes }, name, raw, opts);
+    },
+  };
+  Object.defineProperty(bound, REGISTRY_WRAPPED, { value: true });
+  return bound;
 }
 
 /** Builds the one registry. Throws, naming the operation, on a duplicate name, an empty scope list or a malformed entry. */
@@ -80,7 +160,7 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
   }
   const operations = Object.freeze([...byName.values()]);
 
-  return {
+  const registry: OperationRegistry = {
     operations,
     get: (name) => byName.get(name),
     untrustedPaths: (operationName) => {
@@ -97,4 +177,6 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
       return op.output.parse(await op.handler(ctx, input));
     },
   };
+  Object.defineProperty(registry, REGISTRY_WRAPPED, { value: true });
+  return registry;
 }

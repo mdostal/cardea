@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createOperationContext } from '../../operations/context.js';
-import { ConfirmationRequiredError, OperationError } from '../../operations/registry.js';
+import { ConfirmationRequiredError, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema, formatMcpEnvelope } from '../untrusted.js';
 import type { McpToolDefinition, McpToolResult } from './sdk.js';
@@ -53,6 +53,9 @@ export function operationToMcpTool(
           structuredContent: { ...envelope },
         };
       } catch (error) {
+        if (error instanceof ForbiddenOperationError) {
+          return mcpErrorResult('forbidden', error.message);
+        }
         if (error instanceof ConfirmationRequiredError) {
           return mcpErrorResult('confirm_required', `Confirmation required: ${error.description}`);
         }
