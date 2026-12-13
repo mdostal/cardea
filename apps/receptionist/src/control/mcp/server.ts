@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Readable, Writable } from 'node:stream';
 import { version } from '../../core/version.js';
+import { createDeniedAuditLimiter, sanitizeClientName } from '../../log/audit.js';
 import { assertSlugArgWrapped, bindOperations, type TokenBinding } from '../../operations/registry.js';
 import type { AnyOperation, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { recordDeniedAudit } from '../audit.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import { createMcpSdkServer, type McpStdioHandle, type McpToolResult } from './sdk.js';
@@ -60,10 +62,15 @@ export function createMcpServer(
   const allowed = operationsForScopes(effectiveOps, grantedScopes, 'mcp');
   const sdk = createMcpSdkServer({ name: 'cardea', version });
   const handlers = new Map<string, (input: unknown) => Promise<McpToolResult>>();
+  const deniedLimiter = deps.deniedAuditLimiter ?? createDeniedAuditLimiter();
   let recordedClientName: string | undefined;
 
   for (const op of allowed) {
-    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes);
+    const tool = operationToMcpTool(op, effectiveOps, deps, grantedScopes, undefined, {
+      getClientName: () => recordedClientName,
+      ...(opts.token?.id !== undefined ? { tokenId: opts.token.id } : {}),
+      deniedLimiter,
+    });
     handlers.set(op.name, tool.handler);
     sdk.registerTool(tool);
   }
@@ -76,14 +83,34 @@ export function createMcpServer(
       return recordedClientName;
     },
     async callTool(name: string, input: unknown, meta?: { clientName?: string }): Promise<McpToolResult> {
-      if (meta?.clientName !== undefined) recordedClientName = meta.clientName;
+      if (meta?.clientName !== undefined) recordedClientName = sanitizeClientName(meta.clientName);
       const handler = handlers.get(name);
       if (handler === undefined) {
         const op = ops.get(name);
         const excluded = EXCLUSIONS.some((e) => e.name === name && !e.mcp);
+        const client = sanitizeClientName(recordedClientName);
+        const tokenId = opts.token?.id;
         if (excluded || (op !== undefined && !op.surfaces.mcp)) {
+          await recordDeniedAudit(deniedLimiter, {
+            home: deps.home,
+            bucketKey: tokenId ?? client ?? 'mcp',
+            via: 'mcp',
+            deniedCode: 'unsupported_surface',
+            ...(op !== undefined ? { operation: op.name } : {}),
+            ...(client !== undefined ? { client } : {}),
+            ...(tokenId !== undefined ? { tokenId } : {}),
+          });
           return mcpErrorResult('unsupported_surface', `Operation ${name} is not available over MCP.`);
         }
+        await recordDeniedAudit(deniedLimiter, {
+          home: deps.home,
+          bucketKey: tokenId ?? client ?? 'mcp',
+          via: 'mcp',
+          deniedCode: 'forbidden',
+          ...(op !== undefined ? { operation: op.name } : {}),
+          ...(client !== undefined ? { client } : {}),
+          ...(tokenId !== undefined ? { tokenId } : {}),
+        });
         return mcpErrorResult('forbidden', `Operation ${name} is not allowed for MCP scope ${scope}.`);
       }
       return handler(input);

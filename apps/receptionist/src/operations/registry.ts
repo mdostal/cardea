@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordOperationAudit } from '../control/audit.js';
 import { denyListedUnmarkedFields, untrustedPaths as extractUntrustedPaths } from '../control/untrusted.js';
 import {
   type AnyOperation,
@@ -190,7 +191,17 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
       if (op.confirm?.required(input) && opts.confirmed !== true) {
         throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }
-      return op.output.parse(await op.handler(ctx, input));
+      const output = op.output.parse(await op.handler(ctx, input));
+      if (op.mutates) {
+        await recordOperationAudit({
+          home: ctx.home,
+          operation: op.name,
+          via: ctx.via,
+          ...(ctx.client !== undefined ? { client: ctx.client } : {}),
+          ...(ctx.tokenId !== undefined ? { tokenId: ctx.tokenId } : {}),
+        });
+      }
+      return output;
     },
   };
   Object.defineProperty(registry, REGISTRY_WRAPPED, { value: true });

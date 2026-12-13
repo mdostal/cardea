@@ -9,6 +9,6 @@ const statuses = {
   unsupported_surface: 404,
 } as const;
 
-export function apiError(reply: FastifyReply, code: keyof typeof statuses) {
-  return reply.code(statuses[code]).send({ error: { code, message: code.replaceAll('_', ' ') } });
+export function apiError(reply: FastifyReply, code: keyof typeof statuses, message?: string) {
+  return reply.code(statuses[code]).send({ error: { code, message: message ?? code.replaceAll('_', ' ') } });
 }

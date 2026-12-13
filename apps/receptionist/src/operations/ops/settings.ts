@@ -15,6 +15,8 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
   via: ctx.via,
   ...(ctx.confirmedVia ? { confirmedVia: ctx.confirmedVia } : {}),
+  ...(ctx.client ? { client: ctx.client } : {}),
+  ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
 });
 
 const showInput = z.strictObject({ slug: slugField });
@@ -92,7 +94,8 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     required: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
     describe: ({ slug, key }) =>
       `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
-    scriptable: ({ key }) => protectedChange(key) === undefined,
+    scriptable: ({ key, value }) =>
+      protectedChange(key) === undefined && !(key === 'response_rules.may_respond' && value === 'true'),
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));

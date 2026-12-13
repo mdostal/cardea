@@ -27,7 +27,7 @@ describe('R0.15 settings: audit (B5.4, B5.16)', () => {
     const canary = 'canary-value-0000000000000000';
 
     await h.run(['settings', 'set', 'studio', 'level', 'responding', '--yes']);
-    await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true', '--yes']);
+    await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true'], { confirm: async () => true });
     await h.run(['settings', 'set', 'studio', 'type', 'full']);
     await h.run(['settings', 'adapter', 'studio', 'memory', 'memory.other', '--yes']);
     // A rule block and adapter settings are setting values: the row names the key and holds none of them.
@@ -47,7 +47,7 @@ describe('R0.15 settings: audit (B5.4, B5.16)', () => {
         setting_key: 'response_rules.may_respond',
         from_value: 'false',
         to_value: 'true',
-        confirmed_via: 'yes-flag',
+        confirmed_via: 'prompt',
       }),
       row({ setting_key: 'type', from_value: 'incoming-calls', to_value: 'full' }),
       row({

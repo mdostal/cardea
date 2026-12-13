@@ -28,14 +28,12 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     const set = op('settings.set').confirm;
     if (set === undefined) throw new Error('settings.set declares no confirmation');
     const input = (key: string, value: string) => ({ slug: 'studio', key, value });
-    for (const [key, value] of [
-      ['level', 'responding'],
-      ['response_rules.may_respond', 'true'],
-    ] as const) {
+    for (const [key, value] of [['level', 'responding']] as const) {
       expect(set.required(input(key, value)), key).toBe(true);
       expect(isScriptable(set, input(key, value)), key).toBe(true);
     }
     for (const [key, value] of [
+      ['response_rules.may_respond', 'true'],
       ['recording.announce', 'true'],
       ['recording.audio_default', 'unset'],
       ['safety.rules_version', '1'],

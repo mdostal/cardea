@@ -1,14 +1,20 @@
 import { z } from 'zod';
+import { createDeniedAuditLimiter, type DeniedAuditLimiter, sanitizeClientName } from '../../log/audit.js';
 import { createOperationContext } from '../../operations/context.js';
 import { ConfirmationRequiredError, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { gateApprovalRequired } from '../approvals/gate.js';
 import type { ApprovalsPort } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
+import { recordDeniedAudit } from '../audit.js';
+import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema, formatMcpEnvelope } from '../untrusted.js';
 import type { McpToolDefinition, McpToolResult } from './sdk.js';
 
-export type McpDeps = Pick<OperationContext, 'home' | 'services'> & { approvals?: ApprovalsPort };
+export type McpDeps = Pick<OperationContext, 'home' | 'services'> & {
+  approvals?: ApprovalsPort;
+  deniedAuditLimiter?: DeniedAuditLimiter;
+};
 
 /** Fixed error response for MCP tool calls; never includes outside text. */
 export function mcpErrorResult(
@@ -32,26 +38,39 @@ export function operationToMcpTool(
   deps: McpDeps,
   grantedScopes: ReadonlySet<OperationScope>,
   onInvoke?: (opName: string) => void,
+  meta?: { getClientName?: () => string | undefined; tokenId?: string; deniedLimiter?: DeniedAuditLimiter },
 ): McpToolDefinition {
   const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
+  const deniedLimiter = meta?.deniedLimiter ?? deps.deniedAuditLimiter ?? createDeniedAuditLimiter();
   return {
     name: op.name,
     description: op.description,
-    inputSchema: op.input,
+    inputSchema: extendInputWithConfirm(op),
     outputSchema: envelopeResponseSchema,
     handler: async (rawInput: unknown): Promise<McpToolResult> => {
       onInvoke?.(op.name);
+      const client = sanitizeClientName(meta?.getClientName?.());
+      const tokenId = meta?.tokenId;
       const ctx = createOperationContext({
         ...deps,
         via: 'mcp',
         actor: 'operator',
         scopes: [...grantedScopes],
+        ...(client !== undefined ? { client } : {}),
+        ...(tokenId !== undefined ? { tokenId } : {}),
       });
       try {
-        const parsed = op.input.parse(rawInput);
+        const cleanForGate =
+          rawInput !== null && typeof rawInput === 'object' && !Array.isArray(rawInput) && 'confirm' in rawInput
+            ? (() => {
+                const { confirm: _c, ...rest } = rawInput as Record<string, unknown>;
+                return rest;
+              })()
+            : rawInput;
+        const parsedForGate = op.input.parse(cleanForGate);
         const gated = await gateApprovalRequired({
           op,
-          input: parsed,
+          input: parsedForGate,
           surface: 'mcp',
           approvals,
         });
@@ -61,7 +80,20 @@ export function operationToMcpTool(
             structuredContent: { ...gated.payload },
           };
         }
-        const output = await ops.invoke(ctx, op.name, parsed);
+        const confirmCheck = checkSurfaceConfirm(op, rawInput);
+        if (!confirmCheck.ok) {
+          await recordDeniedAudit(deniedLimiter, {
+            home: deps.home,
+            bucketKey: tokenId ?? client ?? 'mcp',
+            via: 'mcp',
+            deniedCode: 'confirm_required',
+            operation: op.name,
+            ...(client !== undefined ? { client } : {}),
+            ...(tokenId !== undefined ? { tokenId } : {}),
+          });
+          return mcpErrorResult('confirm_required', `Confirmation required: ${confirmCheck.expected}`);
+        }
+        const output = await ops.invoke(ctx, op.name, confirmCheck.input, { confirmed: confirmCheck.confirmed });
         const envelope = buildUntrustedEnvelope(op.output, output, {
           ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
         });
@@ -71,9 +103,27 @@ export function operationToMcpTool(
         };
       } catch (error) {
         if (error instanceof ForbiddenOperationError) {
+          await recordDeniedAudit(deniedLimiter, {
+            home: deps.home,
+            bucketKey: tokenId ?? client ?? 'mcp',
+            via: 'mcp',
+            deniedCode: 'forbidden',
+            operation: op.name,
+            ...(client !== undefined ? { client } : {}),
+            ...(tokenId !== undefined ? { tokenId } : {}),
+          });
           return mcpErrorResult('forbidden', error.message);
         }
         if (error instanceof ConfirmationRequiredError) {
+          await recordDeniedAudit(deniedLimiter, {
+            home: deps.home,
+            bucketKey: tokenId ?? client ?? 'mcp',
+            via: 'mcp',
+            deniedCode: 'confirm_required',
+            operation: op.name,
+            ...(client !== undefined ? { client } : {}),
+            ...(tokenId !== undefined ? { tokenId } : {}),
+          });
           return mcpErrorResult('confirm_required', `Confirmation required: ${error.description}`);
         }
         if (error instanceof z.ZodError) {
