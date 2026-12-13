@@ -110,6 +110,7 @@ context:
   - apps/receptionist/test/conformance/message-channel.suite.ts
   - apps/receptionist/src/contracts/channel.ts
   - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/operator-ui/src/live/
   - docs/handoff-epic-2.md
   - docs/research/conversation-safety-test-catalogue.md
   - docs/control-surfaces.md
