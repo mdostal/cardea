@@ -22,6 +22,7 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { MEMORY_BUILTIN_ID } from '../adapters/memory-builtin.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { writeAudit } from '../log/audit.js';
 import type { Logger } from '../log/logger.js';
@@ -32,7 +33,6 @@ import type {
   AdapterListEntry,
   AdapterServices,
 } from '../operations/types.js';
-import { DEFAULT_MEMORY_ADAPTER } from '../settings/presets.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage } from '../store/storage.js';
@@ -65,7 +65,7 @@ const FIXED_SECRETS_CHOICE: ResolverChoice = Object.freeze({
 export const chooseAdapter: ChooseAdapter = (scopeId, capability) => {
   if (capability === SECRETS_CAPABILITY) return FIXED_SECRETS_CHOICE;
   if (scopeId === INSTALL_SCOPE && capability === 'memory')
-    return { adapterId: DEFAULT_MEMORY_ADAPTER, settings: {}, revision: 1 };
+    return { adapterId: MEMORY_BUILTIN_ID, settings: {}, revision: 1 };
   return null;
 };
 
