@@ -24,7 +24,8 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     api: false,
     mcp: false,
     why_not_cli_or_api: 'Starts and owns the long-running HTTP listener process that serves the operator API itself.',
-    why_not_mcp: 'Owns the long-running service process rather than a request/response tool call an MCP client can invoke.',
+    why_not_mcp:
+      'Owns the long-running service process rather than a request/response tool call an MCP client can invoke.',
   },
   {
     name: 'mcp',

@@ -59,7 +59,11 @@ function findUnmappedCliCommands(program: Command): string[] {
   return problems;
 }
 
-function isExcludedFrom(exclusions: readonly SurfaceExclusion[], name: string, surface: 'cli' | 'api' | 'mcp'): boolean {
+function isExcludedFrom(
+  exclusions: readonly SurfaceExclusion[],
+  name: string,
+  surface: 'cli' | 'api' | 'mcp',
+): boolean {
   return exclusions.some((e) => e.name === name && !e[surface]);
 }
 
