@@ -136,6 +136,8 @@ export interface SystemStore {
   }): Promise<void>;
   /** Deletes all route bindings belonging to `receptionistId`; returns the number removed. */
   deleteRouteBindings(receptionistId: string): Promise<number>;
+  /** Deletes the route binding of one adapter of `receptionistId` (a disconnected channel). */
+  deleteRouteBinding(receptionistId: string, adapterId: string): Promise<number>;
   /** Lists all route bindings belonging to `receptionistId`. */
   listRouteBindings(receptionistId: string): Promise<RouteBindingRow[]>;
   close(): Promise<void>;
@@ -389,6 +391,13 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       }),
     deleteRouteBindings: async (receptionistId) => {
       const result = await store.run('delete from route_bindings where receptionist_id = ?', [receptionistId]);
+      return result.changes;
+    },
+    deleteRouteBinding: async (receptionistId, adapterId) => {
+      const result = await store.run('delete from route_bindings where receptionist_id = ? and adapter_id = ?', [
+        receptionistId,
+        adapterId,
+      ]);
       return result.changes;
     },
     listRouteBindings: async (receptionistId) =>

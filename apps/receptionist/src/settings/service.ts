@@ -45,8 +45,12 @@ import {
   SEGMENTS_MAX,
   SHIPPED_RULES_VERSIONS,
 } from './safety.js';
+import { channelProblem } from './channels.js';
 import {
   type AdapterChoice,
+  type Audience,
+  type ChannelEntry,
+  CHANNELS_MAX,
   LEVELS,
   parseSettingsDocument,
   RULE_BLOCK_NAME,
@@ -483,7 +487,24 @@ interface Change {
   audit: (by: { receptionistId: string }) => AuditRow;
 }
 
+/** One change of a receptionist's connected text channels (channels plan 4.2, 4.9). */
+export type ChannelChange =
+  | { kind: 'connect'; settings: Record<string, unknown> }
+  | { kind: 'audience'; audience: Audience }
+  | { kind: 'disconnect' };
+
 export interface SettingsService extends SettingsServices {
+  /**
+   * Adds, narrows or widens, or removes one `channels` entry. Connecting and widening to `guests`
+   * need a person at an interactive terminal; narrowing and removing need a confirmation. A new
+   * entry always starts `operator_only`. The audit row names the adapter, never its settings.
+   */
+  setChannel(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; change: ChannelChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+
   /**
    * Stores one rule block under `response_rules` (for example `screening`). The block must carry
    * its own `version`; the other keys of the document are left as they are (B5.7). The audit row
@@ -638,6 +659,70 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             from: before?.id ?? NO_ADAPTER,
             to: next?.id ?? NO_ADAPTER,
           }),
+        };
+      }),
+
+    setChannel: (home, { slug, adapter: adapterId, change }, by) =>
+      apply(home, slug, (current) => {
+        const setting = `channels.${ADAPTER_ID.test(adapterId) ? adapterId : 'that'}`;
+        const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
+        const byPerson = by.via === 'cli' && by.confirmedVia === 'prompt';
+        const channels: readonly ChannelEntry[] = current.channels ?? [];
+        const index = channels.findIndex((entry) => entry.id === adapterId);
+        const entry = index === -1 ? undefined : channels[index];
+        const audited = (key: string, from: string, to: string, confirmed: boolean) =>
+          ({ receptionistId }: { receptionistId: string }): AuditRow => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, confirmed),
+            key,
+            from,
+            to,
+          });
+
+        if (change.kind === 'connect') {
+          if (!byPerson) throw needsAPerson('channels');
+          if (entry !== undefined) {
+            throw new SettingsError(`${named} is already connected; disconnect it first to connect it again`);
+          }
+          if (channels.length >= CHANNELS_MAX) {
+            throw new SettingsError(`a receptionist has at most ${CHANNELS_MAX} connected channels`);
+          }
+          const added: ChannelEntry = { id: adapterId, settings: change.settings, audience: 'operator_only' };
+          const problem = channelProblem(added, registry);
+          if (problem !== undefined) {
+            throw new SettingsError(
+              registry.get(adapterId) === undefined ? `${named} is not a channel adapter; run cardea adapters list` : problem,
+            );
+          }
+          const parsed = registry.get(adapterId)?.settingsSchema.parse(change.settings) as Record<string, unknown>;
+          return {
+            setting,
+            next: { ...current, channels: [...channels, { ...added, settings: parsed }] },
+            audit: audited('channels', NO_ADAPTER, adapterId, true),
+          };
+        }
+
+        if (entry === undefined) throw new SettingsError(`${named} is not connected to ${slug}`);
+
+        if (change.kind === 'audience') {
+          if (entry.audience === change.audience) return { setting: `${setting}.audience`, next: null };
+          const widens = change.audience === 'guests';
+          if (widens && !byPerson) throw needsAPerson('channels.audience');
+          if (!widens && by.confirmedVia === undefined) throw needsConfirmation(`narrowing ${named} to operator_only`);
+          const updated = channels.map((item, at) => (at === index ? { ...item, audience: change.audience } : item));
+          return {
+            setting: `${setting}.audience`,
+            next: { ...current, channels: updated },
+            audit: audited('channels.audience', entry.audience, change.audience, true),
+          };
+        }
+
+        if (by.confirmedVia === undefined) throw needsConfirmation(`disconnecting ${named}`);
+        return {
+          setting,
+          next: { ...current, channels: channels.filter((_, at) => at !== index) },
+          audit: audited('channels', adapterId, NO_ADAPTER, true),
         };
       }),
 
