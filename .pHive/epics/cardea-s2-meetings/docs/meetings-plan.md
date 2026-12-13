@@ -139,7 +139,7 @@ An adapter never calls the conversation host; the runner does.
 
 ### 4.4 Tiers B and C: joining by link
 
-Both take a target that has a `link` and exchange text turns with their service: the service transcribes what participants say and speaks the reply. So neither needs a new voice runtime, and both hand the runner a speaker label with each turn where the platform gives one. A speaker label is an `untrusted` field; it is never an identity.
+Both take a target that has a `link` and exchange text turns with their service: the service transcribes what participants say and speaks the reply. So neither needs a new voice runtime, and both hand the runner a speaker label with each turn where the platform gives one. A speaker label is kept with the notes as an `untrusted` field for the operator; it is not given to the model and it is never an identity.
 
 - **Tier B, `channel.meet-browser`.** A thin client of a browser-join sidecar. The plan names joinly (MIT, a headless browser in a container, driven over MCP; the MCP client package is already a development dependency of the repository). The sidecar has no authentication of its own, so it must listen on loopback only; the wizard prints one pinned `docker run` command bound to `127.0.0.1` and the doctor check refuses any other address. Cardea does not start containers. The story begins with a build-time check (licence, pinned image, tool names, how speech in and out is configured) and stops with `needs-operator` if the check fails; Attendee (Elastic License 2.0, over HTTP only, never bundled) is the named alternative and the choice is the operator's (question Q4).
 - **Tier C, `channel.meet-hosted`.** A client of a hosted meeting-bot service. The plan names Recall.ai (closed, priced per hour). The key comes from a wizard step with masked input (D45). The service calls back with status and transcript events, so the adapter declares public routes and verifies the service's signature on the raw body; the reply is spoken through Cardea's `tts` capability and sent to the service. The story begins with the same build-time check of the service's current API. The wizard step states plainly that meeting audio goes to this third party.
@@ -190,6 +190,7 @@ meetings?: {
   record_audio: boolean;                                // protected; default false
   listen: 'conversation' | 'addressed';                 // default 'conversation'
   dial_in: { allowed_countries: string[]; settle_seconds: number };   // allowed_countries is protected
+  sync_minutes: number;                                 // default 5
   join_before_seconds: number; late_join_minutes: number;
   admit_wait_seconds: number; operator_wait_seconds: number;
   max_minutes: number;                                  // default 60
@@ -206,6 +207,7 @@ The protected keys form a new block `meetings` in `settings/protected.ts` and fo
 
 - An organiser address in a calendar event is what the calendar says, and anyone can send an invitation. It is treated as a claim. That is why the default joins by itself only for organisers the operator listed, and why an unknown organiser's invitation is held (`HOLD_FOR_REVIEW`), not joined and not declined.
 - `auto_join: 'anyone'` joins every selected invitation; `'off'` holds every one.
+- An approved or scheduled meeting whose organiser or way in changes afterwards goes back through the policy, and an approval does not carry over to the changed invitation.
 - A held meeting that nobody approves by its start time plus the late-join window becomes `missed`. Nothing is sent to the organiser in either case: this epic never writes to the calendar and never replies to an invitation.
 - Hard limits apply to every join, approved or not, and to the operator's own `meetings.join`: joins per day, one meeting at a time per receptionist (a second overlapping meeting is `skip` with reason `busy`; a phone call in progress does not block a link join), the dial-in number policy, the link allow-list, and the maximum duration.
 - An invitation with neither a usable link nor an allowed dial-in number is `skip` with reason `no_way_in`, shown to the operator.
