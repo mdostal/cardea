@@ -11,7 +11,7 @@
 // path per line, in the tracked scripts/scan-fixtures.txt; every listed path must
 // sit under test/fixtures/, or the scan refuses to run.
 //
-//   node scripts/scan.mjs [--denylist <file>] [--staged]
+//   node scripts/scan.mjs [--denylist <file>] [--staged | --root <dir>]
 //
 // The denylist (CARDEA_SCAN_DENYLIST or --denylist) holds private names, one per
 // line (blank lines and # comments are skipped). It must live outside the
@@ -20,10 +20,11 @@
 //
 // --staged scans the staged content of the files staged for commit (the
 // pre-commit hook uses it) instead of the working copy of every tracked file.
+// --root <dir> scans every file under <dir> without requiring a git work tree.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { denylistRule, FILE_RULES, FIXTURE_ROOT, RULES } from './scan-rules.mjs';
 
@@ -39,20 +40,40 @@ function git(args, options = {}) {
 let options;
 try {
   options = parseArgs({
-    options: { denylist: { type: 'string' }, staged: { type: 'boolean', default: false } },
+    options: {
+      denylist: { type: 'string' },
+      staged: { type: 'boolean', default: false },
+      root: { type: 'string' },
+    },
     allowPositionals: false,
   }).values;
 } catch (error) {
-  fail(`${error.message}\nusage: node scripts/scan.mjs [--denylist <file>] [--staged]`);
+  fail(`${error.message}\nusage: node scripts/scan.mjs [--denylist <file>] [--staged | --root <dir>]`);
+}
+
+if (options.staged && options.root !== undefined) {
+  fail('--staged and --root cannot be used together');
 }
 
 let top;
-try {
-  top = realpathSync(
-    git(['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(),
-  );
-} catch {
-  fail('not inside a git work tree');
+if (options.root !== undefined) {
+  try {
+    top = realpathSync(resolve(options.root));
+    if (!statSync(top).isDirectory()) fail('root is not a directory');
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error) {
+      fail('cannot read the root directory');
+    }
+    throw error;
+  }
+} else {
+  try {
+    top = realpathSync(
+      git(['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(),
+    );
+  } catch {
+    fail('not inside a git work tree');
+  }
 }
 
 function loadDenylist(file) {
@@ -75,15 +96,37 @@ function loadDenylist(file) {
 const denylistFile = options.denylist ?? process.env.CARDEA_SCAN_DENYLIST;
 const rules = denylistFile ? [...RULES, denylistRule(loadDenylist(denylistFile))] : RULES;
 
-const listArgs = options.staged
-  ? ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR']
-  : ['ls-files', '-z', '--cached'];
-const paths = git(listArgs, { cwd: top, encoding: 'utf8' }).split('\0').filter(Boolean);
+function walkFiles(dir, base = dir) {
+  const result = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '.git') continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      result.push(...walkFiles(full, base));
+    } else if (entry.isFile()) {
+      result.push(relative(base, full).split(sep).join(posix.sep));
+    }
+  }
+  return result.sort();
+}
+
+const paths =
+  options.root !== undefined
+    ? walkFiles(top)
+    : git(
+        options.staged
+          ? ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR']
+          : ['ls-files', '-z', '--cached'],
+        { cwd: top, encoding: 'utf8' },
+      )
+        .split('\0')
+        .filter(Boolean);
 
 const FIXTURE_LIST = 'scripts/scan-fixtures.txt';
 
 /** The fixtures exempt from the file rules, read from the index copy of the list (empty without one). */
 function loadFixtures() {
+  if (options.root !== undefined) return new Set();
   let text;
   try {
     text = git(['cat-file', 'blob', `:${FIXTURE_LIST}`], {

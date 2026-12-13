@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Local release dry run: packs @cardea/conversation and @cardea/receptionist,
+# checks both tarball file lists against the allowlist, installs both tarballs
+# into an empty temp directory, runs `cardea version`, and cleans up.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+tarball_dir=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tarball-dir)
+      tarball_dir="${2:-}"
+      shift 2
+      ;;
+    *)
+      echo "release-dry-run: unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/cardea-release-dry-run.XXXXXX")"
+trap 'rm -rf "$work_dir"' EXIT
+
+pack_dir="$work_dir/pack"
+install_dir="$work_dir/install"
+mkdir -p "$pack_dir" "$install_dir"
+
+if [ -n "$tarball_dir" ]; then
+  cp "$tarball_dir"/*.tgz "$pack_dir/"
+else
+  npm pack -w @cardea/conversation --pack-destination "$pack_dir" >/dev/null
+  npm pack -w @cardea/receptionist --pack-destination "$pack_dir" >/dev/null
+fi
+
+conv_tgz="$(ls "$pack_dir"/cardea-conversation-*.tgz | head -n 1)"
+rec_tgz="$(ls "$pack_dir"/cardea-receptionist-*.tgz | head -n 1)"
+
+if [ ! -f "$conv_tgz" ] || [ ! -f "$rec_tgz" ]; then
+  echo "release-dry-run: expected both @cardea/conversation and @cardea/receptionist tarballs" >&2
+  exit 1
+fi
+
+check_tarball() {
+  local name="$1"
+  local tgz="$2"
+  local allow_web="$3"
+  local bad=0
+
+  echo "== $name files =="
+  while IFS= read -r entry; do
+    local rel="${entry#package/}"
+    echo "  $rel"
+    case "$rel" in
+      package.json|LICENSE|README.md)
+        ;;
+      dist/*)
+        case "$rel" in
+          *.tsbuildinfo)
+            echo "release-dry-run: unexpected file in $name: $rel" >&2
+            bad=1
+            ;;
+        esac
+        ;;
+      web/*)
+        if [ "$allow_web" != "1" ]; then
+          echo "release-dry-run: unexpected file in $name: $rel" >&2
+          bad=1
+        fi
+        ;;
+      *)
+        echo "release-dry-run: unexpected file in $name: $rel" >&2
+        bad=1
+        ;;
+    esac
+  done < <(tar -tzf "$tgz" | sort)
+
+  if [ "$bad" -ne 0 ]; then
+    exit 1
+  fi
+}
+
+check_tarball "@cardea/conversation" "$conv_tgz" 0
+check_tarball "@cardea/receptionist" "$rec_tgz" 1
+
+(
+  cd "$install_dir"
+  npm init -y >/dev/null 2>&1
+  npm install --no-audit --no-fund --ignore-scripts "$conv_tgz" "$rec_tgz" >/dev/null
+)
+
+actual_version="$("$install_dir/node_modules/.bin/cardea" version)"
+echo "cardea version: $actual_version"
+
+expected_version="0.1.0-dev.0"
+if [ "$actual_version" != "$expected_version" ]; then
+  echo "release-dry-run: expected version $expected_version, got $actual_version" >&2
+  exit 1
+fi
