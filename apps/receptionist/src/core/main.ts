@@ -6,7 +6,7 @@ import { CAPABILITY_IDS } from '../capabilities.js';
 import { createTokenReader, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createLogger, type Logger } from '../log/logger.js';
-import type { AdapterServices, ReceptionistStatus } from '../operations/types.js';
+import type { AdapterServices, ReceptionistStatus, WizardServices } from '../operations/types.js';
 import type { HomePath } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import {
@@ -17,6 +17,7 @@ import {
   type HomeRuntime,
   homeAdapterFindings,
   openHomeAccess,
+  secretHeld,
   withFixedSecrets,
 } from './adapters.js';
 import type { AdapterFinding } from './doctor.js';
@@ -129,7 +130,7 @@ export interface AdapterMechanismOptions {
 export interface AdapterMechanism {
   readonly registry: Registry;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
-  readonly services: AdapterServices;
+  readonly services: AdapterServices & { wizard: WizardServices };
   /** Opens a home with its own resolver. The caller closes it. */
   open(home: HomePath): HomeRuntime;
   /** The adapter findings and install-default notes of every receptionist, for `doctor`. */
@@ -170,5 +171,6 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
 
   const core: AdapterCoreOptions = { registry, choose, open };
-  return { registry, services: createAdapterServices(core), open, doctor: (home) => homeAdapterFindings(core, home) };
+  const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
+  return { registry, services: { ...createAdapterServices(core), wizard }, open, doctor: (home) => homeAdapterFindings(core, home) };
 }
