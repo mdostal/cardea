@@ -9,14 +9,7 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const dryRunScript = join(repoRoot, 'scripts/release-dry-run');
 const scanScript = join(repoRoot, 'scripts/scan.mjs');
 
-const FORBIDDEN_COMMANDS = [
-  'npm publish',
-  'gh release',
-  'git push',
-  'git tag',
-  'gh workflow',
-  'git commit',
-] as const;
+const FORBIDDEN_COMMANDS = ['npm publish', 'gh release', 'git push', 'git tag', 'gh workflow', 'git commit'] as const;
 
 function findForbiddenCommands(text: string): string[] {
   return FORBIDDEN_COMMANDS.filter((cmd) => text.includes(cmd));
@@ -87,40 +80,36 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it(
-    'both tarballs install into an empty directory and cardea version runs',
-    () => {
-      const packDir = scratch('pack');
-      const installDir = scratch('install');
+  it('both tarballs install into an empty directory and cardea version runs', () => {
+    const packDir = scratch('pack');
+    const installDir = scratch('install');
 
-      execFileSync('npm', ['pack', '-w', '@cardea/conversation', '--pack-destination', packDir], {
-        cwd: repoRoot,
-        stdio: 'ignore',
-      });
-      execFileSync('npm', ['pack', '-w', '@cardea/receptionist', '--pack-destination', packDir], {
-        cwd: repoRoot,
-        stdio: 'ignore',
-      });
+    execFileSync('npm', ['pack', '-w', '@cardea/conversation', '--pack-destination', packDir], {
+      cwd: repoRoot,
+      stdio: 'ignore',
+    });
+    execFileSync('npm', ['pack', '-w', '@cardea/receptionist', '--pack-destination', packDir], {
+      cwd: repoRoot,
+      stdio: 'ignore',
+    });
 
-      const tarballs = readdirSync(packDir)
-        .filter((f) => f.endsWith('.tgz'))
-        .map((f) => join(packDir, f));
-      expect(tarballs).toHaveLength(2);
+    const tarballs = readdirSync(packDir)
+      .filter((f) => f.endsWith('.tgz'))
+      .map((f) => join(packDir, f));
+    expect(tarballs).toHaveLength(2);
 
-      execFileSync('npm', ['init', '-y'], { cwd: installDir, stdio: 'ignore' });
-      execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', ...tarballs], {
-        cwd: installDir,
-        stdio: 'ignore',
-      });
+    execFileSync('npm', ['init', '-y'], { cwd: installDir, stdio: 'ignore' });
+    execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', ...tarballs], {
+      cwd: installDir,
+      stdio: 'ignore',
+    });
 
-      const out = execFileSync(join(installDir, 'node_modules/.bin/cardea'), ['version'], {
-        cwd: installDir,
-        encoding: 'utf8',
-      });
-      expect(out.trim()).toBe('0.1.0-dev.0');
-    },
-    120_000,
-  );
+    const out = execFileSync(join(installDir, 'node_modules/.bin/cardea'), ['version'], {
+      cwd: installDir,
+      encoding: 'utf8',
+    });
+    expect(out.trim()).toBe('0.1.0-dev.0');
+  }, 120_000);
 
   it('scan rules pass over the unpacked tarballs', () => {
     const packDir = scratch('scan-pack');
@@ -167,22 +156,18 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it(
-    'release-dry-run packs, installs and runs cardea version, creating no tag',
-    () => {
-      const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
-      const result = spawnSync('bash', [dryRunScript], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-      });
-      const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
+  it('release-dry-run packs, installs and runs cardea version, creating no tag', () => {
+    const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
+    const result = spawnSync('bash', [dryRunScript], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+    const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
 
-      expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toContain('cardea version: 0.1.0-dev.0');
-      expect(tagsAfter).toBe(tagsBefore);
-    },
-    120_000,
-  );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('cardea version: 0.1.0-dev.0');
+    expect(tagsAfter).toBe(tagsBefore);
+  }, 120_000);
 
   it('release-dry-run fails on an unexpected file', () => {
     const packDir = scratch('extra-pack');
