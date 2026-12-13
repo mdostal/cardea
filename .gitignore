@@ -24,3 +24,7 @@ coverage/
 **/.pHive/session-effort.txt
 **/.pHive/respawn-summaries/
 .hive-task-status.json
+
+# Local instance homes and their secrets are runtime state, never source (PANT-2227).
+apps/receptionist/instance/
+secrets.env

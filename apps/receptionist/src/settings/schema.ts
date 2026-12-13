@@ -1,0 +1,123 @@
+// The settings document of one receptionist (R0.15) and its validation. The document is stored as
+// one JSON value in the receptionist's own file; nothing here reads or writes a file.
+//
+// `recording` and `safety` are reserved blocks: they are stored, validated and shown, and nothing
+// outside src/settings reads them yet (D26, B5.22). The rules that protect the safety block arrive
+// with the safety settings story; until then no command changes it.
+import { z } from 'zod';
+
+export const SETTINGS_VERSION = 1;
+
+/** The current version of the `response_rules` block itself. */
+export const RESPONSE_RULES_VERSION = 1;
+
+/** The version of the fixed rules a new receptionist starts on. */
+export const SAFETY_RULES_VERSION = 1;
+
+export const LEVELS = ['basic', 'responding'] as const;
+export type Level = (typeof LEVELS)[number];
+
+export const TYPE_IDS = ['incoming-calls', 'full', 'internal-call-centre'] as const;
+export type TypeId = (typeof TYPE_IDS)[number];
+
+/** A failure the operator can fix. The message names the problem and never holds a setting value. */
+export class SettingsError extends Error {
+  override name = 'SettingsError';
+}
+
+const adapterId = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/, 'an adapter id looks like memory.builtin');
+
+const capabilityId = z.string().regex(/^[a-z][a-z_]{0,31}$/);
+
+/** The name of a rule block inside `response_rules`, for example `screening`. */
+export const RULE_BLOCK_NAME = /^[a-z][a-z0-9_]{0,31}$/;
+
+const ruleBlock = z.looseObject({ version: z.number().int().positive() });
+
+/**
+ * `version` and `may_respond` are the keys this version knows. Any other key is a rule block owned
+ * by a later feature: it is kept as it is and must carry its own `version` (B5.7).
+ */
+const responseRules = z
+  .looseObject({ version: z.number().int().positive(), may_respond: z.boolean() })
+  .superRefine((rules, ctx) => {
+    for (const [name, block] of Object.entries(rules)) {
+      if (name === 'version' || name === 'may_respond') continue;
+      if (!RULE_BLOCK_NAME.test(name)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [name],
+          message: 'a rule block name is lower case letters, digits and _',
+        });
+      } else if (!ruleBlock.safeParse(block).success) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [name],
+          message: 'a rule block is an object with its own version number',
+        });
+      }
+    }
+  });
+
+const flag = (name: string) => z.boolean({ error: () => `${name} must be true or false` });
+
+const recording = z
+  .strictObject({
+    audio_default: z.boolean({ error: () => 'recording.audio_default must be true, false or not chosen' }).nullable(),
+    per_call_override: flag('recording.per_call_override'),
+    announce: flag('recording.announce'),
+  })
+  .superRefine((block, ctx) => {
+    if (block.audio_default === true && block.announce === false) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['announce'],
+        message:
+          'recording.announce cannot be false while recording.audio_default is true: callers are told when audio is recorded',
+      });
+    }
+  });
+
+const safety = z.strictObject({
+  rules_version: z.number().int().positive(),
+  operator_segments: z.array(z.string().max(4000)).max(64),
+});
+
+const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
+
+export const settingsDocument = z.strictObject({
+  settings_version: z.literal(SETTINGS_VERSION),
+  type: z.enum(TYPE_IDS),
+  level: z.enum(LEVELS),
+  response_rules: responseRules,
+  recording,
+  safety,
+  adapters: z.record(capabilityId, adapterChoice.nullable()),
+});
+
+export type SettingsDocument = z.infer<typeof settingsDocument>;
+export type AdapterChoice = z.infer<typeof adapterChoice>;
+
+/** The problems of a rejected document: the key each one is at and the rule, never a value. */
+export function describeIssues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => {
+      const at = issue.path.join('.');
+      if (issue.code === 'unrecognized_keys') {
+        return `${at === '' ? 'settings' : at}: unknown key ${issue.keys.map((key) => JSON.stringify(key)).join(', ')}`;
+      }
+      // A rule written above already names its key; any other message gets the path in front.
+      return at === '' || issue.message.startsWith(at) ? issue.message : `${at}: ${issue.message}`;
+    })
+    .join('; ');
+}
+
+/** Parses a settings document; throws a SettingsError naming each key that is wrong. */
+export function parseSettingsDocument(value: unknown): SettingsDocument {
+  const result = settingsDocument.safeParse(value);
+  if (!result.success) throw new SettingsError(`the settings are not valid: ${describeIssues(result.error)}`);
+  return result.data;
+}

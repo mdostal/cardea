@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { createProgram } from '../../src/cli/program.js';
+import { coreServices } from '../../src/core/init.js';
+import { receptionistStatus } from '../../src/core/status.js';
+import { rotateOperatorToken } from '../../src/core/token.js';
+import { operationOf } from '../../src/operations/commander.js';
+import { operations } from '../../src/operations/index.js';
+import { unusedSettingsServices } from '../support/settings-stubs.js';
+import { testMechanism } from './helpers.js';
+
+describe('R0.15 settings: the settings commands are operations (D27)', () => {
+  it('five operations with scopes and confirm declarations, each wrapped by one command', () => {
+    const op = (name: string) => {
+      const found = operations.get(name);
+      if (found === undefined) throw new Error(`${name} is not registered`);
+      return found;
+    };
+    // Reading needs read; anything that changes state needs write or admin.
+    expect(op('settings.show').scopes).toEqual(['read']);
+    expect(op('settings.install.show').scopes).toEqual(['read']);
+    expect(op('settings.set').scopes).toEqual(['write']);
+    expect(op('settings.adapter').scopes).toEqual(['admin']);
+    expect(op('settings.install.set').scopes).toEqual(['admin']);
+
+    // B5.3: raising the level or letting the receptionist respond is confirmed; nothing else is.
+    const set = op('settings.set').confirm;
+    const input = (key: string, value: string) => ({ slug: 'studio', key, value });
+    expect(set?.scriptable).toBe(true);
+    expect(set?.required(input('level', 'responding'))).toBe(true);
+    expect(set?.required(input('response_rules.may_respond', 'true'))).toBe(true);
+    for (const [key, value] of [
+      ['level', 'basic'],
+      ['response_rules.may_respond', 'false'],
+      ['type', 'full'],
+      ['recording.announce', 'true'],
+      ['constructor', 'responding'],
+    ] as const) {
+      expect(set?.required(input(key, value)), key).toBe(false);
+    }
+    // B5.15: a choice of adapter is always confirmed, with the statement about data at rest and new writes.
+    const adapter = op('settings.adapter').confirm;
+    const choice = { slug: 'studio', capability: 'memory', adapter: 'memory.other' };
+    expect(adapter?.scriptable).toBe(true);
+    expect(adapter?.required(choice)).toBe(true);
+    expect(adapter?.describe(choice)).toMatch(
+      /stays at rest where it is and is not read.*receives all writes from now on/,
+    );
+    for (const name of ['settings.show', 'settings.install.show', 'settings.install.set']) {
+      expect(op(name).confirm, name).toBeUndefined();
+    }
+
+    // Each command of `cardea settings` wraps exactly its operation.
+    const program = createProgram({
+      registry: operations,
+      services: {
+        ...coreServices,
+        receptionistStatus,
+        rotateOperatorToken,
+        doctor: async () => [],
+        ...testMechanism().services,
+        ...unusedSettingsServices,
+      },
+      env: {},
+      stdout: () => {},
+      stderr: () => {},
+      setExitCode: () => {},
+    });
+    const settings = program.commands.find((command) => command.name() === 'settings');
+    const leaf = (...path: string[]) =>
+      path.reduce((command, name) => command?.commands.find((sub) => sub.name() === name), settings);
+    expect(
+      [['show'], ['set'], ['adapter'], ['install', 'show'], ['install', 'set']].map((path) => {
+        const command = leaf(...path);
+        return command === undefined ? undefined : operationOf(command);
+      }),
+    ).toEqual(['settings.show', 'settings.set', 'settings.adapter', 'settings.install.show', 'settings.install.set']);
+  });
+});

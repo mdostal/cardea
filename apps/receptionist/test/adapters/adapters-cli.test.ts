@@ -424,8 +424,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       adapterId: 'secrets.local',
     });
 
-    // No operation takes an adapter to switch to: the adapter operations only read, and the one
-    // input that names an adapter is the id `adapters.show` displays.
+    // The adapter operations only read. Two inputs name an adapter: the id `adapters.show` displays
+    // and the one `settings.adapter` switches to, which refuses the secrets capability
+    // (test/settings/validation.test.ts > "an adapter not in that capability").
     for (const name of ['adapters.list', 'adapters.show', 'adapters.check']) {
       expect(operations.get(name)?.scopes, name).toEqual(['read']);
     }
@@ -435,7 +436,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       };
       return Object.keys(json.properties ?? {}).some((field) => /adapter/i.test(field));
     }).map((operation) => operation.name);
-    expect(taking).toEqual(['adapters.show']);
+    expect(taking).toEqual(['adapters.show', 'settings.adapter']);
   });
 
   it('each selection is written as an adapter_selected audit row', async () => {

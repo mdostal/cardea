@@ -293,7 +293,12 @@ describe('a crash during creation (B2.11)', () => {
       [built.meta.receptionist_id, 'studio', 'Example Studio', 'Design consulting.', 'ready'],
     ]);
     expect(afterInit.audit).toEqual([['receptionist_recovered', built.meta.receptionist_id]]);
-    expect((await fileOf(home, 'studio')).audit).toEqual([{ kind: 'receptionist_recovered', actor: 'operator' }]);
+    // The rows the build seeded with the settings stay as they were; adoption adds exactly one row.
+    expect(built.audit.map((row) => row.kind)).not.toContain('receptionist_recovered');
+    expect((await fileOf(home, 'studio')).audit).toEqual([
+      ...built.audit,
+      { kind: 'receptionist_recovered', actor: 'operator' },
+    ]);
     expectPrivate(dirOf(home, 'studio'));
     await expectNothingHalfMade(home, { settled: true });
 
@@ -585,7 +590,9 @@ describe('adoption (B2.16)', () => {
     const adopted = await fileOf(home, 'personal');
     expect(adopted.meta).toEqual(built.meta);
     expect(adopted.profile).toEqual({ brand: 'Example Personal', blurb: 'Personal calendar.' });
-    expect(adopted.audit).toEqual([{ kind: 'receptionist_recovered', actor: 'operator' }]);
+    // The rows the build seeded with the settings stay as they were; adoption adds exactly one row.
+    expect(built.audit.map((row) => row.kind)).not.toContain('receptionist_recovered');
+    expect(adopted.audit).toEqual([...built.audit, { kind: 'receptionist_recovered', actor: 'operator' }]);
     // Nothing was added to or loosened in the directory, and it now opens as that receptionist.
     expect(tree(orphan)).toEqual(files);
     expectPrivate(orphan);
