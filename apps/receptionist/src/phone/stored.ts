@@ -111,6 +111,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
   const clock = { now: () => Date.now() };
   // The channel is opened over this wiring, so the operator's output gets to know it afterwards.
   let channel: PhoneTwilioChannel | undefined;
+  // A removal asks the live side for this receptionist's channels: to refuse new calls, then to end them.
+  let unhold: (() => void) | undefined;
   const receptionist: ReceptionistRuntime = await openReceptionistRuntime({
     home,
     slug,
@@ -153,7 +155,11 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     host: receptionist.host,
     opened: (opened) => {
       channel = opened;
+      unhold = deps.live?.hold(slug, opened);
     },
-    close: () => receptionist.close(),
+    close: async () => {
+      unhold?.();
+      await receptionist.close();
+    },
   };
 }
