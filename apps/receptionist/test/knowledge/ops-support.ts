@@ -27,14 +27,15 @@ export const noGraphAdapter: AdapterDescriptor<'memory'> = {
   title: 'Test memory without a graph',
   async create(scope, settings) {
     const inner = (await memoryBuiltin.create(scope, settings)) as MemoryCapability;
-    return new Proxy(inner, {
-      get(target, prop, receiver) {
-        if (prop === 'graph') return undefined;
-        if (prop === 'features') return () => ({ ...target.features(), graph: false });
-        const value = Reflect.get(target, prop, receiver);
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-    });
+    // The capability is frozen, so the stub is a fresh object with every member but the graph.
+    const copy: Record<string, unknown> = {};
+    for (const key of Object.keys(inner) as (keyof MemoryCapability)[]) {
+      const value = inner[key];
+      copy[key] = typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(inner) : value;
+    }
+    delete copy.graph;
+    copy.features = () => ({ ...inner.features(), graph: false });
+    return copy as unknown as MemoryCapability;
   },
 } as AdapterDescriptor<'memory'>;
 
