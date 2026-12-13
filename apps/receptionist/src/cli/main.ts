@@ -14,7 +14,7 @@ const { startMcpStdio } = await import('../control/mcp/stdio.js');
 const { cliWiring, cliStartService, cliOpenTalk } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
-const { askAtTerminal } = await import('./prompt.js');
+const { askAtTerminal, createPrompter } = await import('./prompt.js');
 
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
@@ -56,6 +56,8 @@ const program = createProgram({
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
   ask: askAtTerminal,
+  askSecret: (field) =>
+    createPrompter().askSecret({ name: field.name, label: field.label, kind: 'secret', required: field.required }),
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
   setExitCode: (code) => {

@@ -15,7 +15,13 @@ import type { Slug } from '../store/slug.js';
 import { loadAnswersFile } from '../wizard/answers-file.js';
 import { createOperationContext } from './context.js';
 import { isScriptable, OperationError } from './registry.js';
-import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
+import type {
+  AnyOperation,
+  OperationRegistry,
+  OperationServices,
+  ReceptionistStatus,
+  TerminalSecretField,
+} from './types.js';
 
 /** What `start` prints of the service it started. */
 export interface RunningService {
@@ -66,6 +72,8 @@ export interface CliRuntime {
   isTerminal?: boolean;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
   ask?(question: string): Promise<string>;
+  /** Asks for one protected value at the terminal, masked; undefined when nothing was typed. */
+  askSecret?(field: TerminalSecretField): Promise<Secret | undefined>;
 }
 
 /** What `collect` is told of a `settings wizard` run: the home its receptionist lives in. */
@@ -245,6 +253,11 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       const confirmedVia: ConfirmedVia | undefined = reviewed
         ? 'prompt'
         : await confirmation(operation, input, opts.yes === true, runtime);
+      // Protected values an operation needs are typed now, after the confirmation, at this terminal only.
+      if (operation.terminalSecrets !== undefined && secrets === undefined) {
+        const parsed = operation.input.safeParse(input);
+        if (parsed.success) secrets = await askTerminalSecrets(operation, parsed.data, runtime);
+      }
       const ctx = createOperationContext({
         home,
         via: 'cli',
@@ -324,6 +337,29 @@ function jsonFile(option: Option, path: unknown): Record<string, unknown> {
 }
 
 /** How the call was confirmed (`--yes` or a person at the prompt); undefined when the operation needs no confirmation for this input. */
+/**
+ * Asks a person at the terminal for the protected values `operation` needs for `input`. Without a
+ * terminal nothing is asked and the map is empty: the handler then refuses, naming the fix.
+ */
+export async function askTerminalSecrets(
+  operation: AnyOperation,
+  input: unknown,
+  runtime: CliRuntime,
+): Promise<ReadonlyMap<string, Secret>> {
+  const fields = operation.terminalSecrets?.(input, runtime.services) ?? [];
+  const secrets = new Map<string, Secret>();
+  if (fields.length === 0 || runtime.isTerminal !== true || runtime.askSecret === undefined) return secrets;
+  for (const field of fields) {
+    const value = await runtime.askSecret(field);
+    if (value === undefined) {
+      if (field.required) throw new OperationError(`${field.name} is required; nothing changed.`);
+      continue;
+    }
+    secrets.set(field.name, value);
+  }
+  return secrets;
+}
+
 async function confirmation(
   operation: AnyOperation,
   input: Record<string, unknown>,

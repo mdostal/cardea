@@ -3,7 +3,7 @@
 import { userInfo } from 'node:os';
 import { createTerminalApprovals } from '../../control/approvals/terminal.js';
 import { resolveHome } from '../../home/resolve.js';
-import type { CliRuntime } from '../commander.js';
+import { askTerminalSecrets, type CliRuntime } from '../commander.js';
 
 function currentOsUser(): string {
   try {
@@ -43,7 +43,15 @@ export async function runApprove(
   if (answer.trim() !== 'approve') {
     throw new Error('Cancelled; nothing changed.');
   }
-  const res = await port.approve(id, currentOsUser());
+  // An operation that needs protected values (a channel's token) asks for them now, at this terminal:
+  // they were never part of the request an API or MCP client made, and they are not stored.
+  const operation = runtime.registry.get(pending.operation);
+  let secrets: Awaited<ReturnType<typeof askTerminalSecrets>> | undefined;
+  if (operation?.terminalSecrets !== undefined) {
+    const parsed = operation.input.safeParse(JSON.parse(pending.inputJson));
+    if (parsed.success) secrets = await askTerminalSecrets(operation, parsed.data, runtime);
+  }
+  const res = await port.approve(id, currentOsUser(), secrets === undefined ? undefined : { secrets });
   if (!res.ok) throw new Error(res.message);
   return { approved: true, id, output: res.output };
 }
