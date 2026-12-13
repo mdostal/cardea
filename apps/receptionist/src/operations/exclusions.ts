@@ -25,4 +25,10 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
+  // s1-phone-twilio: hidden; it goes away, or stays hidden, when s1-wizard-e2e sets a call up through the wizard.
+  {
+    command: 'dev-phone',
+    reason:
+      'development aid that owns the process: it serves the phone channel for a first live call before the setup wizard exists, so there is nothing for the API or MCP to call',
+  },
 ];

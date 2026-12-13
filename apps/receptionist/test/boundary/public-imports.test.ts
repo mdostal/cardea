@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -214,6 +214,47 @@ describe('R0.7 listeners and trust boundary', () => {
     expect(publicForbiddenImports(appSrc)).toEqual([]);
     // The scan reads the real public listener.
     expect(publicFiles(appSrc).map((file) => relative(appSrc, file))).toContain(join('http', 'public.ts'));
+  });
+
+  it('public module still sees no adapters', () => {
+    // S1.75: the mount, the bindings and everything they reach import no store, registry, capability,
+    // resolver or adapter module; the composition root injects what they need.
+    const scanned = publicFiles(appSrc).map((file) => relative(appSrc, file));
+    for (const file of ['binding.ts', 'mount.ts', 'rate-limit.ts', 'route-grammar.ts', 'route-id.ts']) {
+      expect(scanned).toContain(join('public', file));
+    }
+    expect(publicForbiddenImports(appSrc)).toEqual([]);
+    expect(publicEventImports(appSrc)).toEqual([]);
+
+    // The scan follows what the public files import, so the handler contract they share with adapters is covered.
+    const reached = new Set(reachedReferences(appSrc, publicFiles(appSrc)).map((ref) => relative(appSrc, ref.file)));
+    expect(
+      [...reached].filter((file) => /^(store|adapters|capabilities|core|operations|cli|control)\b/.test(file)),
+    ).toEqual([]);
+    // What the public files take from the engine is the route grammar and nothing else.
+    const engineNames = publicFiles(appSrc).flatMap((file) => engineNamesIn(file).map(({ name }) => name));
+    expect(new Set(engineNames)).toEqual(
+      new Set(['MAX_ROUTE_TEMPLATES', 'ROUTE_SUFFIX_GRAMMAR', 'RouteTemplateShape', 'routesViolation']),
+    );
+
+    // The composition root is the only module that builds the mount.
+    const builders = listSourceFiles(appSrc).filter((file) =>
+      collectModuleReferences(parseFile(file)).some(
+        (ref) =>
+          isRelativeSpecifier(ref.specifier) &&
+          relative(appSrc, targetOf(file, ref.specifier)) === join('public', 'mount'),
+      ),
+    );
+    expect(builders.map((file) => relative(appSrc, file))).toEqual([join('core', 'main.ts')]);
+
+    // The operator routes snapshot is unchanged: nothing of the mount is on the operator listener.
+    const snapshot = JSON.parse(
+      readFileSync(new URL('../http/operator-routes.snapshot.json', import.meta.url), 'utf8'),
+    ) as unknown;
+    expect(snapshot).toEqual([
+      { method: 'GET', url: '/api/v1/status' },
+      { method: 'GET', url: '/health' },
+    ]);
   });
 
   it.each([
