@@ -21,7 +21,8 @@ function scratch(): string {
 async function initialised(): Promise<HomePath> {
   const home = join(scratch(), 'instance') as HomePath;
   const studio = ['--receptionist', 'studio', '--brand', 'Example Studio', '--blurb', 'Design consulting.'];
-  expect((await cardea({ CARDEA_HOME: home }, 'init', '--yes', ...studio)).exitCode).toBe(0);
+  // `init` is the setup wizard: a scripted run gives the recording choice outright.
+  expect((await cardea({ CARDEA_HOME: home }, 'init', '--yes', ...studio, '--no-record-audio')).exitCode).toBe(0);
   return home;
 }
 

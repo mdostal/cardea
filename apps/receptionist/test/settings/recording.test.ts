@@ -129,22 +129,28 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     const outside = listSourceFiles(appSrc).filter((file) => !inSettings(file));
     expect(outside.length).toBeGreaterThan(50);
 
-    // Grep: no module outside src/settings names a field of the block or reaches into it.
+    // Grep: no module outside src/settings names a field of the block or reaches into it, except
+    // setup, which asks the recording question (B6.19) and hands the answer to the seed: the
+    // wizard's recording step, the plan's note on answer keys and the flag that maps to the answer.
+    // None of them reads the stored block.
     const FIELD =
       /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
-    // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
-    // and turns its own answers into the choice to store. It writes the block; it never reads it.
-    const WRITERS = [join('wizard', 'plan.ts'), join('wizard', 'steps', 'recording.ts')];
     const mentions = outside
       .filter((file) => FIELD.test(readFileSync(file, 'utf8')))
       .map((file) => relative(appSrc, file))
-      .filter((file) => !WRITERS.includes(file));
-    expect(mentions).toEqual([]);
+      .sort();
+    expect(mentions).toEqual([
+      join('operations', 'ops', 'setup.ts'),
+      join('wizard', 'plan.ts'),
+      join('wizard', 'steps', 'recording.ts'),
+    ]);
     // The pattern does find the block where it lives.
     expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);
 
-    // Imports: the settings modules are reached from two places only, the CLI's services (to build
-    // the operation services) and the create path (to seed a new receptionist). Neither reads a block.
+    // Imports: the settings modules are reached from the CLI's services (to build the operation
+    // services), the create path (to seed a new receptionist) and setup, which reads the type
+    // presets, hands its choices to the seed and reads the adapters of the receptionist it made.
+    // None reads a block.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -153,7 +159,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       )
       .map((file) => relative(appSrc, file))
       .sort();
-    expect(importers).toEqual([join('cli', 'services.ts'), join('core', 'init.ts')]);
+    expect(importers).toEqual([
+      join('cli', 'services.ts'),
+      join('core', 'init.ts'),
+      join('wizard', 'apply.ts'),
+      join('wizard', 'setup.ts'),
+      join('wizard', 'steps', 'core.ts'),
+    ]);
   });
 });
 
