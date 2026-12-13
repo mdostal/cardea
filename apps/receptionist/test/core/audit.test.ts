@@ -45,6 +45,8 @@ describe('audit (B2.5)', () => {
       ['outcome_kind', 'TEXT'],
       ['runtime_id', 'TEXT'],
       ['model_id', 'TEXT'],
+      // Set only on recording_state_changed rows (0006_recording.sql); a closed value.
+      ['reason', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -68,6 +70,7 @@ describe('audit (B2.5)', () => {
         outcome_kind: null,
         runtime_id: null,
         model_id: null,
+        reason: null,
       },
     ]);
 

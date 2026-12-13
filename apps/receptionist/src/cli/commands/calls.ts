@@ -3,11 +3,14 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';
 import { callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
+import { callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 
 export function registerCommands(program: Command): void {
-  const calls = program.command('calls').description("Read a receptionist's call records, live calls and call events.");
+  const calls = program
+    .command('calls')
+    .description("Read a receptionist's call records, live calls and call events; stop a live call's recording.");
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
   registerOperationCommand(calls, callsShowOperation, {
     name: 'show',
@@ -26,5 +29,12 @@ export function registerCommands(program: Command): void {
       { flags: '--wait-ms <ms>', field: 'wait_ms', description: 'wait up to this long for a new event (max 20000)' },
     ],
     follow: { flags: '--follow', description: 'keep reading new events until the call ends', ...callsEventsFollow },
+  });
+  registerOperationCommand(calls, callsRecordingStopOperation, {
+    name: 'recording-stop',
+    arguments: [
+      slugArg,
+      { name: 'id', field: 'session_id', description: 'the live session id, from cardea calls live' },
+    ],
   });
 }

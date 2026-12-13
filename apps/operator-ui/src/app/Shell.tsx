@@ -1,14 +1,16 @@
 // The frame around every screen. Narrow (360 to 420 px, the design width): one column, the bottom
 // navigation. From 900 px: two panes, the navigation on the left and the screen on the right.
-// The top bar holds the mark, the receptionist switcher, the install page link and "Pop out"; the
-// call alert banner sits above every screen.
+// The top bar holds the mark, the receptionist switcher, the install and devices links, "Pop out"
+// and "Sign out"; the call alert banner sits above every screen.
 import { useEffect, useState } from 'react';
-import { Link, Redirect, Route, Switch, useRoute } from 'wouter';
+import { Link, Redirect, Route, Switch, useRoute, useRouter } from 'wouter';
 import type { ReceptionistSummary } from '../api/operations';
+import { signOut } from '../api/sign-out';
 import { Button } from '../components/Button';
 import { Mark } from '../components/Mark';
 import { StatusLine } from '../components/StatusLine';
 import { CallAlerts } from '../notify/CallAlerts';
+import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
 import { useMediaQuery, WIDE } from './media';
 import { HOME, routes } from './routes';
@@ -81,11 +83,27 @@ function Switcher() {
   );
 }
 
-function popOut() {
-  window.open(HOME, POPOUT_NAME, POPOUT_FEATURES);
+function SignOutButton() {
+  const { client, session } = useServices();
+  const [busy, setBusy] = useState(false);
+  // Signing out clears the session, and the app shows the sign-in screen.
+  const onClick = async () => {
+    setBusy(true);
+    await signOut(client, session);
+  };
+  return (
+    <Button variant="secondary" disabled={busy} onClick={onClick}>
+      Sign out
+    </Button>
+  );
+}
+
+function popOut(base: string) {
+  window.open(`${base}${HOME}`, POPOUT_NAME, POPOUT_FEATURES);
 }
 
 export function Shell() {
+  const { base } = useRouter();
   const wide = useMediaQuery(WIDE);
   const poppedOut = typeof window !== 'undefined' && window.name === POPOUT_NAME;
 
@@ -111,6 +129,9 @@ export function Shell() {
         <Route path={INSTALL_PATH}>
           <InstallHint />
         </Route>
+        <Route path={DEVICES_PATH}>
+          <Devices />
+        </Route>
         <Route>
           <Redirect to={HOME} replace />
         </Route>
@@ -129,11 +150,15 @@ export function Shell() {
         <Link href={INSTALL_PATH} className="small">
           Install
         </Link>
+        <Link href={DEVICES_PATH} className="small">
+          Devices
+        </Link>
         {poppedOut ? null : (
-          <Button variant="secondary" onClick={popOut}>
+          <Button variant="secondary" onClick={() => popOut(base)}>
             Pop out
           </Button>
         )}
+        <SignOutButton />
       </header>
       {wide ? (
         <>

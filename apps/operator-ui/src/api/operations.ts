@@ -36,6 +36,8 @@ export interface CallSummary {
   outcome: CallOutcome;
   message_id: string | null;
   recording_state: 'on' | 'off' | 'stopped';
+  /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
+  recording_mode: 'audio' | 'transcript_only' | null;
 }
 
 /**
@@ -47,6 +49,8 @@ export interface CallRecord extends CallSummary {
   rules_hash: string;
   counters: Record<string, number>;
   transcript_stopped_at_turn: number | null;
+  /** The carrier's id of the audio recording; null when none was made or the token lacks `read_sensitive`. */
+  audio_recording_id: string | null;
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
@@ -77,6 +81,16 @@ export interface CallEvent {
   sessionId: string;
   at: string;
   data: Record<string, unknown>;
+}
+
+/** One signed-in browser as `ui.sessions.list` returns it. */
+export interface UiSessionSummary {
+  id: string;
+  device: string;
+  receptionists: string[];
+  scopes: string[];
+  created_at: string;
+  expires_at: string;
 }
 
 /** One field of a wizard step as `wizard.next` returns it (the foundation's plan field). */
@@ -157,6 +171,9 @@ export interface Operations {
     input: { slug: string; id: string };
     output: { id: string; read_at: string; changed: boolean };
   };
+  'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
+  'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
+
   'wizard.next': {
     input: { slug?: string; capability?: string; preset?: string; answers: WizardAnswers };
     output: WizardNext;

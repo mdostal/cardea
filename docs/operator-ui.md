@@ -112,10 +112,46 @@ background with its stream connected; push to a closed app is out of scope.
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
   `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
-- The bearer travels in the `Authorization` header only, never in an address or a cookie, and the
-  session keeps it in memory. A 401 signs out; a `confirm_required` answer shows the exact text and
+- The bearer travels in the `Authorization` header only, never in an address or a cookie (see
+  "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
   sends the call again with it once accepted; HTTP 202 is a pending approval to finish at the terminal
   with `cardea approve <id>`.
+
+## Signing in
+
+The operator listener serves the built app under `/ui/` (any path below it falls back to
+`index.html`, so a reload on `/ui/calls` works) with the CSP above plus `X-Content-Type-Options:
+nosniff` and `Referrer-Policy: no-referrer`. When `apps/operator-ui/dist` is missing, `/ui/` is a plain
+page naming `npm run build --workspace @cardea/operator-ui`. The public listener never serves it.
+
+- **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+  `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
+  limits the receptionists; `--name <label>` names the device); it prints the address and an
+  eight-character code once. The screen posts `{code, device, remember}` as JSON to
+  `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
+  JSON request with a Host the listener answers to, is rate limited, and answers every failure with
+  a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
+  pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
+  token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
+  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it.
+- **Staying signed in.** `src/api/session.ts` keeps the token in memory and in `sessionStorage`
+  (12 hours, gone when the tab closes). With "stay signed in on this device" ticked it uses
+  `localStorage` instead and the token lasts 30 days. The server re-reads the token's record on every
+  request, so expiry and revocation take effect at once.
+- **Revoking a device.** "Sign out" in the top bar calls `ui.sessions.revoke` for this browser's own
+  session, then forgets the token. The "Devices" page (`/devices`, linked from the top bar;
+  `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
+  out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
+  `cardea ui sessions revoke <id>`.
+- **A phone on the network.** The operator listener is loopback by default. A phone needs an https
+  address of your own in front of it (a private tunnel or a reverse proxy), with that host name in
+  `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. Plain http over the network
+  (`CARDEA_HOST=0.0.0.0`) works as a page but sends the token unencrypted, and the browser will not
+  install the app or show notifications there.
+- **Until the operator API lands (f6b).** The listener serves `POST /api/v1/operations/<name>` for
+  `ui.sessions.list` and `ui.sessions.revoke` only; every other operation answers 404, and an
+  admin operation from a browser token answers 403 `approval_required`. Limiting a browser token to
+  its paired receptionists is enforced once the other operations are served.
 
 ## Event stream
 
@@ -283,9 +319,9 @@ variable name appears there.
 
 `npm run ui:e2e` builds the app, serves it from `e2e/fake-server.mjs` (a stand-in listener on a free
 local port, with the CSP above) and opens it in headless Chromium at 400 x 720 and at 1200 px. It
-checks the shell, the navigation and both layouts, with no CSP violation and no request to another
-origin. A production build starts signed out until `ui-auth-session` lands, so the switcher shows
-"Receptionists unavailable".
+signs in with a pairing code on the sign-in screen (the stand-in accepts a fixed sample code), then
+checks the shell, the navigation, the receptionist switcher and both layouts, with no CSP violation
+and no request to another origin.
 
 Without an installed browser it prints `skipped: no browser installed` and exits 0. Install one with
 `npx playwright-core install chromium-headless-shell`, or point `CARDEA_UI_E2E_CHROMIUM` at an existing

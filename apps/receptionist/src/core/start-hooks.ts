@@ -27,7 +27,9 @@ export interface StartHook {
 
 /**
  * The hooks of this build, in start order. The public-address hook (`tunnel/start-hook.ts`), the
- * phone channel and LiveKit each add one line here in their own story.
+ * phone channel and LiveKit each add one line here in their own story. Local voice
+ * (`channels/local/voice-start-hook.ts`) joins once the composition root opens receptionists with
+ * their hosts; `cardea talk --voice` runs it meanwhile.
  */
 export const startHooks: readonly StartHook[] = Object.freeze([]);
 

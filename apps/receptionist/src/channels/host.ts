@@ -21,7 +21,8 @@ import {
 } from '@cardea/conversation';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
-import type { ConversationHost, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import type { HostRecording } from '../recording/host.js';
 import { createScreeningPolicy, type ScreeningPolicyHandle } from '../screening/index.js';
 
 export type HostMode = 'screen' | 'message_only';
@@ -59,6 +60,13 @@ export interface ConversationHostDeps {
    */
   monitorFactory(info: HostSessionInfo): ConversationMonitor;
   limits: ConversationLimits;
+  /**
+   * The receptionist's recording (s1-recording-minimum): the default decides how each session is
+   * recorded, a caller's request to stop is detected on every party turn before the model sees it,
+   * and a receptionist whose recording question is unanswered gets no session. Absent, nothing is
+   * recorded or kept by this host.
+   */
+  recording?: HostRecording;
 }
 
 /** A `LiveConversation` as the host builds it: the contact, the mode and the opening line are always set. */
@@ -103,6 +111,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const policy = makePolicy(effective);
       const rules = policy.rules();
       const sessionId = deps.newId();
+      // First: an unanswered recording question refuses the session before anything is built.
+      const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
+      const llm = await deps.llm();
       const info: HostSessionInfo = Object.freeze({ sessionId, contact, mode, rulesText: rules.text, config });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
       const monitor = deps.monitorFactory(info);
@@ -112,7 +123,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         engine: {
           rules,
           limits: deps.limits,
-          llm: await deps.llm(),
+          llm: recording ? recording.llm(llm) : llm,
           guard,
           clock: deps.clock,
           allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
@@ -132,16 +143,25 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       const live = await calls.begin({ channelSessionRef, contact, mode });
 
+      const openingLine = policy.openingLine(mode);
       return Object.freeze({
         sessionId: live.sessionId,
-        handler: live.handler,
+        handler: recording ? recording.handler(live.handler) : live.handler,
         signal: live.signal,
         tick: () => live.tick(),
         outcome: () => live.outcome(),
-        finish: live.finish,
+        finish: recording
+          ? async (how: EndHow) => {
+              try {
+                return await live.finish(how);
+              } finally {
+                await recording.finish();
+              }
+            }
+          : live.finish,
         contact,
         mode,
-        openingLine: policy.openingLine(mode),
+        openingLine: recording ? recording.openingLine(openingLine) : openingLine,
       });
     },
   };
