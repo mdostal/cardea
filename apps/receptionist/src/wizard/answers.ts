@@ -270,6 +270,26 @@ function readEntries(text: string, source: string): Entry[] {
 
 const REFUSED_TOKENS: Readonly<Record<string, string>> = { tag: 'a tag', anchor: 'an anchor', alias: 'an alias' };
 
+/**
+ * Parses `text` with the answers file's strict rules (tags, anchors and aliases refused, duplicate
+ * keys refused) and returns the plain value it holds. Other strict files (the knowledge import) read
+ * through this, so they share one safe YAML reading. Throws `AnswersFileError` naming the position.
+ */
+export function parseStrictYaml(text: string, source: string): unknown {
+  const lines = new LineCounter();
+  const doc = parseDocument(text, { lineCounter: lines, prettyErrors: false, strict: true, uniqueKeys: true });
+  const at = (offset: number): Position => lines.linePos(offset);
+  const [refused] = refusedTokens([...new Parser().parse(text)]);
+  if (refused !== undefined) {
+    throw new AnswersFileError(source, `${REFUSED_TOKENS[refused.type]} is not allowed in this file.`, {
+      position: at(refused.offset),
+    });
+  }
+  const [error] = [...doc.errors, ...doc.warnings];
+  if (error !== undefined) throw new AnswersFileError(source, error.message, { position: at(error.pos[0]) });
+  return doc.toJS({ maxAliasCount: 0 });
+}
+
 /** Every tag, anchor and alias token in a parsed token tree, in source order. */
 function refusedTokens(
   tree: unknown,

@@ -73,6 +73,7 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
+import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
@@ -215,6 +216,7 @@ export function instanceServices(
       bind: (home, slug) => phone.bind(home, slug),
     },
     tunnelStatus: readTunnelStatus,
+    knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     ...mechanism.services,
     showSettings,

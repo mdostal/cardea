@@ -35,3 +35,4 @@ coverage/
 # Local instance homes and their secrets are runtime state, never source (PANT-2227).
 apps/receptionist/instance/
 secrets.env
+apps/scratch/

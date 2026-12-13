@@ -1,0 +1,51 @@
+// Opens the operator knowledge of one receptionist (M5-K): entries in the receptionist's own
+// built-in store whatever memory adapter is selected, contacts in the selected adapter's graph.
+import type { AdapterDescriptor, MemoryCapability } from '@cardea/conversation';
+import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import { createKnowledgeService, type KnowledgeAccess } from '../knowledge/service.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
+import type { HomePath, Slug } from '../store/slug.js';
+import { storeForScopeStorage } from '../store/storage.js';
+import type { AdapterMechanism } from './main.js';
+
+/** The built-in store's key of a record that names no contact (see `createBuiltinMemory`). */
+const publicSlot = (key: string): string => `e:${JSON.stringify([null, key])}`;
+
+export async function openKnowledge(
+  mechanism: Pick<AdapterMechanism, 'open' | 'registry'>,
+  home: HomePath,
+  slug: Slug,
+): Promise<KnowledgeAccess> {
+  const runtime = mechanism.open(home);
+  try {
+    if ((await runtime.access.receptionist(slug)) === undefined) {
+      throw new Error(`There is no receptionist ${slug}. Run cardea receptionist list to see them.`);
+    }
+    const descriptor =
+      (mechanism.registry.get(MEMORY_BUILTIN_ID) as AdapterDescriptor<'memory'> | undefined) ?? memoryBuiltin;
+    const scope = await runtime.access.scopeFor(slug, descriptor);
+    const storage = scope.storage;
+    const store = storage === undefined ? undefined : storeForScopeStorage(storage);
+    if (storage === undefined || store === undefined) {
+      throw new Error(`The knowledge of ${slug} lives in its own database, which could not be opened.`);
+    }
+    const selected = await runtime.resolver.get(slug, 'memory');
+    const builtin =
+      selected.ok && selected.adapterId === MEMORY_BUILTIN_ID
+        ? (selected.instance as MemoryCapability)
+        : ((await descriptor.create(scope, descriptor.settingsSchema.parse({}))) as MemoryCapability);
+    const contacts = selected.ok
+      ? { adapterId: selected.adapterId, memory: selected.instance as MemoryCapability }
+      : { adapterId: 'memory', reason: `Contacts are not available: ${selected.reason}. Nothing was changed.` };
+    const service = createKnowledgeService({
+      builtin,
+      dropPublicRecord: (key) => storage.delete(publicSlot(key)),
+      contacts,
+      contactSalt: await ensureContactSalt(store),
+    });
+    return { ...service, close: () => runtime.close() };
+  } catch (error) {
+    await runtime.close();
+    throw error;
+  }
+}
