@@ -43,6 +43,8 @@ export interface PhoneRigOptions {
   /** The setup as the settings hold it now, read on every call; default: `config`. */
   screening?: () => ScreeningSetup;
   limits?: ConversationLimits;
+  /** Put around the engine's conversations, as the takeover is in the service. */
+  wrapEngine?: (host: ConversationHost) => ConversationHost;
   /** What the channel reads as its token; default the fake carrier's. */
   authToken?: () => Promise<string | undefined>;
   publicBaseUrl?: string | undefined;
@@ -96,6 +98,7 @@ export function phoneRig(opts: PhoneRigOptions = {}): PhoneRig {
       guardFactory: safety.guardFactory,
       monitorFactory: safety.monitorFactory,
       limits,
+      ...(opts.wrapEngine ? { wrapEngine: opts.wrapEngine } : {}),
     });
 
   const channel = createPhoneTwilioChannel({

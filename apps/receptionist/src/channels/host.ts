@@ -162,6 +162,10 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         outcome: () => live.outcome(),
         noteInterrupted: (heardText: string) => live.noteInterrupted?.(heardText),
         noteActivity: () => live.noteActivity?.(),
+        discard: (how?: EndHow) => {
+          live.discard?.(how);
+          void recording?.finish(); // Never rejects. A session that shares the call's recording only leaves it.
+        },
         finish: recording
           ? async (how: EndHow) => {
               try {
