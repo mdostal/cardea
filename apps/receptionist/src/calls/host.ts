@@ -40,6 +40,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         signal: conversation.signal,
         tick: () => conversation.tick(),
         outcome: () => conversation.outcome(),
+        noteInterrupted: (heardText: string) => conversation.noteInterrupted(heardText),
+        noteActivity: () => conversation.noteActivity(),
         noteExchange: (line: ExchangedLine) => conversation.noteExchange(line),
         finish(how: EndHow) {
           finished ??= (async () => {

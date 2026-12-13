@@ -9,14 +9,15 @@
 import type { ConversationEventBus } from '../events/bus.js';
 import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
-import type { OperationServices, RecordingStopAccess } from '../operations/types.js';
+import type { OperationServices, RecordingAccess } from '../operations/types.js';
+import { RecordingStartError } from '../recording/index.js';
 import type { Slug } from '../store/slug.js';
 import type { TakeoverService } from '../takeover/service.js';
 import { TakeoverError } from '../takeover/types.js';
 
 /** What a receptionist's running host offers an operator. */
 export interface LiveReceptionist {
-  readonly stopRecording: RecordingStopAccess;
+  readonly recording: RecordingAccess;
   /** Absent on a path an operator cannot act on. */
   readonly takeover?: TakeoverService;
 }
@@ -84,10 +85,20 @@ export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJ
       recording: async (_home, slug) => ({
         async stop(sessionId, by) {
           for (const receptionist of of(slug)) {
-            const result = await receptionist.stopRecording.stop(sessionId, by);
+            const result = await receptionist.recording.stop(sessionId, by);
             if (result !== 'not_live') return result;
           }
           return 'not_live';
+        },
+        async start(sessionId, by) {
+          for (const receptionist of of(slug)) {
+            try {
+              return await receptionist.recording.start(sessionId, by);
+            } catch (error) {
+              if (!(error instanceof RecordingStartError && error.code === 'not_live')) throw error;
+            }
+          }
+          throw new RecordingStartError('not_live');
         },
       }),
       takeover: async (_home, slug) => {

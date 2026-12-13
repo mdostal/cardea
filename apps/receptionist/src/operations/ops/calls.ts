@@ -79,6 +79,8 @@ const showOutput = z.strictObject({
     transcript_stopped_at_turn: z.number().int().nullable(),
     /** The carrier's id of the audio recording; withheld like the transcript without `read_sensitive`. */
     audio_recording_id: z.string().nullable(),
+    /** Further recordings of the same call, when the operator started recording again. */
+    more_audio_recording_ids: z.array(z.string()),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
@@ -120,6 +122,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         counters: call.counters,
         transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
         audio_recording_id: sensitive ? call.audioRecordingId : null,
+        more_audio_recording_ids: sensitive ? [...call.moreAudioRecordingIds] : [],
         memory: call.memory,
         sensitive_withheld: !sensitive,
         summary: sensitive ? call.summary : null,

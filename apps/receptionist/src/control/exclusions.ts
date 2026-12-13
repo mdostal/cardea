@@ -90,6 +90,14 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_mcp: STEERED_BY_A_PERSON,
   },
   {
+    name: 'calls.recording.start',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator starts a recording from the operator API and the CLI.',
+    why_not_mcp: 'a recording is started by a person; an AI client can be misled by caller text',
+  },
+  {
     name: 'receptionist.release',
     cli: false,
     api: true,

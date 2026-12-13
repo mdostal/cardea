@@ -35,6 +35,7 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     counters: { turns, tool_calls: 1 },
     transcript_stopped_at_turn: null,
     audio_recording_id: null,
+    more_audio_recording_ids: [],
     memory: null,
     sensitive_withheld: false,
     summary: null,

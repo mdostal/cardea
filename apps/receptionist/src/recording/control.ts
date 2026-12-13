@@ -6,8 +6,9 @@
 // receptionist finds nothing here (D10).
 //
 // `createRecordingControl` builds the engine's `RecordingControl`: its only member is
-// `stop(sessionId)`. Stopping is idempotent and monotonic: nothing here, or anywhere else, starts
-// a recording again or resumes a transcript once it stopped. Who asked (the caller or the operator,
+// `stop(sessionId)`. Stopping is idempotent, and a caller's stop is final for the call: nothing
+// starts a recording again or resumes the transcript after it. Only the operator can start one
+// mid-call (`resumeAudio`, reached through operator-start.ts and nothing else). Who asked (the caller or the operator,
 // and through which surface) is fixed when the control is built, never passed by whoever calls
 // `stop`, so nothing said on a call can choose it.
 import type { RecordingControl } from '@cardea/conversation';
@@ -29,20 +30,29 @@ export interface RecordingFacts {
   recordingState: 'on' | 'stopped';
   transcriptStoppedAtTurn?: number;
   audioRecordingId?: string;
-  /** The turns kept: every turn up to and including the one that asked to stop, none after it. */
+  /** Further carrier recordings of the same call: one for each time the operator started it again. */
+  moreAudioRecordingIds?: readonly string[];
+  /** The turns kept: every turn up to and including the one that asked to stop, and those after the operator started again. */
   turns: readonly StoredTurn[];
 }
 
 /** One real change of recording state: ids and closed words only, never anything that was said. */
 export interface RecordingChange {
   sessionId: string;
-  from: 'recording';
-  to: 'stopped';
+  /** `transcript_only`: text was kept and no audio. */
+  from: 'recording' | 'transcript_only' | 'stopped';
+  to: 'recording' | 'stopped';
   reason: RecordingChangeReason;
   surface?: AuditSurface;
   /** ISO 8601. */
   at: string;
 }
+
+/** Why the operator cannot start a recording, or what became of the start. */
+export type ResumeResult =
+  | { result: 'started'; from: 'transcript_only' | 'stopped' }
+  | { result: 'already_recording' | 'stopped_by_caller' | 'stopped' | 'not_live' }
+  | { result: 'failed'; audioError: unknown };
 
 export interface RecordingSessions {
   /** Starts tracking a session. With `sharedWith`, the session joins that live session's recording (one call, two sessions). */
@@ -61,10 +71,22 @@ export interface RecordingSessions {
    * Flips a live session to stopped and stops its carrier recording. Returns `stopped` for the
    * call that made the change (with the carrier failure, if stopping the audio failed),
    * `already_stopped` for any later one, and `not_live` for a session that is not live here.
+   * A caller's request (`reason`) is final for the call, also when the operator had stopped first.
    */
   stop(
     sessionId: string,
+    reason?: RecordingChangeReason,
   ): Promise<{ result: 'stopped'; audioError?: unknown } | { result: 'already_stopped' | 'not_live' }>;
+  /** True once the caller asked to stop: nothing starts a recording of this call again. */
+  stoppedByCaller(sessionId: string): boolean;
+  /** Why `resumeAudio` would refuse now; undefined when it would start. */
+  resumeRefusal(sessionId: string): 'already_recording' | 'stopped_by_caller' | 'not_live' | undefined;
+  /**
+   * The operator's start: begins a carrier recording on a session that has none or whose recording
+   * the operator stopped, and keeps the transcript from here on. A stop, or the end of the call,
+   * while the carrier is asked wins: what was started is stopped again.
+   */
+  resumeAudio(sessionId: string, start: () => Promise<AudioHandle>): Promise<ResumeResult>;
   /** Why the model should be told recording stopped, once per stop; undefined when there is nothing to tell. */
   takeNotice(sessionId: string): RecordingChangeReason | undefined;
   /** Sets the reason the next `takeNotice` reports. */
@@ -83,8 +105,13 @@ interface Entry {
   turns: StoredTurn[];
   stoppedAtTurn?: number;
   audio?: Promise<AudioHandle | undefined>;
-  audioRecordingId?: string;
+  /** Every carrier recording of the call, in order. */
+  audioRecordingIds: string[];
   notice?: RecordingChangeReason;
+  stoppedByCaller: boolean;
+  /** How often a stop was asked for, so one asked while a start is in flight is seen. */
+  stopRequests: number;
+  resuming: boolean;
   /** Session ids that share this entry; the entry ends when its first (owning) session does. */
   owner: string;
 }
@@ -93,7 +120,11 @@ interface Entry {
 export const ENDED_SESSIONS_KEPT = 200;
 
 export function createRecordingSessions(
-  opts: { warn?(error: unknown, message: string): void } = {},
+  opts: {
+    warn?(error: unknown, message: string): void;
+    /** The carrier did not start the recording the call was announced with; it keeps a transcript only. */
+    onAudioFailed?(sessionId: string): void;
+  } = {},
 ): RecordingSessions {
   const entries = new Map<string, Entry>();
   const ended: string[] = [];
@@ -104,6 +135,13 @@ export function createRecordingSessions(
     if (handle !== undefined) await handle.stop();
   };
 
+  const refusal = (entry: Entry): 'already_recording' | 'stopped_by_caller' | 'not_live' | undefined => {
+    if (!entry.live) return 'not_live';
+    if (entry.stoppedByCaller) return 'stopped_by_caller';
+    if (entry.resuming || (entry.state === 'recording' && entry.mode === 'audio')) return 'already_recording';
+    return undefined;
+  };
+
   return {
     open(sessionId, init) {
       const shared = init.sharedWith === undefined ? undefined : entries.get(init.sharedWith);
@@ -111,7 +149,17 @@ export function createRecordingSessions(
         entries.set(sessionId, shared);
         return;
       }
-      entries.set(sessionId, { mode: init.mode, state: 'recording', live: true, turns: [], owner: sessionId });
+      entries.set(sessionId, {
+        mode: init.mode,
+        state: 'recording',
+        live: true,
+        turns: [],
+        owner: sessionId,
+        audioRecordingIds: [],
+        stoppedByCaller: false,
+        stopRequests: 0,
+        resuming: false,
+      });
     },
     state: (sessionId) => {
       const entry = entries.get(sessionId);
@@ -134,9 +182,10 @@ export function createRecordingSessions(
           // No audio exists for this call, so the record must not say there is.
           entry.mode = 'transcript_only';
           warn(error, 'the carrier recording could not be started; this call keeps a transcript only');
+          if (entry.live && entry.state === 'recording') opts.onAudioFailed?.(sessionId);
           return undefined;
         }
-        entry.audioRecordingId = handle.recordingId;
+        entry.audioRecordingIds.push(handle.recordingId);
         // Stopped, or over, while the start was in flight: the recording must not outlive that.
         if (entry.state === 'stopped' || !entry.live) {
           await handle.stop().catch((error) => warn(error, 'a carrier recording could not be stopped'));
@@ -145,9 +194,44 @@ export function createRecordingSessions(
       })();
       await entry.audio;
     },
-    async stop(sessionId) {
+    stoppedByCaller: (sessionId) => entries.get(sessionId)?.stoppedByCaller ?? false,
+    resumeRefusal(sessionId) {
+      const entry = entries.get(sessionId);
+      return entry === undefined ? 'not_live' : refusal(entry);
+    },
+    async resumeAudio(sessionId, start) {
+      const entry = entries.get(sessionId);
+      const refused = entry === undefined ? 'not_live' : refusal(entry);
+      if (entry === undefined || refused !== undefined) return { result: refused ?? 'not_live' };
+      const asked = entry.stopRequests;
+      entry.resuming = true;
+      let handle: AudioHandle;
+      try {
+        handle = await start();
+      } catch (audioError) {
+        return { result: 'failed', audioError };
+      } finally {
+        entry.resuming = false;
+      }
+      entry.audioRecordingIds.push(handle.recordingId);
+      if (entry.stopRequests !== asked || !entry.live) {
+        await handle.stop().catch((error) => warn(error, 'a carrier recording could not be stopped'));
+        return { result: entry.stoppedByCaller ? 'stopped_by_caller' : entry.live ? 'stopped' : 'not_live' };
+      }
+      const from = entry.state === 'stopped' ? 'stopped' : 'transcript_only';
+      entry.audio = Promise.resolve(handle);
+      entry.mode = 'audio';
+      entry.state = 'recording';
+      entry.stoppedAtTurn = undefined;
+      // The stop the model was to be told about no longer holds.
+      entry.notice = undefined;
+      return { result: 'started', from };
+    },
+    async stop(sessionId, reason) {
       const entry = entries.get(sessionId);
       if (!entry?.live) return { result: 'not_live' };
+      entry.stopRequests += 1;
+      if (reason === 'caller_request') entry.stoppedByCaller = true;
       if (entry.state === 'stopped') return { result: 'already_stopped' };
       // The state flips before anything is awaited: a second request finds it stopped.
       entry.state = 'stopped';
@@ -187,11 +271,13 @@ export function createRecordingSessions(
     facts(sessionId) {
       const entry = entries.get(sessionId);
       if (entry === undefined) return undefined;
+      const [firstId, ...moreIds] = entry.audioRecordingIds;
       return {
         recordingMode: entry.mode,
         recordingState: entry.state === 'stopped' ? 'stopped' : 'on',
         ...(entry.stoppedAtTurn === undefined ? {} : { transcriptStoppedAtTurn: entry.stoppedAtTurn }),
-        ...(entry.audioRecordingId === undefined ? {} : { audioRecordingId: entry.audioRecordingId }),
+        ...(firstId === undefined ? {} : { audioRecordingId: firstId }),
+        ...(moreIds.length === 0 ? {} : { moreAudioRecordingIds: moreIds }),
         turns: entry.turns.map((turn) => ({ ...turn })),
       };
     },
@@ -235,7 +321,7 @@ export function createRecordingControl(deps: RecordingControlDeps): RecordingCon
   const now = deps.now ?? (() => new Date().toISOString());
   return Object.freeze({
     async stop(sessionId: string): Promise<void> {
-      const outcome = await deps.sessions.stop(sessionId);
+      const outcome = await deps.sessions.stop(sessionId, deps.reason);
       if (outcome.result !== 'stopped') return;
       deps.sessions.noteStopped(sessionId, deps.reason);
       const change: RecordingChange = {

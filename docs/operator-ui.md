@@ -202,8 +202,8 @@ and `stored` (`false` when the line is not kept, for example after recording sto
   view per session: sorted by `seq`, one copy of each, unknown event types ignored. A resume after a
   drop therefore never doubles a line.
 - **Header**: a running timer (`role="timer"`, stopped at the call's end), the caller through
-  `UntrustedText` inline, the short call id, the channel, the recording state and the monitor line
-  ("monitor ok" or the last verdict in words).
+  `UntrustedText` inline, the short call id, the channel and the monitor line ("monitor ok" or the last
+  verdict in words). Once the call ended it also says how it was recorded.
 - **Transcript**: an `ol` with `role="log"` and `aria-live="polite"`. Caller lines go through
   `UntrustedText` ("Caller, untrusted data"); Cardea's and the operator's lines are plain text nodes.
   Decisions, forwards, messages, recording and takeover changes show as short event lines. A line the
@@ -248,6 +248,11 @@ call fills the window: the transcript scrolls and the controls stay under it.
 - **The line** has at most 500 characters. After a send the box is empty and off for two seconds, the
   server's limit, and keeps the cursor so a phone keeps its keyboard. A line that was refused comes back
   into the box.
+- **Recording** (`RecordingToggle.tsx`) has its own line above the transcript: "Recording: on", "transcript
+  only", "stopped by the caller" or "stopped by you". "Stop recording" (`calls.recording.stop`) and "Start
+  recording" (`calls.recording.start`) both ask first. Start is there only on a call that can record
+  audio, and never after the caller asked to stop; the caller hears the announcement before it starts
+  ([recording.md](recording.md#the-operator-can-stop-it-and-start-it)).
 - **What is off says why**: "not available on this channel" for a control the call does not list in
   `controls`, no forward target set up, or a put-through that already failed. The target's label comes
   from `forward_target` in `calls.live.list`; a label that could be a number is shown as "the forward

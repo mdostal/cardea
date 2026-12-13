@@ -37,6 +37,8 @@ export interface StoredCall {
   recordingMode: 'audio' | 'transcript_only' | null;
   /** The carrier's id of the audio recording; null when no audio was recorded. */
   audioRecordingId: string | null;
+  /** The ids of further recordings of the call, when the operator stopped and started it again. */
+  moreAudioRecordingIds: readonly string[];
   summary: string | null;
   memory: string | null;
   messageId: string | null;

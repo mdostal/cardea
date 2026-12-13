@@ -33,6 +33,7 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.say',
   'calls.live.take',
   'calls.live.forward',
+  'calls.recording.start',
   'receptionist.release',
 ] as const;
 

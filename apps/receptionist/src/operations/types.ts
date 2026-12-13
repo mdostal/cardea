@@ -284,13 +284,19 @@ export interface SettingsServices {
   setInstallSetting(home: HomePath, input: { key: string; value: string }, by: ChangeBy): Promise<InstallSetResult>;
 }
 
-/**
- * The recording of one receptionist's live calls, from the process that runs them
- * (s1-recording-minimum). Stop only: nothing starts a recording mid-call.
- */
+/** The operator's stop of one receptionist's live recordings (s1-recording-minimum). */
 export interface RecordingStopAccess {
   /** `not_live` for a session this receptionist does not have live (a finished call, or another receptionist's). */
   stop(sessionId: string, by: { via: OperationVia }): Promise<'stopped' | 'already_stopped' | 'not_live'>;
+}
+
+/**
+ * The recording of one receptionist's live calls, from the process that runs them. `start` is the
+ * operator's alone (ui-recording-toggle, D26): nothing on the conversation path holds it. It
+ * announces first and rejects with a `RecordingStartError`.
+ */
+export interface RecordingAccess extends RecordingStopAccess {
+  start(sessionId: string, by: { via: OperationVia }): Promise<void>;
 }
 
 /**
@@ -326,10 +332,10 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
   /**
-   * The recording stop of one receptionist's live calls (s1-recording-minimum). Absent in a process
-   * that runs no calls (the CLI), where `calls.recording.stop` fails naming why.
+   * The recording controls of one receptionist's live calls. Absent in a process that runs no calls
+   * (the CLI), where `calls.recording.stop` and `.start` fail naming why.
    */
-  recording?(home: HomePath, slug: Slug): Promise<RecordingStopAccess>;
+  recording?(home: HomePath, slug: Slug): Promise<RecordingAccess>;
   /**
    * The operator's controls over one receptionist's live calls (ui-takeover-ops). Absent in a process
    * that runs no calls (the CLI), where the `calls.live.*` controls fail naming why.

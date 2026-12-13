@@ -80,7 +80,15 @@ const GUARD_REASONS = [
 ] as const;
 
 /** The takeover controls an operator may be offered for a session. */
-export const SESSION_CONTROLS = ['say', 'take', 'release', 'forward_now', 'end', 'stop_recording'] as const;
+export const SESSION_CONTROLS = [
+  'say',
+  'take',
+  'release',
+  'forward_now',
+  'end',
+  'stop_recording',
+  'start_recording',
+] as const;
 
 const by = z.enum(['model', 'operator']);
 
@@ -97,6 +105,8 @@ export const EVENT_SCHEMAS = {
       runtimeId: eventId().optional(),
       modelId: eventId().optional(),
       rulesHash: eventId().optional(),
+      /** How the call is recorded as it starts; absent when the host does not say. */
+      recording: z.enum(['audio', 'transcript_only']).optional(),
       controls: z.array(z.enum(SESSION_CONTROLS)),
     }),
     untrusted: untrusted({ caller: untrustedSchema('party') }),
@@ -176,9 +186,10 @@ export const EVENT_SCHEMAS = {
   },
   'recording.state': {
     data: z.strictObject({
-      from: z.enum(['recording', 'stopped']),
-      to: z.enum(['recording', 'stopped']),
-      reason: z.enum(['caller_request', 'operator']),
+      // `transcript_only`: text is kept and no audio; `to` is that only when the carrier did not start.
+      from: z.enum(['recording', 'transcript_only', 'stopped']),
+      to: z.enum(['recording', 'transcript_only', 'stopped']),
+      reason: z.enum(['caller_request', 'operator', 'carrier_failed']),
     }),
     untrusted: untrusted({}),
   },

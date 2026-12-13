@@ -64,6 +64,8 @@ export interface CallRecord extends CallSummary {
   transcript_stopped_at_turn: number | null;
   /** The carrier's id of the audio recording; null when none was made or the token lacks `read_sensitive`. */
   audio_recording_id: string | null;
+  /** Further recordings of the same call, one for each time the operator started it again. */
+  more_audio_recording_ids: string[];
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
@@ -202,6 +204,11 @@ export interface Operations {
     output: { session_id: string; target_id: string; simulated: boolean };
   };
   'calls.live.end': { input: LiveCallRef; output: { session_id: string; ended: true; changed: boolean } };
+  'calls.recording.stop': {
+    input: LiveCallRef;
+    output: { session_id: string; recording: 'stopped'; changed: boolean };
+  };
+  'calls.recording.start': { input: LiveCallRef; output: { session_id: string; recording: 'recording' } };
   'calls.events': { input: { slug: string; call_id: string; limit?: number }; output: { events: CallEvent[] } };
   'messages.list': { input: { slug: string; unread?: boolean; limit?: number }; output: { messages: MessageRecord[] } };
   'messages.show': { input: { slug: string; id: string }; output: { message: MessageRecord } };

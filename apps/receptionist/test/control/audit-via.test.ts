@@ -76,6 +76,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', session_id: 'call-1' },
     output: { session_id: 'call-1', recording: 'stopped', changed: true },
   },
+  'calls.recording.start': {
+    input: { slug: 'studio', session_id: 'call-1' },
+    output: { session_id: 'call-1', recording: 'recording' },
+  },
   'calls.live.say': {
     input: { slug: 'studio', session_id: 'call-1', line: 'One moment please.' },
     output: { session_id: 'call-1', spoken: true, mode: 'model' },

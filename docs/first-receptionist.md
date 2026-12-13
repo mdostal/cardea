@@ -78,7 +78,7 @@ cardea start
 
 - A caller who fits your criteria is forwarded to your number. Your phone rings, you hear "Press 1 to accept", and the caller is connected when you press 1.
 - A caller who does not fit, or whom you do not answer, leaves a message. `cardea messages list <slug>` shows it with a summary.
-- A caller who says "please stop recording" has the recording stopped for that call.
+- A caller who says "please stop recording" has the recording stopped for that call, and you cannot turn it back on. You can stop it yourself from the live panel, and start it again.
 
 If the purchase or the binding failed during setup, the receptionist still exists and its phone path is `pending`. `cardea doctor` fails and names the command that finishes it:
 

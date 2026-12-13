@@ -19,6 +19,7 @@ import { phoneWiring } from '../../src/phone/wiring.js';
 import {
   type CallRecorder,
   createHostRecording,
+  createOperatorRecordingStart,
   createOperatorRecordingStop,
   createRecordingControl,
   createRecordingSessions,
@@ -148,6 +149,12 @@ export interface Wired {
   /** Every real change of recording state, as the event stream would be told. */
   changes: RecordingChange[];
   operatorStop: ReturnType<typeof createOperatorRecordingStop>;
+  /** The operator's start, announcing through `announced`. */
+  operatorStart: ReturnType<typeof createOperatorRecordingStart>;
+  /** Every announcement the operator's start spoke, as it was spoken. */
+  announced: { sessionId: string; line: string }[];
+  /** Runs when an announcement is spoken, before the recorder is asked; may throw like a closed call. */
+  onAnnounce?: (sessionId: string) => void | Promise<void>;
   warnings: string[];
   /** Also tells `listener` of every change, as the composition root tells the event stream. */
   listen(listener: (change: RecordingChange) => void): void;
@@ -207,15 +214,30 @@ export function wireRecording(
     ...(recorder ? { recorder } : {}),
     warn: (_error, message) => warnings.push(message),
   });
-  return {
+  const announced: Wired['announced'] = [];
+  const wired: Wired = {
     sessions,
     recording,
     callerStops,
     changes,
     operatorStop: createOperatorRecordingStop({ sessions, audit, onChange }),
+    operatorStart: createOperatorRecordingStart({
+      sessions,
+      audit,
+      onChange,
+      audioStarter: (sessionId) => recording.audioStarter(sessionId),
+      async announce(sessionId, line, after) {
+        announced.push({ sessionId, line });
+        await wired.onAnnounce?.(sessionId);
+        return after();
+      },
+      warn: (_error, message) => warnings.push(message),
+    }),
+    announced,
     warnings,
     listen: (listener) => void listeners.push(listener),
   };
+  return wired;
 }
 
 type OutcomeEntry = Parameters<OutcomeSink['record']>[0];

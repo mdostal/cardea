@@ -125,9 +125,35 @@ describe('a browser signed in with a pairing code', () => {
     await call.bridgedCallEnds();
   });
 
+  it('stops and starts the recording of a live call, each with its exact confirmation', async () => {
+    const p = await service();
+    const { call, id, input } = await liveCall(p);
+    const browser = await signInBrowser(p);
+    for (const [name, confirm, state] of [
+      [
+        'calls.recording.stop',
+        `Stop recording live call ${id} of ${SLUG}? Nothing said after this is kept unless you start recording again.`,
+        'stopped',
+      ],
+      [
+        'calls.recording.start',
+        `Start recording live call ${id} of ${SLUG}? The caller hears the recording announcement first.`,
+        'recording',
+      ],
+    ] as const) {
+      const asked = await browser.call(name, input);
+      expect(asked.status, name).toBe(409);
+      expect(asked.body.error.confirm, name).toBe(confirm);
+      expect((await p.live())[0]?.recording_state, name).not.toBe(state);
+      expect((await browser.call(name, { ...input, confirm })).status, name).toBe(200);
+      expect((await p.live())[0]?.recording_state, name).toBe(state);
+    }
+    await call.hangUp();
+  });
+
   it('is refused every operation no screen uses, with nothing done', async () => {
     const p = await service();
-    const { relay, input } = await liveCall(p);
+    const { relay } = await liveCall(p);
     const browser = await signInBrowser(p);
     const secrets = readFileSync(secretsPath(p.h.home), 'utf8');
     const inputs: Record<string, object> = {
@@ -139,7 +165,6 @@ describe('a browser signed in with a pairing code', () => {
       'status.get': {},
       'doctor.run': {},
       'token.rotate': { confirm: 'rotate the operator token' },
-      'calls.recording.stop': input,
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
     };
@@ -148,7 +173,6 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
-      'calls.recording.stop',
       'doctor.run',
       'numbers.bind',
       'numbers.buy',
@@ -267,6 +291,8 @@ describe('a browser signed in with a pairing code', () => {
       ['calls.live.release', other],
       ['calls.live.forward', other],
       ['calls.live.end', other],
+      ['calls.recording.stop', other],
+      ['calls.recording.start', other],
       ['calls.list', { slug: SLUG }],
       ['calls.show', { slug: SLUG, id }],
       ['calls.events', other],

@@ -11,7 +11,7 @@ import {
   callsLiveSayOperation,
   callsLiveTakeOperation,
 } from './ops/calls-live.js';
-import { callsRecordingStopOperation } from './ops/calls-recording.js';
+import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import {
@@ -73,6 +73,7 @@ export const ALL_OPERATIONS = [
   callsEventsOperation,
   uiSessionsListOperation,
   uiSessionsRevokeOperation,
+  callsRecordingStartOperation,
   callsRecordingStopOperation,
   callsLiveSayOperation,
   callsLiveTakeOperation,

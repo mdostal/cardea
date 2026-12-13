@@ -40,7 +40,15 @@ const stored = async (p: LivePhone, id: string) => {
 describe('takeover of a call in the running service', () => {
   it('say, take, hold, release and end reach the call, and the record has every line', async () => {
     const { phone: p, call, relay, id, input } = await talking();
-    expect((await p.live())[0]?.controls).toEqual(['say', 'take', 'release', 'forward_now', 'end', 'stop_recording']);
+    expect((await p.live())[0]?.controls).toEqual([
+      'say',
+      'take',
+      'release',
+      'forward_now',
+      'end',
+      'stop_recording',
+      'start_recording',
+    ]);
     p.h.script([reply('Thank you, Riley.'), reply('I am back with you.')]);
     await sayAll(relay, ['Hello, this is Riley Sample.']);
 
@@ -81,7 +89,8 @@ describe('takeover of a call in the running service', () => {
       changed: true,
     });
     await waitFor(() => !relay.isOpen());
-    expect(performance.now() - began).toBeLessThan(500);
+    // A loose bound so a busy build host does not fail it; the 500 ms rule (UI.46) is held in test/takeover/end.test.ts.
+    expect(performance.now() - began).toBeLessThan(3_000);
     await call.sessionEnded();
     expect(relay.handoff()).toMatchObject({ kind: 'end' });
 
@@ -154,7 +163,7 @@ describe('takeover of a call in the running service', () => {
     const again = await call.connect();
     await until(async () => (await p.live()).length === 2);
     const message = (await p.live()).find((row) => row.session_id !== id);
-    expect(message?.controls).toEqual(['say', 'take', 'release', 'end', 'stop_recording']);
+    expect(message?.controls).toEqual(['say', 'take', 'release', 'end', 'stop_recording', 'start_recording']);
     const fallback = { slug: SLUG, session_id: message?.session_id };
     expect((await p.confirmed('calls.live.forward', fallback)).body.error.message).toMatch(/^message_only: /);
     expect((await p.confirmed('calls.live.end', fallback)).status).toBe(200);

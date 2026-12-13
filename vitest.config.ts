@@ -21,9 +21,9 @@ const project = (name: string, root: string) => ({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     setupFiles: [here('./test/setup.ts')],
-    // Process-spawning and store tests need headroom on a saturated build host.
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
+    // Only catches hangs: a saturated build host (load 45+) slows real tests past 30 s.
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
   },
 });
 
@@ -43,8 +43,8 @@ export default defineConfig({
           environment: 'happy-dom',
           setupFiles: [here('./test/setup.ts'), here('./apps/operator-ui/test/support/setup.ts')],
           // Rendering whole screens is slow on a saturated build host too: the same headroom as the rest.
-          testTimeout: 30_000,
-          hookTimeout: 30_000,
+          testTimeout: 120_000,
+          hookTimeout: 120_000,
         },
       },
     ],

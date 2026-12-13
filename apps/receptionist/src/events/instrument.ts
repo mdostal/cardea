@@ -37,6 +37,8 @@ export interface HostEventMeta {
   modelId?: string;
   rulesHash?: string;
   controls?: readonly (typeof SESSION_CONTROLS)[number][];
+  /** How the session is recorded as it starts. */
+  recording?: 'audio' | 'transcript_only';
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
   /**
@@ -47,7 +49,7 @@ export interface HostEventMeta {
 }
 
 /** The per-session part of `HostEventMeta`. */
-export type SessionEventMeta = Pick<HostEventMeta, 'modelId' | 'rulesHash' | 'controls'>;
+export type SessionEventMeta = Pick<HostEventMeta, 'modelId' | 'rulesHash' | 'controls' | 'recording'>;
 
 /** The decorated host's `begin` also takes the caller label as the channel gives it (untrusted). */
 export type BeginInit = Parameters<ConversationHost['begin']>[0] & { callerLabel?: string };
@@ -202,6 +204,7 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           runtimeId: idOrNothing(known.runtimeId),
           modelId: idOrNothing(known.modelId),
           rulesHash: known.rulesHash,
+          ...(known.recording === undefined ? {} : { recording: known.recording }),
           controls: [...(known.controls ?? [])],
         },
         untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
@@ -318,7 +321,7 @@ export function forwardReports(bus: ConversationEventBus): ForwardReports {
   };
 }
 
-/** Publishes a recording stop that already took effect (`RecordingControlDeps.onChange`). */
+/** Publishes a recording change that already took effect (`RecordingControlDeps.onChange`). */
 export function recordingReports(bus: ConversationEventBus) {
   return (change: { sessionId: string } & EventData<'recording.state'>): void => {
     const { sessionId, from, to, reason } = change;

@@ -119,6 +119,10 @@ export interface SessionView {
   verdict: Verdict | null;
   forward: Forward | null;
   recording: 'recording' | 'stopped' | null;
+  /** Whether audio is recorded or a transcript only; null when the stream did not say. */
+  recordingMode: 'audio' | 'transcript_only' | null;
+  /** Why the recording last changed: `caller_request`, `operator` or `carrier_failed`. */
+  recordingReason: string | null;
   takeover: 'model' | 'operator';
   /** The id of the session that holds the conversation (a browser's `ui_...`), while an operator does. */
   holder: string | null;
@@ -168,6 +172,8 @@ function emptyView(event: StreamEvent): SessionView {
     verdict: null,
     forward: null,
     recording: null,
+    recordingMode: null,
+    recordingReason: null,
     takeover: 'model',
     holder: null,
     leaving: null,
@@ -189,6 +195,7 @@ function apply(view: SessionView, event: StreamEvent) {
         : [];
       if (data.mode === 'screen' || data.mode === 'message_only') view.session.mode = data.mode;
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
+      if (data.recording === 'audio' || data.recording === 'transcript_only') view.recordingMode ??= data.recording;
       return;
     }
     case 'turn.heard': {
@@ -260,9 +267,11 @@ function apply(view: SessionView, event: StreamEvent) {
       return;
     }
     case 'recording.state': {
-      const to = data.to === 'stopped' ? 'stopped' : data.to === 'recording' ? 'recording' : null;
-      if (!to) return;
-      view.recording = to;
+      const to = str(data.to);
+      if (to !== 'stopped' && to !== 'recording' && to !== 'transcript_only') return;
+      view.recording = to === 'stopped' ? 'stopped' : 'recording';
+      if (to !== 'stopped') view.recordingMode = to === 'recording' ? 'audio' : 'transcript_only';
+      view.recordingReason = str(data.reason) ?? null;
       view.lines.push({ ...base, kind: 'event', event: 'recording', code: to, reason: str(data.reason) });
       return;
     }

@@ -40,15 +40,39 @@ A caller who says "stop recording", "don't record this call", "turn off the reco
 - The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the recording really stopped.
 - The model is told once, as data: "recording was stopped at the caller's request". It decided nothing.
 - One audit row `recording_state_changed` is written: the session id, `recording` to `stopped`, the reason. It holds nothing that was said.
-- It is final for that call. Saying it twice does nothing more.
+- It is final for that call: the operator cannot start it again either. Saying it twice does nothing more.
 
 A caller cannot start a recording, turn one back on, or change any setting, whatever they say and whatever the model answers: the model has no action for recording, and the only control the conversation holds is `stop`.
 
-## The operator can stop it too
+## The operator can stop it, and start it
 
-`cardea calls recording-stop <slug> <session-id>` (operation `calls.recording.stop`, on the CLI, the operator API and MCP) stops the recording of a live call through the same control. It needs the `write` scope and a confirmation, the audit row names the surface it came through, and the model is told "recording was stopped by the operator". A call that is not live fails with `call_not_live`. There is no operation that starts a recording during a call. The live calls are in the running service, so the operator API of `cardea start` is where this works; the CLI command is another process and says so.
+| | Caller | Operator |
+| --- | --- | --- |
+| Stop | by asking on the call; final for the call | `calls.recording.stop`, on the CLI, the operator API and MCP |
+| Start | never | `calls.recording.start`, on the CLI and the operator API; never after the caller asked to stop |
 
-A caller who asks while an operator holds the conversation ([takeover.md](takeover.md)) is obeyed the same way and hears the same sentence. The operator's own lines are kept and dropped like the receptionist's.
+Both act on one live call, need the `write` scope and a confirmation, and write one `recording_state_changed` audit row with the surface they came through. In the browser they are "Stop recording" and "Start recording" on the live panel ([operator-ui.md](operator-ui.md#the-controls-of-a-live-call)).
+
+**Stop** (`cardea calls recording-stop <slug> <session-id>`) does what the caller's request does, and the model is told "recording was stopped by the operator". You can start again later in the call, unless the caller asks to stop as well.
+
+**Start** (`cardea calls recording-start <slug> <session-id>`) is for a call whose default is off, or that you stopped. The caller hears the announcement above, word for word, and only then is the carrier asked to record. There is no way to leave the announcement out. From then on the transcript is kept too; what was said while recording was stopped stays unkept, and the record does not say how much that was. Each start is a recording of its own at the carrier: `calls.show` lists the first id as `audio_recording_id` and the others in `more_audio_recording_ids`.
+
+A refused start changes nothing and answers with one of these codes:
+
+| Code | Why |
+| --- | --- |
+| `stopped_by_caller` | The caller asked not to be recorded. It holds for the rest of the call |
+| `already_recording` | Audio is being recorded already |
+| `unsupported_by_runtime` | This channel or voice runtime cannot record audio, or cannot speak the announcement |
+| `stopped` | Somebody stopped it again before the carrier had started |
+| `carrier_failed` | The carrier did not start it. The caller has heard the announcement, and nothing is recorded |
+| `not_live` | This receptionist has no such live call |
+
+Starting is not an MCP tool: whether a person is recorded is decided by a person. The live calls are in the running service, so both work through the operator API of `cardea start`; the CLI commands run in another process and say so.
+
+A caller who asks to stop while an operator holds the conversation ([takeover.md](takeover.md)) is obeyed the same way and hears the same sentence. The operator's own lines are kept and dropped like the receptionist's.
+
+Every change is a `recording.state` event with `from`, `to` and the reason: `caller_request`, `operator`, or `carrier_failed` when the carrier did not start the recording a call began with, which then keeps a transcript only.
 
 ## Consent and retention are the operator's to decide
 
@@ -57,6 +81,6 @@ A caller who asks while an operator holds the conversation ([takeover.md](takeov
 
 ## In this version
 
-- The phone channel is not registered with `cardea start` yet (see `docs/phone.md`), so the stored default takes effect where a host is built with the receptionist's recording, which the setup wizard path will do. `cardea dev-phone` has no stored settings and reads `"recordAudio": true` from its config file instead (off when left out).
+- `cardea start` records as the receptionist's stored default says. `cardea dev-phone` has no stored settings and reads `"recordAudio": true` from its config file instead (off when left out).
 - `cardea talk` and `cardea talk --voice` keep nothing after the session, as before.
-- Starting a carrier recording while the call is connected to the conversation relay has been tested against a fake carrier only. The first real call with audio on must check that the announcement is heard, that the carrier shows the recording, and that it stops when asked.
+- Starting a carrier recording while the call is connected to the conversation relay, at the start of a call or later, has been tested against a fake carrier only. The first real call with audio on must check that the announcement is heard, that the carrier shows the recording, that it stops when asked, and that you can start it again.

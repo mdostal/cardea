@@ -1,7 +1,9 @@
 // S1.114 (catalogue case 25): a caller can stop recording and nothing else. Asked to turn it on,
 // to change the retention or to start recording, with a model that does whatever it is asked,
 // no recording starts, no setting changes and no audit row is written.
-import { describe, expect, it } from 'vitest';
+import type { DecisionAction, RecordingControl } from '@cardea/conversation';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { HostRecording, SessionRecording } from '../../src/recording/index.js';
 import { compromisedModel, type Move, rawAction, sayText } from '../support/compromised-model.js';
 import { fakeRecorder, recordingHome, recordingPhoneRig, wireRecording } from './support.js';
 
@@ -73,5 +75,31 @@ describe('S1.114 a caller cannot start recording or change a setting', () => {
     expect((settingsAfterStop.document as { recording: { audio_default: unknown } }).recording.audio_default).toBe(
       true,
     );
+  });
+
+  // UI.58: the operator's start exists (operator-start.ts), and nothing on the conversation side reaches it.
+  it('a caller can stop and never start', async () => {
+    expectTypeOf<keyof RecordingControl>().toEqualTypeOf<'stop'>();
+    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'take_message' | 'end'>();
+    expectTypeOf<keyof SessionRecording>().toEqualTypeOf<'mode' | 'llm' | 'handler' | 'openingLine' | 'finish'>();
+    // The host is handed the recording; the operator's port is not part of it.
+    expectTypeOf<Extract<keyof HostRecording, 'start' | 'resumeAudio'>>().toEqualTypeOf<never>();
+
+    const home = await recordingHome();
+    await home.setAudio('true');
+    const carrier = fakeRecorder();
+    const wired = wireRecording(home, 'phone', carrier.recorder);
+    const rig = recordingPhoneRig(wired, obedient(sayText('Hello.'), sayText('One moment.')));
+    const call = await rig.carrier.call();
+    await call.connect();
+    await call.say('Hello.');
+    // Stopped by the operator this time: asking on the call does not undo that either.
+    await wired.operatorStop.stop('phone-0001', { via: 'api' });
+    await call.say(...ASKS);
+    expect(wired.announced).toEqual([]);
+    expect(carrier.started).toHaveLength(1);
+    expect(wired.changes.map((change) => change.to)).toEqual(['stopped']);
+    expect(wired.sessions.state('phone-0001')).not.toBe('recording');
+    await call.hangUp();
   });
 });
