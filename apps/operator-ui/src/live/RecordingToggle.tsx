@@ -22,6 +22,17 @@ export function recordingLine(view: Pick<SessionView, 'recording' | 'recordingMo
     : 'Recording: transcript only';
 }
 
+/** The warning while the carrier has not confirmed a stop; null when there is nothing to warn about. */
+export function carrierWarning(view: Pick<SessionView, 'recordingCarrier'>): string | null {
+  if (view.recordingCarrier === 'unconfirmed') {
+    return 'The carrier has not confirmed that the audio recording stopped. Cardea is trying again.';
+  }
+  if (view.recordingCarrier === 'never_confirmed') {
+    return 'The carrier never confirmed that the audio recording stopped. Check the recording at the carrier.';
+  }
+  return null;
+}
+
 const SHEETS = {
   stop: {
     title: 'Stop recording this call?',
@@ -60,6 +71,7 @@ export function RecordingToggle({ slug, view }: { slug: string; view: SessionVie
   useEffect(() => () => answer.current?.(false), []);
 
   const state = `${view.recording} ${view.recordingMode} ${view.recordingReason}`;
+  const warning = carrierWarning(view);
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is the change that clears the message
   useEffect(() => setProblem(null), [state]);
 
@@ -97,6 +109,11 @@ export function RecordingToggle({ slug, view }: { slug: string; view: SessionVie
       <p className="recording-state small" role="status">
         {recordingLine(view)}
       </p>
+      {warning ? (
+        <div data-recording-carrier={view.recordingCarrier}>
+          <StatusLine tone="warn">{warning}</StatusLine>
+        </div>
+      ) : null}
       {canStart ? button('start') : null}
       {canStop ? button('stop') : null}
       {problem ? <StatusLine tone="warn">{problem}</StatusLine> : null}

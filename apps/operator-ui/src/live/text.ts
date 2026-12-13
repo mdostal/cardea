@@ -90,6 +90,9 @@ export function eventLineText(line: EventLine): string {
       return `put through to ${target}, result unknown`;
     }
     case 'recording':
+      if (line.code === 'carrier_unconfirmed') return 'the carrier did not confirm the audio stopped, trying again';
+      if (line.code === 'carrier_confirmed') return 'the carrier confirmed the audio stopped';
+      if (line.code === 'carrier_never_confirmed') return 'the carrier never confirmed the audio stopped';
       if (line.code === 'stopped') return 'recording stopped, lines from here are not stored';
       return line.code === 'transcript_only' ? 'the carrier did not start the recording' : 'recording on';
     case 'takeover':

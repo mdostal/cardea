@@ -123,6 +123,11 @@ export interface SessionView {
   recordingMode: 'audio' | 'transcript_only' | null;
   /** Why the recording last changed: `caller_request`, `operator` or `carrier_failed`. */
   recordingReason: string | null;
+  /**
+   * A stop the carrier has not confirmed (`unconfirmed`, still tried again) or never confirmed by the end
+   * of the call (`never_confirmed`): the carrier may still be recording audio. Null once it confirmed.
+   */
+  recordingCarrier: 'unconfirmed' | 'never_confirmed' | null;
   takeover: 'model' | 'operator';
   /** The id of the session that holds the conversation (a browser's `ui_...`), while an operator does. */
   holder: string | null;
@@ -174,6 +179,7 @@ function emptyView(event: StreamEvent): SessionView {
     recording: null,
     recordingMode: null,
     recordingReason: null,
+    recordingCarrier: null,
     takeover: 'model',
     holder: null,
     leaving: null,
@@ -269,10 +275,19 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'recording.state': {
       const to = str(data.to);
       if (to !== 'stopped' && to !== 'recording' && to !== 'transcript_only') return;
-      view.recording = to === 'stopped' ? 'stopped' : 'recording';
-      if (to !== 'stopped') view.recordingMode = to === 'recording' ? 'audio' : 'transcript_only';
-      view.recordingReason = str(data.reason) ?? null;
-      view.lines.push({ ...base, kind: 'event', event: 'recording', code: to, reason: str(data.reason) });
+      const carrier = str(data.carrier);
+      if (carrier === 'unconfirmed' || carrier === 'never_confirmed') view.recordingCarrier = carrier;
+      else if (carrier === 'confirmed') view.recordingCarrier = null;
+      // A report on the carrier alone (stopped, still stopped) changes no state and adds only its own line.
+      if (str(data.from) !== to || carrier === undefined) {
+        view.recording = to === 'stopped' ? 'stopped' : 'recording';
+        if (to !== 'stopped') view.recordingMode = to === 'recording' ? 'audio' : 'transcript_only';
+        view.recordingReason = str(data.reason) ?? null;
+        view.lines.push({ ...base, kind: 'event', event: 'recording', code: to, reason: str(data.reason) });
+      }
+      if (carrier === 'unconfirmed' || carrier === 'confirmed' || carrier === 'never_confirmed') {
+        view.lines.push({ ...base, kind: 'event', event: 'recording', code: `carrier_${carrier}` });
+      }
       return;
     }
     case 'takeover.state': {

@@ -122,8 +122,8 @@ const event = (type: string, data: Record<string, unknown>, untrusted: StreamEve
 
 export const started = (controls: readonly string[] = ALL_CONTROLS, mode = 'screen', recording = 'audio') =>
   event('session.started', { mode, controls, recording, channel: { id: 'phone', kind: 'live' } });
-export const recordingState = (from: string, to: string, reason: string) =>
-  event('recording.state', { from, to, reason });
+export const recordingState = (from: string, to: string, reason: string, carrier?: string) =>
+  event('recording.state', { from, to, reason, ...(carrier === undefined ? {} : { carrier }) });
 export const takeover = (
   action: 'take' | 'release' | 'say' | 'forward_now' | 'end',
   mode: 'model' | 'operator',

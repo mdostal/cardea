@@ -3,7 +3,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { push } from '../support/live';
-import { ALL_CONTROLS, CALL, recordingState, renderLiveCall, started, takeoverServer } from '../support/takeover';
+import {
+  ALL_CONTROLS,
+  CALL,
+  ended,
+  recordingState,
+  renderLiveCall,
+  started,
+  takeoverServer,
+} from '../support/takeover';
 
 const WITH_START = [...ALL_CONTROLS, 'start_recording'];
 const region = () => within(screen.getByRole('region', { name: 'Recording' }));
@@ -76,5 +84,35 @@ describe('UI.60 the recording toggle', () => {
     await userEvent.click(button('Start recording') as HTMLElement);
     await confirm('Start recording');
     await waitFor(() => expect(region().getByText(/The caller asked not to be recorded/)).toBeTruthy());
+  });
+
+  it('a stop the carrier did not confirm is a warning to the operator until it confirms (PANT-2399)', () => {
+    const { services } = renderLiveCall({ events: [started(WITH_START)] });
+    const warning = () => document.querySelector('[data-recording-carrier]')?.textContent ?? null;
+    push(services, [recordingState('recording', 'stopped', 'caller_request', 'unconfirmed')]);
+    expect(region().getAllByRole('status')[0]?.textContent).toBe('Recording: stopped by the caller');
+    expect(warning()).toBe('The carrier has not confirmed that the audio recording stopped. Cardea is trying again.');
+    expect(screen.getByText('the carrier did not confirm the audio stopped, trying again')).toBeTruthy();
+    // One stopped line, not two, for the stop that came with the carrier's report.
+    expect(screen.getAllByText('recording stopped, lines from here are not stored')).toHaveLength(1);
+
+    push(services, [recordingState('stopped', 'stopped', 'caller_request', 'confirmed')]);
+    expect(warning()).toBeNull();
+    expect(state()).toBe('Recording: stopped by the caller');
+    expect(screen.getByText('the carrier confirmed the audio stopped')).toBeTruthy();
+    expect(screen.getAllByText('recording stopped, lines from here are not stored')).toHaveLength(1);
+  });
+
+  it('a stop the carrier never confirmed stays a warning after the call ended (PANT-2399)', () => {
+    const { services } = renderLiveCall({ events: [started(WITH_START)] });
+    push(services, [
+      recordingState('recording', 'stopped', 'operator', 'unconfirmed'),
+      recordingState('stopped', 'stopped', 'operator', 'never_confirmed'),
+      ended(),
+    ]);
+    expect(document.querySelector('[data-recording-carrier="never_confirmed"]')?.textContent).toContain(
+      'the carrier never confirmed the audio stopped',
+    );
+    expect(screen.getByText('the carrier never confirmed the audio stopped')).toBeTruthy();
   });
 });
