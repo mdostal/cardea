@@ -1,28 +1,29 @@
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
+import type { z } from 'zod';
+import { createOperationContext } from '../../operations/context.js';
+import { statusGetOperation } from '../../operations/ops/status.js';
+import type { AnyOperation, OperationContext } from '../../operations/types.js';
 
-const statusEntry = z.object({
-  slug: z.string(),
-  brand: z.string(),
-  state: z.enum(['ready', 'blocked']),
-  reason: z.string().optional(),
-});
-
-/** One receptionist as the status route shows it. */
-export type StatusEntry = z.infer<typeof statusEntry>;
-
+export type StatusEntry = z.infer<typeof statusGetOperation.output>['receptionists'][number];
 export interface StatusRouteDeps {
-  /** Injected by the composition root, so `http/` imports no store. */
   listReceptionists(): Promise<StatusEntry[]>;
 }
 
-/**
- * `GET /api/v1/status`: the receptionists and their state; needs the bearer token (see `auth.ts`).
- * Trust rule: the route reads receptionists only through the injected function, and sends the four
- * status fields and nothing else the function may have returned.
- */
+/** The authenticated compatibility alias is omitted from the canonical operation inventory. */
+export function registerStatusAlias(
+  app: FastifyInstance,
+  op: AnyOperation,
+  deps: Pick<OperationContext, 'home' | 'services'>,
+) {
+  app.get('/status', { schema: { hide: true, response: { 200: op.output } } }, async () =>
+    op.handler(createOperationContext({ ...deps, via: 'api' }), op.input.parse({})),
+  );
+}
+
+/** Minimal listeners without the control plugin use the same field allowlist. */
 export function registerStatusRoute(app: FastifyInstance, deps: StatusRouteDeps): void {
+  const entry = statusGetOperation.output.shape.receptionists.element.strip();
   app.get('/api/v1/status', async () => ({
-    receptionists: (await deps.listReceptionists()).map((entry) => statusEntry.parse(entry)),
+    receptionists: (await deps.listReceptionists()).map((row) => entry.parse(row)),
   }));
 }

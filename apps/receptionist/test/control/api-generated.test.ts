@@ -13,7 +13,7 @@ const headers = bearer(TOKEN);
 const home = 'fixture' as HomePath;
 const paths = operations.operations
   .filter((op) => op.name !== 'init')
-  .map((op) => '/api/v1/operations/' + op.name)
+  .map((op) => `/api/v1/operations/${op.name}`)
   .sort();
 
 function server(registry = operations) {
@@ -95,7 +95,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     ]),
   );
   const post = (name: string) =>
-    app.inject({ method: 'POST', url: '/api/v1/operations/' + name, headers, payload: {} });
+    app.inject({ method: 'POST', url: `/api/v1/operations/${name}`, headers, payload: {} });
   expect((await post('context')).json()).toEqual({ ok: true });
   const invalid = await post('probe');
   expect(invalid.statusCode).toBeGreaterThanOrEqual(400);

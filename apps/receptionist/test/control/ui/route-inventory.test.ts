@@ -3,11 +3,12 @@
 // other route answers 401 without the header, and a token in a query string or a cookie does not count.
 import { describe, expect, it } from 'vitest';
 import { openOperatorRoutes, operatorRoutes } from '../../../src/http/operator.js';
+import { operations } from '../../../src/operations/index.js';
 import { initialised, operatorTokenOf, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
 /** A concrete path for a route pattern. */
 function pathOf(url: string): string {
-  return url.replace(':name', 'ui.sessions.list').replace('*', 'devices');
+  return url.replace('*', 'devices');
 }
 
 describe('UI.30 route inventory', () => {
@@ -22,7 +23,11 @@ describe('UI.30 route inventory', () => {
 
     const routes = operatorRoutes(server);
     expect(routes).toEqual([
-      { method: 'POST', url: '/api/v1/operations/:name' },
+      { method: 'GET', url: '/api/v1/openapi.json' },
+      ...operations.operations
+        .filter((op) => op.name !== 'init')
+        .map((op) => ({ method: 'POST', url: `/api/v1/operations/${op.name}` }))
+        .sort((a, b) => a.url.localeCompare(b.url)),
       { method: 'GET', url: '/api/v1/status' },
       { method: 'POST', url: '/api/v1/ui/session' },
       { method: 'GET', url: '/health' },

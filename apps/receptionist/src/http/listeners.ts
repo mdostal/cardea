@@ -1,6 +1,6 @@
 // The startup sequence of the two listeners (R0.7). Everything it needs from outside `http/` is
 // injected by the composition root, so no file here imports a store.
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { Logger } from 'pino';
 import type { EventStreams } from '../control/events-stream/index.js';
 import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
@@ -29,6 +29,7 @@ export interface StartListenersOptions {
   mount?(app: FastifyInstance): void;
   /** The operator UI, for the operator listener only (ui-auth-session). */
   ui?: OperatorUiMount;
+  control?: FastifyPluginAsync;
 }
 
 export interface Listeners {
@@ -58,6 +59,7 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     port: config.operator.port,
     logger: log,
     api: { readToken: opts.readToken, listReceptionists: opts.listReceptionists },
+    ...(opts.control ? { control: opts.control } : {}),
     ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
     ...(opts.ui === undefined ? {} : { ui: opts.ui }),
   });

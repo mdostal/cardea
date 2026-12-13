@@ -22,14 +22,15 @@ describe('UI.31 ui token limits', () => {
     const secrets = readFileSync(secretsPath(home), 'utf8');
 
     expect(listUiSessions(home)[0]?.scopes).toEqual(['read', 'read_sensitive', 'write']);
-    for (const name of ['token.rotate', 'init']) {
+    for (const name of ['token.rotate', 'settings.adapter']) {
       const response = await server.inject(call(token, name, { confirm: 'rotate the operator token' }));
       expect(response.statusCode, name).toBe(403);
       expect(response.json().error.code).toBe('approval_required');
     }
     expect(readFileSync(secretsPath(home), 'utf8')).toBe(secrets);
-    // Not served here at all, even for the operator token: the approvals API is not part of this route.
-    expect((await server.inject(call(operatorTokenOf(home), 'token.rotate'))).statusCode).toBe(404);
+    for (const bearer of [token, operatorTokenOf(home)])
+      expect((await server.inject(call(bearer, 'init'))).statusCode).toBe(404);
+    expect((await server.inject(call(operatorTokenOf(home), 'token.rotate'))).statusCode).toBe(400);
 
     // What the session may do, it can.
     const list = await server.inject(call(token, 'ui.sessions.list'));

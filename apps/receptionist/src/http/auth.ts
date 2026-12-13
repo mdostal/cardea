@@ -2,6 +2,7 @@
 // `Authorization` header only, compared in constant time, and never reaches a log line.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { apiError } from '../control/api/errors.js';
 
 const UNAUTHORIZED = { error: 'unauthorized' } as const;
 
@@ -92,6 +93,10 @@ export function registerBearerAuth(app: FastifyInstance, opts: BearerAuthOptions
     }
 
     request.log.warn({ method: request.method, route, reason }, 'operator authentication failed');
+    if (route.startsWith('/api/v1/operations/') || route === '/api/v1/openapi.json') {
+      reply.header('www-authenticate', 'Bearer');
+      return apiError(reply, 'unauthorized');
+    }
     return reply.code(401).header('www-authenticate', 'Bearer').send(UNAUTHORIZED);
   });
 }

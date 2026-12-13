@@ -10,6 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
@@ -334,12 +335,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         audit: ({ kind }) => recordAudit(home, kind),
         log: logger,
         // The operator UI and its pairing exchange, on the operator listener only (ui-auth-session).
+        control: createApiPlugin(operations, { home, services }),
         ui: createOperatorUi({
           home,
           env,
           bindHost: config.operator.host,
-          registry: operations,
-          services,
           audit: (kind) => recordUiAudit(home, kind),
           ...(opts.uiDist === undefined ? {} : { dist: opts.uiDist }),
         }),

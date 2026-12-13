@@ -1,0 +1,91 @@
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { callerOf } from '../../http/auth.js';
+import { registerStatusAlias } from '../../http/routes/status.js';
+import { createOperationContext } from '../../operations/context.js';
+import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { EXCLUSIONS } from '../exclusions.js';
+import { apiError } from './errors.js';
+import { registerOpenApi } from './openapi.js';
+
+type ApiDeps = Pick<OperationContext, 'home' | 'services'>;
+
+/** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
+export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyPluginAsync {
+  return async (server) => {
+    await server.register(
+      async (app) => {
+        app.setValidatorCompiler(validatorCompiler);
+        app.setSerializerCompiler(serializerCompiler);
+        app.setNotFoundHandler((_request, reply) => apiError(reply, 'unsupported_surface'));
+        app.setErrorHandler((_error, _request, reply) => apiError(reply, 'invalid_input'));
+        await registerOpenApi(app);
+
+        for (const op of ops.operations) {
+          if (!op.surfaces.api || EXCLUSIONS.some((e) => e.name === op.name && !e.api)) continue;
+          if (op.name === 'status.get') registerStatusAlias(app, op, deps);
+          app.post(
+            `/operations/${op.name}`,
+            {
+              bodyLimit: 64 * 1024,
+              schema: {
+                operationId: op.name,
+                description: op.description,
+                body: op.input,
+                response: { 200: op.output },
+              },
+              preValidation: checkCaller(op),
+            },
+            async (request, reply) => {
+              const caller = callerOf(request);
+              if (!caller) return apiError(reply, 'unauthorized');
+              const ctx = createOperationContext({
+                ...deps,
+                via: 'api',
+                actor: 'operator',
+                ...(caller.kind === 'ui' ? { scopes: caller.scopes as readonly OperationScope[] } : {}),
+              });
+              // Keep the existing registry confirmation invariant without parsing transformed input twice.
+              if (op.confirm?.required(request.body)) {
+                if (caller.kind === 'ui') return browserConfirmation(reply, op.confirm.describe(request.body));
+                return apiError(reply, 'confirm_required');
+              }
+              const output = await op.handler(ctx, request.body);
+              if (caller.kind === 'ui') {
+                // Browser clients expect the session envelope around the validated result.
+                reply.serializer((data) => JSON.stringify({ data: op.output.parse(data), untrusted: {} }));
+              }
+              return output;
+            },
+          );
+        }
+      },
+      { prefix: '/api/v1' },
+    );
+  };
+}
+
+// A browser session retains its two session operations and its existing approval prompt.
+function checkCaller(op: AnyOperation) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header('cache-control', 'no-store');
+    const caller = callerOf(request);
+    if (!caller) return apiError(reply, 'unauthorized');
+    if (caller.kind === 'operator') return;
+    if (op.scopes.includes('admin')) {
+      return reply.code(403).send({
+        error: { code: 'approval_required', message: 'This needs the operator to approve it at the terminal.' },
+      });
+    }
+    if (
+      !['ui.sessions.list', 'ui.sessions.revoke'].includes(op.name) ||
+      !op.scopes.every((scope) => caller.scopes.includes(scope))
+    ) {
+      return apiError(reply, 'forbidden');
+    }
+  };
+}
+
+function browserConfirmation(reply: FastifyReply, confirm: string) {
+  return reply.code(409).send({ error: { code: 'confirm_required', message: 'Confirmation required', confirm } });
+}
