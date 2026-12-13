@@ -8,6 +8,7 @@ import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
+import { tokenRotateOperation } from './ops/token.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -18,6 +19,7 @@ export const ALL_OPERATIONS = [
   adaptersShowOperation,
   adaptersCheckOperation,
   statusGetOperation,
+  tokenRotateOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
