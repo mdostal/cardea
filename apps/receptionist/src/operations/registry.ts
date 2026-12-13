@@ -3,6 +3,7 @@ import {
   type AnyOperation,
   type InvokeOptions,
   OPERATION_SCOPES,
+  type OperationConfirm,
   type OperationContext,
   type OperationRegistry,
 } from './types.js';
@@ -25,6 +26,11 @@ export class ConfirmationRequiredError extends OperationError {
   ) {
     super(`${operation} needs confirmation: ${description}`);
   }
+}
+
+/** Whether a script (`--yes`, an API or MCP call) may give the confirmation `confirm` asks for this input. */
+export function isScriptable<I>(confirm: OperationConfirm<I>, input: I): boolean {
+  return typeof confirm.scriptable === 'function' ? confirm.scriptable(input) : confirm.scriptable;
 }
 
 function invalid(op: { name?: unknown }, problem: string): Error {
@@ -71,7 +77,7 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
       if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
       const input = op.input.parse(raw);
       if (op.confirm?.required(input) && opts.confirmed !== true) {
-        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), op.confirm.scriptable);
+        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }
       return op.output.parse(await op.handler(ctx, input));
     },

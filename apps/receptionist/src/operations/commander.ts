@@ -9,7 +9,7 @@ import { untrustedPaths } from '../control/untrusted.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import { createOperationContext } from './context.js';
-import { OperationError } from './registry.js';
+import { isScriptable, OperationError } from './registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
 
 /** What `start` prints of the service it started. */
@@ -233,10 +233,11 @@ async function confirmation(
   // An invalid input fails in invoke with the field errors.
   if (!parsed.success || !confirm.required(parsed.data)) return undefined;
   const description = confirm.describe(parsed.data);
-  if (yes && confirm.scriptable) return 'yes-flag';
+  const scriptable = isScriptable(confirm, parsed.data);
+  if (yes && scriptable) return 'yes-flag';
   if (runtime.confirm === undefined) {
     throw new OperationError(
-      confirm.scriptable
+      scriptable
         ? `${description} Re-run with --yes to confirm.`
         : `${description} A person must confirm this in an interactive terminal; --yes does not apply.`,
     );

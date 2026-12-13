@@ -294,11 +294,12 @@ export function maySeeSensitive(ctx: OperationContext): boolean {
  * An operation needing confirmation. `required` decides from the input whether this call needs it,
  * `describe` says what will happen (static wording plus validated input, never secret), and
  * `scriptable: false` means a script (`--yes`, an API or MCP call) cannot give it: a person must.
+ * It may be decided from the input, where one operation changes both kinds of setting.
  */
 export interface OperationConfirm<I> {
   required(input: I): boolean;
   describe(input: I): string;
-  scriptable: boolean;
+  scriptable: boolean | ((input: I) => boolean);
 }
 
 export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
