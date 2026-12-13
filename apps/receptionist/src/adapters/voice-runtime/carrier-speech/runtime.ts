@@ -16,6 +16,8 @@ export const CARRIER_SPEECH_CAPABILITIES: RuntimeCapabilities = Object.freeze({
   audioRecording: true,
   bargeIn: true,
   textOnlyTurns: true,
+  // The relay speaks a `text` message whenever one arrives; it does not have to answer a prompt.
+  operatorSpeech: true,
 });
 
 /** The socket a closed or draining runtime refuses gets this close code ("try again later"). */
@@ -38,12 +40,23 @@ export interface CarrierSpeechRuntime extends VoiceRuntimeAdapter {
   bindSocket(sessionId: string, socket: RelaySocket): void;
   /** The live session, for the channel to read the carrier's `setup` and await `done`. */
   session(sessionId: string): RelaySession | undefined;
+  /**
+   * Ends the relay session with a forward handoff for a configured target id (the operator puts the
+   * call through). Rejects when the session is not live.
+   */
+  handOff(sessionId: string, targetId: string, opts?: { speak?: string }): Promise<void>;
 }
 
 export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpeechRuntime {
   const pending = new Map<string, RelaySocket>();
   const sessions = new Map<string, RelaySession>();
   let draining = false;
+
+  const live = (sessionId: string): RelaySession => {
+    const session = sessions.get(sessionId);
+    if (session === undefined) throw new Error(`${CARRIER_SPEECH_RUNTIME_ID} has no live session with this id`);
+    return session;
+  };
 
   return {
     runtimeId: CARRIER_SPEECH_RUNTIME_ID,
@@ -83,6 +96,14 @@ export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpee
       });
       sessions.set(sessionId, session);
       void session.done.then(() => sessions.delete(sessionId));
+    },
+
+    async speak(sessionId, text) {
+      live(sessionId).speak(text);
+    },
+
+    async handOff(sessionId, targetId, opts) {
+      live(sessionId).handOff(targetId, opts);
     },
 
     async terminate(sessionId: string, reasonCode: string, opts?: TerminateOptions) {

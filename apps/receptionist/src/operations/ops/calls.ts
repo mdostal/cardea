@@ -15,6 +15,8 @@ const outcomeOutput = z.discriminatedUnion('kind', [
     targetId: z.string(),
     mode: z.enum(['cold', 'warm', 'simulated']),
     reached: z.enum(['yes', 'no', 'unknown']),
+    /** `operator` when the operator put the call through; absent when the model decided. */
+    by: z.enum(['model', 'operator']).optional(),
   }),
   z.strictObject({ kind: z.literal('message_taken'), messageId: z.string(), why: z.string() }),
   z.strictObject({ kind: z.literal('ended'), why: z.string() }),

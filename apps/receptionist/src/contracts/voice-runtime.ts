@@ -10,6 +10,11 @@ export interface RuntimeCapabilities {
   audioRecording: boolean;
   bargeIn: boolean;
   textOnlyTurns: boolean;
+  /**
+   * The runtime can speak a line outside a model turn (`speak`). Without it an operator can neither
+   * say a line nor take the conversation (ui-takeover-ops).
+   */
+  operatorSpeech: boolean;
 }
 
 /** What a runtime reports about a session. `heardText` is what the caller said: untrusted data. */
@@ -33,5 +38,7 @@ export interface VoiceRuntimeAdapter extends VoiceRuntimeContract {
     conversation: LiveConversation;
     onEvent(e: RuntimeEvent): void;
   }): Promise<void>;
+  /** Speaks a line on a live session now, outside a model turn. Present when `operatorSpeech` is true; rejects when the session is not live. */
+  speak?(sessionId: string, text: string): Promise<void>;
   dispose(): Promise<void>;
 }

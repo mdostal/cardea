@@ -2,15 +2,25 @@
 // kept. Every caller-derived field is untrusted data.
 import type { GuardReasonCode } from '@cardea/conversation';
 
+/** Why a call the operator ended is over; also the reason code its runtime session is terminated with. */
+export const OPERATOR_ENDED = 'operator_ended';
+
 /** How one call ended. Exactly one per call. */
 export type CallOutcome =
-  | { kind: 'forwarded'; targetId: string; mode: 'cold' | 'warm' | 'simulated'; reached: 'yes' | 'no' | 'unknown' }
+  | {
+      kind: 'forwarded';
+      targetId: string;
+      mode: 'cold' | 'warm' | 'simulated';
+      reached: 'yes' | 'no' | 'unknown';
+      /** Who decided the forward; absent means the model (ui-takeover-ops). */
+      by?: 'model' | 'operator';
+    }
   | {
       kind: 'message_taken';
       messageId: string;
       why: 'no_fit' | 'forward_failed' | 'operator_unavailable' | 'limit_reached' | 'caller_chose';
     }
-  | { kind: 'ended'; why: GuardReasonCode | 'caller_hung_up' | 'completed' };
+  | { kind: 'ended'; why: GuardReasonCode | 'caller_hung_up' | 'completed' | typeof OPERATOR_ENDED };
 
 /**
  * A message taken for the operator. `contactId` is opaque; `callerName`,

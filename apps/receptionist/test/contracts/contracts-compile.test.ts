@@ -34,7 +34,13 @@ describe('application contracts', () => {
 
     const runtime: VoiceRuntimeAdapter = {
       runtimeId: 'runtime.fake',
-      capabilities: { warmTransfer: false, audioRecording: false, bargeIn: true, textOnlyTurns: true },
+      capabilities: {
+        warmTransfer: false,
+        audioRecording: false,
+        bargeIn: true,
+        textOnlyTurns: true,
+        operatorSpeech: false,
+      },
       attach: async ({ onEvent }) => onEvent({ type: 'first_audio', atMs: 0 }),
       terminate: async () => {},
       dispose: async () => {},

@@ -23,7 +23,14 @@ export {
   type OwnedNumber,
   type PurchaseConfirmation,
 } from './numbers.js';
-export type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from './outcome.js';
+export {
+  type CallMemoryNote,
+  type CallOutcome,
+  type MessageRecord,
+  type MessageStorePort,
+  OPERATOR_ENDED,
+  type OutcomeSink,
+} from './outcome.js';
 export type {
   PublicHttpHandler,
   PublicRequest,

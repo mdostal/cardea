@@ -67,6 +67,12 @@ export interface ConversationHostDeps {
    * recorded or kept by this host.
    */
   recording?: HostRecording;
+  /**
+   * Wraps each session's engine conversation before the recording does (ui-takeover-ops): what the
+   * caller says while an operator answers is then still heard, transcribed and read for a request to
+   * stop recording.
+   */
+  wrapEngine?(host: ConversationHost): ConversationHost;
 }
 
 /** A `LiveConversation` as the host builds it: the contact, the mode and the opening line are always set. */
@@ -145,7 +151,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         },
         newSessionId: () => sessionId,
       });
-      const live = await calls.begin({ channelSessionRef, contact, mode });
+      const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
 
       const openingLine = policy.openingLine(mode);
       return Object.freeze({

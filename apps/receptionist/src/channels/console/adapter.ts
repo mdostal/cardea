@@ -8,6 +8,7 @@ import {
   deriveContactId,
   type MessageChannelAdapter,
 } from '../../contracts/index.js';
+import { operatorLine } from './render.js';
 import { type ConsoleSessionIo, runConsoleSession } from './session.js';
 
 export interface ConsoleChannelOptions extends Omit<ConsoleSessionIo, 'signal'> {
@@ -32,6 +33,7 @@ export function consoleContact(salt: string, callerLabel: string): ContactRef {
 
 export function createConsoleChannel(opts: ConsoleChannelOptions): ConsoleChannel {
   let outcome: CallOutcome | undefined;
+  let liveSession: string | undefined;
   const contact = consoleContact(opts.salt, opts.callerLabel);
   return {
     traits: Object.freeze({ kind: 'message', features: Object.freeze(['text'] as const) }),
@@ -44,7 +46,16 @@ export function createConsoleChannel(opts: ConsoleChannelOptions): ConsoleChanne
         contact,
         mode: opts.mode ?? 'screen',
       });
-      outcome = await runConsoleSession(live, contact, { ...opts, signal });
+      liveSession = live.sessionId;
+      try {
+        outcome = await runConsoleSession(live, contact, { ...opts, signal });
+      } finally {
+        liveSession = undefined;
+      }
+    },
+    async send(sessionId, text) {
+      if (sessionId !== liveSession) throw new Error('channel.console has no live session with this id');
+      opts.write(operatorLine(text));
     },
     async dispose() {},
   };

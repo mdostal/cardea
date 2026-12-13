@@ -25,6 +25,7 @@ export const REASONS: Record<string, string> = {
   limit_reached: 'limit reached',
   caller_chose: 'caller chose',
   operator: 'operator',
+  operator_ended: 'you ended the call',
   // monitor reasons
   limit_turns: 'too many turns',
   limit_duration: 'call too long',

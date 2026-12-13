@@ -38,7 +38,7 @@ export interface HostEventMeta {
   rulesHash?: string;
   controls?: readonly (typeof SESSION_CONTROLS)[number][];
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
-  session?(sessionId: string): SessionEventMeta;
+  session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
 }
 
 /** The per-session part of `HostEventMeta`. */
@@ -65,7 +65,9 @@ function actionData(outcome: ConversationOutcome): EventData<'action.decided'> {
 }
 
 function endedData(outcome: CallOutcome | undefined, how: EndHow, durationMs: number, turns: number) {
-  const base = { endedBy: how.by, durationMs, turns };
+  // The channel reports an operator's end like any other; the outcome says whose it was.
+  const operator = outcome?.kind === 'ended' && outcome.why === 'operator_ended';
+  const base = { endedBy: operator ? ('operator_ended' as const) : how.by, durationMs, turns };
   if (!outcome) return { ...base, outcome: 'ended' as const };
   switch (outcome.kind) {
     case 'forwarded':
@@ -165,15 +167,12 @@ function instrumentConversation(
       }
     },
     // Not finished, so there is no call record of its own: only the live view is told it is over.
-    discard() {
-      inner.discard?.();
-      const took = inner.outcome()?.action.type === 'take_message';
-      publishEnded({
-        endedBy: 'engine',
-        durationMs: elapsed(),
-        turns,
-        ...(took ? { outcome: 'message_taken', why: 'forward_failed' } : { outcome: 'ended', why: 'completed' }),
-      });
+    discard(how = { by: 'engine' }) {
+      inner.discard?.(how);
+      const base = { endedBy: how.by, durationMs: elapsed(), turns };
+      if (how.by === 'operator_ended') publishEnded({ ...base, outcome: 'ended', why: 'operator_ended' });
+      else if (inner.outcome()?.action.type !== 'take_message') publishEnded({ ...base, outcome: 'ended' });
+      else publishEnded({ ...base, outcome: 'message_taken', why: 'forward_failed' });
     },
   };
 }
@@ -186,14 +185,15 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
       const conversation = await host.begin(rest);
       const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
       const contact: ContactRef = init.contact;
-      const known = { ...meta, ...meta.session?.(conversation.sessionId) };
+      const mode = init.mode ?? 'screen';
+      const known = { ...meta, ...meta.session?.(conversation.sessionId, mode) };
       emitSafely(bus, {
         ...ref,
         type: 'session.started',
         data: {
           contactId: contact.contactId,
           assurance: contact.assurance,
-          mode: init.mode ?? 'screen',
+          mode,
           runtimeId: idOrNothing(known.runtimeId),
           modelId: idOrNothing(known.modelId),
           rulesHash: known.rulesHash,
@@ -282,24 +282,22 @@ export interface EventingRecordingControl extends RecordingControl {
   stop(sessionId: string, reason?: 'caller_request' | 'operator'): Promise<void>;
 }
 
-/** The forward steps a channel reports when the dial is its own (the phone), without passing through `forward`. */
+/** The steps of a forward that does not pass through `LiveChannelAdapter.forward`: the phone's own dial, or a simulated one. */
 export interface ForwardReports {
-  attempted(sessionId: string, targetId: string): void;
-  result(sessionId: string, targetId: string, reached: 'yes' | 'no' | 'unknown'): void;
+  attempted(sessionId: string, targetId: string, by: 'model' | 'operator', mode?: 'cold' | 'simulated'): void;
+  result(sessionId: string, targetId: string, reached: 'yes' | 'no' | 'unknown', mode?: 'cold' | 'simulated'): void;
 }
 
-/** Publishes a channel's own cold dial: ids and closed words only, for a session the bus knows as live. */
+/** Publishes those steps: ids and closed words only, for a session the bus knows as live. */
 export function forwardReports(bus: ConversationEventBus): ForwardReports {
   return {
-    attempted(sessionId, targetId) {
+    attempted(sessionId, targetId, by, mode = 'cold') {
       const ref = bus.session(sessionId);
-      if (ref) emitSafely(bus, { ...ref, type: 'forward.attempted', data: { targetId, mode: 'cold', by: 'model' } });
+      if (ref) emitSafely(bus, { ...ref, type: 'forward.attempted', data: { targetId, mode, by } });
     },
-    result(sessionId, targetId, reached) {
+    result(sessionId, targetId, reached, mode = 'cold') {
       const ref = bus.session(sessionId);
-      if (ref) {
-        emitSafely(bus, { ...ref, type: 'forward.result', data: { targetId, mode: 'cold', reached, failed: false } });
-      }
+      if (ref) emitSafely(bus, { ...ref, type: 'forward.result', data: { targetId, mode, reached, failed: false } });
     },
   };
 }
