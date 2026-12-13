@@ -1,0 +1,44 @@
+# An example answers file for a scripted setup: `cardea init --answers <file>` (or
+# `cardea receptionist add --answers <file>`) asks nothing and takes its answers from here.
+# Copy it outside this repository and change the placeholders.
+#
+# Format
+# - One key per answer. A nested mapping is shorthand for a dotted key: the `recording:` block
+#   below is the same as `recording.audio_default: true`.
+# - Keys are the wizard's fields: slug, brand, blurb, type, recording.*, one `adapters.<capability>`
+#   per capability, and `<adapter id>.<field>` for a chosen adapter's own fields. An unknown key or a
+#   key given twice is refused.
+# - Leave a field out to take its default, as Enter does at the prompt. A required field with no
+#   default (slug, brand, recording.audio_default) must be answered.
+# - Plain YAML only: tags (`!!str`), anchors (`&name`) and aliases (`*name`) are refused.
+#
+# Protected values (keys, tokens, account secrets)
+# - Never write one in this file, and no flag takes one either. Name a file that holds it, as the
+#   field's name followed by `_FILE`, for example `numbers.twilio.AUTH_TOKEN_FILE`.
+# - That file must be a regular file (not a symlink), mode 0600, outside any git work tree and at
+#   most 64 KiB. A relative path is read from this file's directory.
+# - A value that looks like a key or token in any other field is refused.
+#
+# Setup never turns responding on: `may_respond: true` is refused. Turn responding on yourself, after
+# setup, once you have checked the receptionist.
+
+slug: example-studio
+brand: Example Studio
+blurb: Design consulting for example.com clients.
+
+# incoming-calls (the default), full or internal-call-centre.
+type: incoming-calls
+
+adapters:
+  memory: memory.builtin
+  # numbers: numbers.twilio
+
+# numbers.twilio:
+#   ACCOUNT_SID_FILE: ~/.config/cardea-example/twilio-account-sid
+#   AUTH_TOKEN_FILE: ~/.config/cardea-example/twilio-auth-token
+#   number_choice: search_and_buy
+#   country: US
+
+recording:
+  # Asked outright, never assumed: true records call audio and callers are always told.
+  audio_default: true
