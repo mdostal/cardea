@@ -1,0 +1,12 @@
+{
+  "name": "Webex, site subdomain, access code and numeric password",
+  "input": {
+    "location": "https://example.webex.com/example/j.php?MTID=m0123456789abcdef0123456789abcdef",
+    "description": "When it's time, join the Webex meeting here.\n\nJoin meeting\nhttps://example.webex.com/example/j.php?MTID=m0123456789abcdef0123456789abcdef\n\nMore ways to join:\n\nJoin by meeting number\nMeeting number (access code): 2345 678 9012\nMeeting password: ExAmPle123 (39275312 when dialing from a phone or video system)\n\nTap to join from a mobile device (attendees only)\n+1-415-555-0155,,23456789012## United States Toll\n\nJoin by phone\n+1-415-555-0155 United States Toll\nAccess code: 2345 678 9012\n"
+  },
+  "expected": {
+    "platform": "webex",
+    "link": "https://example.webex.com/example/j.php?MTID=m0123456789abcdef0123456789abcdef",
+    "dialIn": { "e164": "+14155550155", "digits": ",,23456789012##" }
+  }
+}

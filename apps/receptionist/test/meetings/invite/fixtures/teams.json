@@ -1,0 +1,11 @@
+{
+  "name": "Microsoft Teams, HTML description",
+  "input": {
+    "description": "<html><head><style>p{color:#000}</style></head><body><div>________________________________________________________________________________</div><div><span style=\"font-size:24px\">Microsoft Teams meeting</span></div><div><b>Join on your computer, mobile app or room device</b></div><div><a href=\"https://teams.microsoft.com/l/meetup-join/19%3ameeting_ExampleMeetingId0123456789%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-0000-0000-0000-000000000000%22%7d\" target=\"_blank\">Click here to join the meeting</a></div><div>Meeting ID: 123 456 789 012<br>Passcode: aBc3De</div><div><b>Or call in (audio only)</b></div><div><a href=\"tel:+12065550110,,123456789#\">+1 206-555-0110,,123456789#</a> &nbsp;United States, Seattle</div><div>Phone Conference ID: 123 456 789#</div></body></html>"
+  },
+  "expected": {
+    "platform": "teams",
+    "link": "https://teams.microsoft.com/l/meetup-join/19%3ameeting_ExampleMeetingId0123456789%40thread.v2/0?context=%7b%22Tid%22%3a%2200000000-0000-0000-0000-000000000000%22%7d",
+    "dialIn": { "e164": "+12065550110", "digits": ",,123456789#" }
+  }
+}
