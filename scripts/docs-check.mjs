@@ -261,6 +261,20 @@ export const CASES = [
       'log files',
     ],
   },
+  // B7.9 (f7-handoff-dod): docs/handoff-epic-2.md carries the six required section headings.
+  ...[
+    'What the next epic builds',
+    'What it can rely on',
+    'What it must not assume',
+    'Three suites before contracts',
+    'Dockerfile notes',
+    'Voice runtime and recording notes',
+  ].map((heading) => ({
+    name: `handoff-epic-2.md has heading "${heading}"`,
+    file: 'docs/handoff-epic-2.md',
+    section: heading,
+    required: [],
+  })),
   {
     // M5-G (m5-graph-sqlite-builtin): docs/memory.md describes the graph, kinds, relations, file location, search and isolation.
     name: 'memory.md describes the built-in knowledge graph',

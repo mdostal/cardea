@@ -75,3 +75,4 @@ Some things are checked by hand and recorded in the pull request where a story a
 - `scripts/check-pr-body <body-file>` passes on the final pull request body.
 - The diff holds no personal data, real names, client domains, host paths or secrets (`npm run scan` checks the files; read the diff as well).
 - No `.github/workflows` directory exists.
+- Fresh-clone standalone walkthrough (no Pantheon services): from a fresh clone with `TMPDIR` and `CARDEA_HOME` set outside the repository, run `npm ci`, `npm run verify`, `cardea init`, `cardea receptionist add`, and `cardea start` (see [Timed read-through](#timed-read-through) above for the README timed read-through procedure).
