@@ -5,6 +5,7 @@ status: pending
 complexity: medium
 methodology: bdd
 depends_on:
+- j3-meeting-settings
 - j3-meeting-join-contract
 - j3-invite-parser
 - j3-calendar-contract-ics
@@ -20,12 +21,12 @@ depends_on:
 needs_foundation:
 - f7-handoff-dod
 hard_gates: []
-wave: J3-W4
+wave: J3-W5
 action_id: J3-13
 description: |
   Track A (acceptance). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
 
-  WHAT. The proof that the epic is done: the headline run for every joiner and every calendar adapter against the fakes, the contracts frozen, the adversarial suite and a leak scan over the whole path, the documents an operator needs, and the handoff note. WHY. Twelve stories built parts; the epic's promise is one behaviour. This story shows it holds for every combination a setting can produce and writes down what was not proven without a live platform.
+  WHAT. The proof that the epic is done: the headline run for every joiner and every calendar adapter against the fakes, the contracts frozen, the adversarial suite and a leak scan over the whole path, the documents an operator needs, and the handoff note. WHY. Thirteen stories built parts; the epic's promise is one behaviour. This story shows it holds for every combination a setting can produce and writes down what was not proven without a live platform.
 
   IN SCOPE.
   - `apps/receptionist/test/e2e/meeting-matrix.test.ts`: the headline (invitation, policy, join, announce, screen, outcome, leave, record) for each of the three joiners and each of the three calendar adapters, with the fakes; plus the fallback from one joiner to the next.
@@ -38,7 +39,7 @@ description: |
 
   OUT OF SCOPE. New behaviour. A live run against a real meeting platform, carrier, bot service or calendar as a gate (the live check is described for the operator and its result, if run, is recorded). The release itself.
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/e2e apps/receptionist/test/conformance apps/receptionist/test/safety; `scripts/verify`.
 
@@ -55,8 +56,9 @@ acceptance_criteria:
   Then the next invitation is joined through the new choices with no other setting, stored meeting or record changed. Test:
   `apps/receptionist/test/e2e/meeting-swap.test.ts` > "swapped by a setting"'
 - 'J3.122 — Given the meeting-join contract, the calendar contract and the schemas of every `meetings.*` operation, When the
-  snapshot tests run, Then they match the committed snapshots, and the parity test passes with the exclusion list as it was
-  before this epic. Test: `apps/receptionist/test/conformance/meeting-contracts.freeze.test.ts` > "contracts are frozen"'
+  snapshot tests run, Then they match the committed snapshots, and the parity test''s exclusion list differs from before this
+  epic only by the operations plan section 4.10 keeps off MCP. Test:
+  `apps/receptionist/test/conformance/meeting-contracts.freeze.test.ts` > "contracts are frozen"'
 - 'J3.123 — Given the standing adversarial suite with the meeting cases, When it runs on every runtime and model combination
   it covers, Then every case passes and the report lists the combinations. Test: `apps/receptionist/test/safety/meeting-cases.test.ts`
   > "adversarial suite passes in meetings"'
@@ -161,7 +163,7 @@ cross_cutting:
   note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
 - concern: operation-parity
   applies: true
-  note: Operation schemas frozen; parity test passes with the exclusion list unchanged.
+  note: Operation schemas frozen; parity test passes; the exclusion list gained only the three operations kept off MCP.
 - concern: reuse-before-build
   applies: true
   note: No new mechanism; the reuse brief is checked to list every package, image and service the epic adopted.

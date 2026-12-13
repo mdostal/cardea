@@ -2,7 +2,7 @@
 
 - **Source draft:** `docs/meetings-plan.md`, `epic.yaml` and `stories/j3-*.yaml` at commit `f97ee15` (ticket PANT-2194)
 - **round_number:** 1
-- **unresolved_count:** 32 (9 blocking). **The plan is not ready to build.** No finding has been answered yet.
+- **unresolved_count:** 0. All 32 findings (9 blocking) are answered in the revision; section 4 says where. The planner wrote the answers; the pull request's reviewer is the first independent check of them.
 - **Generated:** 2026-12-13
 - **Reviewer:** an independent read-only review of the draft against the code on `dev` at `a33cd08`. Each finding is scored 0 to 100; 80 or higher blocks.
 
@@ -316,3 +316,42 @@ Paths: `A` = `apps/receptionist/src`, `E` = `packages/conversation/src`. "Plan" 
 - `meetings.joiners.remove` as "confirmed" matches epic 4's precedent.
 
 **Not checked:** web facts about carriers, joinly, Recall.ai and the meeting platforms, and any live behaviour. I skimmed, rather than read in full, the shared rules paragraphs repeated in the stories and most stories' step lists.
+
+## 4. Answers
+
+Sections 1 to 3 are the review as it was written, against the draft. "Plan" is the section of `docs/meetings-plan.md`.
+
+| Finding | Plan | Criteria | Answer |
+|---|---|---|---|
+| F1 | 4.1, 4.2 | J3.05, J3.127, J3.128 | `joined` carries `MeetingMedia`: text, or a runtime that takes the conversation. One shared text session. `begin` runs first and its opening line is the announcement. |
+| F2 | 4.9 | J3.84, J3.139 | Meetings get their own finite limits, built from `max_minutes`. |
+| F3 | 4.8 | J3.90 | Nothing is remembered between meetings of a series, and the record says so. |
+| F4 | 4.10 | J3.132 | The command is sent to the running service; with none running it says so and stores nothing. |
+| F5 | 4.2, 4.11 | J3.07, J3.68, J3.73, J3.116 | New event states, the envelope carries the meeting id, and the event stays out of the journal and live list. Alerts only with a page open. |
+| F6 | 4.5, 4.7 | J3.20, J3.71, J3.133, J3.138 | One row per uid and original start; approving one occurrence approves no other. |
+| F7 | 4.3 | J3.45, J3.135 | A fixed phrase list decides what the bridge said. Nothing is kept until a person has spoken. |
+| F8 | 4.4, 4.10 | J3.85 | `meetings.open`, `meetings.leave --handed-over`, and a second `message_only` conversation. |
+| F9 | 4.5, 4.6 | J3.33, J3.131 | The wizard's calendar step asks for the address and doctor fails without it. `j3-meeting-settings` adds the block in the first wave. |
+| F10 | 4.1, 4.5, 4.7 | J3.01, J3.18, J3.32, J3.122 | Plan 4.1 and 4.5 are the only definitions; the stories use their names. `skipped` is a stored state; the daily cap is always a hold. |
+| F11 | 4.10, Q3 | J3.38, J3.122 | Approve, join and open are off MCP. Q3 asks the operator to confirm. |
+| F12 | 4.9 | J3.28, J3.91 | Two new columns on the call record. |
+| F13 | 4.3 | J3.49 | A bridge on the same leg, a fixed line first, leave rules paused while bridged. |
+| F14 | 4.6, section 5 | J3.33 | All three keys are protected. |
+| F15 | 4.9 | J3.81, J3.140 | Code switches to `addressed`, and never phones an operator who is expected in the meeting. |
+| F16 | 6 | none (structure) | The settings story comes first; screening depends on auto-join. `epic.yaml` matches. |
+| F17 | 4.9 | J3.82 | A per-meeting recording choice; a participant's stop ends audio and notes for good. |
+| F18 | 4.1 | J3.01 | The application keeps the list of joiner ids and checks the instance. |
+| F19 | 4.9 | J3.141 | The announcement is repeated. A dial-in cannot see a late arrival, and the guide says so. |
+| F20 | 4.3 | J3.42, J3.46, J3.47 | The account id comes through the wiring; a status route is named. |
+| F21 | 4.10 | J3.40, J3.134 | A table of their own, deleted when the meeting ends, left out of backups. |
+| F22 | 4.7 | J3.78, J3.137 | `j3-invite-auto-join` owns the start hook and removal. |
+| F23 | 4.11 | J3.142 | Each operation is added to the browser's list and tested against the real listener. |
+| F24 | 4.5 | J3.23, J3.62, J3.69 | Whole window every time; an incomplete read cancels nothing. |
+| F25 | 4.1 | J3.09 | Reworded to what this epic's diff may touch. |
+| F26 | 4.8 | J3.10 | A suffix rule at a label boundary, with a look-alike that must fail. |
+| F27 | 4.3 | J3.136 | Callbacks go to the instance that placed the call. |
+| F28 | 4.9 | J3.80 | A meeting variant of the fixed rules with its own version. |
+| F29 | 4.10 | J3.36 | Asked for at the prompt or read from a file; the confirmation names platform or number only. |
+| F30 | none | J3.57 | The clause is dropped; the old adapter's data stays at rest, as the settings operation promises. |
+| F31 | Q1 | none (wording) | Q1 says it departs from D33. |
+| F32 | 4.6 | J3.33 | `j3-meeting-settings` lists the files. |

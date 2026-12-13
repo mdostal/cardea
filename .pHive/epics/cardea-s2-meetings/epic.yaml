@@ -1,6 +1,6 @@
 name: cardea-s2-meetings
 title: "Joining meetings: the receptionist handles a calendar invite and joins the meeting by itself, then holds the conversation there"
-status: draft   # grill round 1 found 9 blocking findings (docs/grill-record.md); revise the plan before any story ticket is created
+status: planned   # grill round 1 found 32 findings, all answered in the revision (docs/grill-record.md)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls
@@ -15,32 +15,33 @@ done_when: >-
   assistant and why it is there, screens as on a call, forwards or takes a message, follows the recording rules, and
   leaves by fixed rules. Three calendar adapters (feed address, CalDAV, Google) pass one read-only suite; Cardea never
   writes to a calendar. No invitation text reaches the model, no private calendar event is stored, and no meeting link
-  or dial-in digits are logged. Every operation is on the CLI, the API and MCP, and the operator UI shows meetings and
+  or dial-in digits are logged. Every operation is on the CLI and the API, and on MCP except the three that could be turned against the operator, and the operator UI shows meetings and
   can approve, join and leave. The acceptance story is green with scripts/verify ending VERIFY OK. Then dev -> main.
 plan_doc: .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
 grill_record: .pHive/epics/cardea-s2-meetings/docs/grill-record.md
 tracks:
   M: {name: "Meeting contract and behaviour", stories: [j3-meeting-join-contract, j3-meeting-screening]}
-  I: {name: "Invitations and policy", stories: [j3-invite-parser, j3-meetings-store-policy-ops, j3-invite-auto-join]}
+  I: {name: "Invitations and policy", stories: [j3-meeting-settings, j3-invite-parser, j3-meetings-store-policy-ops, j3-invite-auto-join]}
   C: {name: "Calendar (read only)", stories: [j3-calendar-contract-ics, j3-calendar-caldav, j3-calendar-google]}
   J: {name: "Joiners", stories: [j3-dial-in-join, j3-browser-join, j3-hosted-bot-join]}
   U: {name: "Operator UI", stories: [j3-meetings-ui]}
   A: {name: "Acceptance, contract freeze and handoff", stories: [j3-meeting-acceptance]}
-critical_path: [j3-meeting-join-contract, j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meetings-ui, j3-meeting-acceptance]   # j3-invite-parser and j3-calendar-contract-ics run beside the contract and are equally needed by the headline story
+critical_path: [j3-meeting-join-contract, j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meeting-screening, j3-meetings-ui, j3-meeting-acceptance]   # j3-invite-parser and j3-calendar-contract-ics run beside the contract and are equally needed by the headline story
 stories:
   - {id: j3-meeting-join-contract, action_id: J3-01, track: M, wave: J3-W0, complexity: large, depends_on: [], needs_foundation: [f4-engine-types, f4-conformance-testing, f4-registry-resolver, s1-contracts, s1-recording-minimum, ui-event-model], hard_gates: [], start_now: true}
+  - {id: j3-meeting-settings, action_id: J3-14, track: I, wave: J3-W0, complexity: small, depends_on: [], needs_foundation: [f5-settings-model, f6b-approvals, f6b-confirm-audit], hard_gates: [], start_now: true}
   - {id: j3-invite-parser, action_id: J3-02, track: I, wave: J3-W0, complexity: medium, depends_on: [], needs_foundation: [s1-numbers-twilio], hard_gates: [], start_now: true}
-  - {id: j3-calendar-contract-ics, action_id: J3-03, track: C, wave: J3-W0, complexity: large, depends_on: [], needs_foundation: [f4-registry-resolver, f4-secrets-local, f4-conformance-testing, f6-wizard-plan-runner, f3-doctor, f5-settings-model, f6b-approvals], hard_gates: [], start_now: true}
-  - {id: j3-meetings-store-policy-ops, action_id: J3-04, track: I, wave: J3-W1, complexity: large, depends_on: [j3-meeting-join-contract, j3-invite-parser], needs_foundation: [f2-store-migrate, f2-operations-layer, f5-settings-model, f6b-approvals, f6b-api-from-operations, f6b-mcp-server, f6b-confirm-audit, f6b-untrusted-envelope, s1-call-records-ops], hard_gates: [], start_now: false}
-  - {id: j3-dial-in-join, action_id: J3-05, track: J, wave: J3-W1, complexity: large, depends_on: [j3-meeting-join-contract, j3-invite-parser], needs_foundation: [s1-phone-twilio, s1-numbers-twilio, s1-carrier-speech-runtime, s1-public-endpoint-binding, s1-call-outcomes, s1-recording-minimum], hard_gates: [], start_now: false}
-  - {id: j3-calendar-caldav, action_id: J3-06, track: C, wave: J3-W1, complexity: medium, depends_on: [j3-calendar-contract-ics], needs_foundation: [f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f3-doctor], hard_gates: [], start_now: false}
-  - {id: j3-calendar-google, action_id: J3-07, track: C, wave: J3-W1, complexity: medium, depends_on: [j3-calendar-contract-ics], needs_foundation: [f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f3-doctor], hard_gates: [], start_now: false}
+  - {id: j3-calendar-contract-ics, action_id: J3-03, track: C, wave: J3-W1, complexity: large, depends_on: [j3-meeting-settings], needs_foundation: [f4-registry-resolver, f4-secrets-local, f4-conformance-testing, f6-wizard-plan-runner, f3-doctor, f5-settings-model, f6b-approvals], hard_gates: [], start_now: false}
+  - {id: j3-meetings-store-policy-ops, action_id: J3-04, track: I, wave: J3-W1, complexity: large, depends_on: [j3-meeting-settings, j3-meeting-join-contract, j3-invite-parser], needs_foundation: [f2-store-migrate, f2-operations-layer, f5-settings-model, f6b-approvals, f6b-api-from-operations, f6b-mcp-server, f6b-confirm-audit, f6b-untrusted-envelope, s1-call-records-ops], hard_gates: [], start_now: false}
+  - {id: j3-dial-in-join, action_id: J3-05, track: J, wave: J3-W1, complexity: large, depends_on: [j3-meeting-settings, j3-meeting-join-contract, j3-invite-parser], needs_foundation: [s1-phone-twilio, s1-numbers-twilio, s1-carrier-speech-runtime, s1-public-endpoint-binding, s1-call-outcomes, s1-recording-minimum], hard_gates: [], start_now: false}
+  - {id: j3-calendar-caldav, action_id: J3-06, track: C, wave: J3-W2, complexity: medium, depends_on: [j3-calendar-contract-ics], needs_foundation: [f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f3-doctor], hard_gates: [], start_now: false}
+  - {id: j3-calendar-google, action_id: J3-07, track: C, wave: J3-W2, complexity: medium, depends_on: [j3-calendar-contract-ics], needs_foundation: [f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f3-doctor], hard_gates: [], start_now: false}
   - {id: j3-invite-auto-join, action_id: J3-08, track: I, wave: J3-W2, complexity: large, depends_on: [j3-meetings-store-policy-ops, j3-calendar-contract-ics, j3-invite-parser, j3-meeting-join-contract], needs_foundation: [f3-doctor, f2-operations-layer, s1-call-outcomes, ui-event-model], hard_gates: [], start_now: false}
-  - {id: j3-meeting-screening, action_id: J3-09, track: M, wave: J3-W2, complexity: large, depends_on: [j3-dial-in-join, j3-meetings-store-policy-ops, j3-meeting-join-contract], needs_foundation: [s1-screening-policy, s1-safety-minimum, s1-call-outcomes, s1-recording-minimum, s1-call-records-ops, ui-takeover-ops], hard_gates: [], start_now: false}
+  - {id: j3-meeting-screening, action_id: J3-09, track: M, wave: J3-W3, complexity: large, depends_on: [j3-invite-auto-join, j3-dial-in-join, j3-meetings-store-policy-ops, j3-meeting-join-contract], needs_foundation: [s1-screening-policy, s1-safety-minimum, s1-call-outcomes, s1-recording-minimum, s1-call-records-ops, ui-takeover-ops], hard_gates: [], start_now: false}
   - {id: j3-browser-join, action_id: J3-10, track: J, wave: J3-W2, complexity: large, depends_on: [j3-meeting-join-contract, j3-meetings-store-policy-ops], needs_foundation: [f4-registry-resolver, f6-wizard-plan-runner, f3-doctor, f4-conformance-testing, f6b-approvals], hard_gates: [], start_now: false}
   - {id: j3-hosted-bot-join, action_id: J3-11, track: J, wave: J3-W2, complexity: large, depends_on: [j3-meeting-join-contract, j3-meetings-store-policy-ops], needs_foundation: [s1-public-endpoint-binding, s1-tunnel, f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f6b-listener-isolation, f6b-approvals], hard_gates: [], start_now: false}
-  - {id: j3-meetings-ui, action_id: J3-12, track: U, wave: J3-W3, complexity: medium, depends_on: [j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meeting-screening], needs_foundation: [ui-shell-tokens, ui-auth-session, ui-live-panel, ui-approvals-queue, ui-pwa-icons-notify, ui-calls-messages, ui-takeover-controls], hard_gates: [], start_now: false}
-  - {id: j3-meeting-acceptance, action_id: J3-13, track: A, wave: J3-W4, complexity: medium, depends_on: [j3-meeting-join-contract, j3-invite-parser, j3-calendar-contract-ics, j3-meetings-store-policy-ops, j3-dial-in-join, j3-calendar-caldav, j3-calendar-google, j3-invite-auto-join, j3-meeting-screening, j3-browser-join, j3-hosted-bot-join, j3-meetings-ui], needs_foundation: [f7-handoff-dod], hard_gates: [], start_now: false}
+  - {id: j3-meetings-ui, action_id: J3-12, track: U, wave: J3-W4, complexity: medium, depends_on: [j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meeting-screening], needs_foundation: [ui-shell-tokens, ui-auth-session, ui-live-panel, ui-approvals-queue, ui-pwa-icons-notify, ui-calls-messages, ui-takeover-controls], hard_gates: [], start_now: false}
+  - {id: j3-meeting-acceptance, action_id: J3-13, track: A, wave: J3-W5, complexity: medium, depends_on: [j3-meeting-settings, j3-meeting-join-contract, j3-invite-parser, j3-calendar-contract-ics, j3-meetings-store-policy-ops, j3-dial-in-join, j3-calendar-caldav, j3-calendar-google, j3-invite-auto-join, j3-meeting-screening, j3-browser-join, j3-hosted-bot-join, j3-meetings-ui], needs_foundation: [f7-handoff-dod], hard_gates: [], start_now: false}
 outline_coverage:
   invite-handling-auto-join: [j3-invite-parser, j3-calendar-contract-ics, j3-calendar-caldav, j3-calendar-google, j3-invite-auto-join]
   meetings-contract: [j3-meeting-join-contract]
@@ -48,7 +49,7 @@ outline_coverage:
   meetings-browser-join: [j3-browser-join]
   meetings-hosted-bot: [j3-hosted-bot-join]
   meeting-screening: [j3-meeting-screening]
-  join-triggers: [j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meetings-ui]
+  join-triggers: [j3-meeting-settings, j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meetings-ui]
   meeting-acceptance: [j3-meeting-acceptance]
   "open item: headline (D35), handles a calendar invite and joins by itself with no operator step": [j3-invite-auto-join, j3-meetings-store-policy-ops]
   "open item: join order (D33) dial-in, browser bot, hosted bot; which platforms first": [j3-meeting-join-contract, j3-dial-in-join, j3-browser-join, j3-hosted-bot-join, j3-invite-parser]
@@ -57,6 +58,8 @@ outline_coverage:
   "open item: unstable platform behaviours and platform terms on automated participants": [j3-browser-join, j3-hosted-bot-join, j3-dial-in-join]   # plan section 7; each joiner story starts with a build-time check and the wizard states the terms risk
   "open item: whether can_join_meeting moves into the engine": [j3-meeting-join-contract]   # answered no: it stays a feature of the channel capability in the receptionist; the engine gains nothing (plan section 4.1)
 changes_from_outline:
+  - "j3-meeting-settings is new: one small story owns the whole settings block, because four stories of the next wave read it."
+  - "The second meeting of a series does not remember the first: a meeting contact is only claimed, so nothing private is stored under it."
   - "invite-handling-auto-join is five stories: Cardea had no way to read a calendar, so the read-only calendar contract with three adapters (feed address, CalDAV, Google) and the invitation parser are stories of their own, and the headline story joins them to the policy and the runner."
   - "'Joins by itself, with no operator step' holds for organisers the operator has listed. An invitation from anyone else is held until the operator approves it, because the organiser of an invitation is a claim anyone can write (plan section 4.7). The operator is asked to confirm (question Q2) and can widen it to anyone in the terminal."
   - "join-triggers is spread over three stories: settings, policy, store and operations (j3-meetings-store-policy-ops), the schedule (j3-invite-auto-join) and the operator UI (j3-meetings-ui)."
@@ -70,12 +73,12 @@ uses_from_other_epics:
   cardea-s3-channels: "not required. Two shared seams: the public route lookup for adapters that are not the one chosen adapter of a capability (j3-hosted-bot-join) and the one-line-per-item lists. Whichever story merges second adopts the first one's shape."
   cardea-s3-memory-rules: "not required. Meeting memory uses the memory contract already on dev, keyed on the meeting contact; what the receptionist may say is that epic's response rules, the same in a meeting."
 operator_questions:
-  - {id: Q1, question: "Which calendars first?", recommended: "A secret calendar-feed address, CalDAV and Google. Microsoft and invitations that arrive by email later."}
+  - {id: Q1, question: "Which calendars first?", recommended: "A secret calendar-feed address, CalDAV and Google. This departs from D33: the feed address is added because it needs no sign-in; Microsoft, Cal.com and invitations that arrive by email come later."}
   - {id: Q2, question: "'Joins by itself' for whom?", recommended: "Only for organisers you have listed. Every other invitation is held for your approval. You can widen it to anyone, in the terminal."}
-  - {id: Q3, question: "May one held meeting be approved outside the terminal (operator UI, API, MCP in write mode) with a typed confirmation?", recommended: "Yes. Approving one meeting is a sign-off, not a change of rules. Listing a trusted organiser stays terminal-only."}
+  - {id: Q3, question: "You can release one held meeting in the operator UI, at the terminal or over the API. May an AI client connected over MCP also do it, or place a join? Such a client can supply the confirmation itself.", recommended: "No. The UI is enough for you, and an AI client that read a planted invitation must not be able to release it."}
   - {id: Q4, question: "Browser joining: an open-source bot (joinly) as a local service you start with one printed command, off by default?", recommended: "Yes, if the build-time check passes. Attendee is the alternative. If neither passes, the story comes back to you."}
   - {id: Q5, question: "Build the hosted-bot adapter now although the service is paid and hears the meeting?", recommended: "Yes: D24 wants three joiners before the contract is frozen. It is never a default and no test uses a live account."}
-  - {id: Q6, question: "Meeting audio recording off by default, separate from the call default?", recommended: "Yes. Notes are always kept."}
+  - {id: Q6, question: "Meeting audio recording off by default, separate from the call default?", recommended: "Yes. Notes are kept unless a participant asks to stop."}
   - {id: Q7, question: "The announcement on joining cannot be turned off, and the display name always says '(AI assistant)'?", recommended: "Yes."}
   - {id: Q8, question: "Which meeting platforms are recognised first?", recommended: "Zoom, Google Meet, Microsoft Teams and Webex links; any platform by dial-in."}
   - {id: Q9, question: "May this epic start before epics 4 and 5 finish?", recommended: "Yes. It shares two seams with epic 4 and each plan says the second to land adopts the first."}

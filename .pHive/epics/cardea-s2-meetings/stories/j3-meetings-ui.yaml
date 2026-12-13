@@ -17,7 +17,7 @@ needs_foundation:
 - ui-calls-messages
 - ui-takeover-controls
 hard_gates: []
-wave: J3-W3
+wave: J3-W4
 action_id: J3-12
 description: |
   Track U (operator UI). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
@@ -26,15 +26,16 @@ description: |
 
   IN SCOPE.
   - `apps/operator-ui/src/screens/Meetings.tsx` and its route and navigation entry: sections Held, Upcoming, Now and Past; each row shows start, platform, way in (dial-in, browser, hosted), state and reason in plain words; title and organiser rendered as text from the `untrusted` field.
-  - Actions calling the operations: approve and decline (with the typed confirmation the confirmed class requires), join by link or number (same), leave, sync now.
+  - Actions calling the operations: approve and decline (with the typed confirmation the confirmed class requires), join by link or number (same), leave, sync now, and "Open the meeting", which asks `meetings.open` for the link at that moment and opens it without keeping it.
+  - Browser sessions may call only what is named in `apps/receptionist/src/control/ui/browser-operations.ts`: this story adds each `meetings.*` operation the screen uses there, and to `apps/operator-ui/test/contract/browser-access.test.ts`.
   - Live panel: a meeting in progress shows a meeting badge, the platform, the elapsed time against `max_minutes`, the existing takeover and recording controls, and Leave.
-  - Notifications through the existing mechanism: `meeting_held` and `meeting_operator_asked`, each with a fixed text and a link to the screen; no invitation or meeting text in a notification.
+  - Notifications through the existing mechanism, made in the open page from the `meeting.state` events `held`, `missed` and `operator_asked`, each with a fixed text and a link to the screen; no invitation or meeting text in a notification.
   - Settings: the plain `meetings` keys are editable; each protected key is shown read-only with the terminal command that changes it; joiners are listed with the command to add one.
   - Empty, loading, error and offline states; keyboard and screen-reader use; narrow and wide layouts with the existing tokens.
 
-  OUT OF SCOPE. Changing protected settings or adding joiners from the UI. A calendar view. Showing the meeting link or digits. New operations (this story calls existing ones only).
+  OUT OF SCOPE. Changing protected settings or adding joiners from the UI. A calendar view. Showing the meeting link or digits on the screen. Alerts while no operator page is open (epic 4's notices). New operations (this story calls existing ones only).
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. npx vitest run --maxWorkers=4 --root apps/operator-ui; npx playwright test --workers=2 (Chromium with `--disable-gpu`, if the UI's existing browser tests are extended); `scripts/verify`.
 
@@ -58,10 +59,10 @@ acceptance_criteria:
   a meeting badge, the platform, elapsed time against the limit, the takeover and recording controls, and a Leave control
   that calls `meetings.leave` once and reflects the `left` state. Test: `apps/operator-ui/test/live/meeting-live.test.tsx`
   > "the meeting is visible and leavable live"'
-- 'J3.116 — Given a `meeting_held` and a `meeting_operator_asked` cause, When each fires, Then one notification is shown with
-  its fixed text and a link to the Meetings screen, it contains no title, organiser or spoken words, and the same cause for
-  the same meeting does not notify twice. Test: `apps/operator-ui/test/pwa/meeting-notify.test.ts` > "two notifications, no
-  meeting text"'
+- 'J3.116 — Given `meeting.state` events with `held`, `missed` and `operator_asked`, When each arrives, Then one notification
+  is shown with its fixed text and a link to the Meetings screen, it contains no title, organiser or spoken words, the same
+  cause for the same meeting does not notify twice, and other states notify nobody. Test:
+  `apps/operator-ui/test/pwa/meeting-notify.test.ts` > "three notifications, no meeting text"'
 - 'J3.117 — Given the settings screen, When the meetings section renders, Then plain keys are editable through `settings.set`,
   each protected key is read-only and shows the terminal command that changes it, joiners are listed with the command to add
   one, and no control in the UI submits a protected key. Test: `apps/operator-ui/test/screens/Settings.meetings.test.tsx`
@@ -70,9 +71,13 @@ acceptance_criteria:
   with the keyboard only at a narrow and a wide width, Then no check fails, every action is reachable and named, and state
   is never shown by colour alone. Test: `apps/operator-ui/test/screens/Meetings.a11y.test.tsx` > "usable by keyboard and screen
   reader"'
+- 'J3.142 — Given a browser session signed in with a pairing code, When the screen''s every action runs against the real
+  operator listener, Then each `meetings.*` operation the screen uses is allowed, `meetings.joiners.add` creates only a
+  request, and the contract test lists exactly those operations. Test:
+  `apps/operator-ui/test/contract/browser-access.test.ts` > "the meetings screen can do what it shows"'
 metric:
   name: acceptance tests passing
-  target: 8 of 8, with scripts/verify ending VERIFY OK
+  target: 9 of 9, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: Write the failing screen, live panel, notification and settings tests against a fake operator API.

@@ -21,57 +21,70 @@ description: |
   WHAT. The contract a channel adapter implements to put the receptionist into a meeting (plan section 4.1), the conformance suite every joiner must pass, a scripted joiner for tests, and the meeting runner (plan section 4.2): the one piece of code that calls a joiner, waits to be let in, announces, starts the conversation and leaves. WHY. Three ways in (dial-in, browser bot, hosted bot) are built by three stories at once; they can only be swapped by a setting (D24, D33) if one contract and one suite exist first, and the rules that must hold in every meeting (announce first, bounded wait, one fallback) have to live in one place outside the adapters.
 
   IN SCOPE.
-  - `apps/receptionist/src/contracts/meeting.ts`: `MeetingPlatform`, `MeetingJoinTarget` (`platform`, `link?`, `dialIn?: { e164, digits }`, `displayName`), `JoinResult` (`joined`, `waiting`, `refused` with a reason enum, `failed` with reason `unreachable`, `provider_error`, `not_admitted`, `removed` or `lost`), and `MeetingJoiner` (`canJoin(target)`, `join(target, signal)`, `leave(handle)`), all as zod schemas with inferred types. The capability flag `can_join_meeting` on the `channel` descriptor.
+  - `apps/receptionist/src/contracts/meeting.ts`: exactly the types, results and reason enums of plan section 4.1 (`MeetingJoinTarget`, `JoinResult`, `MeetingMedia`, `MeetingJoiner`, `JoinRefusal`, `JoinFailure`, `MeetingEnd`, `LeaveReason`), as zod schemas with inferred types. `waiting` is a state reported while `join` runs, never a result.
+  - `apps/receptionist/src/meetings/joiner-ids.ts`: the application's list of channel adapter ids that join meetings. The adapter descriptor has no field for it and gets none; a check on the created instance compares its `can_join_meeting` feature, its methods and this list.
+  - `apps/receptionist/src/meetings/text-session.ts`: the one conversation loop for joiners that exchange text (browser, hosted): the turn queue, the silence tick, the closing line, interruption, the runtime id and the output operator takeover needs. A joiner with its own voice runtime (dial-in) takes the conversation through `media.attach` instead.
   - `apps/receptionist/test/conformance/meeting-join.suite.ts` (the suite), `meeting-join.test.ts` (loads every subject file under `test/conformance/meeting-joiners/` and runs the suite on it), and the scripted joiner in `apps/receptionist/test/support/scripted-joiner.ts` with its subject file.
-  - `apps/receptionist/src/meetings/runner.ts`: takes a target, an ordered list of joiners, a clock, a store port (an interface; this story ships an in-memory one for tests, `j3-meetings-store-policy-ops` the real one) and the conversation host. Tries joiners in order; falls back to the next only on `failed` with `unreachable` or `provider_error`, once; waits at most `admit_wait_seconds`; speaks the fixed announcement by code; then calls `ConversationHost.begin`; leaves through `leave`.
+  - `apps/receptionist/src/meetings/runner.ts`: takes a target, an ordered list of joiners, a clock, a store port (an interface; this story ships an in-memory one for tests, `j3-meetings-store-policy-ops` the real one) and the conversation host. Tries joiners in order; falls back to the next only on `failed` with `unreachable` or `provider_error`, once; waits at most `admit_wait_seconds`; on `joined` calls `ConversationHost.begin`, which calls no model, with the fixed announcement as the opening line; leaves without a word when `begin` refuses; and leaves through `leave`, after one fixed leaving line where it still can speak. The minimal leave (operator, drain, joiner reports the end) is here; the other leave rules are in `j3-meeting-screening`.
   - The display name is built by code as `<receptionist name> (AI assistant)`; a caller cannot pass another.
   - The contact for a meeting: kind `meeting` added to `ContactIdKind`, derived from the event uid (or, for a join by hand, the normalised link or number), assurance `claimed`. `RecordingPath` gains `meeting`.
-  - The event `meeting.state` (states `joining`, `waiting`, `in_meeting`, `left`, `failed`) in the typed event model, with only ids and enums in `data`.
+  - The event `meeting.state` with the states of plan section 4.2, carrying the meeting id in its envelope instead of a session id, because most of it happens when no conversation exists. It reaches the operator's stream but never the live-call journal or the live list, so a meeting that is held or missed is not shown as a call that never ends. `data` holds ids and enums only.
   - `docs/meetings.md` started: the contract, the suite, how to add a joiner.
 
   OUT OF SCOPE. Any real joiner; the store, policy and operations; the calendar; behaviour once in the meeting beyond the announcement (purpose line, listening modes, leave rules belong to `j3-meeting-screening`).
 
-  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/conformance/meeting-join.test.ts apps/receptionist/test/meetings; `scripts/verify`.
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-meeting-join-contract` from `dev`, pushed before the first edit; one pull request to `dev` titled "Meeting-join contract, conformance suite and the meeting runner". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
 acceptance_criteria:
-- 'J3.01 — Given the adapter registry, When an adapter''s descriptor declares `can_join_meeting` without implementing `canJoin`,
-  `join` and `leave`, or implements them without declaring it, Then the check fails and names the adapter; the scripted joiner
-  passes. Test: `apps/receptionist/test/conformance/meeting-join.test.ts` > "declared and implemented agree"'
-- 'J3.02 — Given the scripted joiner as a subject file, When the suite runs, Then every case passes: `canJoin` is pure and
-  makes no call, `join` returns one of the four results and nothing else, a result''s reason is a value of the enum, and no
-  result carries text from the platform. Test: `apps/receptionist/test/conformance/meeting-join.test.ts` > "scripted joiner
-  passes the suite"'
+- 'J3.01 — Given the joiner id list, When an adapter on it creates an instance without the feature `can_join_meeting` or
+  without `canJoin`, `join` and `leave`, or an adapter off the list creates one with them, Then the check fails and names the
+  adapter; the scripted joiner passes; and no adapter descriptor has a new field. Test:
+  `apps/receptionist/test/conformance/meeting-join.test.ts` > "declared and implemented agree"'
+- 'J3.02 — Given the scripted joiner as a subject file that declares its abilities (`can_wait`, `labels_speakers`,
+  `reports_participants`), When the suite runs, Then every case passes: `canJoin` makes no call, `join` settles with one of
+  the three results and a reason from the table, the cases for an ability run only when it is declared, and no result carries
+  text from the platform. Test: `apps/receptionist/test/conformance/meeting-join.test.ts` > "scripted joiner passes the
+  suite"'
 - 'J3.03 — Given three scripted joiners in order, When the first returns `failed: unreachable`, Then the runner tries the
-  second and only the second; When the first returns `refused` or `failed: not_admitted`, Then no other joiner is tried; a
-  joiner whose `canJoin` is false is skipped without a call to `join`. Test: `apps/receptionist/test/meetings/runner.order.test.ts`
-  > "one fallback, only when the way in is broken"'
-- 'J3.04 — Given a joiner that returns `waiting` and never `joined`, When `admit_wait_seconds` pass on the injected clock,
-  Then the runner calls `leave` once, records `failed: not_admitted`, and the conversation host was never called. Test: `apps/receptionist/test/meetings/runner.wait.test.ts`
-  > "the wait to be let in is bounded"'
-- 'J3.05 — Given a joiner that returns `joined`, When the runner continues, Then the fixed announcement (it names the receptionist
-  as an AI assistant and whom it answers for) is spoken through the channel before `ConversationHost.begin` is called, the
-  model has received no input before it, and the display name passed to `join` ends with `(AI assistant)` whatever the caller
-  supplied. Test: `apps/receptionist/test/meetings/runner.announce.test.ts` > "announces before the conversation starts"'
+  second and only the second; When the first returns any `refused`, or `failed: bad_target`, Then no other joiner is tried; a
+  joiner whose `canJoin` is false is skipped without a call to `join`. Test:
+  `apps/receptionist/test/meetings/runner.order.test.ts` > "one fallback, only when the way in is broken"'
+- 'J3.04 — Given a joiner that reports `waiting` and never settles, When `admit_wait_seconds` pass on the injected clock,
+  Then the runner aborts the join, calls `leave` once with `not_admitted`, records that reason, and `begin` was never called.
+  Test: `apps/receptionist/test/meetings/runner.wait.test.ts` > "the wait to be let in is bounded"'
+- 'J3.05 — Given a joiner that returns `joined`, When the runner continues, Then `begin` runs first and calls no model; the
+  announcement (an AI assistant, and whom it answers for) is the opening line; an utterance heard before it has been spoken
+  is not a turn and no model is called for it; if `begin` refuses, the joiner leaves and nothing was spoken; and the display
+  name ends with `(AI assistant)` whatever the caller supplied. Test:
+  `apps/receptionist/test/meetings/runner.announce.test.ts` > "announces before anyone is heard"'
 - 'J3.06 — Given two runs for the same event uid and one for another uid, When the contact is derived, Then the first two
   give the same contact id of kind `meeting` and the third a different one, both with assurance `claimed`, and two receptionists
   never share a contact id for the same uid. Test: `apps/receptionist/test/meetings/contact.test.ts` > "a meeting is one claimed
   contact per receptionist"'
-- 'J3.07 — Given a run whose target carries a marker string in its link and its digits, When the run joins, waits, starts
-  and leaves, Then each step publishes one `meeting.state` event, every event''s `data` passes the strict schema of ids and
-  enums, and the marker appears in no event and no log line. Test: `apps/receptionist/test/meetings/runner.events.test.ts`
-  > "state events hold ids and enums only"'
+- 'J3.07 — Given a run whose target carries a marker in its link and its digits, When the run joins, waits, starts and
+  leaves, Then each step publishes one `meeting.state` event under the meeting id, its `data` passes the strict schema, the
+  live journal and the live list hold no entry made by it, and the marker appears in no event and no log line. Test:
+  `apps/receptionist/test/meetings/runner.events.test.ts` > "state events are not calls"'
 - 'J3.08 — Given a join under way, When the signal aborts, Then `join` settles, `leave` is called once, and a second `leave`
   on the same handle does nothing and does not throw. Test: `apps/receptionist/test/conformance/meeting-join.test.ts` > "abort
   and leave are safe to repeat"'
-- 'J3.09 — Given this story''s diff, When the boundary test reads `packages/conversation`, Then no file there mentions a meeting,
-  a joiner or a calendar, and the package''s exports are unchanged. Test: `apps/receptionist/test/boundary/engine-has-no-meetings.test.ts`
-  > "the engine gains nothing"'
+- 'J3.09 — Given this story''s diff, When the boundary test compares `packages/conversation` with its state before this epic,
+  Then no file there changed for a meeting and the package''s exports are the same; the existing feature name
+  `can_join_meeting` and capability id `calendar` stay as they are. Test:
+  `apps/receptionist/test/boundary/engine-has-no-meetings.test.ts` > "the engine gains nothing"'
+- 'J3.127 — Given the shared text session with a scripted media, When participants speak, interrupt, fall silent and the
+  operator takes the conversation over, Then utterances become turns in order, speech in progress is interrupted, the silence
+  tick runs, a taken-over line is spoken through the same media, and closing the media ends the conversation once. Test:
+  `apps/receptionist/test/meetings/text-session.test.ts` > "one loop for every text joiner"'
+- 'J3.128 — Given a joiner whose media takes the conversation through `attach`, When the runner has begun the conversation,
+  Then it is handed over once, the runner starts no second loop for it, and a media that is never given a conversation (begin
+  refused) is closed. Test: `apps/receptionist/test/meetings/runner.attach.test.ts` > "a joiner with its own runtime"'
 metric:
   name: acceptance tests passing
-  target: 9 of 9, with scripts/verify ending VERIFY OK
+  target: 11 of 11, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: Write the failing conformance suite, the runner tests and the boundary test from the acceptance criteria.
