@@ -7,11 +7,11 @@
 import type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from '../contracts/index.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
-import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../operations/types.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
+import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from './records.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
 export interface CallFacts {
@@ -24,8 +24,15 @@ export interface CallFacts {
   /** `off`: no transcript is kept. `stopped`: kept up to `transcriptStoppedAtTurn` only. */
   recordingState: 'on' | 'off' | 'stopped';
   transcriptStoppedAtTurn?: number;
+  /** How the call was recorded (s1-recording-minimum): carrier audio, or a transcript only. */
+  recordingMode?: 'audio' | 'transcript_only';
+  /** The carrier's id of the audio recording, when one was started. An id, never audio or an address. */
+  audioRecordingId?: string;
   turns: readonly StoredTurn[];
 }
+
+/** A carrier recording id as it is stored: an id, never free text. */
+const RECORDING_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** One whole call as written at call end. */
 export interface CallWrite {
@@ -120,6 +127,16 @@ export async function recordCall(
         call.memory ?? null,
       ],
     );
+    // How the call was recorded (columns of migration 0006); left null for a call that does not say.
+    const audioId =
+      facts.audioRecordingId !== undefined && RECORDING_ID.test(facts.audioRecordingId) ? facts.audioRecordingId : null;
+    if (facts.recordingMode !== undefined || audioId !== null) {
+      await tx.run('update calls set recording_mode = ?, audio_recording_id = ? where id = ?', [
+        facts.recordingMode ?? null,
+        audioId,
+        call.callId,
+      ]);
+    }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
         call.callId,
@@ -201,6 +218,8 @@ interface CallRow {
   transcript_stopped_at_turn: number | null;
   summary: string | null;
   memory_note: string | null;
+  recording_mode: 'audio' | 'transcript_only' | null;
+  audio_recording_id: string | null;
   message_id: string | null;
 }
 
@@ -208,7 +227,7 @@ const MESSAGE_COLUMNS =
   'id, call_id, contact_id, caller_name, callback_number, reason, note, summary, created_at, read_at';
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
-  c.memory_note, (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
+  c.memory_note, c.recording_mode, c.audio_recording_id, (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
 
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
   id: row.id,
@@ -236,6 +255,8 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   counters: JSON.parse(row.counters_json) as Record<string, number>,
   recordingState: row.recording_state,
   transcriptStoppedAtTurn: row.transcript_stopped_at_turn,
+  recordingMode: row.recording_mode,
+  audioRecordingId: row.audio_recording_id,
   summary: row.summary,
   memory: row.memory_note,
   messageId: row.message_id,

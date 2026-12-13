@@ -136,6 +136,42 @@ These are the limits of the mechanism. They are stated plainly so that nobody re
 - **Deleting a secret is not secure erase.** `delete` removes the line from `secrets.env` by writing a new file and renaming it over the old one. The old bytes are not overwritten. They can remain on the disk, in a file-system snapshot, in a backup, and in the memory of a running process. A value that also comes from the environment or a `_FILE` variable is still read after the delete. An adapter's directory is not removed either. If a secret may have leaked, rotate it at the provider.
 - **Secrets are unencrypted at rest.** Mode 0600 on `secrets.env` and on a `_FILE` file protects against other local users only. It does not protect against root, against anyone who can run code as the same user, or against a copy of the disk. A secret passed as an environment variable can be read from `/proc/<pid>/environ` by the same user and by root, and it is shown by `docker inspect` when it is set on a container.
 
+## Worked example: an adapter with a wizard step
+
+`secretBearingAdapter` in `@cardea/conversation/testing` (`packages/conversation/src/testing/test-adapters.ts`) is the engine's test adapter for a toy capability (`toy`). It shows every field an adapter provides so the setup wizard and `cardea settings wizard <slug> <capability>` can configure it without any capability-specific code in the wizard:
+
+```ts
+import { toyAdapter, type SecretBearingInstance } from '@cardea/conversation/testing';
+import { z } from 'zod';
+
+export const exampleToyAdapter = toyAdapter('toy.secret', {
+  needsStorage: true,
+  settingsVersion: 2,
+  settingsSchema: z.object({ greeting: z.string() }).strict(),
+  secrets: [{ name: 'API_KEY', purpose: 'Signs requests to the toy service.', required: true }],
+  wizardSteps: [
+    {
+      id: 'toy-secret',
+      title: 'Toy service',
+      fields: [
+        { name: 'greeting', label: 'Greeting', kind: 'text', required: true },
+        { name: 'API_KEY', label: 'API key', kind: 'secret', required: true },
+      ],
+    },
+  ],
+  doctor: async (ctx) =>
+    (await ctx.hasSecret('API_KEY'))
+      ? [{ level: 'ok', message: 'API_KEY is set' }]
+      : [{ level: 'fail', message: 'API_KEY is not set', fix: `cardea settings wizard ${ctx.scopeId} toy` }],
+  create: async (scope, settings): Promise<SecretBearingInstance> => {
+    const key = await scope.secrets.get('API_KEY');
+    return { scopeId: scope.id, greeting: (settings as { greeting: string }).greeting, hasKey: key !== undefined };
+  },
+});
+```
+
+When an adapter like this is registered in `ADAPTERS`, the wizard automatically adds a step to choose the adapter for its capability and then renders each step in `wizardSteps`. Plain fields (`kind: 'text'`, `'choice'`, `'boolean'`) are validated against `settingsSchema` and written to the receptionist's settings; `kind: 'secret'` fields are prompted without echo (or read from a `*_FILE` reference in an answers file) and stored only in `secrets.env` (mode `0600`).
+
 ## Conformance suites
 
 Every adapter of one capability must pass the same suite. `defineConformance` in `@cardea/conversation/testing` (`packages/conversation/src/testing/conformance.ts`) builds one. It imports no test framework: the caller passes `describe`, `it` and `expect` in, so the `vitest` module works as it is.
@@ -201,6 +237,46 @@ A model call that carries untrusted text offers the model no tools. Untrusted te
 - The model cannot write memory. The turn loop holds a read-only view (`ConversationMemory`, which has `get` and nothing else); only post-call code and the operator hold a handle with `put`.
 
 An adapter that needs the model to act (to book, to forward, to look something up) does not get a tool. The model returns a decision as structured output, and code outside the model checks it and carries it out.
+
+## Settings
+
+Each receptionist owns one settings document in its own SQLite database (`apps/receptionist/src/settings/schema.ts`, stored in `cardea.db`): its `type`, `level` (`basic` or `responding`), `response_rules` (including `may_respond`), the reserved `recording` and `safety` blocks, and the chosen adapter and adapter settings for each capability (`adapters`).
+
+- **Presets and seeding.** A new receptionist is seeded from its type preset (`incoming-calls`, `full` or `internal-call-centre` in `apps/receptionist/src/settings/presets.ts`). Whatever the type, `may_respond` starts as `false`. `memory` defaults to `memory.builtin` (except `internal-call-centre`, which leaves it unset until chosen) and every other capability starts as `null`. Seeded groups are audited as `seeded`.
+- **Protected `recording` and `safety` blocks.** The `recording` block (`audio_default`, `per_call_override`, `announce`) has no silent default for `audio_default` (`null` until chosen), and `announce` cannot be `false` while `audio_default` is `true`. The `safety` block (`rules_version`, `operator_segments`) pairs a shipped version of `FIXED_RULES` (`packages/conversation/src/trust/rules-default.ts`) with operator segments; `composeRules` computes the SHA-256 `rules_hash` audited before and after any change, never the rule text. Changing either block is a protected, audited change that requires typed confirmation at the CLI.
+- **No write path from the engine.** Only the application's settings module writes settings. Boundary tests (`no-settings-write-from-engine.test.ts`, `no-operations-from-model.test.ts`) verify that neither the engine (`packages/conversation`) nor any visitor-facing model path can import `settings/`, `operations/` or `control/`.
+- **Revision tracking.** Every settings change increments `meta.settings_revision` in that receptionist's `cardea.db` and writes one typed row to `audit_log` with no setting values or secrets. A running service reads the settings and `settings_revision` on each request, so CLI changes take effect without a restart.
+
+## The memory contract
+
+The `memory` capability contract (`MemoryCapability` in `packages/conversation/src/memory/contract.ts`) and the built-in adapter (`memory.builtin`) live in the engine (`packages/conversation`), while the SQLite-backed `ScopeStorage` over `adapter_kv` lives in the application (`apps/receptionist/src/store/storage.ts`).
+
+- **Keyed on contact and receptionist, never on a channel session id (D32).** Every record is scoped to one receptionist and, when about a person, keyed on `ContactRef`. No method on `MemoryCapability` accepts or stores a channel session id, so the same contact reached across different channels or sessions shares one memory.
+- **Private by default and assurance-gated.** `visibility` defaults to `private`, and any missing or tampered visibility is treated as `private`. Private records about a contact require `contact.assurance` of at least `carrier_attested` (`carrier_attested` or `verified`); a `claimed` contact is refused (`MemoryRefusedError` on `put`, `undefined` on `get`).
+- **Provenance and namespacing.** `provenance` defaults to `external` (`operator`, `transcript`, `summary`, `external`); transcript and summary entries always reach the model as `origin: "memory"` data and never as `TrustedRules`. `ScopeStorage` namespaces every key as `<adapter-id>/<key>`, so two adapters sharing a receptionist's database cannot read or overwrite each other's keys.
+
+## The swap rule
+
+A receptionist can switch from one adapter to another for a capability (such as `memory`) on a running service via `cardea settings adapter <slug> <capability> <adapter-id|none> [--yes]`.
+
+- **Data stays at rest; new adapter receives writes.** Changing an adapter explicitly states what happens: the old adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on. No automatic migration or cross-adapter read occurs.
+- **Confirmation and audit.** Changing an adapter always requires confirmation. Interactive confirmation records `confirmed_via: prompt` in the `adapter_changed` audit row; passing `--yes` skips the prompt and records `confirmed_via: yes-flag` in the audit row.
+- **In-flight draining.** Changing the adapter bumps `settings_revision`. The resolver creates a fresh instance of the new adapter for subsequent requests and calls `dispose()` on the old instance so in-flight calls drain cleanly without interruption.
+
+## Install-level `public_base_url`
+
+The install-level setting `public_base_url` is stored in the registry database (`instance.db`, table `install_settings`) and managed with `cardea settings install show` and `cardea settings install set public_base_url <url>`.
+
+- **Validation.** The value must be a valid `https` URL with no credentials (user name or password), no query string and no fragment. Invalid values are refused naming the violated rule, and valid changes are audited in `system_audit`.
+- **Fallback and doctor.** When the public listener is enabled, `cardea doctor` checks the stored `public_base_url`. The environment variable `CARDEA_PUBLIC_BASE_URL` remains as a fallback when no value is stored in the registry.
+
+## The guarded reader
+
+Every consumer that reads public knowledge from a memory adapter goes through `guardedPublicReader(getMemory)` (`packages/conversation/src/memory/public-reader.ts`), exported only from the optional `@cardea/conversation/public` subpath (never from the root `@cardea/conversation` entry).
+
+- **Per-request resolution.** `guardedPublicReader` calls `getMemory()` on every `list()` or `get(id)` call rather than caching an adapter from startup, so a swapped or disposed adapter is never read again.
+- **Strict parse and field stripping.** Each returned item is copied field by field for only the five `PublicEntry` fields (`id`, `kind`, `title`, `body`, `updated_at`), strict-parsed against the closed `PublicEntry` schema, and returned as a fresh frozen object. Extra fields from a hostile adapter are stripped, and a malformed entry is dropped individually without failing the rest of the read.
+- **Fail closed.** If no memory adapter is configured, if the adapter throws, or if it does not respond within `PUBLIC_READER_TIMEOUT_MS` (2000 ms), the reader fails closed and returns an empty list (`[]`) or `undefined`—never stale data from a previous adapter.
 
 ## Memory: `memory.builtin`
 
@@ -334,7 +410,7 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 
 **Limits:**
 
-- No audio passes through Cardea, so there is no recording and no voice choice beyond the carrier's (`audioRecording: false`).
+- No audio passes through Cardea, so there is no voice choice beyond the carrier's. Audio can be recorded only by the carrier's own call recording, which is why the runtime reports `audioRecording: true` (`docs/recording.md`).
 - Transfers are cold only (`warmTransfer: false`): the call leaves the runtime at `end`, and no whisper or consult leg is possible.
 - Turn latency includes the carrier's own speech pipeline, which Cardea cannot tune.
 - The codec is proven only against the documented message shapes and a fake carrier client (`apps/receptionist/test/support/fake-relay.ts`), not yet against a live carrier.

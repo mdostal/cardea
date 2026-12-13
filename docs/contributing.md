@@ -56,6 +56,16 @@ The hooks are bypassable. They are not installed on a fresh clone, `git push --n
 
 Never pipe answers that contain a secret into a command (for example `echo "$TOKEN" | cardea ...` or `printf 'key\n' | ...`). The command line is saved in your shell history, where the secret stays in plain text. Enter secrets at the interactive prompt, or point the command at a file (`*_FILE` options) with permissions only you can read.
 
+## Timed read-through
+
+Before a milestone or README rewrite lands, someone who did **not** write the README runs a timed read-through on a fresh clone:
+
+1. Start from a fresh clone of the branch on a machine with Node 24.15 or newer, with no prior `CARDEA_HOME`.
+2. Start a stopwatch before running `git clone`.
+3. Follow the README's Quickstart and First run sections as written until `cardea receptionist list` shows the new receptionist and `cardea start` reaches a running receptionist.
+4. Stop the stopwatch when the receptionist is listed (target: under 10 minutes / 600 seconds from clone to a listed receptionist).
+5. Record the elapsed time (in seconds) and every stumble, unclear step, or friction point in the pull request description.
+
 ## Manual checks
 
 Some things are checked by hand and recorded in the pull request where a story asks for it:

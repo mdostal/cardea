@@ -83,7 +83,7 @@ describe('R0.15 settings: install-level public_base_url (B5.14)', () => {
     expect((await registryFile()).audit).toHaveLength(2);
     const system = await openSystemStore(h.home);
     onCleanup(() => system.close());
-    expect((await system.listSystemAudit()).at(-1)).toMatchObject({
+    expect((await system.listSystemAudit()).filter((r) => r.kind === 'install_setting_changed').at(-1)).toMatchObject({
       kind: 'install_setting_changed',
       settingKey: 'public_base_url',
       surface: 'cli',

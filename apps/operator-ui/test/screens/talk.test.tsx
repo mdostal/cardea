@@ -60,7 +60,8 @@ function push(services: ReturnType<typeof setup>['services'], events: readonly S
 describe('talk page', () => {
   it('UI.72 a typed conversation from start to outcome', async () => {
     const { calls, services } = setup(false);
-    const user = userEvent.setup();
+    // Every key event still fires; only the timer yield between keys is skipped.
+    const user = userEvent.setup({ delay: null });
     expect(screen.getByText(CALLER_NOTE)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Start' }));

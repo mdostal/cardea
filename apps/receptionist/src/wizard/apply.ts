@@ -51,20 +51,25 @@ import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, OperationVia } from '../operations/types.js';
-import { type AdapterChoice, TYPE_IDS, type TypeId } from '../settings/schema.js';
+import { type AdapterChoice, type SettingsDocument, TYPE_IDS, type TypeId } from '../settings/schema.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
+import { ADAPTER_ANSWERS } from './adapter-answers.js';
 import {
   adapterChoiceKey,
   adapterFieldKey,
   buildWizardPlan,
+  localVoiceAdapter,
   NO_ADAPTER,
   type PlanField,
   SECRET_PROVIDED,
 } from './plan.js';
-import type { WizardApplyInput } from './runner.js';
-import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY, TYPE_KEY } from './steps/core.js';
+import type { WizardApplyInput, WizardScope } from './runner.js';
+import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY, TYPE_KEY, TYPE_PRESETS } from './steps/core.js';
+import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/phone.js';
+import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
+import { screeningBlock } from './steps/screening.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
 export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets';
@@ -97,11 +102,13 @@ export type ApplyResult =
       existed: readonly InitItem[];
       /** Present only when the create path adopted what a dead run left behind. */
       recovered?: readonly InitItem[];
+      /** What is left to do about the phone path, when this run created a receptionist that answers a number. */
+      phone?: PhoneIntent;
     }
   | { ok: false; reason: string };
 
 /** One protected value this run stores: where it goes and the answers key it was asked under. */
-interface PlannedSecret {
+export interface PlannedSecret {
   field: string;
   key: SecretKey;
   /** `<adapter id>/<NAME>`, as `setup.pending` lists it. */
@@ -112,6 +119,8 @@ interface PlannedSecret {
 interface PlannedSetup {
   receptionist: Omit<ReceptionistInput, 'pendingSecrets'>;
   secrets: PlannedSecret[];
+  /** Set when a channel that needs a public address was chosen: what the staged actions do after apply. */
+  phone?: PhoneIntent;
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -137,8 +146,28 @@ function adapterSetup(
   const prefix = adapterFieldKey(adapter.id, '');
   const known = new Set(Object.keys(adapter.settingsSchema.shape as Record<string, unknown>));
   const declared = new Set(adapter.secrets.map((spec) => spec.name));
-  const settings: Record<string, unknown> = {};
+  const translate = ADAPTER_ANSWERS[adapter.id];
+  let settings: Record<string, unknown> = {};
+  const own: Record<string, Answers[string]> = {};
   const secrets: PlannedSecret[] = [];
+
+  const store = (name: string, field: string, value: Secret): { ok: true } | { ok: false; reason: string } => {
+    if (!declared.has(name)) {
+      return refused(`${field} is not a protected value ${adapter.id} declares, so it cannot be stored.`);
+    }
+    let key: SecretKey;
+    try {
+      key = secretKey(slug, adapter.id, name);
+      assertSecretValue(value.reveal());
+    } catch {
+      // The engine's message is not passed on: the rule is stated here, and never the value.
+      return refused(
+        `${field} cannot be stored: the value holds a line break, "=", "/" or NUL, or ${adapter.id} is not an id secrets.env can name.`,
+      );
+    }
+    secrets.push({ field, key, entry: `${adapter.id}/${name}`, value });
+    return { ok: true };
+  };
 
   for (const field of fields) {
     const name = field.name.slice(prefix.length);
@@ -147,23 +176,13 @@ function adapterSetup(
       if (answer !== SECRET_PROVIDED) continue;
       const value = input.secrets.get(field.name);
       if (value === undefined) return refused(`${field.name} is marked as given but no value was handed over.`);
-      if (!declared.has(name)) {
-        return refused(`${field.name} is not a protected value ${adapter.id} declares, so it cannot be stored.`);
-      }
-      let key: SecretKey;
-      try {
-        key = secretKey(slug, adapter.id, name);
-        assertSecretValue(value.reveal());
-      } catch {
-        // The engine's message is not passed on: the rule is stated here, and never the value.
-        return refused(
-          `${field.name} cannot be stored: the value holds a line break, "=", "/" or NUL, or ${adapter.id} is not an id secrets.env can name.`,
-        );
-      }
-      secrets.push({ field: field.name, key, entry: `${adapter.id}/${name}`, value });
+      const stored = store(name, field.name, value);
+      if (!stored.ok) return stored;
       continue;
     }
     if (answer === undefined || answer === '') continue;
+    own[name] = answer;
+    if (translate !== undefined) continue;
     if (!known.has(name)) {
       // Fail closed: an answer with nowhere to go is never dropped silently or stored under a guess.
       return refused(
@@ -171,6 +190,23 @@ function adapterSetup(
       );
     }
     settings[name] = answer;
+  }
+
+  if (translate !== undefined) {
+    const translated = translate(own);
+    if (!translated.ok) return refused(`${adapter.id}: ${translated.reason}`);
+    settings = translated.settings;
+    for (const copy of translated.copies ?? []) {
+      // A value typed for this adapter itself wins over a copy.
+      if (secrets.some((secret) => secret.entry === `${adapter.id}/${copy.name}`)) continue;
+      // A value typed once for another adapter and stored again under this one's own name.
+      const value = input.secrets.get(copy.from);
+      if (value === undefined || input.answers[copy.from] !== SECRET_PROVIDED) {
+        return refused(`${adapter.id} uses ${copy.from}, which was not given.`);
+      }
+      const stored = store(copy.name, adapterFieldKey(adapter.id, copy.name), value);
+      if (!stored.ok) return stored;
+    }
   }
 
   const parsed = adapter.settingsSchema.safeParse(settings);
@@ -212,8 +248,17 @@ export function planSetup(
     if (recording === undefined) return refused('the recording question is not answered.');
   }
 
+  let screening: Record<string, unknown>;
+  try {
+    screening = screeningBlock(answers, brand.data);
+  } catch (error) {
+    return refused(`the screening answers are not usable: ${text(error)}.`);
+  }
+
   const adapters: Record<string, AdapterChoice | null> = {};
   const secrets: PlannedSecret[] = [];
+  let needsPublicAddress = false;
+  let numberAnswers: Answers | undefined;
   for (const ask of preset.asks) {
     const registered = registry.byCapability(ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
@@ -230,6 +275,41 @@ export function planSetup(
     if (!setup.ok) return setup;
     adapters[ask.capability] = setup.choice;
     secrets.push(...setup.secrets);
+    if ((adapter.routes?.length ?? 0) > 0) needsPublicAddress = true;
+    if (ask.capability === NUMBERS_CAPABILITY && own.some((field) => field.name.endsWith(`.${NUMBER_CHOICE_FIELD}`))) {
+      const prefix = adapterFieldKey(adapter.id, '');
+      numberAnswers = Object.fromEntries(
+        own
+          .filter((field) => field.kind !== 'secret')
+          .map((field) => [field.name.slice(prefix.length), answers[field.name]]),
+      );
+    }
+  }
+
+  // Browser voice beside another active runtime: its settings are held in a rule block and its key
+  // under its own adapter id, so `voice_runtime` stays the phone's runtime (the documented fallback).
+  const rules: Record<string, Record<string, unknown>> = { screening };
+  const localVoice = localVoiceAdapter(registry, answers);
+  if (localVoice !== undefined) {
+    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(localVoice.id, '')));
+    const setup = adapterSetup(localVoice, slug.slug, own, input);
+    if (!setup.ok) return setup;
+    secrets.push(...setup.secrets);
+    rules[LOCAL_VOICE_RULE] = {
+      version: LOCAL_VOICE_RULE_VERSION,
+      enabled: true,
+      adapter: setup.choice.id,
+      settings: setup.choice.settings,
+    };
+  }
+
+  // A channel the carrier calls needs a number and a public address: what to do about both is
+  // checked now, so a run that could not finish refuses before anything is created.
+  let phone: PhoneIntent | undefined;
+  if (needsPublicAddress) {
+    const intent = phoneIntentFrom(answers, numberAnswers ?? {});
+    if (!intent.ok) return refused(intent.reason);
+    phone = intent.intent;
   }
 
   return {
@@ -239,9 +319,10 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters },
+      choices: { ...(recording ? { recording } : {}), adapters, rules },
     },
     secrets,
+    ...(phone === undefined ? {} : { phone }),
   };
 }
 
@@ -323,7 +404,7 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       stage = 'marking the receptionist ready';
       await finishSetup(home, slug);
     }
-    return { ok: true, slug, created, existed };
+    return { ok: true, slug, created, existed, ...(planned.phone === undefined ? {} : { phone: planned.phone }) };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.
     if (error instanceof ProcessKilled) throw error;
@@ -354,4 +435,69 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
 /** The answers a caller may not hold a protected value in: only the marker that one is held. */
 export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<string, Secret>): Answers {
   return Object.fromEntries(Object.entries(answers).filter(([key]) => !secrets.has(key)));
+}
+
+// One capability of an existing receptionist (B6.8). The plan holds that capability's steps only, so
+// an answer for another capability is refused as not a question of this wizard; the protected values
+// are written first, then the adapter choice goes through the settings service in one transaction
+// with one audit row, under its confirmation rule (B5.15). When the change is refused or fails, the
+// values this run wrote are put back as they were, and nothing else was touched.
+
+/** What the type of a receptionist lets the wizard reconfigure: the capabilities it asks about that have an adapter. */
+export function reconfigurable(registry: Registry, document: SettingsDocument): string[] {
+  const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
+  return preset.asks.filter((ask) => registry.byCapability(ask.capability).length > 0).map((ask) => ask.capability);
+}
+
+/**
+ * The scope of a run on `capability` of a receptionist with these settings: its type's question for
+ * that capability, with the adapter in use as what Enter keeps. Refused for a capability its type
+ * does not ask about or no adapter serves (the `secrets` one among them).
+ */
+export function capabilityScope(
+  registry: Registry,
+  document: SettingsDocument,
+  capability: string,
+): { ok: true; scope: WizardScope } | { ok: false; reason: string } {
+  const choices = reconfigurable(registry, document);
+  if (!choices.includes(capability)) {
+    const named = /^[a-z][a-z_]{0,31}$/.test(capability) ? capability : 'that';
+    return refused(`${named} cannot be reconfigured by the wizard; choose one of: ${choices.join(', ')}.`);
+  }
+  const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
+  const ask = preset.asks.find((candidate) => candidate.capability === capability);
+  if (ask === undefined) return refused(`${capability} cannot be reconfigured by the wizard.`);
+  const current = document.adapters[capability] ?? null;
+  const keep = current === null ? (ask.required ? ask.default : NO_ADAPTER) : current.id;
+  const { default: _, ...rest } = ask;
+  return {
+    ok: true,
+    scope: { preset: { ...preset, asks: [keep === undefined ? rest : { ...rest, default: keep }] }, capability },
+  };
+}
+
+/** Works out, from complete answers of one capability's steps, the adapter choice and the values to store. Pure. */
+export function planCapability(
+  registry: Registry,
+  scope: WizardScope,
+  slug: Slug,
+  input: WizardApplyInput,
+): { ok: true; choice: AdapterChoice | null; secrets: PlannedSecret[] } | { ok: false; reason: string } {
+  const { answers } = input;
+  const { capability, preset } = scope;
+  const plan = buildWizardPlan(registry, preset, answers, capability);
+  if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
+  const fields = plan.steps.flatMap((step) => step.fields);
+  const asked = new Set(fields.map((field) => field.name));
+  const stray = Object.keys(answers).find((key) => answers[key] !== undefined && !asked.has(key));
+  if (stray !== undefined) {
+    return refused(`${stray} is not a question of this wizard, which reconfigures ${capability} only; remove it.`);
+  }
+  const chosen = answers[adapterChoiceKey(capability)];
+  const required = preset.asks.find((ask) => ask.capability === capability)?.required ?? true;
+  if (chosen === NO_ADAPTER && !required) return { ok: true, choice: null, secrets: [] };
+  const adapter = registry.byCapability(capability).find((candidate) => candidate.id === chosen);
+  if (adapter === undefined) return refused(`${adapterChoiceKey(capability)} names no adapter of this version.`);
+  const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+  return adapterSetup(adapter, slug, own, input);
 }

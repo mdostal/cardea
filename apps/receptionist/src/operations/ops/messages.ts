@@ -52,7 +52,9 @@ export const messagesListOperation: Operation<typeof listInput, typeof listOutpu
   description: "List a receptionist's messages, newest first; --unread shows only unread ones.",
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read_sensitive'],
+  mutates: false,
   async handler(ctx, { slug, unread, limit }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const rows = await records.listMessages({ unreadOnly: unread, limit });
@@ -69,7 +71,9 @@ export const messagesShowOperation: Operation<typeof showInput, typeof showOutpu
   description: 'Show one message a receptionist took.',
   input: showInput,
   output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read_sensitive'],
+  mutates: false,
   async handler(ctx, { slug, id }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const message = await records.getMessage(id);
@@ -87,7 +91,9 @@ export const messagesMarkReadOperation: Operation<typeof readInput, typeof readO
   description: 'Mark a message read so it leaves the unread list.',
   input: readInput,
   output: readOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { slug, id }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const result = await records.markMessageRead(id, new Date().toISOString(), { actor: ctx.actor });

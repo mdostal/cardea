@@ -32,9 +32,46 @@ export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 /** The operator token was rotated (B3.11). An install-level row; it never holds the token or its id. */
 export const TOKEN_ROTATED = 'token_rotated';
 
+/**
+ * Browser sessions (ui-auth-session): five wrong pairing codes in a minute locked pairing; a browser
+ * signed in with a pairing code; a browser session was revoked. Install-level rows; none holds a
+ * code, a token or a device label.
+ */
+export const UI_PAIRING_LOCKED = 'ui_pairing_locked';
+export const UI_SESSION_CREATED = 'ui_session_created';
+export const UI_SESSION_REVOKED = 'ui_session_revoked';
+
 /** Install-level kinds: rows that name no receptionist. */
-export const INSTALL_AUDIT_KINDS = [PUBLIC_LISTENER_ENABLED, TOKEN_ROTATED] as const;
+export const INSTALL_AUDIT_KINDS = [
+  PUBLIC_LISTENER_ENABLED,
+  TOKEN_ROTATED,
+  UI_PAIRING_LOCKED,
+  UI_SESSION_CREATED,
+  UI_SESSION_REVOKED,
+] as const;
 export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
+
+/** Approval lifecycle (F6b, D41): typed fields only (operation, approval_id, requesting_surface, approver). */
+export const APPROVAL_REQUESTED = 'approval_requested';
+export const APPROVAL_APPLIED = 'approval_applied';
+export const APPROVAL_REFUSED = 'approval_refused';
+export const APPROVAL_AUDIT_KINDS = [APPROVAL_REQUESTED, APPROVAL_APPLIED, APPROVAL_REFUSED] as const;
+export type ApprovalAuditKind = (typeof APPROVAL_AUDIT_KINDS)[number];
+
+/** A control-surface call was denied (B6b.28): 401, 403, confirm_required, or unsupported_surface. */
+export const DENIED_AUDIT = 'denied';
+
+/** A mutating operation succeeded over a control surface (B6b.10): typed fields only, never a value or secret. */
+export const OPERATION_EXECUTED = 'operation_executed';
+
+export const DENIED_CODES = [
+  'unauthorized',
+  'forbidden',
+  'confirm_required',
+  'unsupported_surface',
+  'rate_limited',
+] as const;
+export type DeniedCode = (typeof DENIED_CODES)[number];
 
 /** Every kind `system_audit` holds. */
 export const SYSTEM_AUDIT_KINDS = [
@@ -42,6 +79,9 @@ export const SYSTEM_AUDIT_KINDS = [
   UNFINISHED_RECEPTIONIST_REMOVED,
   ...INSTALL_AUDIT_KINDS,
   INSTALL_SETTING_CHANGED,
+  ...APPROVAL_AUDIT_KINDS,
+  DENIED_AUDIT,
+  OPERATION_EXECUTED,
 ] as const;
 export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
 
@@ -57,6 +97,13 @@ export const ADAPTER_CHANGED = 'adapter_changed';
 /** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
 export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
 
+/** A live call's recording was stopped (s1-recording-minimum, D26): who asked, never what was said. */
+export const RECORDING_STATE_CHANGED = 'recording_state_changed';
+
+/** Why a recording state changed: the caller asked, or the operator stopped it. */
+export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
+export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
+
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -64,7 +111,9 @@ export const AUDIT_KINDS = [
   SETTINGS_CHANGED,
   ADAPTER_CHANGED,
   INSTALL_SETTING_CHANGED,
+  ...APPROVAL_AUDIT_KINDS,
   ...RECORD_AUDIT_KINDS,
+  RECORDING_STATE_CHANGED,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -78,6 +127,24 @@ export type AuditSurface = (typeof AUDIT_SURFACES)[number];
 /** How a confirmation was given: typed by a person at a prompt, or `--yes`. */
 export const CONFIRMED_VIA = ['prompt', 'yes-flag'] as const;
 export type ConfirmedVia = (typeof CONFIRMED_VIA)[number];
+
+/**
+ * A conversation session started (B5.24). Reserved: the conversation story (E2) writes it, with
+ * the hash of the composed rules the session ran under and never their text. It is not one of
+ * AUDIT_KINDS yet, so nothing can write it before its column exists.
+ */
+export const SESSION_STARTED = 'session_started';
+
+/** The SHA-256 hex of a composed rules text. */
+const rulesHash = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** The row E2 writes when a session starts: the session and the rules hash, no other field. */
+export const sessionStartedRow = z.strictObject({
+  kind: z.literal(SESSION_STARTED),
+  sessionId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/),
+  rulesHash,
+});
+export type SessionStartedRow = z.infer<typeof sessionStartedRow>;
 
 /** What an adapter column holds when a capability has no adapter. */
 export const NO_ADAPTER = 'none';
@@ -104,18 +171,26 @@ const settingKey = z
 /** An OS account name; the service replaces any other character before the row is written. */
 const osUser = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
 
+/** A dotted operation name, e.g. `settings.adapter` or `token.rotate`. */
+const operationName = z.string().regex(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/);
+
+/** A 128-bit base64url approval id. */
+const approvalId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
 const BOOLEAN_VALUES = ['true', 'false'] as const;
 
 /**
  * The only settings whose value may enter the audit (B5.4), each with the closed set its `from` and
- * `to` are checked against: the type, the level, whether the receptionist may respond, and the
- * flags of the reserved recording block. A change of any other key is recorded by key alone.
+ * `to` are checked against: the type, the level, whether the receptionist may respond, the flags of
+ * the reserved recording block, and for the safety block the rules hash before and after (B5.24),
+ * never the rule text. A change of any other key is recorded by key alone.
  */
 const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] = [
   [/^type$/, z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)],
   [/^level$/, z.enum(['basic', 'responding'])],
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
+  [/^safety\.(rules_version|operator_segments)$/, rulesHash],
 ];
 
 const auditedValues = (key: string): z.ZodType<string> | undefined =>
@@ -124,11 +199,40 @@ const auditedValues = (key: string): z.ZodType<string> | undefined =>
 /** True when a change of `key` records its value before and after; false when it records the key alone. */
 export const recordsValue = (key: string): boolean => auditedValues(key) !== undefined;
 
+/** Maximum length of a stored MCP `clientInfo.name` in audit rows (B6b.28). */
+export const MAX_AUDIT_CLIENT_LENGTH = 64;
+
+/** Strips control characters and caps an outside-supplied client name at 64 characters (B6b.28). */
+export function sanitizeClientName(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional stripping of control chars from untrusted clientInfo.
+  const cleaned = raw.replace(/[\x00-\x1f\x7f-\x9f]/g, '').trim();
+  if (cleaned === '') return undefined;
+  return cleaned.slice(0, MAX_AUDIT_CLIENT_LENGTH);
+}
+
+/** A token id in audit rows: opaque id (e.g. `sha256:...` or `tok_...`), never a token value. */
+const auditTokenId = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
+
+/** A sanitized client name in audit rows (capped at 64 chars, no control chars). */
+const auditClientName = z
+  .string()
+  .min(1)
+  .max(MAX_AUDIT_CLIENT_LENGTH)
+  .regex(/^[^\p{Cc}]+$/u);
+
+const surfaceMeta = {
+  via: z.enum(AUDIT_SURFACES).optional(),
+  client: auditClientName.optional(),
+  tokenId: auditTokenId.optional(),
+};
+
 const base = {
   actor: z.enum(AUDIT_ACTORS),
   receptionistId: opaqueId,
   at: z.iso.datetime().optional(),
   id: opaqueId.optional(),
+  ...surfaceMeta,
 };
 
 const changedBy = {
@@ -170,6 +274,17 @@ const auditRow = z
       runtimeId: typedId.optional(),
       modelId: typedId.optional(),
     }),
+    z.strictObject({
+      kind: z.literal(RECORDING_STATE_CHANGED),
+      ...base,
+      sessionId,
+      /** Recording only ever goes from running to stopped (D42): there is no row for a start. */
+      from: z.literal('recording'),
+      to: z.literal('stopped'),
+      reason: z.enum(RECORDING_CHANGE_REASONS),
+      /** The surface an operator's stop came through; absent for a caller's request. */
+      surface: z.enum(AUDIT_SURFACES).optional(),
+    }),
   ])
   .superRefine((row, ctx) => {
     if (row.kind !== SETTINGS_CHANGED) return;
@@ -192,6 +307,7 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     receptionistId: opaqueId.optional(),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
+    ...surfaceMeta,
   }),
   z.strictObject({
     kind: z.literal(INSTALL_SETTING_CHANGED),
@@ -200,11 +316,40 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     osUser: osUser.optional(),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
+    ...surfaceMeta,
+  }),
+  z.strictObject({
+    kind: z.enum(APPROVAL_AUDIT_KINDS),
+    operation: operationName,
+    approvalId,
+    requestingSurface: z.enum(AUDIT_SURFACES),
+    approver: osUser.optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+    ...surfaceMeta,
   }),
   z.strictObject({
     kind: z.enum(INSTALL_AUDIT_KINDS),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
+    ...surfaceMeta,
+  }),
+  z.strictObject({
+    kind: z.literal(DENIED_AUDIT),
+    deniedCode: z.enum(DENIED_CODES),
+    operation: operationName.optional(),
+    droppedCount: z.number().int().positive().optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+    ...surfaceMeta,
+  }),
+  z.strictObject({
+    kind: z.literal(OPERATION_EXECUTED),
+    operation: operationName,
+    receptionistId: opaqueId.optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+    ...surfaceMeta,
   }),
 ]);
 
@@ -226,19 +371,23 @@ function parse<T>(schema: z.ZodType<T>, row: unknown): T {
 /** Writes an `audit_log` row through a receptionist's Store (or a transaction on it). */
 export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
   const r = parse(auditRow, row);
+  const via: AuditSurface = r.via ?? ('surface' in r && r.surface ? r.surface : 'cli');
+  const client = r.client ?? null;
+  const tokenId = r.tokenId ?? null;
   const base = [r.id ?? newOpaqueId(), r.kind, r.actor, r.at ?? new Date().toISOString(), r.receptionistId];
+  const meta = [via, client, tokenId];
   if (r.kind === ADAPTER_SELECTED) {
     await store.run(
-      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, adapter_id) values (?, ?, ?, ?, ?, ?, ?)',
-      [...base, r.sessionId, r.adapterId],
+      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, adapter_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.sessionId, r.adapterId, ...meta],
     );
     return;
   }
   if (r.kind === SETTINGS_CHANGED || r.kind === ADAPTER_CHANGED) {
     await store.run(
       `insert into audit_log
-         (id, kind, actor, at, receptionist_id, setting_key, from_value, to_value, surface, os_user, confirmed_via, seeded)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, kind, actor, at, receptionist_id, setting_key, from_value, to_value, surface, os_user, confirmed_via, seeded, via, client, token_id)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         ...base,
         r.kind === ADAPTER_CHANGED ? `adapters.${r.capability}` : r.key,
@@ -248,19 +397,42 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
         r.osUser ?? null,
         r.confirmedVia ?? null,
         r.seeded === true ? 1 : null,
+        ...meta,
       ],
     );
     return;
   }
   if (r.kind === 'call_recorded' || r.kind === 'message_read') {
     // The typed record columns exist from receptionist migration 0004 on.
+    if (r.via === undefined && r.client === undefined && r.tokenId === undefined) {
+      await store.run(
+        'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null],
+      );
+      return;
+    }
     await store.run(
-      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null],
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null, ...meta],
     );
     return;
   }
-  await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', base);
+  if (r.kind === RECORDING_STATE_CHANGED) {
+    // The `reason` column exists from receptionist migration 0006 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, from_value, to_value, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.sessionId, r.from, r.to, r.reason, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.via === undefined && r.client === undefined && r.tokenId === undefined) {
+    await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', base);
+    return;
+  }
+  await store.run(
+    'insert into audit_log (id, kind, actor, at, receptionist_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?)',
+    [...base, ...meta],
+  );
 }
 
 /** Writes a `system_audit` row through the registry Store (or a transaction on it). */
@@ -268,19 +440,165 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
   const r = parse(systemAuditRow, row);
   const id = r.id ?? newOpaqueId();
   const at = r.at ?? new Date().toISOString();
+  const client = r.client ?? null;
+  const tokenId = r.tokenId ?? null;
   if (r.kind === INSTALL_SETTING_CHANGED) {
+    const via: AuditSurface = r.via ?? r.surface ?? 'cli';
     await store.run(
-      'insert into system_audit (id, kind, at, setting_key, surface, os_user) values (?, ?, ?, ?, ?, ?)',
-      [id, r.kind, at, r.key, r.surface ?? null, r.osUser ?? null],
+      'insert into system_audit (id, kind, at, setting_key, surface, os_user, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.key, r.surface ?? null, r.osUser ?? null, via, client, tokenId],
     );
     return;
   }
-  await store.run('insert into system_audit (id, kind, at, receptionist_id) values (?, ?, ?, ?)', [
-    id,
-    r.kind,
-    at,
-    'receptionistId' in r ? (r.receptionistId ?? null) : null,
-  ]);
+  if (r.kind === APPROVAL_REQUESTED || r.kind === APPROVAL_APPLIED || r.kind === APPROVAL_REFUSED) {
+    // Approval audit kinds copy `requesting_surface` into `via` (B6b.10).
+    const via: AuditSurface = r.via ?? r.requestingSurface;
+    await store.run(
+      'insert into system_audit (id, kind, at, operation, approval_id, requesting_surface, approver, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.operation, r.approvalId, r.requestingSurface, r.approver ?? null, via, client, tokenId],
+    );
+    return;
+  }
+  if (r.kind === DENIED_AUDIT) {
+    const via: AuditSurface = r.via ?? 'api';
+    await store.run(
+      'insert into system_audit (id, kind, at, operation, denied_code, dropped_count, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.operation ?? null, r.deniedCode, r.droppedCount ?? null, via, client, tokenId],
+    );
+    return;
+  }
+  if (r.kind === OPERATION_EXECUTED) {
+    const via: AuditSurface = r.via ?? 'cli';
+    await store.run(
+      'insert into system_audit (id, kind, at, operation, receptionist_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.operation, r.receptionistId ?? null, via, client, tokenId],
+    );
+    return;
+  }
+  if (r.via === undefined && r.client === undefined && r.tokenId === undefined) {
+    await store.run('insert into system_audit (id, kind, at, receptionist_id) values (?, ?, ?, ?)', [
+      id,
+      r.kind,
+      at,
+      'receptionistId' in r ? (r.receptionistId ?? null) : null,
+    ]);
+    return;
+  }
+  const via: AuditSurface = r.via ?? 'cli';
+  await store.run(
+    'insert into system_audit (id, kind, at, receptionist_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?)',
+    [id, r.kind, at, 'receptionistId' in r ? (r.receptionistId ?? null) : null, via, client, tokenId],
+  );
+}
+
+/** Default max denied-call audit rows per minute per token or address (B6b.28). */
+export const DEFAULT_DENIED_AUDIT_LIMIT = 60;
+
+export interface DeniedAuditEvent {
+  /** Rate-limit bucket key: token id or remote address. */
+  bucketKey: string;
+  via: AuditSurface;
+  deniedCode: DeniedCode;
+  operation?: string;
+  client?: string;
+  tokenId?: string;
+}
+
+export interface DeniedAuditLimiter {
+  /**
+   * Records a denied call if under the per-minute limit for `bucketKey`.
+   * Returns `'recorded'` when written, `'dropped'` when suppressed by the rate limit.
+   * When a minute window rolls over (or `flush()` is called) with dropped rows, writes one summary row.
+   */
+  record(store: Store, event: DeniedAuditEvent): Promise<'recorded' | 'dropped'>;
+  /** Flushes any pending dropped-row summary rows for all buckets. */
+  flush(store: Store): Promise<void>;
+}
+
+/**
+ * Rate-limits `denied` audit rows to `maxPerMinute` per token or address (default 60/min)
+ * so a flood cannot fill the audit log (B6b.28). Excess rows are dropped and counted in
+ * one summary row per minute.
+ */
+export function createDeniedAuditLimiter(opts?: { maxPerMinute?: number; now?: () => number }): DeniedAuditLimiter {
+  const maxPerMinute = opts?.maxPerMinute ?? DEFAULT_DENIED_AUDIT_LIMIT;
+  const now = opts?.now ?? (() => Date.now());
+  const windowMs = 60_000;
+
+  interface Bucket {
+    windowStart: number;
+    count: number;
+    dropped: number;
+    lastMeta: { via: AuditSurface; client?: string; tokenId?: string };
+  }
+  const buckets = new Map<string, Bucket>();
+
+  async function writeSummary(store: Store, bucket: Bucket): Promise<void> {
+    if (bucket.dropped <= 0) return;
+    const droppedCount = bucket.dropped;
+    bucket.dropped = 0;
+    const client = sanitizeClientName(bucket.lastMeta.client);
+    await writeSystemAudit(store, {
+      kind: DENIED_AUDIT,
+      deniedCode: 'rate_limited',
+      droppedCount,
+      via: bucket.lastMeta.via,
+      ...(client !== undefined ? { client } : {}),
+      ...(bucket.lastMeta.tokenId !== undefined ? { tokenId: bucket.lastMeta.tokenId } : {}),
+      at: new Date(now()).toISOString(),
+    });
+  }
+
+  return {
+    async record(store: Store, event: DeniedAuditEvent): Promise<'recorded' | 'dropped'> {
+      const ts = now();
+      let bucket = buckets.get(event.bucketKey);
+      if (bucket !== undefined && ts - bucket.windowStart >= windowMs) {
+        await writeSummary(store, bucket);
+        bucket = undefined;
+      }
+      if (bucket === undefined) {
+        bucket = {
+          windowStart: ts,
+          count: 0,
+          dropped: 0,
+          lastMeta: {
+            via: event.via,
+            ...(event.client !== undefined ? { client: event.client } : {}),
+            ...(event.tokenId !== undefined ? { tokenId: event.tokenId } : {}),
+          },
+        };
+        buckets.set(event.bucketKey, bucket);
+      }
+      bucket.lastMeta = {
+        via: event.via,
+        ...(event.client !== undefined ? { client: event.client } : {}),
+        ...(event.tokenId !== undefined ? { tokenId: event.tokenId } : {}),
+      };
+      if (bucket.count >= maxPerMinute) {
+        bucket.dropped += 1;
+        return 'dropped';
+      }
+      bucket.count += 1;
+      const client = sanitizeClientName(event.client);
+      await writeSystemAudit(store, {
+        kind: DENIED_AUDIT,
+        deniedCode: event.deniedCode,
+        ...(event.operation !== undefined ? { operation: event.operation } : {}),
+        via: event.via,
+        ...(client !== undefined ? { client } : {}),
+        ...(event.tokenId !== undefined ? { tokenId: event.tokenId } : {}),
+        at: new Date(ts).toISOString(),
+      });
+      return 'recorded';
+    },
+
+    async flush(store: Store): Promise<void> {
+      for (const bucket of buckets.values()) {
+        await writeSummary(store, bucket);
+      }
+    },
+  };
 }
 
 /**

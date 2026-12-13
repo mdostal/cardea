@@ -2,7 +2,7 @@
 
 How a receptionist takes a phone call: what the caller hears, what the operator's phone does, and what is recorded. The adapter is `channel.phone-twilio` (`apps/receptionist/src/adapters/channel/phone-twilio/`); it speaks through `voice_runtime.carrier_speech`, so the carrier turns speech into text and text into speech and Cardea only ever handles text.
 
-The carrier account, the number, the model and the public address are set up by Cardea's setup wizard. The wizard path for phone calls is not in this version yet; until it lands, the adapter is built but not registered, and a call can be taken only through the development launcher at the end of this page.
+The carrier account, the number, the model and the public address are set up by Cardea's setup wizard, and `cardea start` then serves the receptionist's calls from what the wizard stored; see [`first-receptionist.md`](first-receptionist.md). The development launcher at the end of this page serves the same channel from a config file, with no instance home.
 
 ## How a call flows
 
@@ -61,7 +61,7 @@ None of these is a Cardea fault, and none needs a setting changed.
 
 ## The development launcher (`cardea dev-phone`)
 
-A stopgap for taking a first real call before the setup wizard can do it. It is a hidden command, it is not an operation (it is listed in `src/operations/exclusions.ts`), and it goes away when the wizard path lands. It serves the same handlers as the adapter, with the same signature checks, on a local listener, and keeps nothing on disk.
+A development aid: it serves the phone channel from a config file, with no instance home. The setup wizard and `cardea start` are the way to take calls ([`first-receptionist.md`](first-receptionist.md)). It is a hidden command and it is not an operation (it is listed in `src/operations/exclusions.ts`). It serves the same handlers as the adapter, with the same signature checks, on a local listener, and keeps nothing on disk.
 
 ```sh
 cardea dev-phone --config ./screening.json --public-url https://calls.example.com
@@ -72,6 +72,7 @@ What it asks for:
 - `--config <file>`: the screening settings `cardea talk --config` takes (`docs/screening.md`), including the forward target and its number. To change the phone or speech settings, wrap it: `{ "screening": { ... }, "phone": { "whisperAccept": true }, "speech": { "language": "en-GB" } }`.
 - `--public-url <https-url>`: the https address the carrier reaches this machine at, a scheme and a host only. The launcher listens on `127.0.0.1:8753` (`CARDEA_PUBLIC_PORT` and `CARDEA_PUBLIC_HOST` change that); point a tunnel for the public address at it.
 - `CARDEA_DEV_PHONE_AUTH_TOKEN` in the environment: the carrier account's auth token, used to check signatures. No flag takes a secret.
+- To record call audio through the carrier, add `"recordAudio": true` to the wrapped config and set `CARDEA_DEV_PHONE_ACCOUNT_SID` (the carrier account's id) in the environment. The caller then hears the recording announcement before the greeting and can say "stop recording" (`docs/recording.md`). Left out, no audio is recorded.
 - `CARDEA_TALK_PROVIDER`, `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` (and `CARDEA_TALK_BASE_URL`) in the environment: the model, exactly as `cardea talk` reads it.
 
 When it starts it prints one address, the voice webhook, to set on the number in the carrier's console (HTTP POST). Cardea gives the carrier every other address itself. The address stays the same across restarts for the same token and public address. Each call then ends with one outcome line in the terminal; Ctrl-C hangs up any live call and stops the listener.

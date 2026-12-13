@@ -1,0 +1,33 @@
+// What Enter, or a script that says nothing, answers to an adapter's own question (s1-wizard-e2e).
+// The engine's wizard field has no default, so the ones this build's adapters need are listed here,
+// by adapter id and by the name the adapter gave the field. A field that decides about money (which
+// number, whether to buy) has none: it must be answered.
+//
+// Plain data: the only import is the list of suggested model names.
+import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
+
+export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string | boolean>>>> =
+  Object.freeze({
+    'channel.phone-twilio': Object.freeze({
+      // The operator presses a key before a caller is connected, so a voicemail never takes the call.
+      whisperAccept: true,
+      // Incoming calls are checked with the token of the account the number is on.
+      same_account_as_number: true,
+    }),
+    // Each provider's fast, low-cost model: what its model step calls the default.
+    'llm.openai': Object.freeze({ model: MODEL_SUGGESTIONS.openai.default }),
+    'llm.anthropic': Object.freeze({ model: MODEL_SUGGESTIONS.anthropic.default }),
+    'llm.google': Object.freeze({ model: MODEL_SUGGESTIONS.google.default }),
+    'llm.openai-compatible': Object.freeze({ model: MODEL_SUGGESTIONS['openai-compatible'].default }),
+    'numbers.twilio': Object.freeze({ country: 'US' }),
+    // The receptionist greets as the call is answered, and a caller may talk over a reply.
+    'voice_runtime.carrier_speech': Object.freeze({ greetingMode: 'welcome', interruptible: true }),
+    // Browser voice: OpenAI speech with its default voice. Copying the model key and downloading the
+    // server are each an explicit yes; a "no" to both leaves the path of an installed server to give.
+    'voice_runtime.livekit': Object.freeze({
+      stt_provider: 'openai',
+      tts_voice: 'alloy',
+      reuse_model_for_speech: false,
+      fetch_server: false,
+    }),
+  });

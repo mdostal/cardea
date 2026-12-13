@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Talk to the receptionist</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f; }
+      .controls { display: flex; gap: 0.5rem; margin: 1rem 0; }
+      button { font: inherit; padding: 0.5rem 1rem; }
+      #status { color: #555; }
+      #transcript { border: 1px solid #ccc; border-radius: 6px; min-height: 12rem; padding: 0.75rem; white-space: pre-wrap; }
+      .line { margin: 0.25rem 0; }
+      .who { font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>Talk to the receptionist</h1>
+    <p>
+      A local test on this machine. Your voice goes to the speech provider set up in the wizard; Cardea keeps a
+      transcript and no audio. A forward is only described, never dialled.
+    </p>
+    <div class="controls">
+      <button id="start" type="button">Start</button>
+      <button id="mute" type="button" disabled>Mute</button>
+      <button id="hangup" type="button" disabled>Hang up</button>
+    </div>
+    <p id="status">Press Start, then allow the microphone.</p>
+    <div id="transcript" aria-live="polite"></div>
+    <script type="application/json" id="talk-config">null</script>
+    <script src="/livekit-client.js"></script>
+    <script src="/talk.js"></script>
+  </body>
+</html>

@@ -99,6 +99,8 @@ step "cardea init (again: exists, changes nothing)"
 run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 step "cardea receptionist add personal"
 run cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
+step "cardea settings show studio"
+run cardea settings show studio
 step "cardea receptionist list"
 listing="$(run cardea receptionist list)"
 printf '%s\n' "$listing"

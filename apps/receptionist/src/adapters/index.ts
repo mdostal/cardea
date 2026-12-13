@@ -2,6 +2,7 @@
 // builds the registry from (R0.14, B4.14). An adapter is added by importing it here and naming it in
 // `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -11,12 +12,19 @@ import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
+import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
 
 export { anthropicLlm } from './llm/anthropic.js';
 export { googleLlm } from './llm/google.js';
 export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
 export { memoryBuiltin } from './memory-builtin.js';
+
+/**
+ * The phone channel as the list holds it: described, not wired. The composition root replaces it
+ * with one wired to each receptionist's stored settings (core/main.ts).
+ */
+export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /**
  * Every adapter of this build, in the order `adapters list` shows them. `secrets.local` is the only
@@ -32,6 +40,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   googleLlm,
   openaiCompatibleLlm,
   numbersTwilioDescriptor(),
+  phoneTwilioUnwired,
   carrierSpeechDescriptor,
+  livekitRuntimeDescriptor(),
   translationLlmDescriptor,
 ]);

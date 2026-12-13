@@ -14,14 +14,35 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       'owns the process: it runs the listeners until it is stopped, so there is nothing for the API or MCP to call',
   },
+  {
+    command: 'mcp',
+    reason: 'owns the MCP stdio transport process; it is the MCP server entry itself',
+  },
   // f3-token-cmds: F6b's parity exclusion list names it with the same reason.
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
+  // f6b-approvals: human terminal approval must happen outside API and MCP (D41).
+  {
+    command: 'approvals list',
+    reason: 'lists pending approvals for a human operator at the terminal',
+  },
+  {
+    command: 'approve',
+    reason: 'applies a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
+  },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
+  // ui-auth-session: prints a one-time pairing code that signs a browser in.
+  {
+    command: 'ui pair',
+    reason:
+      'prints a pairing code that grants a browser a session; API: a session must be granted at the terminal, ' +
+      'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
+  },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
-  // s1-phone-twilio: hidden; it goes away, or stays hidden, when s1-wizard-e2e sets a call up through the wizard.
+  // s1-phone-twilio: hidden. Since s1-wizard-e2e a call is set up by the wizard and served by `start`;
+  // this stays as a development aid that needs no instance home.
   {
     command: 'dev-phone',
     reason:
-      'development aid that owns the process: it serves the phone channel for a first live call before the setup wizard exists, so there is nothing for the API or MCP to call',
+      'development aid that owns the process: it serves the phone channel from a config file, with no instance home, so there is nothing for the API or MCP to call',
   },
 ];

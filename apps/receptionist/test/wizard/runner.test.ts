@@ -1,5 +1,9 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { AnswersFileError, loadAnswersFile } from '../../src/wizard/answers.js';
 import { runWizard } from '../../src/wizard/runner.js';
 import { applySpy, forbiddenPrompter, IDENTITY, scriptedPrompter, testRegistry } from './support.js';
 
@@ -34,6 +38,13 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'adapters.numbers': 'none',
       'recording.audio_default': true,
       'recording.announce': true,
+      // No fit criteria and no forward target: every caller leaves a message. Terminal only.
+      'screening.fit_criteria': '',
+      'screening.greeting': '',
+      'forward.number': '',
+      'forward.label': 'the owner',
+      'reach.browser_voice': false,
+      'reach.phone': false,
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
     // A capability with no adapter is one line; then the lines of apply and verify.
@@ -169,10 +180,16 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'blurb',
       'type',
       'adapters.memory',
+      'screening.fit_criteria',
+      'screening.greeting',
+      'forward.number',
+      'forward.label',
+      'recording.audio_default',
+      'reach.browser_voice',
+      'reach.phone',
       'adapters.numbers',
       'numbers.alpha.ACCOUNT_KEY',
       'numbers.alpha.plan',
-      'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toMatchObject({
@@ -239,5 +256,50 @@ describe('R0.16 wizard runner (B6.2)', () => {
         expect(spy.calls).toEqual([]);
       }
     }
+  });
+
+  it('scripted runs can never set may_respond true', async () => {
+    // Given an answers file that sets it, flat or nested, when loaded, then it is refused naming the field.
+    const dir = mkdtempSync(join(tmpdir(), 'answers-'));
+    const recording = ['recording:', '  audio_default: true'];
+    for (const [key, lines] of [
+      ['may_respond', ['may_respond: true']],
+      ['response_rules.may_respond', ['response_rules:', '  may_respond: true']],
+    ] as const) {
+      const path = join(dir, 'answers.yaml');
+      writeFileSync(path, `${['slug: studio', 'brand: Example Studio', ...recording, ...lines].join('\n')}\n`);
+      let refused: unknown;
+      try {
+        loadAnswersFile(path, testRegistry());
+      } catch (error) {
+        refused = error;
+      }
+      expect(refused).toBeInstanceOf(AnswersFileError);
+      expect((refused as AnswersFileError).field).toBe(key);
+      expect((refused as AnswersFileError).message).toContain(`${key} cannot be set by an answers file or --yes`);
+    }
+
+    // Given --yes with it among the answers, when run, then the wizard refuses and applies nothing.
+    const spy = applySpy();
+    const refused = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, may_respond: true },
+      apply: spy.apply,
+    });
+    expect(refused.ok).toBe(false);
+    expect(spy.calls).toEqual([]);
+
+    // A scripted run from a file without it creates a receptionist that keeps may_respond false.
+    const path = join(dir, 'answers.yaml');
+    writeFileSync(
+      path,
+      `${['slug: studio', 'brand: Example Studio', ...recording, 'may_respond: false'].join('\n')}\n`,
+    );
+    const loaded = loadAnswersFile(path, testRegistry());
+    const created = await runWizard({ registry: testRegistry(), scripted: true, ...loaded, apply: spy.apply });
+    expect(created.ok).toBe(true);
+    expect(spy.calls).toHaveLength(1);
+    expect(Object.entries(spy.calls[0]?.answers ?? {}).filter(([key]) => key.endsWith('may_respond'))).toEqual([]);
   });
 });

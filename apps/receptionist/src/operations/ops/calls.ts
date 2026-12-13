@@ -30,6 +30,8 @@ const callFields = {
   outcome: outcomeOutput,
   message_id: z.string().nullable(),
   recording_state: z.enum(['on', 'off', 'stopped']),
+  /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
+  recording_mode: z.enum(['audio', 'transcript_only']).nullable(),
 };
 
 function base(call: StoredCall) {
@@ -43,6 +45,7 @@ function base(call: StoredCall) {
     outcome: call.outcome,
     message_id: call.messageId,
     recording_state: call.recordingState,
+    recording_mode: call.recordingMode,
   };
 }
 
@@ -55,7 +58,9 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   description: "List a receptionist's calls, newest first, with how each ended.",
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, limit }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     return { calls: (await records.listCalls({ limit })).map(base) };
@@ -69,6 +74,8 @@ const showOutput = z.strictObject({
     rules_hash: z.string(),
     counters: z.record(z.string(), z.number()),
     transcript_stopped_at_turn: z.number().int().nullable(),
+    /** The carrier's id of the audio recording; withheld like the transcript without `read_sensitive`. */
+    audio_recording_id: z.string().nullable(),
     memory: z.string().nullable(),
     /** True when the caller's scopes do not include `read_sensitive`; summary and transcript are then null. */
     sensitive_withheld: z.boolean(),
@@ -91,7 +98,9 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
   description: 'Show one call: outcome, counters and, with read_sensitive, the summary and transcript.',
   input: showInput,
   output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, id }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const found = await records.getCall(id);
@@ -106,6 +115,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         rules_hash: call.rulesHash,
         counters: call.counters,
         transcript_stopped_at_turn: call.transcriptStoppedAtTurn,
+        audio_recording_id: sensitive ? call.audioRecordingId : null,
         memory: call.memory,
         sensitive_withheld: !sensitive,
         summary: sensitive ? call.summary : null,

@@ -1,12 +1,13 @@
 // The startup sequence of the two listeners (R0.7). Everything it needs from outside `http/` is
 // injected by the composition root, so no file here imports a store.
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { Logger } from 'pino';
 import type { EventStreams } from '../control/events-stream/index.js';
 import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
 import { version } from '../core/version.js';
 import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';
-import { createOperatorServer } from './operator.js';
+import type { BearerAuthOptions } from './auth.js';
+import { createOperatorServer, type OperatorUiMount } from './operator.js';
 import { createPublicServer } from './public.js';
 import type { StatusEntry } from './routes/status.js';
 
@@ -19,6 +20,8 @@ export interface StartListenersOptions {
   config: ListenConfig;
   /** The current operator token; read on every request. */
   readToken(): Promise<string>;
+  /** Optional token-record resolver (`tokens.json` + `secrets.env`). */
+  resolveBearer?: BearerAuthOptions['resolveBearer'];
   listReceptionists(): Promise<StatusEntry[]>;
   /** Writes a `system_audit` row; a rejection aborts startup. */
   audit(row: PublicListenerAuditRow): Promise<void>;
@@ -27,6 +30,9 @@ export interface StartListenersOptions {
   events?: EventStreams;
   /** Adds routes to the public listener (src/public/mount.ts). Only the composition root passes one. */
   mount?(app: FastifyInstance): void;
+  /** The operator UI, for the operator listener only (ui-auth-session). */
+  ui?: OperatorUiMount;
+  control?: FastifyPluginAsync;
 }
 
 export interface Listeners {
@@ -55,8 +61,14 @@ export async function startListeners(opts: StartListenersOptions): Promise<Liste
     host: config.operator.host,
     port: config.operator.port,
     logger: log,
-    api: { readToken: opts.readToken, listReceptionists: opts.listReceptionists },
+    api: {
+      readToken: opts.readToken,
+      ...(opts.resolveBearer === undefined ? {} : { resolveBearer: opts.resolveBearer }),
+      listReceptionists: opts.listReceptionists,
+    },
+    ...(opts.control ? { control: opts.control } : {}),
     ...(opts.events === undefined ? {} : { events: { streams: opts.events } }),
+    ...(opts.ui === undefined ? {} : { ui: opts.ui }),
   });
   if (config.public === undefined) {
     await operator.listen(config.operator);

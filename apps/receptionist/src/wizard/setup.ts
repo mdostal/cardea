@@ -6,25 +6,41 @@
 // The terminal front end is `collectAnswers`: it walks a person through the plan and returns the
 // answers and the protected values they typed. The CLI then calls the operation with them, so what
 // a person typed is checked and applied by exactly the code a script reaches.
-import type { Answers, Registry, Secret } from '@cardea/conversation';
+import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
+import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import { inspectAdapter } from '../core/doctor.js';
 import { addProblem, initInstance, initOutlook, recoverLeftovers } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
-import { createSettingsChooser } from '../settings/service.js';
+import type { PhoneSetup } from '../phone/setup.js';
+import { phoneSetupCommand } from '../phone/start-hook.js';
+import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
+import { createSettingsWizard } from '../settings/wizard.js';
 import { parseSlug, type Slug } from '../store/slug.js';
-import { type ApplyFaults, type ApplyResult, applyWizard, withoutSecretMarkers } from './apply.js';
-import { buildWizardPlan } from './plan.js';
-import { runWizard, type WizardApplyInput, type WizardPrompter } from './runner.js';
-import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY } from './steps/core.js';
+import { chooseNumberAtTerminal, numberLeftOpen } from './actions.js';
+import { ADAPTER_ANSWERS } from './adapter-answers.js';
+import {
+  type ApplyFaults,
+  type ApplyResult,
+  applyWizard,
+  capabilityScope,
+  reconfigurable,
+  withoutSecretMarkers,
+} from './apply.js';
+import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
+import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
+import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
+import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
 
 export interface SetupCore {
   /** The adapter registry of this build, from the composition root. */
   registry: Registry;
   /** Opens a home for the check that follows apply; supplied by the composition root. */
   open(home: HomePath): HomeRuntime;
+  /** Carries out the phone path's staged effects after apply; without it a phone path stays pending. */
+  phone?: PhoneSetup;
   /** Test seam: faults and kills injected into apply. */
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
@@ -37,6 +53,8 @@ interface SetupNotes {
   unavailable: string[];
   /** What the check after apply found wrong, one line each; empty when the receptionist is in order. */
   problems: string[];
+  /** Where the phone path stands, when the answers asked for one. */
+  phone?: { state: 'ready' | 'pending'; lines: string[] };
 }
 
 function text(error: unknown): string {
@@ -86,6 +104,7 @@ async function runSetup(
 ): Promise<{ ok: true; applied: ApplyResult & { ok: true }; notes: SetupNotes } | { ok: false; reason: string }> {
   let applied: ApplyResult | undefined;
   let problems: string[] = [];
+  let phone: SetupNotes['phone'];
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
@@ -103,7 +122,30 @@ async function runSetup(
         },
         input,
       );
-      return applied.ok ? { ok: true } : applied;
+      if (!applied.ok) return applied;
+      // The receptionist exists now. Finding, buying and binding its number come after, and a
+      // failure there leaves the receptionist in place with its phone path pending.
+      if (applied.phone !== undefined) {
+        const retry = `Run ${phoneSetupCommand(slug)} to finish it.`;
+        if (core.phone === undefined) {
+          phone = { state: 'pending', lines: [`This build has no phone setup wired. ${retry}`] };
+        } else if (request.by.via !== 'cli') {
+          // A remote client never buys or binds (D41): what it asked for is kept for the terminal.
+          const reason = 'a person finishes phone setup at the terminal';
+          await core.phone.defer(home, slug, applied.phone, reason);
+          phone = { state: 'pending', lines: [`phone: pending (${reason}). ${retry}`] };
+        } else {
+          const outcome = await core.phone.finish(home, slug, request.by, applied.phone);
+          phone =
+            outcome.state === 'ready'
+              ? { state: 'ready', lines: outcome.lines }
+              : {
+                  state: 'pending',
+                  lines: [...outcome.lines, `phone: pending (${outcome.reason ?? 'not finished'}). ${retry}`],
+                };
+        }
+      }
+      return { ok: true };
     },
     verify: async () => {
       problems = await checkReceptionist(core, home, slug);
@@ -113,16 +155,19 @@ async function runSetup(
   if (!result.ok) return result;
   if (applied === undefined || !applied.ok) return { ok: false, reason: 'Setup ended without creating anything.' };
   const { unavailable } = buildWizardPlan(core.registry, presetOf(result.answers), result.answers);
-  return { ok: true, applied, notes: { unavailable, problems } };
+  return { ok: true, applied, notes: { unavailable, problems, ...(phone === undefined ? {} : { phone }) } };
 }
 
 function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reason: string } {
   return parseSlug(String(answers[SLUG_KEY] ?? ''));
 }
 
-/** The `init` and `receptionist.add` functions of `ctx.services`, over the wizard's plan and apply. */
-export function createSetupServices(core: SetupCore): Pick<OperationServices, 'initInstance' | 'createReceptionist'> {
+/** The `init`, `receptionist.add` and `settings.wizard` functions of `ctx.services`, over the wizard's plan and apply. */
+export function createSetupServices(
+  core: SetupCore,
+): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> {
   return {
+    settingsWizard: createSettingsWizard(core),
     async initInstance(home, request): Promise<InitResult> {
       const slug = slugOf(request.answers);
       if (!slug.ok) return slug;
@@ -160,7 +205,14 @@ export function createSetupServices(core: SetupCore): Pick<OperationServices, 'i
 }
 
 export type CollectedAnswers =
-  { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
+  | {
+      ok: true;
+      answers: Answers;
+      secrets: ReadonlyMap<string, Secret>;
+      /** True when a person confirmed the change at the review, which counts as its confirmation. */
+      confirmed?: boolean;
+    }
+  | { ok: false; reason: string };
 
 /**
  * The terminal front end: asks a person for whatever `answers` (the flags) leaves open, shows the
@@ -171,7 +223,10 @@ export async function collectAnswers(opts: {
   registry: Registry;
   prompter: WizardPrompter;
   answers: Answers;
+  /** Set for `settings wizard`: the answers name a receptionist of this home and the capability to reconfigure. */
+  scope?: CollectScope;
 }): Promise<CollectedAnswers> {
+  if (opts.scope !== undefined) return collectCapability(opts, opts.scope);
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({
     registry: opts.registry,
@@ -186,5 +241,131 @@ export async function collectAnswers(opts: {
   if (!result.ok) return result;
   if (collected === undefined) return { ok: false, reason: 'Setup ended before the review. Nothing was created.' };
   const { answers, secrets } = collected as WizardApplyInput;
-  return { ok: true, answers: withoutSecretMarkers(answers, secrets), secrets };
+  const plain = withoutSecretMarkers(answers, secrets);
+  // The one thing the static plan cannot ask: which number. With the account just typed, held in
+  // memory only, the person picks it from what the carrier lists. Nothing is bought here.
+  try {
+    const picked = await pickNumber(opts.registry, opts.prompter, plain, secrets);
+    return { ok: true, answers: picked === undefined ? plain : { ...plain, [PHONE_NUMBER_KEY]: picked }, secrets };
+  } catch (error) {
+    if (error instanceof WizardCancelled) return { ok: false, reason: error.message };
+    if (error instanceof NumbersError) return { ok: false, reason: `${error.message} Nothing was created.` };
+    throw error;
+  }
+}
+
+/**
+ * The pre-apply action for the number: when the answers ask for a number and name none, asks the
+ * carrier (read-only) and has the person choose. Returns the number, or `undefined` when there is
+ * nothing to choose (no phone path, a number already named, or a script's first match).
+ */
+async function pickNumber(
+  registry: Registry,
+  prompter: WizardPrompter,
+  answers: Answers,
+  secrets: ReadonlyMap<string, Secret>,
+): Promise<string | undefined> {
+  const chosen = answers[adapterChoiceKey(NUMBERS_CAPABILITY)];
+  const adapter = typeof chosen === 'string' ? registry.get(chosen) : undefined;
+  if (adapter === undefined || adapter.capability !== NUMBERS_CAPABILITY) return undefined;
+  if (!numberLeftOpen(answers) || answers[PHONE_BUY_KEY] === 'first_match') return undefined;
+  const prefix = adapterFieldKey(adapter.id, '');
+  const own: Record<string, Answers[string]> = {};
+  for (const [key, value] of Object.entries(answers)) {
+    if (key.startsWith(prefix)) own[key.slice(prefix.length)] = value;
+  }
+  const intent = phoneIntentFrom({ ...answers, [PHONE_BUY_KEY]: 'first_match' }, own);
+  if (!intent.ok || intent.intent.number.choice === 'skip') return undefined;
+  const settings = ADAPTER_ANSWERS[adapter.id]?.(own);
+  // The adapter reads the account from memory: the values typed a moment ago, stored nowhere yet.
+  const scope: Scope = {
+    id: String(answers[SLUG_KEY] ?? ''),
+    displayName: String(answers[BRAND_KEY] ?? ''),
+    dir: '',
+    secrets: {
+      get: async (name) => secrets.get(`${prefix}${name}`),
+      set: async () => {
+        throw new Error('setup has not stored anything yet');
+      },
+      delete: async () => {
+        throw new Error('setup has not stored anything yet');
+      },
+    },
+  };
+  const numbers = (await adapter.create(scope, settings?.ok ? settings.settings : {})) as NumbersAdapter & {
+    dispose?(): Promise<void>;
+  };
+  try {
+    return await chooseNumberAtTerminal(prompter, numbers, intent.intent.number);
+  } finally {
+    await numbers.dispose?.();
+  }
+}
+
+/** What `settings wizard` tells the terminal front end: which home its receptionist lives in. */
+export interface CollectScope {
+  wizard: 'capability';
+  home: HomePath;
+}
+
+/** The answers keys `settings wizard` carries besides the capability's own questions. */
+const CAPABILITY_KEY = 'capability';
+
+/**
+ * The terminal front end of `settings wizard`: asks for the capability when none was named, then
+ * that capability's steps only, with the adapter in use as what Enter keeps. A person confirmed the
+ * change at the review, which the returned `confirmed` records.
+ */
+async function collectCapability(
+  opts: { registry: Registry; prompter: WizardPrompter; answers: Answers },
+  scope: CollectScope,
+): Promise<CollectedAnswers> {
+  const { [SLUG_KEY]: slugAnswer, [CAPABILITY_KEY]: named, ...rest } = opts.answers;
+  const slug = parseSlug(String(slugAnswer ?? ''));
+  if (!slug.ok) return slug;
+  const read = await receptionistSettings(scope.home, slug.slug);
+  if (!read.ok) return read;
+  let capability = typeof named === 'string' ? named : undefined;
+  if (capability === undefined || capability === '') {
+    const choices = reconfigurable(opts.registry, read.settings.document);
+    opts.prompter.step(
+      'Choose what to reconfigure',
+      `Only that capability's questions are asked; nothing else changes.`,
+    );
+    const field = { name: CAPABILITY_KEY, label: 'Capability', kind: 'choice' as const, required: true, choices };
+    try {
+      const answer = await opts.prompter.ask(field, (value) =>
+        typeof value === 'string' && choices.includes(value) ? undefined : `choose one of: ${choices.join(', ')}.`,
+      );
+      capability = String(answer);
+    } catch (error) {
+      if (error instanceof WizardCancelled)
+        return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };
+      throw error;
+    }
+  }
+  const scoped = capabilityScope(opts.registry, read.settings.document, capability);
+  if (!scoped.ok) return scoped;
+  let collected: WizardApplyInput | undefined;
+  const result = await runWizard({
+    registry: opts.registry,
+    scope: scoped.scope,
+    scripted: false,
+    answers: rest,
+    prompter: opts.prompter,
+    apply: async (input) => {
+      collected = input;
+      return { ok: true };
+    },
+  });
+  if (!result.ok)
+    return result.cancelled ? { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' } : result;
+  if (collected === undefined) return { ok: false, reason: 'The wizard ended before the review. Nothing was changed.' };
+  const { answers, secrets } = collected as WizardApplyInput;
+  return {
+    ok: true,
+    answers: { ...withoutSecretMarkers(answers, secrets), [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
+    secrets,
+    confirmed: true,
+  };
 }

@@ -8,8 +8,9 @@
 // with the fix. Nothing here uses the network: adapter checks are offline.
 
 import { spawnSync } from 'node:child_process';
-import { accessSync, existsSync, constants as fsConstants, lstatSync, type Stats } from 'node:fs';
+import { accessSync, existsSync, constants as fsConstants, lstatSync, readFileSync, type Stats } from 'node:fs';
 import { createServer } from 'node:net';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -196,6 +197,8 @@ export interface DoctorRunContext {
   home: HomePath;
   env: NodeJS.ProcessEnv;
   probes?: DoctorProbes;
+  /** Working directory for MCP client config detection; defaults to `process.cwd()`. */
+  cwd?: string;
 }
 
 type Check = (ctx: DoctorRunContext) => Promise<DoctorFinding[]> | DoctorFinding[];
@@ -549,6 +552,44 @@ const hooksCheck: Check = ({ probes }) => {
   ];
 };
 
+function hasCardeaMcpConfig(paths: readonly string[]): boolean {
+  for (const path of paths) {
+    try {
+      const stat = lstatSync(path);
+      if (!stat.isFile() || stat.size > 256 * 1024) continue;
+      const content = readFileSync(path, 'utf8');
+      if (/\bcardea\b[^\n]*\bmcp\b/.test(content) || /"cardea"\s*,\s*"mcp"/.test(content)) {
+        return true;
+      }
+    } catch {
+      // Missing or unreadable config file is ignored.
+    }
+  }
+  return false;
+}
+
+const mcpClientCheck: Check = ({ env, cwd }) => {
+  const workDir = cwd ?? process.cwd();
+  const userHome = env.HOME || homedir();
+  const candidates = [
+    join(workDir, '.mcp.json'),
+    join(userHome, '.mcp.json'),
+    join(userHome, '.claude.json'),
+    join(userHome, '.claude', 'settings.json'),
+    join(userHome, '.config', 'claude', 'claude_desktop_config.json'),
+  ];
+  if (env.CARDEA_MCP_HTTP === '1' || hasCardeaMcpConfig(candidates)) {
+    return [
+      {
+        level: 'warn',
+        message: "A stdio MCP client acts with the operator's own authority; it is the operator.",
+        fix: 'Keep cardea mcp at the default read scope unless you explicitly grant write or full.',
+      },
+    ];
+  }
+  return [];
+};
+
 /** Every instance check, in report order; `name` is what a throwing check is reported under. */
 const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'Node version', run: nodeCheck },
@@ -559,6 +600,7 @@ const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'public base URL', run: publicBaseUrlCheck },
   { name: 'registry', run: registryCheck },
   { name: 'repository hooks', run: hooksCheck },
+  { name: 'MCP client', run: mcpClientCheck },
 ];
 
 /**

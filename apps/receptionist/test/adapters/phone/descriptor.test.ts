@@ -63,7 +63,7 @@ describe('channel.phone-twilio descriptor (S1.102)', () => {
     expect(descriptor.wizardSteps).toHaveLength(1);
     expect(step?.help).toMatch(/press 1/);
     expect(step?.help).toMatch(/takes a message/);
-    expect(step?.fields.map((f) => f.name)).toEqual(['whisperAccept', 'maxConcurrentCalls', 'reuse_carrier_token']);
+    expect(step?.fields.map((f) => f.name)).toEqual(['whisperAccept', 'maxConcurrentCalls', 'same_account_as_number']);
     expect(step?.fields.some((f) => f.kind === 'secret')).toBe(false);
     expect(step?.check?.({ maxConcurrentCalls: '0' })).toMatch(/1 to 20/);
     expect(step?.check?.({ maxConcurrentCalls: '4' })).toBeUndefined();
@@ -84,7 +84,7 @@ describe('channel.phone-twilio descriptor (S1.102)', () => {
     expect((await descriptor.doctor(ctx([PHONE_TWILIO_SECRET])))[0]?.level).toBe('ok');
 
     // Unwired (the static list): it describes itself and refuses to create, naming why.
-    await expect(descriptor.create(scopeWith({}), {})).rejects.toThrow(/cardea dev-phone/);
+    await expect(descriptor.create(scopeWith({}), {})).rejects.toThrow(/cardea start/);
     await expect(descriptor.create(scopeWith({}), { extra: 1 })).rejects.toThrow();
 
     // Wired, the instance serves exactly the declared templates.
@@ -135,11 +135,12 @@ describe('channel.phone-twilio descriptor (S1.102)', () => {
     abort.abort();
     await running;
 
-    // Beside the adapters of this build, under the real capability ids, the registry accepts it too.
-    // (The static list gains it in s1-wizard-e2e, with the wiring; until then nothing can select it.)
-    const build = createRegistry({ capabilities: CAPABILITY_IDS, adapters: [...ADAPTERS, descriptor] });
+    // The static list holds it, unwired, under the real capability ids (s1-wizard-e2e); the
+    // composition root wires it to each receptionist's stored settings.
+    const build = createRegistry({ capabilities: CAPABILITY_IDS, adapters: ADAPTERS });
     expect(build.get(PHONE_TWILIO_ID)?.routes).toEqual(PHONE_TWILIO_ROUTES);
-    expect(ADAPTERS.some((adapter) => adapter.id === PHONE_TWILIO_ID)).toBe(false);
+    expect(ADAPTERS.some((adapter) => adapter.id === PHONE_TWILIO_ID)).toBe(true);
+    await expect(build.get(PHONE_TWILIO_ID)?.create(scopeWith({}), {})).rejects.toThrow(/cardea start/);
     // Its id fits the grammar scoped secrets and scope directories use.
     expect(isAdapterId(PHONE_TWILIO_ID)).toBe(true);
   });

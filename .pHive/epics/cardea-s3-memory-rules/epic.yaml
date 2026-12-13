@@ -1,23 +1,72 @@
 name: cardea-s3-memory-rules
 title: "Deeper memory and knowledge graph, response rules, receptionist types"
-status: backlog   # outline only (operator, 2026-12-11); run /plugin-hive:plan in full before executing
-target_codebase: $PANTHEON_ROOT/code/cardea
+status: planned   # planned in full 2026-12-13 (PANT-2196); plan: docs/memory-rules-plan.md; stories: stories/m5-*.yaml; grill: docs/grill-record.md
+target_codebase: .
 methodology: bdd
-depends_on_epic: cardea-s1-conversation-calls
+depends_on_epic: cardea-s1-conversation-calls   # the weekend slice of that epic (turn loop, screening policy, call records) is what this epic builds on; meetings and text channels are not needed (plan question Q6)
 version_bump: minor   # proposed
 order_note: "epic 5 of 5 (id kept; order is foundation, calls, meetings, text channels, then this epic); mem0 and a generic MCP memory server are the first external memory adapters (D33)"
-decisions: [D10, D17, D18, D19]
-open_for_planning:
-  - "Knowledge graph shape (people, organizations, relationship to the operator, offers, what happened before) and the public / private split; research is in the foundation epic's research brief"
-  - "Which external memory adapters first: the operator's own memory system, the one GigRadar uses; sync versus adapt"
-  - "Response rules: what a receptionist may say, may not say, and from which knowledge"
-  - "The internal call-centre type: account lookup through a different memory adapter"
-  - "Retention, deletion by person, export"
-stories:   # outline, not agent-ready
-  - {id: knowledge-graph-builtin, status: backlog, depends_on: [], title: "Built-in memory becomes a per-receptionist knowledge graph in SQLite with exact lookup and full-text search"}
-  - {id: public-projection, status: backlog, depends_on: [knowledge-graph-builtin], title: "Public projection of knowledge for anything said to a caller; leak tests including search"}
-  - {id: knowledge-ingest, status: backlog, depends_on: [knowledge-graph-builtin], title: "Feeding knowledge: offers, FAQs, 'has worked on things like this', people in the network; contact import"}
-  - {id: memory-adapters-external, status: backlog, depends_on: [knowledge-graph-builtin], title: "External memory adapters behind the memory capability; a shipped second adapter; swap from the CLI"}
-  - {id: response-rules, status: backlog, depends_on: [public-projection], title: "Response rules in settings and the wizard; the receptionist answers within them"}
-  - {id: receptionist-types, status: backlog, depends_on: [response-rules, memory-adapters-external], title: "Type presets: incoming calls only, full, internal call centre with a different memory adapter"}
-  - {id: receptionist-remove-backup, status: backlog, depends_on: [], title: "receptionist remove and backup, with plain wording on what is and is not erased"}
+decisions: [D10, D17, D18, D19, D22, D27, D29, D33, D38, D41, D42, D43, D44, D45]
+done_when: >-
+  One receptionist, on a fresh install with no network, holds its knowledge as a per-receptionist graph
+  in SQLite with exact lookup and full-text search. The operator feeds it offers, FAQs, experience and
+  network statements and contacts (by hand and by CSV or vCard import) through operations on every
+  control surface. A caller hears only what is in the public projection, inside response rules the
+  operator set, and the leak tests (a private twin for every public entry, including search) pass.
+  Public knowledge always stays in the receptionist's own database. The memory adapter can be swapped
+  from the CLI to an MCP memory server and back, with both adapters passing the same conformance suite; mem0 ships behind the same contract or is recorded as not shipped
+  with the reason. The three receptionist types behave differently, and the internal call centre reads
+  account details through a different memory adapter, keyed on the contact from the channel and gated
+  on caller assurance. One person can be erased, knowledge can be exported, a retention period can be
+  set, and a receptionist can be backed up, restored and removed with a plain statement of what is and
+  is not erased. Every new command is an operation and the parity test is green; operations that widen what a caller
+  hears or destroy data wait for a human in the terminal. Then dev -> main.
+plan_doc: .pHive/epics/cardea-s3-memory-rules/docs/memory-rules-plan.md
+grill_record: .pHive/epics/cardea-s3-memory-rules/docs/grill-record.md
+tracks:
+  G: {name: "Graph: memory contract second version and the SQLite knowledge graph", stories: [m5-memory-contract-v2, m5-graph-sqlite-builtin]}
+  R: {name: "Rules and answers: public projection and response rules", stories: [m5-public-projection, m5-response-rules]}
+  K: {name: "Knowledge in: operator knowledge operations and contact import", stories: [m5-knowledge-ops, m5-contact-import]}
+  X: {name: "External memory: MCP memory server adapter with the swap proof, then mem0", stories: [m5-memory-mcp-adapter, m5-memory-mem0-adapter]}
+  T: {name: "Types and lifecycle: receptionist types, erase and export and retention, backup and remove", stories: [m5-receptionist-types, m5-forget-export-retention, m5-receptionist-remove-backup]}
+  converge: {name: "Acceptance run, contract freeze and handoff", stories: [m5-acceptance-handoff]}
+critical_path: [m5-memory-contract-v2, m5-graph-sqlite-builtin, m5-public-projection, m5-response-rules, m5-receptionist-types, m5-acceptance-handoff]   # m5-memory-mem0-adapter is off the path by design
+stories:   # agent-ready; each file in stories/ is the source of truth
+  - {id: m5-memory-contract-v2, action_id: M5-01, track: G, wave: M5-W0, complexity: medium, depends_on: [], needs_foundation: [f5-memory-contract-builtin, f4-conformance-testing], start_now: "yes"}
+  - {id: m5-graph-sqlite-builtin, action_id: M5-02, track: G, wave: M5-W1, complexity: large, depends_on: [m5-memory-contract-v2], needs_foundation: [f2-store-migrate, f5-memory-contract-builtin, f4-registry-resolver], start_now: "after in-epic dependencies"}
+  - {id: m5-public-projection, action_id: M5-03, track: R, wave: M5-W2, complexity: medium, depends_on: [m5-graph-sqlite-builtin], needs_foundation: [f5-guarded-reader, f4-safety-types], hard_gates: [f5-guarded-reader], start_now: "after in-epic dependencies and hard gates"}
+  - {id: m5-knowledge-ops, action_id: M5-04, track: K, wave: M5-W2, complexity: medium, depends_on: [m5-graph-sqlite-builtin], needs_foundation: [f2-operations-layer, f5-settings-model, f6b-untrusted-envelope], hard_gates: [f6b-untrusted-envelope], start_now: "after in-epic dependencies and hard gates"}
+  - {id: m5-contact-import, action_id: M5-05, track: K, wave: M5-W3, complexity: medium, depends_on: [m5-knowledge-ops], needs_foundation: [f2-operations-layer], start_now: "after in-epic dependencies"}
+  - {id: m5-response-rules, action_id: M5-06, track: R, wave: M5-W3, complexity: large, depends_on: [m5-public-projection, m5-knowledge-ops], needs_foundation: [f5-settings-model, f5-safety-settings, f4-safety-types, f6-wizard-plan-runner, f6b-approvals], hard_gates: [f6b-approvals, f5-guarded-reader, f5-safety-settings], start_now: "after in-epic dependencies and hard gates"}
+  - {id: m5-memory-mcp-adapter, action_id: M5-07, track: X, wave: M5-W2, complexity: large, depends_on: [m5-memory-contract-v2], needs_foundation: [f4-registry-resolver, f4-conformance-testing, f5-settings-model, f6-wizard-plan-runner, f4-secrets-local, f5-swap-proof], start_now: "after in-epic dependencies"}
+  - {id: m5-memory-mem0-adapter, action_id: M5-08, track: X, wave: M5-W3, complexity: medium, depends_on: [m5-memory-mcp-adapter], needs_foundation: [f4-registry-resolver, f4-conformance-testing, f5-settings-model, f6-wizard-plan-runner, f4-secrets-local], start_now: "after m5-memory-mcp-adapter; off the critical path, may end as a written not-shipped (Q7)"}
+  - {id: m5-receptionist-types, action_id: M5-09, track: T, wave: M5-W4, complexity: large, depends_on: [m5-response-rules, m5-memory-mcp-adapter, m5-contact-import], needs_foundation: [f5-settings-model, f6-wizard-plan-runner, f4-safety-types, f6b-approvals], hard_gates: [f6b-approvals, f6b-untrusted-envelope], start_now: "after in-epic dependencies and hard gates"}
+  - {id: m5-forget-export-retention, action_id: M5-10, track: T, wave: M5-W2, complexity: medium, depends_on: [m5-graph-sqlite-builtin], needs_foundation: [f2-operations-layer, f2-store-migrate, f5-settings-model], start_now: "after in-epic dependencies"}
+  - {id: m5-receptionist-remove-backup, action_id: M5-11, track: T, wave: M5-W0, complexity: medium, depends_on: [], needs_foundation: [f2-store-migrate, f2-operations-layer, f3-start-status, f5-settings-model], start_now: "yes"}
+  - {id: m5-acceptance-handoff, action_id: M5-12, track: converge, wave: M5-W5, complexity: small, depends_on: [m5-memory-contract-v2, m5-graph-sqlite-builtin, m5-public-projection, m5-knowledge-ops, m5-contact-import, m5-response-rules, m5-memory-mcp-adapter, m5-receptionist-types, m5-forget-export-retention, m5-receptionist-remove-backup], needs_foundation: [f7-handoff-dod, f6b-api-from-operations, f6b-mcp-server], hard_gates: [f6b-approvals, f6b-untrusted-envelope, f6b-api-from-operations, f6b-mcp-server, f5-guarded-reader], start_now: "after in-epic dependencies and hard gates"}
+outline_coverage:   # every outline story and open planning item of 2026-12-11, and where it went
+  knowledge-graph-builtin: [m5-memory-contract-v2, m5-graph-sqlite-builtin]
+  public-projection: [m5-public-projection]
+  knowledge-ingest: [m5-knowledge-ops, m5-contact-import]
+  memory-adapters-external: [m5-memory-mcp-adapter, m5-memory-mem0-adapter]
+  response-rules: [m5-response-rules]
+  receptionist-types: [m5-receptionist-types]
+  receptionist-remove-backup: [m5-receptionist-remove-backup]
+  "open item: knowledge graph shape and the public / private split": "plan sections 4.1, 4.2 and 4.4; m5-graph-sqlite-builtin, m5-public-projection"
+  "open item: which external adapters first; sync versus adapt": "plan section 4.7 and questions Q1, Q2, Q7; adapt, memory.mcp first, mem0 second"
+  "open item: response rules": "plan section 4.6; m5-response-rules"
+  "open item: internal call-centre type": "plan section 4.8 and question Q3; m5-receptionist-types"
+  "open item: retention, deletion by person, export": "plan section 4.9 and question Q5; m5-forget-export-retention"
+uses_from_other_epics:   # used, not rebuilt; a story's hard_gates must be merged to dev before it starts, with no stand-in (plan section 6)
+  - "Foundation: guarded public reader (f5-guarded-reader, PANT-2230), safety settings block (f5-safety-settings, PANT-2228), approvals, API, MCP server and the untrusted envelope (f6b stories), the swap proof (f5-swap-proof), the handoff definition of done (f7-handoff-dod)"
+  - "Epic 2 weekend slice: turn loop, screening policy and rules text, call records"
+operator_questions:   # each has a recommended answer and the stories are written to it; none blocks waves M5-W0 and M5-W1 (plan section 9)
+  - {id: Q1, question: "External memory: adapt or sync?", recommended: "Adapt; sync is deferred"}
+  - {id: Q2, question: "Which adapter is the operator's own memory system for D18?", recommended: "memory.mcp"}
+  - {id: Q3, question: "Lowest caller assurance at which the internal call centre may speak account details", recommended: "carrier_attested by default, verified as a setting"}
+  - {id: Q4, question: "Remove, restore, backup, forget, export and every change that widens what a caller hears are planned as approval-required over the API and MCP (plan section 4.12). Relax any?", recommended: "No; contacts.import stays a confirmed operation"}
+  - {id: Q5, question: "Retention defaults", recommended: "No automatic deletion by default; the operator sets a period"}
+  - {id: Q6, question: "May this epic start before epics 3 and 4?", recommended: "Yes, after the weekend slice of epic 2 is on dev"}
+  - {id: Q7, question: "May the epic close without mem0?", recommended: "Yes, if the build-time check fails, with the reason written down"}
+  - {id: Q8, question: "The outline names the memory system GigRadar uses; which system that is was not verified. The plan assumes mem0 (D33).", recommended: "Confirm mem0 or name the system"}
+deferred: "Vector search and embeddings, a graph database, sync between memory systems, Graphiti or Zep, Pantheon-mode mirrors, Google Contacts and mail imports, intake-pipeline node kinds, in-call identity verification, knowledge editing in the operator UI (plan section 8)"

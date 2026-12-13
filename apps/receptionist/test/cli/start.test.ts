@@ -49,7 +49,7 @@ describe('cardea start', () => {
       `Cardea is running at ${service?.operatorUrl}`,
       'studio    Example Studio  ready',
       'personal  Example Home    ready',
-      'Not connected to any channel yet: this version cannot take calls',
+      'Not connected to any channel yet: no receptionist answers a phone number',
     ]);
     expect(lines.at(-1)).toBe(NO_CHANNEL_LINE);
     expect(service?.operatorUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);

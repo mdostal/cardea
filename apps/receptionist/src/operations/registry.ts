@@ -1,18 +1,43 @@
 import { z } from 'zod';
+import { recordOperationAudit } from '../control/audit.js';
+import { denyListedUnmarkedFields, untrustedPaths as extractUntrustedPaths } from '../control/untrusted.js';
 import {
   type AnyOperation,
   type InvokeOptions,
   OPERATION_SCOPES,
+  type OperationConfirm,
   type OperationContext,
   type OperationRegistry,
+  type OperationScope,
 } from './types.js';
 
 /** Lower-case segments of a-z, 0-9, "-" and "_", joined by dots: `init`, `receptionist.add`, `messages.mark_read`. */
 const OPERATION_NAME = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/;
 
+/** Internal brand proving a registry was built by `createOperationRegistry` or `bindOperations`. */
+const REGISTRY_WRAPPED = Symbol.for('cardea.operationRegistry.wrapped');
+
+/** Token record shape consumed by `bindOperations` (compatible with `home/token.ts` `TokenRecord`). */
+export interface TokenBinding {
+  readonly id: string;
+  readonly scopes: readonly OperationScope[];
+  readonly receptionists: 'all' | readonly string[];
+}
+
 /** A failure the caller can fix; the message names the fix and never holds a secret. */
 export class OperationError extends Error {
   override name = 'OperationError';
+}
+
+/** The token lacks a required scope or is not permitted to act on the addressed receptionist (B6b.26). */
+export class ForbiddenOperationError extends OperationError {
+  override name = 'ForbiddenOperationError';
+  constructor(
+    readonly operation: string,
+    readonly slug?: string,
+  ) {
+    super(`Operation ${operation} is forbidden for this token.`);
+  }
 }
 
 /** The operation needs a confirmation the call did not carry. */
@@ -25,6 +50,11 @@ export class ConfirmationRequiredError extends OperationError {
   ) {
     super(`${operation} needs confirmation: ${description}`);
   }
+}
+
+/** Whether a script (`--yes`, an API or MCP call) may give the confirmation `confirm` asks for this input. */
+export function isScriptable<I>(confirm: OperationConfirm<I>, input: I): boolean {
+  return typeof confirm.scriptable === 'function' ? confirm.scriptable(input) : confirm.scriptable;
 }
 
 function invalid(op: { name?: unknown }, problem: string): Error {
@@ -50,7 +80,91 @@ function check(op: AnyOperation): void {
       throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, read_sensitive, write or admin`);
     }
   }
+  if (typeof op.mutates !== 'boolean') {
+    throw invalid(op, 'needs an explicit boolean mutates flag');
+  }
+  if (op.mutates && !op.scopes.includes('write') && !op.scopes.includes('admin')) {
+    throw invalid(op, 'mutates state and must declare write or admin scope');
+  }
+  if (!op.surfaces.cli && !op.surfaces.api && !op.surfaces.mcp) {
+    throw invalid(op, 'has no surface enabled; set at least one of cli, api or mcp to true');
+  }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
+  if (op.slugArg !== undefined) {
+    if (typeof op.slugArg !== 'string' || op.slugArg.trim() === '') {
+      throw invalid(op, 'has an empty slugArg; name the input field that carries the receptionist slug');
+    }
+    if (op.input instanceof z.ZodObject && !(op.slugArg in op.input.shape)) {
+      throw invalid(op, `declares slugArg ${JSON.stringify(op.slugArg)} which is not a field of its input schema`);
+    }
+  }
+  const unmarked = denyListedUnmarkedFields(op.output);
+  if (unmarked.length > 0) {
+    throw invalid(op, `has unmarked deny-listed output field(s): ${unmarked.join(', ')}; mark with untrusted(...)`);
+  }
+}
+
+/**
+ * Fails the build/registration when any operation declares `slugArg` but `registry` was constructed
+ * outside `createOperationRegistry` / `bindOperations` (B6b.26).
+ */
+export function assertSlugArgWrapped(registry: OperationRegistry): void {
+  if ((registry as unknown as Record<symbol, unknown>)[REGISTRY_WRAPPED] === true) return;
+  for (const op of registry.operations) {
+    if (op.slugArg !== undefined) {
+      throw new Error(
+        `Operation ${JSON.stringify(op.name)} declares slugArg ${JSON.stringify(op.slugArg)} but is registered without the registry wrapper.`,
+      );
+    }
+  }
+}
+
+/**
+ * Wraps `registry` for a specific token record (B6b.26): enforces the token's scopes and
+ * `receptionists` restriction for every operation that declares `slugArg` before the handler runs.
+ */
+export function bindOperations(registry: OperationRegistry, token: TokenBinding): OperationRegistry {
+  assertSlugArgWrapped(registry);
+  const heldScopes = new Set<OperationScope>(token.scopes);
+  const allowedReceptionists = token.receptionists === 'all' ? undefined : new Set<string>(token.receptionists);
+
+  const bound: OperationRegistry = {
+    operations: registry.operations,
+    get: (name) => registry.get(name),
+    untrustedPaths: (operationName) => registry.untrustedPaths(operationName),
+    async invoke(ctx: OperationContext, name: string, raw: unknown, opts: InvokeOptions = {}) {
+      const op = registry.get(name);
+      if (op === undefined) {
+        return registry.invoke(ctx, name, raw, opts);
+      }
+      if (!op.scopes.every((s) => heldScopes.has(s))) {
+        throw new ForbiddenOperationError(op.name);
+      }
+      if (op.slugArg !== undefined && allowedReceptionists !== undefined) {
+        const parsed = op.input.parse(raw) as Record<string, unknown>;
+        const slug = parsed[op.slugArg];
+        if (typeof slug !== 'string' || !allowedReceptionists.has(slug)) {
+          throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);
+        }
+      }
+      return registry.invoke({ ...ctx, scopes: token.scopes }, name, raw, opts);
+    },
+  };
+  Object.defineProperty(bound, REGISTRY_WRAPPED, { value: true });
+  return bound;
+}
+
+/** Returns every operation in the `approval_required` class (whole or conditional), sorted by name. */
+export function approvalRequiredList(registry: OperationRegistry): Array<{ operation: string; when: string }> {
+  const entries: Array<{ operation: string; when: string }> = [];
+  for (const op of registry.operations) {
+    if (op.class === 'approval_required') {
+      entries.push({ operation: op.name, when: 'always' });
+    } else if (op.approvalRequiredWhen !== undefined) {
+      entries.push({ operation: op.name, when: op.approvalRequiredWhenLabel ?? 'conditional' });
+    }
+  }
+  return entries.sort((a, b) => a.operation.localeCompare(b.operation));
 }
 
 /** Builds the one registry. Throws, naming the operation, on a duplicate name, an empty scope list or a malformed entry. */
@@ -63,17 +177,35 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
   }
   const operations = Object.freeze([...byName.values()]);
 
-  return {
+  const registry: OperationRegistry = {
     operations,
     get: (name) => byName.get(name),
+    untrustedPaths: (operationName) => {
+      const op = byName.get(operationName);
+      return op ? extractUntrustedPaths(op.output) : [];
+    },
     async invoke(ctx: OperationContext, name: string, raw: unknown, opts: InvokeOptions = {}) {
       const op = byName.get(name);
       if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
       const input = op.input.parse(raw);
       if (op.confirm?.required(input) && opts.confirmed !== true) {
-        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), op.confirm.scriptable);
+        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }
-      return op.output.parse(await op.handler(ctx, input));
+      const output = op.output.parse(await op.handler(ctx, input));
+      // `init` and `receptionist.add` already write `receptionist_created` / `receptionist_recovered`
+      // with `via` in `system_audit` (and a no-op second `init` must leave `instance.db` untouched).
+      if (op.mutates && op.name !== 'init' && op.name !== 'receptionist.add') {
+        await recordOperationAudit({
+          home: ctx.home,
+          operation: op.name,
+          via: ctx.via,
+          ...(ctx.client !== undefined ? { client: ctx.client } : {}),
+          ...(ctx.tokenId !== undefined ? { tokenId: ctx.tokenId } : {}),
+        });
+      }
+      return output;
     },
   };
+  Object.defineProperty(registry, REGISTRY_WRAPPED, { value: true });
+  return registry;
 }

@@ -5,6 +5,7 @@ import { receptionistStatus } from '../../src/core/status.js';
 import { rotateOperatorToken } from '../../src/core/token.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
+import { isScriptable } from '../../src/operations/registry.js';
 import { unusedSettingsServices, unusedSetupServices } from '../support/settings-stubs.js';
 import { testMechanism } from './helpers.js';
 
@@ -22,20 +23,33 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     expect(op('settings.adapter').scopes).toEqual(['admin']);
     expect(op('settings.install.set').scopes).toEqual(['admin']);
 
-    // B5.3: raising the level or letting the receptionist respond is confirmed; nothing else is.
+    // B5.3: raising the level or letting the receptionist respond is confirmed, by a person or --yes.
+    // B5.24, B5.27: any recording or safety change is confirmed, by a person only. Nothing else is.
     const set = op('settings.set').confirm;
+    if (set === undefined) throw new Error('settings.set declares no confirmation');
     const input = (key: string, value: string) => ({ slug: 'studio', key, value });
-    expect(set?.scriptable).toBe(true);
-    expect(set?.required(input('level', 'responding'))).toBe(true);
-    expect(set?.required(input('response_rules.may_respond', 'true'))).toBe(true);
+    for (const [key, value] of [['level', 'responding']] as const) {
+      expect(set.required(input(key, value)), key).toBe(true);
+      expect(isScriptable(set, input(key, value)), key).toBe(true);
+    }
+    for (const [key, value] of [
+      ['response_rules.may_respond', 'true'],
+      ['recording.announce', 'true'],
+      ['recording.audio_default', 'unset'],
+      ['safety.rules_version', '1'],
+      ['safety.operator_segments.remove', '1'],
+    ] as const) {
+      expect(set.required(input(key, value)), key).toBe(true);
+      expect(isScriptable(set, input(key, value)), key).toBe(false);
+    }
     for (const [key, value] of [
       ['level', 'basic'],
       ['response_rules.may_respond', 'false'],
       ['type', 'full'],
-      ['recording.announce', 'true'],
+      ['recording.video_default', 'true'],
       ['constructor', 'responding'],
     ] as const) {
-      expect(set?.required(input(key, value)), key).toBe(false);
+      expect(set.required(input(key, value)), key).toBe(false);
     }
     // B5.15: a choice of adapter is always confirmed, with the statement about data at rest and new writes.
     const adapter = op('settings.adapter').confirm;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
@@ -15,7 +16,9 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   description: 'Add a receptionist with its own database to the instance from the setup answers.',
   input: addInput,
   output: addOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   setup: plainSetup,
   async handler(ctx, answers) {
     const result = await ctx.services.createReceptionist(ctx.home, setupRequest(ctx, plainSetup.answers(answers)));
@@ -32,7 +35,13 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
 const listInput = z.strictObject({});
 
 const listOutput = z.strictObject({
-  receptionists: z.array(z.strictObject({ slug: z.string(), brand: z.string(), state: receptionistStateField })),
+  receptionists: z.array(
+    z.strictObject({
+      slug: z.string(),
+      brand: untrusted(z.string(), { source: 'operator' }),
+      state: receptionistStateField,
+    }),
+  ),
 });
 
 /** Lists the receptionists in the registry. */
@@ -41,7 +50,9 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   description: 'List the receptionists of the instance with their slug, brand and state.',
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     const rows = await ctx.services.listReceptionists(ctx.home);
     return { receptionists: rows.map(({ slug, brand, state }) => ({ slug, brand, state })) };

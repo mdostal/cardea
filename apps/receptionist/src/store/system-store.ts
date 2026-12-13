@@ -23,7 +23,13 @@ export const INSTANCE_DB = 'instance.db';
 export const REGISTRY_APPLICATION_ID = 0x43524731;
 
 /** The registry migrations, next to this module in `src/` and, after `build`, in `dist/`. */
-export const REGISTRY_MIGRATIONS = fileURLToPath(new URL('./migrations/registry/', import.meta.url));
+export const REGISTRY_MIGRATIONS = (() => {
+  try {
+    return fileURLToPath(new URL('./migrations/registry/', import.meta.url));
+  } catch {
+    return '';
+  }
+})();
 
 export type ReceptionistState = 'ready' | 'blocked';
 

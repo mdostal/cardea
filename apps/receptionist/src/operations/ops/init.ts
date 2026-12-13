@@ -29,7 +29,9 @@ export const initOperation: Operation<typeof input, typeof output> = {
     'Create the instance home, the registry, the first receptionist and the operator token from the setup answers. Anything that already exists is left unchanged.',
   input,
   output,
+  surfaces: { cli: true, api: false, mcp: false },
   scopes: ['admin'],
+  mutates: true,
   setup,
   async handler(ctx, answers) {
     const result = await ctx.services.initInstance(ctx.home, setupRequest(ctx, setup.answers(answers)));

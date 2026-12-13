@@ -16,6 +16,19 @@ export interface ReceptionistSummary {
   level: string;
 }
 
+/** One entry of `approvals.list` (the operation behind `cardea approvals list`, f6b-approvals). */
+export interface PendingApprovalEntry {
+  id: string;
+  /** The described change: `describe(input)` or a fixed text from the operation name and typed fields. */
+  summary: string;
+  /** The surface that asked: `api`, `mcp` or `cli`. */
+  surface: string;
+  /** ISO 8601 time, or milliseconds since the epoch. */
+  expires_at: string | number;
+  operation?: string;
+  receptionist_slug?: string | null;
+}
+
 /** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
 export type CallOutcome =
   | { kind: 'forwarded'; targetId: string; mode: 'cold' | 'warm' | 'simulated'; reached: 'yes' | 'no' | 'unknown' }
@@ -36,6 +49,8 @@ export interface CallSummary {
   outcome: CallOutcome;
   message_id: string | null;
   recording_state: 'on' | 'off' | 'stopped';
+  /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
+  recording_mode: 'audio' | 'transcript_only' | null;
 }
 
 /**
@@ -47,6 +62,8 @@ export interface CallRecord extends CallSummary {
   rules_hash: string;
   counters: Record<string, number>;
   transcript_stopped_at_turn: number | null;
+  /** The carrier's id of the audio recording; null when none was made or the token lacks `read_sensitive`. */
+  audio_recording_id: string | null;
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
@@ -77,6 +94,16 @@ export interface CallEvent {
   sessionId: string;
   at: string;
   data: Record<string, unknown>;
+}
+
+/** One signed-in browser as `ui.sessions.list` returns it. */
+export interface UiSessionSummary {
+  id: string;
+  device: string;
+  receptionists: string[];
+  scopes: string[];
+  created_at: string;
+  expires_at: string;
 }
 
 /** One field of a wizard step as `wizard.next` returns it (the foundation's plan field). */
@@ -148,6 +175,7 @@ export type TalkOutcome =
 
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
+  'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
   'calls.events': { input: { slug: string; call_id: string; limit?: number }; output: { events: CallEvent[] } };
@@ -157,6 +185,9 @@ export interface Operations {
     input: { slug: string; id: string };
     output: { id: string; read_at: string; changed: boolean };
   };
+  'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
+  'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
+
   'wizard.next': {
     input: { slug?: string; capability?: string; preset?: string; answers: WizardAnswers };
     output: WizardNext;

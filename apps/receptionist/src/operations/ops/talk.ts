@@ -79,7 +79,9 @@ export const talkStartOperation: Operation<typeof startInput, typeof startOutput
     'Start a local text conversation with a receptionist, playing the caller; at most two run per receptionist.',
   input: startInput,
   output: startOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { slug, caller_label }) {
     const result = await sessions(ctx).start(ctx.home, { slug, callerLabel: caller_label || 'local' });
     if (!result.ok) throw new OperationError(result.reason);
@@ -101,7 +103,9 @@ export const talkSayOperation: Operation<typeof sayInput, typeof sayOutput> = {
   description: 'Say one line as the caller in a local text conversation and get the receptionist reply.',
   input: sayInput,
   output: sayOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { session_id, text }) {
     const result = await sessions(ctx).say(ctx.home, { sessionId: session_id, text });
     if (!result.ok) throw new OperationError(result.reason);
@@ -117,7 +121,9 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
   description: 'Hang up a local text conversation, or read how it ended.',
   input: endInput,
   output: endOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { session_id }) {
     const result = await sessions(ctx).end(ctx.home, { sessionId: session_id });
     if (!result.ok) throw new OperationError(result.reason);
@@ -136,7 +142,9 @@ export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput
   description: 'Say whether local voice is set up for a receptionist; never returns a link or a token.',
   input: voiceInput,
   output: voiceOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug }) {
     const talk = ctx.services.talk;
     return { configured: talk === undefined ? false : await talk.voiceConfigured(ctx.home, slug) };

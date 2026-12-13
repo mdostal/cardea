@@ -18,8 +18,13 @@ describe('R0.16 wizard recording step (B6.19)', () => {
       expect(type.records).toBe(true);
       const plan = buildWizardPlan(testRegistry(), type, {});
       const step = recordingStep(plan.steps);
-      // After the adapters, before the review.
-      expect(plan.steps.map((s) => s.id).slice(-4)).toEqual(['recording', 'review', 'apply', 'verify']);
+      // After the forward target, before how people reach the receptionist.
+      const stepIds = plan.steps.map((s) => s.id);
+      expect(stepIds.slice(stepIds.indexOf('forward_target'), stepIds.indexOf('reach') + 1)).toEqual([
+        'forward_target',
+        'recording',
+        'reach',
+      ]);
       // The consent and retention reminder is the step's help.
       expect(step?.help).toBe(RECORDING_REMINDER);
       expect(step?.help).toMatch(/Consent:/);

@@ -8,7 +8,10 @@ import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 
-const listInput = z.strictObject({});
+const capabilityField = z
+  .string()
+  .regex(/^[a-z][a-z_]{0,31}$/, 'a capability id looks like secrets; run cardea adapters list');
+const listInput = z.strictObject({ capability: capabilityField.optional() });
 
 const listOutput = z.strictObject({
   capabilities: z.array(z.string()),
@@ -26,20 +29,26 @@ const listOutput = z.strictObject({
 export const adaptersListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'adapters.list',
   description:
-    'List the eleven capabilities with their adapters: the active one, the alternatives beside it, or "not available in this version".',
+    'List all capabilities or one capability with their adapters: the active one, the alternatives beside it, or "not available in this version".',
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
-  async handler(ctx) {
+  mutates: false,
+  async handler(ctx, { capability: filter }) {
     const listing = await ctx.services.listAdapters(ctx.home);
+    if (filter !== undefined && !listing.capabilities.includes(filter))
+      throw new OperationError(`Unknown capability ${filter}; run cardea adapters list.`);
     return {
-      capabilities: [...listing.capabilities],
-      adapters: listing.adapters.map(({ capability, adapter, title, state }) => ({
-        capability,
-        adapter,
-        title,
-        state: state === 'unavailable' ? NOT_AVAILABLE : state,
-      })),
+      capabilities: filter === undefined ? [...listing.capabilities] : [filter],
+      adapters: listing.adapters
+        .filter((row) => filter === undefined || row.capability === filter)
+        .map(({ capability, adapter, title, state }) => ({
+          capability,
+          adapter,
+          title,
+          state: state === 'unavailable' ? NOT_AVAILABLE : state,
+        })),
     };
   },
 };
@@ -74,7 +83,9 @@ export const adaptersShowOperation: Operation<typeof showInput, typeof showOutpu
     'Show one adapter: its settings fields, the names of the protected values it declares, its wizard steps and its doctor check. Values are never shown.',
   input: showInput,
   output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { adapter }) {
     const details = await ctx.services.showAdapter(ctx.home, adapter);
     if (details === undefined) {
@@ -90,7 +101,7 @@ export const adaptersShowOperation: Operation<typeof showInput, typeof showOutpu
 
 const checkInput = z.strictObject({
   slug: slugField,
-  capability: z.string().regex(/^[a-z][a-z_]{0,31}$/, 'a capability id looks like secrets; run cardea adapters list'),
+  capability: capabilityField,
 });
 
 const checkOutput = z.strictObject({
@@ -108,10 +119,12 @@ const checkOutput = z.strictObject({
 export const adaptersCheckOperation: Operation<typeof checkInput, typeof checkOutput> = {
   name: 'adapters.check',
   description:
-    'Check the adapter a receptionist uses for a capability, offline: its doctor findings and, where the adapter declares the probe name, a set, read and delete of it.',
+    'Check the adapter a receptionist uses for a capability, offline: its doctor findings, a memory self-test for memory, and, where the adapter declares the probe name, a set, read and delete of it.',
   input: checkInput,
   output: checkOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, capability }) {
     const result = await ctx.services.checkAdapter(ctx.home, { slug, capability });
     if (!result.ok) throw new OperationError(result.reason);

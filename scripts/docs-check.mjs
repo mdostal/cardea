@@ -1,18 +1,20 @@
 #!/usr/bin/env node
-// docs-check: required statements must be present in the docs that carry them.
+// docs-check: required statements must be present in the docs that carry them,
+// and stale strings must be absent from the docs a newcomer reads.
 // Each case names a file, an optional section heading the statements must sit
 // under, the phrases that must appear and the phrases that must not
 // (case-insensitive). Prints
-// "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss and
-// "docs-check: <case>: <file>: forbidden \"<phrase>\"" for every forbidden hit.
-// Exit 0 when every case passes, 1 otherwise.
+// "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss,
+// "docs-check: <case>: <file>: forbidden \"<phrase>\"" for every forbidden hit and
+// "docs-check: stale string: <file>: \"<phrase>\"" for every stale string found.
+// Exit 0 when every case passes and no stale string remains, 1 otherwise.
 //
 //   node scripts/docs-check.mjs [repository-root]
 //
 // F1b (f1-docs-reconcile) adds the required security statements and the stale
 // strings; F4 and F5 stories add the docs/adapters.md cases.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +24,50 @@ const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /** @type {DocsCase[]} */
 export const CASES = [
+  {
+    // S1.127 (s1-wizard-e2e): the operator guide states what the first receptionist cannot do yet.
+    name: 'first-receptionist.md carries the required statements',
+    file: 'docs/first-receptionist.md',
+    section: 'Known limits',
+    required: [
+      'quick-tunnel address changes on every start',
+      'trial account limits',
+      'transcript-only voice',
+      'simulated local forward',
+    ],
+  },
+  {
+    // S1.127: the guide names the commands of the path and says the real-provider run is not done.
+    name: 'first-receptionist.md names the path and the state of the acceptance run',
+    file: 'docs/first-receptionist.md',
+    required: [
+      'cardea init',
+      'cardea talk <slug>',
+      'cardea start',
+      'cardea settings wizard <slug> phone',
+      'answers.example.yaml',
+      'Status: not done',
+    ],
+  },
+  {
+    // B1.7 (f1-docs-reconcile): the security limits an operator must read before running Cardea.
+    name: 'README has the Security notes',
+    file: 'README.md',
+    section: 'Security notes',
+    required: ['not secure erase', 'unencrypted at rest', 'trusted in-process code', 'no dynamic loading'],
+  },
+  {
+    // B1.7: the engine boundary test is a lint, and the engine README says so.
+    name: 'engine README states the boundary check is a lint',
+    file: 'packages/conversation/README.md',
+    required: ['lint, not a sandbox'],
+  },
+  {
+    // B1.7: the local hooks are a convenience, and the contributing guide says so.
+    name: 'contributing guide states the hooks are bypassable',
+    file: 'docs/contributing.md',
+    required: ['bypassable'],
+  },
   {
     // B4.23 (f4-paper-calls-adapter): the paper adapter and its gap list.
     name: 'adapters.md has the paper phone-channel adapter and its gap list',
@@ -154,7 +200,98 @@ export const CASES = [
       'only `PublicEntry`',
     ],
   },
+  {
+    // B5.21 (f5-adapters-doc): docs/adapters.md covers settings, the memory contract,
+    // the swap rule, the install-level public_base_url and the guarded reader.
+    name: 'adapters.md is complete: Settings',
+    file: 'docs/adapters.md',
+    section: 'Settings',
+    required: ['recording', 'safety', 'settings_revision'],
+  },
+  {
+    name: 'adapters.md is complete: The memory contract',
+    file: 'docs/adapters.md',
+    section: 'The memory contract',
+    required: ['contact and receptionist', 'channel session id', '`carrier_attested`'],
+  },
+  {
+    name: 'adapters.md is complete: The swap rule',
+    file: 'docs/adapters.md',
+    section: 'The swap rule',
+    required: ['stays at rest', 'not read', 'receives all writes', 'confirmed_via: yes-flag'],
+  },
+  {
+    name: 'adapters.md is complete: Install-level `public_base_url`',
+    file: 'docs/adapters.md',
+    section: 'Install-level `public_base_url`',
+    required: ['https', 'CARDEA_PUBLIC_BASE_URL'],
+  },
+  {
+    name: 'adapters.md is complete: The guarded reader',
+    file: 'docs/adapters.md',
+    section: 'The guarded reader',
+    required: ['guardedPublicReader', '@cardea/conversation/public', 'fail closed', 'PublicEntry'],
+  },
+  {
+    // B6b.23 (f6b-mcp-server): control-surfaces.md carries the stdio MCP authority warning.
+    name: 'control-surfaces.md carries the stdio warning',
+    file: 'docs/control-surfaces.md',
+    required: ["a stdio mcp client acts with the operator's own authority; it is the operator"],
+  },
+  {
+    // B6b.27 (f6b-scopes-tokens): control-surfaces.md shows the file-reference form for HTTP MCP clients.
+    name: 'control-surfaces.md shows the file-reference form',
+    file: 'docs/control-surfaces.md',
+    required: ['reference the header file, never paste the token'],
+  },
 ];
+
+/** B1.7: strings that described an earlier plan and must not come back. */
+export const STALE_STRINGS = ['Postgres-ready', 'queued to tack into'];
+
+/**
+ * The docs a newcomer reads, where stale strings are checked. Planning documents
+ * under `.pHive/epics/` and `.pHive/planning/` are history and are not checked.
+ */
+export const STALE_FILES = [
+  'README.md',
+  'KICKOFF.md',
+  'CLAUDE.md',
+  'docs/deep-dive/*.md',
+  '.pHive/CONTEXT.md',
+  '.pHive/project-profile.yaml',
+];
+
+/** Expands STALE_FILES under `root`: a `dir/*.md` entry lists that directory; missing files are skipped. */
+export function staleFiles(root, patterns = STALE_FILES) {
+  const files = [];
+  for (const pattern of patterns) {
+    const star = pattern.indexOf('/*');
+    if (star === -1) {
+      if (existsSync(join(root, pattern))) files.push(pattern);
+      continue;
+    }
+    const dir = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 2);
+    if (!existsSync(join(root, dir))) continue;
+    for (const name of readdirSync(join(root, dir)).sort()) {
+      if (name.endsWith(suffix)) files.push(`${dir}/${name}`);
+    }
+  }
+  return files;
+}
+
+/** Returns one problem per stale string found in a checked file (case-insensitive). */
+export function checkStale(root = defaultRoot, strings = STALE_STRINGS, patterns = STALE_FILES) {
+  const problems = [];
+  for (const file of staleFiles(root, patterns)) {
+    const haystack = readFileSync(join(root, file), 'utf8').toLowerCase();
+    for (const phrase of strings) {
+      if (haystack.includes(phrase.toLowerCase())) problems.push(`stale string: ${file}: "${phrase}"`);
+    }
+  }
+  return problems;
+}
 
 /**
  * Returns the text of the section that starts at `heading` (any level) and
@@ -211,8 +348,8 @@ export function check(root = defaultRoot, cases = CASES) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? resolve(process.argv[2]) : defaultRoot;
-  const problems = check(root);
+  const problems = [...check(root), ...checkStale(root)];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
-  process.stdout.write(`docs-check: ${CASES.length} case(s) ok\n`);
+  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings\n`);
 }

@@ -18,6 +18,8 @@ export const CSP = [
 ].join('; ');
 
 export const FAKE_TOKEN = 'tok_smoke_0123456789';
+/** The pairing code the fake session route accepts, as `cardea ui pair` would print it. */
+export const FAKE_CODE = 'ABCD-EFGH';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -57,6 +59,24 @@ export async function startFakeServer(options = {}) {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     requests.push({ method: request.method ?? 'GET', url: url.pathname, authorization: request.headers.authorization });
+
+    if (url.pathname === '/api/v1/ui/session' && request.method === 'POST') {
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      let code = '';
+      try {
+        code = JSON.parse(body).code;
+      } catch {}
+      if (code !== FAKE_CODE)
+        return json(response, 401, { error: { code: 'unauthorized', message: 'That code did not work.' } });
+      return json(response, 200, {
+        token: FAKE_TOKEN,
+        id: 'ui_0123456789abcdef',
+        expires_at: new Date(Date.now() + 12 * 3600_000).toISOString(),
+        scopes: ['read', 'read_sensitive', 'write'],
+        receptionists: ['front-desk', 'studio'],
+      });
+    }
 
     if (url.pathname.startsWith('/api/')) {
       if (request.headers.authorization !== `Bearer ${FAKE_TOKEN}`) {

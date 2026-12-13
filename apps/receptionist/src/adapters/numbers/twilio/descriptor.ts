@@ -90,9 +90,20 @@ export interface NumbersTwilioOptions {
   log?: (line: string) => void;
 }
 
+/** The HTTP client each descriptor was built with, so the same account's other calls use the same wire. */
+const httpClients = new WeakMap<object, TwilioHttpClient>();
+
+/**
+ * The test seam `descriptor` was built with, or `undefined` in production. The phone path's call
+ * recording goes to the same carrier account, so it must go over the same client.
+ */
+export function twilioHttpClientOf(descriptor: object): TwilioHttpClient | undefined {
+  return httpClients.get(descriptor);
+}
+
 /** Builds the descriptor; `opts` only exists so tests can inject the fake HTTP client. */
 export function numbersTwilioDescriptor(opts: NumbersTwilioOptions = {}): AdapterDescriptor<'numbers'> {
-  return {
+  const descriptor: AdapterDescriptor<'numbers'> = {
     descriptorVersion: 1,
     id: NUMBERS_TWILIO_ID,
     capability: 'numbers',
@@ -153,4 +164,6 @@ export function numbersTwilioDescriptor(opts: NumbersTwilioOptions = {}): Adapte
       );
     },
   };
+  if (opts.httpClient !== undefined) httpClients.set(descriptor, opts.httpClient);
+  return descriptor;
 }

@@ -7,7 +7,7 @@
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium } from 'playwright-core';
 import { build } from 'vite';
-import { startFakeServer } from './fake-server.mjs';
+import { FAKE_CODE, startFakeServer } from './fake-server.mjs';
 
 export const SKIP_LINE = 'skipped: no browser installed';
 
@@ -57,8 +57,13 @@ async function main() {
     });
 
     await page.goto(`${server.url}/`);
+    // A production build starts signed out: sign in with the pairing code, which stays out of the address.
+    await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
+    await page.getByLabel('Pairing code').fill(FAKE_CODE);
+    await page.getByRole('button', { name: 'Sign in' }).click();
     // Unknown address goes home; the shell is one column with the bottom navigation.
     await page.waitForURL(`${server.url}/live`);
+    if (page.url().includes('EFGH')) problems.push('the pairing code is in the address');
     await page.getByRole('heading', { level: 1, name: 'Live' }).waitFor();
     const layout = await page.locator('.shell').getAttribute('data-layout');
     if (layout !== 'one-column') problems.push(`layout at 400 px is ${layout}`);
@@ -66,8 +71,8 @@ async function main() {
     const expected = ['Live', 'Calls', 'Messages', 'Talk', 'Settings', 'Approvals'];
     if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
 
-    // A production build starts signed out, so the switcher reports it cannot list receptionists.
-    await page.getByRole('status').filter({ hasText: 'Receptionists unavailable' }).waitFor();
+    // Signed in, the switcher lists the receptionists with the session's token.
+    await page.getByRole('combobox').waitFor();
 
     await page.getByRole('link', { name: 'Calls' }).click();
     await page.getByRole('heading', { level: 1, name: 'Calls' }).waitFor();
@@ -83,7 +88,7 @@ async function main() {
   }
 
   if (problems.length > 0) fail(problems.join('\n'));
-  console.log('ui:e2e ok: shell, navigation and layouts render under the CSP with no off-origin requests');
+  console.log('ui:e2e ok: sign-in, shell, navigation and layouts render under the CSP with no off-origin requests');
 }
 
 await main();

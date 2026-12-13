@@ -10,6 +10,7 @@ import {
   createScope,
   createScopedSecrets,
   INSTALL_SCOPE,
+  type MemoryCapability,
   type Registry,
   type Resolver,
   type ResolverChoice,
@@ -21,6 +22,7 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { MEMORY_BUILTIN_ID } from '../adapters/memory-builtin.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { writeAudit } from '../log/audit.js';
 import type { Logger } from '../log/logger.js';
@@ -36,6 +38,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
+import { memorySelfTest } from './memory.js';
 import { scopeFor as scopeDir } from './scopes.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -58,12 +61,13 @@ const FIXED_SECRETS_CHOICE: ResolverChoice = Object.freeze({
   revision: 1,
 });
 
-/**
- * The adapter choice of this version: `secrets.local` for `secrets` and nothing for every other
- * capability. F5 replaces it with the receptionist's settings document.
- */
-export const chooseAdapter: ChooseAdapter = (_scopeId, capability) =>
-  capability === SECRETS_CAPABILITY ? FIXED_SECRETS_CHOICE : null;
+// The install listing shows defaults. Each receptionist uses its own stored settings.
+export const chooseAdapter: ChooseAdapter = (scopeId, capability) => {
+  if (capability === SECRETS_CAPABILITY) return FIXED_SECRETS_CHOICE;
+  if (scopeId === INSTALL_SCOPE && capability === 'memory')
+    return { adapterId: MEMORY_BUILTIN_ID, settings: {}, revision: 1 };
+  return null;
+};
 
 /** Wraps a choice so `secrets` is always `secrets.local`, whatever the inner choice says. */
 export function withFixedSecrets(inner: ChooseAdapter): ChooseAdapter {
@@ -227,6 +231,9 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
 export interface HomeRuntime {
   readonly access: HomeAccess;
   readonly resolver: Resolver;
+  memory(slug: string): MemoryCapability;
+  /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
+  readonly choose: ChooseAdapter;
   close(): Promise<void>;
 }
 
@@ -253,7 +260,7 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
     const findings: AdapterFinding[] = [];
     for (const row of await runtime.access.receptionists()) {
       for (const capability of core.registry.capabilities) {
-        const choice = await chosen(core.choose, row.slug, capability);
+        const choice = await chosen(runtime.choose, row.slug, capability);
         if (choice === null) continue;
         const adapter = core.registry.get(choice.adapterId);
         if (adapter === undefined || adapter.capability !== capability) {
@@ -369,7 +376,6 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
       const adapters: AdapterListEntry[] = [];
       for (const capability of registry.capabilities) {
         const registered = registry.byCapability(capability);
-        // Until the settings document exists (F5) the choice is the same for every receptionist.
         const choice = await chosen(choose, INSTALL_SCOPE, capability);
         const active = registered.find((adapter) => adapter.id === choice?.adapterId)?.id;
         if (registered.length === 0) adapters.push({ capability, adapter: null, title: null, state: 'unavailable' });
@@ -408,7 +414,7 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
         if (row === undefined) return { ok: false, reason: `no receptionist ${slug}; check cardea receptionist list` };
         const receptionist: Slug = row.slug;
 
-        const choice = await chosen(choose, receptionist, capability);
+        const choice = await chosen(runtime.choose, receptionist, capability);
         if (choice === null) {
           return { ok: true, receptionist, capability, adapter: null, probe: 'skipped', findings: [] };
         }
@@ -460,6 +466,23 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
         }
 
         let probe: 'ok' | 'failed' | 'skipped' = 'skipped';
+        if (capability === 'memory' && !findings.some((f) => f.level === 'fail')) {
+          try {
+            // A read-scoped check must never publish a test entry into a live public index.
+            const scope = await runtime.access.scopeFor(receptionist, adapter);
+            if (resolved.adapterId !== adapter.id || !adapter.needsStorage) throw new Error('No isolated probe');
+            await memorySelfTest(adapter, scope, choice.settings);
+            probe = 'ok';
+            findings.push({ level: 'ok', message: `${adapter.id}: doctor ok, put/get/public self-test ok` });
+          } catch {
+            probe = 'failed';
+            findings.push({
+              level: 'fail',
+              message: `${adapter.id}: isolated put/get/public self-test failed`,
+              fix: 'Check the memory adapter settings and storage.',
+            });
+          }
+        }
         if (adapter.secrets.some((spec) => spec.name === PROBE_SECRET)) {
           let usedInstallDefault = false;
           const secrets = runtime.access.secretsFor(receptionist, adapter, () => {

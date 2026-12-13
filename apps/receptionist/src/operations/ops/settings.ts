@@ -1,16 +1,22 @@
 // The settings operations (R0.15): show and change the settings of one receptionist, and the
 // install-level settings. The confirmation rules are the `confirm` declarations below: raising the
 // level, letting the receptionist respond and choosing an adapter each need one (B5.3, B5.15), and
-// how it was given goes into the audit row. No output holds a secret.
+// how it was given goes into the audit row. A recording or safety key is protected (B5.24, B5.27):
+// every change of one needs a person at the prompt, and no script, API or MCP call can give that.
+// No output holds a secret.
 import { z } from 'zod';
+import { type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { OperationError } from '../registry.js';
-import type { ChangeBy, Operation, OperationContext } from '../types.js';
+import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
+import { answerValue } from './setup.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
   via: ctx.via,
   ...(ctx.confirmedVia ? { confirmedVia: ctx.confirmedVia } : {}),
+  ...(ctx.client ? { client: ctx.client } : {}),
+  ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
 });
 
 const showInput = z.strictObject({ slug: slugField });
@@ -29,7 +35,9 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     'Show the settings of a receptionist: its type, level, response rules and reserved blocks, and the adapter of every capability. Secrets are never shown.',
   input: showInput,
   output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug }) {
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
@@ -59,18 +67,35 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
   },
 };
 
+/** What a change of each protected block does, as the person confirming reads it. */
+const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
+  recording: 'Change how calls on this receptionist are recorded or announced.',
+  safety: 'Change the fixed conversation rules (the safety block); the rules hash changes.',
+};
+
+const protectedChange = (key: string): string | undefined => {
+  const block = protectedBlockOf(key);
+  return block === undefined ? undefined : PROTECTED[block];
+};
+
 /** Sets one setting of one receptionist. */
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, response_rules.may_respond or a recording key. Raising the level or letting it respond needs a confirmation.',
+    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, or the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove). Raising the level or letting it respond needs a confirmation; any recording or safety change needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
+  approvalRequiredWhen: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
+  approvalRequiredWhenLabel: 'response_rules.may_respond=true | level=responding | recording.* | safety.*',
   confirm: {
-    required: ({ key, value }) => RAISES[key]?.value === value,
-    describe: ({ slug, key }) => `${RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
-    scriptable: true,
+    required: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
+    describe: ({ slug, key }) =>
+      `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+    scriptable: ({ key, value }) =>
+      protectedChange(key) === undefined && !(key === 'response_rules.may_respond' && value === 'true'),
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
@@ -82,20 +107,22 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
 
 const NONE = 'none';
 
-const adapterInput = z.strictObject({
-  slug: slugField,
-  capability: z.string().regex(/^[a-z][a-z_]{0,31}$/, 'a capability id looks like memory; run cardea adapters list'),
-  adapter: z.union([
-    z.literal(NONE),
-    z
-      .string()
-      .max(64)
-      .regex(
-        /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/,
-        'an adapter id looks like memory.builtin, or none; run cardea adapters list',
-      ),
-  ]),
-});
+const capabilityField = z
+  .string()
+  .regex(/^[a-z][a-z_]{0,31}$/, 'a capability id looks like memory; run cardea adapters list');
+
+const adapterField = z.union([
+  z.literal(NONE),
+  z
+    .string()
+    .max(64)
+    .regex(
+      /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/,
+      'an adapter id looks like memory.builtin, or none; run cardea adapters list',
+    ),
+]);
+
+const adapterInput = z.strictObject({ slug: slugField, capability: capabilityField, adapter: adapterField });
 
 /** Chooses the adapter of one capability of one receptionist, or none. */
 export const settingsAdapterOperation: Operation<typeof adapterInput, typeof changeOutput> = {
@@ -104,7 +131,10 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
     'Choose the adapter a receptionist uses for a capability, or none. The data of the adapter in use until now stays at rest where it is and is not read; the new adapter receives all writes from now on.',
   input: adapterInput,
   output: changeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
   scopes: ['admin'],
+  mutates: true,
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,
@@ -134,7 +164,9 @@ export const settingsInstallShowOperation: Operation<typeof installShowInput, ty
   description: 'Show the install-level settings: public_base_url, the https address callers and carriers reach.',
   input: installShowInput,
   output: installShowOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     const result = await ctx.services.showInstallSettings(ctx.home);
     if (!result.ok) throw new OperationError(result.reason);
@@ -153,10 +185,133 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     'Set an install-level setting. public_base_url must be an https URL with no credentials, query or fragment.',
   input: installSetInput,
   output: installSetOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
   scopes: ['admin'],
+  mutates: true,
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));
     if (!result.ok) throw new OperationError(result.reason);
     return { setting: result.setting, changed: result.changed, next: 'cardea settings install show' };
+  },
+};
+
+// `settings wizard` (B6.8 + S1.123): the setup wizard's steps of one capability on an existing
+// receptionist, or `phone` to finish/repeat the phone path's staged effects (buy and bind).
+
+const wizardInput = z
+  .object({ slug: slugField, capability: capabilityField.optional(), adapter: adapterField.optional() })
+  .catchall(answerValue);
+
+const wizardOutput = z.union([
+  z.strictObject({
+    receptionist: z.string(),
+    capability: z.string(),
+    adapter: z.string().nullable(),
+    changed: z.boolean(),
+    revision: z.number(),
+    next: z.string(),
+  }),
+  z.strictObject({
+    receptionist: z.string(),
+    section: z.literal('phone'),
+    phone: z.enum(['ready', 'pending']),
+    notes: z.array(z.string()),
+    next: z.string(),
+  }),
+]);
+
+/** The answers of a run: `--adapter` becomes the capability's adapter choice; the rest are answers already. */
+function wizardAnswers(input: Readonly<Record<string, unknown>>): Record<string, string | boolean> {
+  const { adapter, ...rest } = input;
+  const answers: Record<string, string | boolean> = {};
+  for (const [key, value] of Object.entries(rest)) {
+    if (typeof value === 'string' || typeof value === 'boolean') answers[key] = value;
+  }
+  const capability = typeof rest.capability === 'string' ? rest.capability : undefined;
+  if (typeof adapter === 'string' && capability !== undefined) {
+    const key = `adapters.${capability}`;
+    if (answers[key] !== undefined && answers[key] !== adapter) {
+      throw new OperationError(`--adapter ${adapter} and ${key} ${String(answers[key])} disagree; give one of them.`);
+    }
+    answers[key] = adapter;
+  }
+  return answers;
+}
+
+const wizardSetup: OperationSetup = {
+  wizard: 'capability',
+  answers: wizardAnswers,
+  input: (answers) => wizardAnswers(answers),
+};
+
+/** Reconfigures one capability of one receptionist with that capability's wizard steps, or finishes phone setup. */
+export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizardOutput> = {
+  name: 'settings.wizard',
+  description:
+    "Reconfigure one capability of a receptionist with the setup wizard's steps for it, or pass `phone` to finish or repeat phone setup (find or buy the number and bind it to the public address).",
+  input: wizardInput,
+  output: wizardOutput,
+  // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  scopes: ['admin'],
+  mutates: true,
+  setup: wizardSetup,
+  confirm: {
+    // Whether an adapter is replaced is only known once the settings are read, so every run is confirmed.
+    required: () => true,
+    describe: ({ slug, capability }) =>
+      capability === 'phone'
+        ? `Finish the phone setup of ${slug}: this may buy the phone number the setup wizard was asked for, which the carrier charges monthly, and point its calls at this install.`
+        : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
+    // Money and a carrier change: a person at the terminal agrees; --yes, the API and MCP cannot.
+    scriptable: ({ capability }) => capability !== 'phone',
+  },
+  async handler(ctx, input) {
+    const { slug: _slug, capability, ...rest } = wizardAnswers(input);
+    if (capability === 'phone') {
+      // A hard limit, whatever confirmation a call claims to carry (D41): buying a number and pointing
+      // a number's calls here are done by a person at this machine's terminal, never by a remote client.
+      if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
+        throw new OperationError(
+          `Phone setup may buy a number and change where its calls go, so a person confirms it at the terminal: run cardea settings wizard ${input.slug} phone on the machine. Nothing was changed.`,
+        );
+      }
+      if (ctx.services.finishPhoneSetup === undefined) {
+        throw new OperationError('This build has no phone setup wired; run it from the cardea command on the machine.');
+      }
+      const result = await ctx.services.finishPhoneSetup(ctx.home, input.slug, changedBy(ctx));
+      if (!result.ok) throw new OperationError(result.reason);
+      return {
+        receptionist: result.receptionist,
+        section: 'phone' as const,
+        phone: result.state,
+        notes: [...result.lines],
+        next: result.state === 'ready' ? 'cardea doctor' : `cardea settings wizard ${result.receptionist} phone`,
+      };
+    }
+    if (typeof capability !== 'string' || capability === '') {
+      throw new OperationError(
+        `Name the capability to reconfigure, for example: cardea settings wizard ${input.slug} memory.`,
+      );
+    }
+    const result = await ctx.services.settingsWizard(ctx.home, {
+      slug: input.slug,
+      capability,
+      answers: rest,
+      ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
+      by: changedBy(ctx),
+    });
+    if (!result.ok) throw new OperationError(result.reason);
+    const { receptionist, adapter, changed, revision } = result;
+    return {
+      receptionist,
+      capability: result.capability,
+      adapter,
+      changed,
+      revision,
+      next: `cardea settings show ${receptionist}`,
+    };
   },
 };
