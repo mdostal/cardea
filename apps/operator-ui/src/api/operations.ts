@@ -79,6 +79,16 @@ export interface CallEvent {
   data: Record<string, unknown>;
 }
 
+/** One signed-in browser as `ui.sessions.list` returns it. */
+export interface UiSessionSummary {
+  id: string;
+  device: string;
+  receptionists: string[];
+  scopes: string[];
+  created_at: string;
+  expires_at: string;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
@@ -90,6 +100,8 @@ export interface Operations {
     input: { slug: string; id: string };
     output: { id: string; read_at: string; changed: boolean };
   };
+  'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
+  'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
 }
 
 /**
