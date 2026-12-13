@@ -16,6 +16,7 @@ import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import {
   receptionistBackupOperation,
+  receptionistReleaseOperation,
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
@@ -49,6 +50,7 @@ export const ALL_OPERATIONS = [
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,
+  receptionistReleaseOperation,
   adaptersListOperation,
   adaptersShowOperation,
   adaptersCheckOperation,

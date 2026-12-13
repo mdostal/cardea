@@ -89,4 +89,13 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api: 'Not excluded there: the operator steers a live call from the operator API and the CLI.',
     why_not_mcp: STEERED_BY_A_PERSON,
   },
+  {
+    name: 'receptionist.release',
+    cli: false,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api:
+      'No CLI command: it is the step `cardea receptionist remove` asks of the running service, which holds the live calls, and does nothing for a receptionist that is not already being removed.',
+    why_not_mcp: 'It ends live calls; only an approved removal calls it, never an AI client.',
+  },
 ];

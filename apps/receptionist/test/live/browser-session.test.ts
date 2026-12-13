@@ -154,6 +154,7 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.buy',
       'numbers.search',
       'receptionist.backup',
+      'receptionist.release',
       'receptionist.remove',
       'receptionist.restore',
       'settings.adapter',
