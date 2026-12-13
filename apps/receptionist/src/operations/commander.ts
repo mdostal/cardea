@@ -36,6 +36,10 @@ export interface CliRuntime {
    * without it a confirmation a script may not give fails with the fix.
    */
   confirm?(description: string): Promise<boolean>;
+  /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
+  isTerminal?: boolean;
+  /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
+  ask?(question: string): Promise<string>;
 }
 
 /** An input field read from a positional argument, e.g. `<slug>`. */
@@ -58,6 +62,11 @@ export interface CommandSpec {
   arguments?: readonly CommandArgumentSpec[];
   options?: readonly CommandOptionSpec[];
   /**
+   * An input field a person types at the terminal when no flag gave it (e.g. a confirmation
+   * sentence). Off a terminal the command fails with `missing`, which names the flag to use.
+   */
+  ask?: { field: string; question: string; missing: string };
+  /**
    * A flag that repeats the call until `next` returns undefined, printing each result; `next`
    * builds the following input from the last input and output (e.g. `--follow` on events).
    */
@@ -66,6 +75,8 @@ export interface CommandSpec {
     description: string;
     next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
   };
+  /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
+  exitCode?(output: unknown): number;
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -146,6 +157,10 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       if (runtime.registry.get(operation.name) !== operation) {
         throw new Error(`The operation ${operation.name} is not in the registry.`);
       }
+      if (spec.ask !== undefined && input[spec.ask.field] === undefined) {
+        if (runtime.isTerminal !== true || runtime.ask === undefined) throw new OperationError(spec.ask.missing);
+        input[spec.ask.field] = await runtime.ask(spec.ask.question);
+      }
       const confirmed = await confirmation(operation, input, opts.yes === true, runtime);
       const home = resolveHome({ flag: opts.home, env: runtime.env });
       const ctx = createOperationContext({ home, via: 'cli', services: runtime.services });
@@ -154,6 +169,8 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       while (next !== undefined) {
         const output = await runtime.registry.invoke(ctx, operation.name, next, { confirmed });
         runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const code = spec.exitCode?.(output) ?? 0;
+        if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;
       }
     } catch (error) {

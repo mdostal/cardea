@@ -5,12 +5,15 @@ import { version } from '../core/version.js';
 import { bindCliRuntime, type CliRuntime } from '../operations/commander.js';
 import { registerCommands as registerAdapters } from './commands/adapters.js';
 import { registerCommands as registerCalls } from './commands/calls.js';
+import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
+import { registerCommands as registerDoctor } from './commands/doctor.js';
 import { registerCommands as registerInit } from './commands/init.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
 import { registerCommands as registerTalk } from './commands/talk.js';
+import { registerCommands as registerToken } from './commands/token.js';
 
 export function createProgram(runtime: CliRuntime): Command {
   const program = new Command('cardea').description('Cardea, the AI receptionist.');
@@ -28,8 +31,11 @@ export function createProgram(runtime: CliRuntime): Command {
   registerAdapters(program);
   registerStart(program);
   registerStatus(program);
+  registerDoctor(program);
+  registerToken(program);
   registerMessages(program);
   registerCalls(program);
   registerTalk(program);
+  registerDevPhone(program);
   return program;
 }

@@ -3,7 +3,11 @@ import type { DoctorContext, DoctorFinding } from '../doctor-types.js';
 import type { WizardStep } from '../wizard-types.js';
 import type { Scope } from './scope.js';
 
-/** A static route an adapter asks the core to mount. Types only; the registry rejects routes in this version. */
+/**
+ * A static route an adapter asks the core to mount. The registry checks every template against the
+ * route grammar (`routesViolation`); the application mounts it under a path that carries an opaque
+ * route id, never under a path the adapter chooses.
+ */
 export interface RouteTemplate {
   kind: 'http' | 'ws';
   method: 'GET' | 'POST';
@@ -33,7 +37,7 @@ export interface AdapterDescriptor<C extends string> {
   summary: string;
   firstParty: boolean;
   needsStorage?: boolean;
-  /** Static templates only; rejected in this version. */
+  /** Static templates only, each following the route grammar; at most eight. */
   routes?: readonly RouteTemplate[];
   settingsVersion: number;
   /** A strict Zod object for the adapter's settings. */
