@@ -374,7 +374,7 @@ describe('cardea receptionist add and list', () => {
     const result = await createReceptionist(home, { slug: slug('personal'), brand: 'B', blurb: 'b' });
     expect(result).toEqual({
       ok: false,
-      reason: `${orphan} already exists but is not in the registry. Move it aside or choose another slug.`,
+      reason: `${orphan} already exists but is not in the registry, and Cardea will not adopt it: it has no cardea.db. Move it aside or choose another slug.`,
     });
     expect(snapshot(home)).toEqual(before);
   });
