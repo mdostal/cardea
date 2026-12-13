@@ -21,6 +21,7 @@ const CHECKED = [
   'docs/adapters.md',
   'docs/control-surfaces.md',
   'docs/first-receptionist.md',
+  'docs/memory.md',
   'docs/receptionist-lifecycle.md',
   'packages/conversation/README.md',
   '.pHive/CONTEXT.md',

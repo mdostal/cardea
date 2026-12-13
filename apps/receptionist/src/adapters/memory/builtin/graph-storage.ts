@@ -13,7 +13,15 @@ import type {
   TextSearchHit,
 } from '@cardea/conversation/public';
 import { contactIdFor } from '../../../knowledge/contact-id.js';
-import type { Store } from '../../../store/sqlite.js';
+
+/** Minimal SQLite store interface (structurally satisfied by `Store` in `store/sqlite.ts`). */
+export interface SqlStore {
+  exec(sql: string): Promise<void>;
+  get<T>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  all<T>(sql: string, params?: unknown[]): Promise<T[]>;
+  run(sql: string, params?: unknown[]): Promise<{ changes: number }>;
+  transaction<T>(fn: (tx: SqlStore) => Promise<T>): Promise<T>;
+}
 
 interface DbNodeRow {
   id: string;
@@ -117,7 +125,7 @@ export interface SqliteGraphStorage extends GraphStorage {
 }
 
 /** SQLite-backed `GraphStorage` over one receptionist's migrated database. */
-export function createSqliteGraphStorage(db: Store, opts: SqliteGraphStorageOptions = {}): SqliteGraphStorage {
+export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageOptions = {}): SqliteGraphStorage {
   let secureDeleteReady = false;
   const ensureSecureDelete = async (): Promise<void> => {
     if (secureDeleteReady) return;

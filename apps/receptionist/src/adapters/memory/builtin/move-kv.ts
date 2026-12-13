@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import type { MemoryProvenance } from '@cardea/conversation';
 import { type GraphStorage, KNOWLEDGE_ID_PATTERN, PublicEntrySchema } from '@cardea/conversation/public';
-import type { Store } from '../../../store/sqlite.js';
+import type { SqlStore } from './graph-storage.js';
 
 function readProvenance(stored: unknown): MemoryProvenance {
   return stored === 'operator' || stored === 'transcript' || stored === 'summary' ? stored : 'external';
@@ -39,7 +39,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Copies existing `memory.builtin` records in `adapter_kv` into `kg_nodes`, `kg_fts`, `kg_public`
  * and `kg_public_fts`. Idempotent: a marker row ensures it runs at most once per database.
  */
-export async function moveKvToGraph(db: Store, graphStorage: GraphStorage): Promise<MoveKvResult> {
+export async function moveKvToGraph(db: SqlStore, graphStorage: GraphStorage): Promise<MoveKvResult> {
   const marker = await db.get<{ value: string }>('select value from adapter_kv where key = ?', [KV_MOVE_MARKER_KEY]);
   if (marker !== undefined) {
     return { moved: false, interactions: 0, publicEntries: 0 };
