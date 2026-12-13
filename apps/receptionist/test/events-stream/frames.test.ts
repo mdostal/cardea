@@ -27,7 +27,7 @@ describe('event stream frames', () => {
     expect(frame?.data).toHaveLength(1);
 
     const body = JSON.parse(frame?.data[0] ?? '');
-    expect(Object.keys(body).sort()).toEqual(['at', 'data', 'sessionId', 'untrusted']);
+    expect(Object.keys(body).sort()).toEqual(['at', 'channel', 'data', 'sessionId', 'untrusted']);
     expect(body.sessionId).toBe(SESSION);
     expect(body.at).toBe(event.at);
     expect(body.data).toEqual({ turn: 1, modality: 'text' });

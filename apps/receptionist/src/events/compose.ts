@@ -96,7 +96,8 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
   const pending = new Map<string, { entry: OutcomeEntry; endedAt: string }>();
   const events = createSqliteEventStore(deps.store);
   const writeEvents: InCallTransaction = async (tx, callId) => {
-    await events.writeAll(tx, callId, deps.journal.drain(callId)?.events ?? []);
+    const kept = deps.journal.drain(callId);
+    await events.writeAll(tx, callId, kept?.events ?? [], kept?.stoppedBefore);
   };
 
   const persist = async (sessionId: string) => {

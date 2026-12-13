@@ -24,6 +24,8 @@ export interface LiveEventsRead {
   gap?: JournalGap;
   /** The session has ended; its events stay readable here until the journal's grace time passes. */
   ended: boolean;
+  /** Recording had been stopped before the first of `events`. */
+  stoppedBefore?: boolean;
 }
 
 /** One receptionist's live calls. */

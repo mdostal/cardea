@@ -39,6 +39,11 @@ export interface HostEventMeta {
   controls?: readonly (typeof SESSION_CONTROLS)[number][];
   /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
   session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
+  /**
+   * The line the caller hears before saying anything, given the host's own; `undefined` when the
+   * channel says none. Without it, no opening line is published.
+   */
+  opening?(line: string, mode: 'screen' | 'message_only'): string | undefined | Promise<string | undefined>;
 }
 
 /** The per-session part of `HostEventMeta`. */
@@ -201,6 +206,17 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
         },
         untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
       });
+      const line = conversation.openingLine;
+      const opening = line === undefined ? undefined : await meta.opening?.(line, mode);
+      // Turn 0: said before the caller's first turn.
+      if (opening !== undefined) {
+        emitSafely(bus, {
+          ...ref,
+          type: 'reply.spoken',
+          data: { turn: 0, by: 'model' },
+          untrusted: { text: untrustedText(opening, 'assistant') },
+        });
+      }
       return instrumentConversation(conversation, bus, ref, meta.clock);
     },
   };

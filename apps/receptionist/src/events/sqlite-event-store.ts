@@ -30,10 +30,10 @@ const TEXT_EVENTS: ReadonlySet<ConversationEventType> = new Set([
  * Marks which events are kept with the call. After a `recording.state` stop, text events are not
  * kept (`stored: false`), and other events lose their text, except `message.taken`: the message
  * is kept with its call whatever the recording state. The stop event itself and `session.ended`
- * are always kept.
+ * are always kept. `stoppedBefore` says recording was already stopped before the first event.
  */
-export function markStored<E extends CallEvent>(events: readonly E[]): MarkedEvent<E>[] {
-  let stopped = false;
+export function markStored<E extends CallEvent>(events: readonly E[], stoppedBefore = false): MarkedEvent<E>[] {
+  let stopped = stoppedBefore;
   return events.map((event) => {
     if (event.type === 'recording.state') {
       stopped = (event.data as { to?: string }).to === 'stopped';
@@ -46,9 +46,14 @@ export function markStored<E extends CallEvent>(events: readonly E[]): MarkedEve
   });
 }
 
+/** Whether an event's text is kept with the call, given whether recording was stopped when it happened. */
+export function isKept(event: Pick<CallEvent, 'type'>, stopped: boolean): boolean {
+  return !stopped || !TEXT_EVENTS.has(event.type);
+}
+
 export interface EventStore {
   /** Writes the call's kept events inside `tx`, the call's end-of-call transaction. Returns how many. */
-  writeAll(tx: Store, callId: string, events: readonly ConversationEvent[]): Promise<number>;
+  writeAll(tx: Store, callId: string, events: readonly ConversationEvent[], stoppedBefore?: boolean): Promise<number>;
   /** The kept events of `callId` with `seq > afterSeq`, oldest first, at most `limit`. */
   list(callId: string, afterSeq: number, limit: number): Promise<CallEvent[]>;
 }
@@ -79,9 +84,9 @@ function readUntrusted(json: string | null): Record<string, UntrustedText> | und
 
 export function createSqliteEventStore(store: Store): EventStore {
   return {
-    async writeAll(tx, callId, events) {
+    async writeAll(tx, callId, events, stoppedBefore) {
       let written = 0;
-      for (const event of markStored(events)) {
+      for (const event of markStored(events, stoppedBefore)) {
         if (!event.stored) continue;
         // A malformed event never reaches the disk (the bus already validated it; this is a guard).
         if (!ConversationEventSchema.safeParse(withoutMark(event)).success) continue;

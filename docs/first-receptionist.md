@@ -59,7 +59,9 @@ cardea settings show <slug>
 cardea talk <slug>
 ```
 
-You type as the caller and the receptionist answers with the model, the screening rules and the forward target the wizard stored. It runs through the same conversation host, forwarding gate and output guard as a phone call. Ctrl-D or Ctrl-C hangs up. The conversation is stored like a call:
+You type as the caller and the receptionist answers with the model, the screening rules and the forward target the wizard stored. It runs through the same conversation host, forwarding gate and output guard as a phone call. Ctrl-D or Ctrl-C hangs up. The conversation is stored like a call. The Talk page of the operator UI does the same from a browser while `cardea start` runs (`cardea ui pair` prints the code to sign in with).
+
+To read what was stored:
 
 ```sh
 cardea calls list <slug>
@@ -91,7 +93,7 @@ It asks you to confirm at the terminal, because it may buy the number. It can be
 | How the caller reaches it | What is kept |
 | --- | --- |
 | Phone | The transcript, the outcome and any message on this machine. Audio, when you chose to record, is recorded and kept by your carrier under your own account, after an announcement to the caller. |
-| Terminal (`cardea talk`) | The transcript, the outcome and any message. No audio. |
+| Terminal (`cardea talk`) or the Talk page | The transcript, the outcome and any message. No audio. |
 | Voice in a browser (`cardea talk <slug> --voice`) | Transcript only: no audio is recorded or stored. |
 
 ## Known limits

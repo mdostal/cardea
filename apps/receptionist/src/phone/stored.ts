@@ -17,7 +17,11 @@ import {
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import type { LiveSide } from '../core/live-side.js';
-import { openReceptionistRuntime, type StoredSettingsAccess } from '../core/receptionist-runtime.js';
+import {
+  openReceptionistRuntime,
+  type ReceptionistRuntime,
+  type StoredSettingsAccess,
+} from '../core/receptionist-runtime.js';
 import { type ConversationEventBus, forwardReports, runtimeEventSink } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
@@ -25,7 +29,7 @@ import { createTwilioRecorder } from '../recording/twilio-recorder.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
-import { phoneWiring } from './wiring.js';
+import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
 export const PUBLIC_BASE_URL_KEY = 'public_base_url';
@@ -107,7 +111,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
   const clock = { now: () => Date.now() };
   // The channel is opened over this wiring, so the operator's output gets to know it afterwards.
   let channel: PhoneTwilioChannel | undefined;
-  const receptionist = await openReceptionistRuntime({
+  const receptionist: ReceptionistRuntime = await openReceptionistRuntime({
     home,
     slug,
     runtime,
@@ -117,6 +121,11 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
       channelId: PHONE_TWILIO_ID,
       runtimeId: CARRIER_SPEECH_RUNTIME_ID,
       runtimeAudioRecording: speechRuntime.capabilities.audioRecording,
+      // A call that came back from a forward nobody answered opens with its own line.
+      opening: async (line, mode) => {
+        if (mode === 'message_only') return forwardFailedLine(await receptionist.screening());
+        return speech.greetingMode === 'welcome' ? line : undefined;
+      },
     },
     ...(recorder === undefined ? {} : { recorder }),
     limits: deps.limits ?? firstNumberLimits,

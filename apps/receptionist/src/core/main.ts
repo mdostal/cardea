@@ -60,6 +60,7 @@ import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
+import { createStoredTalk } from './stored-talk.js';
 import { rotateOperatorToken } from './token.js';
 
 type Env = Record<string, string | undefined>;
@@ -294,7 +295,27 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // are what the stream, the live list and the operator's live operations show and act on.
   const live = createLiveSide({ bus, journal });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
-  const services: OperationServices = { ...instanceServices(env, mechanism), ...live.services };
+  let runtime: HomeRuntime | undefined;
+  const openedHome = (): HomeRuntime => {
+    runtime ??= mechanism.open(home, live);
+    return runtime;
+  };
+  // The typed test conversations of the Talk page, on the stored receptionists and the same live side.
+  const talk =
+    mechanism.stored === undefined
+      ? undefined
+      : createStoredTalk({
+          runtime: openedHome,
+          registry: mechanism.registry,
+          settings: mechanism.stored,
+          live,
+          warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
+        });
+  const services: OperationServices = {
+    ...instanceServices(env, mechanism),
+    ...live.services,
+    ...(talk === undefined ? {} : { talk }),
+  };
   const records = createCallRecordsService();
   const streams = createEventStream({
     bus,
@@ -308,7 +329,6 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     },
   });
 
-  let runtime: HomeRuntime | undefined;
   let bindingStore: SystemStore | undefined;
   const closePublicSide = async (): Promise<void> => {
     await runtime?.close();
@@ -321,8 +341,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   try {
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
-      const open = mechanism.open(home, live);
-      runtime = open;
+      const open = openedHome();
       bindingStore = await openSystemStore(home);
       const bindings = createRouteBindings(bindingStore);
       mount = createMount({
@@ -395,6 +414,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     }
   } catch (error) {
     streams.dispose();
+    await talk?.dispose().catch(() => undefined);
     live.close();
     journal.close();
     await closePublicSide().catch(() => undefined);
@@ -416,6 +436,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         live.close();
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
+        // Open test conversations are hung up and written like any other call.
+        await talk?.dispose();
         await closePublicSide();
         journal.close();
       })();
@@ -483,6 +505,8 @@ export interface AdapterMechanismOptions {
 /** The adapter mechanism of one process: one registry, and one resolver per opened home. */
 export interface AdapterMechanism {
   readonly registry: Registry;
+  /** How receptionists' stored settings are read; absent in a process built without them. */
+  readonly stored?: StoredSettingsAccess;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
   readonly services: AdapterServices & { wizard: WizardServices };
   /**
@@ -568,6 +592,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
   return {
     registry,
+    ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,
     doctor: (home) => homeAdapterFindings(core, home),
