@@ -5,7 +5,7 @@ import { receptionistStatus } from '../../src/core/status.js';
 import { rotateOperatorToken } from '../../src/core/token.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
-import { unusedSettingsServices } from '../support/settings-stubs.js';
+import { unusedSettingsServices, unusedSetupServices } from '../support/settings-stubs.js';
 import { testMechanism } from './helpers.js';
 
 describe('R0.15 settings: the settings commands are operations (D27)', () => {
@@ -57,6 +57,7 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
         receptionistStatus,
         rotateOperatorToken,
         doctor: async () => [],
+        ...unusedSetupServices,
         ...testMechanism().services,
         ...unusedSettingsServices,
       },

@@ -21,10 +21,15 @@ describe('S1.119 recording boundary', () => {
     expect(files.length).toBeGreaterThan(100);
     const outsideSettings = files.filter((file) => !under('settings')(file));
 
-    // The stored block is read by `recording/reader.ts` only. The wizard's two modules write it.
+    // The stored block is read by `recording/reader.ts` only. The wizard's two modules write it,
+    // and the setup operation maps the `--record-audio` flags to the wizard's answer key.
     const FIELD =
       /audio_default|per_call_override|recording\s*\.\s*announce|\brecording\s*:\s*\{|\.recording\s*\.\s*\w+_/;
-    const WRITERS = [join('wizard', 'plan.ts'), join('wizard', 'steps', 'recording.ts')];
+    const WRITERS = [
+      join('operations', 'ops', 'setup.ts'),
+      join('wizard', 'plan.ts'),
+      join('wizard', 'steps', 'recording.ts'),
+    ];
     const mentions = outsideSettings.filter((file) => FIELD.test(read(file))).map(rel);
     expect(mentions.filter((file) => !WRITERS.includes(file))).toEqual([join('recording', 'reader.ts')]);
     // And one function reads it: nothing else calls the settings reader for it.

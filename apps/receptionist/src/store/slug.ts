@@ -129,6 +129,11 @@ export function containedReceptionistDir(home: HomePath, slug: Slug, opts: { mus
   }
 }
 
+/** True when something exists at `<home>/receptionists`; the create path makes the directory when nothing does. */
+export function receptionistsRootExists(home: HomePath): boolean {
+  return lstatOrUndefined(join(home, RECEPTIONISTS_DIR)) !== undefined;
+}
+
 /**
  * Makes sure `<home>/receptionists` is a real directory, creating it (mode 0700, non-recursive) when
  * it is missing. Refuses a symlink or a non-directory at that path. `created` says whether this call made it.
