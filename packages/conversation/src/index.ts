@@ -94,6 +94,7 @@ export {
   routesViolation,
 } from './route-grammar.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
 export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
 export {
   createOutputGuard,
