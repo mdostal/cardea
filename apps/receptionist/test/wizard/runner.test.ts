@@ -39,6 +39,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'screening.greeting': '',
       'forward.number': '',
       'forward.label': 'the owner',
+      'reach.browser_voice': false,
       'reach.phone': false,
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
@@ -180,6 +181,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'forward.number',
       'forward.label',
       'recording.audio_default',
+      'reach.browser_voice',
       'reach.phone',
       'adapters.numbers',
       'numbers.alpha.ACCOUNT_KEY',

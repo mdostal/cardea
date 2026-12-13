@@ -35,6 +35,8 @@ forward.label: "the owner"
 recording.audio_default: true
 
 # --- How people reach it. false: the terminal only, and nothing below is needed. ---
+# true also asks for the speech provider, its key file and the local server (voice_runtime.livekit.*).
+reach.browser_voice: false
 reach.phone: true
 
 # --- The carrier account (Twilio). Both values are protected: name the files that hold them. ---

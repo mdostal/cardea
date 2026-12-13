@@ -48,6 +48,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       // "No" here: the phone channel is not asked about. The numbers adapter is, only because this
       // home's registry holds a second, test-only one; the voice runtime is, because the build has
       // one for voice in a browser too.
+      'reach.browser_voice',
       'reach.phone',
       'adapters.numbers',
       'adapters.voice_runtime',

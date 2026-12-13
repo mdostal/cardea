@@ -311,6 +311,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'screening.greeting': '',
         'forward.number': '',
         'forward.label': 'the owner',
+        'reach.browser_voice': false,
         'reach.phone': false,
       },
       secrets: new Map([['numbers.alpha.ACCOUNT_KEY', Secret.of(HANDED)]]),

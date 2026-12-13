@@ -75,7 +75,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(forwarded)).toBe('recording');
     const recorded = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
     expect(walk(recorded)).toBe('reach');
-    const reached = { ...recorded, 'reach.phone': false };
+    const reached = { ...recorded, 'reach.browser_voice': false, 'reach.phone': false };
     expect(walk(reached)).toBe('adapters.numbers');
     const chosen = { ...reached, 'adapters.numbers': 'numbers.alpha' };
     expect(walk(chosen)).toBe('numbers.alpha.account');
