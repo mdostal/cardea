@@ -9,7 +9,6 @@
 // adapters its own settings name (D10).
 import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/conversation';
-import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { OutcomeSink } from '../contracts/index.js';
@@ -161,7 +160,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
       return resolved.instance as LlmAdapter;
     };
-    const memory = await runtime.resolver.get(slug, 'memory');
 
     const sessions = createRecordingSessions({ warn });
     const audit = async (change: RecordingChange): Promise<void> => {
@@ -231,7 +229,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         return model;
       },
       summaryLlm: storedModel,
-      ...(memory.ok ? { memory: memory.instance as MemoryCapability } : {}),
+      memory: runtime.memory(slug),
       clock,
       newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
       outcomeSink: {
