@@ -122,7 +122,12 @@ describe('a stop the carrier does not confirm', () => {
     await timers.fire();
     await call.say('Thank you.');
     expect(heard()).toContain(STOP_ACKNOWLEDGEMENT);
-    expect(wired.changes.map((c) => c.reason)).toEqual(['operator', 'carrier_unconfirmed', 'carrier_confirmed']);
+    expect(wired.changes.map((c) => c.reason)).toEqual([
+      'operator',
+      'carrier_unconfirmed',
+      'caller_request',
+      'carrier_confirmed',
+    ]);
     await call.hangUp();
   });
 

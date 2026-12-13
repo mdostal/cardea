@@ -94,6 +94,7 @@ export function eventLineText(line: EventLine): string {
     case 'recording':
       if (line.code === 'stopped') return 'recording stopped, lines from here are not stored';
       if (line.code === 'carrier_unconfirmed') return 'the carrier has not confirmed that the recording stopped';
+      if (line.code === 'caller_final') return 'the caller asked not to be recorded';
       if (line.code === 'carrier_confirmed') return 'the carrier confirmed that the recording stopped';
       return line.code === 'transcript_only' ? 'the carrier did not start the recording' : 'recording on';
     case 'takeover':
