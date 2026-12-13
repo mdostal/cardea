@@ -65,6 +65,14 @@ const CAPABILITY_IDS = [
 
 const README_LIMITS = ['other local users only', 'nothing is encrypted at rest', '/proc', 'docker inspect'];
 
+const F5_SECTIONS = [
+  'Settings',
+  'The memory contract',
+  'The swap rule',
+  'Install-level `public_base_url`',
+  'The guarded reader',
+];
+
 describe('docs-check: docs/adapters.md and the README Adapters section', () => {
   it('passes on the repository', () => {
     expect(docsCheck(root)).toEqual({ status: 0, stderr: '' });
@@ -109,6 +117,14 @@ describe('docs-check: docs/adapters.md and the README Adapters section', () => {
       expect(run.stderr).toContain(
         `README has the Adapters section with the operator limits: README.md: missing "${phrase}"`,
       );
+    }
+  });
+
+  it('adapters.md is complete', () => {
+    for (const heading of F5_SECTIONS) {
+      const run = docsCheck(copyWith({ adapters: without(`## ${heading}`) }));
+      expect(run.status, heading).toBe(1);
+      expect(run.stderr).toContain(`adapters.md is complete: ${heading}: docs/adapters.md: missing heading "${heading}"`);
     }
   });
 });

@@ -238,6 +238,46 @@ A model call that carries untrusted text offers the model no tools. Untrusted te
 
 An adapter that needs the model to act (to book, to forward, to look something up) does not get a tool. The model returns a decision as structured output, and code outside the model checks it and carries it out.
 
+## Settings
+
+Each receptionist owns one settings document in its own SQLite database (`apps/receptionist/src/settings/schema.ts`, stored in `cardea.db`): its `type`, `level` (`basic` or `responding`), `response_rules` (including `may_respond`), the reserved `recording` and `safety` blocks, and the chosen adapter and adapter settings for each capability (`adapters`).
+
+- **Presets and seeding.** A new receptionist is seeded from its type preset (`incoming-calls`, `full` or `internal-call-centre` in `apps/receptionist/src/settings/presets.ts`). Whatever the type, `may_respond` starts as `false`. `memory` defaults to `memory.builtin` (except `internal-call-centre`, which leaves it unset until chosen) and every other capability starts as `null`. Seeded groups are audited as `seeded`.
+- **Protected `recording` and `safety` blocks.** The `recording` block (`audio_default`, `per_call_override`, `announce`) has no silent default for `audio_default` (`null` until chosen), and `announce` cannot be `false` while `audio_default` is `true`. The `safety` block (`rules_version`, `operator_segments`) pairs a shipped version of `FIXED_RULES` (`packages/conversation/src/trust/rules-default.ts`) with operator segments; `composeRules` computes the SHA-256 `rules_hash` audited before and after any change, never the rule text. Changing either block is a protected, audited change that requires typed confirmation at the CLI.
+- **No write path from the engine.** Only the application's settings module writes settings. Boundary tests (`no-settings-write-from-engine.test.ts`, `no-operations-from-model.test.ts`) verify that neither the engine (`packages/conversation`) nor any visitor-facing model path can import `settings/`, `operations/` or `control/`.
+- **Revision tracking.** Every settings change increments `meta.settings_revision` in that receptionist's `cardea.db` and writes one typed row to `audit_log` with no setting values or secrets. A running service reads the settings and `settings_revision` on each request, so CLI changes take effect without a restart.
+
+## The memory contract
+
+The `memory` capability contract (`MemoryCapability` in `packages/conversation/src/memory/contract.ts`) and the built-in adapter (`memory.builtin`) live in the engine (`packages/conversation`), while the SQLite-backed `ScopeStorage` over `adapter_kv` lives in the application (`apps/receptionist/src/store/storage.ts`).
+
+- **Keyed on contact and receptionist, never on a channel session id (D32).** Every record is scoped to one receptionist and, when about a person, keyed on `ContactRef`. No method on `MemoryCapability` accepts or stores a channel session id, so the same contact reached across different channels or sessions shares one memory.
+- **Private by default and assurance-gated.** `visibility` defaults to `private`, and any missing or tampered visibility is treated as `private`. Private records about a contact require `contact.assurance` of at least `carrier_attested` (`carrier_attested` or `verified`); a `claimed` contact is refused (`MemoryRefusedError` on `put`, `undefined` on `get`).
+- **Provenance and namespacing.** `provenance` defaults to `external` (`operator`, `transcript`, `summary`, `external`); transcript and summary entries always reach the model as `origin: "memory"` data and never as `TrustedRules`. `ScopeStorage` namespaces every key as `<adapter-id>/<key>`, so two adapters sharing a receptionist's database cannot read or overwrite each other's keys.
+
+## The swap rule
+
+A receptionist can switch from one adapter to another for a capability (such as `memory`) on a running service via `cardea settings adapter <slug> <capability> <adapter-id|none> [--yes]`.
+
+- **Data stays at rest; new adapter receives writes.** Changing an adapter explicitly states what happens: the old adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on. No automatic migration or cross-adapter read occurs.
+- **Confirmation and audit.** Changing an adapter always requires confirmation. Interactive confirmation records `confirmed_via: prompt` in the `adapter_changed` audit row; passing `--yes` skips the prompt and records `confirmed_via: yes-flag` in the audit row.
+- **In-flight draining.** Changing the adapter bumps `settings_revision`. The resolver creates a fresh instance of the new adapter for subsequent requests and calls `dispose()` on the old instance so in-flight calls drain cleanly without interruption.
+
+## Install-level `public_base_url`
+
+The install-level setting `public_base_url` is stored in the registry database (`instance.db`, table `install_settings`) and managed with `cardea settings install show` and `cardea settings install set public_base_url <url>`.
+
+- **Validation.** The value must be a valid `https` URL with no credentials (user name or password), no query string and no fragment. Invalid values are refused naming the violated rule, and valid changes are audited in `system_audit`.
+- **Fallback and doctor.** When the public listener is enabled, `cardea doctor` checks the stored `public_base_url`. The environment variable `CARDEA_PUBLIC_BASE_URL` remains as a fallback when no value is stored in the registry.
+
+## The guarded reader
+
+Every consumer that reads public knowledge from a memory adapter goes through `guardedPublicReader(getMemory)` (`packages/conversation/src/memory/public-reader.ts`), exported only from the optional `@cardea/conversation/public` subpath (never from the root `@cardea/conversation` entry).
+
+- **Per-request resolution.** `guardedPublicReader` calls `getMemory()` on every `list()` or `get(id)` call rather than caching an adapter from startup, so a swapped or disposed adapter is never read again.
+- **Strict parse and field stripping.** Each returned item is copied field by field for only the five `PublicEntry` fields (`id`, `kind`, `title`, `body`, `updated_at`), strict-parsed against the closed `PublicEntry` schema, and returned as a fresh frozen object. Extra fields from a hostile adapter are stripped, and a malformed entry is dropped individually without failing the rest of the read.
+- **Fail closed.** If no memory adapter is configured, if the adapter throws, or if it does not respond within `PUBLIC_READER_TIMEOUT_MS` (2000 ms), the reader fails closed and returns an empty list (`[]`) or `undefined`—never stale data from a previous adapter.
+
 ## Memory: `memory.builtin`
 
 The `memory` contract (`MemoryCapability`: `put`, `get`, `entry`, `public()`) is in the engine and is marked unstable until the knowledge-graph epic. `memory.builtin` is the adapter that ships with it (`@cardea/conversation/public`); it has no settings and no secrets, and keeps its records in the receptionist's own file. Every memory adapter passes the conformance suite `memoryConformance` from `@cardea/conversation/testing`, which holds these rules:
