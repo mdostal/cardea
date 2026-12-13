@@ -28,6 +28,7 @@
   { "method": "POST", "url": "/api/v1/operations/receptionist.add" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.backup" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.list" },
+  { "method": "POST", "url": "/api/v1/operations/receptionist.release" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.remove" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.restore" },
   { "method": "POST", "url": "/api/v1/operations/settings.adapter" },

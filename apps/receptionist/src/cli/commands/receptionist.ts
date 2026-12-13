@@ -40,6 +40,11 @@ export function registerCommands(program: Command): void {
       { flags: '--backup-to <dir>', field: 'backupTo', description: 'back up the receptionist first into <dir>' },
       { flags: '--now', field: 'now', description: 'end live sessions immediately instead of waiting to drain' },
       {
+        flags: '--drain-seconds <n>',
+        field: 'drainSeconds',
+        description: 'how long calls in progress may go on before they are ended (default 60)',
+      },
+      {
         flags: '--purge-secrets',
         field: 'purgeSecrets',
         description: 'remove unshared secrets belonging only to this receptionist',

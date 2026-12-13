@@ -17,6 +17,7 @@ import { initOperation } from './ops/init.js';
 import { knowledgePublicOperation } from './ops/knowledge.js';
 import {
   receptionistBackupOperation,
+  receptionistReleaseOperation,
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
@@ -50,6 +51,7 @@ export const ALL_OPERATIONS = [
   receptionistBackupOperation,
   receptionistRestoreOperation,
   receptionistRemoveOperation,
+  receptionistReleaseOperation,
   adaptersListOperation,
   adaptersShowOperation,
   adaptersCheckOperation,

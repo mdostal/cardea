@@ -163,8 +163,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       routeBindingsRemoved: 0,
       secretsPurged: [],
       secretsKept: [],
+      callsNotKept: [],
       statement: { erased: [], notErased: [], summary: '' },
     },
+  },
+  'receptionist.release': {
+    input: { slug: 'studio', step: 'finish' },
+    output: { slug: 'studio', step: 'finish', live: 0, sessions: [] },
   },
 };
 

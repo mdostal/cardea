@@ -17,6 +17,7 @@ import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
+import { removeRunFile, writeRunFile } from '../home/run-file.js';
 import { createTokenReader, createTokenResolver, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
@@ -61,6 +62,7 @@ import {
   publicKnowledgeFindings,
 } from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
+import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
@@ -323,6 +325,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...instanceServices(env, mechanism),
     ...live.services,
     ...(talk === undefined ? {} : { talk }),
+    // A removal runs in the CLI's process; the calls it must not delete under are here.
+    liveRemoval: createLiveRemoval({
+      home,
+      live,
+      ...(talk === undefined ? {} : { talk }),
+      runtime: () => runtime,
+      log: logger,
+    }),
   };
   const records = createCallRecordsService();
   const streams = createEventStream({
@@ -420,6 +430,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
       throw error;
     }
+    // Where a CLI command on this home finds this service (the removal of a receptionist on a call).
+    try {
+      writeRunFile(home, { pid: process.pid, operatorUrl: urlOf(listeners.operator) });
+    } catch (error) {
+      logger.warn({ err: error }, 'the run file could not be written; a removal will not wait for live calls');
+    }
   } catch (error) {
     streams.dispose();
     await talk?.dispose().catch(() => undefined);
@@ -440,6 +456,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     // Streams end first so no client holds a listener open, then hooks, newest first, then the listeners, then what the public side held open. A second call waits for the first.
     close() {
       closing ??= (async () => {
+        removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
         await stopHooks();
@@ -586,6 +603,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       access,
       resolver,
       choose,
+      async release(slug) {
+        await resolver.release(slug);
+        await access.release(slug);
+      },
       async close() {
         await live.drain();
         await resolver.dispose();
