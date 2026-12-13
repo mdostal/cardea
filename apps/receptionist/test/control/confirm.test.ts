@@ -1,0 +1,188 @@
+// B6b.7: operations outside the approval class that declare `confirm` require `confirm === describe(input)`
+// over API and MCP; a missing or different value returns `confirm_required` (HTTP 409) naming the exact
+// string and changes nothing; with the exact string it runs.
+import { describe, expect, it } from 'vitest';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { extendInputWithConfirm } from '../../src/control/confirm.js';
+import { createMcpServer } from '../../src/control/mcp/server.js';
+import { createOperatorServer } from '../../src/http/operator.js';
+import { operations } from '../../src/operations/index.js';
+import { createOperationRegistry } from '../../src/operations/registry.js';
+import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
+import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { makeHome } from '../store/fixtures.js';
+
+/** Every operation outside `approval_required` that declares `confirm` on API or MCP. */
+const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
+  (op) => op.confirm !== undefined && op.class !== 'approval_required' && (op.surfaces.api || op.surfaces.mcp),
+);
+
+/** Sample inputs that trigger `op.confirm.required(input) === true` for each confirm-declaring op. */
+const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
+  'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
+  'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
+  'numbers.buy': { slug: 'studio', country: 'US', number: '+14155550100' },
+  'numbers.bind': { slug: 'studio' },
+  'ui.sessions.revoke': { id: 'ui_0123456789abcdef' },
+};
+
+function makeRecordingRegistry(op: AnyOperation) {
+  let runs = 0;
+  const wrapped: AnyOperation = {
+    ...op,
+    // Remove approvalRequiredWhen for the confirm-only test of low-risk writes when needed.
+    approvalRequiredWhen: undefined,
+    handler: async (_ctx, _input) => {
+      runs += 1;
+      if (op.name === 'settings.set') {
+        return {
+          receptionist: 'studio',
+          setting: 'level',
+          changed: true,
+          revision: 2,
+          next: 'cardea settings show studio',
+        };
+      }
+      if (op.name === 'calls.recording.stop') {
+        return { session_id: 'call-1', recording: 'stopped', changed: true };
+      }
+      if (op.name === 'numbers.buy') {
+        return { receptionist: 'studio', number: '+15550100001', how: 'bought', next: 'cardea numbers bind studio' };
+      }
+      if (op.name === 'numbers.bind') {
+        return { receptionist: 'studio', number: '+14155550100', bound: 'now', next: 'cardea start' };
+      }
+      if (op.name === 'ui.sessions.revoke') {
+        return { revoked: true, id: 'ui_0123456789abcdef' };
+      }
+      throw new Error(`Add sample output for ${op.name}`);
+    },
+  };
+  return {
+    registry: createOperationRegistry([wrapped]),
+    getRuns: () => runs,
+  };
+}
+
+describe('control/confirm (B6b.7)', () => {
+  it('confirm field must equal the described change', async () => {
+    expect(CONFIRM_OPS.length).toBeGreaterThan(0);
+
+    for (const op of CONFIRM_OPS) {
+      const sample = SAMPLE_INPUTS[op.name];
+      expect(sample, `missing sample input for ${op.name}`).toBeDefined();
+      const expected = op.confirm?.describe(sample);
+      expect(op.confirm?.required(sample)).toBe(true);
+
+      // Schema extension is generated in the surface layer.
+      const extended = extendInputWithConfirm(op);
+      expect(extended.safeParse({ ...sample, confirm: expected }).success).toBe(true);
+
+      const home = makeHome();
+      const { registry, getRuns } = makeRecordingRegistry(op);
+      const services = {} as OperationServices;
+
+      if (op.surfaces.api) {
+        const app = createOperatorServer({
+          version: 'test',
+          host: '127.0.0.1',
+          port: 0,
+          logger: captureLogger().log,
+          api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+          control: createApiPlugin(registry, { home, services }),
+        });
+        await app.ready();
+
+        // Wrong confirm string -> 409 naming the exact string, nothing runs.
+        const wrong = await app.inject({
+          method: 'POST',
+          url: `/api/v1/operations/${op.name}`,
+          headers: bearer(TOKEN),
+          payload: { ...sample, confirm: `${expected} (wrong)` },
+        });
+        expect(wrong.statusCode, op.name).toBe(409);
+        const wrongBody = wrong.json() as { error: { code: string; message: string } };
+        expect(wrongBody.error.code).toBe('confirm_required');
+        expect(wrongBody.error.message).toContain(expected);
+        expect(getRuns()).toBe(0);
+
+        // Exact confirm string -> 200 and runs once.
+        const right = await app.inject({
+          method: 'POST',
+          url: `/api/v1/operations/${op.name}`,
+          headers: bearer(TOKEN),
+          payload: { ...sample, confirm: expected },
+        });
+        expect(right.statusCode, op.name).toBe(200);
+        expect(getRuns()).toBe(1);
+        await app.close();
+      }
+
+      if (op.surfaces.mcp) {
+        const runsBeforeMcp = getRuns();
+        const mcp = createMcpServer(registry, { home, services }, { scope: 'full' });
+
+        // Wrong confirm string -> confirm_required naming the exact string.
+        const wrong = await mcp.callTool(op.name, { ...sample, confirm: 'not-the-right-string' });
+        expect(wrong.isError, op.name).toBe(true);
+        const wrongPayload = JSON.parse(wrong.content[0]?.text ?? '{}') as { error: { code: string; message: string } };
+        expect(wrongPayload.error.code).toBe('confirm_required');
+        expect(wrongPayload.error.message).toContain(expected);
+        expect(getRuns()).toBe(runsBeforeMcp);
+
+        // Exact confirm string -> succeeds.
+        const right = await mcp.callTool(op.name, { ...sample, confirm: expected });
+        expect(right.isError, op.name).toBeFalsy();
+        expect(getRuns()).toBe(runsBeforeMcp + 1);
+        await mcp.close();
+      }
+    }
+  });
+
+  it('missing confirm changes nothing', async () => {
+    for (const op of CONFIRM_OPS) {
+      const sample = SAMPLE_INPUTS[op.name];
+      if (!sample || !op.confirm) throw new Error(`missing sample for ${op.name}`);
+      const expected = op.confirm.describe(sample);
+      const home = makeHome();
+      const { registry, getRuns } = makeRecordingRegistry(op);
+      const services = {} as OperationServices;
+
+      if (op.surfaces.api) {
+        const app = createOperatorServer({
+          version: 'test',
+          host: '127.0.0.1',
+          port: 0,
+          logger: captureLogger().log,
+          api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+          control: createApiPlugin(registry, { home, services }),
+        });
+        await app.ready();
+
+        const res = await app.inject({
+          method: 'POST',
+          url: `/api/v1/operations/${op.name}`,
+          headers: bearer(TOKEN),
+          payload: sample,
+        });
+        expect(res.statusCode, op.name).toBe(409);
+        const body = res.json() as { error: { code: string; message: string } };
+        expect(body.error.code).toBe('confirm_required');
+        expect(body.error.message).toContain(expected);
+        expect(getRuns()).toBe(0);
+        await app.close();
+      }
+
+      if (op.surfaces.mcp) {
+        const mcp = createMcpServer(registry, { home, services }, { scope: 'full' });
+        const res = await mcp.callTool(op.name, sample);
+        expect(res.isError, op.name).toBe(true);
+        const body = JSON.parse(res.content[0]?.text ?? '{}') as { error: { code: string; message: string } };
+        expect(body.error.code).toBe('confirm_required');
+        expect(body.error.message).toContain(expected);
+        expect(getRuns()).toBe(0);
+        await mcp.close();
+      }
+    }
+  });
+});

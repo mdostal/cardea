@@ -10,6 +10,8 @@ export function createOperationContext(opts: {
   services: OperationServices;
   actor?: AuditActor;
   confirmedVia?: ConfirmedVia;
+  client?: string;
+  tokenId?: string;
   secrets?: ReadonlyMap<string, Secret>;
   /** The caller token's scopes; leave out for the operator at the terminal, who holds every scope. */
   scopes?: readonly OperationScope[];
@@ -19,6 +21,8 @@ export function createOperationContext(opts: {
     actor: opts.actor ?? 'operator',
     via: opts.via,
     ...(opts.confirmedVia ? { confirmedVia: opts.confirmedVia } : {}),
+    ...(opts.client ? { client: opts.client } : {}),
+    ...(opts.tokenId ? { tokenId: opts.tokenId } : {}),
     ...(opts.secrets && opts.secrets.size > 0 ? { secrets: opts.secrets } : {}),
     services: opts.services,
     ...(opts.scopes === undefined ? {} : { scopes: Object.freeze([...opts.scopes]) }),

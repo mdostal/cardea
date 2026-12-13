@@ -49,6 +49,7 @@ describe('migrations (B2.1, B2.4)', () => {
     expect(first.applied).toEqual([
       '0001_registry.sql',
       '0002_install_settings.sql',
+      '0003_audit_via.sql',
       '0004_route_bindings.sql',
       '0005_approvals.sql',
     ]);
@@ -93,7 +94,7 @@ describe('migrations (B2.1, B2.4)', () => {
       .filter((f) => f.endsWith('.sql'))
       .map((f) => f.slice(0, 4))
       .sort();
-    expect(shipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
+    expect(shipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
     await planted.exec('create table notes (other integer)');

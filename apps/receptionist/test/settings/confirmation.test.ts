@@ -23,20 +23,28 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
     );
     const respond = await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true']);
     expect(respond.code).toBe(1);
-    expect(respond.err).toMatch(/^error: Let the receptionist respond to callers on its own\. .*--yes to confirm/);
+    expect(respond.err).toMatch(/^error: Let the receptionist respond to callers on its own\. .*--yes does not apply/);
     // A person who says no at the prompt.
     const declined = await h.run(['settings', 'set', 'studio', 'level', 'responding'], { confirm: async () => false });
     expect(declined.err).toBe('error: Cancelled; nothing changed.\n');
     // The service refuses too when a caller skips the operation's check: the limit is in code, not in the surface.
-    for (const [key, value] of [
-      ['level', 'responding'],
-      ['response_rules.may_respond', 'true'],
-    ] as const) {
-      expect(await h.service.setSetting(h.home, { slug: slug('studio'), key, value }, CLI)).toEqual({
-        ok: false,
-        reason: `raising ${key} needs a confirmation from a person or --yes; nothing changed.`,
-      });
-    }
+    expect(
+      await h.service.setSetting(h.home, { slug: slug('studio'), key: 'level', value: 'responding' }, CLI),
+    ).toEqual({
+      ok: false,
+      reason: 'raising level needs a confirmation from a person or --yes; nothing changed.',
+    });
+    expect(
+      await h.service.setSetting(
+        h.home,
+        { slug: slug('studio'), key: 'response_rules.may_respond', value: 'true' },
+        CLI,
+      ),
+    ).toEqual({
+      ok: false,
+      reason:
+        'changing response_rules.may_respond needs a person to confirm it in an interactive terminal; nothing changed.',
+    });
     expect(await snapshot(h)).toEqual(before);
 
     // With a confirmation both go through, and the row says how it was given.
@@ -51,7 +59,10 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
     expect(asked).toEqual([
       'Raise the level to responding: the receptionist can then be allowed to talk with callers. Receptionist: studio.',
     ]);
-    expect((await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true', '--yes'])).code).toBe(0);
+    expect(
+      (await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true'], { confirm: async () => true }))
+        .code,
+    ).toBe(0);
     expect(await document(h)).toMatchObject({ level: 'responding', response_rules: { may_respond: true } });
     expect((await h.audit('studio')).filter((row) => row.seeded === null)).toEqual([
       expect.objectContaining({
@@ -64,7 +75,7 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
         setting_key: 'response_rules.may_respond',
         from_value: 'false',
         to_value: 'true',
-        confirmed_via: 'yes-flag',
+        confirmed_via: 'prompt',
       }),
     ]);
 

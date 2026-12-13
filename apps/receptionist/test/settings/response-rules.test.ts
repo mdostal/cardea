@@ -18,7 +18,10 @@ describe('R0.15 settings: response rules (B5.7)', () => {
     expect(await rules()).toEqual({ version: 1, may_respond: false, screening });
 
     // Changes to other settings, through the CLI and a second connection, leave it exactly as it was.
-    expect((await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true', '--yes'])).code).toBe(0);
+    expect(
+      (await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'true'], { confirm: async () => true }))
+        .code,
+    ).toBe(0);
     expect((await h.run(['settings', 'set', 'studio', 'level', 'responding', '--yes'])).code).toBe(0);
     expect((await h.run(['settings', 'adapter', 'studio', 'memory', 'memory.other', '--yes'])).code).toBe(0);
     expect(await rules()).toEqual({ version: 1, may_respond: true, screening });

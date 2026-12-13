@@ -70,7 +70,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     const stores = new ReceptionistStores(home, registry);
     expect(await stores.loadAll()).toEqual({ ready: [a.slug, b.slug], blocked: [] });
     const store = await stores.get(a.slug);
-    expect(await versions(store)).toEqual(['0001', '0002', '0003', '0004', '0005', '0006']);
+    expect(await versions(store)).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007']);
     expect(await tables(store)).toEqual([
       'adapter_kv',
       'audit_log',
@@ -156,7 +156,12 @@ describe('R0.4 forward migrations on an existing home', () => {
     // F5 opens it: the registry is upgraded in place and everything it held is still there.
     const registry = await openSystemStore(home);
     // This build's later registry migrations run in the same open (0004 route bindings, 0005 approvals).
-    expect(registry.applied).toEqual(['0002_install_settings.sql', '0004_route_bindings.sql', '0005_approvals.sql']);
+    expect(registry.applied).toEqual([
+      '0002_install_settings.sql',
+      '0003_audit_via.sql',
+      '0004_route_bindings.sql',
+      '0005_approvals.sql',
+    ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
     expect(receptionists.map((row) => [row.id, row.state])).toEqual([

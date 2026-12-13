@@ -475,8 +475,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
   const madeBy = (by: ChangeBy, confirmed: boolean) => ({
     actor: by.actor,
     surface: by.via,
+    via: by.via,
     osUser: osUser(),
     ...(confirmed && by.confirmedVia ? { confirmedVia: by.confirmedVia } : {}),
+    ...(by.client ? { client: by.client } : {}),
+    ...(by.tokenId ? { tokenId: by.tokenId } : {}),
   });
 
   /** Applies one change in one transaction: seed if needed, validate, store, bump, audit. */
@@ -540,6 +543,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const from: unknown = settable.read(current);
         if (JSON.stringify(from) === JSON.stringify(to)) return { setting: key, next: null };
         const raised = settable.raises?.(from, to) === true;
+        if (raised && key === 'response_rules.may_respond' && !(by.via === 'cli' && by.confirmedVia === 'prompt')) {
+          throw needsAPerson(key);
+        }
         if (raised && by.confirmedVia === undefined) throw needsConfirmation(`raising ${key}`);
         const next = settable.write(current, to);
         const { audited } = settable;

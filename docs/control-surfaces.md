@@ -153,3 +153,36 @@ cardea token rotate --scope mcp
 cardea token show --scope mcp --header-file "$header"
 curl -H @"$header" -H 'Content-Type: application/json' http://127.0.0.1:8752/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## Confirmation field
+
+Low-risk write operations outside the `approval_required` class that declare `confirm` in the operations registry accept an optional `confirm: string` field in their API and MCP input (generated automatically in the surface layer, not hand-written per operation):
+
+- Calling the operation without `confirm`, or with a string that differs from `describe(input)`, returns `confirm_required` (HTTP `409` on the API, error result on MCP) naming the exact string and changes nothing.
+- Calling the operation with `confirm` equal to `describe(input)` executes it.
+- Because an LLM client can echo a confirmation string, operations in the `approval_required` class ignore `confirm` and always require terminal approval via `cardea approve <id>`.
+
+## The `may_respond` rule
+
+Setting `response_rules.may_respond` to `true` is in the `approval_required` class and can never be performed by a script:
+
+- `--yes`, an answers file (`--answers`), and a non-TTY CLI are all refused; the stored value remains `false`.
+- Over the operator API and MCP (with or without a `confirm` field holding the exact description), the call only creates a pending approval (`202` `pending_approval`) and leaves `may_respond` `false`.
+- The change takes effect only when a human approves it at an interactive terminal (`cardea approve <id>`), and both the request and approval are audited.
+
+## Write-only secrets
+
+No operation returns a secret value, and none accepts a secret inline over the API or MCP:
+
+- Every operation output schema is checked to ensure no field is typed as a `Secret`.
+- `token show` is excluded from both the operator API and MCP (terminal-only, so credentials never pass through an HTTP client or model).
+- Secret fields in scripted setup use `*_FILE` references read on the server host under the F6 file rules.
+
+## Audit of surface, client and token
+
+Migrations `registry/0003_audit_via.sql` and `receptionist/0007_audit_via.sql` add `via` (default `'cli'`), `client` and `token_id` columns to `system_audit` and `audit_log` (upgrading an F5 home in place so existing rows read `via = 'cli'`):
+
+- Every successful mutating operation over the CLI, operator API or MCP writes an audit row with `via` (`cli`, `api` or `mcp`), `client` (the MCP `clientInfo.name`, stripped of control characters and capped at 64 characters) and `token_id` (opaque id, never the token value), and never records a secret or free-text value.
+- Approval audit rows (`approval_requested`, `approval_applied`, `approval_refused`) copy `requesting_surface` into `via`.
+- Denied calls (`401` `unauthorized`, `403` `forbidden`, `409` `confirm_required`, `404` `unsupported_surface`) are audited as `denied` with a rate limit of 60 rows per minute per token or address; excess rows are dropped and counted in one summary row per minute so a flood cannot fill the audit log.
+
