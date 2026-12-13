@@ -138,7 +138,7 @@ Where the service listens:
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
-The public listener is a separate listener on its own port. It is off by default; with `CARDEA_PUBLIC_PORT` set it starts, serves nothing in this version (every path answers the same 404), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+The public listener is a separate listener on its own port. It is off by default; with `CARDEA_PUBLIC_PORT` set it starts only when an adapter declares public routes (none does in this version), serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
 
 ## Talk to a receptionist (`cardea talk`)
 
