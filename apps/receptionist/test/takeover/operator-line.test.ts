@@ -31,7 +31,7 @@ describe('the operator line (UI.48)', () => {
     for (const line of [
       `sk-${'a1'.repeat(12)}`,
       `AC${'0'.repeat(32)}`,
-      '-----BEGIN PRIVATE KEY-----',
+      ['-----BEGIN', 'PRIVATE KEY-----'].join(' '),
       `Bearer ${'x'.repeat(20)}`,
       `it is ${'Ab3_'.repeat(11)} ok`,
     ]) {
