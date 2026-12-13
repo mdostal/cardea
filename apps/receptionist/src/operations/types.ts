@@ -197,6 +197,8 @@ export interface ChangeBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
+  client?: string;
+  tokenId?: string;
 }
 
 /** What `settings show` prints: one row per setting, then the adapter of every capability. No secret. */
@@ -337,6 +339,10 @@ export interface OperationContext {
   readonly via: OperationVia;
   /** How the caller confirmed this call, when it did; a handler passes it on to the audit row. */
   readonly confirmedVia?: ConfirmedVia;
+  /** The MCP clientInfo.name (sanitized, capped at 64 chars) when called over MCP. */
+  readonly client?: string;
+  /** The caller's token id (never the token value) when called over API or MCP. */
+  readonly tokenId?: string;
   /**
    * Protected values a person typed at the terminal for this call, keyed like the setup fields
    * they answer. Only the CLI sets it; they are never part of an operation's input or output.
