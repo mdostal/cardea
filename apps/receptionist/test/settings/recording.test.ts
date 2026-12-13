@@ -143,8 +143,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // The pattern does find the block where it lives.
     expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);
 
-    // Imports: the settings modules are reached from two places only, the CLI's services (to build
-    // the operation services) and the create path (to seed a new receptionist). Neither reads a block.
+    // Imports: the settings modules are reached from two places only, the composition root (to build
+    // the operation services for the CLI and the running service) and the create path (to seed a new
+    // receptionist). Neither reads a block.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -153,7 +154,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       )
       .map((file) => relative(appSrc, file))
       .sort();
-    expect(importers).toEqual([join('cli', 'services.ts'), join('core', 'init.ts')]);
+    expect(importers).toEqual([join('core', 'init.ts'), join('core', 'main.ts')]);
   });
 });
 
