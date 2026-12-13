@@ -15,6 +15,7 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   description: 'Add a receptionist with its own database to the instance from the setup answers.',
   input: addInput,
   output: addOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   setup: plainSetup,
   async handler(ctx, answers) {
@@ -41,6 +42,7 @@ export const receptionistListOperation: Operation<typeof listInput, typeof listO
   description: 'List the receptionists of the instance with their slug, brand and state.',
   input: listInput,
   output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx) {
     const rows = await ctx.services.listReceptionists(ctx.home);

@@ -183,6 +183,7 @@ describe('registerOperationCommand', () => {
       description: 'Reset the example.',
       input: z.strictObject({}),
       output: z.strictObject({ done: z.boolean() }),
+      surfaces: { cli: true, api: true, mcp: true },
       scopes: ['admin'],
       confirm: { required: () => true, describe: () => 'This resets the example.', scriptable },
       handler,

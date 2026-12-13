@@ -21,6 +21,7 @@ export const statusGetOperation: Operation<typeof statusInput, typeof statusOutp
   description: 'Show every receptionist of the instance as ready, or blocked with the reason.',
   input: statusInput,
   output: statusOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx) {
     const rows = await ctx.services.receptionistStatus(ctx.home);

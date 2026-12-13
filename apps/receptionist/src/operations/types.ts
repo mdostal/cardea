@@ -390,6 +390,9 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   /** Never holds a secret value. An optional `next` string is the next command to run. */
   output: O;
   /** Never empty. Mutating operations need `write` or `admin`. */
+  surfaces: Record<OperationVia, boolean>;
+  slugArg?: string;
+  class?: 'approval_required';
   scopes: readonly OperationScope[];
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;

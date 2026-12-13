@@ -100,6 +100,7 @@ export const numbersSearchOperation: Operation<typeof searchInput, typeof search
     'Search the numbers on offer to a receptionist’s carrier account, with the monthly price as the carrier reports it. Buys nothing.',
   input: searchInput,
   output: searchOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx, { slug, country, area_code, contains, limit }) {
     const offers = await carrier(() =>
@@ -140,6 +141,7 @@ export const numbersBuyOperation: Operation<typeof buyInput, typeof buyOutput> =
     'Give a receptionist a phone number: use the one it has or the account owns, or buy it from the carrier (charged monthly). Never buys twice. Terminal only.',
   input: buyInput,
   output: buyOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   confirm: {
     required: () => true,
@@ -180,6 +182,7 @@ export const numbersBindOperation: Operation<typeof bindInput, typeof bindOutput
     'Point a receptionist’s phone number at this install’s public address, or leave it to cardea start when the address is a quick tunnel’s. Terminal only.',
   input: bindInput,
   output: bindOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   confirm: {
     required: () => true,
@@ -210,6 +213,7 @@ export const tunnelStatusOperation: Operation<typeof tunnelInput, typeof tunnelO
     'Show how callers reach this install: the public address provider, the stored address and the offline checks.',
   input: tunnelInput,
   output: tunnelOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx) {
     if (ctx.services.tunnelStatus === undefined) {

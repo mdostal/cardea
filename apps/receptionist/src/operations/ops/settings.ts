@@ -33,6 +33,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     'Show the settings of a receptionist: its type, level, response rules and reserved blocks, and the adapter of every capability. Secrets are never shown.',
   input: showInput,
   output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx, { slug }) {
     const result = await ctx.services.showSettings(ctx.home, slug);
@@ -81,6 +82,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, or the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove). Raising the level or letting it respond needs a confirmation; any recording or safety change needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   confirm: {
     required: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
@@ -122,6 +124,7 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
     'Choose the adapter a receptionist uses for a capability, or none. The data of the adapter in use until now stays at rest where it is and is not read; the new adapter receives all writes from now on.',
   input: adapterInput,
   output: changeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
@@ -152,6 +155,7 @@ export const settingsInstallShowOperation: Operation<typeof installShowInput, ty
   description: 'Show the install-level settings: public_base_url, the https address callers and carriers reach.',
   input: installShowInput,
   output: installShowOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx) {
     const result = await ctx.services.showInstallSettings(ctx.home);
@@ -171,6 +175,7 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     'Set an install-level setting. public_base_url must be an https URL with no credentials, query or fragment.',
   input: installSetInput,
   output: installSetOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));
@@ -236,6 +241,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   input: wizardInput,
   output: wizardOutput,
   // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   setup: wizardSetup,
   confirm: {

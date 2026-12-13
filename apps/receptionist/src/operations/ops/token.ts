@@ -17,6 +17,7 @@ export const tokenRotateOperation: Operation<typeof rotateInput, typeof rotateOu
   description: 'Replace the operator token; the old one stops working on the next request, without a restart.',
   input: rotateInput,
   output: rotateOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
   async handler(ctx, { confirm }) {
     if (confirm.trim() !== ROTATE_SENTENCE) {
