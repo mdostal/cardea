@@ -3,13 +3,14 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from '../../src/core/listen-config.js';
-import { startService } from '../../src/core/main.js';
+import { createAdapterMechanism, startService } from '../../src/core/main.js';
 import { createOperatorToken } from '../../src/home/token.js';
 import { type Listeners, type StartListenersOptions, startListeners } from '../../src/http/listeners.js';
 import { PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
 import { writeSystemAudit } from '../../src/log/audit.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
+import { CHANNEL, fakeInstance, routedDescriptor } from '../public/support.js';
 import { makeHome, onCleanup } from '../store/fixtures.js';
 import { bearer, captureLogger, RECEPTIONISTS, TOKEN, track } from './support.js';
 
@@ -263,13 +264,24 @@ describe('R0.7 listeners and trust boundary', () => {
     expect(off.publicUrl).toBeUndefined();
     expect(await audit()).toEqual([]);
 
-    const on = await startService({ home, logger: log, config: BOTH });
-    track(on.listeners.operator);
-    track(on.listeners.public);
+    // A public port alone does not open the listener: no adapter of this build declares routes.
+    const unused = await startService({ home, logger: log, config: BOTH });
+    track(unused.listeners.operator);
+    expect(unused.publicUrl).toBeUndefined();
+    expect(await audit()).toEqual([]);
+
+    const mechanism = createAdapterMechanism({
+      env: {},
+      capabilities: [CHANNEL],
+      adapters: [routedDescriptor('channel.fake', (scopeId) => fakeInstance(scopeId))],
+      choose: () => null,
+    });
+    const on = await startService({ home, logger: log, config: BOTH, mechanism });
+    onCleanup(() => on.close());
     expect(await audit()).toEqual(['public_listener_enabled']);
     expect(text()).toContain('public listener enabled');
     expect(on.publicUrl).toBe(`http://${LOOPBACK}:${portOf(on.listeners.public)}`);
-    // Nothing is mounted: the public listener answers every path with its one 404.
+    // No route id is bound: the public listener answers every operator path with its one 404.
     for (const path of ['/', '/health', '/api/v1/status']) {
       const response = await fetch(`${on.publicUrl}${path}`);
       expect({ status: response.status, body: await response.text() }).toEqual({
