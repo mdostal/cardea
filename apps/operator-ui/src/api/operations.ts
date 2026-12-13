@@ -131,6 +131,20 @@ export interface SettingChange {
   revision: number;
   next: string;
 }
+/**
+ * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
+ * is simulated: `target_label` is the configured target's label, never a number.
+ */
+export type TalkOutcome =
+  | {
+      kind: 'forwarded';
+      target_id: string;
+      target_label: string | null;
+      mode: 'cold' | 'warm' | 'simulated';
+      reached: 'yes' | 'no' | 'unknown';
+    }
+  | { kind: 'message_taken'; message_id: string; why: string }
+  | { kind: 'ended'; why: string };
 
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
@@ -163,6 +177,13 @@ export interface Operations {
     input: { key: string; value: string };
     output: { setting: string; changed: boolean; next: string };
   };
+  'talk.start': { input: { slug: string; caller_label?: string }; output: { session_id: string } };
+  'talk.say': {
+    input: { session_id: string; text: string };
+    output: { session_id: string; outcome: TalkOutcome | null };
+  };
+  'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
+  'talk.voice': { input: { slug: string }; output: { configured: boolean } };
 }
 
 /**

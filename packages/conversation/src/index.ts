@@ -87,6 +87,12 @@ export {
   mayHoldPrivate,
 } from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
+export {
+  MAX_ROUTE_TEMPLATES,
+  ROUTE_SUFFIX_GRAMMAR,
+  type RouteTemplateShape,
+  routesViolation,
+} from './route-grammar.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
 export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
 export {

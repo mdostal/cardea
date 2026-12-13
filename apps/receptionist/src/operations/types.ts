@@ -177,6 +177,36 @@ export interface WizardServices {
   secretPresent(home: HomePath, key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
 }
 
+/** A test conversation's outcome for the talk operations: a forward target by id and label, never a number. */
+export interface TalkOutcome {
+  outcome: CallOutcome;
+  /** The forward target's label from the receptionist's settings, when the outcome is a forward. */
+  targetLabel?: string;
+}
+
+/** What one `talk.say` turn gave back: the receptionist's replies (model text) and, once it ended, the outcome. */
+export interface TalkTurn {
+  replies: string[];
+  ended?: TalkOutcome;
+}
+
+type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
+
+/**
+ * The local text conversations of the talk page (ui-talk-page), held by the long-running operator
+ * service. A session is addressed by its id; the slug only picks the receptionist at start.
+ */
+export interface TalkSessions {
+  start(
+    home: HomePath,
+    input: { slug: Slug; callerLabel: string },
+  ): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
+  say(home: HomePath, input: { sessionId: string; text: string }): Promise<TalkResult<TalkTurn>>;
+  end(home: HomePath, input: { sessionId: string }): Promise<TalkResult<TalkOutcome>>;
+  /** Whether local voice is set up for the receptionist; never a link or a token. */
+  voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
+}
+
 /**
  * The core functions operation handlers call. Declared here and supplied by `core/` (f2-init-commands),
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
@@ -193,12 +223,19 @@ export interface OperationServices extends AdapterServices {
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
   /**
+   * The local talk sessions; only the long-running operator service holds them. Absent in a one-shot
+   * CLI process, where the talk operations fail naming the fix.
+   */
+  talk?: TalkSessions;
+  /**
    * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
   wizard?: WizardServices;
+  /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
+  doctor(home: HomePath): Promise<DoctorFinding[]>;
 }
 
 export interface OperationContext {
