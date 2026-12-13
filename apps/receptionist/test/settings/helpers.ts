@@ -97,7 +97,15 @@ export async function settingsHome(): Promise<SettingsHome> {
       let code = 0;
       const program = createProgram({
         registry: operations,
-        services: { ...coreServices, receptionistStatus, rotateOperatorToken, ...mechanism.services, ...service },
+        services: {
+          ...coreServices,
+          receptionistStatus,
+          rotateOperatorToken,
+          // No settings test runs `doctor`.
+          doctor: async () => [],
+          ...mechanism.services,
+          ...service,
+        },
         env: { CARDEA_HOME: home, CARDEA_TEST: '1' },
         stdout: (text) => out.push(text),
         stderr: (text) => err.push(text),

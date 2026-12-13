@@ -56,7 +56,7 @@ export async function cardeaWith(
   let exitCode = 0;
   const runtime: CliRuntime = {
     registry: operations,
-    services: cliServices(),
+    services: cliServices(env),
     env,
     startService: startForTest(env),
     ...overrides,

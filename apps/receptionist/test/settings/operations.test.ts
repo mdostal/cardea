@@ -56,6 +56,7 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
         ...coreServices,
         receptionistStatus,
         rotateOperatorToken,
+        doctor: async () => [],
         ...testMechanism().services,
         ...unusedSettingsServices,
       },
