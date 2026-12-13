@@ -16,27 +16,36 @@ const PERSON = [
   { flags: '--contact <id>', field: 'contact', description: 'the person, by the contact id a call shows' },
 ];
 
-/** The command group `name`, made once: other command modules add to the same groups. */
-function group(program: Command, name: string, description: string): Command {
+/** The command group an operation belongs to (`contacts.forget`: contacts), made once: other command modules add to it. */
+function group(program: Command, operation: { name: string }, description: string): Command {
+  const name = operation.name.split('.')[0] as string;
   return program.commands.find((command) => command.name() === name) ?? program.command(name).description(description);
 }
 
 export function registerCommands(program: Command): void {
-  registerOperationCommand(group(program, 'contacts', 'The people a receptionist knows.'), contactsForgetOperation, {
-    name: 'forget',
-    arguments: [SLUG],
-    options: PERSON,
-  });
-  registerOperationCommand(group(program, 'memory', 'What a receptionist remembers.'), memoryExportOperation, {
-    name: 'export',
-    arguments: [SLUG],
-    options: [
-      { flags: '--to <file>', field: 'to', description: 'the new file to write, outside any git work tree' },
-      ...PERSON,
-    ],
-  });
   registerOperationCommand(
-    group(program, 'retention', 'How long a receptionist keeps what it stores about callers.'),
+    group(program, contactsForgetOperation, 'The people a receptionist knows.'),
+    contactsForgetOperation,
+    {
+      name: 'forget',
+      arguments: [SLUG],
+      options: PERSON,
+    },
+  );
+  registerOperationCommand(
+    group(program, memoryExportOperation, 'What a receptionist remembers.'),
+    memoryExportOperation,
+    {
+      name: 'export',
+      arguments: [SLUG],
+      options: [
+        { flags: '--to <file>', field: 'to', description: 'the new file to write, outside any git work tree' },
+        ...PERSON,
+      ],
+    },
+  );
+  registerOperationCommand(
+    group(program, retentionRunOperation, 'How long a receptionist keeps what it stores about callers.'),
     retentionRunOperation,
     {
       name: 'run',

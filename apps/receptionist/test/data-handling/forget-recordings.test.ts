@@ -36,7 +36,7 @@ describe('recordings of an erased person (M5.97)', () => {
     let status = 204;
     const recorder = createTwilioRecorder({
       credentials: async () => ({
-        accountSid: Secret.of('AC00000000000000000000000000000000'),
+        accountSid: Secret.of('ACplaceholder'),
         authToken: Secret.of('placeholder'),
       }),
       httpClient: {
