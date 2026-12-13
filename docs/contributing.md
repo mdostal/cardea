@@ -12,7 +12,7 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
 ## Before you open the pull request
 
 1. Run `scripts/verify` (or `npm run verify`) from the repository root. It runs install, lint, typecheck, build and tests and stops at the first failure. It needs Node 24.15 or newer; if your default Node is older, set `CARDEA_NODE_BIN` to a directory holding a newer `node`.
-2. Paste the tail of its output, ending in `VERIFY OK <commit>`, into the pull request description.
+2. Paste the tail of its output, ending in `VERIFY OK <commit> <date>`, into the pull request description.
 3. Name the ticket in the pull request body as `PANT-<n>`.
 4. Run `scripts/gate-summary`. It merges `origin/dev` into your branch, runs `scripts/verify` and prints the gate block for the pull request body:
 
