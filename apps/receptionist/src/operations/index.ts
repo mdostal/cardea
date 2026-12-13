@@ -15,13 +15,13 @@ import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
+import { KNOWLEDGE_OPERATIONS } from './ops/knowledge.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
-import { KNOWLEDGE_OPERATIONS } from './ops/knowledge.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import {
   numbersBindOperation,

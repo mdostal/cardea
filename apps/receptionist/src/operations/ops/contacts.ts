@@ -52,7 +52,12 @@ const present = (contact: Contact): z.infer<ReturnType<typeof contactOutput>> =>
   relations: contact.relations.map((relation) => ({ ...relation })),
 });
 
-const refOf = (input: { email?: string | undefined; phone?: string | undefined; domain?: string | undefined; name?: string | undefined }): ContactRef => ({
+const refOf = (input: {
+  email?: string | undefined;
+  phone?: string | undefined;
+  domain?: string | undefined;
+  name?: string | undefined;
+}): ContactRef => ({
   ...(input.email !== undefined ? { email: input.email } : {}),
   ...(input.phone !== undefined ? { phone: input.phone } : {}),
   ...(input.domain !== undefined ? { domain: input.domain } : {}),

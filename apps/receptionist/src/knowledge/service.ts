@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, MemoryCapability } from '@cardea/conversation';
 import { z } from 'zod';
 import { type ContactLookupKind, contactIdFor } from './contact-id.js';
-import { type OperatorRelationValue, OPERATOR_RELATION_VALUES } from './kinds.js';
+import { OPERATOR_RELATION_VALUES, type OperatorRelationValue } from './kinds.js';
 
 /** The kinds of operator knowledge entry. Only `offer`, `faq` and `info` can be public. */
 export const ENTRY_KINDS = ['offer', 'faq', 'info', 'policy'] as const;
@@ -34,9 +34,7 @@ const NODE_PREFIX = 'kn-';
 /** The node every `relates_to_operator` edge points at; never listed as a contact. */
 export const OPERATOR_NODE_ID = 'operator-self';
 
-export const entryIdSchema = z
-  .string()
-  .regex(ENTRY_ID_PATTERN, 'must be 1 to 60 lowercase letters, digits or hyphens');
+export const entryIdSchema = z.string().regex(ENTRY_ID_PATTERN, 'must be 1 to 60 lowercase letters, digits or hyphens');
 export const tagSchema = z.string().regex(TAG_PATTERN, 'must be 1 to 24 lowercase letters, digits or hyphens');
 export const tagsSchema = z.array(tagSchema).max(MAX_TAGS, `at most ${MAX_TAGS} tags`);
 export const entryTitleSchema = z.string().trim().min(1).max(ENTRY_TITLE_MAX);
@@ -181,9 +179,7 @@ export function validateImportDocument(document: unknown, file: string): ImportE
     }
     const first = seen.get(parsed.data.id);
     if (first !== undefined) {
-      throw new ImportFileError(
-        `${file}: ${name}: id: duplicates entry ${first}. Nothing was imported.`,
-      );
+      throw new ImportFileError(`${file}: ${name}: id: duplicates entry ${first}. Nothing was imported.`);
     }
     seen.set(parsed.data.id, index + 1);
     if (parsed.data.public === true && !PUBLIC_ENTRY_KINDS.includes(parsed.data.kind)) {
@@ -434,7 +430,13 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       const from = str(node.props.works_at_from);
       const to = str(node.props.works_at_to);
       if (org !== undefined) {
-        relations.push({ rel: 'works_at', value: org.title, valid_from: from, valid_to: to, status: windowStatus(from, to, at) });
+        relations.push({
+          rel: 'works_at',
+          value: org.title,
+          valid_from: from,
+          valid_to: to,
+          status: windowStatus(from, to, at),
+        });
       }
     }
     return {
@@ -469,7 +471,9 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     const nodes = await lookupNodes(graph, ref);
     if (nodes.length === 0) throw new KnowledgeRefusal(`No ${what} matches that key. Nothing was changed.`);
     if (nodes.length > 1) {
-      throw new KnowledgeRefusal(`More than one ${what} matches that key; name it by phone or email. Nothing was changed.`);
+      throw new KnowledgeRefusal(
+        `More than one ${what} matches that key; name it by phone or email. Nothing was changed.`,
+      );
     }
     return nodes[0] as KnowledgeNode;
   };
@@ -496,7 +500,14 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         throw new KnowledgeRefusal(`An entry with id ${id} already exists; use knowledge update. Nothing was changed.`);
       }
       return writeEntry(
-        { id, kind: input.kind, title: input.title, body: input.body, tags: input.tags ?? [], public: input.public === true },
+        {
+          id,
+          kind: input.kind,
+          title: input.title,
+          body: input.body,
+          tags: input.tags ?? [],
+          public: input.public === true,
+        },
         null,
         false,
       );
@@ -531,7 +542,10 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     },
 
     async searchEntries(query, limit = 20) {
-      const hits = await builtinGraph().search(query, { kinds: [...ENTRY_KINDS], limit: Math.min(20, Math.max(1, limit)) });
+      const hits = await builtinGraph().search(query, {
+        kinds: [...ENTRY_KINDS],
+        limit: Math.min(20, Math.max(1, limit)),
+      });
       return hits.filter((hit) => hit.node.id.startsWith(NODE_PREFIX)).map((hit) => toEntry(hit.node));
     },
 
@@ -582,15 +596,21 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     async addContact(kind, name, keys) {
       const graph = contactsGraph();
       if (kind === 'person' && keys.phone === undefined && keys.email === undefined) {
-        throw new KnowledgeRefusal('A person needs a phone number or an email, so it can be named later. Nothing was changed.');
+        throw new KnowledgeRefusal(
+          'A person needs a phone number or an email, so it can be named later. Nothing was changed.',
+        );
       }
       if (kind === 'organization' && keys.phone !== undefined) {
         throw new KnowledgeRefusal('An organization is named by its domain or name, not a phone. Nothing was changed.');
       }
-      const existing = await lookupNodes(graph, kind === 'person' ? { phone: keys.phone, email: keys.email } : { domain: keys.domain });
+      const existing = await lookupNodes(
+        graph,
+        kind === 'person' ? { phone: keys.phone, email: keys.email } : { domain: keys.domain },
+      );
       const prior = existing.find((node) => node.kind === kind);
       const contactId = kind === 'person' ? personContactId(keys) : undefined;
-      const id = prior?.id ?? (kind === 'person' ? `person-${(contactId as string).slice(3)}` : orgId(name, keys.domain));
+      const id =
+        prior?.id ?? (kind === 'person' ? `person-${(contactId as string).slice(3)}` : orgId(name, keys.domain));
       const props: Record<string, string | number | boolean | null> = { ...(prior?.props ?? {}) };
       if (keys.email !== undefined) props.email = keys.email;
       if (keys.phone !== undefined) props.phone = keys.phone;
@@ -642,7 +662,14 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         }
         await ensureOperatorNode(graph);
         await graph.unlink(node.id, OPERATOR_NODE_ID, 'relates_to_operator');
-        await graph.link({ from: node.id, to: OPERATOR_NODE_ID, rel: 'relates_to_operator', ...window, visibility: 'private', provenance: 'operator' });
+        await graph.link({
+          from: node.id,
+          to: OPERATOR_NODE_ID,
+          rel: 'relates_to_operator',
+          ...window,
+          visibility: 'private',
+          provenance: 'operator',
+        });
         props.operator_relation = value;
         props.operator_relation_from = link.valid_from ?? null;
         props.operator_relation_to = link.valid_to ?? null;
@@ -651,10 +678,18 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
           throw new KnowledgeRefusal('works_at needs the organization, by domain or name. Nothing was changed.');
         }
         const org = await resolveOne(graph, link.organization, 'organization');
-        if (org.kind !== 'organization') throw new KnowledgeRefusal('works_at must point at an organization. Nothing was changed.');
+        if (org.kind !== 'organization')
+          throw new KnowledgeRefusal('works_at must point at an organization. Nothing was changed.');
         const previous = str(node.props.works_at);
         if (previous !== null) await graph.unlink(node.id, previous, 'works_at');
-        await graph.link({ from: node.id, to: org.id, rel: 'works_at', ...window, visibility: 'private', provenance: 'operator' });
+        await graph.link({
+          from: node.id,
+          to: org.id,
+          rel: 'works_at',
+          ...window,
+          visibility: 'private',
+          provenance: 'operator',
+        });
         props.works_at = org.id;
         props.works_at_from = link.valid_from ?? null;
         props.works_at_to = link.valid_to ?? null;

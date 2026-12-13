@@ -54,8 +54,8 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
-import { openKnowledge } from './knowledge.js';
 import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
+import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';

@@ -260,7 +260,12 @@ export const knowledgeShowOperation: Operation<typeof showInput, typeof entryRes
 const searchInput = z.strictObject({
   slug: slugField,
   query: z.string().trim().min(1).max(200),
-  limit: z.number().int().min(1).max(20).default(10),
+  limit: z
+    .preprocess(
+      (value) => (typeof value === 'string' && /^[0-9]+$/.test(value) ? Number(value) : value),
+      z.number().int().min(1).max(20),
+    )
+    .default(10),
 });
 
 export const knowledgeSearchOperation: Operation<typeof searchInput, typeof listOutput> = {
