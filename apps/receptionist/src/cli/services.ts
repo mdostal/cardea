@@ -63,7 +63,13 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env): CliWiring {
         return findings;
       },
     },
-    collect: (answers) => collectAnswers({ registry: mechanism.registry, prompter: createPrompter(), answers }),
+    collect: (answers, scope) =>
+      collectAnswers({
+        registry: mechanism.registry,
+        prompter: createPrompter(),
+        answers,
+        ...(scope ? { scope } : {}),
+      }),
   };
 }
 

@@ -50,13 +50,7 @@ import {
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type {
-  ChangeBy,
-  InitItem,
-  OperationVia,
-  SettingsServices,
-  SettingsWizardResult,
-} from '../operations/types.js';
+import type { ChangeBy, InitItem, OperationVia, SettingsServices, SettingsWizardResult } from '../operations/types.js';
 import { type AdapterChoice, type SettingsDocument, TYPE_IDS, type TypeId } from '../settings/schema.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
@@ -371,9 +365,7 @@ export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<stri
 /** What the type of a receptionist lets the wizard reconfigure: the capabilities it asks about that have an adapter. */
 export function reconfigurable(registry: Registry, document: SettingsDocument): string[] {
   const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
-  return preset.asks
-    .filter((ask) => registry.byCapability(ask.capability).length > 0)
-    .map((ask) => ask.capability);
+  return preset.asks.filter((ask) => registry.byCapability(ask.capability).length > 0).map((ask) => ask.capability);
 }
 
 /**

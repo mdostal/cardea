@@ -11,7 +11,8 @@ export const unusedSettingsServices: SettingsServices = {
   setInstallSetting: unused,
 };
 
-export const unusedSetupServices: Pick<OperationServices, 'initInstance' | 'createReceptionist'> = {
+export const unusedSetupServices: Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> = {
   initInstance: unused,
   createReceptionist: unused,
+  settingsWizard: unused,
 };

@@ -288,7 +288,10 @@ async function collectCapability(
   let capability = typeof named === 'string' ? named : undefined;
   if (capability === undefined || capability === '') {
     const choices = reconfigurable(opts.registry, read.settings.document);
-    opts.prompter.step('Choose what to reconfigure', `Only that capability's questions are asked; nothing else changes.`);
+    opts.prompter.step(
+      'Choose what to reconfigure',
+      `Only that capability's questions are asked; nothing else changes.`,
+    );
     const field = { name: CAPABILITY_KEY, label: 'Capability', kind: 'choice' as const, required: true, choices };
     try {
       const answer = await opts.prompter.ask(field, (value) =>
@@ -296,7 +299,8 @@ async function collectCapability(
       );
       capability = String(answer);
     } catch (error) {
-      if (error instanceof WizardCancelled) return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };
+      if (error instanceof WizardCancelled)
+        return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };
       throw error;
     }
   }
@@ -314,7 +318,8 @@ async function collectCapability(
       return { ok: true };
     },
   });
-  if (!result.ok) return result.cancelled ? { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' } : result;
+  if (!result.ok)
+    return result.cancelled ? { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' } : result;
   if (collected === undefined) return { ok: false, reason: 'The wizard ended before the review. Nothing was changed.' };
   const { answers, secrets } = collected as WizardApplyInput;
   return {

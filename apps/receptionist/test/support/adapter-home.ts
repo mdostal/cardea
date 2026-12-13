@@ -13,7 +13,7 @@ import type { OperationServices } from '../../src/operations/types.js';
 import type { HomePath } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome } from '../store/fixtures.js';
-import { unusedSettingsServices } from './settings-stubs.js';
+import { unusedSettingsServices, unusedSetupServices } from './settings-stubs.js';
 
 /** A fresh home under TMPDIR with a registry and one registered receptionist per slug. */
 export async function homeWith(...slugs: string[]): Promise<HomePath> {
@@ -80,6 +80,7 @@ export function adapterCli(home: HomePath, opts: AdapterMechanismOptions = {}): 
     }),
     ...mechanism.services,
     ...unusedSettingsServices,
+    settingsWizard: unusedSetupServices.settingsWizard,
   };
   return {
     mechanism,

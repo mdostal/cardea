@@ -10,6 +10,7 @@ import { createPrompter } from '../../src/cli/prompt.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
+import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { planSetup } from '../../src/wizard/apply.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
@@ -326,7 +327,9 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     );
     expect(init.ok).toBe(true);
     const before = await h.settings('studio');
-    const envBefore = secretsEnv(h.home).split('\n').filter((line) => line !== '');
+    const envBefore = secretsEnv(h.home)
+      .split('\n')
+      .filter((line) => line !== '');
     const audited = (await h.audit('studio')).length;
     const memoryOf = (settings: Record<string, unknown>) => (settings.adapters as Record<string, unknown>).memory;
     /** The document with the memory choice put back as it was: what must be unchanged. */
@@ -367,7 +370,9 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       (await h.audit('studio'))
         .slice(audited)
         .map((row) => [row.kind, row.setting_key, row.from_value, row.to_value, row.surface, row.confirmed_via]);
-    expect(await rows()).toEqual([['adapter_changed', 'adapters.memory', 'memory.builtin', 'memory.other', 'cli', 'prompt']]);
+    expect(await rows()).toEqual([
+      ['adapter_changed', 'adapters.memory', 'memory.builtin', 'memory.other', 'cli', 'prompt'],
+    ]);
 
     // A script: the adapter changes back only with --yes (B5.15), and the change is audited as such.
     const unconfirmed = await h.run(['settings', 'wizard', 'studio', 'memory', '--adapter', 'memory.builtin']);
@@ -408,7 +413,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
 
     // A change of an existing adapter without a confirmation is refused, and its protected value is rolled back.
     const refused = await h.services.settingsWizard(h.home, {
-      slug: 'studio',
+      slug: 'studio' as Slug,
       capability: 'memory',
       answers: { 'adapters.memory': 'memory.other', [MEMORY_KEY]: '[provided]' },
       secrets: new Map([[MEMORY_KEY, Secret.of(HANDED)]]),

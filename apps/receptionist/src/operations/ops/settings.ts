@@ -4,8 +4,9 @@
 // how it was given goes into the audit row. No output holds a secret.
 import { z } from 'zod';
 import { OperationError } from '../registry.js';
-import type { ChangeBy, Operation, OperationContext } from '../types.js';
+import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
+import { answerValue } from './setup.js';
 
 const changedBy = (ctx: OperationContext): ChangeBy => ({
   actor: ctx.actor,
@@ -82,20 +83,22 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
 
 const NONE = 'none';
 
-const adapterInput = z.strictObject({
-  slug: slugField,
-  capability: z.string().regex(/^[a-z][a-z_]{0,31}$/, 'a capability id looks like memory; run cardea adapters list'),
-  adapter: z.union([
-    z.literal(NONE),
-    z
-      .string()
-      .max(64)
-      .regex(
-        /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/,
-        'an adapter id looks like memory.builtin, or none; run cardea adapters list',
-      ),
-  ]),
-});
+const capabilityField = z
+  .string()
+  .regex(/^[a-z][a-z_]{0,31}$/, 'a capability id looks like memory; run cardea adapters list');
+
+const adapterField = z.union([
+  z.literal(NONE),
+  z
+    .string()
+    .max(64)
+    .regex(
+      /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/,
+      'an adapter id looks like memory.builtin, or none; run cardea adapters list',
+    ),
+]);
+
+const adapterInput = z.strictObject({ slug: slugField, capability: capabilityField, adapter: adapterField });
 
 /** Chooses the adapter of one capability of one receptionist, or none. */
 export const settingsAdapterOperation: Operation<typeof adapterInput, typeof changeOutput> = {
@@ -158,5 +161,89 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));
     if (!result.ok) throw new OperationError(result.reason);
     return { setting: result.setting, changed: result.changed, next: 'cardea settings install show' };
+  },
+};
+
+// `settings wizard` (B6.8): the setup wizard's steps of one capability, on an existing receptionist.
+// The answers document holds only that capability's questions; `--adapter` is its adapter choice.
+
+const wizardInput = z
+  .object({ slug: slugField, capability: capabilityField.optional(), adapter: adapterField.optional() })
+  .catchall(answerValue);
+
+const wizardOutput = z.strictObject({
+  receptionist: z.string(),
+  capability: z.string(),
+  adapter: z.string().nullable(),
+  changed: z.boolean(),
+  revision: z.number(),
+  next: z.string(),
+});
+
+/** The answers of a run: `--adapter` becomes the capability's adapter choice; the rest are answers already. */
+function wizardAnswers(input: Readonly<Record<string, unknown>>): Record<string, string | boolean> {
+  const { adapter, ...rest } = input;
+  const answers: Record<string, string | boolean> = {};
+  for (const [key, value] of Object.entries(rest)) {
+    if (typeof value === 'string' || typeof value === 'boolean') answers[key] = value;
+  }
+  const capability = typeof rest.capability === 'string' ? rest.capability : undefined;
+  if (typeof adapter === 'string' && capability !== undefined) {
+    const key = `adapters.${capability}`;
+    if (answers[key] !== undefined && answers[key] !== adapter) {
+      throw new OperationError(`--adapter ${adapter} and ${key} ${String(answers[key])} disagree; give one of them.`);
+    }
+    answers[key] = adapter;
+  }
+  return answers;
+}
+
+const wizardSetup: OperationSetup = {
+  wizard: 'capability',
+  answers: wizardAnswers,
+  input: (answers) => wizardAnswers(answers),
+};
+
+/** Reconfigures one capability of one receptionist with that capability's wizard steps. */
+export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizardOutput> = {
+  name: 'settings.wizard',
+  description:
+    "Reconfigure one capability of a receptionist with the setup wizard's steps for it: the adapter and its own settings and protected values. Nothing else is asked or changed.",
+  input: wizardInput,
+  output: wizardOutput,
+  // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
+  scopes: ['admin'],
+  setup: wizardSetup,
+  confirm: {
+    // Whether an adapter is replaced is only known once the settings are read, so every run is confirmed.
+    required: () => true,
+    describe: ({ slug, capability }) =>
+      `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
+    scriptable: true,
+  },
+  async handler(ctx, input) {
+    const { slug, capability, ...rest } = wizardAnswers(input);
+    if (typeof capability !== 'string' || capability === '') {
+      throw new OperationError(
+        `Name the capability to reconfigure, for example: cardea settings wizard ${input.slug} memory.`,
+      );
+    }
+    const result = await ctx.services.settingsWizard(ctx.home, {
+      slug: input.slug,
+      capability,
+      answers: rest,
+      ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
+      by: changedBy(ctx),
+    });
+    if (!result.ok) throw new OperationError(result.reason);
+    const { receptionist, adapter, changed, revision } = result;
+    return {
+      receptionist,
+      capability: result.capability,
+      adapter,
+      changed,
+      revision,
+      next: `cardea settings show ${receptionist}`,
+    };
   },
 };

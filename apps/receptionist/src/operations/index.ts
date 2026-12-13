@@ -13,6 +13,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsWizardOperation,
 } from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
@@ -29,6 +30,7 @@ export const ALL_OPERATIONS = [
   settingsShowOperation,
   settingsSetOperation,
   settingsAdapterOperation,
+  settingsWizardOperation,
   settingsInstallShowOperation,
   settingsInstallSetOperation,
   statusGetOperation,
