@@ -72,7 +72,7 @@ describe('cardea talk --voice', () => {
   it('finds the server binary', () => {
     const home = scratch();
     expect(() => voiceServerBinary({ CARDEA_LIVEKIT_SERVER: 'livekit-server' }, home)).toThrow(/absolute path/);
-    expect(() => voiceServerBinary({}, home)).toThrow(/cardea init.*CARDEA_LIVEKIT_SERVER/);
+    expect(() => voiceServerBinary({}, home)).toThrow(/needs livekit-server .*CARDEA_LIVEKIT_SERVER/);
     const pinned = binaryPath(home, LIVEKIT_SERVER_PINS);
     mkdirSync(join(pinned, '..'), { recursive: true });
     writeFileSync(pinned, '');

@@ -54,8 +54,8 @@ export function voiceServerBinary(env: NodeJS.ProcessEnv, home: string): string 
   const pinned = binaryPath(home, LIVEKIT_SERVER_PINS);
   if (!existsSync(pinned)) {
     throw new TalkError(
-      `cardea talk --voice needs livekit-server ${LIVEKIT_SERVER_PINS.version}: run \`cardea init\` and download ` +
-        'the pinned release, or install livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path',
+      `cardea talk --voice needs livekit-server ${LIVEKIT_SERVER_PINS.version} at ${pinned}, or install ` +
+        'livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path',
     );
   }
   return pinned;
