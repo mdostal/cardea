@@ -52,10 +52,12 @@ function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
       await store.exec('pragma ignore_check_constraints = on');
       try {
         for (const row of await store.all<{ id: string; visibility: string }>('select id, visibility from kg_nodes')) {
-          const rewritten = JSON.parse(change(JSON.stringify({ visibility: row.visibility }))) as {
-            visibility?: string;
+          const { visibility } = JSON.parse(change(JSON.stringify({ visibility: row.visibility }))) as {
+            visibility?: unknown;
           };
-          await store.run('update kg_nodes set visibility = ? where id = ?', [rewritten.visibility ?? '', row.id]);
+          // The column holds text, so a tampered value of another type is stored as its JSON.
+          const stored = typeof visibility === 'string' ? visibility : (JSON.stringify(visibility) ?? '');
+          await store.run('update kg_nodes set visibility = ? where id = ?', [stored, row.id]);
         }
       } finally {
         await store.exec('pragma ignore_check_constraints = off');

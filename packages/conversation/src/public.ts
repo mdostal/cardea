@@ -51,4 +51,4 @@ export {
   PublicEntrySchema,
   type PublicKnowledgeReader,
 } from './memory/public-entry.js';
-export { guardedPublicReader } from './memory/public-reader.js';
+export { guardedPublicReader, type PublicSource } from './memory/public-reader.js';
