@@ -20,7 +20,13 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env): CliWiring {
   const mechanism = createAdapterMechanism();
   return {
     services: instanceServices(env, mechanism),
-    collect: (answers) => collectAnswers({ registry: mechanism.registry, prompter: createPrompter(), answers }),
+    collect: (answers, scope) =>
+      collectAnswers({
+        registry: mechanism.registry,
+        prompter: createPrompter(),
+        answers,
+        ...(scope ? { scope } : {}),
+      }),
   };
 }
 

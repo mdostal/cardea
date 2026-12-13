@@ -47,6 +47,24 @@ export const NUMBERS_ALPHA: AdapterDescriptor<string> = {
   ],
 };
 
+/** A second `memory` adapter with one optional setting and one optional protected value. */
+export const MEMORY_OTHER: AdapterDescriptor<string> = {
+  ...testAdapter('memory.other', [
+    {
+      id: 'store',
+      title: 'Other memory',
+      fields: [
+        { name: 'ACCESS_KEY', label: 'Access key', kind: 'secret', required: false },
+        { name: 'collection', label: 'Collection', kind: 'text', required: false },
+      ],
+    },
+  ]),
+  settingsSchema: z.strictObject({ collection: z.string().optional() }),
+  secrets: [{ name: 'ACCESS_KEY', purpose: 'Reaches the test store.', required: false, receptionistOnly: true }],
+};
+
+export const MEMORY_KEY = 'memory.other.ACCESS_KEY';
+
 export const ACCOUNT_KEY = 'numbers.alpha.ACCOUNT_KEY';
 export const SIGNING_KEY = 'numbers.alpha.SIGNING_KEY';
 
@@ -111,12 +129,12 @@ export interface SetupHome {
   audit(slug: string): Promise<Record<string, unknown>[]>;
 }
 
-/** A home that does not exist yet, with the real setup services over the test registry. */
-export function setupHome(): SetupHome {
+/** A home that does not exist yet, with the real setup services over the test registry and `extra` adapters. */
+export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): SetupHome {
   const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
   const mechanism = createAdapterMechanism({
     env: {},
-    adapters: [...ADAPTERS, NUMBERS_ALPHA],
+    adapters: [...ADAPTERS, NUMBERS_ALPHA, ...extra],
   });
   const faults = armedFaults();
   const services: OperationServices = {

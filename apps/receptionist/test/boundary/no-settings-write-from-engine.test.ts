@@ -53,7 +53,7 @@ const WRITE_MODULES = [join('settings', 'service')];
  * (setup reads adapters and the OS user, recording reads the policy). Any other import of a write module,
  * a namespace import or a re-export included, is a finding.
  */
-const READ_EXPORTS = ['osUserName', 'createSettingsChooser', 'readSettings'];
+const READ_EXPORTS = ['osUserName', 'createSettingsChooser', 'readSettings', 'receptionistSettings'];
 
 /** True when every import of `specifier` in `file` names only `READ_EXPORTS`. */
 function readsOnly(file: string, specifier: string): boolean {
@@ -96,9 +96,11 @@ function settingsWriteFindings(src: string, engine: string): string[] {
 
   for (const ref of reachedReferences(src, guarded)) {
     if (ref.chain.length !== 1 || !isRelativeSpecifier(ref.specifier)) continue;
+    const target = relative(src, targetOf(ref.file, ref.specifier));
+    // Setup returns the wizard operation to its caller. Only operations may invoke it.
     if (
-      WRITE_MODULES.includes(relative(src, targetOf(ref.file, ref.specifier))) &&
-      !readsOnly(ref.file, ref.specifier)
+      (target === join('settings', 'wizard') && relative(src, ref.file) !== join('wizard', 'setup.ts')) ||
+      (WRITE_MODULES.includes(target) && !readsOnly(ref.file, ref.specifier))
     ) {
       findings.push(`${describeReference(src, ref)} imports a settings write module`);
     }
@@ -121,7 +123,11 @@ function settingsWriteFindings(src: string, engine: string): string[] {
     const where = (node: ts.Node) =>
       `${root === engine ? 'engine ' : ''}${relative(root, file)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
     const visit = (node: ts.Node): void => {
-      if (ts.isIdentifier(node) && WRITE_NAMES.includes(ts.idText(node))) {
+      if (
+        ts.isIdentifier(node) &&
+        (WRITE_NAMES.includes(ts.idText(node)) ||
+          (ts.idText(node) === 'settingsWizard' && !ts.isPropertyAssignment(node.parent)))
+      ) {
         findings.push(`${where(node)} names ${ts.idText(node)}`);
       } else if (
         (ts.isStringLiteralLike(node) ||
@@ -195,6 +201,9 @@ describe('R0.15 settings: no write path from the engine (B5.24)', () => {
       'src/recording/reader.ts',
       "import { readSettings, seedSettings as seed } from '../settings/service.js';\nexport { readSettings, seed };\n",
     ],
+    ['src/calls/host.ts', "import { createSettingsWizard as make } from '../settings/wizard.js';\nexport { make };\n"],
+    ['src/calls/finish.ts', 'export const save = (ctx: any) => ctx.services.settingsWizard();\n'],
+    ['src/wizard/apply.ts', 'export const write = (ctx: any) => ctx.settings.setAdapter();\n'],
     ['src/wizard/setup.ts', "export { createSettingsChooser } from '../settings/service.js';\n"],
     ['src/wizard/steps/core.ts', "export const load = () => import('../../settings/service.js');\n"],
     [

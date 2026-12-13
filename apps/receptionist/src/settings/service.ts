@@ -413,6 +413,16 @@ async function withReceptionist<T>(home: HomePath, slug: Slug, run: (store: Rece
   }
 }
 
+/** The stored settings of one registered receptionist, or why they cannot be read. */
+export function receptionistSettings(
+  home: HomePath,
+  slug: Slug,
+): Promise<{ ok: true; settings: StoredSettings } | { ok: false; reason: string }> {
+  return guarded(() =>
+    withReceptionist(home, slug, async (store) => ({ ok: true as const, settings: await readSettings(store) })),
+  );
+}
+
 const needsConfirmation = (what: string): SettingsError =>
   new SettingsError(`${what} needs a confirmation from a person or --yes; nothing changed.`);
 

@@ -1,4 +1,4 @@
-// `cardea settings show|set|adapter` and `cardea settings install show|set`: thin wrappers over the
+// `cardea settings show|set|adapter|wizard` and `cardea settings install show|set`: thin wrappers over the
 // settings operations (B2.18); no logic here.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
@@ -8,6 +8,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsWizardOperation,
 } from '../../operations/ops/settings.js';
 
 export function registerCommands(program: Command): void {
@@ -29,6 +30,19 @@ export function registerCommands(program: Command): void {
       { name: 'capability', field: 'capability', description: 'the capability, for example memory' },
       { name: 'adapter', field: 'adapter', description: 'the adapter id, or none' },
     ],
+  });
+  registerOperationCommand(settings, settingsWizardOperation, {
+    name: 'wizard',
+    arguments: [
+      slug,
+      {
+        name: 'capability',
+        field: 'capability',
+        description: 'the capability to reconfigure, for example memory; asked when left out',
+        optional: true,
+      },
+    ],
+    options: [{ flags: '--adapter <id>', field: 'adapter', description: 'the adapter to use, or none' }],
   });
 
   const install = settings.command('install').description('Show and change the install-level settings.');

@@ -47,6 +47,7 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     ...unusedSettingsServices,
+    settingsWizard: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     callRecords: vi.fn(async () => {
       throw new Error('callRecords is not used here');
     }),
