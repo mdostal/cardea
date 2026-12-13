@@ -46,7 +46,7 @@ describe('migrations (B2.1, B2.4)', () => {
   it('empty home migrates; re-run is a no-op', async () => {
     const home = makeHome();
     const first = await openSystemStore(home);
-    expect(first.applied).toEqual(['0001_registry.sql']);
+    expect(first.applied).toEqual(['0001_registry.sql', '0004_route_bindings.sql']);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');
     const firstLoad = new ReceptionistStores(home, first);
