@@ -1,0 +1,406 @@
+// Where a receptionist's meetings are kept (j3-meetings-store-policy-ops, meetings plan 4.7). The one
+// module that reads and writes the meeting tables. Every change of state goes through `move`, which
+// allows only the moves of MEETING_MOVES, appends to the meeting's history and, when the meeting will
+// not be joined or is over, deletes its link and digits in the same transaction.
+//
+// Title, organiser and event uid are text from outside: stored as text, never interpreted here.
+import type { JoinFailure, JoinRefusal, LeaveReason, MeetingPlatform } from '../contracts/meeting.js';
+import { newOpaqueId } from '../log/audit.js';
+import type { Store } from '../store/sqlite.js';
+import type { PolicyDay, PolicyDecision, PolicyReason } from './policy.js';
+import type { MeetingStorePort } from './store-port.js';
+
+export const MEETING_STORE_STATES = [
+  'held',
+  'scheduled',
+  'declined',
+  'joining',
+  'in_meeting',
+  'ended',
+  'missed',
+  'cancelled',
+  'skipped',
+  'failed',
+] as const;
+export type MeetingStoreState = (typeof MEETING_STORE_STATES)[number];
+
+/**
+ * Every allowed move; docs/meetings.md has the same table. `held` and `skipped` may be decided again
+ * with another reason, and `joining` is entered again when the next joiner is tried.
+ */
+export const MEETING_MOVES: Readonly<Record<MeetingStoreState, readonly MeetingStoreState[]>> = Object.freeze({
+  held: ['held', 'scheduled', 'declined', 'missed', 'cancelled', 'skipped'],
+  scheduled: ['held', 'declined', 'joining', 'missed', 'cancelled', 'skipped', 'failed'],
+  joining: ['joining', 'in_meeting', 'ended', 'failed'],
+  in_meeting: ['ended', 'failed'],
+  skipped: ['skipped', 'held', 'scheduled', 'cancelled'],
+  declined: [],
+  ended: [],
+  missed: [],
+  cancelled: [],
+  failed: [],
+});
+
+/** Why a meeting is in its state. `operator` is the operator's own approval, refusal or leave. */
+export type MeetingReason = PolicyReason | JoinRefusal | JoinFailure | LeaveReason;
+
+/** The states whose meeting still needs its way in. In every other state the target is deleted. */
+const KEEPS_TARGET: readonly MeetingStoreState[] = ['held', 'scheduled', 'joining', 'in_meeting'];
+/** The states that fill the receptionist's time. */
+const TAKES_TIME: readonly MeetingStoreState[] = ['scheduled', 'joining', 'in_meeting'];
+
+export interface MeetingTarget {
+  link?: string;
+  dialIn?: { e164: string; digits: string };
+}
+
+/** One occurrence of an invitation, or a meeting the operator asked to join. */
+export interface MeetingOccurrence {
+  origin: 'invitation' | 'operator';
+  eventUid: string;
+  /** The start this occurrence was first given (RECURRENCE-ID); with the uid it names the occurrence. */
+  originalStart: string;
+  sequence: number;
+  startsAt: string;
+  endsAt: string;
+  platform: MeetingPlatform;
+  target: MeetingTarget;
+  organiser?: string;
+  title?: string;
+}
+
+export interface StoredMeeting extends Omit<MeetingOccurrence, 'target'> {
+  id: string;
+  state: MeetingStoreState;
+  reason: MeetingReason | null;
+  wayIn: 'link' | 'dial_in' | 'both' | 'none';
+  joinerId: string | null;
+}
+
+export interface MeetingStateEntry {
+  state: MeetingStoreState;
+  reason: MeetingReason | null;
+  at: string;
+}
+
+/** A move MEETING_MOVES does not have. Nothing was changed. */
+export class MeetingMoveError extends Error {
+  override name = 'MeetingMoveError';
+  constructor(
+    readonly from: MeetingStoreState,
+    readonly to: MeetingStoreState,
+  ) {
+    super(`a meeting cannot go from ${from} to ${to}`);
+  }
+}
+
+interface Row {
+  id: string;
+  origin: 'invitation' | 'operator';
+  event_uid: string;
+  original_start: string;
+  sequence: number;
+  starts_at: string;
+  ends_at: string;
+  state: MeetingStoreState;
+  reason: MeetingReason | null;
+  platform: MeetingPlatform;
+  way_in: StoredMeeting['wayIn'];
+  joiner_id: string | null;
+  organiser: string | null;
+  title: string | null;
+}
+
+const COLUMNS =
+  'id, origin, event_uid, original_start, sequence, starts_at, ends_at, state, reason, platform, way_in, joiner_id, organiser, title';
+
+const toMeeting = (row: Row): StoredMeeting => ({
+  id: row.id,
+  origin: row.origin,
+  eventUid: row.event_uid,
+  originalStart: row.original_start,
+  sequence: row.sequence,
+  startsAt: row.starts_at,
+  endsAt: row.ends_at,
+  state: row.state,
+  reason: row.reason,
+  platform: row.platform,
+  wayIn: row.way_in,
+  joinerId: row.joiner_id,
+  ...(row.organiser === null ? {} : { organiser: row.organiser }),
+  ...(row.title === null ? {} : { title: row.title }),
+});
+
+const wayInText = ({ link, dialIn }: MeetingTarget): StoredMeeting['wayIn'] => {
+  if (link !== undefined) return dialIn === undefined ? 'link' : 'both';
+  return dialIn === undefined ? 'none' : 'dial_in';
+};
+
+/** One form for every stored time, so times compare as text. */
+const iso = (time: string): string => new Date(time).toISOString();
+
+const STATE_OF = { join: 'scheduled', hold: 'held', skip: 'skipped' } as const;
+const decidedState = (decision: PolicyDecision): MeetingStoreState =>
+  decision.reason === 'cancelled' ? 'cancelled' : STATE_OF[decision.act];
+
+/** Decides a meeting given what else is on its day; the store runs it inside the writing transaction. */
+export type DecideMeeting = (day: PolicyDay) => PolicyDecision;
+
+export interface MeetingStore extends MeetingStorePort {
+  /**
+   * Stores an occurrence, once however often it is given. A new one is decided. A known one is decided
+   * again when its times, organiser or way in changed, so an approval never carries over to a changed
+   * invitation; one that was declined, joined or is over stays as it is. An older sequence changes nothing.
+   */
+  put(occurrence: MeetingOccurrence, decide: DecideMeeting): Promise<{ id: string; state: MeetingStoreState }>;
+  get(id: string): Promise<StoredMeeting | undefined>;
+  /** Upcoming first by start, newest start on top. */
+  list(limit: number): Promise<StoredMeeting[]>;
+  history(id: string): Promise<MeetingStateEntry[]>;
+  /** The link and digits; undefined once they are deleted. */
+  target(id: string): Promise<MeetingTarget | undefined>;
+  /** What else is on the day of `meeting`. */
+  day(meeting: { id?: string; startsAt: string }): Promise<PolicyDay>;
+  /** One move. `within` runs in the same transaction, before it commits. */
+  move(
+    id: string,
+    to: MeetingStoreState,
+    change: { reason?: MeetingReason; joinerId?: string; at?: string },
+    within?: (tx: Store) => Promise<void>,
+  ): Promise<StoredMeeting>;
+  /** Closes what a service that stopped without warning left open; returns how many. */
+  closeAbandoned(): Promise<number>;
+}
+
+/** The local calendar day of `time`, as the two instants it lies between. */
+function dayOf(time: string): [string, string] {
+  const start = new Date(time);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return [start.toISOString(), end.toISOString()];
+}
+
+async function readRow(db: Store, id: string): Promise<Row | undefined> {
+  return db.get<Row>(`select ${COLUMNS} from meetings where id = ?`, [id]);
+}
+
+async function dayFrom(db: Store, meeting: { id?: string; startsAt: string }): Promise<PolicyDay> {
+  const [from, until] = dayOf(meeting.startsAt);
+  const own = meeting.id ?? '';
+  const joins = await db.get<{ n: number }>(
+    `select count(*) as n from meetings m where id <> ? and starts_at >= ? and starts_at < ?
+       and (state in (${TAKES_TIME.map(() => '?').join(', ')})
+         or exists (select 1 from meeting_states s where s.meeting_id = m.id and s.state = 'joining'))`,
+    [own, from, until, ...TAKES_TIME],
+  );
+  const taken = await db.all<{ starts_at: string; ends_at: string }>(
+    `select starts_at, ends_at from meetings where id <> ? and state in (${TAKES_TIME.map(() => '?').join(', ')})`,
+    [own, ...TAKES_TIME],
+  );
+  return {
+    joins: Number(joins?.n ?? 0),
+    taken: taken.map((row) => ({ startsAt: Date.parse(row.starts_at), endsAt: Date.parse(row.ends_at) })),
+  };
+}
+
+async function appendState(tx: Store, id: string, state: MeetingStoreState, reason: string | null, at: string) {
+  await tx.run(
+    `insert into meeting_states (meeting_id, idx, state, reason, at)
+       values (?, (select count(*) from meeting_states where meeting_id = ?), ?, ?, ?)`,
+    [id, id, state, reason, at],
+  );
+  if (!KEEPS_TARGET.includes(state)) await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
+}
+
+async function writeTarget(tx: Store, id: string, { link, dialIn }: MeetingTarget): Promise<void> {
+  await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
+  if (link === undefined && dialIn === undefined) return;
+  await tx.run('insert into meeting_targets (meeting_id, link, e164, digits) values (?, ?, ?, ?)', [
+    id,
+    link ?? null,
+    dialIn?.e164 ?? null,
+    dialIn?.digits ?? null,
+  ]);
+}
+
+async function readTarget(db: Store, id: string): Promise<MeetingTarget | undefined> {
+  const row = await db.get<{ link: string | null; e164: string | null; digits: string | null }>(
+    'select link, e164, digits from meeting_targets where meeting_id = ?',
+    [id],
+  );
+  if (row === undefined) return undefined;
+  return {
+    ...(row.link === null ? {} : { link: row.link }),
+    ...(row.e164 === null || row.digits === null ? {} : { dialIn: { e164: row.e164, digits: row.digits } }),
+  };
+}
+
+const sameTarget = (a: MeetingTarget | undefined, b: MeetingTarget): boolean =>
+  a?.link === b.link && a?.dialIn?.e164 === b.dialIn?.e164 && a?.dialIn?.digits === b.dialIn?.digits;
+
+export function createMeetingStore(db: Store, now: () => number = Date.now): MeetingStore {
+  const stamp = () => new Date(now()).toISOString();
+
+  const moveIn = async (
+    tx: Store,
+    id: string,
+    to: MeetingStoreState,
+    change: { reason?: MeetingReason; joinerId?: string; at?: string },
+  ): Promise<StoredMeeting> => {
+    const row = await readRow(tx, id);
+    if (row === undefined) throw new Error('there is no such meeting');
+    if (!MEETING_MOVES[row.state].includes(to)) throw new MeetingMoveError(row.state, to);
+    const at = change.at ?? stamp();
+    const reason = change.reason ?? null;
+    const joiner = change.joinerId ?? row.joiner_id;
+    await tx.run('update meetings set state = ?, reason = ?, joiner_id = ?, updated_at = ? where id = ?', [
+      to,
+      reason,
+      joiner,
+      at,
+      id,
+    ]);
+    await appendState(tx, id, to, reason, at);
+    return toMeeting({ ...row, state: to, reason, joiner_id: joiner });
+  };
+
+  const move: MeetingStore['move'] = (id, to, change, within) =>
+    db.transaction(async (tx) => {
+      const moved = await moveIn(tx, id, to, change);
+      await within?.(tx);
+      return moved;
+    });
+
+  return {
+    move,
+    async record(row) {
+      await move(row.meetingId, row.state, {
+        ...(row.reason === undefined ? {} : { reason: row.reason }),
+        ...(row.joinerId === undefined ? {} : { joinerId: row.joinerId }),
+        at: new Date(row.at).toISOString(),
+      });
+    },
+
+    put: (given, decide) =>
+      db.transaction(async (tx) => {
+        const next = {
+          ...given,
+          originalStart: iso(given.originalStart),
+          startsAt: iso(given.startsAt),
+          endsAt: iso(given.endsAt),
+        };
+        const known = await tx.get<Row>(`select ${COLUMNS} from meetings where event_uid = ? and original_start = ?`, [
+          next.eventUid,
+          next.originalStart,
+        ]);
+        const at = stamp();
+        const facts = [
+          next.sequence,
+          next.startsAt,
+          next.endsAt,
+          next.platform,
+          wayInText(next.target),
+          next.organiser ?? null,
+          next.title ?? null,
+          at,
+        ];
+        if (known === undefined) {
+          const id = newOpaqueId();
+          const decision = decide(await dayFrom(tx, next));
+          const state = decidedState(decision);
+          await tx.run(
+            `insert into meetings (id, origin, event_uid, original_start, state, reason, created_at,
+               sequence, starts_at, ends_at, platform, way_in, organiser, title, updated_at)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [id, next.origin, next.eventUid, next.originalStart, state, decision.reason, at, ...facts],
+          );
+          await writeTarget(tx, id, next.target);
+          await appendState(tx, id, state, decision.reason, at);
+          return { id, state };
+        }
+
+        const { id, state } = known;
+        // Joined, declined or over: the calendar has nothing left to change.
+        const open = state === 'held' || state === 'scheduled' || state === 'skipped';
+        if (next.sequence < known.sequence || !open) return { id, state };
+        const changed =
+          known.starts_at !== next.startsAt ||
+          known.ends_at !== next.endsAt ||
+          known.organiser !== (next.organiser ?? null) ||
+          known.platform !== next.platform ||
+          known.way_in !== wayInText(next.target) ||
+          (state !== 'skipped' && !sameTarget(await readTarget(tx, id), next.target));
+        await tx.run(
+          `update meetings set sequence = ?, starts_at = ?, ends_at = ?, platform = ?, way_in = ?,
+             organiser = ?, title = ?, updated_at = ? where id = ?`,
+          [...facts, id],
+        );
+        const decision = decide(await dayFrom(tx, { id, startsAt: next.startsAt }));
+        const decided = decidedState(decision);
+        // Unchanged, it keeps its state, and with it the operator's approval. Only a cancelled one moves.
+        if (!changed && decided !== 'cancelled') return { id, state };
+        await writeTarget(tx, id, next.target);
+        if (decided !== state) await moveIn(tx, id, decided, { reason: decision.reason, at });
+        else if (known.reason !== decision.reason) {
+          await tx.run('update meetings set reason = ? where id = ?', [decision.reason, id]);
+          await appendState(tx, id, state, decision.reason, at);
+        } else if (!KEEPS_TARGET.includes(state))
+          await tx.run('delete from meeting_targets where meeting_id = ?', [id]);
+        return { id, state: decided };
+      }),
+
+    async get(id) {
+      const row = await readRow(db, id);
+      return row === undefined ? undefined : toMeeting(row);
+    },
+    list: async (limit) =>
+      (await db.all<Row>(`select ${COLUMNS} from meetings order by starts_at desc, id desc limit ?`, [limit])).map(
+        toMeeting,
+      ),
+    history: (id) =>
+      db.all<MeetingStateEntry>('select state, reason, at from meeting_states where meeting_id = ? order by idx', [id]),
+    target: (id) => readTarget(db, id),
+    day: (meeting) => dayFrom(db, { ...meeting, startsAt: iso(meeting.startsAt) }),
+
+    closeAbandoned: () =>
+      db.transaction(async (tx) => {
+        const rows = await tx.all<{ id: string; state: MeetingStoreState }>(
+          "select id, state from meetings where state in ('joining', 'in_meeting')",
+        );
+        for (const { id } of rows) await moveIn(tx, id, 'ended', { reason: 'lost' });
+        return rows.length;
+      }),
+  };
+}
+
+/** The meetings whose time ended before `cutoff` and that the receptionist is not in. */
+const PAST = "ends_at < ? and state not in ('joining', 'in_meeting')";
+
+export async function countPastMeetings(db: Store, cutoff: string): Promise<number> {
+  return Number((await db.get<{ n: number }>(`select count(*) as n from meetings where ${PAST}`, [cutoff]))?.n ?? 0);
+}
+
+/** Deletes past meetings with their history and whatever is left of their way in. */
+export async function purgePastMeetings(db: Store, cutoff: string): Promise<void> {
+  await db.run(`delete from meetings where ${PAST}`, [cutoff]);
+}
+
+const ORGANISED = 'lower(organiser) in (select lower(value) from json_each(?))';
+
+export async function countOrganised(db: Store, addresses: readonly string[]): Promise<number> {
+  const row = await db.get<{ n: number }>(`select count(*) as n from meetings where ${ORGANISED}`, [
+    JSON.stringify(addresses),
+  ]);
+  return Number(row?.n ?? 0);
+}
+
+/** Deletes the meetings these addresses organised, with their history and targets. */
+export async function deleteOrganised(db: Store, addresses: readonly string[]): Promise<void> {
+  await db.run(`delete from meetings where ${ORGANISED}`, [JSON.stringify(addresses)]);
+}
+
+/** Deletes every stored link and digit string: for the copy a backup makes. */
+export async function deleteAllTargets(db: Store): Promise<void> {
+  await db.run('delete from meeting_targets');
+}
