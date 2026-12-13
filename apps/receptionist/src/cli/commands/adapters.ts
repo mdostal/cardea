@@ -5,7 +5,12 @@ import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } 
 
 export function registerCommands(program: Command): void {
   const adapters = program.command('adapters').description('List, show and check the adapters of this version.');
-  registerOperationCommand(adapters, adaptersListOperation, { name: 'list' });
+  registerOperationCommand(adapters, adaptersListOperation, {
+    name: 'list',
+    options: [
+      { flags: '--capability <id>', field: 'capability', description: 'only list adapters for this capability' },
+    ],
+  });
   registerOperationCommand(adapters, adaptersShowOperation, {
     name: 'show',
     arguments: [{ name: 'adapter', field: 'adapter', description: 'the adapter id, for example secrets.local' }],
