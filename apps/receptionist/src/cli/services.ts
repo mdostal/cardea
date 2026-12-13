@@ -4,6 +4,7 @@
 import { coreServices } from '../core/init.js';
 import { createAdapterMechanism, type StartedService, startService } from '../core/main.js';
 import { receptionistStatus } from '../core/status.js';
+import { rotateOperatorToken } from '../core/token.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationServices } from '../operations/types.js';
 import { createSettingsServices } from '../settings/service.js';
@@ -16,6 +17,7 @@ export function cliServices(): OperationServices {
   return {
     ...coreServices,
     receptionistStatus,
+    rotateOperatorToken,
     ...mechanism.services,
     showSettings,
     setSetting,

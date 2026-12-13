@@ -29,11 +29,18 @@ export const PUBLIC_LISTENER_ENABLED = 'public_listener_enabled';
 /** An install-level setting changed; the only settings kind `system_audit` holds. */
 export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
 
+/** The operator token was rotated (B3.11). An install-level row; it never holds the token or its id. */
+export const TOKEN_ROTATED = 'token_rotated';
+
+/** Install-level kinds: rows that name no receptionist. */
+export const INSTALL_AUDIT_KINDS = [PUBLIC_LISTENER_ENABLED, TOKEN_ROTATED] as const;
+export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
+
 /** Every kind `system_audit` holds. */
 export const SYSTEM_AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
-  PUBLIC_LISTENER_ENABLED,
+  ...INSTALL_AUDIT_KINDS,
   INSTALL_SETTING_CHANGED,
 ] as const;
 export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
@@ -195,7 +202,7 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     id: opaqueId.optional(),
   }),
   z.strictObject({
-    kind: z.literal(PUBLIC_LISTENER_ENABLED),
+    kind: z.enum(INSTALL_AUDIT_KINDS),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
   }),
@@ -272,7 +279,7 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     id,
     r.kind,
     at,
-    r.kind === PUBLIC_LISTENER_ENABLED ? null : (r.receptionistId ?? null),
+    'receptionistId' in r ? (r.receptionistId ?? null) : null,
   ]);
 }
 

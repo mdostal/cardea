@@ -14,6 +14,7 @@ import {
   settingsShowOperation,
 } from './ops/settings.js';
 import { statusGetOperation } from './ops/status.js';
+import { tokenRotateOperation } from './ops/token.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -29,6 +30,7 @@ export const ALL_OPERATIONS = [
   settingsInstallShowOperation,
   settingsInstallSetOperation,
   statusGetOperation,
+  tokenRotateOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
