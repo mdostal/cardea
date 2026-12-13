@@ -97,7 +97,6 @@ export {
   type MemoryWriter,
   mayHoldPrivate,
   type SearchHit,
-  writerProvenance,
 } from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export {
