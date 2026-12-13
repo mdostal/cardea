@@ -26,6 +26,7 @@ const ROOTS = [
   'public',
   'safety',
   'screening',
+  'takeover',
   'translation',
   join('phone', 'wiring.ts'),
   join('phone', 'forward-targets.ts'),

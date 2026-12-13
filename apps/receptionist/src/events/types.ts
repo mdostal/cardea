@@ -148,7 +148,7 @@ export const EVENT_SCHEMAS = {
     untrusted: untrusted({ heard: untrustedSchema('party') }),
   },
   'forward.attempted': {
-    data: z.strictObject({ targetId: eventId(), mode: z.enum(['cold', 'warm']), by }),
+    data: z.strictObject({ targetId: eventId(), mode: z.enum(['cold', 'warm', 'simulated']), by }),
     untrusted: untrusted({}),
   },
   'forward.result': {
@@ -207,12 +207,13 @@ export const EVENT_SCHEMAS = {
           'operator_unavailable',
           'limit_reached',
           'caller_chose',
+          'operator_ended',
         ])
         .optional(),
       targetId: eventId().optional(),
       reached: z.enum(['yes', 'no', 'unknown']).optional(),
       messageId: eventId().optional(),
-      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result']),
+      endedBy: z.enum(['engine', 'caller_hung_up', 'forward_result', 'operator_ended']),
       durationMs: z.number().nonnegative(),
       turns: count(),
       callId: eventId().optional(),

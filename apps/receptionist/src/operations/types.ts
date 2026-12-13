@@ -11,6 +11,7 @@ import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
+import type { TakeoverAccess } from '../takeover/types.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -310,6 +311,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * that runs no calls (the CLI), where `calls.recording.stop` fails naming why.
    */
   recording?(home: HomePath, slug: Slug): Promise<RecordingStopAccess>;
+  /**
+   * The operator's controls over one receptionist's live calls (ui-takeover-ops). Absent in a process
+   * that runs no calls (the CLI), where the `calls.live.*` controls fail naming why.
+   */
+  takeover?(home: HomePath, slug: Slug): Promise<TakeoverAccess>;
   /**
    * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
    * the number (at most once) and binds it. Absent where the build has no phone path wired.

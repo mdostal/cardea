@@ -44,6 +44,8 @@ export const PHONE_TWILIO_ROUTES: readonly RouteTemplate[] = Object.freeze([
 export type PhoneTwilioWiring = Omit<PhoneTwilioDeps, 'settings' | 'authToken'> & {
   host?: ConversationHost;
   close?(): Promise<void>;
+  /** Given the channel before it takes a call, so an operator's actions can reach its live calls. */
+  opened?(channel: PhoneTwilioChannel): void;
 };
 
 const CALLS_STEP: WizardStep = {
@@ -133,13 +135,14 @@ export function phoneTwilioDescriptor(
           `${PHONE_TWILIO_ID}: phone calls are answered by the running service; start it with cardea start.`,
         );
       }
-      const { host, close, ...wiring } = await wire(scope);
+      const { host, close, opened, ...wiring } = await wire(scope);
       const channel = createPhoneTwilioChannel({
         ...wiring,
         settings: parsed,
         // Read at each check, so a rotated token serves the next request; an unset one refuses every call.
         authToken: async () => (await scope.secrets.get(PHONE_TWILIO_SECRET))?.reveal(),
       });
+      opened?.(channel);
       if (host === undefined) return channel;
       // Wired to a host: the instance the resolver hands out is already taking calls.
       const stop = new AbortController();

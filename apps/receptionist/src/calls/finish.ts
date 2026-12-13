@@ -12,7 +12,9 @@
 //   when a limit, the monitor or the guard caused it, `operator_unavailable`
 //   when the model failed;
 // - engine `end` is `ended`, why the guard reason when there is one;
-// - no engine outcome: `ended` why `caller_hung_up` or `completed`.
+// - no engine outcome: `ended` why `caller_hung_up` or `completed`;
+// - an operator's end (ui-takeover-ops) is `ended` why `operator_ended`, whatever the engine had
+//   decided; an operator's forward maps like the model's and says `by: operator`.
 import type { ContactRef, ConversationOutcome, HistoryMessage } from '@cardea/conversation';
 import type { CallMemoryNote, CallOutcome, EndHow, MessageRecord, OutcomeSink } from '../contracts/index.js';
 import type { MemoryCapability } from './memory-seam.js';
@@ -60,12 +62,14 @@ export function mapCallOutcome(
   how: EndHow,
   messageAfterForward: MessageFields | undefined,
 ): { outcome: CallOutcome; message?: MessageFields } {
+  if (how.by === 'operator_ended') return { outcome: { kind: 'ended', why: 'operator_ended' } };
   const endedWhy = how.by === 'caller_hung_up' ? 'caller_hung_up' : 'completed';
   const action = engine?.action;
-  if (action?.type === 'forward' || (!engine && how.by === 'forward_result')) {
+  const byOperator = how.by === 'forward_result' && how.result.by === 'operator';
+  if (action?.type === 'forward' || byOperator || (!engine && how.by === 'forward_result')) {
     if (how.by === 'forward_result' && how.result.reached !== 'no') {
-      const { targetId, mode, reached } = how.result;
-      return { outcome: { kind: 'forwarded', targetId, mode, reached } };
+      const { targetId, mode, reached, by } = how.result;
+      return { outcome: { kind: 'forwarded', targetId, mode, reached, ...(by === undefined ? {} : { by }) } };
     }
     if (messageAfterForward) {
       return {

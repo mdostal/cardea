@@ -46,7 +46,9 @@ A caller cannot start a recording, turn one back on, or change any setting, what
 
 ## The operator can stop it too
 
-`cardea calls recording-stop <slug> <session-id>` (operation `calls.recording.stop`, on the CLI, the operator API and MCP) stops the recording of a live call through the same control. It needs the `write` scope and a confirmation, the audit row names the surface it came through, and the model is told "recording was stopped by the operator". A call that is not live fails with `call_not_live`. There is no operation that starts a recording during a call.
+`cardea calls recording-stop <slug> <session-id>` (operation `calls.recording.stop`, on the CLI, the operator API and MCP) stops the recording of a live call through the same control. It needs the `write` scope and a confirmation, the audit row names the surface it came through, and the model is told "recording was stopped by the operator". A call that is not live fails with `call_not_live`. There is no operation that starts a recording during a call. The live calls are in the running service, so the operator API of `cardea start` is where this works; the CLI command is another process and says so.
+
+A caller who asks while an operator holds the conversation ([takeover.md](takeover.md)) is obeyed the same way and hears the same sentence. The operator's own lines are kept and dropped like the receptionist's.
 
 ## Consent and retention are the operator's to decide
 

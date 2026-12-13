@@ -73,10 +73,20 @@ export interface RelaySession {
   setup(): SetupMessage | undefined;
   /** The kill path: speaks `speak` if given, sends `end`, closes. Idempotent; never waits on the model. */
   terminate(reasonCode: string, opts?: { speak?: string }): Promise<void>;
+  /**
+   * Speaks a line now, outside a model turn: one whole `text` message. The lines of a model turn are
+   * sent together, so it never lands inside one. Throws once the session has ended.
+   */
+  speak(text: string): void;
+  /** Speaks `speak` if given and ends the session with a forward handoff for this target id. Throws once the session has ended. */
+  handOff(targetId: string, opts?: { speak?: string }): void;
 }
 
 /** The line spoken when the caller presses keys faster than the limit allows. */
 export const DTMF_LIMIT_LINE = 'Too many key presses. Goodbye.';
+
+/** The reason code of a session the operator ended by putting the call through. */
+export const OPERATOR_FORWARD = 'operator_forward';
 
 /** How often the session polls the conversation for silence and duration limits. */
 export const TICK_MS = 1000;
@@ -283,11 +293,18 @@ export function createRelaySession(
     () => {
       // After the turn that ended it, if any, so its closing line goes first.
       queue = queue.then(() => {
-        if (!ended) endFromEngine([]);
+        if (ended) return;
+        // Ended outside a turn and a tick: the line to close with is in the outcome.
+        const line = conversation.outcome()?.finalLine;
+        endFromEngine(line === undefined ? [] : [line]);
       });
     },
     { once: true },
   );
+
+  const mustBeLive = (): void => {
+    if (ended || !socket.isOpen()) throw new Error('the relay session has ended');
+  };
 
   return {
     sessionId: conversation.sessionId,
@@ -299,6 +316,16 @@ export function createRelaySession(
         finish({ by: 'engine', reasonCode, handoff: { v: 1, kind: 'end' } }, closing);
       })();
       return terminated;
+    },
+    speak(text) {
+      mustBeLive();
+      send(textMessage(text, { last: true, interruptible: opts.interruptible }));
+    },
+    handOff(targetId, handOffOpts) {
+      mustBeLive();
+      const handoff = HandoffDataSchema.parse({ v: 1, kind: 'forward', targetId });
+      const closing = handOffOpts?.speak ? [handOffOpts.speak] : [];
+      finish({ by: 'engine', reasonCode: OPERATOR_FORWARD, handoff }, closing);
     },
   };
 }

@@ -12,6 +12,7 @@ import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/co
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { OutcomeSink } from '../contracts/index.js';
+import { composeEvents, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingStopAccess } from '../operations/types.js';
@@ -33,7 +34,10 @@ import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import { openSystemStore } from '../store/system-store.js';
+import { withTakeover } from '../takeover/host-wrapper.js';
+import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
+import type { LiveSide } from './live-side.js';
 
 /**
  * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings
@@ -68,6 +72,14 @@ export interface ReceptionistRuntimeDeps {
   llm?: LlmAdapter;
   /** Also told of every outcome, after it is stored (the terminal prints it). */
   alsoRecord?: OutcomeSink;
+  /**
+   * The live side of a running service: every conversation then publishes its events under this
+   * receptionist's slug, they are stored with the call, and the operator's live operations reach it.
+   * Absent (the terminal), nothing is published.
+   */
+  live?: LiveSide;
+  /** How an operator's line, forward and end reach a call on this path. With `live`, calls can then be taken over. */
+  operator?: OperatorOutput;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
 }
@@ -85,6 +97,12 @@ export interface ReceptionistRuntime {
   withholds(text: string): boolean;
   close(): Promise<void>;
 }
+
+/** A takeover left idle never keeps the process up. */
+const realTimers = {
+  setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms).unref(),
+  clearTimeout: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
 
 const CAPABILITIES_WITH_NAMES = ['llm'] as const;
 
@@ -175,13 +193,15 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         ...(change.surface === undefined ? {} : { surface: change.surface }),
       });
     };
+    const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
+    const reported = onChange === undefined ? {} : { onChange };
     const recording = createHostRecording({
       receptionist: slug,
       policy: recordingPolicyOf(store),
       channelId: deps.path.channelId,
       runtimeAudioRecording: deps.path.runtimeAudioRecording,
       sessions,
-      callerStop: createRecordingControl({ sessions, reason: 'caller_request', audit }),
+      callerStop: createRecordingControl({ sessions, reason: 'caller_request', audit, ...reported }),
       ...(deps.recorder === undefined ? {} : { recorder: deps.recorder }),
       warn,
     });
@@ -214,41 +234,113 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
             }),
       };
     };
-    const stored = createSqliteOutcomeSink(store, { facts, now: () => new Date(clock.now()).toISOString() });
+    const now = () => new Date(clock.now()).toISOString();
+
+    const takeoverOf = (live: LiveSide, output: OperatorOutput): TakeoverService =>
+      createTakeoverService({
+        output,
+        clock,
+        timers: realTimers,
+        bus: live.bus,
+        screening,
+        secrets: () => secrets,
+        // The call record's transcript has what was said to the caller, and whose line it was.
+        onSpoken: (sessionId, text, by) =>
+          sessions.noteTurn(sessionId, by === 'operator' ? 'operator' : 'assistant', text),
+        async audit({ sessionId, action, by }) {
+          await writeAudit(store, {
+            kind: 'takeover_action',
+            actor: by === undefined ? 'system' : 'operator',
+            receptionistId: store.receptionistId,
+            at: now(),
+            sessionId,
+            action,
+            ...(by === undefined ? {} : { surface: by.via, via: by.via }),
+            ...(by?.tokenId === undefined ? {} : { tokenId: by.tokenId }),
+            ...(by?.client === undefined ? {} : { client: by.client }),
+          });
+        },
+        warn,
+      });
+
+    const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
 
     let nextId = 0;
-    const host = createConversationHost({
-      recording,
-      async loadConfig() {
-        await refreshForbidden();
-        return screening();
-      },
-      async llm() {
-        const model = await storedModel();
-        modelId = model.id;
-        return model;
-      },
-      summaryLlm: storedModel,
-      memory: runtime.memory(slug),
-      clock,
-      newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
-      outcomeSink: {
+    const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
+      createConversationHost({
+        recording,
+        async loadConfig() {
+          await refreshForbidden();
+          return screening();
+        },
+        async llm() {
+          const model = await storedModel();
+          modelId = model.id;
+          return model;
+        },
+        summaryLlm: storedModel,
+        memory: runtime.memory(slug),
+        clock,
+        newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
+        outcomeSink,
+        guardFactory(info) {
+          started.set(info.sessionId, {
+            startedAt: new Date(clock.now()).toISOString(),
+            rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
+            modelId,
+          });
+          return safety.guardFactory(info);
+        },
+        monitorFactory: safety.monitorFactory,
+        limits: deps.limits,
+        ...(takeover === undefined ? {} : { wrapEngine: (inner) => withTakeover(inner, takeover) }),
+      });
+
+    /** Without a live side: each outcome goes straight to the receptionist's file. */
+    const quietHost = (): HostedConversationHost => {
+      const stored = createSqliteOutcomeSink(store, { facts, now });
+      return buildHost({
         async record(entry) {
           await stored.record(entry);
           await deps.alsoRecord?.record(entry);
         },
-      },
-      guardFactory(info) {
-        started.set(info.sessionId, {
-          startedAt: new Date(clock.now()).toISOString(),
-          rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
-          modelId,
-        });
-        return safety.guardFactory(info);
-      },
-      monitorFactory: safety.monitorFactory,
-      limits: deps.limits,
-    });
+      });
+    };
+    /** With one: the same host publishes its events, and writes each call with them after it ended. */
+    const liveHost = (live: LiveSide): HostedConversationHost => {
+      const { alsoRecord } = deps;
+      const composed = composeEvents({
+        bus: live.bus,
+        meta: {
+          // The live operations and the event stream address a receptionist by its slug.
+          scopeId: slug,
+          channel: { id: deps.path.channelId, kind: 'live' },
+          clock,
+          runtimeId: deps.path.runtimeId,
+          session: (sessionId, mode) => {
+            const begun = started.get(sessionId);
+            return {
+              controls: [...(takeover?.controls(mode) ?? []), 'stop_recording'],
+              ...(begun === undefined ? {} : { modelId: begun.modelId, rulesHash: begun.rulesHash }),
+            };
+          },
+        },
+        host: ({ outcomeSink }) => buildHost(outcomeSink as OutcomeSink),
+        record: {
+          store,
+          journal: live.journal,
+          facts,
+          now,
+          ...(alsoRecord === undefined ? {} : { onStored: (entry) => alsoRecord.record(entry) }),
+        },
+      });
+      // The event decorators pass on every member they do not act on, so a session is still a hosted one.
+      return composed.host as HostedConversationHost;
+    };
+    const host = deps.live === undefined ? quietHost() : liveHost(deps.live);
+
+    const stopRecording = createOperatorRecordingStop({ sessions, audit, ...reported });
+    const leave = deps.live?.join(slug, { stopRecording, ...(takeover === undefined ? {} : { takeover }) });
 
     let lastConfig: ScreeningSetup | undefined;
     return {
@@ -259,9 +351,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         return lastConfig;
       },
       recording,
-      stopRecording: createOperatorRecordingStop({ sessions, audit }),
+      stopRecording,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
-      close,
+      async close() {
+        leave?.();
+        await close();
+      },
     };
   } catch (error) {
     await close().catch(() => undefined);

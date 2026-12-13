@@ -109,6 +109,14 @@ export const RECORDING_STATE_CHANGED = 'recording_state_changed';
 export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
 export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
 
+/**
+ * An operator acted on a live call (ui-takeover-ops): which action, on which session, through which
+ * surface and token; never a line. A takeover that went back to the model by itself has actor
+ * `system` and no surface. The action is kept in the `reason` column, which holds closed words only.
+ */
+export const TAKEOVER_ACTION = 'takeover_action';
+export const TAKEOVER_ACTIONS = ['say', 'take', 'release', 'forward_now', 'end'] as const;
+
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -119,6 +127,7 @@ export const AUDIT_KINDS = [
   ...APPROVAL_AUDIT_KINDS,
   ...RECORD_AUDIT_KINDS,
   RECORDING_STATE_CHANGED,
+  TAKEOVER_ACTION,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -290,6 +299,13 @@ const auditRow = z
       /** The surface an operator's stop came through; absent for a caller's request. */
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),
+    z.strictObject({
+      kind: z.literal(TAKEOVER_ACTION),
+      ...base,
+      sessionId,
+      action: z.enum(TAKEOVER_ACTIONS),
+      surface: z.enum(AUDIT_SURFACES).optional(),
+    }),
   ])
   .superRefine((row, ctx) => {
     if (row.kind !== SETTINGS_CHANGED) return;
@@ -439,6 +455,13 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, from_value, to_value, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.sessionId, r.from, r.to, r.reason, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.kind === TAKEOVER_ACTION) {
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.sessionId, r.action, r.surface ?? null, ...meta],
     );
     return;
   }

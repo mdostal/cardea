@@ -9,6 +9,7 @@ import {
   bindOperations,
   ConfirmationRequiredError,
   ForbiddenOperationError,
+  RefusedOperationError,
   type TokenBinding,
 } from '../../operations/registry.js';
 import {
@@ -175,6 +176,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   if (caller.kind === 'ui') return browserConfirmation(reply, error.description);
                   return apiError(reply, 'confirm_required', `Confirmation required: ${error.description}`);
                 }
+                if (error instanceof RefusedOperationError) return apiError(reply, 'invalid_input', error.message);
                 throw error;
               }
             },

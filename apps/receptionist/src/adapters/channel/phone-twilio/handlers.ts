@@ -15,7 +15,7 @@
 // - Everything a request holds is data. The caller's number becomes an opaque contact id and is not
 //   kept; nothing the caller says reaches a dial; nothing here speaks or logs a number.
 // - The number dialled is resolved from the operator's settings (`ForwardTargetResolver`) by the id
-//   the engine's own outcome holds. The posted handoff data must be valid and agree with that
+//   the engine's own outcome holds, or the configured id the operator chose (`forwardNow`). The posted handoff data must be valid and agree with that
 //   outcome; it never supplies the target.
 // - A forward that fails, is declined or cannot be judged ends in taking a message.
 //
@@ -33,11 +33,13 @@ import {
   type LiveChannelAdapter,
   type LiveConversation,
   type MessageAfterForward,
+  OPERATOR_ENDED,
   type PublicRequest,
   type PublicResponse,
   type PublicSocket,
   type ResolvedTarget,
   type RouteHandlers,
+  type RuntimeEvent,
 } from '../../../contracts/index.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
@@ -118,7 +120,7 @@ const xml = (body: string): PublicResponse => ({
 export class PhoneChannelError extends Error {
   override readonly name = 'PhoneChannelError';
   constructor(
-    readonly kind: 'unsupported' | 'no_call',
+    readonly kind: 'unsupported' | 'no_call' | 'unknown_target',
     message: string,
   ) {
     super(message);
@@ -146,6 +148,18 @@ export function phoneContact(input: {
     contactId: deriveContactId(input.salt, 'phone', e164 ?? `anonymous:${input.callSid}`),
     assurance: attested ? 'carrier_attested' : 'claimed',
   });
+}
+
+/**
+ * What the channel reports of the steps only it sees, for whoever follows calls live: ids and closed
+ * words, never a number. A reporter must not throw.
+ */
+export interface PhoneCallReports {
+  /** The operator's phone is being dialled for this session. */
+  forwardAttempted(sessionId: string, targetId: string, by: 'model' | 'operator'): void;
+  forwardResult(sessionId: string, targetId: string, reached: 'yes' | 'no'): void;
+  /** A signal of the speech runtime. */
+  runtime(sessionId: string, event: RuntimeEvent): void;
 }
 
 export interface PhoneCallDeps {
@@ -176,6 +190,7 @@ export interface PhoneCallDeps {
   interruptible?: boolean;
   /** Receives failures, never request content. */
   log?: RelayLog;
+  reports?: PhoneCallReports;
 }
 
 type Phase = 'answered' | 'talking' | 'handoff' | 'dialing' | 'bridged' | 'fallback_wait' | 'fallback' | 'ending';
@@ -199,6 +214,8 @@ interface Call {
   /** The runtime session attached to the open relay socket, if any. */
   sessionId?: string;
   forward?: PendingForward;
+  /** The configured target the operator put the call through to; it then stands in for the engine's outcome. */
+  operatorTarget?: string;
   /** The answer to the webhook that put the call in its current phase, for a repeated delivery. */
   replay?: { suffix: string; body: string };
   finishing?: Promise<void>;
@@ -209,6 +226,7 @@ interface Call {
 export interface PhoneCalls {
   readonly routeHandlers: RouteHandlers;
   forward: LiveChannelAdapter['forward'];
+  forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
   /** Calls in the table now. */
   activeCalls(): number;
   /** Refuses new calls and resolves when every call in the table has ended. */
@@ -230,9 +248,21 @@ function httpsBase(value: string | undefined): string | undefined {
   return /^https:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(base) ? base : undefined;
 }
 
-function forwardTargetOf(live: LiveConversation | undefined): string | undefined {
-  const action = live?.outcome()?.action;
+/** Where this call goes: the operator's choice, or the engine's own outcome. Always a configured id, never posted data. */
+function forwardTargetOf(call: Call): string | undefined {
+  if (call.operatorTarget !== undefined) return call.operatorTarget;
+  const action = call.live?.outcome()?.action;
   return action?.type === 'forward' ? action.targetId : undefined;
+}
+
+/** The result of this call's dial, saying when the operator decided it. */
+function forwardResultOf(call: Call, targetId: string, reached: 'yes' | 'no'): ForwardResult {
+  return {
+    targetId,
+    mode: 'cold',
+    reached,
+    ...(call.operatorTarget === undefined ? {} : { by: 'operator' as const }),
+  };
 }
 
 export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
@@ -297,7 +327,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
   const failedForward = (call: Call, messageAfter?: MessageAfterForward): EndHow => ({
     by: 'forward_result',
-    result: { targetId: forwardTargetOf(call.live) ?? '', mode: 'cold', reached: 'no' },
+    result: forwardResultOf(call, forwardTargetOf(call) ?? '', 'no'),
     ...(messageAfter === undefined ? {} : { messageAfter }),
   });
 
@@ -449,6 +479,10 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     call.sessionId = undefined;
     if (mode === 'message_only') {
       const action = call.fallback?.outcome()?.action;
+      // Its message goes into the screening conversation's outcome; it is never finished itself.
+      const how: EndHow = end.reasonCode === OPERATOR_ENDED ? { by: 'operator_ended' } : { by: 'engine' };
+      call.fallback?.discard?.(how);
+      if (how.by === 'operator_ended') return endCall(call, how);
       await endCall(call, failedForward(call, action?.type === 'take_message' ? action.message : undefined));
       return;
     }
@@ -456,7 +490,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       await endCall(call, { by: 'caller_hung_up' });
       return;
     }
-    if (end.handoff?.kind === 'forward' && forwardTargetOf(call.live) !== undefined) {
+    if (end.handoff?.kind === 'forward' && forwardTargetOf(call) !== undefined) {
       // The carrier posts the handoff next; the dial is decided there.
       call.phase = 'handoff';
       call.deadline = clock.now() + STEP_WINDOW_MS;
@@ -513,7 +547,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         sessionId: conversation.sessionId,
         contact: call.contact,
         conversation,
-        onEvent: () => {},
+        onEvent: (event) => deps.reports?.runtime(conversation.sessionId, event),
       });
     } catch (error) {
       warn(error, 'the relay session could not be attached');
@@ -603,6 +637,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
   const beginForward = (call: Call, target: ResolvedTarget): Promise<ForwardResult> =>
     new Promise<ForwardResult>((resolve) => {
+      const sessionId = call.live?.sessionId ?? '';
+      deps.reports?.forwardAttempted(sessionId, target.id, call.operatorTarget === undefined ? 'model' : 'operator');
       let settled = false;
       call.forward = {
         target,
@@ -610,7 +646,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         settle(reached) {
           if (settled) return;
           settled = true;
-          resolve({ targetId: target.id, mode: 'cold', reached });
+          deps.reports?.forwardResult(sessionId, target.id, reached);
+          resolve(forwardResultOf(call, target.id, reached));
         },
       };
       call.phase = 'dialing';
@@ -632,6 +669,31 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       );
     }
     return beginForward(call, target);
+  };
+
+  const forwardNow: PhoneCalls['forwardNow'] = async (sessionId, targetId, opts) => {
+    const talking = (): Call => {
+      const call = [...calls.values()].find((candidate) => candidate.live?.sessionId === sessionId);
+      if (call?.phase !== 'talking' || call.sessionId !== sessionId) {
+        throw new PhoneChannelError('no_call', 'channel.phone-twilio has no talking call for this session');
+      }
+      return call;
+    };
+    talking();
+    const target = await deps.forwardTargets.resolve(targetId);
+    if (target === undefined) {
+      throw new PhoneChannelError('unknown_target', 'channel.phone-twilio has no configured target with this id');
+    }
+    // The call may have ended while the target was looked up. The number is resolved again at the dial.
+    const call = talking();
+    // Set first: the relay's end is handled as soon as it is over, and looks for a target.
+    call.operatorTarget = target.id;
+    try {
+      await runtime.handOff(sessionId, target.id, opts);
+    } catch (error) {
+      call.operatorTarget = undefined;
+      throw error;
+    }
   };
 
   /** Sends the caller back to the relay to leave a message. */
@@ -664,8 +726,9 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     }
     if (call.phase !== 'handoff') return xml(hangup());
 
-    // The target id is the engine's own outcome; the posted data must be well formed and agree with it.
-    const wanted = forwardTargetOf(call.live);
+    // The target id is the engine's own outcome or the operator's choice; the posted data must be well
+    // formed and agree with it.
+    const wanted = forwardTargetOf(call);
     let posted: unknown;
     try {
       posted = JSON.parse(formValue(auth.params, 'HandoffData') ?? '');
@@ -725,7 +788,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     call.forward.settle('yes');
     void finish(call, {
       by: 'forward_result',
-      result: { targetId: call.forward.target.id, mode: 'cold', reached: 'yes' },
+      result: forwardResultOf(call, call.forward.target.id, 'yes'),
     });
     return xml(proceed());
   };
@@ -757,7 +820,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       call.forward.settle('yes');
       call.phase = 'ending';
       call.deadline = undefined;
-      await finish(call, { by: 'forward_result', result: { targetId: target.id, mode: 'cold', reached: 'yes' } });
+      await finish(call, { by: 'forward_result', result: forwardResultOf(call, target.id, 'yes') });
       call.release();
       return xml(hangup());
     }
@@ -787,6 +850,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       ws: Object.freeze({ [PHONE_ROUTES.relay]: relay }),
     }),
     forward,
+    forwardNow,
     activeCalls: () => calls.size,
     async drain() {
       draining = true;

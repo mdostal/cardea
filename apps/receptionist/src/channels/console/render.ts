@@ -9,6 +9,11 @@ export function receptionistLine(text: string): string {
   return `receptionist: ${inert(text)}`;
 }
 
+/** A line the operator put into the conversation (ui-takeover-ops), told apart from the receptionist's own. */
+export function operatorLine(text: string): string {
+  return `[operator] ${inert(text)}`;
+}
+
 export function callerLine(text: string): string {
   return `caller: ${inert(text)}`;
 }

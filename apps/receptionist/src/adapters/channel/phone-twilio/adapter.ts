@@ -14,6 +14,7 @@ export const PHONE_TWILIO_ID = 'channel.phone-twilio';
 export type PhoneTwilioDeps = Omit<PhoneCallDeps, 'host'>;
 
 export interface PhoneTwilioChannel extends LiveChannelAdapter, RoutedAdapterInstance {
+  forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
   /** Calls this receptionist has in progress. */
   activeCalls(): number;
   /** Ends every call now, for a listener that is going away. `dispose` waits for them instead. */
@@ -28,6 +29,7 @@ export function createPhoneTwilioChannel(deps: PhoneTwilioDeps): PhoneTwilioChan
     traits: Object.freeze({ kind: 'live', features: Object.freeze(['audio', 'dtmf'] as const) }),
     routeHandlers: calls.routeHandlers,
     forward: calls.forward,
+    forwardNow: calls.forwardNow,
     activeCalls: calls.activeCalls,
     stop: calls.stop,
 

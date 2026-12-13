@@ -57,7 +57,15 @@ function publicEventImports(src: string): string[] {
 }
 
 /** Directories of the application the public listener must not reach (B3.5, B6b.5), and the operator event stream (ui-sse-stream). */
-const FORBIDDEN_DIRS = ['store', 'adapters', 'capabilities', 'operations', 'control', join('control', 'events-stream')];
+const FORBIDDEN_DIRS = [
+  'store',
+  'adapters',
+  'capabilities',
+  'operations',
+  'control',
+  'takeover',
+  join('control', 'events-stream'),
+];
 
 /** Single modules it must not reach: the capability list, and the composition root that builds the registry and the resolver. */
 const FORBIDDEN_MODULES = ['capabilities', join('core', 'main'), join('core', 'adapters')];

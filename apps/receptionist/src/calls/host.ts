@@ -6,7 +6,7 @@
 //
 // s1-console-channel builds on this host (its composition root wraps it with
 // `composeEvents`); it adds channels, not post-call behaviour.
-import { type ContactRef, type ConversationConfig, createConversation } from '@cardea/conversation';
+import { type ContactRef, type ConversationConfig, createConversation, type ExchangedLine } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
@@ -40,6 +40,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         signal: conversation.signal,
         tick: () => conversation.tick(),
         outcome: () => conversation.outcome(),
+        noteExchange: (line: ExchangedLine) => conversation.noteExchange(line),
         finish(how: EndHow) {
           finished ??= (async () => {
             if (!conversation.outcome() && how.by === 'caller_hung_up') conversation.end('caller_ended');

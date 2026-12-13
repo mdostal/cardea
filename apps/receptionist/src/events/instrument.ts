@@ -26,7 +26,7 @@ import type {
   RuntimeEvent,
 } from '../contracts/index.js';
 import { type ConversationEventBus, emitSafely } from './bus.js';
-import { type EventData, type SESSION_CONTROLS, type SessionRef, untrustedText } from './types.js';
+import { EVENT_ID_PATTERN, type EventData, type SESSION_CONTROLS, type SessionRef, untrustedText } from './types.js';
 
 /** What the host decorator knows about the receptionist and channel it serves. */
 export interface HostEventMeta {
@@ -37,7 +37,12 @@ export interface HostEventMeta {
   modelId?: string;
   rulesHash?: string;
   controls?: readonly (typeof SESSION_CONTROLS)[number][];
+  /** What is only known once the host built the session (its model, its rules); wins over the fields above. */
+  session?(sessionId: string, mode: 'screen' | 'message_only'): SessionEventMeta;
 }
+
+/** The per-session part of `HostEventMeta`. */
+export type SessionEventMeta = Pick<HostEventMeta, 'modelId' | 'rulesHash' | 'controls'>;
 
 /** The decorated host's `begin` also takes the caller label as the channel gives it (untrusted). */
 export type BeginInit = Parameters<ConversationHost['begin']>[0] & { callerLabel?: string };
@@ -45,6 +50,9 @@ export type BeginInit = Parameters<ConversationHost['begin']>[0] & { callerLabel
 export interface EventingHost extends ConversationHost {
   begin(init: BeginInit): Promise<LiveConversation>;
 }
+
+/** An id the event schema would refuse is left out: the session must still show as live without it. */
+const idOrNothing = (id: string | undefined) => (id !== undefined && EVENT_ID_PATTERN.test(id) ? id : undefined);
 
 const textOf = (parts: readonly ContentPart[]): string =>
   parts.map((part) => (part.type === 'text' ? part.text : part.type === 'dtmf' ? part.digits : '')).join('');
@@ -57,7 +65,9 @@ function actionData(outcome: ConversationOutcome): EventData<'action.decided'> {
 }
 
 function endedData(outcome: CallOutcome | undefined, how: EndHow, durationMs: number, turns: number) {
-  const base = { endedBy: how.by, durationMs, turns };
+  // The channel reports an operator's end like any other; the outcome says whose it was.
+  const operator = outcome?.kind === 'ended' && outcome.why === 'operator_ended';
+  const base = { endedBy: operator ? ('operator_ended' as const) : how.by, durationMs, turns };
   if (!outcome) return { ...base, outcome: 'ended' as const };
   switch (outcome.kind) {
     case 'forwarded':
@@ -111,16 +121,22 @@ function instrumentConversation(
     publishAction(inner.outcome());
   }
 
+  const publishEnded = (data: EventData<'session.ended'>) => {
+    publishAction(inner.outcome());
+    if (ended) return;
+    ended = true;
+    emitSafely(bus, { ...ref, type: 'session.ended', data });
+  };
+  const elapsed = () => Math.max(0, clock.now() - startedAt);
+
   return {
+    // Everything this decorator does not act on (the opening line, the contact, the mode) passes through.
+    ...inner,
     get sessionId() {
       return inner.sessionId;
     },
     get signal() {
       return inner.signal;
-    },
-    // The host's fixed greeting; a channel says it before the first turn.
-    get openingLine() {
-      return inner.openingLine;
     },
     handler,
     tick() {
@@ -147,16 +163,16 @@ function instrumentConversation(
         result = await inner.finish(how);
         return result;
       } finally {
-        publishAction(inner.outcome());
-        if (!ended) {
-          ended = true;
-          emitSafely(bus, {
-            ...ref,
-            type: 'session.ended',
-            data: endedData(result, how, Math.max(0, clock.now() - startedAt), turns),
-          });
-        }
+        publishEnded(endedData(result, how, elapsed(), turns));
       }
+    },
+    // Not finished, so there is no call record of its own: only the live view is told it is over.
+    discard(how = { by: 'engine' }) {
+      inner.discard?.(how);
+      const base = { endedBy: how.by, durationMs: elapsed(), turns };
+      if (how.by === 'operator_ended') publishEnded({ ...base, outcome: 'ended', why: 'operator_ended' });
+      else if (inner.outcome()?.action.type !== 'take_message') publishEnded({ ...base, outcome: 'ended' });
+      else publishEnded({ ...base, outcome: 'message_taken', why: 'forward_failed' });
     },
   };
 }
@@ -169,17 +185,19 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
       const conversation = await host.begin(rest);
       const ref: SessionRef = { scopeId: meta.scopeId, sessionId: conversation.sessionId, channel: meta.channel };
       const contact: ContactRef = init.contact;
+      const mode = init.mode ?? 'screen';
+      const known = { ...meta, ...meta.session?.(conversation.sessionId, mode) };
       emitSafely(bus, {
         ...ref,
         type: 'session.started',
         data: {
           contactId: contact.contactId,
           assurance: contact.assurance,
-          mode: init.mode ?? 'screen',
-          runtimeId: meta.runtimeId,
-          modelId: meta.modelId,
-          rulesHash: meta.rulesHash,
-          controls: [...(meta.controls ?? [])],
+          mode,
+          runtimeId: idOrNothing(known.runtimeId),
+          modelId: idOrNothing(known.modelId),
+          rulesHash: known.rulesHash,
+          controls: [...(known.controls ?? [])],
         },
         untrusted: callerLabel === undefined ? undefined : { caller: untrustedText(callerLabel, 'party') },
       });
@@ -262,6 +280,35 @@ export function runtimeEventSink(
 /** A recording control whose `stop` also says why; the reason defaults to the caller's request. */
 export interface EventingRecordingControl extends RecordingControl {
   stop(sessionId: string, reason?: 'caller_request' | 'operator'): Promise<void>;
+}
+
+/** The steps of a forward that does not pass through `LiveChannelAdapter.forward`: the phone's own dial, or a simulated one. */
+export interface ForwardReports {
+  attempted(sessionId: string, targetId: string, by: 'model' | 'operator', mode?: 'cold' | 'simulated'): void;
+  result(sessionId: string, targetId: string, reached: 'yes' | 'no' | 'unknown', mode?: 'cold' | 'simulated'): void;
+}
+
+/** Publishes those steps: ids and closed words only, for a session the bus knows as live. */
+export function forwardReports(bus: ConversationEventBus): ForwardReports {
+  return {
+    attempted(sessionId, targetId, by, mode = 'cold') {
+      const ref = bus.session(sessionId);
+      if (ref) emitSafely(bus, { ...ref, type: 'forward.attempted', data: { targetId, mode, by } });
+    },
+    result(sessionId, targetId, reached, mode = 'cold') {
+      const ref = bus.session(sessionId);
+      if (ref) emitSafely(bus, { ...ref, type: 'forward.result', data: { targetId, mode, reached, failed: false } });
+    },
+  };
+}
+
+/** Publishes a recording stop that already took effect (`RecordingControlDeps.onChange`). */
+export function recordingReports(bus: ConversationEventBus) {
+  return (change: { sessionId: string } & EventData<'recording.state'>): void => {
+    const { sessionId, from, to, reason } = change;
+    const ref = bus.session(sessionId);
+    if (ref) emitSafely(bus, { ...ref, type: 'recording.state', data: { from, to, reason } });
+  };
 }
 
 /** Wraps the recording stop control: `recording.state` once the stop took effect. */

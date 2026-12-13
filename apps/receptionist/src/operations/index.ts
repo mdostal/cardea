@@ -3,6 +3,13 @@
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsListOperation, callsShowOperation } from './ops/calls.js';
+import {
+  callsLiveEndOperation,
+  callsLiveForwardOperation,
+  callsLiveReleaseOperation,
+  callsLiveSayOperation,
+  callsLiveTakeOperation,
+} from './ops/calls-live.js';
 import { callsRecordingStopOperation } from './ops/calls-recording.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
@@ -63,6 +70,11 @@ export const ALL_OPERATIONS = [
   uiSessionsListOperation,
   uiSessionsRevokeOperation,
   callsRecordingStopOperation,
+  callsLiveSayOperation,
+  callsLiveTakeOperation,
+  callsLiveReleaseOperation,
+  callsLiveForwardOperation,
+  callsLiveEndOperation,
   wizardNextOperation,
   numbersSearchOperation,
   numbersBuyOperation,

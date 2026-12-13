@@ -200,6 +200,11 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
               yield event;
             }
           }
+          // Nobody answers the turn (an operator holds the conversation): the caller is still told.
+          if (acknowledge && !signal.aborted) {
+            const parts = [{ type: 'text' as const, text: STOP_ACKNOWLEDGEMENT, origin: 'system_notice' as const }];
+            yield { type: 'reply' as const, reply: { sessionId, parts } };
+          }
         } finally {
           notice = undefined;
         }

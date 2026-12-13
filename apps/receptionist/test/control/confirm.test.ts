@@ -21,6 +21,9 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
+  'calls.live.take': { slug: 'studio', session_id: 'call-1' },
+  'calls.live.forward': { slug: 'studio', session_id: 'call-1', target_id: 'operator' },
+  'calls.live.end': { slug: 'studio', session_id: 'call-1' },
   'numbers.buy': { slug: 'studio', country: 'US', number: '+14155550100' },
   'numbers.bind': { slug: 'studio' },
   'ui.sessions.revoke': { id: 'ui_0123456789abcdef' },
@@ -46,6 +49,9 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'calls.recording.stop') {
         return { session_id: 'call-1', recording: 'stopped', changed: true };
       }
+      if (op.name === 'calls.live.take') return { session_id: 'call-1', mode: 'operator' };
+      if (op.name === 'calls.live.forward') return { session_id: 'call-1', target_id: 'operator', simulated: false };
+      if (op.name === 'calls.live.end') return { session_id: 'call-1', ended: true, changed: true };
       if (op.name === 'numbers.buy') {
         return { receptionist: 'studio', number: '+15550100001', how: 'bought', next: 'cardea numbers bind studio' };
       }

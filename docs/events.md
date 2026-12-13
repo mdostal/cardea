@@ -38,6 +38,8 @@ The bus validates every event against its schema before it numbers it; an event 
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
 
+While an operator holds a conversation ([takeover.md](takeover.md)), `turn.heard` goes on and the operator's lines are `reply.spoken` with `by: operator`. A forward or an end the operator asked for has `by: operator` on `forward.attempted` and `operator_ended` as the `why` and `endedBy` of `session.ended`.
+
 A conversation that ends with a message gives, in order: `session.started`, then `turn.heard` and `reply.spoken` for each turn, then `action.decided`, `message.taken` and `session.ended`. `test/fixtures/events/` holds two recorded conversations, one forwarded and one with a message taken.
 
 Events name a forward target by its id only. No phone number, rules text, prompt or key is ever put in an event; `test/events/no-leak.test.ts` checks the recorded fixtures for all of these.
@@ -75,6 +77,8 @@ stop();
 - A subscriber sees only its own receptionist's events. `subscribeAll` (every receptionist) is for process-wide sinks such as a log writer, not for anything a user reads.
 - Delivery is synchronous and never awaited. A listener that throws, rejects or never settles does not delay a turn or reach the conversation; the error is counted in `bus.stats().listenerErrors`. Do slow work (writing, sending) after handing the event to your own queue.
 - A reader that joins late or reconnects calls `journal.since(scopeId, sessionId, afterSeq)`. It returns the events after `afterSeq`; if some were dropped because the session went over `maxEventsPerSession`, it also returns a `gap` saying which `seq` numbers are gone. `journal.liveSessions(scopeId)` lists sessions in progress. An ended session stays readable for `graceMs`, then is dropped.
+
+In the running service (`cardea start`) there is one bus and one journal (`src/core/live-side.ts`). Every receptionist on the stored phone path publishes on them, with its slug as the `scopeId`, so `calls.live.list`, `calls.events` and the event stream show its calls, and its calls are stored with their events. When a forward failed, the message the caller then leaves is a conversation of its own in the live list; its events are live only, and the message is in the outcome of the first one.
 
 ## Where events come from
 

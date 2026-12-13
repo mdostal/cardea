@@ -7,6 +7,8 @@ export interface SurfaceExclusion {
   why_not_mcp?: string;
 }
 
+const STEERED_BY_A_PERSON = 'a live call is steered by a person; an AI client can be misled by caller text';
+
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
   {
     name: 'init',
@@ -62,5 +64,29 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
       'Safety-critical approvals must be confirmed by a human at an interactive TTY, never applied over the HTTP API (D41).',
     why_not_mcp:
       'An LLM or MCP client must never approve its own pending safety-critical change; approval requires a human at a TTY (D41).',
+  },
+  {
+    name: 'calls.live.say',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator steers a live call from the operator API and the CLI.',
+    why_not_mcp: STEERED_BY_A_PERSON,
+  },
+  {
+    name: 'calls.live.take',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator steers a live call from the operator API and the CLI.',
+    why_not_mcp: STEERED_BY_A_PERSON,
+  },
+  {
+    name: 'calls.live.forward',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator steers a live call from the operator API and the CLI.',
+    why_not_mcp: STEERED_BY_A_PERSON,
   },
 ];

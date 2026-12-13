@@ -29,6 +29,14 @@ export class OperationError extends Error {
   override name = 'OperationError';
 }
 
+/**
+ * A refusal whose message is fixed text: no input, no outside text and no secret in it. The operator
+ * API returns the message of these and of no other failure.
+ */
+export class RefusedOperationError extends OperationError {
+  override name = 'RefusedOperationError';
+}
+
 /** The token lacks a required scope or is not permitted to act on the addressed receptionist (B6b.26). */
 export class ForbiddenOperationError extends OperationError {
   override name = 'ForbiddenOperationError';

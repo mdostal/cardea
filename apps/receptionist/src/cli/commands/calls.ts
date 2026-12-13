@@ -3,14 +3,28 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';
 import { callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
+import {
+  callsLiveEndOperation,
+  callsLiveForwardOperation,
+  callsLiveReleaseOperation,
+  callsLiveSayOperation,
+  callsLiveTakeOperation,
+} from '../../operations/ops/calls-live.js';
 import { callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
 
+const sessionArg = {
+  name: 'id',
+  field: 'session_id',
+  description: 'the live session id, from cardea calls live',
+} as const;
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 
 export function registerCommands(program: Command): void {
   const calls = program
     .command('calls')
-    .description("Read a receptionist's call records, live calls and call events; stop a live call's recording.");
+    .description(
+      "Read a receptionist's call records, live calls and call events; steer a live call; stop its recording.",
+    );
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
   registerOperationCommand(calls, callsShowOperation, {
     name: 'show',
@@ -32,9 +46,20 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(calls, callsRecordingStopOperation, {
     name: 'recording-stop',
-    arguments: [
-      slugArg,
-      { name: 'id', field: 'session_id', description: 'the live session id, from cardea calls live' },
+    arguments: [slugArg, sessionArg],
+  });
+  registerOperationCommand(calls, callsLiveSayOperation, {
+    name: 'say',
+    arguments: [slugArg, sessionArg, { name: 'line', field: 'line', description: 'the line to speak, in quotes' }],
+  });
+  registerOperationCommand(calls, callsLiveTakeOperation, { name: 'take', arguments: [slugArg, sessionArg] });
+  registerOperationCommand(calls, callsLiveReleaseOperation, { name: 'release', arguments: [slugArg, sessionArg] });
+  registerOperationCommand(calls, callsLiveForwardOperation, {
+    name: 'forward',
+    arguments: [slugArg, sessionArg],
+    options: [
+      { flags: '--target <id>', field: 'target_id', description: 'a configured forward target (default: the first)' },
     ],
   });
+  registerOperationCommand(calls, callsLiveEndOperation, { name: 'end', arguments: [slugArg, sessionArg] });
 }

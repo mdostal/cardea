@@ -148,7 +148,7 @@ function guardNetwork(outbound: string[]): () => void {
   };
 }
 
-export function fakeInstall(opts: { twilio?: FakeTwilioOptions } = {}): FakeInstall {
+export function fakeInstall(opts: { twilio?: FakeTwilioOptions; env?: NodeJS.ProcessEnv } = {}): FakeInstall {
   const outbound: string[] = [];
   const unguard = guardNetwork(outbound);
   const root = process.env.CARDEA_HOME ?? '';
@@ -179,7 +179,7 @@ export function fakeInstall(opts: { twilio?: FakeTwilioOptions } = {}): FakeInst
     listen: { operator: { host: '127.0.0.1', port: 0 }, public: { host: '127.0.0.1', port: 0 } },
     logger: createLogger({ destination }),
   };
-  const env: NodeJS.ProcessEnv = { CARDEA_HOME: home, CARDEA_TEST: '1' };
+  const env: NodeJS.ProcessEnv = { ...opts.env, CARDEA_HOME: home, CARDEA_TEST: '1' };
   const { services, registry } = cliWiring(env, seams);
   const start = cliStartService(env, seams);
   const started: StartedService[] = [];
