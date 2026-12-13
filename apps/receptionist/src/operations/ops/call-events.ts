@@ -159,7 +159,7 @@ function liveResult(
   afterSeq: number,
   limit: number,
 ) {
-  const events = markStored(read.events).slice(0, limit);
+  const events = markStored(read.events, read.stoppedBefore).slice(0, limit);
   return {
     session_id: id,
     source: 'live' as const,

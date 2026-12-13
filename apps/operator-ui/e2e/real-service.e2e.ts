@@ -222,6 +222,31 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   }
   await page.getByRole('heading', { level: 1, name: 'Devices' }).waitFor();
   step('calls, messages, settings, approvals, the setup wizard and the devices page loaded');
+
+  // A typed test conversation from the Talk page, with the same receptionist and a simulated forward.
+  p.h.script([
+    { say: 'Thank you, Riley. What is the call about?', action: null },
+    {
+      facts: { name: 'Riley Sample', company: 'Example Publishing', reason: 'a book design project' },
+      say: 'That sounds like a good fit.',
+      action: { type: 'forward', targetId: 'operator' },
+    },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Talk' }).tap();
+  await page.getByRole('button', { name: 'Start', exact: true }).tap();
+  const said = page.getByLabel('What you say');
+  await said.waitFor();
+  expect(await page.getByRole('log').innerText()).toMatch(/\w{3}/);
+  step('started a test conversation; the opening line is in the transcript');
+  for (const text of ['Hello, this is Riley Sample from Example Publishing.', 'It is about a book design project.']) {
+    await said.fill(text);
+    await page.getByRole('button', { name: 'Say', exact: true }).tap();
+    await line(page, text).waitFor();
+  }
+  await shoot(page, '11-talk');
+  await page.getByText(`Would forward to ${FORWARD_LABEL} (simulated).`).waitFor();
+  await shoot(page, '12-talk-outcome');
+  step('held a typed conversation to a simulated forward');
   expect(p.h.outbound).toEqual([]);
   expect(problems).toEqual([]);
 });

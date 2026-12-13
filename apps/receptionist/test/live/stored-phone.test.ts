@@ -43,6 +43,7 @@ describe('live events on the stored phone path', () => {
     expect(during.source).toBe('live');
     expect(during.events.map((e) => e.type)).toEqual([
       'session.started',
+      'reply.spoken',
       'turn.heard',
       'reply.spoken',
       'turn.heard',
@@ -74,6 +75,7 @@ describe('live events on the stored phone path', () => {
     expect(stored.source).toBe('store');
     expect(stored.events.map((e) => e.type)).toEqual([
       'session.started',
+      'reply.spoken',
       'turn.heard',
       'reply.spoken',
       'turn.heard',

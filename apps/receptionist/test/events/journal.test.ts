@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus, createLiveJournal, type NewConversationEvent } from '../../src/events/index.js';
+import { markStored } from '../../src/events/sqlite-event-store.js';
 import { CHANNEL, fakeClock } from '../support/record-events.js';
 
 const started = (scopeId: string, sessionId: string): NewConversationEvent => ({
@@ -25,6 +26,30 @@ const ended = (scopeId: string, sessionId: string): NewConversationEvent => ({
 });
 
 describe('live journal', () => {
+  it('remembers a recording stop after its event is evicted or already read', () => {
+    const clock = fakeClock();
+    const bus = createEventBus({ clock });
+    const journal = createLiveJournal(bus, { maxEventsPerSession: 3, graceMs: 60_000, clock });
+    bus.publish(started('rc-a', 's-1')); // 1
+    bus.publish({
+      scopeId: 'rc-a',
+      sessionId: 's-1',
+      channel: CHANNEL,
+      type: 'recording.state',
+      data: { from: 'recording', to: 'stopped', reason: 'caller_request' },
+    }); // 2
+    for (let turn = 1; turn <= 5; turn++) bus.publish(heard('rc-a', 's-1', turn)); // 3..7
+
+    const kept = journal.drain('s-1');
+    expect(kept?.events.map((e) => e.seq)).toEqual([5, 6, 7]);
+    expect(kept?.stoppedBefore).toBe(true);
+    // So no turn after the stop is marked as kept, though the stop itself is gone from the journal.
+    expect(markStored(kept?.events ?? [], kept?.stoppedBefore).map((e) => e.stored)).toEqual([false, false, false]);
+    expect(journal.stoppedAt('s-1', 1)).toBe(false);
+    expect(journal.stoppedAt('s-1', 2)).toBe(false);
+    expect(journal.stoppedAt('s-1', 3)).toBe(true);
+  });
+
   it('bounded, resumable, dropped after grace', () => {
     const clock = fakeClock();
     const bus = createEventBus({ clock });

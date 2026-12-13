@@ -17,6 +17,8 @@ export interface JournalGap {
 export interface JournalRead {
   events: ConversationEvent[];
   gap?: JournalGap;
+  /** Recording had been stopped before the first of `events`, by an event read earlier or evicted. */
+  stoppedBefore?: boolean;
 }
 
 export interface LiveSessionSummary extends SessionRef {
@@ -29,6 +31,8 @@ export interface LiveJournal {
   since(scopeId: string, sessionId: string, afterSeq: number): JournalRead | undefined;
   /** The receptionist's sessions that have not ended. */
   liveSessions(scopeId: string): LiveSessionSummary[];
+  /** Whether recording was stopped when the event with `seq` was published; text is then not kept. */
+  stoppedAt(sessionId: string, seq: number): boolean;
   /** The events to persist at call end. The session stays readable until its grace time passes. */
   drain(sessionId: string): JournalRead | undefined;
   /** Stops listening to the bus. */
@@ -47,6 +51,8 @@ interface Entry {
   events: ConversationEvent[];
   evicted: number;
   lastEvictedSeq: number;
+  /** Each recording change, kept when its event is evicted: what follows a stop is never stored. */
+  stops: { seq: number; stopped: boolean }[];
   endedAt?: number;
 }
 
@@ -62,12 +68,17 @@ export function createLiveJournal(bus: ConversationEventBus, opts: LiveJournalOp
     }
   };
 
+  const stoppedAt = (entry: Entry, seq: number): boolean =>
+    entry.stops.findLast((change) => change.seq < seq)?.stopped ?? false;
+
   const read = (entry: Entry, afterSeq: number): JournalRead => {
     const events = entry.events.filter((e) => e.seq > afterSeq);
+    const first = events[0];
+    const before = first !== undefined && stoppedAt(entry, first.seq) ? { stoppedBefore: true } : {};
     if (entry.evicted > 0 && afterSeq < entry.lastEvictedSeq) {
-      return { events, gap: { afterSeq, throughSeq: entry.lastEvictedSeq, evicted: entry.evicted } };
+      return { events, ...before, gap: { afterSeq, throughSeq: entry.lastEvictedSeq, evicted: entry.evicted } };
     }
-    return { events };
+    return { events, ...before };
   };
 
   const unsubscribe = bus.subscribeAll((event) => {
@@ -80,12 +91,16 @@ export function createLiveJournal(bus: ConversationEventBus, opts: LiveJournalOp
         events: [],
         evicted: 0,
         lastEvictedSeq: 0,
+        stops: [],
       };
       entries.set(event.sessionId, entry);
     }
     // A session id is unique per receptionist; never mix another receptionist's events in (D10).
     if (entry.ref.scopeId !== event.scopeId) return;
     entry.events.push(event);
+    if (event.type === 'recording.state') {
+      entry.stops.push({ seq: event.seq, stopped: event.data.to === 'stopped' });
+    }
     while (entry.events.length > opts.maxEventsPerSession) {
       const dropped = entry.events.shift() as ConversationEvent;
       entry.evicted += 1;
@@ -106,6 +121,10 @@ export function createLiveJournal(bus: ConversationEventBus, opts: LiveJournalOp
       return [...entries.values()]
         .filter((e) => e.ref.scopeId === scopeId && e.endedAt === undefined)
         .map((e) => ({ ...e.ref, startedAt: e.startedAt, lastSeq: e.events.at(-1)?.seq ?? e.lastEvictedSeq }));
+    },
+    stoppedAt(sessionId, seq) {
+      const entry = entries.get(sessionId);
+      return entry !== undefined && stoppedAt(entry, seq);
     },
     drain(sessionId) {
       prune();

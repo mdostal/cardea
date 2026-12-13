@@ -12,7 +12,7 @@ import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/co
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { OutcomeSink } from '../contracts/index.js';
-import { composeEvents, recordingReports } from '../events/index.js';
+import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { writeAudit } from '../log/audit.js';
 import type { RecordingStopAccess } from '../operations/types.js';
@@ -63,7 +63,15 @@ export interface ReceptionistRuntimeDeps {
   registry: Registry;
   settings: Pick<StoredSettingsAccess, 'document'>;
   /** The path the conversations arrive on, for the recording decision and the call record. */
-  path: { channelId: string; runtimeId: string; runtimeAudioRecording: boolean };
+  path: {
+    channelId: string;
+    /** `message` for a typed conversation; a spoken one is `live`, the default. */
+    channelKind?: 'message' | 'live';
+    runtimeId: string;
+    runtimeAudioRecording: boolean;
+    /** What the caller really hears first, given the host's opening line; the line itself when absent. */
+    opening?: HostEventMeta['opening'];
+  };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
   limits: ConversationLimits;
@@ -314,9 +322,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         meta: {
           // The live operations and the event stream address a receptionist by its slug.
           scopeId: slug,
-          channel: { id: deps.path.channelId, kind: 'live' },
+          channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
           clock,
           runtimeId: deps.path.runtimeId,
+          opening: deps.path.opening ?? ((line) => line),
           session: (sessionId, mode) => {
             const begun = started.get(sessionId);
             return {
