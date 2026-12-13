@@ -15,7 +15,8 @@ describe('M5.91 writer role provenance', () => {
     ];
 
     for (const [role, expected, forged] of cases) {
-      const g = memory.graph!(role);
+      const g = memory.graph?.(role);
+      if (g === undefined) throw new Error('expected graph');
       const input = {
         id: `node-${role}`,
         kind: 'note',

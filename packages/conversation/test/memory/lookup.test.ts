@@ -6,7 +6,8 @@ describe('M5.6 normalised key lookup', () => {
   it('exact lookup on normalised keys', async () => {
     const kv = createInMemoryStorage().forAdapter('memory.builtin');
     const memory = createBuiltinMemory(kv, { graph: createMemoryGraphStorage() });
-    const g = memory.graph!('operator');
+    const g = memory.graph?.('operator');
+    if (g === undefined) throw new Error('expected graph');
 
     await g.upsertNode({ id: 'contact-1', kind: 'note', title: 'Example Contact' });
     await g.setKeys('contact-1', [

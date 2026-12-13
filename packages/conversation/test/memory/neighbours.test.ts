@@ -6,7 +6,8 @@ describe('M5.5 graph neighbours', () => {
   it('validity window and cycle', async () => {
     const kv = createInMemoryStorage().forAdapter('memory.builtin');
     const memory = createBuiltinMemory(kv, { graph: createMemoryGraphStorage() });
-    const g = memory.graph!('operator');
+    const g = memory.graph?.('operator');
+    if (g === undefined) throw new Error('expected graph');
 
     for (const id of ['n-a', 'n-b', 'n-c', 'n-expired']) {
       await g.upsertNode({ id, kind: 'note', title: id });

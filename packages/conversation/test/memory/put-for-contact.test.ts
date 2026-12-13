@@ -13,7 +13,7 @@ describe('M5.92 putForContact', () => {
     const claimed: ContactRef = { contactId, assurance: 'claimed' };
     const other: ContactRef = { contactId: 'ct_example000000000000000002', assurance: 'carrier_attested' };
 
-    await memory.putForContact!(contactId, 'plan', 'pro-annual');
+    await memory.putForContact?.(contactId, 'plan', 'pro-annual');
 
     expect(await memory.get('plan', { contact: attested })).toBe('pro-annual');
     expect((await memory.entry('plan', { contact: attested }))?.provenance).toBe('operator');

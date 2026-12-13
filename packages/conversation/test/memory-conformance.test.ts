@@ -25,7 +25,12 @@ import {
   type TrustedRules,
   type Turn,
 } from '../src/index.js';
-import { createBuiltinMemory, createMemoryGraphStorage, type MemoryGraphStorage, memoryBuiltin } from '../src/public.js';
+import {
+  createBuiltinMemory,
+  createMemoryGraphStorage,
+  type MemoryGraphStorage,
+  memoryBuiltin,
+} from '../src/public.js';
 import {
   type AdapterUnderTest,
   createInMemoryStorage,

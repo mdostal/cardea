@@ -7,7 +7,8 @@ describe('M5.3 graph visibility', () => {
     const kv = createInMemoryStorage().forAdapter('memory.builtin');
     const graphStorage = createMemoryGraphStorage();
     const memory = createBuiltinMemory(kv, { graph: graphStorage });
-    const g = memory.graph!('operator');
+    const g = memory.graph?.('operator');
+    if (g === undefined) throw new Error('expected graph');
 
     const defaultNode = await g.upsertNode({
       id: 'default-priv',
@@ -38,6 +39,6 @@ describe('M5.3 graph visibility', () => {
     expect(await memory.public().list()).toEqual([]);
     expect(await memory.public().get('default-priv')).toBeUndefined();
     expect(await memory.public().get('tampered-node')).toBeUndefined();
-    expect(await memory.public().search!('raretoken123')).toEqual([]);
+    expect(await memory.public().search?.('raretoken123')).toEqual([]);
   });
 });

@@ -6,7 +6,8 @@ describe('M5.7 node validation', () => {
   it('validation table', async () => {
     const kv = createInMemoryStorage().forAdapter('memory.builtin');
     const memory = createBuiltinMemory(kv, { graph: createMemoryGraphStorage() });
-    const g = memory.graph!('operator');
+    const g = memory.graph?.('operator');
+    if (g === undefined) throw new Error('expected graph');
 
     const tooManyProps: Record<string, string> = {};
     for (let i = 0; i < 33; i++) tooManyProps[`k${i}`] = `v${i}`;

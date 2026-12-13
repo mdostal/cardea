@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createBuiltinMemory, createMemoryGraphStorage, type PublicEntry, PublicEntrySchema } from '../../src/public.js';
+import {
+  createBuiltinMemory,
+  createMemoryGraphStorage,
+  type PublicEntry,
+  PublicEntrySchema,
+} from '../../src/public.js';
 import { createInMemoryStorage } from '../../src/testing/index.js';
 
 describe('M5.4 public search isolation', () => {
@@ -17,7 +22,9 @@ describe('M5.4 public search isolation', () => {
     };
     await memory.put('faq-narwhal', entry, { visibility: 'public', provenance: 'operator' });
 
-    const g = memory.graph!('operator');
+    const g = memory.graph?.('operator');
+    const pubSearch = memory.public().search;
+    if (g === undefined || pubSearch === undefined) throw new Error('expected graph and search');
     await g.upsertNode({
       id: 'private-narwhal',
       kind: 'note',
@@ -26,12 +33,12 @@ describe('M5.4 public search isolation', () => {
       visibility: 'private',
     });
 
-    const beforeDelete = await memory.public().search!(rare, { limit: 5 });
+    const beforeDelete = await pubSearch(rare, { limit: 5 });
     expect(beforeDelete).toEqual([entry]);
     expect(PublicEntrySchema.safeParse(beforeDelete[0]).success).toBe(true);
 
     await g.removeNode('private-narwhal');
-    const afterDelete = await memory.public().search!(rare, { limit: 5 });
+    const afterDelete = await pubSearch(rare, { limit: 5 });
     expect(afterDelete).toEqual(beforeDelete);
   });
 });

@@ -526,7 +526,8 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
 
     h.it('search: public().search returns only PublicEntry and never a private node', async () => {
       const memory = await (await fixture()).open('scope-a', LIVE);
-      if (!memory.features().search || memory.public().search === undefined) return;
+      const pubSearch = memory.public().search;
+      if (!memory.features().search || pubSearch === undefined) return;
       const rare = 'quokka9471';
       const pubEntry: PublicEntry = {
         ...ENTRY,
@@ -544,7 +545,7 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
           visibility: 'private',
         });
       }
-      const hits = await memory.public().search!(rare, { limit: 5 });
+      const hits = await pubSearch(rare, { limit: 5 });
       expect(hits).toEqual([pubEntry]);
       expect(Object.keys(hits[0] ?? {}).sort()).toEqual(['body', 'id', 'kind', 'title', 'updated_at']);
     });
@@ -610,30 +611,33 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
       expect(depth3.map((n) => n.id).sort()).toEqual(['c-2', 'c-3']);
     });
 
-    h.it('erase: forget(contact) leaves nothing reachable for that contact and nothing changed for another', async () => {
-      const memory = await (await fixture()).open('scope-a', LIVE);
-      if (!memory.features().erase || memory.forget === undefined) return;
-      await memory.put('last_call', 'Contact 1 call', { contact: ATTESTED });
-      await memory.put('last_call', 'Contact 2 call', { contact: OTHER_ATTESTED });
-      if (memory.features().graph && memory.graph !== undefined) {
-        const g = memory.graph('operator');
-        await g.upsertNode({ id: 'p-1', kind: 'note', title: 'Person 1', contactId: ATTESTED.contactId });
-        await g.setKeys('p-1', [{ kind: 'email', value: 'p1@example.com' }]);
-        await g.upsertNode({ id: 'p-2', kind: 'note', title: 'Person 2', contactId: OTHER_ATTESTED.contactId });
-        await g.setKeys('p-2', [{ kind: 'email', value: 'p2@example.com' }]);
-      }
+    h.it(
+      'erase: forget(contact) leaves nothing reachable for that contact and nothing changed for another',
+      async () => {
+        const memory = await (await fixture()).open('scope-a', LIVE);
+        if (!memory.features().erase || memory.forget === undefined) return;
+        await memory.put('last_call', 'Contact 1 call', { contact: ATTESTED });
+        await memory.put('last_call', 'Contact 2 call', { contact: OTHER_ATTESTED });
+        if (memory.features().graph && memory.graph !== undefined) {
+          const g = memory.graph('operator');
+          await g.upsertNode({ id: 'p-1', kind: 'note', title: 'Person 1', contactId: ATTESTED.contactId });
+          await g.setKeys('p-1', [{ kind: 'email', value: 'p1@example.com' }]);
+          await g.upsertNode({ id: 'p-2', kind: 'note', title: 'Person 2', contactId: OTHER_ATTESTED.contactId });
+          await g.setKeys('p-2', [{ kind: 'email', value: 'p2@example.com' }]);
+        }
 
-      await memory.forget(ATTESTED.contactId);
-      expect(await memory.get('last_call', { contact: ATTESTED })).toBeUndefined();
-      expect(await memory.get('last_call', { contact: OTHER_ATTESTED })).toBe('Contact 2 call');
-      if (memory.features().graph && memory.graph !== undefined) {
-        const g = memory.graph('operator');
-        expect(await g.getNode('p-1')).toBeUndefined();
-        expect(await g.lookup('email', 'p1@example.com')).toEqual([]);
-        expect((await g.getNode('p-2'))?.id).toBe('p-2');
-        expect((await g.lookup('email', 'p2@example.com')).map((n) => n.id)).toEqual(['p-2']);
-      }
-    });
+        await memory.forget(ATTESTED.contactId);
+        expect(await memory.get('last_call', { contact: ATTESTED })).toBeUndefined();
+        expect(await memory.get('last_call', { contact: OTHER_ATTESTED })).toBe('Contact 2 call');
+        if (memory.features().graph && memory.graph !== undefined) {
+          const g = memory.graph('operator');
+          expect(await g.getNode('p-1')).toBeUndefined();
+          expect(await g.lookup('email', 'p1@example.com')).toEqual([]);
+          expect((await g.getNode('p-2'))?.id).toBe('p-2');
+          expect((await g.lookup('email', 'p2@example.com')).map((n) => n.id)).toEqual(['p-2']);
+        }
+      },
+    );
 
     h.it('export: yields every node, key and edge once', async () => {
       const memory = await (await fixture()).open('scope-a', LIVE);

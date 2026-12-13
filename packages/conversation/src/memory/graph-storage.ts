@@ -129,19 +129,16 @@ export function createMemoryGraphStorage(): MemoryGraphStorage {
     async listNodes(opts = {}) {
       let rows = [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id));
       if (opts.kind !== undefined) rows = rows.filter((r) => r.kind === opts.kind);
-      if (opts.after !== undefined) rows = rows.filter((r) => r.id > opts.after!);
+      const after = opts.after;
+      if (after !== undefined) rows = rows.filter((r) => r.id > after);
       if (opts.limit !== undefined) rows = rows.slice(0, Math.max(0, opts.limit));
       return rows.map((r) => ({ ...r, props: { ...r.props } }));
     },
     async allNodes() {
-      return [...nodes.values()]
-        .sort((a, b) => a.id.localeCompare(b.id))
-        .map((r) => ({ ...r, props: { ...r.props } }));
+      return [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id)).map((r) => ({ ...r, props: { ...r.props } }));
     },
     async nodesByContact(contactId) {
-      return [...nodes.values()]
-        .filter((r) => r.contactId === contactId)
-        .map((r) => ({ ...r, props: { ...r.props } }));
+      return [...nodes.values()].filter((r) => r.contactId === contactId).map((r) => ({ ...r, props: { ...r.props } }));
     },
 
     async replaceKeys(nodeId, rows) {
@@ -196,7 +193,8 @@ export function createMemoryGraphStorage(): MemoryGraphStorage {
     async deleteEdgesForNode(nodeId) {
       let removed = 0;
       for (let i = edges.length - 1; i >= 0; i--) {
-        if (edges[i]!.from === nodeId || edges[i]!.to === nodeId) {
+        const edge = edges[i];
+        if (edge !== undefined && (edge.from === nodeId || edge.to === nodeId)) {
           edges.splice(i, 1);
           removed++;
         }

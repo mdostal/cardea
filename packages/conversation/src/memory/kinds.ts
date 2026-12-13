@@ -2,12 +2,7 @@
 // The engine holds only the generic `note` kind; applications register their
 // own kinds at startup without changing the storage schema.
 import { z } from 'zod';
-import {
-  type KnowledgeNodeInput,
-  type KnowledgePropValue,
-  type MemoryVisibility,
-  readVisibility,
-} from './contract.js';
+import { type KnowledgeNodeInput, type KnowledgePropValue, type MemoryVisibility, readVisibility } from './contract.js';
 
 export const KNOWLEDGE_ID_PATTERN = /^[a-z0-9-]{1,64}$/;
 export const KNOWLEDGE_TITLE_MAX_CHARS = 200;
@@ -98,7 +93,10 @@ export function validateNode(input: KnowledgeNodeInput): ValidatedNodeInput {
   if (propKeys.length > KNOWLEDGE_PROPS_MAX_KEYS) {
     throw new KnowledgeValidationError('props', `at most ${KNOWLEDGE_PROPS_MAX_KEYS} properties allowed`);
   }
-  const propsSchema = kinds.get(input.kind)!;
+  const propsSchema = kinds.get(input.kind);
+  if (propsSchema === undefined) {
+    throw new KnowledgeValidationError('kind', `unregistered kind "${String(input.kind)}"`);
+  }
   const parsedProps = propsSchema.safeParse(rawProps);
   if (!parsedProps.success) {
     throw new KnowledgeValidationError('props', parsedProps.error.issues[0]?.message ?? 'invalid properties');
