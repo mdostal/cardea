@@ -2,7 +2,7 @@
 
 How a receptionist takes a phone call: what the caller hears, what the operator's phone does, and what is recorded. The adapter is `channel.phone-twilio` (`apps/receptionist/src/adapters/channel/phone-twilio/`); it speaks through `voice_runtime.carrier_speech`, so the carrier turns speech into text and text into speech and Cardea only ever handles text.
 
-The carrier account, the number, the model and the public address are set up by Cardea's setup wizard. The wizard path for phone calls is not in this version yet; until it lands, the adapter is built but not registered, and a call can be taken only through the development launcher at the end of this page.
+The carrier account, the number, the model and the public address are set up by Cardea's setup wizard, and `cardea start` then serves the receptionist's calls from what the wizard stored; see [`first-receptionist.md`](first-receptionist.md). The development launcher at the end of this page serves the same channel from a config file, with no instance home.
 
 ## How a call flows
 
@@ -61,7 +61,7 @@ None of these is a Cardea fault, and none needs a setting changed.
 
 ## The development launcher (`cardea dev-phone`)
 
-A stopgap for taking a first real call before the setup wizard can do it. It is a hidden command, it is not an operation (it is listed in `src/operations/exclusions.ts`), and it goes away when the wizard path lands. It serves the same handlers as the adapter, with the same signature checks, on a local listener, and keeps nothing on disk.
+A development aid: it serves the phone channel from a config file, with no instance home. The setup wizard and `cardea start` are the way to take calls ([`first-receptionist.md`](first-receptionist.md)). It is a hidden command and it is not an operation (it is listed in `src/operations/exclusions.ts`). It serves the same handlers as the adapter, with the same signature checks, on a local listener, and keeps nothing on disk.
 
 ```sh
 cardea dev-phone --config ./screening.json --public-url https://calls.example.com

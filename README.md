@@ -93,6 +93,8 @@ On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs
 
 ## First run
 
+[`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits.
+
 `cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
 
 ```sh
@@ -107,11 +109,12 @@ ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 fi
 CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b --record-audio   # refused
 ```
 
-The wizard asks, in order: the identity, the type of receptionist, one adapter for each capability the type uses that has an adapter in this version (Enter means none, or the built-in one where there is one), whatever the chosen adapters need, and whether to record call audio. It then shows a review and creates nothing before you confirm. A capability with no adapter yet is listed as "not available in this version" and skipped. Setup never turns responding on: a new receptionist does not answer on its own until you turn that on yourself afterwards.
+The wizard asks, in order: the identity, the type of receptionist, the adapters that are not about reaching the receptionist (the memory, the model, translation) and whatever the chosen ones need, the screening rules (who is put through), the forward target (the number a fit caller is put through to), whether to record call audio, and how people reach it. Answering yes to a phone number adds the carrier account, the number and the public address; the phone channel, its numbers and the carrier's speech are then chosen for you. It then shows a review and creates nothing before you confirm. When a number is to be bought and none was named, the wizard lists the carrier's offers with the price the carrier reports and buys the one you pick only after you type it back. A capability with no adapter yet is listed as "not available in this version" and skipped. Setup never turns responding on: a new receptionist does not answer on its own until you turn that on yourself afterwards.
 
 Two ways to run it without typing at a terminal:
 
 - `--yes` asks nothing. The flags are the answers (`--receptionist` or the `<slug>` argument, `--brand`, `--blurb`, `--type`, and `--record-audio` or `--no-record-audio`); every other question takes its default. The recording question has no default, so a script must pass one of the two flags; without it the run stops, names the field and creates nothing.
+- `--answers <file>` asks nothing and takes every answer from a file, one `key: value` per line ([`answers.example.yaml`](answers.example.yaml) lists the keys). A key or token is named by a `<field>_FILE` key that points at a file holding it; one written inline is refused. A flag given beside the file wins over it.
 - Answers piped in, one per line, are read as if typed, and an empty line is Enter: `{ printf 'studio\nExample Studio\nDesign consulting.\n'; yes ''; } | cardea init`. If the input ends before the last question, setup is cancelled and nothing is created.
 
 A protected value (a provider key, for example) is typed at the wizard's masked prompt in a terminal and stored only in `secrets.env` in the home (mode 0600): never in settings, the audit, a log or any output. No flag takes one, an answer may not hold one, and one is never read from piped input. If anything fails while a receptionist is being created, nothing of that run remains: the receptionist is removed and so are the protected values that run stored, while values that were there before are left as they were; the message names the step that failed. If the process is killed after the receptionist is registered but before its last protected value is stored, the half-made receptionist shows as `blocked` (`setup_incomplete`), never `ready`; the next `cardea init`, or `cardea receptionist add` with the same slug, removes it before creating anything. A receptionist whose adapter requires a protected value that is missing is reported by the adapter check as a failure ("required secret missing") with the fix.
@@ -122,7 +125,7 @@ If `init` or `receptionist add` is interrupted, run the same command again; that
 
 ## Service
 
-`cardea start` runs the service on an initialised home. It needs nothing else configured and uses no network. Run it after First run:
+`cardea start` runs the service on an initialised home. It needs nothing else configured: every receptionist's model, channel, number and keys come from what the setup wizard stored. With no receptionist that answers a phone number it uses no network. Run it after First run:
 
 ```sh
 cardea start &                                   # the URL and one line per receptionist
@@ -134,7 +137,7 @@ CARDEA_PUBLIC_PORT=8752 cardea start             # refuses: one port for both li
 kill %1                                          # stops the service
 ```
 
-`start` prints the address of the operator listener, one line per receptionist (`slug`, brand, then `ready` or `blocked: <reason>`) and the line "Not connected to any channel yet: this version cannot take calls". That last line is the plain truth of this version: the service runs and answers its operator, but no phone number or other channel is connected, so nothing answers a call yet. On a home that was never initialised `start` refuses and names `cardea init`; when the port is taken it refuses with the bind error and names `CARDEA_PORT`. `SIGINT` (Ctrl-C) or `SIGTERM` stops it.
+`start` prints the address of the operator listener, one line per receptionist (`slug`, brand, then `ready` or `blocked: <reason>`) and a last line: `Answering phone calls for: <slugs>` when receptionists have a phone number, or "Not connected to any channel yet: no receptionist answers a phone number" when none has. For a receptionist with a phone number, `start` also opens the public listener, starts the public address the wizard chose (a quick tunnel is downloaded once, checked against its pinned hash, and gets a new address on every start) and points the number's voice webhook at it; a number that cannot be bound is logged with the command that retries it and does not stop the service. On a home that was never initialised `start` refuses and names `cardea init`; when the port is taken it refuses with the bind error and names `CARDEA_PORT`. `SIGINT` (Ctrl-C) or `SIGTERM` stops it.
 
 A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
 
@@ -166,7 +169,7 @@ Where the service listens:
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
-The public listener is a separate listener on its own port. It is off by default; with `CARDEA_PUBLIC_PORT` set it starts only when an adapter declares public routes (none does in this version), serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel): then it starts by itself on `127.0.0.1:8753`, or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
 
 ## Doctor
 
@@ -193,17 +196,20 @@ Loose modes block: a database, journal or `secrets.env` that group or other can 
 `cardea talk <slug>` holds one text conversation with a receptionist in the terminal: you type as the caller, the receptionist answers, and the conversation goes through the same host, engine, forwarding gate, output guard and monitor as a phone call. It never dials: a forward ends as `would forward to <label>`. Ctrl-D or Ctrl-C hangs up. When the conversation ends it prints one outcome line (`message taken (no fit)`, `would forward to Studio desk`, `ended (caller hung up)`) and, for a taken message, the stored fields. A reply that would read out the fixed rules, the operator's segments and fit criteria, a target's number or the model key is replaced by a fixed refusal line, and a stored field that holds any of them prints as `(withheld)`. A caller who repeats themselves, or gets the same reply three times, is handed off to a message.
 
 ```sh
-cardea talk studio --config ./screening.json                       # type as the caller
-cardea talk studio --config ./screening.json --caller "Riley"       # memory follows the caller label
+cardea talk studio                                                  # type as the caller
+cardea talk studio --caller "Riley"                                 # memory follows the caller label
+cardea talk studio --script ./my-call.convo.yaml                    # replay a conversation in place of the model
 cardea talk studio --config ./screening.json \
-  --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # replay a fixture, no model
+  --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # development: no instance home
 ```
 
-- `--config <file>`: the screening settings as JSON, with the fields in `docs/screening.md` ("What the operator sets"). Required until the setup wizard stores them per receptionist.
+`cardea talk <slug>` talks to the receptionist as the setup wizard stored it: its model and key, its screening rules and forward target, its memory and its recording choice. The finished conversation is stored like a call (`cardea calls list <slug>`, `cardea messages list <slug>`).
+
+- `--config <file>`: a development form that needs no instance home. The screening settings come from the JSON file (fields in `docs/screening.md`, "What the operator sets"), the model from the environment variables below, and nothing is stored.
 - `--caller <label>`: who you are playing (default `console`). The contact is a claim, so it is never remembered.
 - `--script <file>`: replays a conversation fixture (format in `docs/screening.md`) instead of reading the terminal, and needs no model.
 
-No flag takes a secret. Until the setup wizard sets up the model, a typed session reads it from the environment, for this check only: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
+No flag takes a secret. With `--config`, a typed session reads the model from the environment: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
 
 ### Talk to it in the browser
 
@@ -224,7 +230,7 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 ## Phone calls
 
-[`docs/phone.md`](docs/phone.md) describes how a receptionist takes a phone call: the signed carrier webhook, the conversation, the forward with a whisper the operator accepts by pressing 1, the message taken when the operator is not reached, and the busy line. The phone channel adapter (`channel.phone-twilio`) is built and tested against a fake carrier but is not registered in this version, so `cardea start` serves no phone route yet; the setup wizard turns it on in a later version. Until then the hidden development command `cardea dev-phone` (same page) serves it for a first live call.
+[`docs/phone.md`](docs/phone.md) describes how a receptionist takes a phone call: the signed carrier webhook, the conversation, the forward with a whisper the operator accepts by pressing 1, the message taken when the operator is not reached, and the busy line. The setup wizard sets it up (the carrier account, the number, the public address) and `cardea start` serves it; [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it. The phone path is tested end to end against a fake carrier; a call against a real carrier is the acceptance run on that page, which has not been done yet. The hidden development command `cardea dev-phone` (same page) still serves the channel from a config file with no instance home.
 
 ## Operator UI
 
