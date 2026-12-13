@@ -23,7 +23,13 @@ import {
   writeAudit,
 } from '../log/audit.js';
 import { redact } from '../log/redact.js';
-import type { ChangeBy, SettingsChangeResult, SettingsServices, SettingsView } from '../operations/types.js';
+import type {
+  ChangeBy,
+  ChannelSettings,
+  SettingsChangeResult,
+  SettingsServices,
+  SettingsView,
+} from '../operations/types.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -34,6 +40,7 @@ import {
 import { parseSlug, type Slug } from '../store/slug.js';
 import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
+import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { protectedBlockOf } from './protected.js';
@@ -47,6 +54,8 @@ import {
 } from './safety.js';
 import {
   type AdapterChoice,
+  CHANNELS_MAX,
+  type ChannelEntry,
   LEVELS,
   parseSettingsDocument,
   RETENTION_DAYS_MAX,
@@ -55,8 +64,11 @@ import {
   retentionOf,
   type SettingsDocument,
   SettingsError,
+  TEXT_LIMITS,
+  type TextLimitKey,
   TYPE_IDS,
   type TypeId,
+  textLimitsOf,
 } from './schema.js';
 
 const ADAPTER_ID = /^[a-z][a-z_]*\.[a-z0-9][a-z0-9_-]*$/;
@@ -276,6 +288,17 @@ const safetyChange = (
   audited: { key: `safety.${auditKey}`, value: (document) => rulesHashOf(document.safety) },
 });
 
+/** A text limit (channels plan 4.1): a whole number from 1 to the key's hard upper bound. */
+const textLimit = (key: TextLimitKey): Settable<number> => ({
+  allowed: `a whole number from 1 to ${TEXT_LIMITS[key].max}`,
+  parse: (value) => {
+    const n = /^[1-9][0-9]{0,2}$/.test(value) ? Number(value) : 0;
+    return n >= 1 && n <= TEXT_LIMITS[key].max ? n : INVALID;
+  },
+  read: (document) => textLimitsOf(document)[key],
+  write: (document, value) => ({ ...document, text: { ...document.text, [key]: value } }),
+});
+
 /** A segment is one line of text: no line breaks or other control characters, not blank. */
 const SEGMENT = /^[^\p{Cc}]+$/u;
 
@@ -342,6 +365,18 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       return { ...safety, operator_segments: safety.operator_segments.filter((_, i) => i !== at - 1) };
     },
   }),
+  // Protected (settings/protected.ts): caller text then leaves the machine for a chat provider.
+  'notices.include_summary': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.notices?.include_summary ?? false,
+    write: (document, value) => ({ ...document, notices: { include_summary: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  'text.idle_minutes': textLimit('idle_minutes'),
+  'text.messages_per_minute': textLimit('messages_per_minute'),
+  'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
+  'text.sessions_per_day': textLimit('sessions_per_day'),
 });
 
 /** A value as its audit row holds it: one of the closed words, or a hash, the audit writer accepts. */
@@ -407,6 +442,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
           setting: `safety.operator_segments.${i + 1}`,
           value: segment,
         }))),
+    { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
+    ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
+    // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
+    ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {
@@ -456,6 +495,9 @@ export function receptionistSettings(
   );
 }
 
+/** A confirmed change: a person or --yes on the CLI, or the exact confirmation text over the API or MCP. */
+const confirmedOn = (by: ChangeBy): boolean => by.confirmedVia !== undefined || by.typedConfirmation === true;
+
 const needsConfirmation = (what: string): SettingsError =>
   new SettingsError(`${what} needs a confirmation from a person or --yes; nothing changed.`);
 
@@ -476,7 +518,7 @@ interface Change {
   audit: (by: { receptionistId: string }) => AuditRow;
 }
 
-export interface SettingsService extends SettingsServices {
+export interface SettingsService extends SettingsServices, ChannelSettings {
   /**
    * Stores one rule block under `response_rules` (for example `screening`). The block must carry
    * its own `version`; the other keys of the document are left as they are (B5.7). The audit row
@@ -632,6 +674,73 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             from: before?.id ?? NO_ADAPTER,
             to: next?.id ?? NO_ADAPTER,
           }),
+        };
+      }),
+
+    setChannel: (home, { slug, adapter: adapterId, change }, by) =>
+      apply(home, slug, (current) => {
+        const setting = `channels.${ADAPTER_ID.test(adapterId) ? adapterId : 'that'}`;
+        const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
+        const byPerson = by.via === 'cli' && by.confirmedVia === 'prompt';
+        const channels: readonly ChannelEntry[] = current.channels ?? [];
+        const index = channels.findIndex((entry) => entry.id === adapterId);
+        const entry = index === -1 ? undefined : channels[index];
+        const audited =
+          (key: string, from: string, to: string, confirmed: boolean) =>
+          ({ receptionistId }: { receptionistId: string }): AuditRow => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, confirmed),
+            key,
+            from,
+            to,
+          });
+
+        if (change.kind === 'connect') {
+          if (!byPerson) throw needsAPerson('channels');
+          if (entry !== undefined) {
+            throw new SettingsError(`${named} is already connected; disconnect it first to connect it again`);
+          }
+          if (channels.length >= CHANNELS_MAX) {
+            throw new SettingsError(`a receptionist has at most ${CHANNELS_MAX} connected channels`);
+          }
+          const added: ChannelEntry = { id: adapterId, settings: change.settings, audience: 'operator_only' };
+          const problem = channelProblem(added, registry);
+          if (problem !== undefined) {
+            throw new SettingsError(
+              registry.get(adapterId) === undefined
+                ? `${named} is not a channel adapter; run cardea adapters list`
+                : problem,
+            );
+          }
+          const parsed = registry.get(adapterId)?.settingsSchema.parse(change.settings) as Record<string, unknown>;
+          return {
+            setting,
+            next: { ...current, channels: [...channels, { ...added, settings: parsed }] },
+            audit: audited('channels', NO_ADAPTER, adapterId, true),
+          };
+        }
+
+        if (entry === undefined) throw new SettingsError(`${named} is not connected to ${slug}`);
+
+        if (change.kind === 'audience') {
+          if (entry.audience === change.audience) return { setting: `${setting}.audience`, next: null };
+          const widens = change.audience === 'guests';
+          if (widens && !byPerson) throw needsAPerson('channels.audience');
+          if (!widens && !confirmedOn(by)) throw needsConfirmation(`narrowing ${named} to operator_only`);
+          const updated = channels.map((item, at) => (at === index ? { ...item, audience: change.audience } : item));
+          return {
+            setting: `${setting}.audience`,
+            next: { ...current, channels: updated },
+            audit: audited('channels.audience', entry.audience, change.audience, true),
+          };
+        }
+
+        if (!confirmedOn(by)) throw needsConfirmation(`disconnecting ${named}`);
+        return {
+          setting,
+          next: { ...current, channels: channels.filter((_, at) => at !== index) },
+          audit: audited('channels', adapterId, NO_ADAPTER, true),
         };
       }),
 

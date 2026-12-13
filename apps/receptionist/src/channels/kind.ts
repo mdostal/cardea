@@ -1,0 +1,39 @@
+// Which kind of channel a descriptor creates (channels plan 4.2). The engine's descriptor has no
+// kind, and an adapter's traits are only known once it is created, so a text channel's descriptor
+// says so with one extra property the registry ignores: `channelKind: 'message'`. Anything without
+// it is a live channel and is never connected through `channels`.
+import type { AdapterDescriptor, ChannelKind } from '@cardea/conversation';
+import type { TextChannelLimits } from './text/limits.js';
+import type { TextAudience, TextRunnerDeps } from './text/runner.js';
+
+/** A descriptor of a text channel: one that `channels.connect` may connect. */
+export type MessageChannelDescriptor<C extends string = string> = AdapterDescriptor<C> & {
+  readonly channelKind: 'message';
+};
+
+/** The kind of channel `descriptor` creates; `live` unless it says `message`. */
+export function channelKindOf(descriptor: AdapterDescriptor<string>): ChannelKind {
+  return (descriptor as { channelKind?: unknown }).channelKind === 'message' ? 'message' : 'live';
+}
+
+/** True when `descriptor` is of the channel capability at all. */
+export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
+  return descriptor.capability === 'channel';
+}
+
+/**
+ * What a text channel is created with besides its scope and settings: the values `runTextChannel`
+ * takes (channels plan 4.1). A descriptor's `create` hands it on: `runTextChannel(parts, context)`.
+ * `src/core/connected-channels.ts` passes it as the third argument of `create`, which the engine's
+ * descriptor type leaves out, so a descriptor that ignores it still fits.
+ */
+export interface ChannelContext extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events'> {
+  /** Who the channel serves, read live from settings: a change applies to the next message. */
+  audience(): TextAudience;
+  /** The `text` limits as stored now, each value or its default. */
+  limits(): TextChannelLimits;
+  /** The contact a platform alias belongs to; the identity until contact links exist. */
+  resolveContact(aliasId: string): string;
+  /** Receives a failure the runner kept going past; never anything a party wrote. */
+  onError(error: unknown): void;
+}

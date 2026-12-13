@@ -38,6 +38,14 @@ describe('R0.18 approval-required surfaces', () => {
     expect(approvalRequiredList(operations)).toMatchInlineSnapshot(`
       [
         {
+          "operation": "channels.audience",
+          "when": "audience=guests",
+        },
+        {
+          "operation": "channels.connect",
+          "when": "always",
+        },
+        {
           "operation": "contacts.forget",
           "when": "always",
         },
@@ -79,7 +87,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | retention.*=<days>",
+          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | retention.*=<days>",
         },
         {
           "operation": "settings.wizard",

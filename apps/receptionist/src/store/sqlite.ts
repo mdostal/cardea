@@ -101,6 +101,25 @@ export async function openStore(path: string, opts: { applicationId?: number } =
   return wrap(db, new Serial(), { open: true }, 0);
 }
 
+/**
+ * Opens an existing file for reading only. It never takes the write lock, so it can be asked often
+ * beside a live call's own writes; it creates and migrates nothing, and a write on it fails.
+ */
+export async function openStoreForReading(path: string, opts: { applicationId: number }): Promise<Store> {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    db.setAuthorizer((action) =>
+      action === sqliteConstants.SQLITE_ATTACH ? sqliteConstants.SQLITE_DENY : sqliteConstants.SQLITE_OK,
+    );
+    db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    checkApplicationId(db, path, opts.applicationId, false);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return wrap(db, new Serial(), { open: true }, 0);
+}
+
 /** Creates the file with mode 0600 if it does not exist; refuses a symlink or non-file. True when created. */
 function createPrivateFile(path: string): boolean {
   let created = false;

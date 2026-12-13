@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MigrationError, migrate } from './migrate.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
-import { openStore, type Store, StoreOpenError } from './sqlite.js';
+import { openStore, openStoreForReading, type Store, StoreOpenError } from './sqlite.js';
 import { SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
 
 export const RECEPTIONIST_DB = 'cardea.db';
@@ -112,6 +112,27 @@ export async function openReceptionistStore(
     throw error;
   }
   return { ...store, receptionistId: row.id, slug: parsed.slug };
+}
+
+/**
+ * Runs `fn` on a receptionist's file opened for reading only: no lock a live call could wait for, no
+ * migration and no registry lookup. For a file the service has already opened and checked.
+ */
+export async function readReceptionistFile<T>(
+  home: HomePath,
+  slug: Slug,
+  fn: (store: Store) => Promise<T>,
+): Promise<T> {
+  const dir = containedReceptionistDir(home, slug, { mustExist: true });
+  if (!dir.ok) throw new StoreOpenError('bad_directory', dir.reason);
+  const path = join(dir.dir, RECEPTIONIST_DB);
+  if (!exists(path)) throw new StoreOpenError('missing_file', `${path} is missing; restore it from a backup`);
+  const store = await openStoreForReading(path, { applicationId: RECEPTIONIST_APPLICATION_ID });
+  try {
+    return await fn(store);
+  } finally {
+    await store.close();
+  }
 }
 
 /**

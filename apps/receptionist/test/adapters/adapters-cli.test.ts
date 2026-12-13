@@ -447,7 +447,16 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       };
       return Object.keys(json.properties ?? {}).some((field) => /adapter/i.test(field));
     }).map((operation) => operation.name);
-    expect(taking).toEqual(['adapters.show', 'settings.adapter', 'settings.wizard']);
+    // The channels operations take a text channel's id and refuse an adapter of any other capability
+    // (test/settings/channels.test.ts); they can never name the secrets adapter.
+    expect(taking).toEqual([
+      'adapters.show',
+      'settings.adapter',
+      'settings.wizard',
+      'channels.connect',
+      'channels.audience',
+      'channels.disconnect',
+    ]);
     for (const name of ['settings.adapter', 'settings.wizard']) {
       expect(operations.get(name)?.scopes, name).toEqual(['admin']);
     }

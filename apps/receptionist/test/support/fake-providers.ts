@@ -66,7 +66,12 @@ export interface FakeInstall {
   /** The decisions the scripted model gives the next conversation. */
   script(decisions: readonly TurnDecision[]): void;
   /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal. */
-  run(argv: string[], opts?: { confirm?: boolean; collect?: CliRuntime['collect'] }): Promise<CliRun>;
+  run(
+    argv: string[],
+    opts?: { confirm?: boolean; collect?: CliRuntime['collect'] } & Partial<
+      Pick<CliRuntime, 'ask' | 'askSecret' | 'isTerminal'>
+    >,
+  ): Promise<CliRun>;
   /** Everything the runs printed and logged so far. */
   printed(): string;
   /** The services `cardea start` started, oldest first. */
@@ -155,6 +160,8 @@ export interface FakeInstallOptions {
   publicListener?: false;
   /** Gives the model a `warm`, as a model server on this machine has one. */
   warm?(signal: AbortSignal): Promise<void>;
+  /** More adapters in the registry (the channels tests' text channels). */
+  adapters?: readonly AdapterDescriptor<string>[];
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
@@ -179,6 +186,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     if (adapter.id === openaiLlm.id) return { ...openaiLlm, create: async () => model };
     return adapter;
   });
+  adapters.push(...(opts.adapters ?? []));
 
   const logged: string[] = [];
   const destination = new PassThrough();
@@ -233,6 +241,9 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
         },
         ...(runOpts.confirm === undefined ? {} : { confirm: async () => runOpts.confirm === true }),
         ...(runOpts.collect === undefined ? {} : { collect: runOpts.collect }),
+        ...(runOpts.ask === undefined ? {} : { ask: runOpts.ask }),
+        ...(runOpts.askSecret === undefined ? {} : { askSecret: runOpts.askSecret }),
+        ...(runOpts.isTerminal === undefined ? {} : { isTerminal: runOpts.isTerminal }),
         stdout: (text) => out.push(text),
         stderr: (text) => err.push(text),
         setExitCode: (code) => {

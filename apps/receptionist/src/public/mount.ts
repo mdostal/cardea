@@ -62,10 +62,15 @@ export interface MountDeps {
   adapters: readonly RoutedAdapter[];
   /** The binding of a route id, or `undefined` (`RouteBindings.resolveBinding`). */
   resolveBinding(routeId: string): Promise<{ scopeId: string; adapterId: string } | undefined>;
-  /** The scope's current instance of a capability; called on every request (`resolver.get`). */
+  /**
+   * The scope's current instance of a capability; called on every request (`resolver.get`). The
+   * bound adapter id comes third: a receptionist may run several adapters of one capability (its
+   * connected text channels), and the running one of that id answers.
+   */
   resolve(
     scopeId: string,
     capability: string,
+    adapterId?: string,
   ): Promise<{ ok: true; adapterId: string; instance: unknown } | { ok: false; reason: string }>;
   /** Requests per bound route per minute; default 300. */
   requestsPerMinute?: number;
@@ -198,7 +203,7 @@ export function createMount(deps: MountDeps): (app: FastifyInstance) => void {
 
     let instance: unknown;
     try {
-      const resolved = await deps.resolve(binding.scopeId, adapter.capability);
+      const resolved = await deps.resolve(binding.scopeId, adapter.capability, binding.adapterId);
       // The receptionist may have moved to another adapter since the id was bound: that one never answers for it.
       if (!resolved.ok || resolved.adapterId !== binding.adapterId) return undefined;
       instance = resolved.instance;

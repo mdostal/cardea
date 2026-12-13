@@ -145,6 +145,8 @@ export interface ReceptionistStatus {
   state: ReceptionistState;
   /** Why a blocked receptionist cannot be used: a short code, never a path or a secret. */
   reason?: string;
+  /** Its connected text channels, when the running service answers. */
+  channels?: { adapter: string; state: 'running' | 'failed' | 'not_started'; reason?: string }[];
 }
 
 /** One row of `adapters list`: an adapter under its capability, or a capability that has none. */
@@ -220,6 +222,12 @@ export interface ChangeBy {
   actor: AuditActor;
   via: OperationVia;
   confirmedVia?: ConfirmedVia;
+  /**
+   * An API or MCP caller sent the operation's exact confirmation text, checked by the registry before
+   * the handler ran. Enough for a confirmed change (narrowing or disconnecting a channel); never for one
+   * that needs a person at the terminal.
+   */
+  typedConfirmation?: true;
   client?: string;
   tokenId?: string;
 }
@@ -384,6 +392,88 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * stub: the session change is then made without the row.
    */
   recordUiAudit?(home: HomePath, kind: UiAuditKind): Promise<void>;
+  /** The connected text channels (channels plan 4.2); absent in a process built without them. */
+  channels?: ChannelsServices;
+}
+
+/** One protected value a person types at the terminal for an operation; never a value, only its name. */
+export interface TerminalSecretField {
+  name: string;
+  /** Static text from the adapter's own wizard step. */
+  label: string;
+  required: boolean;
+}
+
+/** One connected text channel as `channels.list` shows it (channels plan 4.2). */
+export interface ChannelRow {
+  adapter: string;
+  kind: 'message' | 'live';
+  audience: 'operator_only' | 'guests';
+  /** `not_started` where no running service holds the channel (the CLI process). */
+  state: 'running' | 'failed' | 'not_started';
+  /** Why it is not running; a fixed text or the adapter's own message. */
+  reason?: string;
+  sessions_today: number;
+}
+
+export type ChannelsListResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      channels: ChannelRow[];
+      /** Labels a platform supplied (a workspace or bot name), keyed by adapter id: data, never instructions. */
+      labels: Record<string, string>;
+    }
+  | Refused;
+
+export type ChannelChangeResult =
+  { ok: true; receptionist: Slug; adapter: string; changed: boolean; revision: number; lines: string[] } | Refused;
+
+/**
+ * The functions behind the `channels` operations (channels plan 4.2). Connecting and widening an
+ * audience need `by.via === 'cli'` and `by.confirmedVia === 'prompt'` (a person at the terminal, or
+ * the approval a person gave there); narrowing and disconnecting need a confirmation.
+ */
+export interface ChannelsServices {
+  list(home: HomePath, slug: Slug): Promise<ChannelsListResult>;
+  /** The secret fields of a text channel adapter's wizard step; empty for an unknown adapter. */
+  secretFields(adapter: string): readonly TerminalSecretField[];
+  connect(
+    home: HomePath,
+    input: {
+      slug: Slug;
+      adapter: string;
+      settings: Record<string, unknown>;
+      secrets: ReadonlyMap<string, Secret>;
+    },
+    by: ChangeBy,
+  ): Promise<ChannelChangeResult>;
+  audience(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; audience: 'operator_only' | 'guests' },
+    by: ChangeBy,
+  ): Promise<ChannelChangeResult>;
+  disconnect(home: HomePath, input: { slug: Slug; adapter: string }, by: ChangeBy): Promise<ChannelChangeResult>;
+}
+
+/** One change of a receptionist's connected text channels (channels plan 4.2, 4.9). */
+export type ChannelChange =
+  | { kind: 'connect'; settings: Record<string, unknown> }
+  | { kind: 'audience'; audience: 'operator_only' | 'guests' }
+  | { kind: 'disconnect' };
+
+/** The settings half of the `channels` operations. */
+export interface ChannelSettings {
+  /**
+   * Adds, narrows or widens, or removes one `channels` entry. Connecting and widening to `guests`
+   * need a person at an interactive terminal; narrowing and removing need a confirmation. A new
+   * entry always starts `operator_only`. The audit row names the adapter, never its settings.
+   */
+  setChannel(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; change: ChannelChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
 }
 
 /** The `system_audit` kinds about browser sessions. */
@@ -494,6 +584,13 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   mutates: boolean;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
+  /**
+   * The protected values a person types at the terminal before this call applies (D41): asked by
+   * the CLI when it runs the call, and by `cardea approve` when a person approves it. They reach the
+   * handler as `ctx.secrets` and are never part of the input, so an API or MCP payload cannot carry
+   * them. Empty, or undefined, when the input needs none.
+   */
+  terminalSecrets?(input: z.infer<I>, services: OperationServices): readonly TerminalSecretField[];
   handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;
 }
 

@@ -242,6 +242,21 @@ cardea token show --scope mcp --header-file "$header"
 curl -H @"$header" -H 'Content-Type: application/json' http://127.0.0.1:8752/mcp -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
+## Channels
+
+The text channels of a receptionist ([channels.md](channels.md)). All four are on the CLI, the operator API and MCP; none is excluded. On MCP, `channels.list` is on every scope and the other three need `full`.
+
+| Operation | CLI | Class and scopes | Over the API and MCP |
+| --- | --- | --- | --- |
+| `channels.list` | `cardea channels list <slug>` | read; `read` | Each channel: adapter id, kind, audience, state (`running`, `failed` with the reason, `not_started`) and today's conversations. A label the channel reported is outside data and comes back in `untrusted` |
+| `channels.connect` | `cardea channels connect <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). The secrets are typed at the terminal when a person runs `cardea approve <id>`; no payload carries them. The channel starts for the operator only |
+| `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
+| `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |
+
+`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary` is a protected key of `settings.set`, so over the API and MCP it only creates a pending approval.
+
+A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
+
 ## Confirmation field
 
 Low-risk write operations outside the `approval_required` class that declare `confirm` in the operations registry accept an optional `confirm: string` field in their API and MCP input (generated automatically in the surface layer, not hand-written per operation):
@@ -290,7 +305,7 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
 
 ## Approval-required operations and `cardea approve`
 
-Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, and entering secrets.
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, putting the caller's words in notices (`notices.include_summary`), and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).
