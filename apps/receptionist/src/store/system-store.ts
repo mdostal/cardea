@@ -9,6 +9,7 @@ import {
   type PUBLIC_LISTENER_ENABLED,
   recordReceptionistCreated,
   type SystemAuditKind,
+  UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
 import { migrate } from './migrate.js';
@@ -67,6 +68,16 @@ export interface SystemStore {
     receptionist: Store,
     input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
   ): Promise<void>;
+  /**
+   * Records a receptionist directory that was built by this instance but never registered (a crash
+   * after the rename): the same rows as `registerReceptionist`, with the kind `receptionist_recovered`.
+   */
+  adoptReceptionist(
+    receptionist: Store,
+    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
+  ): Promise<void>;
+  /** Writes the `system_audit` row for a removed directory of a receptionist that was never registered. */
+  recordUnfinishedRemoved(): Promise<void>;
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
   setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
   /** Writes an install-level `system_audit` row: one that names no receptionist. */
@@ -136,6 +147,13 @@ function toRow(raw: RawRow): ReceptionistRow {
   };
 }
 
+async function insertRow(tx: Store, input: { id: string; slug: Slug; brand: string; blurb: string }): Promise<void> {
+  await tx.run(
+    "insert into receptionists (id, slug, brand, blurb, state, created_at) values (?, ?, ?, ?, 'ready', ?)",
+    [input.id, input.slug, input.brand, input.blurb, new Date().toISOString()],
+  );
+}
+
 /** Opens `<home>/instance.db`, creating and migrating it when needed. The home must already exist. */
 export async function openSystemStore(home: HomePath, opts: { migrationsDir?: string } = {}): Promise<SystemStore> {
   let stat: ReturnType<typeof lstatSync> | undefined;
@@ -177,13 +195,16 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     },
     registerReceptionist: (receptionist, input) =>
       recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, (tx) =>
-        tx
-          .run(
-            "insert into receptionists (id, slug, brand, blurb, state, created_at) values (?, ?, ?, ?, 'ready', ?)",
-            [input.id, input.slug, input.brand, input.blurb, new Date().toISOString()],
-          )
-          .then(() => undefined),
+        insertRow(tx, input),
       ),
+    adoptReceptionist: (receptionist, input) =>
+      recordReceptionistCreated(
+        receptionist,
+        store,
+        { receptionistId: input.id, actor: input.actor, kind: 'receptionist_recovered' },
+        (tx) => insertRow(tx, input),
+      ),
+    recordUnfinishedRemoved: () => writeSystemAudit(store, { kind: UNFINISHED_RECEPTIONIST_REMOVED }),
     setReceptionistState: (id, state, lastError) =>
       store.transaction(async (tx) => {
         const before = await tx.get<{ state: ReceptionistState }>('select state from receptionists where id = ?', [id]);
