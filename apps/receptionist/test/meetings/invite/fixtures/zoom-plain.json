@@ -1,0 +1,12 @@
+{
+  "name": "Zoom, plain host, one-tap line and labelled id",
+  "input": {
+    "location": "https://zoom.us/j/81234567890",
+    "description": "Placeholder Person is inviting you to a scheduled Zoom meeting.\n\nJoin Zoom Meeting\nhttps://zoom.us/j/81234567890?pwd=AbCdEfGhIjKlMnOpQrStUvWxYz.1\n\nMeeting ID: 812 3456 7890\nPasscode: 246810\n\n---\n\nOne tap mobile\n+16465550100,,81234567890#,,,,*246810# US (New York)\n+13125550101,,81234567890#,,,,*246810# US (Chicago)\n\nDial by your location\n• +1 646 555 0100 US (New York)\n• +1 312 555 0101 US (Chicago)\n\nMeeting ID: 812 3456 7890\nPasscode: 246810\n"
+  },
+  "expected": {
+    "platform": "zoom",
+    "link": "https://zoom.us/j/81234567890",
+    "dialIn": { "e164": "+16465550100", "digits": ",,81234567890#,,,,*246810#" }
+  }
+}

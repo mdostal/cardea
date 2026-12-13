@@ -1,0 +1,11 @@
+{
+  "name": "Zoom, organisation subdomain, labelled layout only",
+  "input": {
+    "description": "Join Zoom Meeting\nhttps://example.zoom.us/j/98765432101?pwd=ZyXwVuTsRqPoNmLkJiHgFeDcBa.1#success\n\nMeeting ID: 987 6543 2101\nPasscode: 135791\n\nDial by your location\n        +1 646 555 0123 US (New York)\n"
+  },
+  "expected": {
+    "platform": "zoom",
+    "link": "https://example.zoom.us/j/98765432101?pwd=ZyXwVuTsRqPoNmLkJiHgFeDcBa.1",
+    "dialIn": { "e164": "+16465550123", "digits": "98765432101#,,,,*135791#" }
+  }
+}
