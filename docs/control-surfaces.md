@@ -117,10 +117,23 @@ Each operation reads only the named receptionist's own file (D10).
 
 A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept, and those after the operator started it again. Retention and deletion of these records come in E5.
 
-## Knowledge
+## Knowledge and contacts
+
+Each operation reads and writes only the named receptionist's own store (D10); the file format, the statement tags and what public means are in [knowledge.md](knowledge.md). Making an entry public is approval-required: over the API and MCP it creates a pending approval whose summary is the exact text a caller could hear, and only `cardea approve <id>` at a terminal applies it. Contact names, contact keys and entry titles and bodies are returned under `untrusted` with source `operator`. When the memory adapter has no graph, every `contacts.*` operation is refused with `not supported by <adapter id>`.
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
+| `knowledge.add` | `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id] [--tags] [--public]` | `write`; approval-required with `--public` | The entry written, stamped provenance `operator`. Refused when the id is taken |
+| `knowledge.update` | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | `write`; approval-required with `--public` (which needs `--kind`, `--title` and `--body`), confirmed with `--private` | The entry as changed |
+| `knowledge.list` | `cardea knowledge list <slug> [--kind] [--tag] [--public]` | `read_sensitive` | The entries, with id, kind, tags, `public`, provenance, import file and dates |
+| `knowledge.show` | `cardea knowledge show <slug> <id>` | `read_sensitive` | One entry |
+| `knowledge.search` | `cardea knowledge search <slug> <words> [--limit n]` | `read_sensitive` | Entries whose title or text holds the words, matched as plain words (default 10, at most 20) |
+| `knowledge.remove` | `cardea knowledge remove <slug> <id>` | `write`, with a confirmation | `removed`; a public entry stops being heard |
+| `knowledge.import` | `cardea knowledge import <slug> <file> [--dry-run] [--prune]` | `write`; approval-required when the file holds a public entry, confirmed with `--prune` | The plan or the result: ids `added`, `updated`, `unchanged`, `removed` and `made_public`. The whole file is checked first ([knowledge.md](knowledge.md#the-import-file)) |
+| `contacts.add` | `cardea contacts add <slug> [--kind] --name <name> [--email] [--phone] [--domain]` | `write` | The contact and whether it was `created`; an existing contact with one of the keys is returned unchanged |
+| `contacts.show` | `cardea contacts show <slug> (--email \| --phone \| --domain)` | `read_sensitive` | One contact with its keys and relations, each with `status` `current`, `ended` or `future` |
+| `contacts.find` | `cardea contacts find <slug> [--email] [--phone] [--domain] [--name <words>]` | `read_sensitive` | The contacts found |
+| `contacts.link` | `cardea contacts link <slug> <rel> (--email \| --phone) [--value] [--org-domain \| --org-name] [--valid-from] [--valid-to]` | `write` | The relation; `rel` is `works_at` or `relates_to_operator`, and a value outside the closed list is refused |
 | `knowledge.public` | `cardea knowledge public <slug>` | `read_sensitive` | Exactly what a caller could hear from the receptionist: id, kind (`faq`, `offer`, `info`), title, body and date of each public entry. It reads through the same door as a conversation (`docs/memory.md`). Only operator-written text is public, so the fields are plain |
 | `doctor.fix` | `cardea doctor --fix` | `write` | Rebuilds each receptionist's public knowledge from its entries and says what changed, as `doctor` findings. It makes nothing public that was not |
 

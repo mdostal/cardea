@@ -1,4 +1,4 @@
-// M5.31: a contact name holding an instruction-like line comes back to API and MCP clients only under
+// M5.31 (catalogue case 43): a contact name holding an instruction-like line comes back to API and MCP clients only under
 // `untrusted`, with its source, never as plain data.
 import { describe, expect, it } from 'vitest';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
