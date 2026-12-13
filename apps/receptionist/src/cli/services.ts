@@ -26,6 +26,7 @@ import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import type { ScreeningSettingsDocument } from '../screening/index.js';
 import { createSettingsChooser, createSettingsServices, readSettings } from '../settings/service.js';
+import { readTunnelStatus } from '../tunnel/status.js';
 import { collectAnswers, createSetupServices } from '../wizard/setup.js';
 import { createPrompter } from './prompt.js';
 
@@ -113,6 +114,12 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
               : outcome.lines,
         };
       },
+      phoneNumbers: {
+        search: (home, slug, query) => phone.search(home, slug, query),
+        buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
+        bind: (home, slug) => phone.bind(home, slug),
+      },
+      tunnelStatus: readTunnelStatus,
       ...mechanism.services,
       showSettings,
       setSetting,

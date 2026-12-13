@@ -86,7 +86,8 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
     const runtime = core.open(home);
     try {
       const row = await system.getReceptionist(slug);
-      if (row === undefined) throw new NumbersError('invalid', `no receptionist ${slug}; check cardea receptionist list`);
+      if (row === undefined)
+        throw new NumbersError('invalid', `no receptionist ${slug}; check cardea receptionist list`);
       const numbers = await runtime.resolver.get(slug, 'numbers');
       if (!numbers.ok) {
         throw new NumbersError(
@@ -107,7 +108,11 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
   }
 
   const saveNumber = async (home: HomePath, slug: Slug, number: OwnedNumber, by: ChangeBy): Promise<void> => {
-    await core.patchAdapter(home, { slug, capability: 'numbers', patch: { numberId: number.numberId, e164: number.e164 } }, by);
+    await core.patchAdapter(
+      home,
+      { slug, capability: 'numbers', patch: { numberId: number.numberId, e164: number.e164 } },
+      by,
+    );
     await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
   };
 
