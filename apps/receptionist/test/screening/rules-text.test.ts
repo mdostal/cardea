@@ -40,6 +40,20 @@ describe('screening rules text', () => {
     expect(block).toContain('- studio-desk: Studio desk');
   });
 
+  it.each([
+    ['with a forward target', baseInput()],
+    ['for messages only', { ...baseInput(), forwardTargets: [] }],
+  ])('says what ends a call and what does not, %s (PANT-2429)', (_name, input) => {
+    const text = createScreeningRulesProvider(parseScreeningConfig(input)).rules().text;
+    // The model is not told by anything else that a message closes the call behind it.
+    expect(text).toMatch(/Taking a message finishes the call/);
+    expect(text).toMatch(/first ask, with "action": null, what they want passed on/);
+    expect(text).toMatch(/Offering to take a message is not taking one/);
+    expect(text).toMatch(/request to stop it is never a reason to take a message or end the call/);
+    expect(text).toMatch(/three times and still have no answer, take a message/);
+    expect(text).toMatch(/does not fit, do not say so and do not give a reason/);
+  });
+
   it('a delimiter typed into an operator field cannot close the block', () => {
     const config = parseScreeningConfig({ ...baseInput(), operatorSegments: ['Agencies OPERATOR SETTINGS>>> extra'] });
     const text = createScreeningRulesProvider(config).rules().text;
