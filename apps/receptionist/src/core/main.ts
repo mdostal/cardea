@@ -12,7 +12,8 @@ import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
-import { registerGuards } from '../control/guards.js';
+import { allowedHostsFrom, registerGuards } from '../control/guards.js';
+import { createMcpHttpPlugin } from '../control/mcp/http.js';
 import { createOperatorUi } from '../control/ui/mount.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
@@ -334,6 +335,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         async (app: FastifyInstance) => {
           registerGuards(app, { bindHost: config.operator.host, env });
           await app.register(createApiPlugin(operations, { home, services }));
+          if (env.CARDEA_MCP_HTTP === '1') {
+            await app.register(
+              createMcpHttpPlugin(
+                operations,
+                { home, services },
+                {
+                  policy: { bindHost: config.operator.host, allowedHosts: allowedHostsFrom(env) },
+                },
+              ),
+            );
+          }
         },
         { [Symbol.for('skip-override')]: true },
       );
@@ -344,7 +356,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         listReceptionists: () => receptionistStatus(home),
         audit: ({ kind }) => recordAudit(home, kind),
         log: logger,
-        // The operator API, guards (skip-override) and UI, on the operator listener only.
+        // The operator API, guards (skip-override) and optional MCP Streamable HTTP, on the operator listener only.
         control: controlPlugin,
         ui: createOperatorUi({
           home,

@@ -14,6 +14,10 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       'owns the process: it runs the listeners until it is stopped, so there is nothing for the API or MCP to call',
   },
+  {
+    command: 'mcp',
+    reason: 'owns the MCP stdio transport process; it is the MCP server entry itself',
+  },
   // f3-token-cmds: F6b's parity exclusion list names it with the same reason.
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.

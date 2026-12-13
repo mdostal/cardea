@@ -19,6 +19,7 @@ const CHECKED = [
   'docs/deep-dive',
   'docs/contributing.md',
   'docs/adapters.md',
+  'docs/control-surfaces.md',
   'docs/first-receptionist.md',
   'packages/conversation/README.md',
   '.pHive/CONTEXT.md',
@@ -33,6 +34,10 @@ const REQUIRED: Array<{ file: string; statement: string }> = [
   { file: 'README.md', statement: 'no dynamic loading' },
   { file: 'packages/conversation/README.md', statement: 'lint, not a sandbox' },
   { file: 'docs/contributing.md', statement: 'bypassable' },
+  {
+    file: 'docs/control-surfaces.md',
+    statement: "a stdio mcp client acts with the operator's own authority; it is the operator",
+  },
 ];
 
 /** The stale strings, split so this file never reads as stale itself. */

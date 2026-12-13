@@ -99,10 +99,10 @@ export function isSameOrigin(request: FastifyRequest, policy: OriginPolicy): boo
  */
 export function operationsForScopes(
   registry: OperationRegistry,
-  scopes: readonly OperationScope[],
+  scopes: ReadonlySet<OperationScope> | readonly OperationScope[],
   surface: OperationVia,
-): readonly AnyOperation[] {
-  const held = new Set<OperationScope>(scopes);
+): AnyOperation[] {
+  const held = scopes instanceof Set ? scopes : new Set<OperationScope>(scopes);
   return registry.operations.filter((op) => {
     if (!op.surfaces[surface]) return false;
     if (EXCLUSIONS.some((e) => e.name === op.name && !e[surface])) return false;
