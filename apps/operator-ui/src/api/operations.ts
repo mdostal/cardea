@@ -89,7 +89,6 @@ export interface UiSessionSummary {
   expires_at: string;
 }
 
-
 /** One field of a wizard step as `wizard.next` returns it (the foundation's plan field). */
 export interface WizardFieldView {
   name: string;
