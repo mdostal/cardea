@@ -21,18 +21,32 @@ export interface LiveReceptionist {
   readonly takeover?: TakeoverService;
 }
 
+/** A channel that holds a receptionist's calls in this process, as a removal needs it. */
+export interface LiveChannel {
+  /** Refuses new calls from now on and returns at once; the calls in progress go on. */
+  refuse(): void;
+  /** Calls in progress on this channel. */
+  activeCalls(): number;
+  /** Ends every call now and resolves when each has ended and its record is written. */
+  stop(): Promise<void>;
+}
+
 /** What the composition root gives each receptionist's host. */
 export interface LiveSide {
   readonly bus: ConversationEventBus;
   readonly journal: LiveJournal;
   /** The receptionist takes calls in this process from now on; returns the function that says it no longer does. */
   join(slug: Slug, receptionist: LiveReceptionist): () => void;
+  /** The channel takes this receptionist's calls from now on; returns the function that says it no longer does. */
+  hold(slug: Slug, channel: LiveChannel): () => void;
 }
 
 export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover'>>;
 
 export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJournal }): LiveSide & {
   readonly services: LiveServices;
+  /** The channels that hold calls of this receptionist, and of no other (D10). */
+  channels(slug: Slug): readonly LiveChannel[];
   /** Pending waits resolve and the live list stops following the bus. */
   close(): void;
 } {
@@ -41,6 +55,7 @@ export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJ
   // can have several.
   const joined = new Map<string, Set<LiveReceptionist>>();
   const of = (slug: Slug): readonly LiveReceptionist[] => [...(joined.get(slug) ?? [])];
+  const held = new Map<string, Set<LiveChannel>>();
 
   return {
     bus: deps.bus,
@@ -54,6 +69,16 @@ export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJ
         if (held.size === 0 && joined.get(slug) === held) joined.delete(slug);
       };
     },
+    hold(slug, channel) {
+      const channels = held.get(slug) ?? new Set();
+      channels.add(channel);
+      held.set(slug, channels);
+      return () => {
+        channels.delete(channel);
+        if (channels.size === 0 && held.get(slug) === channels) held.delete(slug);
+      };
+    },
+    channels: (slug) => [...(held.get(slug) ?? [])],
     services: {
       liveCalls: async (_home, slug) => calls.access(slug),
       recording: async (_home, slug) => ({

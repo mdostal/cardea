@@ -17,6 +17,8 @@ export interface PhoneTwilioChannel extends LiveChannelAdapter, RoutedAdapterIns
   forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
   /** Calls this receptionist has in progress. */
   activeCalls(): number;
+  /** Refuses new calls from now on, without waiting; the calls in progress go on (a removal's drain). */
+  refuse(): void;
   /** Ends every call now, for a listener that is going away. `dispose` waits for them instead. */
   stop(): Promise<void>;
 }
@@ -31,6 +33,7 @@ export function createPhoneTwilioChannel(deps: PhoneTwilioDeps): PhoneTwilioChan
     forward: calls.forward,
     forwardNow: calls.forwardNow,
     activeCalls: calls.activeCalls,
+    refuse: calls.refuse,
     stop: calls.stop,
 
     /** Takes calls for `host` until `signal` aborts, then lets the calls in progress end. */
