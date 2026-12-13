@@ -86,7 +86,10 @@ describe('livekit supervisor', () => {
           ports: [port],
         }),
       );
-      await expect.poll(() => read(events)).toEqual(['server-start', 'server-ready', 'worker-start']);
+      // Spawning a Node child is slow on a loaded host; the default 1 s poll is too tight.
+      await expect
+        .poll(() => read(events), { timeout: 5000 })
+        .toEqual(['server-start', 'server-ready', 'worker-start']);
       await pair.stop();
       expect(read(events)).toEqual(['server-start', 'server-ready', 'worker-start', 'worker-term', 'server-term']);
       expect(await pair.ended).toEqual({ reason: 'stopped' });
