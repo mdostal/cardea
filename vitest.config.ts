@@ -42,6 +42,9 @@ export default defineConfig({
           include: ['test/**/*.test.{ts,tsx}'],
           environment: 'happy-dom',
           setupFiles: [here('./test/setup.ts'), here('./apps/operator-ui/test/support/setup.ts')],
+          // Rendering and typing whole conversations needs the same headroom as the other projects.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
     ],
