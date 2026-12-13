@@ -2,11 +2,9 @@
 // worker with exactly the environment each needs, binds a worker job in one of the receptionist's rooms
 // to an engine conversation (greeting first, then the caller's turn answered by the engine), refuses a
 // job in another receptionist's room, issues a loopback talk link, and stops the worker before the server.
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { defaultLimits } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LiveKitSettingsSchema } from '../../../src/adapters/voice-runtime/livekit/descriptor.js';
@@ -21,66 +19,14 @@ import { SCRIPT_EPOCH_MS, scriptedLlm } from '../../../src/channels/scripted.js'
 import type { CallOutcome } from '../../../src/contracts/index.js';
 import { createSafetyFactories } from '../../../src/safety/factories.js';
 import { baseConfig } from '../../screening/fixtures.js';
+import { type Event, events, freePorts, until, wrapper } from '../../support/fake-livekit.js';
 
-const FAKE = fileURLToPath(new URL('../../support/fake-livekit-pair.mjs', import.meta.url));
 const SPEECH_KEY = 'sk-test-speech-key';
 
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
-
-async function isFree(port: number): Promise<boolean> {
-  const server = createServer();
-  return new Promise((resolve) => {
-    server.once('error', () => resolve(false));
-    server.listen({ host: '127.0.0.1', port }, () => server.close(() => resolve(true)));
-  });
-}
-
-/** Three free ports in a row, below the ephemeral range so the link server's port 0 cannot take one. */
-async function freePorts(): Promise<number> {
-  for (;;) {
-    const port = 20_000 + Math.floor(Math.random() * 10_000);
-    if ((await isFree(port)) && (await isFree(port + 1)) && (await isFree(port + 2))) return port;
-  }
-}
-
-interface Event {
-  role: 'server' | 'worker';
-  start?: boolean;
-  term?: boolean;
-  args?: string[];
-  env?: string[];
-  got?: { t: string; text?: string; id?: number };
-}
-
-function events(file: string): Event[] {
-  try {
-    return readFileSync(file, 'utf8')
-      .split('\n')
-      .filter((line) => line !== '')
-      .map((line) => JSON.parse(line) as Event);
-  } catch {
-    return [];
-  }
-}
-
-async function until(check: () => boolean, ms = 10_000): Promise<void> {
-  const deadline = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error('timed out');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-}
-
-/** A wrapper the glue runs as the server binary or the node binary: it hands node the fake, the role and the room. */
-function wrapper(dir: string, role: 'server' | 'worker', file: string, room: string): string {
-  const path = join(dir, `${role}.sh`);
-  writeFileSync(path, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" ${role} "${file}" "${room}" "$@"\n`);
-  chmodSync(path, 0o755);
-  return path;
-}
 
 async function start(room: string) {
   const dir = mkdtempSync(join(tmpdir(), 'cardea-local-voice-'));

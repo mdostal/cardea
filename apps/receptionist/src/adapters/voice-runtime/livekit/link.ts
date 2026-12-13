@@ -12,6 +12,8 @@ import { connect, createServer, type Server, type Socket } from 'node:net';
 import { z } from 'zod';
 
 const MAX_LINE = 64 * 1024;
+/** How many messages a link holds before its owner binds a handler; a worker that floods it is dropped. */
+const MAX_EARLY = 64;
 
 const HelloSchema = z.strictObject({
   t: z.literal('hello'),
@@ -75,6 +77,8 @@ function lineReader(socket: Socket, onLine: (line: string) => void): void {
 function socketLink<In, Out>(socket: Socket, parse: (value: unknown) => In | undefined): VoiceLink<In, Out> {
   const messageHandlers: Array<(message: In) => void> = [];
   const closeHandlers: Array<() => void> = [];
+  // Messages that arrive before the first handler is bound (the owner may bind after an await) wait here.
+  const early: In[] = [];
   let open = true;
   lineReader(socket, (line) => {
     if (!open) return;
@@ -85,7 +89,13 @@ function socketLink<In, Out>(socket: Socket, parse: (value: unknown) => In | und
       return;
     }
     const message = parse(value);
-    if (message !== undefined) for (const cb of messageHandlers) cb(message);
+    if (message === undefined) return;
+    if (messageHandlers.length === 0) {
+      if (early.length >= MAX_EARLY) socket.destroy();
+      else early.push(message);
+      return;
+    }
+    for (const cb of messageHandlers) cb(message);
   });
   const shut = (): void => {
     if (!open) return;
@@ -97,9 +107,12 @@ function socketLink<In, Out>(socket: Socket, parse: (value: unknown) => In | und
   return {
     onMessage: (cb) => {
       messageHandlers.push(cb);
+      for (const message of early.splice(0)) cb(message);
     },
     onClose: (cb) => {
-      closeHandlers.push(cb);
+      // A link that closed before its owner bound still tells it.
+      if (!open) queueMicrotask(cb);
+      else closeHandlers.push(cb);
     },
     send(message) {
       if (open && socket.writable) socket.write(`${JSON.stringify(message)}\n`);
