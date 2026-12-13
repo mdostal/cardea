@@ -78,10 +78,12 @@ describe('voice link', () => {
     line({ t: 'speaking', who: 'caller', on: 'yes' });
     line({ t: 'speaking', who: 'caller', on: true, text: 'my old address was' }); // No words travel with it.
     line({ t: 'speaking', who: 'caller', on: false });
-    await expect.poll(() => got).toEqual([
-      { t: 'speaking', who: 'agent', on: true },
-      { t: 'speaking', who: 'caller', on: false },
-    ]);
+    await expect
+      .poll(() => got)
+      .toEqual([
+        { t: 'speaking', who: 'agent', on: true },
+        { t: 'speaking', who: 'caller', on: false },
+      ]);
     socket.destroy();
   });
 });
