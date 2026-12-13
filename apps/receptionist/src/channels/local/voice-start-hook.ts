@@ -4,8 +4,8 @@
 // the log: the link carries a token.
 //
 // The composition root supplies `receptionists`, which opens each configured receptionist with its host,
-// salt, settings and speech key. `cardea start` builds no receptionist host yet (the talk page's
-// `createLocalTalk` waits for the same wiring), so this hook is not in `startHooks` until it does; the
+// salt, settings and speech key. `core/stored-talk.ts` builds that host for typed conversations; until
+// the same is done for voice this hook is not in `startHooks`, and `talk.voice` answers that none is set up. The
 // line to add then is `livekitStartHook({ receptionists, announce })`.
 
 import type { LiveKitSettings } from '../../adapters/voice-runtime/livekit/descriptor.js';

@@ -10,7 +10,7 @@
 //   process with idle streams.
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { LiveJournal } from '../../events/journal.js';
-import type { CallEvent } from '../../events/sqlite-event-store.js';
+import { type CallEvent, isKept } from '../../events/sqlite-event-store.js';
 import type { ConversationEvent } from '../../events/types.js';
 import { type FrameEvent, formatFrame, heartbeat, resetFrame } from './frames.js';
 
@@ -104,8 +104,6 @@ export interface EventStreams {
   dispose(): void;
 }
 
-const fromBus = (event: ConversationEvent): FrameEvent => event;
-
 /** Builds the stream registry of one process. */
 export function createEventStream(deps: EventStreamDeps): EventStreams {
   const limits: StreamLimits = { ...STREAM_LIMITS, ...deps.limits };
@@ -114,6 +112,12 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
   let disposed = false;
 
   const countWhere = (pred: (s: { tokenId: string; scopeId: string }) => boolean) => [...open].filter(pred).length;
+
+  /** A live event with whether the call record will keep its text. */
+  const fromBus = (event: ConversationEvent): FrameEvent => ({
+    ...event,
+    stored: isKept(event, deps.journal.stoppedAt(event.sessionId, event.seq)),
+  });
 
   /** What the journal, then the store, holds after `afterSeq`, oldest first. */
   async function replay(req: OpenStreamRequest, afterSeq: number): Promise<FrameEvent[]> {
@@ -169,7 +173,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       const unsubscribe = deps.bus.subscribe(
         req.sessionId === undefined ? { scopeId: req.scopeId } : { scopeId: req.scopeId, sessionId: req.sessionId },
         (event) => {
-          if (following) send(event);
+          if (following) send(fromBus(event));
           else if (!closed) held.push(event);
         },
       );
@@ -194,7 +198,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
       const ready = replay(req, lastSeq).then(
         (events) => {
           for (const event of events) send(event);
-          for (const event of held.splice(0)) send(event);
+          for (const event of held.splice(0)) send(fromBus(event));
           following = true;
         },
         () => stop(false),

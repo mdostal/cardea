@@ -20,6 +20,10 @@ export interface LocalReceptionist {
   labelOf(targetId: string): string | undefined;
   /** Whether local voice is set up for it. */
   voiceConfigured: boolean;
+  /** True once the receptionist these belong to is gone, so the next start opens it again. */
+  stale?(): Promise<boolean>;
+  /** Releases what was opened for it, once its sessions ended. */
+  close?(): Promise<void>;
 }
 
 export interface LocalTalkOptions {
@@ -75,6 +79,25 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
     return entry;
   };
 
+  /** Ends what is open and releases the receptionist. */
+  const shut = async (entry: Opened): Promise<void> => {
+    await entry.channel.dispose();
+    await entry.receptionist.close?.();
+  };
+
+  /** The open receptionist, opened again when the one held was removed. */
+  const current = async (home: HomePath, slug: Slug): Promise<Opened> => {
+    const found = await open(home, slug);
+    if (!(await found.receptionist.stale?.())) return found;
+    const key = keyFor(home, slug);
+    // Only the first of two starts that see it stale replaces it.
+    if ((await opened.get(key)) === found) {
+      opened.delete(key);
+      await shut(found);
+    }
+    return open(home, slug);
+  };
+
   const owner = (sessionId: string): Opened => {
     const found = bySession.get(sessionId);
     // The channel keeps a few ended sessions' outcomes; one it has let go of is gone here too.
@@ -96,7 +119,7 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
         return { ok: false, reason: `Receptionist ${slug} is unavailable (removing).` };
       }
       try {
-        const found = await open(home, slug);
+        const found = await current(home, slug);
         const started = await found.channel.start(found.receptionist.host, callerLabel);
         bySession.set(started.sessionId, found);
         return { ok: true, ...started };
@@ -167,12 +190,12 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
         }
         bySession.delete(sid);
       }
-      await found.channel.dispose();
+      await shut(found);
       opened.delete(key);
     },
     async dispose() {
       const all = await Promise.allSettled(opened.values());
-      await Promise.all(all.flatMap((r) => (r.status === 'fulfilled' ? [r.value.channel.dispose()] : [])));
+      await Promise.all(all.flatMap((r) => (r.status === 'fulfilled' ? [shut(r.value)] : [])));
     },
   };
 }

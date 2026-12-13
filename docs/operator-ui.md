@@ -358,18 +358,22 @@ browser see the same steps.
 ("You are the caller in this test"). "Start" calls `talk.start` with the selected receptionist, the
 text box calls `talk.say` with each line, and "End" calls `talk.end`. The conversation runs on the
 local channel of the operator service (`apps/receptionist/src/channels/local/`), on the same host as
-every other channel.
+every other channel: `cardea start` builds it from the stored receptionist
+(`apps/receptionist/src/core/stored-talk.ts`), it shows in the live list while it runs, and it is stored
+as a call when it ends. It needs no phone number and no public address.
 
 - **Transcript**: drawn only from the event stream, opened for the session `talk.start` returned and
   filtered to it, then reduced and drawn like the live panel. The replies `talk.say` returns sit in
-  the envelope's `untrusted` part and are not drawn.
+  the envelope's `untrusted` part and are not drawn. The receptionist's opening line is the first event
+  (`reply.spoken`, turn 0), here and on a phone call.
 - **Outcome**: one line from trusted codes and the configured target's label: "Would forward to
   <label> (simulated)." or "Message taken.". A forward is never dialled from this page.
 - **Limits**: two open test conversations per receptionist; a third start shows the server's message.
   A conversation idle for 5 minutes ends through the silence limit.
 - **Voice note**: `talk.voice` says only whether local voice is configured. When it is, the page says
   the voice page is opened from the link `cardea start` prints on this computer; it never shows a voice
-  link or anything that holds a token. When it is not, the page says nothing about voice.
+  link or anything that holds a token. When it is not, the page says nothing about voice. `cardea start` serves no voice page yet, so
+  it answers that none is set up.
 - **Scopes**: `talk.start`, `talk.say` and `talk.end` need `write`; `talk.voice` needs `read`.
 
 `test/screens/talk.test.tsx` covers a typed conversation from start to outcome, the voice note, and

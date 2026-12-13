@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHANNEL } from '../support/record-events.js';
 import {
   bearer,
   FULL_TOKEN,
@@ -12,6 +13,31 @@ import {
 } from './support.js';
 
 describe('event stream replay', () => {
+  it('names the channel, and marks text after a recording stop as not stored, also after a reconnect', async () => {
+    const f = fixture();
+    const { port } = await streamServer(f);
+    f.bus.publish(started()); // 1
+    f.bus.publish(heard(1, 'before')); // 2
+    f.bus.publish({
+      ...heard(1),
+      type: 'recording.state',
+      data: { from: 'recording', to: 'stopped', reason: 'caller_request' },
+    } as Parameters<typeof f.bus.publish>[0]); // 3
+    f.bus.publish(heard(2, 'after')); // 4
+    const read = async (lastEventId: string, count: number) => {
+      const reader = await openStream(port, streamPath(), { ...bearer(FULL_TOKEN), 'last-event-id': lastEventId });
+      if (count > 4 - Number(lastEventId)) f.bus.publish(heard(3, 'live')); // 5
+      const frames = await reader.waitForFrames(count);
+      reader.close();
+      return frames.map((frame) => JSON.parse(frame.data[0] ?? ''));
+    };
+    const all = await read('0', 4);
+    expect(all.map((body) => body.stored)).toEqual([undefined, undefined, undefined, false]);
+    expect(all.every((body) => body.channel.id === CHANNEL.id && body.channel.kind === CHANNEL.kind)).toBe(true);
+    // The page saw the stop before it reconnected; what it is sent now is still marked.
+    expect((await read('3', 2)).map((body) => body.stored)).toEqual([false, false]);
+  });
+
   it('resume after the last seen id', async () => {
     const f = fixture();
     const { port } = await streamServer(f);
