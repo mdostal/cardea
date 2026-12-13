@@ -1,0 +1,158 @@
+id: j3-calendar-caldav
+epic: cardea-s2-meetings
+title: 'Calendar adapter: CalDAV'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- j3-calendar-contract-ics
+needs_foundation:
+- f4-secrets-local
+- f6-wizard-plan-runner
+- f4-conformance-testing
+- f3-doctor
+hard_gates: []
+wave: J3-W1
+action_id: J3-06
+description: |
+  Track C (calendar). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The second calendar adapter, `calendar.caldav`: reads events from a CalDAV server with a user name and an app password, live rather than through a published feed. WHY. A feed can lag by hours. CalDAV is the open protocol that self-hosted and several hosted calendars speak, reads live, and proves the calendar contract with a second, different adapter (D24).
+
+  IN SCOPE.
+  - A build-time check of the client package (`tsdav` 2.5.2, MIT, read on 2026-12-13): exact version, licence, installs under `npm ci --ignore-scripts`; recorded in the pull request.
+  - `apps/receptionist/src/adapters/calendar/caldav/`: discovers the calendars, reads the events of one chosen calendar in the window with a time-range query, parses them with the parser the feed adapter uses, and maps them to `CalendarEvent`.
+  - Wizard step: server address (https only; private address only when confirmed), user name, app password (entered at the prompt, stored as a secret), a list of calendars to choose one from, a test read; sets the adapter through `settings.adapter`.
+  - The same fetch limits as the feed adapter: time limit, size cap, no redirect to another host.
+  - A CalDAV mode in the fake calendar server, the subject file, an offline doctor check, a section in `docs/calendar.md`.
+
+  OUT OF SCOPE. Writing to the calendar. OAuth. Change tokens (the window is small enough to read whole each time).
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/conformance/calendar.test.ts apps/receptionist/test/adapters/calendar; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-calendar-caldav` from `dev`, pushed before the first edit; one pull request to `dev` titled "Calendar adapter: CalDAV". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.52 — Given the CalDAV adapter as a subject file with the fake server, When the calendar suite runs, Then every case
+  passes with no change to the suite. Test: `apps/receptionist/test/conformance/calendar.test.ts` > "CalDAV adapter passes
+  the suite"'
+- 'J3.53 — Given a server with three calendars, When the wizard runs with a fake prompt, Then it lists them, stores the chosen
+  one, and a later read asks the server only for that calendar and only for the window. Test: `apps/receptionist/test/wizard/calendar-caldav.test.ts`
+  > "one chosen calendar, one window"'
+- 'J3.54 — Given a wrong password, an expired password and a server that answers with an error page, When events are read,
+  Then the result is a failure with reason `unauthorised` or `provider_error`, no text from the server is returned, and the
+  doctor reports the failure with a fix line. Test: `apps/receptionist/test/adapters/calendar/caldav.auth.test.ts` > "authentication
+  failures are plain"'
+- 'J3.55 — Given a user name and password containing markers, When the wizard, reads, failures and doctor run, Then the markers
+  appear only in the secret store, and the password is never passed on a command line or written to the settings file. Test:
+  `apps/receptionist/test/adapters/calendar/caldav.secret.test.ts` > "the password is a secret"'
+- 'J3.56 — Given a server that is slow, sends more than the cap, redirects to another host or is addressed over plain http,
+  When events are read, Then the same limits as the feed adapter hold and the credentials are never sent to another host.
+  Test: `apps/receptionist/test/adapters/calendar/caldav.bounds.test.ts` > "bounded, and credentials go to one host"'
+- 'J3.57 — Given a receptionist using the feed adapter with a held meeting, When the operator switches to the CalDAV adapter
+  for the same calendar in the terminal, Then the next read returns the same event `uid`s, and the old adapter''s secret is
+  deleted. Test: `apps/receptionist/test/adapters/calendar/swap.test.ts` > "swapping adapters keeps the events"'
+- 'J3.58 — Given the repository, When the boundary test reads imports, Then the client package is imported only under `src/adapters/calendar/caldav/`
+  and is pinned to an exact version. Test: `apps/receptionist/test/boundary/calendar-parser-import.test.ts` > "CalDAV client
+  stays behind the adapter"'
+metric:
+  name: acceptance tests passing
+  target: 7 of 7, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Check the client package; record name, version, licence and install result in the pull request.
+  agent: architect
+- id: s2
+  description: Add the CalDAV mode to the fake server; write the subject file and the failing tests.
+  agent: tester
+  depends_on:
+  - s1
+- id: s3
+  description: Write the adapter, the wizard step and the doctor check until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the CalDAV section to `docs/calendar.md` and the adapter to `docs/adapters.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `scripts/verify`.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/caldav/
+  - apps/receptionist/src/contracts/calendar.ts
+  - apps/receptionist/test/support/fake-calendar.ts
+  - apps/receptionist/test/conformance/calendar-readers/
+  - docs/calendar.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - tsdav (checked at build time)
+design_decisions:
+- 'App password over https rather than OAuth: it is what CalDAV servers offer, and it keeps this adapter free of any app registration.'
+- The window is read whole each time; with a 7-day window that is small and removes a class of sync bugs.
+risks:
+- 'CalDAV servers differ in discovery and in what they accept. Mitigation: the wizard''s test read fails clearly; the feed
+  adapter remains available.'
+- 'The client package may pull in more than expected. Mitigation: the build-time check; if it fails, the adapter issues the
+  two requests it needs itself and the pull request says so.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: CalDAV section in `docs/calendar.md`; adapter listed in `docs/adapters.md`.
+- concern: trust-boundary
+  applies: true
+  note: Server responses are data under the contract schema; error text is not passed on.
+- concern: guest-leak-prevention
+  applies: true
+  note: Selection drops other events before storage, as in the contract story.
+- concern: identity-isolation
+  applies: true
+  note: Reads one chosen calendar with its own app password.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Read only; set up only in the terminal.
+- concern: receptionist-scoping
+  applies: true
+  note: One adapter and one set of secrets per receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: Three wizard questions and a test read; no app registration.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: Uses the existing `settings.adapter`; no new operation.
+- concern: reuse-before-build
+  applies: true
+  note: A pinned CalDAV client and the shared parser; only mapping and limits are ours.
+- concern: conversation-safety
+  applies: false
+  note: No conversation here.
+parallel_allowed: true
+parallel_rationale: bounded-slice

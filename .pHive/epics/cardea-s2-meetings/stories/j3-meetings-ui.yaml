@@ -1,0 +1,176 @@
+id: j3-meetings-ui
+epic: cardea-s2-meetings
+title: 'Operator UI: the Meetings screen, the live badge and notifications'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- j3-meetings-store-policy-ops
+- j3-invite-auto-join
+- j3-meeting-screening
+needs_foundation:
+- ui-shell-tokens
+- ui-auth-session
+- ui-live-panel
+- ui-approvals-queue
+- ui-pwa-icons-notify
+- ui-calls-messages
+- ui-takeover-controls
+hard_gates: []
+wave: J3-W3
+action_id: J3-12
+description: |
+  Track U (operator UI). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The operator's view of meetings (plan section 4.11): a Meetings screen listing held, upcoming, current and past meetings with approve, decline, join and leave; a meeting badge and leave control on the live panel; and two notification causes (a meeting is held; the receptionist asks the operator to come). WHY. Holding unknown invitations by default only works if the operator sees them in time and can release one with a tap, and a receptionist sitting in a meeting must be visible and removable from wherever the operator is (D46, D47).
+
+  IN SCOPE.
+  - `apps/operator-ui/src/screens/Meetings.tsx` and its route and navigation entry: sections Held, Upcoming, Now and Past; each row shows start, platform, way in (dial-in, browser, hosted), state and reason in plain words; title and organiser rendered as text from the `untrusted` field.
+  - Actions calling the operations: approve and decline (with the typed confirmation the confirmed class requires), join by link or number (same), leave, sync now.
+  - Live panel: a meeting in progress shows a meeting badge, the platform, the elapsed time against `max_minutes`, the existing takeover and recording controls, and Leave.
+  - Notifications through the existing mechanism: `meeting_held` and `meeting_operator_asked`, each with a fixed text and a link to the screen; no invitation or meeting text in a notification.
+  - Settings: the plain `meetings` keys are editable; each protected key is shown read-only with the terminal command that changes it; joiners are listed with the command to add one.
+  - Empty, loading, error and offline states; keyboard and screen-reader use; narrow and wide layouts with the existing tokens.
+
+  OUT OF SCOPE. Changing protected settings or adding joiners from the UI. A calendar view. Showing the meeting link or digits. New operations (this story calls existing ones only).
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 --root apps/operator-ui; npx playwright test --workers=2 (Chromium with `--disable-gpu`, if the UI's existing browser tests are extended); `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-meetings-ui` from `dev`, pushed before the first edit; one pull request to `dev` titled "Operator UI: the Meetings screen, the live badge and notifications". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.111 — Given meetings in every state from a fake operator API, When the Meetings screen loads, Then held, upcoming, current
+  and past meetings appear in their sections with start, platform, way in, state and a reason in plain words, and the empty,
+  loading, error and offline states each render. Test: `apps/operator-ui/test/screens/Meetings.test.tsx` > "lists meetings
+  by state"'
+- 'J3.112 — Given a meeting whose title and organiser contain markup, a script, a link and instructions, When it is rendered
+  in the list, the detail and the live panel, Then they appear as plain text, no element or link is created from them, and
+  nothing is fetched. Test: `apps/operator-ui/test/screens/Meetings.untrusted.test.tsx` > "outside text is text"'
+- 'J3.113 — Given a held meeting, When the operator approves it, Then the typed confirmation is required, exactly one `meetings.approve`
+  call is made, and the row moves to Upcoming; decline likewise; and a refused call shows the reason and changes nothing.
+  Test: `apps/operator-ui/test/screens/Meetings.actions.test.tsx` > "approve and decline with confirmation"'
+- 'J3.114 — Given the join form, When a link or a number with digits is entered and confirmed, Then one `meetings.join` call
+  is made; a refusal from the operation (unknown platform, number not allowed, busy, daily cap) is shown in plain words; and
+  the entered link and digits are not kept in the page state, the address bar or storage after the call. Test: `apps/operator-ui/test/screens/Meetings.join.test.tsx`
+  > "join by hand"'
+- 'J3.115 — Given a `meeting.state` event stream for a meeting in progress, When the live panel shows it, Then it carries
+  a meeting badge, the platform, elapsed time against the limit, the takeover and recording controls, and a Leave control
+  that calls `meetings.leave` once and reflects the `left` state. Test: `apps/operator-ui/test/live/meeting-live.test.tsx`
+  > "the meeting is visible and leavable live"'
+- 'J3.116 — Given a `meeting_held` and a `meeting_operator_asked` cause, When each fires, Then one notification is shown with
+  its fixed text and a link to the Meetings screen, it contains no title, organiser or spoken words, and the same cause for
+  the same meeting does not notify twice. Test: `apps/operator-ui/test/pwa/meeting-notify.test.ts` > "two notifications, no
+  meeting text"'
+- 'J3.117 — Given the settings screen, When the meetings section renders, Then plain keys are editable through `settings.set`,
+  each protected key is read-only and shows the terminal command that changes it, joiners are listed with the command to add
+  one, and no control in the UI submits a protected key. Test: `apps/operator-ui/test/screens/Settings.meetings.test.tsx`
+  > "protected settings point to the terminal"'
+- 'J3.118 — Given the Meetings screen and the live meeting panel, When the accessibility checks run and the screen is used
+  with the keyboard only at a narrow and a wide width, Then no check fails, every action is reachable and named, and state
+  is never shown by colour alone. Test: `apps/operator-ui/test/screens/Meetings.a11y.test.tsx` > "usable by keyboard and screen
+  reader"'
+metric:
+  name: acceptance tests passing
+  target: 8 of 8, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing screen, live panel, notification and settings tests against a fake operator API.
+  agent: tester
+- id: s2
+  description: Write the Meetings screen, its actions and states.
+  agent: frontend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Add the live panel badge and Leave, the two notification causes and the settings section.
+  agent: frontend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Add the screen to the operator UI section of `docs/meetings.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Run `scripts/verify`; check rendering of hostile titles and the accessibility checks.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/operator-ui/src/screens/Meetings.tsx
+  - apps/operator-ui/src/screens/LivePanel.tsx
+  - apps/operator-ui/src/screens/Settings.tsx
+  - apps/operator-ui/test/screens/
+  - apps/operator-ui/test/live/
+  - apps/operator-ui/test/pwa/
+  - docs/meetings.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - React (as in apps/operator-ui)
+design_decisions:
+- The UI calls operations and nothing else, so it can do exactly what the CLI can and no more (D27).
+- 'Protected settings are shown with the command, not hidden: the operator learns where the control is without the UI being
+  able to widen anything (D41).'
+- A meeting uses the existing live panel rather than a second live view (D46).
+risks:
+- 'Epic 4 and epic 5 add screens and navigation entries too. Mitigation: one line each in the shared lists, added after merging
+  `origin/dev`.'
+- 'A held meeting noticed too late is missed. Mitigation: the notification fires at hold time; the row shows the time left;
+  `missed` is shown with a join-now action while the meeting is still running.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Screen and notifications described in `docs/meetings.md`.
+- concern: trust-boundary
+  applies: true
+  note: Title, organiser and transcript render as text, never as HTML or instructions; tested with hostile strings.
+- concern: guest-leak-prevention
+  applies: true
+  note: The UI is on the operator listener only; link and digits are never shown.
+- concern: identity-isolation
+  applies: true
+  note: The screen shows one receptionist's meetings under the operator's session.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: The UI cannot change a protected key or add a joiner; approving needs a typed confirmation.
+- concern: receptionist-scoping
+  applies: true
+  note: Every call carries the receptionist; switching receptionist reloads the list.
+- concern: easy-standalone-setup
+  applies: true
+  note: No setup; the screen appears with the operator UI.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: Calls existing operations only; adds none.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the shell, tokens, live panel, approvals patterns and notification mechanism of the operator UI epic.
+- concern: conversation-safety
+  applies: true
+  note: Takeover and Leave are always available for a meeting in progress (D38 layer three, for the operator).
+parallel_allowed: true
+parallel_rationale: bounded-slice

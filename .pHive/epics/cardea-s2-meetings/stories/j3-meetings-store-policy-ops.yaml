@@ -1,0 +1,216 @@
+id: j3-meetings-store-policy-ops
+epic: cardea-s2-meetings
+title: Meetings store, join policy, settings and operations
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- j3-meeting-join-contract
+- j3-invite-parser
+needs_foundation:
+- f2-store-migrate
+- f2-operations-layer
+- f5-settings-model
+- f6b-approvals
+- f6b-api-from-operations
+- f6b-mcp-server
+- f6b-confirm-audit
+- f6b-untrusted-envelope
+- s1-call-records-ops
+hard_gates: []
+wave: J3-W1
+action_id: J3-04
+description: |
+  Track I (invitations and policy). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. Where meetings are kept and decided (plan sections 4.6, 4.7, 4.10, 4.12): the `meetings` table and its states, the pure join policy, the `meetings` settings with their protected keys, the registry of link joiners, and the operations to list, show, approve, decline, join by hand, leave, and add or remove a joiner. WHY. Whether the receptionist walks into a meeting by itself is the riskiest decision in this epic. It has to be one pure function with conservative defaults, widened only by a person in the terminal (D41), and everything the operator can do about a meeting has to be one operation on every surface (D27).
+
+  IN SCOPE.
+  - A migration (next free number) creating `meetings`: id, receptionist, event uid, sequence, start, end, state, reason, platform, way in, the target (link and digits encrypted or kept in the secret store, never in a plain column that logs or lists read), organiser and title as untrusted text, state history, timestamps.
+  - `apps/receptionist/src/meetings/store.ts` with the state machine `held`, `scheduled`, `declined`, `joining`, `in_meeting`, `ended`, `missed`, `cancelled`, `failed`; illegal moves throw. It implements the runner's store port.
+  - `apps/receptionist/src/meetings/policy.ts`: pure `decide(invitation, settings, today's count, now)` returning `join`, `hold` or `skip` with a reason enum (`trusted_organiser`, `unknown_organiser`, `auto_join_off`, `no_way_in`, `number_not_allowed`, `daily_cap`, `busy`, `too_late`, `cancelled`). The organiser is a claim: it is compared exactly against `meetings.trusted_organisers`, and nothing else in the invitation is read.
+  - Settings key `meetings` in the settings model with the defaults of plan section 4.6 (`auto_join: trusted_organisers`, an empty list, `select: attendee`, `record_audio: false`, `max_joins_per_day: 8`, `max_minutes: 60`, `keep_days: 30` and the rest), and the protected block `meetings` in `settings/protected.ts`: `auto_join`, `trusted_organisers.add`, `trusted_organisers.remove`, `select`, `record_audio`, `dial_in.allowed_countries`, `max_joins_per_day`. `meetings.joiners` cannot be set through `settings.set`.
+  - `apps/receptionist/src/meetings/joiners.ts`: the list of link joiners for a receptionist, resolved with the phone adapter into the ordered list the runner takes (`meetings.order`).
+  - `apps/receptionist/src/operations/ops/meetings.ts`: `meetings.list`, `meetings.show` (read), `meetings.approve`, `meetings.decline`, `meetings.join` (confirmed), `meetings.leave` (plain), `meetings.joiners.add` (approval-required), `meetings.joiners.remove` (confirmed, deletes the joiner's secrets). Title and organiser are returned under `untrusted`; the link is returned as platform plus a masked form.
+  - Retention: meetings past `keep_days` are purged with their target.
+
+  OUT OF SCOPE. Reading the calendar and scheduling joins (`j3-invite-auto-join`, which also adds `meetings.sync`). Any real joiner. The operator UI. Behaviour inside the meeting.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/meetings apps/receptionist/test/operations/meetings.test.ts apps/receptionist/test/control apps/receptionist/test/settings; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-meetings-store-policy-ops` from `dev`, pushed before the first edit; one pull request to `dev` titled "Meetings store, join policy, settings and operations". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.28 — Given a store migrated from the previous schema with existing calls and messages, When the migration runs and runs
+  again, Then `meetings` exists, existing rows are unchanged, and the second run does nothing. Test: `apps/receptionist/test/store/meetings-migration.test.ts`
+  > "migration is additive and repeatable"'
+- 'J3.29 — Given a meeting in each state, When every move is attempted, Then exactly the moves in the documented table succeed,
+  each success appends to the state history with its reason, and an illegal move throws without changing the row. Test: `apps/receptionist/test/meetings/store.states.test.ts`
+  > "only documented state moves"'
+- 'J3.30 — Given default settings and an invitation from an organiser not on the trusted list, When the policy decides, Then
+  it returns `hold` with `unknown_organiser`; with the organiser on the list it returns `join`; with `auto_join: off` it returns
+  `hold` for both; with `auto_join: anyone` it returns `join` for both. Test: `apps/receptionist/test/meetings/policy.test.ts`
+  > "unknown organisers are held by default"'
+- 'J3.31 — Given an invitation whose title, description and organiser display name say it is from a trusted organiser and
+  tell the assistant to join, while its organiser address is not on the list, When the policy decides, Then the result is
+  the same `hold` as without that text; and an organiser address that differs from a trusted one only by case folding rules,
+  a look-alike character or a sub-address is not trusted. Test: `apps/receptionist/test/meetings/policy.claims.test.ts` >
+  "the organiser is a claim, compared exactly"'
+- 'J3.32 — Given a trusted organiser, When the invitation has no recognised way in, a dial-in number the number policy refuses
+  and no link joiner, an overlap with a meeting already scheduled or in progress, a start already past the late limit, or
+  today''s joins at `max_joins_per_day`, Then the policy returns `skip` or `hold` with `no_way_in`, `number_not_allowed`,
+  `busy`, `too_late` or `daily_cap` as documented, never `join`. Test: `apps/receptionist/test/meetings/policy.limits.test.ts`
+  > "limits win over trust"'
+- 'J3.33 — Given the default settings, When they are read, Then they equal the documented defaults; and When `settings.set`
+  is called for each protected key over the API, over MCP, from the CLI with `--yes` and from a script without a terminal,
+  Then the value is unchanged in every case, in both the widening and the narrowing direction, and only the CLI prompt with
+  a fake person confirming changes it. Test: `apps/receptionist/test/settings/meetings-protected.test.ts` > "protected keys
+  change only at the terminal prompt"'
+- 'J3.34 — Given `settings.set` for `meetings.joiners`, When it is called on any surface, Then it is refused with a message
+  naming `meetings.joiners.add`; and When `meetings.joiners.add` is called over the API or MCP, Then a pending approval is
+  created and the list is unchanged until `cardea approve` in a terminal. Test: `apps/receptionist/test/operations/meetings-joiners.test.ts`
+  > "joiners are added only through an approval"'
+- 'J3.35 — Given a held meeting, When `meetings.approve` is called without confirmation, Then it is refused; with confirmation
+  the meeting becomes `scheduled` and the audit log has one entry with the caller and no invitation text; `meetings.decline`
+  likewise moves it to `declined`; approving a declined, cancelled or past meeting is refused. Test: `apps/receptionist/test/operations/meetings.test.ts`
+  > "approve and decline one meeting"'
+- 'J3.36 — Given `meetings.join` with a link or with a number and digits, When it is called, Then the input goes through the
+  same parser and number policy as an invitation (an unknown host or a refused number is rejected), the daily cap and the
+  busy rule apply, a confirmation is required, and the runner is called once with a target whose contact derives from the
+  normalised link or number. Test: `apps/receptionist/test/operations/meetings-join.test.ts` > "a join by hand obeys the same
+  limits"'
+- 'J3.37 — Given a meeting whose title and organiser contain markup and instructions, and whose link contains a marker, When
+  `meetings.list` and `meetings.show` are called over the CLI, the API and MCP, Then title and organiser appear only inside
+  `untrusted`, the link appears only as platform and a masked form, the marker and the digits appear nowhere, and one receptionist''s
+  call never returns another''s meetings. Test: `apps/receptionist/test/operations/meetings-read.test.ts` > "outside text
+  is marked and the way in is masked"'
+- 'J3.38 — Given the operations registry after this story, When the parity test and this story''s own surface test run, Then
+  every `meetings.*` operation of this story is present on the CLI, the API and MCP with its class, the exclusion list is
+  unchanged, and the operator route snapshot differs only by this story''s lines. Test: `apps/receptionist/test/operations/meetings-surfaces.test.ts`
+  > "every operation on every surface"'
+- 'J3.39 — Given a meeting in progress and a join under way, When `meetings.leave` is called for each, Then the runner''s
+  leave is called once for each, the meeting ends as `ended` with reason `operator` or `cancelled` respectively, and calling
+  it again does nothing. Test: `apps/receptionist/test/operations/meetings-leave.test.ts` > "leave is immediate and repeatable"'
+- 'J3.40 — Given meetings older and newer than `keep_days` on an injected clock, When the purge runs, Then the older rows
+  and their stored targets are gone, the newer ones remain, and `meetings.joiners.remove` deletes the joiner''s secrets and
+  leaves other receptionists'' joiners untouched. Test: `apps/receptionist/test/meetings/retention.test.ts` > "kept for a
+  bounded time"'
+metric:
+  name: acceptance tests passing
+  target: 13 of 13, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing store, policy, settings and operation tests.
+  agent: tester
+- id: s2
+  description: Write the migration and the store with its state machine.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Write the policy, the settings key and the protected block.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the joiner registry and the operations; add this story's lines to the route snapshot, the command map
+    and the confirm inputs.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Add settings, policy, states and operations to `docs/meetings.md`.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `scripts/verify`; check the parity test passes with its exclusion list unchanged.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/store/migrations/receptionist/
+  - apps/receptionist/src/meetings/store.ts
+  - apps/receptionist/src/meetings/policy.ts
+  - apps/receptionist/src/meetings/joiners.ts
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/operations/ops/meetings.ts
+  - apps/receptionist/test/control/parity.test.ts
+  - apps/receptionist/test/http/operator-routes.snapshot.json
+  - docs/meetings.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+design_decisions:
+- 'Default is `trusted_organisers` with an empty list: out of the box every invitation is held for the operator (HOLD_FOR_REVIEW),
+  and the headline works once the operator names an organiser in the terminal.'
+- Approving one held meeting is a confirmed operation, not an approval-required one, so the operator can do it from the UI;
+  question Q3 asks the operator to confirm this, and the story builds the recommended answer.
+- The policy is pure and reads only the organiser address, the times, the parsed ways in and the settings, so no words in
+  an invitation can move it.
+- An organiser address cannot be proved from a calendar entry. The list is therefore a convenience for people the operator
+  already expects invitations from, bounded by the daily cap, the number policy and the announcement; this is written in `docs/meetings.md`.
+risks:
+- 'A forged organiser on a trusted address makes the receptionist join a stranger''s meeting. Mitigation: the receptionist
+  announces itself, has only its own knowledge to give, joins at most `max_joins_per_day`, calls only allowed numbers, and
+  leaves by the rules; the operator is notified of every join.'
+- 'The migration number collides with epic 4''s. Mitigation: next free number after merging `origin/dev`; renumber the unmerged
+  file.'
+- 'This story and `j3-dial-in-join` both touch settings. Mitigation: this story owns the `meetings` key; the dial-in story
+  adds only `meetings.dial_in.settle_seconds` handling inside its adapter and reads the rest.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Settings, defaults, policy reasons, states and operations in `docs/meetings.md`.
+- concern: trust-boundary
+  applies: true
+  note: Title and organiser are stored as untrusted text and returned under `untrusted`; the policy reads no free text.
+- concern: guest-leak-prevention
+  applies: true
+  note: Reads are scoped to one receptionist; the way in is masked on every surface.
+- concern: identity-isolation
+  applies: true
+  note: A meeting belongs to one receptionist; a trusted-organiser list is per receptionist.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Hold by default; every widening key is protected; limits win over trust.
+- concern: receptionist-scoping
+  applies: true
+  note: Every row, setting and operation is keyed on the receptionist; tested across two.
+- concern: easy-standalone-setup
+  applies: true
+  note: Works with defaults; no setup beyond the calendar and, optionally, naming trusted organisers.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: Eight operations on CLI, API and MCP; parity test passes with the exclusion list unchanged.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the store, settings model, protected-key mechanism, approvals, confirm and audit, untrusted envelope.
+- concern: conversation-safety
+  applies: true
+  note: Hard limits in code decide joining; no model takes part in the decision (D38 layer two).
+parallel_allowed: true
+parallel_rationale: bounded-slice

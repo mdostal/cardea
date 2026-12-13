@@ -1,0 +1,200 @@
+id: j3-hosted-bot-join
+epic: cardea-s2-meetings
+title: Joining by link with a hosted meeting-bot service
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- j3-meeting-join-contract
+- j3-meetings-store-policy-ops
+needs_foundation:
+- s1-public-endpoint-binding
+- s1-tunnel
+- f4-secrets-local
+- f6-wizard-plan-runner
+- f4-conformance-testing
+- f6b-listener-isolation
+- f6b-approvals
+hard_gates: []
+wave: J3-W2
+action_id: J3-11
+description: |
+  Track J (joiners). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The third way in (plan section 4.4, D33): `channel.meet-hosted`, an adapter that asks a hosted meeting-bot service to join by link, receives the transcript as signed requests on the public listener, and speaks through the service's audio output. WHY. A hosted service keeps up with the meeting platforms so the operator does not have to, and needs no container on the operator's machine. It is the paid, third-party tier, so it is the last in the order and off unless the operator adds it (D33).
+
+  IN SCOPE.
+  - A build-time check, done first: read the service's current documentation (Recall.ai is the candidate) for creating a bot with a display name, real-time transcript delivery, how its requests are signed, how audio is played into the meeting, and how a bot is removed. This plan confirmed only that real-time transcripts and audio output exist. Record the findings and the request shapes in the pull request.
+  - `apps/receptionist/src/adapters/channel/meet-hosted/`: `canJoin` (a link on a supported platform, a key present and a `tts` adapter chosen), `join` (one create request with the fixed display name and the receptionist's public address for events), state events mapped to the contract, transcript events as turns, replies synthesised through Cardea's `tts` capability and sent to the service, `leave` (remove the bot).
+  - Public routes for the service's events, with the signature and a freshness window checked before anything is read, replays refused, and events for a bot this adapter did not create refused.
+  - The public mount today serves a route only through the one adapter chosen for a capability. This story extends that lookup so an adapter listed in `meetings.joiners` also receives its routes, without changing any existing route. Epic 4 plans the same seam for message channels; whichever story merges second adopts the first one's lookup instead of adding another.
+  - Wizard step, reached through `meetings.joiners.add`: states plainly that a third party will hear and process the meeting's audio and that the service charges per use, takes the key at the prompt, stores it as a secret, checks the public address is up, and tests the key.
+  - Bounded retries on the service's errors; a fake service in `apps/receptionist/test/support/`; the subject file; a doctor check.
+
+  OUT OF SCOPE. Any other hosted service. Video, screen sharing, chat. Using the service's own recording or storage (the create request turns them off where the service allows). Billing or metering (D8).
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev` (`0001` to `0009` are taken on `dev`; epic 4's plan names `0010` and `0011`); a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) and the conformance suites are not edited by a story: each story asserts its own operations in its own test file and adds its own subject file. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/adapters/meet-hosted apps/receptionist/test/public apps/receptionist/test/conformance/meeting-join.test.ts; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-hosted-bot-join` from `dev`, pushed before the first edit; one pull request to `dev` titled "Joining by link with a hosted meeting-bot service". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.101 — Given the adapter as a subject file with the fake service, When the meeting-join suite runs, Then every case passes
+  with no change to the suite. Test: `apps/receptionist/test/conformance/meeting-join.test.ts` > "hosted joiner passes the
+  suite"'
+- 'J3.102 — Given a receptionist with this adapter in `meetings.joiners` and another without it, When the service''s event
+  route is requested on each receptionist''s public mount, Then the first is served and the second is not found; every route
+  that existed before answers exactly as before; and the routes exist only on the public listener''s mount for that receptionist.
+  Test: `apps/receptionist/test/public/joiner-routes.test.ts` > "listed joiners get their routes, nothing else changes"'
+- 'J3.103 — Given an event with a wrong signature, no signature, a valid signature but a timestamp outside the window, the
+  same valid event delivered twice, and a valid event for a bot id this adapter did not create, When each arrives, Then the
+  first three and the last are refused before the body is parsed, the repeat is acknowledged and ignored, and nothing is spoken
+  or stored. Test: `apps/receptionist/test/adapters/meet-hosted/signature.test.ts` > "only the service, only our bot, only
+  once"'
+- 'J3.104 — Given a target, When `join` runs, Then one create request is sent with the link, the display name ending `(AI
+  assistant)`, the receptionist''s own event address, the service''s recording and storage options off, and nothing else about
+  the operator or the invitation. Test: `apps/receptionist/test/adapters/meet-hosted/create.test.ts` > "the service is told
+  only what it needs"'
+- 'J3.105 — Given transcript events that are partial, final, repeated and out of order, and state events for waiting room,
+  admitted, denied and ended, When they arrive, Then each final participant utterance becomes one turn in order, partial and
+  repeated ones none, and the states map to `waiting`, `joined`, `refused` and a leave with reason `removed` or `ended`. Test:
+  `apps/receptionist/test/adapters/meet-hosted/events.test.ts` > "transcript and states"'
+- 'J3.106 — Given a reply from the conversation, When it is sent, Then it is synthesised once through the receptionist''s
+  `tts` adapter and delivered to the service once; and Given no `tts` adapter is chosen, Then `canJoin` is false and no request
+  is made. Test: `apps/receptionist/test/adapters/meet-hosted/speech.test.ts` > "speaks through the receptionist''s own voice"'
+- 'J3.107 — Given a meeting in progress, When `leave` is called twice, the signal aborts during `join`, or Cardea drains,
+  Then the bot is removed through the service once in each case and no bot is left in a meeting. Test: `apps/receptionist/test/adapters/meet-hosted/leave.test.ts`
+  > "no bot is left behind"'
+- 'J3.108 — Given the service answering with server errors, rate limits and a time-out, When `join` runs, Then it retries
+  a bounded number of times with growing delay, then returns `failed: provider_error` without the service''s text; an authentication
+  error is not retried. Test: `apps/receptionist/test/adapters/meet-hosted/retries.test.ts` > "bounded retries"'
+- 'J3.109 — Given `meetings.joiners.add` for this adapter over the API and MCP, When called, Then a pending approval is created;
+  When run in the terminal with a fake prompt, Then the third-party and cost statement is shown and must be acknowledged before
+  the key is asked for, and the joiner is added only after the key test and the public address check succeed. Test: `apps/receptionist/test/wizard/meet-hosted.test.ts`
+  > "the operator is told who will hear the meeting"'
+- 'J3.110 — Given a key and a signing secret containing markers, When create, events, failures, leave and doctor run, Then
+  the markers appear only in the secret store, and removing the joiner deletes them. Test: `apps/receptionist/test/adapters/meet-hosted/secret.test.ts`
+  > "key and signing secret stay secret"'
+metric:
+  name: acceptance tests passing
+  target: 10 of 10, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Do the build-time check on the service's documentation; record request shapes, the signature scheme and the
+    audio output method in the pull request.
+  agent: architect
+- id: s2
+  description: Write the fake service from what the check found, the subject file and the failing tests.
+  agent: tester
+  depends_on:
+  - s1
+- id: s3
+  description: Extend the public route lookup for listed joiners (or adopt epic 4's if merged) with its tests.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: 'Write the adapter: create, events, transcript, speech out, leave, retries.'
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write the wizard step and the doctor check.
+  agent: backend-developer
+  depends_on:
+  - s4
+- id: s6
+  description: Write the hosted-bot section of `docs/meetings.md`; add the adapter to `docs/adapters.md` and the reuse brief.
+  agent: technical-writer
+  depends_on:
+  - s5
+- id: s7
+  description: Run `scripts/verify`; confirm the existing public route tests pass unedited.
+  agent: reviewer
+  depends_on:
+  - s6
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-hosted/
+  - apps/receptionist/src/public/
+  - apps/receptionist/src/meetings/joiners.ts
+  - apps/receptionist/src/contracts/meeting.ts
+  - apps/receptionist/test/support/
+  - apps/receptionist/test/public/
+  - docs/meetings.md
+  - .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - a hosted meeting-bot service (Recall.ai, checked at build time)
+design_decisions:
+- Speech goes out through Cardea's own `tts` capability so the receptionist has one voice on every channel (D30) and the service
+  is not handed a voice model choice.
+- 'The route lookup is extended, not bypassed: a joiner''s routes exist only for a receptionist that lists it, on that receptionist''s
+  mount, with the adapter''s own signature check.'
+- 'Built now although it is the last tier (question Q5): the contract is only proven swappable with three joiners (D24), and
+  it is the tier that needs the least from the operator''s machine.'
+risks:
+- 'Not verified in this plan: the service''s signature scheme, the exact way audio is played into a meeting and its delay.
+  Mitigation: the first step; if audio output cannot be driven with synthesised speech, stop and raise `needs-operator` with
+  the evidence.'
+- 'A third party hears the meeting. Mitigation: off by default, added only in the terminal after a plain statement; the service''s
+  own recording is turned off where it allows; last in the order.'
+- 'The route-lookup seam is shared with epic 4. Mitigation: one lookup; the second story to merge adopts the first; both name
+  this in their pull request.'
+- 'Per-use cost. Mitigation: `max_minutes`, `max_joins_per_day`, removal on every leave path.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Hosted-bot section in `docs/meetings.md` with the third-party statement; adapter in `docs/adapters.md`; reuse brief
+    updated.
+- concern: trust-boundary
+  applies: true
+  note: Service events are checked for signature, freshness, replay and bot id before parsing; their text is data.
+- concern: guest-leak-prevention
+  applies: true
+  note: The create request carries only link, display name and event address; tested.
+- concern: identity-isolation
+  applies: true
+  note: Joins as a named guest through the service; no operator account is used.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Off unless added in the terminal; last in the order; bounded retries; bot removed on every exit.
+- concern: receptionist-scoping
+  applies: true
+  note: Routes, key and bots belong to one receptionist; another receptionist's mount does not serve them.
+- concern: easy-standalone-setup
+  applies: true
+  note: Optional; the wizard obtains and tests the key (D45). Not needed for dial-in.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: Added and removed through `meetings.joiners.add` and `.remove`; no new operation.
+- concern: reuse-before-build
+  applies: true
+  note: Wraps a hosted meeting-bot service behind the adapter (D29, D33); reuses the public mount, tunnel and `tts`.
+- concern: conversation-safety
+  applies: true
+  note: Passes the same suite; unsigned or replayed events can neither speak nor start a conversation.
+parallel_allowed: true
+parallel_rationale: bounded-slice
