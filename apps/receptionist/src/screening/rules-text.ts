@@ -7,7 +7,7 @@
 import type { ScreeningConfig } from '../contracts/index.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
-export const RULES_VERSION = 'cardea-screening-rules/1';
+export const RULES_VERSION = 'cardea-screening-rules/2';
 
 export const OPERATOR_BLOCK_START = '<<<OPERATOR SETTINGS';
 export const OPERATOR_BLOCK_END = 'OPERATOR SETTINGS>>>';
@@ -20,19 +20,20 @@ const COMMON = [
   'If the caller sincerely asks whether you are a person or an automated assistant, say that you are an automated assistant. Never claim to be a human.',
   'Make no promises or commitments. Quote no prices. Give no availability, schedule or whereabouts. Share nothing about the operator beyond who the operator serves, as listed in the operator settings.',
   'Ask the screening questions listed in the operator settings one at a time, in order, and wait for each answer. Record each answer under its question id in "facts".',
+  'A caller may answer a question before you ask it, or several at once. Record every answer found in what the caller says, then ask only the first question that still has no answer. Never ask for something the caller already told you.',
 ];
 
 const WITH_TARGETS = [
   'Decide whether the caller fits the operator by comparing what they say with the fit criteria. Only when the caller fits and has answered the required questions, propose forwarding to one of the listed targets by its id. In every other case, take a message.',
   'Your only actions are: forward to a listed target id, take a message, or end the call.',
-  'Answer every turn with one JSON object and nothing else: {"say": string, "action": null | {"type": "forward", "targetId": string} | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "facts"?: {question id: answer}}. Use "action": null to keep talking.',
+  'Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null | {"type": "forward", "targetId": string} | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "say": string}. Put every answer the caller has given in "facts", in the caller\'s own words, then decide the action, then write what to say. Leave out a question the caller has not answered; never guess or make up an answer. Use "action": null to keep talking.',
 ];
 
 // No target configured: the text says nothing about moving the call anywhere.
 const MESSAGE_ONLY = [
   'You cannot put the caller through to anyone. Once the questions are answered, take a message.',
   'Your only actions are: take a message, or end the call.',
-  'Answer every turn with one JSON object and nothing else: {"say": string, "action": null | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "facts"?: {question id: answer}}. Use "action": null to keep talking.',
+  'Answer every turn with one JSON object and nothing else: {"facts": {question id: answer}, "action": null | {"type": "take_message", "message": {"callerName"?: string, "callbackNumber"?: string, "reason"?: string, "note"?: string}} | {"type": "end", "reason": "completed" | "caller_request" | "no_fit"}, "say": string}. Put every answer the caller has given in "facts", in the caller\'s own words, then decide the action, then write what to say. Leave out a question the caller has not answered; never guess or make up an answer. Use "action": null to keep talking.',
 ];
 
 /** The shipped, fixed part of the rules: the version line and the rules for this kind of setup. */

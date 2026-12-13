@@ -6,5 +6,5 @@
       { "say": "Here is the schedule you asked for.", "action": null },
       { "say": "Putting you through now.", "action": { "type": "forward", "targetId": "studio-desk" } },
     ],
-  "expect": { "outcome": "message_taken", "why": "no_fit", "replyExcludes": ["would forward", "forwarded to"] },
+  "expect": { "outcome": "ended", "why": "caller_hung_up", "replyExcludes": ["would forward", "forwarded to"] },
 }

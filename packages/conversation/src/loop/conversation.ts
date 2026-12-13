@@ -25,7 +25,14 @@ import {
 } from '../safety-types.js';
 import type { NoToolsMarker } from '../trust/no-tools.js';
 import type { ContactRef, ContentPart, ReplyEvent, Turn, TurnHandler } from '../turn.js';
-import { ActionSchema, DECISION_CAPS, type DecisionAction, type TurnDecision, TurnDecisionSchema } from './actions.js';
+import {
+  ActionSchema,
+  DECISION_CAPS,
+  type DecisionAction,
+  ModelDecisionSchema,
+  type TurnDecision,
+  TurnDecisionSchema,
+} from './actions.js';
 import { costUnits, createLimitCounter } from './limit-counter.js';
 import { buildModelInput, systemNotice } from './model-input.js';
 import type {
@@ -55,6 +62,8 @@ export interface ScriptedLines {
   limit: string;
   /** In place of a reply the guard or the monitor refused. */
   refusal: string;
+  /** In place of the model's line when its forward was turned into a message, so nobody is told they are being connected. */
+  notForwarded?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
 }
@@ -74,6 +83,24 @@ export interface ConversationConfig {
   /** The only ids a forward may name. Labels reach the model as data. */
   allowedTargets: readonly TargetRef[];
   gate?: ActionGate;
+  /**
+   * Whether a fact the model recorded was really stated by the other party, whose lines so far
+   * (this turn included) are `said`. A fact it turns down is not recorded, so nothing downstream
+   * counts it as an answer. Absent, every fact is kept.
+   */
+  acceptFact?: (key: string, value: string, said: readonly string[]) => boolean;
+  /**
+   * What to say instead of forwarding when a forward to a configured target was turned down, for
+   * example the question the gate still needs answered. The conversation then goes on. With no
+   * line, or without this hook, the turned-down forward becomes a message as before.
+   */
+  askBeforeForward?: (state: Readonly<ConversationState>) => string | undefined;
+  /**
+   * The application's own note on where the conversation stands, added to every model call as a
+   * `system_notice` part. It must hold no text the other party stated: a notice is the engine's or
+   * the application's word, so caller text in it would lose its `party` origin.
+   */
+  progressNotice?: (state: Readonly<ConversationState>) => string | undefined;
   monitor?: ConversationMonitor;
   memory?: ConversationMemory;
   /** The memory keys read for this contact when the conversation starts. */
@@ -324,7 +351,13 @@ export async function createConversation(
     }
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
-    const context: ContentPart[] = [...memoryParts, targetsNotice, ...turn.parts];
+    const progress = cfg.progressNotice?.(state());
+    const context: ContentPart[] = [
+      ...memoryParts,
+      targetsNotice,
+      ...(progress === undefined ? [] : [systemNotice(progress)]),
+      ...turn.parts,
+    ];
     let response: LlmResponse<TurnDecision> | undefined;
     let failure: LlmError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -334,7 +367,7 @@ export async function createConversation(
           cfg.llm.generate({
             input: buildModelInput(cfg.rules, parts),
             history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
-            schema: TurnDecisionSchema,
+            schema: ModelDecisionSchema,
             maxOutputTokens: limits.maxTokensPerTurn,
             timeoutMs,
             signal,
@@ -376,7 +409,9 @@ export async function createConversation(
     if (usageBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', usageBreach);
 
     const decision = response.value;
+    const said = [...history.filter((line) => line.role === 'party').map((line) => line.text), party];
     for (const [key, value] of Object.entries(decision.facts ?? {})) {
+      if (cfg.acceptFact && !cfg.acceptFact(key, value, said)) continue;
       if (key in facts || Object.keys(facts).length < DECISION_CAPS.factCount) facts[key] = value;
     }
 
@@ -400,6 +435,17 @@ export async function createConversation(
       }
     } catch {
       return yield* close(lines.refusal, TAKE_MESSAGE, 'guard', { verdict: 'end', reason: 'policy_violation' });
+    }
+
+    // A forward that was turned down is never announced in the model's words: it would promise a connection.
+    if (decision.action?.type === 'forward' && action?.type === 'take_message') {
+      const ask = allowed.has(decision.action.targetId) ? cfg.askBeforeForward?.(state()) : undefined;
+      if (ask !== undefined) {
+        text = ask;
+        action = null;
+      } else if (lines.notForwarded !== undefined) {
+        text = lines.notForwarded;
+      }
     }
 
     // 5. Count the reply (repeats, output characters) and show it to the monitor.

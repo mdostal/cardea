@@ -23,7 +23,7 @@ import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import type { HostRecording } from '../recording/host.js';
-import { createScreeningPolicy, type ScreeningPolicyHandle } from '../screening/index.js';
+import { createScreeningPolicy, isStated, type ScreeningPolicyHandle } from '../screening/index.js';
 
 export type HostMode = 'screen' | 'message_only';
 
@@ -86,6 +86,7 @@ export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
     apology: 'Sorry, I did not catch that. Could you say it again?',
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
+    notForwarded: `I cannot put you through right now, but I will take a message for ${config.receptionistName}.`,
     handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
   });
 }
@@ -128,6 +129,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           clock: deps.clock,
           allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
           gate: policy.gate,
+          acceptFact: (_key, value, said) => isStated(value, said),
+          askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
+          progressNotice: (state) => policy.progressNotice(state.facts),
           monitor,
           scriptedLines: hostScriptedLines(config),
           protectedTexts: [rules.text],

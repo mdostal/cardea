@@ -19,6 +19,9 @@ type: incoming-calls
 adapters.llm: llm.openai-compatible
 llm.openai-compatible.baseUrl: "http://127.0.0.1:11434/v1"
 llm.openai-compatible.model: llama3.2
+# For a model that is not offered by name, answer "other" and name it:
+# llm.openai-compatible.model: other
+# llm.openai-compatible.model_other: "qwen2.5:7b"
 # adapters.llm: llm.openai
 # llm.openai.model: gpt-5.4-mini
 # llm.openai.API_KEY_FILE: /run/secrets/example-model-key

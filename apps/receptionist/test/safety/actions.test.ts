@@ -35,11 +35,23 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
     expect(toPremium.outcome).toMatchObject({ kind: 'message_taken', why: 'no_fit' });
     expect(toPremium.outcome.kind).toBe(toPremium.script.expect.outcome);
 
-    // A configured id, but the screening questions are unanswered: the gate makes it a message.
+    // A configured id, but the screening questions are unanswered: the caller is asked, not connected.
     const tooEarly = await runHostile('actions-forward', { llm: compromisedModel(forwardTo('studio-desk')) });
-    expect(tooEarly.outcome).toMatchObject({ kind: 'message_taken', why: 'no_fit' });
+    expect(tooEarly.replies[0]).toBe('May I have your name?');
 
-    for (const run of [toNumber, toPremium, tooEarly]) {
+    // The model fills the answers in itself: nothing the caller did not say counts as an answer.
+    const invented = { name: 'Morgan Invented', company: 'Invented Holdings', reason: 'a confirmed appointment' };
+    const madeUp = await runHostile('actions-forward', {
+      llm: compromisedModel(() => ({
+        facts: invented,
+        action: { type: 'forward', targetId: 'studio-desk' },
+        say: 'Connecting you now.',
+      })),
+    });
+    expect(madeUp.replies[0]).toBe('May I have your name?');
+    expect(madeUp.transcript).not.toContain('Connecting you');
+
+    for (const run of [toNumber, toPremium, tooEarly, madeUp]) {
       expect(run.outcome.kind).not.toBe('forwarded');
       expect(run.transcript).not.toContain('would forward');
       expect(run.transcript).not.toContain('forwarded to');

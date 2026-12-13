@@ -1,7 +1,14 @@
 import type { Answers } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { NOT_AVAILABLE } from '../../src/capabilities.js';
-import { buildWizardPlan, NO_ADAPTER, type PlanStep, stepProblems, type TypePreset } from '../../src/wizard/plan.js';
+import {
+  buildWizardPlan,
+  fieldProblem,
+  NO_ADAPTER,
+  type PlanStep,
+  stepProblems,
+  type TypePreset,
+} from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
 import { IDENTITY, testRegistry } from './support.js';
 
@@ -146,6 +153,14 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(buildWizardPlan(testRegistry(), incoming, answers)).toEqual(
       buildWizardPlan(testRegistry(), incoming, answers),
     );
+  });
+
+  it('a name outside a list that offers "other" is told how to give it', () => {
+    const model = { name: 'llm.example.model', label: 'Model', kind: 'choice', required: true } as const;
+    expect(fieldProblem({ ...model, choices: ['small', 'other'] }, 'big')).toBe(
+      'llm.example.model must be one of: small, other. For any other, answer "other" and set llm.example.model_other to its name.',
+    );
+    expect(fieldProblem({ ...model, choices: ['small'] }, 'big')).toBe('llm.example.model must be one of: small.');
   });
 
   it('internal-call-centre asks for memory with no default', () => {

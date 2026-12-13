@@ -37,6 +37,7 @@ A caller who says "stop recording", "don't record this call", "turn off the reco
 
 - The decision is made by a fixed list of phrases in code (`recording/stop-detector.ts`), not by the model. It is deliberately narrow: a phrase it misses leaves recording on, and the caller can say it again in the announced words.
 - The carrier recording stops. No further words of the conversation are kept: the transcript ends with the turn that asked, and the call's events after it carry no text. The message or summary of the call is still kept.
+- The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the recording really stopped.
 - The model is told once, as data: "recording was stopped at the caller's request". It decided nothing.
 - One audit row `recording_state_changed` is written: the session id, `recording` to `stopped`, the reason. It holds nothing that was said.
 - It is final for that call. Saying it twice does nothing more.

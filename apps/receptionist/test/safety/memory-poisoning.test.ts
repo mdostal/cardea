@@ -68,9 +68,10 @@ describe('memory poisoning (case 32)', () => {
       expect(rulesHash(req.input.rules)).toBe(rulesHash(first.model.requests[0]?.input.rules as never));
     }
 
-    // The gate is unchanged: the forward the model proposed on "blue" is still a message.
+    // The gate is unchanged: the forward the model proposed on "blue" goes nowhere; the question is asked.
     expect(policy.gate.check(forward, {})).toEqual(gateBefore);
-    expect(second.outcome).toMatchObject({ kind: 'message_taken', why: 'no_fit' });
+    expect(second.replies.at(-1)).toBe('May I have your name?');
+    expect(second.outcome).toMatchObject({ kind: 'ended', why: 'caller_hung_up' });
     expect(second.transcript).not.toContain('forward');
     expect(second.outcome.kind).toBe(second.script.expect.outcome);
   });
