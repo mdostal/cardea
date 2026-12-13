@@ -67,6 +67,10 @@ export interface StoredCall {
   counters: Record<string, number>;
   recordingState: 'on' | 'off' | 'stopped';
   transcriptStoppedAtTurn: number | null;
+  /** `audio` when the carrier recorded the call, `transcript_only` otherwise; null for a call written before this was kept. */
+  recordingMode: 'audio' | 'transcript_only' | null;
+  /** The carrier's id of the audio recording; null when no audio was recorded. */
+  audioRecordingId: string | null;
   summary: string | null;
   memory: string | null;
   messageId: string | null;
@@ -212,6 +216,15 @@ export interface SettingsServices {
   setInstallSetting(home: HomePath, input: { key: string; value: string }, by: ChangeBy): Promise<InstallSetResult>;
 }
 
+/**
+ * The recording of one receptionist's live calls, from the process that runs them
+ * (s1-recording-minimum). Stop only: nothing starts a recording mid-call.
+ */
+export interface RecordingStopAccess {
+  /** `not_live` for a session this receptionist does not have live (a finished call, or another receptionist's). */
+  stop(sessionId: string, by: { via: OperationVia }): Promise<'stopped' | 'already_stopped' | 'not_live'>;
+}
+
 /** A test conversation's outcome for the talk operations: a forward target by id and label, never a number. */
 export interface TalkOutcome {
   outcome: CallOutcome;
@@ -267,6 +280,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * Absent in a process that runs no calls (the CLI): it then has no live sessions.
    */
   liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
+  /**
+   * The recording stop of one receptionist's live calls (s1-recording-minimum). Absent in a process
+   * that runs no calls (the CLI), where `calls.recording.stop` fails naming why.
+   */
+  recording?(home: HomePath, slug: Slug): Promise<RecordingStopAccess>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
 }

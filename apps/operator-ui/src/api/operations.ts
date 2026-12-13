@@ -36,6 +36,8 @@ export interface CallSummary {
   outcome: CallOutcome;
   message_id: string | null;
   recording_state: 'on' | 'off' | 'stopped';
+  /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
+  recording_mode: 'audio' | 'transcript_only' | null;
 }
 
 /**
@@ -47,6 +49,8 @@ export interface CallRecord extends CallSummary {
   rules_hash: string;
   counters: Record<string, number>;
   transcript_stopped_at_turn: number | null;
+  /** The carrier's id of the audio recording; null when none was made or the token lacks `read_sensitive`. */
+  audio_recording_id: string | null;
   memory: string | null;
   sensitive_withheld: boolean;
   summary?: string | null;
