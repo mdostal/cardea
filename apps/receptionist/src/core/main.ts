@@ -56,7 +56,7 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
-import { type ConnectedSide, createConnectedSide } from './connected-side.js';
+import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
@@ -441,11 +441,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         // Asked on every request and never kept, so a settings revision serves the next request. A
         // connected text channel answers its own routes while it runs; once it stops or is
         // disconnected its binding names an adapter the resolver does not return, and is refused.
-        resolve: async (scopeId, capability, adapterId) => {
-          const instance = adapterId === undefined ? undefined : connected?.get(scopeId)?.instance(adapterId);
-          if (instance !== undefined && adapterId !== undefined) return { ok: true, adapterId, instance };
-          return open.resolver.get(scopeId, capability);
-        },
+        resolve: channelAwareResolve(
+          (scopeId, capability) => open.resolver.get(scopeId, capability),
+          (scopeId) => connected?.get(scopeId),
+        ),
         onFault: ({ stage, adapterId, error }) => logger.warn({ err: error, stage, adapterId }, 'public route failed'),
       });
     }

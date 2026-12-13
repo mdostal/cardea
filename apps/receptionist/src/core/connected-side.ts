@@ -123,3 +123,24 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
     },
   };
 }
+
+type Resolved = { ok: true; adapterId: string; instance: unknown } | { ok: false; reason: string };
+
+/**
+ * The public mount's lookup with the connected text channels in front of the resolver: a bound
+ * adapter id that is a running connected channel of the scope is answered by that instance; any
+ * other id goes to the resolver, whose answer names its own adapter, so a binding left over from a
+ * stopped or disconnected channel names an id the answer does not have and the mount refuses it.
+ */
+export function channelAwareResolve(
+  resolve: (scopeId: string, capability: string) => Promise<Resolved>,
+  channelsOf: (scopeId: string) => Pick<ConnectedChannels, 'instance'> | undefined,
+): (scopeId: string, capability: string, adapterId?: string) => Promise<Resolved> {
+  return async (scopeId, capability, adapterId) => {
+    if (adapterId !== undefined) {
+      const instance = channelsOf(scopeId)?.instance(adapterId);
+      if (instance !== undefined) return { ok: true, adapterId, instance };
+    }
+    return resolve(scopeId, capability);
+  };
+}

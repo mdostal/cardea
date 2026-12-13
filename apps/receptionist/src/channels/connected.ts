@@ -229,8 +229,10 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         continue;
       }
       item.audience = entry.audience;
-      if (JSON.stringify(item.entry.settings) !== JSON.stringify(entry.settings)) {
-        // New settings: the channel restarts with them.
+      // New settings restart the channel with them; so does an entry still stored after its channel
+      // was stopped on its own (a disconnect that then changed nothing).
+      const stoppedAlone = item.stopping !== undefined && item.state === 'not_started';
+      if (stoppedAlone || JSON.stringify(item.entry.settings) !== JSON.stringify(entry.settings)) {
         await stopHeld(item);
         const fresh: Held = { entry, audience: entry.audience, state: 'not_started', sessions: item.sessions };
         held.set(entry.id, fresh);

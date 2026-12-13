@@ -13,7 +13,7 @@ import { rotateOperatorToken } from '../../src/core/token.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
-import type { ChangeBy } from '../../src/operations/types.js';
+import type { ChangeBy, OperationServices } from '../../src/operations/types.js';
 import type { TypeId } from '../../src/settings/schema.js';
 import { createSettingsServices, type SettingsService } from '../../src/settings/service.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
@@ -49,15 +49,22 @@ export interface SettingsHome {
   /** Runs `cardea <argv>` on this home. `confirm` plays the person at the prompt. */
   run(
     argv: string[],
-    opts?: Pick<CliRuntime, 'confirm' | 'ask' | 'isTerminal'>,
+    opts?: Pick<CliRuntime, 'confirm' | 'ask' | 'isTerminal' | 'askSecret'>,
   ): Promise<{ out: string; err: string; code: number }>;
   /** The stored settings row and revision of one receptionist. */
   stored(name: string): Promise<{ document: unknown; revision: string | undefined }>;
   audit(name: string): Promise<Record<string, unknown>[]>;
 }
 
+export interface SettingsHomeOptions {
+  /** More test adapters in the registry (the channels tests' text channels). */
+  adapters?: readonly AdapterDescriptor<string>[];
+  /** More services for `run`, read when it runs (the channels tests' `channels`). */
+  services?: () => Partial<OperationServices>;
+}
+
 /** An initialised home with the receptionist `studio` of the default type. */
-export async function settingsHome(): Promise<SettingsHome> {
+export async function settingsHome(options: SettingsHomeOptions = {}): Promise<SettingsHome> {
   const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
   const first = await initInstance(home, {
     slug: slug('studio'),
@@ -65,7 +72,7 @@ export async function settingsHome(): Promise<SettingsHome> {
     blurb: 'Design consulting.',
   });
   if (!first.ok) throw new Error(first.reason);
-  const mechanism = testMechanism();
+  const mechanism = testMechanism(options.adapters);
   const service = createSettingsServices({ registry: mechanism.registry, osUser: () => OS_USER });
 
   const withStore = async <T>(
@@ -110,6 +117,7 @@ export async function settingsHome(): Promise<SettingsHome> {
           ...createSetupServices({ registry: mechanism.registry, open: mechanism.open }),
           ...mechanism.services,
           ...service,
+          ...options.services?.(),
         },
         env: { CARDEA_HOME: home, CARDEA_TEST: '1' },
         stdout: (text) => out.push(text),
