@@ -23,7 +23,7 @@ The bus validates every event against its schema before it numbers it; an event 
 
 | Type | `data` | `untrusted` |
 | --- | --- | --- |
-| `session.started` | `contactId`, `assurance`, `mode`, optional `runtimeId`, `modelId`, `rulesHash`, and the `controls` the console may offer | `caller`: the caller's label, if the channel has one |
+| `session.started` | `contactId`, `assurance`, `mode`, optional `runtimeId`, `modelId`, `rulesHash`, `recording` (`audio` or `transcript_only`), and the `controls` the console may offer | `caller`: the caller's label, if the channel has one |
 | `turn.heard` | `turn` (from 1), `modality` | `text`: what the other party said |
 | `reply.spoken` | `turn`, `by` (`model` or `operator`) | `text`: the reply |
 | `reply.translated` | `turn`, `language`, `spoken` (`translation` or `original`), optional `fallback` (`guard_refused`, `unsupported_language`, `translation_failed`). Only when reply translation is on ([translation](translation.md)) | `text`: the translation that was spoken |
@@ -33,7 +33,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `forward.attempted` | `targetId`, `mode` (`cold` or `warm`), `by` | none |
 | `forward.result` | `targetId`, `mode`, `reached` (`yes`, `no`, `unknown`), `failed` (the channel threw) | none |
 | `message.taken` | `messageId`, `why` | `callerName`, `callbackNumber`, `reason`, `note`, `summary` |
-| `recording.state` | `from`, `to`, `reason` | none |
+| `recording.state` | `from`, `to` (`recording`, `transcript_only` or `stopped`), `reason` (`caller_request`, `operator` or `carrier_failed`) | none |
 | `takeover.state` | `mode`, `action`, `operatorSessionId` | none |
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
