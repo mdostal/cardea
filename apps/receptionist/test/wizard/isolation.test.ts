@@ -25,7 +25,7 @@ interface Spec {
   memoryKey?: string;
 }
 
-const SIX: readonly Spec[] = [
+const SIX: readonly [Spec, Spec, Spec, Spec, Spec, Spec] = [
   {
     slug: 'desk-one',
     brand: 'Example One',
@@ -132,26 +132,24 @@ describe('R0.4, R0.16 wizard: isolation', { timeout: 120_000 }, () => {
 
         // Each receptionist's own database holds only its own id and its own settings.
         for (const spec of specs) {
-          const store = await stores.get(spec.slug);
+          const store = await stores.get(spec.slug as Slug);
           expect(store.receptionistId).toBe(ids.get(spec.slug));
           const profile = await store.get<{ brand: string; blurb: string }>('select brand, blurb from profile');
           expect(profile).toEqual({ brand: spec.brand, blurb: spec.blurb });
 
           const settings = await h.settings(spec.slug);
-          expect(settings.type).toBe(spec.type);
-          expect(settings.recording.audio_default).toBe(spec.recordAudio);
-          expect(settings.adapters.memory?.id).toBe(spec.memory);
-          if (spec.collection !== undefined) {
-            expect(settings.adapters.memory?.settings).toEqual({ collection: spec.collection });
-          }
-          if (spec.numbers !== undefined) {
-            expect(settings.adapters.numbers).toEqual({
-              id: 'numbers.alpha',
-              settings: { plan: spec.numbers.plan },
-            });
-          } else {
-            expect(settings.adapters.numbers).toBeNull();
-          }
+          expect(settings).toMatchObject({
+            type: spec.type,
+            recording: { audio_default: spec.recordAudio },
+            adapters: {
+              memory: {
+                id: spec.memory,
+                ...(spec.collection !== undefined ? { settings: { collection: spec.collection } } : {}),
+              },
+              numbers:
+                spec.numbers !== undefined ? { id: 'numbers.alpha', settings: { plan: spec.numbers.plan } } : null,
+            },
+          });
         }
       } finally {
         await stores.closeAll();
@@ -171,12 +169,13 @@ describe('R0.4, R0.16 wizard: isolation', { timeout: 120_000 }, () => {
     };
 
     // First two receptionists.
-    await createOne(SIX[0], true);
-    await createOne(SIX[1], false);
-    await assertSeparate(SIX.slice(0, 2));
+    const [first, second, ...rest] = SIX;
+    await createOne(first, true);
+    await createOne(second, false);
+    await assertSeparate([first, second]);
 
     // Add four more to reach six.
-    for (const spec of SIX.slice(2)) {
+    for (const spec of rest) {
       await createOne(spec, false);
     }
     await assertSeparate(SIX);
@@ -206,8 +205,9 @@ describe('R0.4, R0.16 wizard: isolation', { timeout: 120_000 }, () => {
   });
 
   it('add is live', async () => {
+    const [first, second] = SIX;
     const h = setupHome([MEMORY_OTHER]);
-    const init = await h.services.initInstance(h.home, request(answersFor(SIX[0]), secretsFor(SIX[0])));
+    const init = await h.services.initInstance(h.home, request(answersFor(first), secretsFor(first)));
     expect(init).toMatchObject({ ok: true, slug: 'desk-one', problems: [] });
 
     const token =
@@ -232,7 +232,7 @@ describe('R0.4, R0.16 wizard: isolation', { timeout: 120_000 }, () => {
       });
 
       // Add a second receptionist while the service is running, without a restart.
-      const added = await h.services.createReceptionist(h.home, request(answersFor(SIX[1]), secretsFor(SIX[1])));
+      const added = await h.services.createReceptionist(h.home, request(answersFor(second), secretsFor(second)));
       expect(added).toMatchObject({ ok: true, slug: 'desk-two', problems: [] });
 
       const statusAfter = await service.listeners.operator.inject({
