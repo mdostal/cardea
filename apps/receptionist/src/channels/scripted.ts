@@ -26,7 +26,8 @@ import {
 } from '@cardea/conversation';
 import { z } from 'zod';
 import type { MemoryCapability } from '../calls/memory-seam.js';
-import type { CallOutcome, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import type { CallOutcome, ConversationHost, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { createConsoleChannel } from './console/adapter.js';
 import { printingOutcomeSink } from './console/render.js';
@@ -154,6 +155,8 @@ export interface ScriptedRunOverrides {
   memory?: MemoryCapability;
   /** Receives every guard and monitor verdict. */
   verdictSink?: VerdictSink;
+  /** Publishes the session's conversation events, as the composition root would. */
+  events?: ScriptedHostEvents;
 }
 
 export interface ScriptedRunResult {
@@ -168,6 +171,86 @@ async function* listed(lines: readonly string[]): AsyncIterable<string> {
   for (const line of lines) yield line;
 }
 
+/** Where a scripted host publishes its conversation events (ui-event-model). */
+export interface ScriptedHostEvents {
+  bus: ConversationEventBus;
+  scopeId: string;
+  channel: SessionRef['channel'];
+}
+
+export type ScriptedHostOptions = Pick<
+  ScriptedRunOverrides,
+  | 'config'
+  | 'clock'
+  | 'limits'
+  | 'outcomeSink'
+  | 'secrets'
+  | 'internalNames'
+  | 'llm'
+  | 'memory'
+  | 'verdictSink'
+  | 'events'
+> & {
+  /** Receives the printed outcome lines. */
+  write(line: string): void;
+};
+
+export interface ScriptedHost {
+  host: ConversationHost;
+  /** The message the last session took, if any. */
+  message(): MessageRecord | undefined;
+}
+
+/**
+ * The real host over a fixture's model decisions with a fixed clock, guarded and monitored: the
+ * console replay and the local channel tests (ui-talk-page) both run on it. With `events` it is
+ * decorated with the event decorators, as the composition root decorates every host.
+ */
+export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOptions): ScriptedHost {
+  let nextId = 0;
+  let message: MessageRecord | undefined;
+  const labels = new Map(opts.config.forwardTargets.map((t) => [t.id, t.label]));
+  const clock = opts.clock ?? { now: () => SCRIPT_EPOCH_MS };
+  const limits = opts.limits ?? firstNumberLimits;
+  const safety = createSafetyFactories({
+    limits,
+    clock,
+    secrets: () => opts.secrets ?? [],
+    internalNames: () => opts.internalNames ?? [],
+    ...(opts.verdictSink ? { sink: opts.verdictSink } : {}),
+  });
+  const printer = printingOutcomeSink(opts.write, (id) => labels.get(id), safety.withholds(opts.config));
+  const sink: OutcomeSink = {
+    async record(entry) {
+      message = entry.message;
+      await printer.record(entry);
+      await opts.outcomeSink?.record(entry);
+    },
+  };
+  const build = (outcomeSink: OutcomeSink): ConversationHost =>
+    createConversationHost({
+      loadConfig: async () => opts.config,
+      llm: async () => opts.llm ?? scriptedLlm(script.model),
+      ...(opts.memory ? { memory: opts.memory } : {}),
+      clock,
+      newId: () => `scripted-${String(++nextId).padStart(4, '0')}`,
+      outcomeSink,
+      guardFactory: safety.guardFactory,
+      monitorFactory: safety.monitorFactory,
+      limits,
+    });
+  const events = opts.events;
+  const host = events
+    ? composeEvents({
+        bus: events.bus,
+        meta: { scopeId: events.scopeId, channel: events.channel, clock },
+        outcomeSink: sink,
+        host: ({ outcomeSink }) => build(outcomeSink ?? sink),
+      }).host
+    : build(sink);
+  return { host, message: () => message };
+}
+
 /** Replays a fixture through the host and the console channel. */
 export async function runScriptedConversation(
   file: string | ConvoScript,
@@ -179,37 +262,9 @@ export async function runScriptedConversation(
     lines.push(line);
     overrides.write?.(line);
   };
-  let nextId = 0;
-  let message: MessageRecord | undefined;
-  const labels = new Map(overrides.config.forwardTargets.map((t) => [t.id, t.label]));
-  const clock = overrides.clock ?? { now: () => SCRIPT_EPOCH_MS };
-  const limits = overrides.limits ?? firstNumberLimits;
-  const safety = createSafetyFactories({
-    limits,
-    clock,
-    secrets: () => overrides.secrets ?? [],
-    internalNames: () => overrides.internalNames ?? [],
-    ...(overrides.verdictSink ? { sink: overrides.verdictSink } : {}),
-  });
-  const printer = printingOutcomeSink(write, (id) => labels.get(id), safety.withholds(overrides.config));
-
-  const host = createConversationHost({
-    loadConfig: async () => overrides.config,
-    llm: async () => overrides.llm ?? scriptedLlm(script.model),
-    ...(overrides.memory ? { memory: overrides.memory } : {}),
-    clock,
-    newId: () => `scripted-${String(++nextId).padStart(4, '0')}`,
-    outcomeSink: {
-      async record(entry) {
-        message = entry.message;
-        await printer.record(entry);
-        await overrides.outcomeSink?.record(entry);
-      },
-    },
-    guardFactory: safety.guardFactory,
-    monitorFactory: safety.monitorFactory,
-    limits,
-  });
+  const { lines: _lines, write: _write, ...hostOpts } = overrides;
+  const scripted = createScriptedHost(script, { ...hostOpts, write });
+  const host = scripted.host;
 
   const channel = createConsoleChannel({
     lines: overrides.lines ?? listed(script.caller),
@@ -224,5 +279,6 @@ export async function runScriptedConversation(
   await channel.run(host, new AbortController().signal);
   const outcome = channel.outcome;
   if (!outcome) throw new Error(`${script.name}: the session ended without an outcome`);
+  const message = scripted.message();
   return { script, transcript: `${lines.join('\n')}\n`, lines, outcome, ...(message ? { message } : {}) };
 }

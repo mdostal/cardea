@@ -22,7 +22,7 @@ const start = cliStartService(process.env);
 
 const program = createProgram({
   registry: operations,
-  services: cliServices(),
+  services: cliServices(process.env),
   // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
   startService: async (home) => {
     const service = await start(home);

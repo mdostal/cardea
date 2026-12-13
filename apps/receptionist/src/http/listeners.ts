@@ -25,7 +25,7 @@ export interface StartListenersOptions {
   log: Logger;
   /** The conversation event streams, served on the operator listener only. */
   events?: EventStreams;
-  /** Adds routes to the public listener. Only the composition root passes one; nothing does in this epic. */
+  /** Adds routes to the public listener (src/public/mount.ts). Only the composition root passes one. */
   mount?(app: FastifyInstance): void;
 }
 
