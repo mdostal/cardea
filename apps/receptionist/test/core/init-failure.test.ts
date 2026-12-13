@@ -79,7 +79,7 @@ function crashAt(point: FaultPoint): FaultPoints {
 
 // `init` and `receptionist add` run setup: a script must answer the recording question, and a run
 // that created or adopted a receptionist reports the setup notes after it.
-const NOTES = ['unavailable: memory, stt, tts, channel, calendar, email', 'problems: none'];
+const NOTES = ['unavailable: stt, tts, channel, calendar, email', 'problems: none'];
 const NOTE_LINES = `${NOTES.join('\n')}\n`;
 
 const init = (home: string, input = STUDIO) =>
@@ -609,8 +609,10 @@ describe('adoption (B2.16)', () => {
     // The rows the build seeded with the settings stay as they were; adoption adds exactly one row.
     expect(built.audit.map((row) => row.kind)).not.toContain('receptionist_recovered');
     expect(adopted.audit).toEqual([...built.audit, { kind: 'receptionist_recovered', actor: 'operator' }]);
-    // Nothing was added to or loosened in the directory, and it now opens as that receptionist.
-    expect(tree(orphan)).toEqual(files);
+    // Nothing was loosened in the directory and nothing was added but the built-in memory's own
+    // directory, made when the check after setup first opened it; it now opens as that receptionist.
+    expect(files).toEqual(['adapters', 'cardea.db', 'secrets.env']);
+    expect(tree(orphan)).toEqual(['adapters', join('adapters', 'memory.builtin'), 'cardea.db', 'secrets.env']);
     expectPrivate(orphan);
     await expectNothingHalfMade(home, { settled: true });
 

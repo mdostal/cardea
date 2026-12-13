@@ -1,5 +1,5 @@
 // Shared set-up for the settings tests: a home made by the real create path, the real `cardea`
-// program over the real operations with a registry that also holds two test memory adapters, and
+// program over the real operations with a registry that also holds a second (test) memory adapter, and
 // readers for the settings row and the audit rows of one receptionist.
 import { join } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
@@ -8,6 +8,8 @@ import { ADAPTERS } from '../../src/adapters/index.js';
 import { createProgram } from '../../src/cli/program.js';
 import { coreServices, createReceptionist, initInstance } from '../../src/core/init.js';
 import { type AdapterMechanism, createAdapterMechanism } from '../../src/core/main.js';
+import { receptionistStatus } from '../../src/core/status.js';
+import { rotateOperatorToken } from '../../src/core/token.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
@@ -30,11 +32,11 @@ export function memoryAdapter(id: `memory.${string}`): AdapterDescriptor<string>
   return { ...toyAdapter('toy.memory'), id, capability: 'memory', title: `Test ${id}` } as AdapterDescriptor<string>;
 }
 
-/** The build's adapters plus `memory.builtin` and `memory.other`, as the composition root registers them. */
+/** The build's adapters (memory.builtin among them) plus the test adapter `memory.other`. */
 export function testMechanism(extra: readonly AdapterDescriptor<string>[] = []): AdapterMechanism {
   return createAdapterMechanism({
     env: {},
-    adapters: [...ADAPTERS, memoryAdapter('memory.builtin'), memoryAdapter('memory.other'), ...extra],
+    adapters: [...ADAPTERS, memoryAdapter('memory.other'), ...extra],
   });
 }
 
@@ -98,6 +100,10 @@ export async function settingsHome(): Promise<SettingsHome> {
         registry: operations,
         services: {
           ...coreServices,
+          receptionistStatus,
+          rotateOperatorToken,
+          // No settings test runs `doctor`.
+          doctor: async () => [],
           ...createSetupServices({ registry: mechanism.registry, open: mechanism.open }),
           ...mechanism.services,
           ...service,

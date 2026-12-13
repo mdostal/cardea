@@ -7,11 +7,18 @@ import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import { untrustedPaths } from '../control/untrusted.js';
-import { resolveHome } from '../home/resolve.js';
+import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
 import { createOperationContext } from './context.js';
 import { OperationError } from './registry.js';
-import type { AnyOperation, OperationRegistry, OperationServices } from './types.js';
+import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
+
+/** What `start` prints of the service it started. */
+export interface RunningService {
+  operatorUrl: string;
+  publicUrl?: string;
+  receptionists: readonly ReceptionistStatus[];
+}
 
 /** What the CLI needs at run time; cli/main.ts binds it to the program once. */
 export interface CliRuntime {
@@ -21,6 +28,11 @@ export interface CliRuntime {
   stdout(text: string): void;
   stderr(text: string): void;
   setExitCode(code: number): void;
+  /**
+   * Starts the service on `home` and leaves it running; cli/main.ts supplies it and stops the
+   * service on SIGINT or SIGTERM. Only the `start` command calls it.
+   */
+  startService?(home: HomePath): Promise<RunningService>;
   /**
    * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
    * without it a confirmation a script may not give fails with the fix.
@@ -32,6 +44,10 @@ export interface CliRuntime {
    * `--yes`, a setup command asks nothing and takes its answers from the flags alone.
    */
   collect?(answers: Answers): Promise<CollectedSetup>;
+  /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
+  isTerminal?: boolean;
+  /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
+  ask?(question: string): Promise<string>;
 }
 
 export type CollectedSetup =
@@ -57,6 +73,11 @@ export interface CommandSpec {
   arguments?: readonly CommandArgumentSpec[];
   options?: readonly CommandOptionSpec[];
   /**
+   * An input field a person types at the terminal when no flag gave it (e.g. a confirmation
+   * sentence). Off a terminal the command fails with `missing`, which names the flag to use.
+   */
+  ask?: { field: string; question: string; missing: string };
+  /**
    * A flag that repeats the call until `next` returns undefined, printing each result; `next`
    * builds the following input from the last input and output (e.g. `--follow` on events).
    */
@@ -65,6 +86,8 @@ export interface CommandSpec {
     description: string;
     next(input: Record<string, unknown>, output: unknown): Record<string, unknown> | undefined;
   };
+  /** The exit code a successful call leaves, from its output (e.g. 1 when `doctor` found a `fail`); 0 without it. */
+  exitCode?(output: unknown): number;
 }
 
 const runtimes = new WeakMap<Command, CliRuntime>();
@@ -154,6 +177,10 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;
       }
+      if (spec.ask !== undefined && input[spec.ask.field] === undefined) {
+        if (runtime.isTerminal !== true || runtime.ask === undefined) throw new OperationError(spec.ask.missing);
+        input[spec.ask.field] = await runtime.ask(spec.ask.question);
+      }
       const confirmedVia = await confirmation(operation, input, opts.yes === true, runtime);
       const home = resolveHome({ flag: opts.home, env: runtime.env });
       const ctx = createOperationContext({
@@ -170,12 +197,43 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
           confirmed: confirmedVia !== undefined,
         });
         runtime.stdout(formatOutput(output, { json: opts.json === true, untrusted }));
+        const code = spec.exitCode?.(output) ?? 0;
+        if (code !== 0) runtime.setExitCode(code);
         next = following ? spec.follow?.next(next, output) : undefined;
       }
     } catch (error) {
       const message =
         error instanceof ZodError ? issueText(error, labels) : error instanceof Error ? error.message : String(error);
       runtime.stderr(formatError(message));
+      runtime.setExitCode(1);
+    }
+  });
+  return command;
+}
+
+/**
+ * Registers a command that wraps no operation because it owns the process (`start`). It takes
+ * `--home`, resolves the home the same way an operation command does and reports a failure the same
+ * way; `run` gets the runtime and the home. Such a command needs an entry in exclusions.ts.
+ */
+export function registerProcessCommand(
+  parent: Command,
+  spec: { name: string; description: string },
+  run: (call: { runtime: CliRuntime; home: HomePath }) => Promise<void>,
+): Command {
+  const command = parent
+    .command(spec.name)
+    .description(spec.description)
+    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)');
+  command.action(async (...args: unknown[]) => {
+    const self = args.at(-1) as Command;
+    const runtime = runtimes.get(root(self));
+    if (runtime === undefined) throw new Error('registerProcessCommand: bindCliRuntime was not called on the program');
+    try {
+      const home = resolveHome({ flag: self.opts<{ home?: string }>().home, env: runtime.env });
+      await run({ runtime, home });
+    } catch (error) {
+      runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
       runtime.setExitCode(1);
     }
   });

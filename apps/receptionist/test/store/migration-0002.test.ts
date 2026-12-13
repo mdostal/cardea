@@ -155,7 +155,8 @@ describe('R0.4 forward migrations on an existing home', () => {
 
     // F5 opens it: the registry is upgraded in place and everything it held is still there.
     const registry = await openSystemStore(home);
-    expect(registry.applied).toEqual(['0002_install_settings.sql']);
+    // This build's later registry migrations run in the same open (0004 is the route bindings).
+    expect(registry.applied).toEqual(['0002_install_settings.sql', '0004_route_bindings.sql']);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
     expect(receptionists.map((row) => [row.id, row.state])).toEqual([
@@ -178,6 +179,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'install_settings',
       'meta',
       'receptionists',
+      'route_bindings',
       'schema_migrations',
       'system_audit',
     ]);

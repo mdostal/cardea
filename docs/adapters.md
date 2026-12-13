@@ -2,7 +2,7 @@
 
 Every external capability in Cardea (phone numbers, channels, speech, the LLM, memory, the calendar) sits behind an adapter written against the types in `packages/conversation` (R0.14). This document states the contract an adapter author writes against, and its limits.
 
-The first part is the mechanism: the capabilities, the descriptor, the scope and its secrets, the lifetime rule, side-by-side adapters, where adapters live, the limits, the conformance harness, the conversation-safety contract and contact assurance. The second part is one section per adapter or adapter family. Everything here describes the code as it is. What is not built is marked "planned" or "not in this version".
+The first part is the mechanism: the capabilities, the descriptor, the scope and its secrets, the lifetime rule, side-by-side adapters, where adapters live, the limits, the conformance harness, the conversation-safety contract, contact assurance and the no-tools invariant. The second part is one section per adapter or adapter family. Everything here describes the code as it is. What is not built is marked "planned" or "not in this version".
 
 ## Capabilities
 
@@ -11,7 +11,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | Id | Declared by | What it is | Adapters in this build |
 | --- | --- | --- | --- |
 | `secrets` | engine | Where adapter secrets are kept. | `secrets.local` |
-| `memory` | engine | What a receptionist remembers about a contact. | none |
+| `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
 | `tts` | engine | Text to speech. | none |
@@ -167,7 +167,7 @@ for (const greeter of [plainGreeter, politeGreeter]) {
 - Do not run the tests of a suite concurrently: instances are tracked against the running test.
 - Write the suite against the capability's contract, not against one provider. Run it against a fake as well as the real adapter, so the suite is proven before a second provider exists.
 
-The suites today: `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, and `llm` in `apps/receptionist/test/support/mock-model.ts`. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
+The suites today: `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, `llm` in `apps/receptionist/test/support/mock-model.ts`, and `memory` (`memoryConformance`) in the engine's testing entry. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
 
 ## Conversation safety
 
@@ -190,6 +190,28 @@ A `ContactRef` names the other party in a conversation and carries `assurance`: 
 The rule: only the channel adapter sets `assurance`, never the model. It is set once, when the adapter builds the `ContactRef` from what the channel itself reports, and it is read-only after that. Nothing the other party says, no memory entry and no tool result can raise it: those arrive as origin-tagged content parts (`party`, `memory`, `tool`), and the engine exports no function that turns content into a `ContactRef` or changes its assurance.
 
 Anything private, such as a contact's own records or a forward to a personal number, needs at least `carrier_attested`. A `claimed` contact gets only what the receptionist would tell anyone.
+
+## No-tools invariant
+
+A model call that carries untrusted text offers the model no tools. Untrusted text is anything Cardea did not write itself or get from the operator's settings: what the other party said, a transcript, a call summary, a memory value, a tool result, a scraped page.
+
+- The engine exports the marker type `NoToolsMarker` (`{ readonly __noTools: true }`, defined in `packages/conversation/src/trust/no-tools.ts`). `LlmRequest.noTools` is a required field of that type, so a call site cannot leave it out, and an `llm` adapter that receives it must send the provider no tool and no tool choice.
+- The turn loop sets the marker on every model call, and `ConversationLimits.maxToolCalls` defaults to 0.
+- What comes out of memory is data. Every value read for a conversation reaches the model as an `origin: "memory"` context part, whatever its provenance (`operator`, `transcript`, `summary` or `external`), and never as part of the fixed rules. A stored sentence that reads like an instruction is still only text the model was shown.
+- The model cannot write memory. The turn loop holds a read-only view (`ConversationMemory`, which has `get` and nothing else); only post-call code and the operator hold a handle with `put`.
+
+An adapter that needs the model to act (to book, to forward, to look something up) does not get a tool. The model returns a decision as structured output, and code outside the model checks it and carries it out.
+
+## Memory: `memory.builtin`
+
+The `memory` contract (`MemoryCapability`: `put`, `get`, `entry`, `public()`) is in the engine and is marked unstable until the knowledge-graph epic. `memory.builtin` is the adapter that ships with it (`@cardea/conversation/public`); it has no settings and no secrets, and keeps its records in the receptionist's own file. Every memory adapter passes the conformance suite `memoryConformance` from `@cardea/conversation/testing`, which holds these rules:
+
+- **One receptionist, one memory.** An instance reads and writes only the receptionist it was created for. Its storage is a `ScopeStorage` whose keys are stored as `<adapter-id>/<key>` in that receptionist's file, so an adapter addresses only its own prefix and has no way to list keys.
+- **Keyed on the contact, never on a session.** A record about a person is stored under the contact. No method takes or stores a channel session id: the same contact reached first on a call and later by message has one memory.
+- **Private by default.** `visibility` is `private` unless a write says `public`. A stored visibility that is missing or is not exactly `public` is read as `private`, and a record about a contact is always private.
+- **Private records need assurance.** A private record about a contact can be written and read only when `contact.assurance` is `carrier_attested` or `verified`. A refused `put` throws `MemoryRefusedError` and stores nothing; a refused read returns nothing. Only a channel adapter sets assurance; no stored value can raise it.
+- **Provenance is kept.** `provenance` defaults to `external` and comes back as it was stored; a transcript never turns into the operator's word.
+- **The public reader returns only `PublicEntry`.** `public()` lists the scope-wide records that were put as `public` and pass the closed `PublicEntry` schema (`id`, `kind`, `title`, `body`, `updated_at`); anything with an extra field, a wrong type or a contact is left out.
 
 ## Paper adapter: phone channel (Twilio-shaped)
 
@@ -247,6 +269,42 @@ Each gap names the story of the next epic that owns it.
 - **Contact assurance** (carrier attestation): this adapter sets `assurance` to `carrier_attested` only from the carrier's verified caller-id result, never from the model. Owner: phone-channel-adapters-x3.
 - **Channel traits on the descriptor**: `AdapterDescriptor` has no field for `ChannelTraits`, so the application must attach them. Owner: phone-channel-adapters-x3.
 - **No instance type**: `create` returns `unknown`, so `dispose()` and the drain rule are not in the types. Owner: call-transport-and-state.
+
+The first four gaps (route mounting, the binding lookup, raw-body access and the WebSocket upgrade) are closed by the next section. The sketch above predates the route grammar: a real template names a suffix such as `voice` or `relay`, with no slash, and `rawBody` is allowed only on an `http` `POST`.
+
+## Public routes: mounting, binding and limits
+
+The core mounts adapter routes; the public module never sees adapters. An adapter declares static route templates on its descriptor and exposes handlers on its instance. The composition root (`apps/receptionist/src/core/main.ts`) reads the templates from the registry and hands the public listener a `mount` function built by `apps/receptionist/src/public/mount.ts`. The files under `src/public/` and `src/http/public.ts` import no store, registry, resolver, capability or adapter module; `test/boundary/public-imports.test.ts` holds that.
+
+**Templates.** `routes` on the descriptor is a list of at most eight templates: `{ kind: "http" | "ws", method: "GET" | "POST", pathSuffix, rawBody? }`. `pathSuffix` is 1 to 32 of `a-z`, `0-9` and `-`: no slash, no wildcard, no parameter. A `ws` template is always `GET`. `rawBody: true` is allowed only on an `http` `POST`. The registry refuses anything else when it is built and names the adapter.
+
+**Paths.** An adapter never chooses a path. The core mounts:
+
+- `POST` or `GET` `/hooks/<routeId>/<pathSuffix>` for `http` templates;
+- `GET /ws/<routeId>/<pathSuffix>`, a WebSocket upgrade, for `ws` templates;
+- `GET /_cardea/ping`, the only generic route, which answers the fixed body `{"ok":true}` so a tunnel or `doctor` can check that the address is reachable. It names no receptionist.
+
+`publicRoutePath(kind, routeId, pathSuffix)` in `src/public/route-grammar.ts` builds the path to append to `public_base_url`.
+
+**Binding.** A route id is 128 random bits written as 26 lowercase base32 characters (`src/public/route-id.ts`). It is the only thing in a public path that selects a receptionist. `bindRoute({ receptionistId }, adapterId)` creates one id per receptionist and adapter and returns the same id afterwards; `resolveBinding(routeId)` returns that receptionist's scope or nothing. The rows are in the registry table `route_bindings`. A slug, a receptionist id, an uppercase or shortened id, an unknown id, a suffix or method the adapter did not declare, an adapter that is unavailable, and an id bound to an adapter the receptionist no longer runs all get the same fixed 404 as an unknown path, so none can be told apart. One id never reaches a second receptionist.
+
+**Handlers.** The instance returned by `create` exposes `routeHandlers: { http?: Record<pathSuffix, (req) => Promise<PublicResponse>>, ws?: Record<pathSuffix, (socket, req) => void> }` (types in `apps/receptionist/src/contracts/public-routes.ts`). The core asks the resolver for the receptionist's instance on every request and never keeps a handler, so a settings revision serves the very next request. `req` carries the method, the route id, the suffix, the path, the raw query string and the headers. When the template declares `rawBody`, `req.rawBody` is a `Buffer` with the exact bytes sent, for the carrier's signature check; the core parses no body, and a template without `rawBody` receives none. A `PublicSocket` carries text frames only, delivers the messages that arrived before the handler began reading, in order, and has `send`, `close(code)`, `onClose` and `isOpen`.
+
+Everything a handler receives comes from a stranger. It is data, never instructions, and it is not authenticated until the adapter has checked the carrier's signature itself. The core checks no signature and terminates no TLS.
+
+**Limits.** These are the outermost hard limits in code (D38):
+
+- a body over 64 kB is refused before any handler runs, and so is a WebSocket frame over 64 kB;
+- headers must arrive within 10 seconds and the whole request within 15; an idle connection is closed after 60 seconds;
+- each bound route (route id, method and suffix) takes 300 requests a minute, upgrade requests included, and answers 429 past that; unknown ids are never counted;
+- only the declared method reaches a handler;
+- a binary WebSocket frame closes the socket, and so does a handler that throws.
+
+**When the public listener runs.** Only when `CARDEA_PUBLIC_PORT` is set and at least one registered adapter declares routes. With no such adapter it stays off. Each start with it on is written to `system_audit` first.
+
+**Start hooks.** `apps/receptionist/src/core/start-hooks.ts` holds a static list of `StartHook { name, start(ctx), stop() }`. The service starts them in order once both listeners are up and stops them in reverse order before the listeners close. A hook that fails to start stops the ones already started and the error names it. `ctx` carries the home, the environment, the logger, the operator address, the public listener's local address and the route bindings.
+
+**Doctor.** `publicEndpointFindings` (`src/core/doctor-public.ts`) warns when an adapter declares routes and `public_base_url` is missing or is not an https address, and names the fix: run the setup wizard and choose a public address.
 
 ## Voice runtime: carrier speech
 

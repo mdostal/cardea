@@ -22,6 +22,15 @@ export {
   type PurchaseConfirmation,
 } from './numbers.js';
 export type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from './outcome.js';
+export type {
+  PublicHttpHandler,
+  PublicRequest,
+  PublicResponse,
+  PublicSocket,
+  PublicSocketHandler,
+  RoutedAdapterInstance,
+  RouteHandlers,
+} from './public-routes.js';
 export type { ScreeningConfig, ScreeningPolicy } from './screening.js';
 export {
   LANGUAGE_CODE,

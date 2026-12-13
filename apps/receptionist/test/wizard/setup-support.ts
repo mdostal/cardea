@@ -1,5 +1,5 @@
-// Shared set-up for the apply, rollback and simplest-path tests: the build's adapters with a built-in
-// memory adapter and one test `numbers` adapter that has settings, a required and an optional
+// Shared set-up for the apply, rollback and simplest-path tests: the build's adapters (the built-in
+// memory among them) and one test `numbers` adapter that has settings, a required and an optional
 // protected value; the real setup services over them, with faults a test can inject; and readers for
 // what a home holds afterwards.
 import { createHash } from 'node:crypto';
@@ -11,6 +11,8 @@ import { ADAPTERS } from '../../src/adapters/index.js';
 import { createProgram } from '../../src/cli/program.js';
 import { coreServices } from '../../src/core/init.js';
 import { type AdapterMechanism, createAdapterMechanism } from '../../src/core/main.js';
+import { receptionistStatus } from '../../src/core/status.js';
+import { rotateOperatorToken } from '../../src/core/token.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
@@ -24,8 +26,6 @@ import { createSetupServices } from '../../src/wizard/setup.js';
 import { testAdapter } from './support.js';
 
 export const OS_USER = 'operator-example';
-
-const MEMORY_INFO = { id: 'info', title: 'Built-in memory', help: 'Nothing to set.', fields: [] };
 
 /** A `numbers` adapter with a setting, a required protected value and an optional one. */
 export const NUMBERS_ALPHA: AdapterDescriptor<string> = {
@@ -116,11 +116,15 @@ export function setupHome(): SetupHome {
   const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
   const mechanism = createAdapterMechanism({
     env: {},
-    adapters: [...ADAPTERS, testAdapter('memory.builtin', [MEMORY_INFO]), NUMBERS_ALPHA],
+    adapters: [...ADAPTERS, NUMBERS_ALPHA],
   });
   const faults = armedFaults();
   const services: OperationServices = {
     ...coreServices,
+    receptionistStatus,
+    rotateOperatorToken,
+    // No setup test runs the `doctor` operation; they read the adapter findings from the mechanism.
+    doctor: async () => [],
     ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, faults, osUser: () => OS_USER }),
     ...mechanism.services,
     ...createSettingsServices({ registry: mechanism.registry, osUser: () => OS_USER }),

@@ -59,7 +59,7 @@ describe('R0.15 settings: blocked receptionist (B5.6)', () => {
     // On a service that resolves from settings, the neighbour is served and the blocked one is not.
     const serving = createAdapterMechanism({
       env: {},
-      adapters: [...ADAPTERS, memoryAdapter('memory.builtin'), memoryAdapter('memory.other')],
+      adapters: [...ADAPTERS, memoryAdapter('memory.other')],
       choose: (scopeId, capability) => chooser.choose(scopeId, capability),
     });
     const runtime = serving.open(h.home);

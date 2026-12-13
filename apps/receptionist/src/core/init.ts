@@ -122,11 +122,13 @@ function homeProblem(home: HomePath): string | undefined {
   return `${home} is not a directory. Move it aside or choose another home with --home or CARDEA_HOME.`;
 }
 
-function isInitialised(home: HomePath): boolean {
+/** True when `home` holds a registry, which `cardea init` creates. */
+export function isInitialised(home: HomePath): boolean {
   return lstatOrUndefined(home)?.isDirectory() === true && lstatOrUndefined(join(home, INSTANCE_DB)) !== undefined;
 }
 
-function notInitialised(home: HomePath): string {
+/** What to tell an operator whose home holds no instance yet; it names `cardea init`. */
+export function notInitialised(home: HomePath): string {
   return `${home} is not a Cardea instance home yet. Run ${INIT_COMMAND} first.`;
 }
 

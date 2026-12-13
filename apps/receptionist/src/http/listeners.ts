@@ -1,0 +1,71 @@
+// The startup sequence of the two listeners (R0.7). Everything it needs from outside `http/` is
+// injected by the composition root, so no file here imports a store.
+import type { FastifyInstance } from 'fastify';
+import type { Logger } from 'pino';
+import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
+import { version } from '../core/version.js';
+import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';
+import { createOperatorServer } from './operator.js';
+import { createPublicServer } from './public.js';
+import type { StatusEntry } from './routes/status.js';
+
+/** The `system_audit` row written when the service starts with the public listener on. */
+export interface PublicListenerAuditRow {
+  kind: typeof PUBLIC_LISTENER_ENABLED;
+}
+
+export interface StartListenersOptions {
+  config: ListenConfig;
+  /** The current operator token; read on every request. */
+  readToken(): Promise<string>;
+  listReceptionists(): Promise<StatusEntry[]>;
+  /** Writes a `system_audit` row; a rejection aborts startup. */
+  audit(row: PublicListenerAuditRow): Promise<void>;
+  log: Logger;
+  /** Adds routes to the public listener (src/public/mount.ts). Only the composition root passes one. */
+  mount?(app: FastifyInstance): void;
+}
+
+export interface Listeners {
+  operator: FastifyInstance;
+  /** Present only when the public listener is on. */
+  public?: FastifyInstance;
+}
+
+/**
+ * Starts the operator listener and, when it is configured, the public listener, as two separate
+ * Fastify instances. Trust rule: the two never share a port, a token or a route; and turning the
+ * public listener on leaves a `system_audit` row and a log line before either socket is opened, so
+ * a public listener never runs unrecorded: if the audit write fails, nothing listens.
+ */
+export async function startListeners(opts: StartListenersOptions): Promise<Listeners> {
+  const { config, log } = opts;
+  assertSeparateListeners(config);
+
+  if (config.public !== undefined) {
+    log.warn({ host: config.public.host, port: config.public.port }, 'public listener enabled');
+    await opts.audit({ kind: PUBLIC_LISTENER_ENABLED });
+  }
+
+  const operator = createOperatorServer({
+    version,
+    host: config.operator.host,
+    port: config.operator.port,
+    logger: log,
+    api: { readToken: opts.readToken, listReceptionists: opts.listReceptionists },
+  });
+  if (config.public === undefined) {
+    await operator.listen(config.operator);
+    return { operator };
+  }
+
+  const open = createPublicServer(opts.mount === undefined ? {} : { mount: opts.mount });
+  try {
+    await operator.listen(config.operator);
+    await open.listen(config.public);
+  } catch (error) {
+    await Promise.allSettled([operator.close(), open.close()]);
+    throw error;
+  }
+  return { operator, public: open };
+}

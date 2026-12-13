@@ -26,7 +26,7 @@ const STUDIO = [
 
 // What setup reports of a new receptionist in this build: the capabilities with no adapter yet,
 // and nothing wrong.
-const NOTES = ['unavailable: memory, stt, tts, channel, calendar, email', 'problems: none'];
+const NOTES = ['unavailable: stt, tts, channel, calendar, email', 'problems: none'];
 
 const cleanup: (() => Promise<void> | void)[] = [];
 let savedUmask: number;
@@ -115,12 +115,14 @@ describe('cardea init', () => {
       ].join('\n'),
     );
 
-    // The layout: nothing else is left behind (no work directory, no journal files).
+    // The layout: nothing else is left behind (no work directory, no journal files). The check after
+    // setup opened the built-in memory, which made that adapter's own directory.
     expect(tree(home)).toEqual([
       'instance.db',
       'receptionists',
       join('receptionists', 'studio'),
       join('receptionists', 'studio', 'adapters'),
+      join('receptionists', 'studio', 'adapters', 'memory.builtin'),
       join('receptionists', 'studio', 'cardea.db'),
       join('receptionists', 'studio', 'secrets.env'),
       'secrets.env',

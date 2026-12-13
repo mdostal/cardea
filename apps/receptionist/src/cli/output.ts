@@ -113,6 +113,10 @@ function block(record: Record<string, unknown>, paths: readonly string[], indent
  */
 export function formatOutput(output: unknown, opts: { json: boolean; untrusted?: readonly string[] }): string {
   if (opts.json) return `${JSON.stringify(output, null, 2)}\n`;
+  if (Array.isArray(output)) {
+    if (output.length === 0) return 'none\n';
+    return `${(output.every(isRecord) ? table(output) : [output.map(scalar).join(', ')]).join('\n')}\n`;
+  }
   if (!isRecord(output)) return `${scalar(output)}\n`;
   if (opts.untrusted !== undefined && opts.untrusted.length > 0) {
     const lines = block(output, opts.untrusted, '');
@@ -140,4 +144,34 @@ export function formatError(message: string): string {
     .split('\n')
     .map((line) => `error: ${inert(line)}`)
     .join('\n')}\n`;
+}
+
+/** The line `start` ends with: no channel adapter exists yet, so nothing can answer a call. */
+export const NO_CHANNEL_LINE = 'Not connected to any channel yet: this version cannot take calls';
+
+/**
+ * What `start` prints once the service listens: the operator URL, the public URL when that listener
+ * is on, one line per receptionist (`slug`, brand, `ready` or `blocked: <reason>`) and the line
+ * saying that calls are not available yet.
+ */
+export function formatStarted(service: {
+  operatorUrl: string;
+  publicUrl?: string;
+  receptionists: readonly { slug: string; brand: string; state: string; reason?: string }[];
+}): string {
+  const lines = [`Cardea is running at ${inert(service.operatorUrl)}`];
+  if (service.publicUrl !== undefined) lines.push(`Public listener at ${inert(service.publicUrl)}`);
+  if (service.receptionists.length === 0) {
+    lines.push('Receptionists: none. Add one with `cardea receptionist add`.');
+  } else {
+    const rows = service.receptionists.map((r) => [
+      inert(r.slug),
+      inert(r.brand),
+      r.state === 'blocked' ? `blocked: ${inert(r.reason ?? 'unknown')}` : inert(r.state),
+    ]);
+    const widths = [0, 1].map((i) => Math.max(...rows.map((row) => (row[i] ?? '').length)));
+    for (const row of rows) lines.push(row.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join('  '));
+  }
+  lines.push(NO_CHANNEL_LINE);
+  return `${lines.join('\n')}\n`;
 }

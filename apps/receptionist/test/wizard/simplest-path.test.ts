@@ -1,7 +1,7 @@
 // R0.16, R0.3: the simplest path (B6.6). Three answers and Enter through the rest give a working
 // receptionist with the built-in memory and nothing else; doctor passes and the service starts.
 import { describe, expect, it } from 'vitest';
-import { startOperatorService } from '../../src/core/main.js';
+import { startService } from '../../src/core/main.js';
 import { createLogger } from '../../src/log/logger.js';
 import { checkStoredSettings } from '../../src/settings/service.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
@@ -74,16 +74,19 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     expect(check.code).toBe(0);
 
     // start: the operator service comes up and answers.
-    const server = await startOperatorService({
-      env: { CARDEA_HOME: h.home, CARDEA_HOST: '127.0.0.1', CARDEA_PORT: '0' },
+    const service = await startService({
+      home: h.home,
+      env: {},
+      config: { operator: { host: '127.0.0.1', port: 0 } },
       logger: createLogger({ level: 'silent' }),
     });
     try {
-      const health = await server.inject({ method: 'GET', url: '/health' });
+      expect(service.receptionists).toEqual([{ slug: 'studio', brand: 'Example Studio', state: 'ready' }]);
+      const health = await service.listeners.operator.inject({ method: 'GET', url: '/health' });
       expect(health.statusCode).toBe(200);
       expect(health.json()).toMatchObject({ status: 'ok', service: 'cardea' });
     } finally {
-      await server.close();
+      await service.close();
     }
     // And the receptionist is still listed as ready.
     const list = await h.run(['receptionist', 'list']);

@@ -30,6 +30,9 @@ function services(): OperationServices {
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
     ]),
+    receptionistStatus: vi.fn(async () => [{ slug: 'studio', brand: 'Example Studio', state: 'ready' as const }]),
+    doctor: vi.fn(async () => [{ level: 'ok' as const, message: 'all good' }]),
+    rotateOperatorToken: vi.fn(async () => ({ tokenId: 'sha256:000000000000' })),
     listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),

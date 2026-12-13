@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Clean-clone smoke check (B2.13, B2.15): clones HEAD into a temporary area, installs and
+# builds it, runs the README "First run" commands and checks that two receptionists stay
+# separate, that modes are 0700 directories and 0600 files, and that a repeated init changes
+# nothing. Uncommitted files are not tested: a newcomer gets what is committed.
+#
+# The temporary area comes from `mktemp -d` under TMPDIR. When TMPDIR is unset it uses
+# CARDEA_SMOKE_SCRATCH (a scratch directory outside the repository); with neither it stops
+# and names the fix. CARDEA_HOME is always a fresh directory inside the temporary area; the
+# real data directory is never touched. The temporary area is removed on success and on
+# failure.
+#
+# CARDEA_SMOKE_RUNNER (tests only): a command that runs each step in place of the step itself.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+fail() {
+  echo "smoke: $*" >&2
+  exit 1
+}
+
+# Absolute, symlink-resolved form of an existing directory.
+real_dir() {
+  (cd "$1" 2>/dev/null && pwd -P)
+}
+
+inside_repo() {
+  case "$1/" in
+  "$repo"/*) return 0 ;;
+  *) return 1 ;;
+  esac
+}
+
+if [ -z "${TMPDIR:-}" ]; then
+  if [ -z "${CARDEA_SMOKE_SCRATCH:-}" ]; then
+    fail "no temporary directory: set TMPDIR or CARDEA_SMOKE_SCRATCH to a scratch directory outside the repository"
+  fi
+  TMPDIR="$CARDEA_SMOKE_SCRATCH"
+fi
+tmp_root="$(real_dir "$TMPDIR")" || fail "TMPDIR $TMPDIR is not a directory; create it or point TMPDIR at a scratch directory outside the repository"
+if inside_repo "$tmp_root"; then
+  fail "TMPDIR $tmp_root is inside the repository $repo; point TMPDIR at a scratch directory outside it"
+fi
+TMPDIR="$tmp_root"
+export TMPDIR
+
+work="$(mktemp -d "$TMPDIR/cardea-smoke.XXXXXX")"
+cleanup() {
+  status=$?
+  rm -rf "$work"
+  if [ "$status" -ne 0 ]; then echo "smoke: failed (exit $status); removed $work" >&2; fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+CARDEA_HOME="$work/home"
+export CARDEA_HOME
+inside_repo "$CARDEA_HOME" && fail "CARDEA_HOME $CARDEA_HOME is inside the repository $repo"
+[ -n "$CARDEA_HOME" ] && [ -n "$TMPDIR" ] || fail "CARDEA_HOME and TMPDIR must both be set"
+
+clone="$work/clone"
+
+run() {
+  if [ -n "${CARDEA_SMOKE_RUNNER:-}" ]; then
+    "$CARDEA_SMOKE_RUNNER" "$@"
+  else
+    "$@"
+  fi
+}
+
+step() {
+  printf '\n-- smoke: %s\n' "$1"
+}
+
+step "clone HEAD"
+commit="$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo HEAD)"
+run git clone --quiet --no-hardlinks "$repo" "$clone"
+[ -z "${CARDEA_SMOKE_RUNNER:-}" ] && git -C "$clone" checkout --quiet --detach "$commit"
+
+cd "$clone"
+step "npm ci"
+run npm ci
+step "npm run build"
+run npm run build
+
+# npm ci does not link the workspace's `cardea` bin onto node_modules/.bin, so this runs
+# the CLI the way the README does without the PATH change.
+cardea() {
+  npm run -s cardea -- "$@"
+}
+
+# The README "First run" commands, word for word (keep them in step).
+step "cardea init"
+run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
+step "cardea init (again: exists, changes nothing)"
+run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
+step "cardea receptionist add personal"
+run cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
+step "cardea receptionist list"
+listing="$(run cardea receptionist list)"
+printf '%s\n' "$listing"
+ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"
+step "init with a home inside the checkout is refused"
+if CARDEA_HOME=./inside-checkout run cardea init --yes --receptionist x --brand B --blurb b --record-audio; then
+  fail "init accepted a home inside the checkout"
+fi
+[ -e ./inside-checkout ] && fail "a refused init left ./inside-checkout behind"
+
+step "checks"
+for slug in studio personal; do
+  printf '%s\n' "$listing" | grep -Eq "(^|[^a-z0-9-])$slug([^a-z0-9-]|$)" || fail "receptionist list does not show $slug"
+done
+
+# Each receptionist file holds exactly one receptionist id in meta: its own, as the registry has it.
+node --no-warnings - "$CARDEA_HOME" <<'NODE' || fail "receptionist isolation check failed"
+const { DatabaseSync } = require('node:sqlite');
+const { join } = require('node:path');
+const home = process.argv[2];
+const open = (file) => new DatabaseSync(file, { readOnly: true });
+const registry = open(join(home, 'instance.db'));
+const ids = {};
+for (const slug of ['studio', 'personal']) {
+  const row = registry.prepare('select id from receptionists where slug = ?').get(slug);
+  if (!row) throw new Error(`registry has no ${slug}`);
+  ids[slug] = row.id;
+}
+registry.close();
+if (ids.studio === ids.personal) throw new Error('both receptionists have the same id');
+for (const [slug, id] of Object.entries(ids)) {
+  const db = open(join(home, 'receptionists', slug, 'cardea.db'));
+  const rows = db.prepare("select value from meta where key = 'receptionist_id'").all();
+  db.close();
+  if (rows.length !== 1 || rows[0].value !== id) {
+    throw new Error(`${slug}/cardea.db meta receptionist_id is ${JSON.stringify(rows)}, expected only ${id}`);
+  }
+}
+console.log('smoke: each receptionist file holds only its own receptionist id');
+NODE
+
+bad_dirs="$(find "$CARDEA_HOME" -type d ! -perm 0700)"
+[ -z "$bad_dirs" ] || fail "directories not 0700: $bad_dirs"
+bad_files="$(find "$CARDEA_HOME" -type f ! -perm 0600)"
+[ -z "$bad_files" ] || fail "files not 0600: $bad_files"
+echo "smoke: modes are 0700 directories and 0600 files"
+
+# A third init with the same slug changes nothing: same files, same modes, same content.
+snapshot() {
+  (cd "$CARDEA_HOME" && find . \( -type f -o -type d \) ! -name '*-wal' ! -name '*-shm' -print | LC_ALL=C sort |
+    while IFS= read -r path; do
+      if [ -f "$path" ]; then
+        printf '%s %s %s\n' "$path" "$(ls -ld "$path" | cut -c1-10)" "$(cksum <"$path")"
+      else
+        printf '%s %s\n' "$path" "$(ls -ld "$path" | cut -c1-10)"
+      fi
+    done)
+}
+before="$(snapshot)"
+step "cardea init (third time)"
+run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
+after="$(snapshot)"
+if [ "$before" != "$after" ]; then
+  diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") >&2 || true
+  fail "a third init changed the instance home"
+fi
+echo "smoke: a third init changed nothing"
+
+cd "$repo"
+printf '\nSMOKE OK %s\n' "$(git rev-parse --short=12 HEAD 2>/dev/null || echo HEAD)"
