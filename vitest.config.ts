@@ -8,6 +8,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const resolve = {
   alias: [
     { find: /^@cardea\/conversation$/, replacement: here('./packages/conversation/src/index.ts') },
+    { find: /^@cardea\/conversation\/public$/, replacement: here('./packages/conversation/src/public.ts') },
     { find: /^@cardea\/conversation\/testing$/, replacement: here('./packages/conversation/src/testing/index.ts') },
   ],
 };

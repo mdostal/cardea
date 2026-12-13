@@ -6,6 +6,7 @@ import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
+import { memoryBuiltin } from './memory-builtin.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
@@ -15,14 +16,17 @@ export { anthropicLlm } from './llm/anthropic.js';
 export { googleLlm } from './llm/google.js';
 export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
+export { memoryBuiltin } from './memory-builtin.js';
 
 /**
  * Every adapter of this build, in the order `adapters list` shows them. `secrets.local` is the only
  * one a receptionist can use before the settings document exists (F5); the others are registered so
- * the registry checks them and `adapters list` and `adapters show` can describe them.
+ * the registry checks them and `adapters list` and `adapters show` can describe them. `memory.builtin`
+ * comes from the engine and keeps its records in the receptionist's own file.
  */
 export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   secretsLocal,
+  memoryBuiltin,
   openaiLlm,
   anthropicLlm,
   googleLlm,
