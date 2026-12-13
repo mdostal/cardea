@@ -11,14 +11,7 @@ import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { bearer, captureLogger } from '../http/support.js';
 import { envName } from '../support/adapter-home.js';
-import {
-  ACCOUNT_KEY,
-  MEMORY_KEY,
-  MEMORY_OTHER,
-  request,
-  secretsEnv,
-  setupHome,
-} from './setup-support.js';
+import { ACCOUNT_KEY, MEMORY_KEY, MEMORY_OTHER, request, secretsEnv, setupHome } from './setup-support.js';
 
 interface Spec {
   slug: string;
@@ -122,9 +115,7 @@ describe('R0.4, R0.16 wizard: isolation', { timeout: 120_000 }, () => {
 
     const createOne = async (spec: Spec, first: boolean) => {
       const req = request(answersFor(spec), secretsFor(spec));
-      const res = first
-        ? await h.services.initInstance(h.home, req)
-        : await h.services.createReceptionist(h.home, req);
+      const res = first ? await h.services.initInstance(h.home, req) : await h.services.createReceptionist(h.home, req);
       expect(res).toMatchObject({ ok: true, slug: spec.slug, problems: [] });
     };
 
