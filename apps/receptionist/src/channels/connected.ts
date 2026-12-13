@@ -1,0 +1,286 @@
+// The text channels a receptionist has connected (channels plan 4.2), started side by side with its
+// phone channel. For one receptionist this module reads `channels`, creates each entry's adapter
+// from the registry with a context (the audience read live, the `text` limits, a clock and the
+// contact resolver), calls its `run(host, signal)` under its own abort signal and keeps the running
+// instances by adapter id. One entry that cannot start is kept as `failed` with its reason and the
+// others run. `sync()` reads the settings again: a new entry starts, a removed one stops, and a
+// changed audience is what the next `audience()` call returns, with no restart. Stopping aborts each
+// signal once and waits for `run` to settle, so a runner finishes its open sessions first.
+//
+// Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
+// adapter's own error message; nothing a party wrote is kept.
+import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
+import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
+import { channelProblem } from '../settings/channels.js';
+import { type Audience, type ChannelEntry, TEXT_LIMITS, type TextLimits } from '../settings/schema.js';
+import { type ChannelContext, channelKindOf } from './kind.js';
+
+export type ChannelState = 'running' | 'failed' | 'not_started';
+
+/** One connected channel as `status`, `doctor` and `channels.list` show it. */
+export interface ConnectedChannelView {
+  readonly id: string;
+  readonly kind: 'message' | 'live';
+  readonly audience: Audience;
+  readonly state: ChannelState;
+  /** Why it is not running; a fixed text or the adapter's own error message. */
+  readonly reason?: string;
+  /** Sessions begun on it since the local midnight of the clock. */
+  readonly sessionsToday: number;
+}
+
+/** What a running text channel may offer besides `run`: a notice to the operator's chosen destination. */
+export interface ChannelInstance {
+  run(host: ConversationHost, signal: AbortSignal): Promise<void>;
+  dispose(): Promise<void>;
+  notify?(notice: { text: string }): Promise<void>;
+}
+
+/** The settings this module reads, as stored now. */
+export interface ConnectedSettings {
+  channels: readonly ChannelEntry[];
+  text: TextLimits;
+}
+
+export interface ConnectedChannelsDeps {
+  slug: string;
+  registry: Registry;
+  /** The receptionist's `channels` and `text` settings as stored now. */
+  read(): Promise<ConnectedSettings>;
+  /** The adapter's scope under this receptionist: its secrets and directory. */
+  scopeFor(adapter: AdapterDescriptor<string>): Promise<Scope>;
+  /** The conversation host a channel's sessions begin on; closed when the channel stops. */
+  host(entry: ChannelEntry): Promise<{ host: ConversationHost; close(): Promise<void> }>;
+  clock?: Clock;
+  /** The contact a platform alias belongs to; the identity until contact links exist. */
+  resolveContact?(aliasId: string): string;
+  /** Receives failures, never anything a party wrote. */
+  warn?(error: unknown, message: string): void;
+  /** How long a stop waits for `run` to settle before it disposes anyway; default 10 s. */
+  stopWaitMs?: number;
+}
+
+export interface ConnectedChannels {
+  readonly slug: string;
+  /** Every connected channel in settings order. */
+  list(): ConnectedChannelView[];
+  /** The running instance of `adapterId`, or undefined when it is not connected or not running. */
+  instance(adapterId: string): ChannelInstance | undefined;
+  /** The running channels whose audience is `audience`. */
+  running(audience?: Audience): { id: string; instance: ChannelInstance }[];
+  /** Reads the settings again and starts, stops or re-audiences channels to match. */
+  sync(): Promise<void>;
+  /** Stops one channel: aborts its signal, waits for `run` to finish, disposes it. */
+  stop(adapterId: string): Promise<void>;
+  /** Stops every channel; a second call waits for the first. */
+  close(): Promise<void>;
+}
+
+interface Held {
+  entry: ChannelEntry;
+  audience: Audience;
+  state: ChannelState;
+  reason?: string;
+  instance?: ChannelInstance;
+  abort?: AbortController;
+  running?: Promise<void>;
+  closeHost?: () => Promise<void>;
+  sessions: { day: string; count: number };
+  stopping?: Promise<void>;
+}
+
+const DEFAULT_LIMITS = Object.fromEntries(
+  Object.entries(TEXT_LIMITS).map(([key, bound]) => [key, bound.default]),
+) as TextLimits;
+
+function isInstance(value: unknown): value is ChannelInstance {
+  const v = value as Partial<ChannelInstance> | null;
+  return typeof v?.run === 'function' && typeof v.dispose === 'function';
+}
+
+/** The text channels of one receptionist. Nothing starts until the first `sync()`. */
+export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedChannels {
+  const clock = deps.clock ?? { now: () => Date.now() };
+  const warn = deps.warn ?? (() => {});
+  const resolveContact = deps.resolveContact ?? ((aliasId: string) => aliasId);
+  const held = new Map<string, Held>();
+  let limits: TextLimits = DEFAULT_LIMITS;
+  let closed: Promise<void> | undefined;
+  let syncing: Promise<void> = Promise.resolve();
+
+  const today = () => new Date(clock.now()).toDateString();
+
+  /** Counts each session a channel begins, so `channels.list` can say how many there were today. */
+  const counted = (item: Held, host: ConversationHost): ConversationHost => ({
+    async begin(init): Promise<LiveConversation> {
+      const conversation = await host.begin(init);
+      const day = today();
+      item.sessions = item.sessions.day === day ? { day, count: item.sessions.count + 1 } : { day, count: 1 };
+      return conversation;
+    },
+  });
+
+  const start = async (item: Held): Promise<void> => {
+    const problem = channelProblem(item.entry, deps.registry);
+    const adapter = deps.registry.get(item.entry.id);
+    if (problem !== undefined || adapter === undefined) {
+      item.state = 'failed';
+      item.reason = problem ?? `unknown adapter ${item.entry.id}`;
+      return;
+    }
+    const context: ChannelContext = {
+      audience: () => item.audience,
+      limits: () => limits,
+      clock,
+      resolveContact,
+    };
+    try {
+      const settings = adapter.settingsSchema.parse(item.entry.settings);
+      const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
+      const instance = await create(await deps.scopeFor(adapter), settings, context);
+      if (!isInstance(instance)) throw new Error(`${item.entry.id} did not create a channel`);
+      const opened = await deps.host(item.entry);
+      const abort = new AbortController();
+      item.instance = instance;
+      item.abort = abort;
+      item.closeHost = opened.close;
+      item.state = 'running';
+      delete item.reason;
+      item.running = instance.run(counted(item, opened.host), abort.signal).then(
+        () => {
+          // A channel that returns before it is stopped is no longer running.
+          if (!abort.signal.aborted) failed(item, `${item.entry.id} stopped by itself`);
+        },
+        (error: unknown) => {
+          if (abort.signal.aborted) return;
+          warn(error, 'a text channel stopped with an error');
+          failed(item, (error as Error)?.message ?? 'the channel failed');
+        },
+      );
+    } catch (error) {
+      warn(error, 'a text channel did not start');
+      failed(item, (error as Error)?.message ?? 'the channel failed to start');
+    }
+  };
+
+  const failed = (item: Held, reason: string): void => {
+    if (item.stopping !== undefined) return;
+    item.state = 'failed';
+    item.reason = reason;
+    void release(item);
+  };
+
+  /** Disposes what a channel holds; safe to call twice. */
+  const release = async (item: Held): Promise<void> => {
+    const { instance, closeHost } = item;
+    delete item.instance;
+    delete item.closeHost;
+    await instance?.dispose().catch((error: unknown) => warn(error, 'a text channel failed to dispose'));
+    await closeHost?.().catch((error: unknown) => warn(error, 'a text channel host failed to close'));
+  };
+
+  const stopHeld = (item: Held): Promise<void> => {
+    item.stopping ??= (async () => {
+      const { abort, running } = item;
+      if (abort !== undefined && !abort.signal.aborted) abort.abort();
+      if (running !== undefined) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const waited = new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, deps.stopWaitMs ?? 10_000);
+          timer.unref?.();
+        });
+        await Promise.race([running, waited]);
+        clearTimeout(timer);
+      }
+      await release(item);
+      if (item.state === 'running') item.state = 'not_started';
+    })();
+    return item.stopping;
+  };
+
+  const doSync = async (): Promise<void> => {
+    if (closed !== undefined) return;
+    let stored: ConnectedSettings;
+    try {
+      stored = await deps.read();
+    } catch (error) {
+      warn(error, 'the connected channels could not be read');
+      return;
+    }
+    limits = stored.text;
+    const wanted = new Map(stored.channels.map((entry) => [entry.id, entry]));
+    for (const [id, item] of held) {
+      if (!wanted.has(id)) {
+        await stopHeld(item);
+        held.delete(id);
+      }
+    }
+    for (const entry of stored.channels) {
+      const item = held.get(entry.id);
+      if (item === undefined) {
+        const fresh: Held = {
+          entry,
+          audience: entry.audience,
+          state: 'not_started',
+          sessions: { day: today(), count: 0 },
+        };
+        held.set(entry.id, fresh);
+        await start(fresh);
+        continue;
+      }
+      item.audience = entry.audience;
+      if (JSON.stringify(item.entry.settings) !== JSON.stringify(entry.settings)) {
+        // New settings: the channel restarts with them.
+        await stopHeld(item);
+        const fresh: Held = { entry, audience: entry.audience, state: 'not_started', sessions: item.sessions };
+        held.set(entry.id, fresh);
+        await start(fresh);
+      }
+    }
+  };
+
+  return {
+    slug: deps.slug,
+    list() {
+      const day = today();
+      return [...held.values()].map((item) => ({
+        id: item.entry.id,
+        kind: channelKind(deps.registry, item.entry.id),
+        audience: item.audience,
+        state: item.state,
+        ...(item.reason === undefined ? {} : { reason: item.reason }),
+        sessionsToday: item.sessions.day === day ? item.sessions.count : 0,
+      }));
+    },
+    instance(adapterId) {
+      const item = held.get(adapterId);
+      return item?.state === 'running' ? item.instance : undefined;
+    },
+    running(audience) {
+      return [...held.values()]
+        .filter((item) => item.state === 'running' && item.instance !== undefined)
+        .filter((item) => audience === undefined || item.audience === audience)
+        .map((item) => ({ id: item.entry.id, instance: item.instance as ChannelInstance }));
+    },
+    sync() {
+      syncing = syncing.then(doSync, doSync);
+      return syncing;
+    },
+    async stop(adapterId) {
+      const item = held.get(adapterId);
+      if (item !== undefined) await stopHeld(item);
+    },
+    close() {
+      closed ??= (async () => {
+        await syncing.catch(() => undefined);
+        await Promise.all([...held.values()].map((item) => stopHeld(item)));
+      })();
+      return closed;
+    },
+  };
+}
+
+function channelKind(registry: Registry, id: string): 'message' | 'live' {
+  const adapter = registry.get(id);
+  return adapter === undefined ? 'message' : channelKindOf(adapter);
+}
