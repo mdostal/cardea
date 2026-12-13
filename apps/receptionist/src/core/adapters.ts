@@ -10,6 +10,7 @@ import {
   createScope,
   createScopedSecrets,
   INSTALL_SCOPE,
+  type MemoryCapability,
   type Registry,
   type Resolver,
   type ResolverChoice,
@@ -227,6 +228,7 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
 export interface HomeRuntime {
   readonly access: HomeAccess;
   readonly resolver: Resolver;
+  memory(slug: string): MemoryCapability;
   /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
   readonly choose: ChooseAdapter;
   close(): Promise<void>;

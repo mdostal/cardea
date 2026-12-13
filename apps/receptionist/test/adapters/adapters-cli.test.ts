@@ -327,8 +327,14 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(home, { env });
 
     const findings = await cli.mechanism.doctor(home);
-    expect(findings).toHaveLength(3);
-    expect(findings.filter((f) => f.receptionist === 'studio')).toEqual([
+    expect(findings).toHaveLength(5);
+    expect(
+      findings
+        .filter((f) => f.adapter === 'memory.builtin')
+        .map((f) => f.receptionist)
+        .sort(),
+    ).toEqual(['personal', 'studio']);
+    expect(findings.filter((f) => f.adapter === 'secrets.local' && f.receptionist === 'studio')).toEqual([
       {
         receptionist: 'studio',
         adapter: 'secrets.local',
@@ -342,7 +348,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
         message: 'secrets.local: PROBE is read from the install default; studio has no value of its own',
       },
     ]);
-    expect(findings.filter((f) => f.receptionist === 'personal')).toEqual([
+    expect(findings.filter((f) => f.adapter === 'secrets.local' && f.receptionist === 'personal')).toEqual([
       {
         receptionist: 'personal',
         adapter: 'secrets.local',

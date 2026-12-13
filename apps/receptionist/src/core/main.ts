@@ -52,6 +52,7 @@ import {
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
+import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
@@ -448,7 +449,7 @@ export interface AdapterMechanismOptions {
   /**
    * Reads each receptionist's stored settings: its adapter choice then comes from its own settings
    * document, and its phone channel is wired to them. `cli/services.ts` supplies it. Without it the
-   * choice is `choose` (this version's fixed one by default) and the phone channel is not wired.
+   * default settings chooser still applies, but the phone channel is not wired.
    */
   stored?: StoredSettingsAccess;
 }
@@ -502,11 +503,12 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const open = (home: HomePath): HomeRuntime => {
     const access = openHomeAccess({ home, env, ...(opts.logger ? { logger: opts.logger } : {}) });
     // With stored settings, an explicit `choose` (a test seam) still wins.
-    const chooser = stored !== undefined && opts.choose === undefined ? stored.chooser(home) : undefined;
+    const chooser = opts.choose === undefined ? (stored?.chooser(home) ?? createSettingsChooser(home)) : undefined;
     const choose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
     const resolver = createResolver({
       registry,
       choose,
+      drainBeforeReplace: (capability) => capability === 'memory',
       scopeFor: async (scopeId, adapter) => {
         const scope = await access.scopeFor(scopeId, adapter);
         made.set(scope, { home, runtime });
@@ -516,11 +518,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
         access.onSelect(scopeId, capability, sessionId, adapterId),
       onDisposeError: (adapterId, error) => opts.logger?.warn({ err: error, adapterId }, 'adapter dispose failed'),
     });
+    const live = createLiveMemory(resolver);
     const runtime: HomeRuntime = {
+      memory: live.memory,
       access,
       resolver,
       choose,
       async close() {
+        await live.drain();
         await resolver.dispose();
         await chooser?.close();
         await access.close();

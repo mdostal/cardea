@@ -9,7 +9,7 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
       retiring = Promise.withResolvers<void>(),
       disposed = Promise.withResolvers<void>();
     const events: string[] = [];
-    const { studio, swap } = await running({
+    const { studio, annex, swap } = await running({
       ...other,
       async create(scope, settings) {
         const memory = (await other.create(scope, settings)) as MemoryCapability;
@@ -25,6 +25,7 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
             },
           }),
           async dispose() {
+            events.push('disposing');
             retiring.resolve();
             await disposed.promise;
             events.push('disposed');
@@ -41,12 +42,16 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
       events.push('replacement');
       return result;
     });
+    await annex.get('independent');
+    expect(events).toEqual([]);
     release.resolve();
     expect(await first).toEqual([faq]);
     await retiring.promise;
+    await annex.get('independent');
+    expect(events).toEqual(['read', 'disposing']);
     disposed.resolve();
     expect(await next).toEqual([]);
-    expect(events).toEqual(['read', 'disposed', 'replacement']);
+    expect(events).toEqual(['read', 'disposing', 'disposed', 'replacement']);
   });
   it('fails closed on failed creation or no selection and never returns the previous data', async () => {
     const { studio, swap } = await running({
