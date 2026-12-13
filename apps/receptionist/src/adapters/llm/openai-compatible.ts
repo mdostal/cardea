@@ -3,15 +3,11 @@
 // the Vercel AI SDK. The key is optional; most local servers need none.
 import { z } from 'zod';
 import { llmDescriptor } from './descriptor-common.js';
+import { isLoopback } from './loopback.js';
 
 export const BASE_URL_RULE = 'baseUrl must use https, or http only on a loopback host (localhost, 127.0.0.1, ::1)';
 export const BASE_URL_CREDENTIALS_RULE =
   'baseUrl must not carry a user name or password; enter the key in the API key step';
-
-function isLoopback(hostname: string): boolean {
-  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  return host === 'localhost' || host === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
-}
 
 /** Why `value` is not a usable endpoint address, or `undefined` when it is. */
 export function baseUrlProblem(value: string): string | undefined {

@@ -4,11 +4,15 @@
 // the tunnel to the public listener first, stores the address it was given as `public_base_url`
 // and binds again whenever the tunnel reports a new one.
 //
+// The model of each of them, where it is a server on this machine, is loaded now, so the first caller
+// does not wait for it.
+//
 // A receptionist whose number cannot be bound does not stop the service: the failure is logged with
 // the command that retries it, and the other receptionists still start. No number, address or
 // credential is logged.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { LlmAdapter } from '@cardea/conversation';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import type { NumbersAdapter } from '../contracts/numbers.js';
 import type { StartHook, StartHookContext } from '../core/start-hooks.js';
@@ -42,6 +46,7 @@ export function phoneSetupCommand(slug: string): string {
 
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
   let tunnel: TunnelHandle | undefined;
+  let closing = new AbortController();
   return {
     name: 'phone',
     async start(ctx: StartHookContext) {
@@ -56,6 +61,22 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         if (channel?.adapterId === PHONE_TWILIO_ID) phones.push(row);
       }
       if (phones.length === 0) return;
+
+      closing = new AbortController();
+      const { signal } = closing;
+      const warmModel = async (slug: ReceptionistRow['slug']): Promise<void> => {
+        try {
+          const llm = await runtime.resolver.get(slug, 'llm');
+          // A model that is not set up is doctor's to report.
+          if (llm.ok) await (llm.instance as LlmAdapter).warm?.(signal);
+        } catch (error) {
+          if (!signal.aborted) {
+            log.warn({ err: error, receptionist: slug }, 'the model could not be loaded ahead of the first call');
+          }
+        }
+      };
+      // Not awaited: loading takes seconds, and a call that arrives meanwhile is still answered.
+      for (const { slug } of phones) void warmModel(slug);
 
       const bindAll = async (publicBaseUrl: string): Promise<void> => {
         for (const row of phones) {
@@ -120,6 +141,7 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       await bindAll(publicBaseUrl);
     },
     async stop() {
+      closing.abort();
       const running = tunnel;
       tunnel = undefined;
       await running?.stop();
