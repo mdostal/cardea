@@ -109,8 +109,8 @@ export const RECORDING_STATE_CHANGED = 'recording_state_changed';
 export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
 export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
 
-/** What became of a stop the carrier did not confirm at once: still open, or confirmed by a later try. */
-export const CARRIER_STOP_REASONS = ['carrier_unconfirmed', 'carrier_confirmed'] as const;
+/** What became of a stop the carrier did not confirm at once: still open, confirmed by a later try, or never confirmed when the call ended. */
+export const CARRIER_STOP_REASONS = ['carrier_unconfirmed', 'carrier_confirmed', 'carrier_never_confirmed'] as const;
 export type CarrierStopReason = (typeof CARRIER_STOP_REASONS)[number];
 
 /**

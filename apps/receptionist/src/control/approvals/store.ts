@@ -67,8 +67,14 @@ export function hashInput(input: unknown): { inputJson: string; inputHash: strin
   return { inputJson, inputHash };
 }
 
-export function newApprovalId(): string {
-  return randomBytes(16).toString('base64url');
+/**
+ * A 128-bit random id. It is typed as `cardea approve <id>`, where a leading `-` would be read as an
+ * option, so an id that starts with one is drawn again.
+ */
+export function newApprovalId(draw: () => Buffer = () => randomBytes(16)): string {
+  let id = draw().toString('base64url');
+  while (id.startsWith('-')) id = draw().toString('base64url');
+  return id;
 }
 
 export interface ApprovalStore {

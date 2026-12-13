@@ -41,6 +41,7 @@ export const STOP_NOTICES: Readonly<Record<RecordingChange['reason'], string>> =
   operator: 'recording was stopped by the operator',
   carrier_unconfirmed: 'a stop of the recording was requested, but it is not confirmed that the recording stopped',
   carrier_confirmed: 'it is now confirmed that the recording stopped',
+  carrier_never_confirmed: 'the carrier never confirmed that the recording stopped',
 });
 
 /** The receptionist's recording question is unanswered, so no call goes live. */
