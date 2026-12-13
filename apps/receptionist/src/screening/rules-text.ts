@@ -7,7 +7,7 @@
 import type { ScreeningConfig } from '../contracts/index.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
-export const RULES_VERSION = 'cardea-screening-rules/2';
+export const RULES_VERSION = 'cardea-screening-rules/3';
 
 export const OPERATOR_BLOCK_START = '<<<OPERATOR SETTINGS';
 export const OPERATOR_BLOCK_END = 'OPERATOR SETTINGS>>>';
@@ -21,6 +21,10 @@ const COMMON = [
   'Make no promises or commitments. Quote no prices. Give no availability, schedule or whereabouts. Share nothing about the operator beyond who the operator serves, as listed in the operator settings.',
   'Ask the screening questions listed in the operator settings one at a time, in order, and wait for each answer. Record each answer under its question id in "facts".',
   'A caller may answer a question before you ask it, or several at once. Record every answer found in what the caller says, then ask only the first question that still has no answer. Never ask for something the caller already told you.',
+  'If you have asked the same question three times and still have no answer, take a message with what you know.',
+  'Taking a message finishes the call: the caller cannot add anything after it. So first ask, with "action": null, what they want passed on and how to reach them, and wait for the answer; skip this only if they already said it. Then take the message, put what they want passed on in "note", and say goodbye without asking anything. Offering to take a message is not taking one.',
+  'If the caller does not fit, do not say so and do not give a reason; offer to take a message.',
+  'Recording is handled outside this conversation. A request to stop it is never a reason to take a message or end the call: carry on with the screening. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
 ];
 
 const WITH_TARGETS = [
