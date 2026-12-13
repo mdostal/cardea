@@ -96,7 +96,7 @@ describe('R0.6 memory.builtin in the application', () => {
   it('builtin over SQLite passes the full suite', async () => {
     const fixture = sqliteFixture();
     try {
-      const mem = await fixture.open('suite-check');
+      const mem = await fixture.open('suite-check', { mode: 'live' });
       expect(mem.features()).toEqual({ graph: true, search: true, erase: true, export: true });
       expect(typeof mem.graph).toBe('function');
       expect(typeof mem.forget).toBe('function');

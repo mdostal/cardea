@@ -12,13 +12,9 @@ describe('M5.15 missing FTS5 handling', () => {
     const noFtsBuiltin = createMemoryBuiltinDescriptor({ hasFts5: () => false });
 
     const findings = await noFtsBuiltin.doctor({
-      scope: {
-        id: 'studio',
-        displayName: 'Studio',
-        dir: 'receptionists/studio/adapters/memory.builtin',
-        secrets: { get: async () => undefined, set: async () => {}, delete: async () => {} },
-      },
-      settings: {},
+      scopeId: 'studio',
+      dir: 'receptionists/studio/adapters/memory.builtin',
+      secrets: { get: async () => undefined, set: async () => {}, delete: async () => {} },
       env: () => undefined,
     });
 
