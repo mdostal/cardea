@@ -392,6 +392,10 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   surfaces: Record<OperationVia, boolean>;
   slugArg?: string;
   class?: 'approval_required';
+  /** Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys. */
+  approvalRequiredWhen?: (input: z.infer<I>) => boolean;
+  /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
+  approvalRequiredWhenLabel?: string;
   /** Never empty. Mutating operations need `write` or `admin`. */
   scopes: readonly OperationScope[];
   /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */

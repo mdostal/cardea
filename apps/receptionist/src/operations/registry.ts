@@ -62,7 +62,23 @@ function check(op: AnyOperation): void {
   if (op.mutates && !op.scopes.includes('write') && !op.scopes.includes('admin')) {
     throw invalid(op, 'mutates state and must declare write or admin scope');
   }
+  if (!op.surfaces.cli && !op.surfaces.api && !op.surfaces.mcp) {
+    throw invalid(op, 'has no surface enabled; set at least one of cli, api or mcp to true');
+  }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
+}
+
+/** Returns every operation in the `approval_required` class (whole or conditional), sorted by name. */
+export function approvalRequiredList(registry: OperationRegistry): Array<{ operation: string; when: string }> {
+  const entries: Array<{ operation: string; when: string }> = [];
+  for (const op of registry.operations) {
+    if (op.class === 'approval_required') {
+      entries.push({ operation: op.name, when: 'always' });
+    } else if (op.approvalRequiredWhen !== undefined) {
+      entries.push({ operation: op.name, when: op.approvalRequiredWhenLabel ?? 'conditional' });
+    }
+  }
+  return entries.sort((a, b) => a.operation.localeCompare(b.operation));
 }
 
 /** Builds the one registry. Throws, naming the operation, on a duplicate name, an empty scope list or a malformed entry. */

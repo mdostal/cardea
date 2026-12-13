@@ -2,9 +2,12 @@ import { z } from 'zod';
 import { createOperationContext } from '../../operations/context.js';
 import { ConfirmationRequiredError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { gateApprovalRequired } from '../approvals/gate.js';
+import type { ApprovalsPort } from '../approvals/port.js';
+import { createTerminalApprovals } from '../approvals/terminal.js';
 import type { McpToolDefinition, McpToolResult } from './sdk.js';
 
-export type McpDeps = Pick<OperationContext, 'home' | 'services'>;
+export type McpDeps = Pick<OperationContext, 'home' | 'services'> & { approvals?: ApprovalsPort };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -34,6 +37,7 @@ export function operationToMcpTool(
   onInvoke?: (opName: string) => void,
 ): McpToolDefinition {
   const outputSchema = op.output instanceof z.ZodObject ? op.output : undefined;
+  const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
   return {
     name: op.name,
     description: op.description,
@@ -48,7 +52,19 @@ export function operationToMcpTool(
         scopes: [...grantedScopes],
       });
       try {
-        const output = await ops.invoke(ctx, op.name, rawInput);
+        const parsed = op.input.parse(rawInput);
+        const gated = await gateApprovalRequired({
+          op,
+          input: parsed,
+          surface: 'mcp',
+          approvals,
+        });
+        if (gated.gated) {
+          return {
+            content: [{ type: 'text', text: JSON.stringify(gated.payload) }],
+          };
+        }
+        const output = await ops.invoke(ctx, op.name, parsed);
         return {
           content: [{ type: 'text', text: JSON.stringify(output) }],
           ...(outputSchema && isPlainObject(output) ? { structuredContent: output } : {}),

@@ -18,6 +18,7 @@ export const tokenRotateOperation: Operation<typeof rotateInput, typeof rotateOu
   input: rotateInput,
   output: rotateOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   async handler(ctx, { confirm }) {

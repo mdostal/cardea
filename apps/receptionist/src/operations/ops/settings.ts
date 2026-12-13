@@ -86,6 +86,8 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   mutates: true,
+  approvalRequiredWhen: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
+  approvalRequiredWhenLabel: 'response_rules.may_respond=true | level=responding | recording.* | safety.*',
   confirm: {
     required: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
     describe: ({ slug, key }) =>
@@ -127,6 +129,7 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   input: adapterInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   confirm: {
@@ -180,6 +183,7 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
   input: installSetInput,
   output: installSetOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   async handler(ctx, { key, value }) {
@@ -247,6 +251,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   output: wizardOutput,
   // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
   surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
   setup: wizardSetup,

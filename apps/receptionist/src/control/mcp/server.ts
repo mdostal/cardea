@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Readable, Writable } from 'node:stream';
 import { version } from '../../core/version.js';
 import type { AnyOperation, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import { createMcpSdkServer, type McpStdioHandle, type McpToolResult } from './sdk.js';
 import { type McpDeps, mcpErrorResult, operationToMcpTool } from './tools.js';
@@ -71,6 +72,11 @@ export function createMcpServer(
       if (meta?.clientName !== undefined) recordedClientName = meta.clientName;
       const handler = handlers.get(name);
       if (handler === undefined) {
+        const op = ops.get(name);
+        const excluded = EXCLUSIONS.some((e) => e.name === name && !e.mcp);
+        if (excluded || (op !== undefined && !op.surfaces.mcp)) {
+          return mcpErrorResult('unsupported_surface', `Operation ${name} is not available over MCP.`);
+        }
         return mcpErrorResult('forbidden', `Operation ${name} is not allowed for MCP scope ${scope}.`);
       }
       return handler(input);
