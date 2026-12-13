@@ -5,7 +5,7 @@
 import { readOperatorToken } from '../../src/home/token.js';
 import { FakeCarrier, TEST_PUBLIC_URL } from './fake-carrier.js';
 import { loopbackTransport, waitFor } from './fake-carrier-net.js';
-import { type FakeInstall, fakeInstall, SLUG } from './fake-providers.js';
+import { type FakeInstall, type FakeInstallOptions, fakeInstall, SLUG } from './fake-providers.js';
 
 /** A second receptionist of the same install, with no phone. */
 export const OTHER_SLUG = 'second-desk';
@@ -54,7 +54,7 @@ export interface LivePhone {
 }
 
 export async function livePhone(
-  opts: { env?: NodeJS.ProcessEnv; answers?: Record<string, string | boolean | undefined> } = {},
+  opts: FakeInstallOptions & { answers?: Record<string, string | boolean | undefined> } = {},
 ): Promise<LivePhone> {
   const h = fakeInstall(opts);
   const transports: { close(): void }[] = [];
@@ -106,6 +106,8 @@ export async function livePhone(
       },
       async events(sessionId, slug = SLUG) {
         const answer = await api('calls.events', { slug, session_id: sessionId, limit: 500 });
+        // An empty list would read as "nothing happened".
+        if (answer.status === 429) throw new Error('the test asked the operator API too often');
         const data = answer.body.data as { source: string; events: LiveEventRow[] } | undefined;
         return {
           status: answer.status,
@@ -134,11 +136,14 @@ export async function sayAll(
   }
 }
 
-/** Waits until an asynchronous check holds. */
+/**
+ * Waits until an asynchronous check holds. Most checks ask the operator API, which allows a limited number of
+ * requests a minute: after the first quick looks it asks less often, so a long wait does not use them up.
+ */
 export async function until(check: () => Promise<boolean>, timeoutMs = 15_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
-  while (!(await check())) {
+  for (let looks = 0; !(await check()); looks += 1) {
     if (Date.now() > deadline) throw new Error('the condition did not become true in time');
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, looks < 20 ? 10 : 200));
   }
 }

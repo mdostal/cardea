@@ -117,6 +117,13 @@ Each operation reads only the named receptionist's own file (D10).
 
 A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept, and those after the operator started it again. Retention and deletion of these records come in E5.
 
+## Knowledge
+
+| Operation | CLI | Scopes | Returns |
+| --- | --- | --- | --- |
+| `knowledge.public` | `cardea knowledge public <slug>` | `read_sensitive` | Exactly what a caller could hear from the receptionist: id, kind (`faq`, `offer`, `info`), title, body and date of each public entry. It reads through the same door as a conversation (`docs/memory.md`). Only operator-written text is public, so the fields are plain |
+| `doctor.fix` | `cardea doctor --fix` | `write` | Rebuilds each receptionist's public knowledge from its entries and says what changed, as `doctor` findings. It makes nothing public that was not |
+
 ## Live calls and call events
 
 | Operation | CLI | Scopes | Returns |
@@ -278,6 +285,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
 | `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
+| `receptionist.release` (no CLI command, no MCP tool) | Not excluded there. It is the step `cardea receptionist remove` asks of the running service, which holds the live calls; it does nothing for a receptionist that is not already being removed. | It ends live calls; only an approved removal calls it, never an AI client. |
 | `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |
 | `calls.recording.start` (MCP only) | Not excluded there. | Whether a person is recorded is decided by a person. An AI client can stop a recording. |
 

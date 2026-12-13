@@ -38,20 +38,26 @@ cardea receptionist restore --from <backup-dir> [--as <slug>]
 ## Remove a receptionist
 
 ```bash
-cardea receptionist remove <slug> [--backup-to <dir>] [--now] [--purge-secrets]
+cardea receptionist remove <slug> [--backup-to <dir>] [--drain-seconds <n>] [--now] [--purge-secrets]
 ```
 
 - Requires typing the receptionist's slug at an interactive terminal. Over the operator API and MCP, `receptionist.remove` is approval-required and only creates a pending approval.
 - Removal order:
   1. Optional backup (`--backup-to <dir>`).
   2. Sets state to `removing` in the instance registry (`receptionist.list` and `status.get` show `removing`). New conversations are refused with the standard unavailable response.
-  3. Drains live sessions up to 60 seconds (or ends them immediately with `--now`).
-  4. Removes route bindings and stops adapters.
+  3. Drains live sessions. When `cardea start` is running on the same home, the command asks that service to do it, because the calls are in the service's process:
+     - the receptionist refuses new calls at once (a caller hears busy);
+     - calls in progress go on for up to 60 seconds (`--drain-seconds <n>` changes this, `--now` skips the wait), and the removal goes on as soon as the last one ends;
+     - a call still in progress after that hears the receptionist's closing line (`closingLines.limit`) and is hung up, as when the operator ends a call; a typed test conversation is ended without a line;
+     - each call's record is written, and the service closes everything it has open of the receptionist.
+     If the service answers and cannot do this, nothing is deleted, the receptionist stays `removing` and the command says to run it again. With no service running there are no calls to wait for and the removal goes straight on.
+  4. Removes route bindings and stops adapters. The counts for the tombstone are read again so they include the calls that just ended. A session that was in progress and left no record is listed in `callsNotKept` in the result.
   5. Deletes `<home>/receptionists/<slug>/`.
   6. Keeps secrets by default; with `--purge-secrets`, removes only secrets not shared with another receptionist.
   7. Deletes the registry row and writes a tombstone (slug, time and counts) to `system_audit`.
 - Resumable: if interrupted after `removing` is set, running `cardea receptionist remove <slug>` again finishes the removal.
-- Other receptionists on the same install are untouched.
+- Other receptionists on the same install are untouched, including their calls in progress.
+- How the command finds the service: `cardea start` writes `<home>/service.json` (its process id and operator address, no credential) once it is listening and removes it when it stops. The command sends `receptionist.release` to that address with the operator token. A file left by a service that died is ignored: its process is gone or nothing answers at its address.
 
 ## What is erased and what is not
 

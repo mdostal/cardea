@@ -16,6 +16,10 @@ describe('application contracts', () => {
   it('every contract is implementable', async () => {
     const message: MessageChannelAdapter = {
       traits: { kind: 'message', features: ['text'] },
+      identity: { kind: 'scripted', assurance: 'claimed', selfPairing: false },
+      limits: { maxTextLength: 4000 },
+      listen: async () => {},
+      deliver: async () => ({ messageRef: 'm1' }),
       run: async () => {},
       dispose: async () => {},
     };
@@ -28,6 +32,10 @@ describe('application contracts', () => {
     const wrongKind: MessageChannelAdapter = {
       // @ts-expect-error a message channel cannot claim the live kind
       traits: { kind: 'live', features: [] },
+      identity: { kind: 'scripted', assurance: 'claimed', selfPairing: false },
+      limits: { maxTextLength: 4000 },
+      listen: async () => {},
+      deliver: async () => ({ messageRef: 'm1' }),
       run: async () => {},
       dispose: async () => {},
     };

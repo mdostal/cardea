@@ -25,6 +25,6 @@ export function progressNotice(config: ScreeningConfig, facts: Readonly<Record<s
   const left = config.questions.filter((q) => !has(q.id)).map((q) => q.id);
   const answeredLine = `Screening questions already answered, do not ask them again: ${done.join(', ') || '(none)'}.`;
   return left.length === 0
-    ? `${answeredLine} No question is left: decide on an action.`
+    ? `${answeredLine} No question is left: do what the rules call for next.`
     : `${answeredLine} Still without an answer before this turn: ${left.join(', ')}.`;
 }

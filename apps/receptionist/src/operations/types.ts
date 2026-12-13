@@ -2,6 +2,7 @@
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
+import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
@@ -11,9 +12,28 @@ import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
-import type { TakeoverAccess } from '../takeover/types.js';
+import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
 
 import type { OperationScope } from './scopes.js';
+
+/** The running service's side of a removal; both refuse a receptionist the registry does not show as `removing`. */
+export interface LiveRemovalAccess {
+  /** No new call from now on; resolves when no call is in progress or after `waitMs`, with how many are. */
+  refuse(
+    home: HomePath,
+    slug: Slug,
+    waitMs: number,
+  ): Promise<{ ok: true; live: number } | { ok: false; reason: string }>;
+  /**
+   * Ends what is in progress with the closing line, waits for the records, and closes what the service
+   * has open of the receptionist. `sessions` are the ids of every session live since the first `refuse`.
+   */
+  finish(
+    home: HomePath,
+    slug: Slug,
+    by: TakeoverActor,
+  ): Promise<{ ok: true; sessions: string[]; ended: number } | { ok: false; reason: string }>;
+}
 
 export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
 export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
@@ -323,6 +343,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    */
   takeover?(home: HomePath, slug: Slug): Promise<TakeoverAccess>;
   /**
+   * What the running service does for a receptionist that is being removed (PANT-2407). Absent in a
+   * process that runs no calls (the CLI), where `receptionist.release` fails naming why.
+   */
+  liveRemoval?: LiveRemovalAccess;
+  /**
    * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
    * the number (at most once) and binds it. Absent where the build has no phone path wired.
    */
@@ -333,6 +358,13 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
   wizard?: WizardServices;
+  /**
+   * What a caller can hear from one receptionist, read through the same door as a conversation.
+   * Absent in a stub; `knowledge.public` then fails naming why.
+   */
+  publicKnowledge?(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
+  /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
+  doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
   /**

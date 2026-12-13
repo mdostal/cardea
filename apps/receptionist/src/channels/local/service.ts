@@ -160,42 +160,52 @@ export function createLocalTalk(opts: LocalTalkOptions): LocalTalk {
     async drain(home, slug, timeoutMs) {
       const key = keyFor(home, slug);
       removing.add(key);
-      const entry = opened.get(key);
-      if (!entry) return;
-      let found: Opened;
       try {
-        found = await entry;
-      } catch {
-        opened.delete(key);
-        return;
+        await drainOpened(key, timeoutMs);
+      } finally {
+        // The registry refuses a removed slug from here on; one added again under the same slug starts clean.
+        removing.delete(key);
       }
-      const activeIds = () => {
-        const ids: string[] = [];
-        for (const [sid, ownerEntry] of bySession.entries()) {
-          if (ownerEntry === found && found.channel.has(sid)) ids.push(sid);
-        }
-        return ids;
-      };
-      if (timeoutMs > 0) {
-        const deadline = Date.now() + timeoutMs;
-        while (activeIds().length > 0 && Date.now() < deadline) {
-          await new Promise((r) => setTimeout(r, Math.min(25, Math.max(1, deadline - Date.now()))));
-        }
-      }
-      for (const sid of activeIds()) {
-        try {
-          await found.channel.end(sid);
-        } catch {
-          // Session already ended.
-        }
-        bySession.delete(sid);
-      }
-      await shut(found);
-      opened.delete(key);
     },
     async dispose() {
       const all = await Promise.allSettled(opened.values());
       await Promise.all(all.flatMap((r) => (r.status === 'fulfilled' ? [shut(r.value)] : [])));
     },
   };
+
+  async function drainOpened(key: string, timeoutMs: number): Promise<void> {
+    const entry = opened.get(key);
+    if (!entry) return;
+    let found: Opened;
+    try {
+      found = await entry;
+    } catch {
+      opened.delete(key);
+      return;
+    }
+    const activeIds = () => {
+      const ids: string[] = [];
+      for (const [sid, ownerEntry] of bySession.entries()) {
+        if (ownerEntry === found && found.channel.has(sid)) ids.push(sid);
+      }
+      return ids;
+    };
+    if (timeoutMs > 0) {
+      const deadline = Date.now() + timeoutMs;
+      // The channel still knows a session that ended a moment ago, so the open ones are counted.
+      while (found.channel.open() > 0 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, Math.min(25, Math.max(1, deadline - Date.now()))));
+      }
+    }
+    for (const sid of activeIds()) {
+      try {
+        await found.channel.end(sid);
+      } catch {
+        // Session already ended.
+      }
+      bySession.delete(sid);
+    }
+    await shut(found);
+    opened.delete(key);
+  }
 }

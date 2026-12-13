@@ -90,6 +90,16 @@ export const SESSION_CONTROLS = [
   'start_recording',
 ] as const;
 
+/** What a text channel notes on a session (`channel.note`). */
+export const TEXT_CHANNEL_NOTES = [
+  'reply_cut',
+  'inbound_cut',
+  'edit_replaced',
+  'edited_after_answer',
+  'deleted_after_answer',
+] as const;
+export type TextChannelNote = (typeof TEXT_CHANNEL_NOTES)[number];
+
 const by = z.enum(['model', 'operator']);
 
 /**
@@ -189,8 +199,15 @@ export const EVENT_SCHEMAS = {
       // `transcript_only`: text is kept and no audio; `to` is that only when the carrier did not start.
       from: z.enum(['recording', 'transcript_only', 'stopped']),
       to: z.enum(['recording', 'transcript_only', 'stopped']),
-      // The last two follow a stop, from and to `stopped`: whether the carrier confirmed that the audio stopped.
-      reason: z.enum(['caller_request', 'operator', 'carrier_failed', 'carrier_unconfirmed', 'carrier_confirmed']),
+      // The last three follow a stop, from and to `stopped`: whether the carrier confirmed that the audio stopped.
+      reason: z.enum([
+        'caller_request',
+        'operator',
+        'carrier_failed',
+        'carrier_unconfirmed',
+        'carrier_confirmed',
+        'carrier_never_confirmed',
+      ]),
     }),
     untrusted: untrusted({}),
   },
@@ -205,6 +222,16 @@ export const EVENT_SCHEMAS = {
   'translation.ready': {
     data: z.strictObject({ ofSeq: z.number().int().positive(), language: eventId() }),
     untrusted: untrusted({ text: untrustedSchema('translation') }),
+  },
+  'channel.note': {
+    // What a text channel did to a message outside a turn (c4-channel-message-contract): ids and counts
+    // only, never the text.
+    data: z.strictObject({
+      note: z.enum(TEXT_CHANNEL_NOTES),
+      /** For `reply_cut`, how many messages were sent before the cut. */
+      parts: count().optional(),
+    }),
+    untrusted: untrusted({}),
   },
   'session.ended': {
     data: z.strictObject({

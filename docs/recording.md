@@ -9,8 +9,9 @@ What Cardea records, where it is kept, how a caller stops it, and what the opera
 | Phone (`channel.phone-twilio`) | Recorded through the carrier, when the receptionist's recording default says so | Kept with the call record |
 | Browser voice (LiveKit) | Never | Kept; the call record says transcript only |
 | Terminal | Never | Kept; the call record says transcript only |
+| Text channels ([channels](channels.md)) | Never | Kept; the call record says transcript only |
 
-The setup wizard's "Call recording" step says the same in three lines: "Phone: audio can be recorded through the carrier.", "Browser voice: transcript only.", "Terminal: transcript only."
+The setup wizard's "Call recording" step says the same in four lines: "Phone: audio can be recorded through the carrier.", "Browser voice: transcript only.", "Terminal: transcript only.", "Text channels: transcript only."
 
 - **Audio is the carrier's recording, not Cardea's.** No audio passes through Cardea or is stored by it. When audio is on, Cardea asks the carrier to record the call (both sides, as two channels) under the operator's own carrier account, and keeps only the carrier's recording id with the call record (`calls.show` returns it with `read_sensitive`). Listening to, downloading and deleting the audio is done in the carrier's console.
 - **The transcript stays on this machine**, in the receptionist's own file, written once at the end of the call. Each call record carries `recording_mode` (`audio` or `transcript_only`) and `recording_state` (`on`, `off` or `stopped`).
@@ -79,7 +80,7 @@ The recording counts as stopped and no more text is kept from the moment somebod
 - The caller does not hear "I have stopped the recording.", and the model is told "a stop of the recording was requested, but it is not confirmed that the recording stopped".
 - The live panel shows a warning, and `calls.recording.stop` answers `carrier_unconfirmed`. To be sure that the recording ends, end the call.
 - Cardea asks the carrier again after 2, 5 and 15 seconds, and once more when the call ends. When one of them works, the warning goes away, and a caller who had asked hears the sentence with the next reply.
-- Both are events and audit rows from and to `stopped`, with the reason `carrier_unconfirmed` and then `carrier_confirmed`. When the second never comes, check the recording in the carrier's console.
+- Each outcome is an event and an audit row from and to `stopped`, with the reason `carrier_unconfirmed`, then `carrier_confirmed`, or `carrier_never_confirmed` when the try at the end of the call fails too. After `carrier_never_confirmed`, the ended call in the live panel says the carrier never confirmed that the audio recording stopped; check the recording in the carrier's console.
 
 A caller who asks after the operator stopped is a change too, from and to `stopped` with `caller_request`: from then on it cannot be started again.
 

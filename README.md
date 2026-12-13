@@ -187,10 +187,11 @@ The public listener is a separate listener on its own port. It is off unless a r
 
 ## Doctor
 
-`cardea doctor` (the `doctor.run` operation) checks the instance and prints every finding with its level, what is wrong and the fix. It changes nothing and uses no network. `--json` prints the findings as a JSON array of `{level, message, fix?}`.
+`cardea doctor` (the `doctor.run` operation) checks the instance and prints every finding with its level, what is wrong and the fix. It changes nothing and uses no network. With `--fix` it runs `doctor.fix` instead, which repairs what can be recomputed. `--json` prints the findings as a JSON array of `{level, message, fix?}`.
 
 ```sh
 cardea doctor                                    # every check, ok or not
+cardea doctor --fix                              # rebuild each receptionist's public knowledge from its entries
 cardea doctor --json                             # the same as a JSON array; exit 1 when any is a fail
 ```
 
@@ -425,6 +426,7 @@ cardea messages show <slug> <id>
 cardea messages read <slug> <id>   # marks it read; audited as message_read
 cardea calls list <slug>
 cardea calls show <slug> <id>   # summary and transcript need read_sensitive
+cardea knowledge public <slug>   # exactly what a caller could hear (docs/memory.md)
 ```
 
 Every command takes `--home` and `--json`. What a caller said (caller name, callback number, reason, note, summary, transcript text) is untrusted data: the operations mark those fields, plain-text output prints them quoted and escaped under a `Quoted caller text:` header after the other fields, and the API and MCP return them in a separate `untrusted` field (see `docs/control-surfaces.md`). Retention and deletion of these records come in E5; until then they are kept.

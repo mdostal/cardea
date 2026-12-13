@@ -32,6 +32,7 @@ import {
   TypeValidationError,
 } from 'ai';
 import { type LlmFailure, toLlmError } from './errors.js';
+import { isLoopback } from './loopback.js';
 import type { LlmProviderId } from './models.js';
 import { renderModelInput } from './render.js';
 
@@ -48,12 +49,29 @@ export interface AiSdkLlmOptions {
   fetchImpl?: typeof fetch;
 }
 
+// The SDK prints a warning on the console for every call whose reasoning setting it had to map to the nearest one the
+// model has, which is every turn of a Gemini call. The mapping is what `REASONING` below asks for.
+(globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
+
 /** Per-provider options sent with every call. They keep structured output off tools and keep data off provider storage. */
 const PROVIDER_OPTIONS: Record<LlmProviderId, Record<string, Record<string, string | boolean>>> = {
   openai: { openai: { store: false, strictJsonSchema: false } },
   anthropic: { anthropic: { structuredOutputMode: 'outputFormat' } },
   google: { google: { structuredOutputs: true } },
   'openai-compatible': { openaiCompatible: { strictJsonSchema: false } },
+};
+
+/**
+ * How much a model may think before it answers. Hidden reasoning counts against `maxOutputTokens` and delays the
+ * reply: a Gemini model on its default spends most of a turn's tokens on it and returns half a JSON object
+ * (PANT-2428). The SDK maps `none` to the least each model supports. Servers behind `openai-compatible` differ in
+ * what they accept, so those get no reasoning setting.
+ */
+const REASONING: Record<LlmProviderId, 'none' | 'provider-default'> = {
+  openai: 'none',
+  anthropic: 'none',
+  google: 'none',
+  'openai-compatible': 'provider-default',
 };
 
 function providerModel(opts: AiSdkLlmOptions): LanguageModel {
@@ -88,7 +106,33 @@ export function createAiSdkLlm(opts: AiSdkLlmOptions): LlmAdapter {
       generate: () => Promise.reject(toLlmError(id, { type: 'no_key' })),
     });
   }
-  return llmOverModel(opts.providerId, opts.model, providerModel(opts));
+  const model = providerModel(opts);
+  const adapter = llmOverModel(opts.providerId, opts.model, model);
+  // Only a model server on this machine loads its model on demand, and only there is an extra call free.
+  const local = opts.baseUrl !== undefined && isLoopback(new URL(opts.baseUrl).hostname);
+  return local ? Object.freeze({ ...adapter, warm: warmOver(id, model) }) : adapter;
+}
+
+/** The longest a model may take to load. Nothing waits for it but the next `warm`. */
+export const WARM_TIMEOUT_MS = 120_000;
+
+/** Asks for one token on a fixed prompt, which makes the server load the model; one request at a time. */
+function warmOver(id: string, model: LanguageModel): (signal: AbortSignal) => Promise<void> {
+  let running: Promise<void> | undefined;
+  return (signal) => {
+    running ??= (async () => {
+      const deadline = AbortSignal.timeout(WARM_TIMEOUT_MS);
+      try {
+        const abortSignal = AbortSignal.any([signal, deadline]);
+        await generateText({ model, prompt: 'Hello', maxOutputTokens: 1, maxRetries: 0, abortSignal });
+      } catch (error) {
+        throw toLlmError(id, classify(error, signal, deadline));
+      } finally {
+        running = undefined;
+      }
+    })();
+    return running;
+  };
 }
 
 /**
@@ -113,6 +157,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
           messages,
           output: Output.object({ schema: req.schema }),
           maxOutputTokens: req.maxOutputTokens,
+          reasoning: REASONING[providerId],
           abortSignal: AbortSignal.any([req.signal, deadline]),
           // The engine decides about retries from `LlmError.retryable`.
           maxRetries: 0,

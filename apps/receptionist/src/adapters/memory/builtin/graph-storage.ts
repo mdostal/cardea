@@ -1,7 +1,8 @@
 // SQLite implementation of `GraphStorage` for `memory.builtin` (M5-G, D10, D18, D29).
 // Uses `Store` from `store/sqlite.ts` so `node:sqlite` stays in one file (M5.16).
 // All SQL is parameterised; FTS5 queries are built from tokens quoted by `quoteFtsQuery` so
-// caller or operator text can never be FTS syntax (M5.12).
+// caller or operator text can never be FTS syntax (M5.12). What is public is not decided here: every
+// node write and removal hands the node to `knowledge/projection.ts` in the same transaction.
 import type { MemoryProvenance, MemoryVisibility } from '@cardea/conversation';
 import type {
   GraphStorage,
@@ -13,6 +14,10 @@ import type {
   TextSearchHit,
 } from '@cardea/conversation/public';
 import { contactIdFor } from '../../../knowledge/contact-id.js';
+import { quoteFtsQuery } from '../../../knowledge/fts.js';
+import { projectionReader, projectNode, unprojectNode } from '../../../knowledge/projection.js';
+
+export { quoteFtsQuery };
 
 /** Minimal SQLite store interface (structurally satisfied by `Store` in `store/sqlite.ts`). */
 export interface SqlStore {
@@ -99,17 +104,6 @@ function toStoredEdge(row: DbEdgeRow): StoredEdgeRow {
   };
 }
 
-/**
- * Turns arbitrary caller or operator text into a safe FTS5 MATCH expression.
- * Extracts Unicode word tokens and wraps each in double quotes so FTS5 operators
- * (AND, OR, NOT, NEAR, column filters, quotes, wildcards) are always matched as plain words.
- */
-export function quoteFtsQuery(query: string): string {
-  const tokens = query.match(/[\p{L}\p{N}]+/gu);
-  if (tokens === null || tokens.length === 0) return '';
-  return tokens.map((token) => `"${token.replace(/"/g, '""')}"`).join(' OR ');
-}
-
 function ftsTable(index: TextIndexName): 'kg_fts' | 'kg_public_fts' {
   return index === 'public' ? 'kg_public_fts' : 'kg_fts';
 }
@@ -134,9 +128,13 @@ export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageO
   };
 
   const storage: SqliteGraphStorage = {
+    publicReader: projectionReader(db),
+
     async putNode(row) {
-      await db.run(
-        `insert into kg_nodes (id, kind, title, body, props_json, visibility, provenance, contact_id, created_at, updated_at)
+      await ensureSecureDelete();
+      await db.transaction(async (tx) => {
+        await tx.run(
+          `insert into kg_nodes (id, kind, title, body, props_json, visibility, provenance, contact_id, created_at, updated_at)
          values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          on conflict (id) do update set
            kind = excluded.kind,
@@ -147,21 +145,23 @@ export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageO
            provenance = excluded.provenance,
            contact_id = excluded.contact_id,
            updated_at = excluded.updated_at`,
-        [
-          row.id,
-          row.kind,
-          row.title,
-          row.body ?? null,
-          JSON.stringify(row.props ?? {}),
-          row.visibility === 'public' ? 'public' : 'private',
-          row.provenance === 'operator' || row.provenance === 'transcript' || row.provenance === 'summary'
-            ? row.provenance
-            : 'external',
-          row.contactId ?? null,
-          row.created_at,
-          row.updated_at,
-        ],
-      );
+          [
+            row.id,
+            row.kind,
+            row.title,
+            row.body ?? null,
+            JSON.stringify(row.props ?? {}),
+            row.visibility === 'public' ? 'public' : 'private',
+            row.provenance === 'operator' || row.provenance === 'transcript' || row.provenance === 'summary'
+              ? row.provenance
+              : 'external',
+            row.contactId ?? null,
+            row.created_at,
+            row.updated_at,
+          ],
+        );
+        await projectNode(tx, row);
+      });
     },
 
     async getNode(id) {
@@ -174,8 +174,10 @@ export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageO
 
     async deleteNode(id) {
       await ensureSecureDelete();
-      const res = await db.run('delete from kg_nodes where id = ?', [id]);
-      return res.changes > 0;
+      return db.transaction(async (tx) => {
+        await unprojectNode(tx, id);
+        return (await tx.run('delete from kg_nodes where id = ?', [id])).changes > 0;
+      });
     },
 
     async listNodes(listOpts = {}) {
@@ -398,6 +400,7 @@ export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageO
     },
 
     async indexText(index, id, title, body) {
+      if (index === 'public') throw new Error('the public index is written only by the projection');
       const table = ftsTable(index);
       await db.transaction(async (tx) => {
         await tx.run(`delete from ${table} where node_id = ?`, [id]);
@@ -407,6 +410,10 @@ export function createSqliteGraphStorage(db: SqlStore, opts: SqliteGraphStorageO
 
     async removeText(index, id) {
       await ensureSecureDelete();
+      if (index === 'public') {
+        await db.transaction((tx) => unprojectNode(tx, id));
+        return;
+      }
       const table = ftsTable(index);
       await db.transaction(async (tx) => {
         const res = await tx.run(`delete from ${table} where node_id = ?`, [id]);

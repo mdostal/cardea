@@ -18,6 +18,10 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     command: 'mcp',
     reason: 'owns the MCP stdio transport process; it is the MCP server entry itself',
   },
+  {
+    command: 'memory-server',
+    reason: 'owns the bundled MCP memory server stdio process; invoked by memory.mcp, not an operator action',
+  },
   // f3-token-cmds: F6b's parity exclusion list names it with the same reason.
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
   // f6b-approvals: human terminal approval must happen outside API and MCP (D41).
