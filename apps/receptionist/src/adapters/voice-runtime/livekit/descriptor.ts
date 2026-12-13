@@ -88,11 +88,11 @@ export const SPEECH_KEY_STEP: WizardStep = {
     'in this receptionist’s secrets, never in settings, and is not shown again.',
   ].join('\n'),
   fields: [
-    { name: 'copy_model_key', label: 'Copy the OpenAI model key', kind: 'boolean', required: false },
+    { name: 'reuse_model_for_speech', label: 'Copy the OpenAI model key', kind: 'boolean', required: false },
     { name: SPEECH_KEY_SECRET, label: 'API key', kind: 'secret', required: false },
   ],
   check: (answers) =>
-    answers.copy_model_key === true ||
+    answers.reuse_model_for_speech === true ||
     (typeof answers[SPEECH_KEY_SECRET] === 'string' && answers[SPEECH_KEY_SECRET] !== '')
       ? undefined
       : 'Paste a key, or answer yes to copy the model key.',
