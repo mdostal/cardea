@@ -261,6 +261,20 @@ export const CASES = [
       'log files',
     ],
   },
+  // B7.9 (f7-handoff-dod): docs/handoff-epic-2.md carries the six required section headings.
+  ...[
+    'What the next epic builds',
+    'What it can rely on',
+    'What it must not assume',
+    'Three suites before contracts',
+    'Dockerfile notes',
+    'Voice runtime and recording notes',
+  ].map((heading) => ({
+    name: `handoff-epic-2.md has heading "${heading}"`,
+    file: 'docs/handoff-epic-2.md',
+    section: heading,
+    required: [],
+  })),
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */
