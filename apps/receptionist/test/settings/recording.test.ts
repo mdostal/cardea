@@ -157,6 +157,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // services for the CLI and the running service), the create path (to seed a new receptionist) and
     // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
     // receptionist it made; settings.set imports only the protected keys. The one reader is the recording reader.
+    // The connected text channels (channels plan 4.2) read the `channels` and `text` blocks, never `recording`.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -166,7 +167,10 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .map((file) => relative(appSrc, file))
       .sort();
     expect(importers).toEqual([
+      join('channels', 'connected.ts'),
+      join('channels', 'services.ts'),
       join('cli', 'services.ts'),
+      join('core', 'connected-side.ts'),
       join('core', 'init.ts'),
       join('core', 'main.ts'),
       join('core', 'receptionist-runtime.ts'),
