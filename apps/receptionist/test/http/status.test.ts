@@ -1,7 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { type StartedService, startService } from '../../src/core/main.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/home/token.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
 import type { StatusEntry } from '../../src/http/routes/status.js';
+import { openSystemStore } from '../../src/store/system-store.js';
+import { addReceptionist, makeHome, receptionistDbPath } from '../store/fixtures.js';
 import { bearer, captureLogger, operatorServer, RECEPTIONISTS, TOKEN, track } from './support.js';
 
 const snapshot = JSON.parse(readFileSync(new URL('./operator-routes.snapshot.json', import.meta.url), 'utf8'));
@@ -77,5 +83,127 @@ describe('R0.7 listeners and trust boundary', () => {
     expect(response.json()).toEqual({ error: 'internal_error' });
     expect(text()).toContain('detail-for-the-log-only');
     expect(text()).not.toContain(TOKEN);
+  });
+});
+
+describe('R0.5 start and status on a real home', () => {
+  /** An initialised home (registry and operator token) with the named receptionists. */
+  async function homeWith(...names: string[]): Promise<HomePath> {
+    const home = makeHome();
+    const registry = await openSystemStore(home);
+    try {
+      for (const name of names) await addReceptionist(home, registry, name, { brand: `Example ${name}` });
+    } finally {
+      await registry.close();
+    }
+    createOperatorToken(home);
+    return home;
+  }
+
+  /** The real composition root on loopback and an ephemeral port, with no environment at all. */
+  async function start(home: HomePath, log = captureLogger().log): Promise<StartedService> {
+    const service = await startService({
+      home,
+      env: {},
+      logger: log,
+      config: { operator: { host: '127.0.0.1', port: 0 } },
+    });
+    track(service.listeners.operator);
+    return service;
+  }
+
+  /** The token as an operator would copy it from the home; the service never hands it out. */
+  const tokenOf = (home: HomePath) =>
+    readFileSync(secretsPath(home), 'utf8').match(new RegExp(`^${OPERATOR_TOKEN_KEY}=(.+)$`, 'm'))?.[1] ?? '';
+
+  async function status(service: StartedService, token?: string) {
+    const response = await fetch(`${service.operatorUrl}/api/v1/status`, {
+      headers: token === undefined ? {} : bearer(token),
+    });
+    const body = (await response.json()) as { error?: string; receptionists?: { reason?: string }[] };
+    return { status: response.status, body };
+  }
+
+  it('starts healthy with nothing configured', async () => {
+    // No receptionist, no adapter, no provider key, no environment: nothing here can use a network.
+    const home = await homeWith();
+    const service = await start(home);
+
+    expect(service.receptionists).toEqual([]);
+    expect(service.publicUrl).toBeUndefined();
+    expect(service.listeners.public).toBeUndefined();
+    const health = await fetch(`${service.operatorUrl}/health`);
+    expect(health.status).toBe(200);
+    expect(await health.json()).toMatchObject({ status: 'ok', service: 'cardea' });
+    expect(await status(service, tokenOf(home))).toEqual({ status: 200, body: { receptionists: [] } });
+    expect((await status(service)).status).toBe(401);
+  });
+
+  it('lists every healthy receptionist', async () => {
+    const home = await homeWith('studio', 'personal');
+    const service = await start(home);
+    const both = [
+      { slug: 'studio', brand: 'Example studio', state: 'ready' },
+      { slug: 'personal', brand: 'Example personal', state: 'ready' },
+    ];
+    expect(service.receptionists).toEqual(both);
+    expect(service.operatorUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(await status(service, tokenOf(home))).toEqual({ status: 200, body: { receptionists: both } });
+    expect(await status(service)).toEqual({ status: 401, body: { error: 'unauthorized' } });
+    expect((await status(service, TOKEN)).status).toBe(401);
+  });
+
+  it('reads the registry on every request', async () => {
+    const home = await homeWith('studio');
+    const service = await start(home);
+    const registry = await openSystemStore(home);
+    try {
+      await addReceptionist(home, registry, 'annex', { brand: 'Example Annex' });
+    } finally {
+      await registry.close();
+    }
+    expect((await status(service, tokenOf(home))).body).toEqual({
+      receptionists: [
+        { slug: 'studio', brand: 'Example studio', state: 'ready' },
+        { slug: 'annex', brand: 'Example Annex', state: 'ready' },
+      ],
+    });
+  });
+
+  it('a receptionist whose store is blocked is reported and the others stay ready', async () => {
+    const home = await homeWith('studio', 'annex', 'personal');
+    // Not a database any more: this receptionist cannot open.
+    writeFileSync(receptionistDbPath(home, 'annex'), 'not a database');
+
+    const { log, text } = captureLogger();
+    const service = await start(home, log);
+    const expected = [
+      { slug: 'studio', brand: 'Example studio', state: 'ready' },
+      { slug: 'annex', brand: 'Example annex', state: 'blocked', reason: 'open_failed' },
+      { slug: 'personal', brand: 'Example personal', state: 'ready' },
+    ];
+    expect(service.receptionists).toEqual(expected);
+    const answer = await status(service, tokenOf(home));
+    expect(answer).toEqual({ status: 200, body: { receptionists: expected } });
+
+    // The reason is a short code: it holds no path, and neither it nor the log holds the token.
+    const reason = answer.body.receptionists?.[1]?.reason ?? '';
+    expect(reason).toBe('open_failed');
+    expect(reason).not.toContain(home);
+    expect(reason).not.toContain(join('receptionists', 'annex'));
+    expect(JSON.stringify(answer.body) + text()).not.toContain(tokenOf(home));
+    expect((await fetch(`${service.operatorUrl}/health`)).status).toBe(200);
+  });
+
+  it('refuses a home that holds no instance, before anything listens', async () => {
+    const home = makeHome();
+    await expect(
+      startService({
+        home,
+        env: {},
+        logger: captureLogger().log,
+        config: { operator: { host: '127.0.0.1', port: 0 } },
+      }),
+    ).rejects.toThrow(/is not a Cardea instance home yet\. Run `cardea init /);
   });
 });

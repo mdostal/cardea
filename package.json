@@ -17,6 +17,7 @@
     "typecheck": "tsc -b && tsc -p tsconfig.test.json && tsc -p apps/operator-ui/tsconfig.test.json",
     "test": "vitest run",
     "verify": "scripts/verify",
+    "smoke:service": "node scripts/smoke.mjs",
     "scan": "node scripts/scan.mjs",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",

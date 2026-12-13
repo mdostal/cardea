@@ -40,6 +40,7 @@ export function recordsServices(stores: ReceptionistStores): OperationServices {
   return {
     initInstance: vi.fn(unused),
     createReceptionist: vi.fn(unused),
+    receptionistStatus: vi.fn(unused),
     listReceptionists: vi.fn(unused),
     listAdapters: vi.fn(unused),
     showAdapter: vi.fn(unused),

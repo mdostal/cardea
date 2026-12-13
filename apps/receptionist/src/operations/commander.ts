@@ -6,10 +6,17 @@ import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
 import { untrustedPaths } from '../control/untrusted.js';
-import { resolveHome } from '../home/resolve.js';
+import { type HomePath, resolveHome } from '../home/resolve.js';
 import { createOperationContext } from './context.js';
 import { OperationError } from './registry.js';
-import type { AnyOperation, OperationRegistry, OperationServices } from './types.js';
+import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
+
+/** What `start` prints of the service it started. */
+export interface RunningService {
+  operatorUrl: string;
+  publicUrl?: string;
+  receptionists: readonly ReceptionistStatus[];
+}
 
 /** What the CLI needs at run time; cli/main.ts binds it to the program once. */
 export interface CliRuntime {
@@ -19,6 +26,11 @@ export interface CliRuntime {
   stdout(text: string): void;
   stderr(text: string): void;
   setExitCode(code: number): void;
+  /**
+   * Starts the service on `home` and leaves it running; cli/main.ts supplies it and stops the
+   * service on SIGINT or SIGTERM. Only the `start` command calls it.
+   */
+  startService?(home: HomePath): Promise<RunningService>;
   /**
    * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
    * without it a confirmation a script may not give fails with the fix.
@@ -148,6 +160,35 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       const message =
         error instanceof ZodError ? issueText(error, labels) : error instanceof Error ? error.message : String(error);
       runtime.stderr(formatError(message));
+      runtime.setExitCode(1);
+    }
+  });
+  return command;
+}
+
+/**
+ * Registers a command that wraps no operation because it owns the process (`start`). It takes
+ * `--home`, resolves the home the same way an operation command does and reports a failure the same
+ * way; `run` gets the runtime and the home. Such a command needs an entry in exclusions.ts.
+ */
+export function registerProcessCommand(
+  parent: Command,
+  spec: { name: string; description: string },
+  run: (call: { runtime: CliRuntime; home: HomePath }) => Promise<void>,
+): Command {
+  const command = parent
+    .command(spec.name)
+    .description(spec.description)
+    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)');
+  command.action(async (...args: unknown[]) => {
+    const self = args.at(-1) as Command;
+    const runtime = runtimes.get(root(self));
+    if (runtime === undefined) throw new Error('registerProcessCommand: bindCliRuntime was not called on the program');
+    try {
+      const home = resolveHome({ flag: self.opts<{ home?: string }>().home, env: runtime.env });
+      await run({ runtime, home });
+    } catch (error) {
+      runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
       runtime.setExitCode(1);
     }
   });

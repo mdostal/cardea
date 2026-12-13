@@ -55,5 +55,8 @@ npm run docs-check
 step smoke
 npm run smoke
 
+step smoke-service
+npm run smoke:service
+
 commit="$(git rev-parse --short=12 HEAD)"
 printf '\nVERIFY OK %s %s\n' "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

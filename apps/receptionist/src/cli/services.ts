@@ -1,9 +1,16 @@
-// The full set of functions the operations layer receives as `ctx.services` in the CLI:
-// the instance and receptionist functions joined with the adapter services.
+// What the CLI hands the operations layer and the `start` command: the instance and receptionist
+// functions joined with the adapter services, and the function that starts the service.
 import { coreServices } from '../core/init.js';
-import { createAdapterMechanism } from '../core/main.js';
+import { createAdapterMechanism, type StartedService, startService } from '../core/main.js';
+import { receptionistStatus } from '../core/status.js';
+import type { HomePath } from '../home/resolve.js';
 import type { OperationServices } from '../operations/types.js';
 
 export function cliServices(): OperationServices {
-  return { ...coreServices, ...createAdapterMechanism().services };
+  return { ...coreServices, receptionistStatus, ...createAdapterMechanism().services };
+}
+
+/** Starts the service on the listeners the environment names; the caller stops it with `close()`. */
+export function cliStartService(env: NodeJS.ProcessEnv): (home: HomePath) => Promise<StartedService> {
+  return (home) => startService({ home, env });
 }

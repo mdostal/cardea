@@ -10,16 +10,28 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
-const { cliServices } = await import('./services.js');
+const { cliServices, cliStartService } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
 
+const start = cliStartService(process.env);
+
 const program = createProgram({
   registry: operations,
   services: cliServices(),
+  // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
+  startService: async (home) => {
+    const service = await start(home);
+    const stop = () => {
+      void service.close().finally(() => process.exit(0));
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    return service;
+  },
   env: process.env,
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
