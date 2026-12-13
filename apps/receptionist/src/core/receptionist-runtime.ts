@@ -191,8 +191,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
 
     const onChange = deps.live === undefined ? undefined : recordingReports(deps.live.bus);
-    const audit = (change: RecordingChange): Promise<void> =>
-      writeRecordingAudit(store, store.receptionistId, change);
+    const audit = (change: RecordingChange): Promise<void> => writeRecordingAudit(store, store.receptionistId, change);
     const reported = onChange === undefined ? {} : { onChange };
     const sessions = createRecordingSessions({
       warn,

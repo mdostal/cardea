@@ -91,7 +91,7 @@ describe('recording.state in the running service (UI.59)', () => {
   });
 
   it('a caller stop the carrier does not confirm is a warning, tried again, then acknowledged (PANT-2399)', async () => {
-    const { p, call, relay, id, states, show } = await talking();
+    const { p, call, relay, states, show } = await talking();
     await until(async () => p.h.twilio.calls('recording.start').length === 1);
     p.h.twilio.setError('recording.update', { status: 500 });
 

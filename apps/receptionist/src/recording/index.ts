@@ -1,5 +1,7 @@
 // Call recording (s1-recording-minimum, D26, D42): the per-receptionist default, the announcement,
 // the caller's stop, the operator's stop and what each path records.
+
+export { writeRecordingAudit } from './audit-rows.js';
 export {
   type AudioHandle,
   type CarrierStop,
@@ -16,7 +18,6 @@ export {
   type ResumeResult,
   STOP_RETRY_DELAYS_MS,
 } from './control.js';
-export { writeRecordingAudit } from './audit-rows.js';
 export {
   announcedGreeting,
   type CallRecorder,

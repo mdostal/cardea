@@ -417,9 +417,7 @@ export function createRecordingSessions(
       entry.ackDue = false;
       if (entry.state === 'recording') {
         const handle = await entry.audio;
-        await handle
-          ?.stop()
-          .catch((error) => warn(error, 'a carrier recording could not be stopped at call end'));
+        await handle?.stop().catch((error) => warn(error, 'a carrier recording could not be stopped at call end'));
       }
     },
     facts(sessionId) {

@@ -5,7 +5,11 @@ import { RECORDING_CARRIER_STOP, RECORDING_STATE_CHANGED, writeAudit } from '../
 import type { Store } from '../store/sqlite.js';
 import type { RecordingChange } from './control.js';
 
-export async function writeRecordingAudit(store: Store, receptionistId: string, change: RecordingChange): Promise<void> {
+export async function writeRecordingAudit(
+  store: Store,
+  receptionistId: string,
+  change: RecordingChange,
+): Promise<void> {
   const actor = change.reason === 'operator' ? 'operator' : 'system';
   const surface = change.surface === undefined ? {} : { surface: change.surface };
   if (change.from !== change.to) {
