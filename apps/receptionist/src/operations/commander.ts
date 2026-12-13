@@ -35,8 +35,7 @@ export interface CliRuntime {
    */
   startService?(home: HomePath): Promise<RunningService>;
   /**
-   * Asks a person to confirm `description` and resolves true on yes. Absent until cli/prompt (F6);
-   * without it a confirmation a script may not give fails with the fix.
+   * Optional confirmation callback. The CLI entry point supplies `ask` for typed confirmation.
    */
   confirm?(description: string): Promise<boolean>;
   /**
@@ -279,7 +278,12 @@ async function confirmation(
   const description = confirm.describe(parsed.data);
   const scriptable = isScriptable(confirm, parsed.data);
   if (yes && scriptable) return 'yes-flag';
-  if (runtime.confirm === undefined) {
+  if (yes || runtime.confirm === undefined) {
+    if (!yes && !scriptable && runtime.isTerminal === true && runtime.ask) {
+      const answer = await runtime.ask(`${description} Type yes to confirm.`);
+      if (answer !== 'yes') throw new OperationError('Cancelled; nothing changed.');
+      return 'prompt';
+    }
     throw new OperationError(
       scriptable
         ? `${description} Re-run with --yes to confirm.`

@@ -96,6 +96,32 @@ describe('R0.15 settings: the safety block and the rules hash (B5.24)', () => {
     expect(sessionStartedRow.safeParse({ ...started, rulesText: segment }).success).toBe(false);
   });
 
+  it('requires a typed yes on the terminal path used by the CLI entry point', async () => {
+    const h = await settingsHome();
+    const argv = ['settings', 'set', 'studio', 'safety.operator_segments.add', 'Example'];
+    const before = await snapshot(h);
+    const questions: string[] = [];
+    const terminal = (answer: string) => ({
+      isTerminal: true,
+      ask: async (question: string) => {
+        questions.push(question);
+        return answer;
+      },
+    });
+    expect((await h.run(argv, { ...terminal('yes'), isTerminal: false })).code).toBe(1);
+    expect((await h.run([...argv, '--yes'], terminal('yes'))).code).toBe(1);
+    expect(questions).toEqual([]);
+    for (const answer of ['', 'no', 'y']) {
+      expect((await h.run(argv, terminal(answer))).code).toBe(1);
+    }
+    expect(await snapshot(h)).toEqual(before);
+    expect((await h.run(argv, terminal('yes'))).code).toBe(0);
+    expect(questions).toHaveLength(4);
+    expect(questions[0]).toContain('Type yes');
+    expect((await safety(h)).operator_segments).toEqual(['Example']);
+    expect((await h.audit('studio')).at(-1)?.confirmed_via).toBe('prompt');
+  });
+
   it('safety change needs confirmation', async () => {
     const h = await settingsHome();
     await h.add('other');
