@@ -117,7 +117,10 @@ describe('M5.13 scale and index usage', () => {
         ['n-0', 'referred_by', now, now, 3, 'referred_by', now, now, 'n-0'],
       );
       assertNoFullScan(neighboursPlan, ['kg_nodes', 'kg_node_keys', 'kg_edges']);
-      expect(neighboursPlan.some((p) => /SEARCH.*kg_edges/i.test(p.detail)), JSON.stringify(neighboursPlan)).toBe(true);
+      expect(
+        neighboursPlan.some((p) => /SEARCH.*kg_edges/i.test(p.detail)),
+        JSON.stringify(neighboursPlan),
+      ).toBe(true);
       expect(
         neighboursPlan.some((p) => /SEARCH.*(kg_nodes|\bn\b)/i.test(p.detail)),
         JSON.stringify(neighboursPlan),

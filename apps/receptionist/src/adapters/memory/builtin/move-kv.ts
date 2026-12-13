@@ -68,7 +68,11 @@ export async function moveKvToGraph(db: Store, graphStorage: GraphStorage): Prom
 
     const provenance = readProvenance(record.provenance);
 
-    if (typeof contactId === 'string' && contactId.length > 0 && (memKey.startsWith('call/') || memKey === 'last_call')) {
+    if (
+      typeof contactId === 'string' &&
+      contactId.length > 0 &&
+      (memKey.startsWith('call/') || memKey === 'last_call')
+    ) {
       const val = record.value;
       const callId = isRecord(val) && typeof val.callId === 'string' ? val.callId : undefined;
       const endedAt = isRecord(val) && typeof val.endedAt === 'string' ? val.endedAt : now;
@@ -81,9 +85,7 @@ export async function moveKvToGraph(db: Store, graphStorage: GraphStorage): Prom
             : JSON.stringify(val);
 
       const nodeId =
-        memKey === 'last_call'
-          ? safeNodeId('last-call', contactId)
-          : safeNodeId('call', memKey.slice('call/'.length));
+        memKey === 'last_call' ? safeNodeId('last-call', contactId) : safeNodeId('call', memKey.slice('call/'.length));
 
       const title = (memKey === 'last_call' ? 'Last call' : `Call ${callId ?? memKey.slice('call/'.length)}`).slice(
         0,

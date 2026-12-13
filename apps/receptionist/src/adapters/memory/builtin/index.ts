@@ -5,8 +5,8 @@ import type { AdapterDescriptor } from '@cardea/conversation';
 import {
   createBuiltinMemory,
   createMemoryGraphStorage,
-  MEMORY_BUILTIN_ID,
   memoryBuiltin as engineMemoryBuiltin,
+  MEMORY_BUILTIN_ID,
 } from '@cardea/conversation/public';
 import { registerApplicationKinds } from '../../../knowledge/kinds.js';
 import { ensureContactSalt } from '../../../store/contact-salt.js';
@@ -15,9 +15,9 @@ import { storeForScopeStorage } from '../../../store/storage.js';
 import { createSqliteGraphStorage } from './graph-storage.js';
 import { moveKvToGraph } from './move-kv.js';
 
-export { MEMORY_BUILTIN_ID };
 export { createSqliteGraphStorage, quoteFtsQuery, type SqliteGraphStorage } from './graph-storage.js';
 export { KV_MOVE_MARKER_KEY, type MoveKvResult, moveKvToGraph } from './move-kv.js';
+export { MEMORY_BUILTIN_ID };
 
 const MISSING_FTS5_MESSAGE =
   'memory.builtin requires SQLite FTS5 for full-text search, which is missing in this build.';
@@ -34,9 +34,7 @@ export interface MemoryBuiltinDescriptorOptions {
 }
 
 /** Builds the `memory.builtin` descriptor wired to SQLite graph storage and FTS5 checks. */
-export function createMemoryBuiltinDescriptor(
-  opts: MemoryBuiltinDescriptorOptions = {},
-): AdapterDescriptor<'memory'> {
+export function createMemoryBuiltinDescriptor(opts: MemoryBuiltinDescriptorOptions = {}): AdapterDescriptor<'memory'> {
   const checkFts5 = opts.hasFts5 ?? hasSqliteFts5;
 
   const descriptor: AdapterDescriptor<'memory'> = {
