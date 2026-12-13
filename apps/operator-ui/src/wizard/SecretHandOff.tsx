@@ -37,7 +37,7 @@ export function SecretHandOff({ field, held, refresh }: SecretHandOffProps) {
   return (
     <section className="card secret-hand-off" data-field={field.name} aria-label={`${field.label}: needs the terminal`}>
       <h3>{field.label}: needs the terminal</h3>
-      <p>{SECRET_NOTE}. Run:</p>
+      <p className="handoff-text">{SECRET_NOTE}. Run:</p>
       <pre className="command">
         <code>{held?.command ?? ''}</code>
       </pre>

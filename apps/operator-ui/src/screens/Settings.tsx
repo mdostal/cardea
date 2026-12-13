@@ -1,0 +1,256 @@
+// Settings of the selected receptionist: the groups `settings.show` returns, the adapter of every
+// capability and the install settings. An ordinary setting is edited in place and saved through
+// ConfirmButton with `settings.set`. A setting in the approval-required class (D41) carries a lock
+// and the note that it takes effect only after approval at a terminal: changing it answers 202, the
+// screen shows the pending approval, and the value shown stays the one in force. "Reconfigure" opens
+// the wizard for one capability; adapters change there, never by name here.
+//
+// The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
+// `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'wouter';
+import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
+import type { SettingsView } from '../api/operations';
+import { useSelection, useServices } from '../app/services';
+import { Button } from '../components/Button';
+import { ConfirmButton } from '../components/ConfirmButton';
+import { EmptyState } from '../components/EmptyState';
+import { StatusLine } from '../components/StatusLine';
+import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
+import { APPROVALS_PATH, WAITING } from '../wizard/Review';
+import { Wizard } from '../wizard/Wizard';
+
+export const SETTINGS_PATH = '/settings';
+export const SETUP_PATH = `${SETTINGS_PATH}/setup`;
+export const DEVICES_PATH = '/devices';
+export const reconfigurePath = (capability: string) => `${SETTINGS_PATH}/reconfigure/${encodeURIComponent(capability)}`;
+
+type Value = string | number | boolean;
+
+type Saved =
+  | { kind: 'idle' }
+  | { kind: 'saved' }
+  | { kind: 'pending'; approval: PendingApproval }
+  | { kind: 'failed'; message: string };
+
+function Lock() {
+  return (
+    <span className="lock" title={PROTECTED_NOTE}>
+      <span aria-hidden="true">🔒</span>
+      <span className="sr-only">Protected: {PROTECTED_NOTE}</span>
+    </span>
+  );
+}
+
+function SettingRow({
+  name,
+  value,
+  locked,
+  save,
+}: {
+  name: string;
+  value: Value | null;
+  locked: boolean;
+  save(value: string, confirm: Confirm): Promise<CallResult<unknown>>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Saved>({ kind: 'idle' });
+
+  const run = async (confirm: Confirm) => {
+    if (draft === null) return;
+    try {
+      const result = await save(draft, confirm);
+      setSaved(result.kind === 'pending_approval' ? { kind: 'pending', approval: result.approval } : { kind: 'saved' });
+      setDraft(null);
+    } catch (error) {
+      setSaved({ kind: 'failed', message: error instanceof OperationError ? error.message : 'Not saved; try again.' });
+    }
+  };
+
+  return (
+    <li className="setting" data-setting={name} data-protected={locked ? 'yes' : 'no'}>
+      <div className="setting-h">
+        <span className="setting-name">{name}</span>
+        <span className="setting-value" data-value>
+          {value === null ? '-' : String(value)}
+        </span>
+        {locked ? <Lock /> : null}
+      </div>
+      {locked ? <p className="small muted">Changing this {PROTECTED_NOTE}.</p> : null}
+      {draft === null ? (
+        <Button
+          variant="secondary"
+          aria-label={`Change ${name}`}
+          onClick={() => {
+            setSaved({ kind: 'idle' });
+            setDraft(value === null ? '' : String(value));
+          }}
+        >
+          Change
+        </Button>
+      ) : (
+        <div className="setting-edit">
+          <label className="lbl">
+            New value for {name}
+            <input
+              className="field"
+              autoComplete="off"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </label>
+          <div className="actions">
+            <Button variant="secondary" onClick={() => setDraft(null)}>
+              Cancel
+            </Button>
+            <ConfirmButton label={locked ? 'Ask for approval' : 'Save'} run={run} />
+          </div>
+        </div>
+      )}
+      {saved.kind === 'saved' ? <StatusLine tone="ok">Saved</StatusLine> : null}
+      {saved.kind === 'pending' ? (
+        <div className="pending-approval" data-approval={saved.approval.id}>
+          <StatusLine tone="warn">
+            {WAITING}: {saved.approval.id}
+          </StatusLine>
+          <p className="small">
+            Approve it at a terminal with <code>cardea approve {saved.approval.id}</code>.{' '}
+            <Link href={APPROVALS_PATH}>See approvals</Link>
+          </p>
+        </div>
+      ) : null}
+      {saved.kind === 'failed' ? <StatusLine tone="bad">{saved.message}</StatusLine> : null}
+    </li>
+  );
+}
+
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; settings: SettingsView; install: { public_base_url: string | null } | null };
+
+function ReceptionistSettings({ slug }: { slug: string }) {
+  const { client } = useServices();
+  const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    const shown = await client.call('settings.show', { slug });
+    if (shown.kind !== 'done') return;
+    // The install settings need an admin session; without one the group is left out.
+    const install = await client.call('settings.install.show', {}).then(
+      (result) => (result.kind === 'done' ? result.data : null),
+      () => null,
+    );
+    setLoaded({ kind: 'ready', settings: shown.data, install });
+  }, [client, slug]);
+
+  useEffect(() => {
+    setLoaded({ kind: 'loading' });
+    load().catch(() => setLoaded({ kind: 'failed' }));
+  }, [load]);
+
+  /** After a change that took effect the values are read again; a pending one changes nothing. */
+  const saving =
+    (send: (value: string, confirm: Confirm) => Promise<CallResult<unknown>>) =>
+    async (value: string, confirm: Confirm) => {
+      const result = await send(value, confirm);
+      if (result.kind === 'done') await load().catch(() => {});
+      return result;
+    };
+
+  if (loaded.kind === 'loading') return <p className="muted">Loading settings…</p>;
+  if (loaded.kind === 'failed') return <StatusLine tone="warn">Settings unavailable</StatusLine>;
+
+  const { settings, install } = loaded;
+  const groups = new Map<string, SettingsView['settings']>();
+  for (const row of settings.settings) {
+    const group = groupOf(row.setting);
+    groups.set(group, [...(groups.get(group) ?? []), row]);
+  }
+
+  return (
+    <>
+      {[...groups].map(([group, rows]) => (
+        <section key={group} className="card settings-group" aria-label={group} data-group={group}>
+          <h2>{group}</h2>
+          <ul className="settings">
+            {rows.map((row) => (
+              <SettingRow
+                key={row.setting}
+                name={row.setting}
+                value={row.value}
+                locked={isProtected(row.setting)}
+                save={saving((value, confirm) =>
+                  client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
+                )}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <section className="card settings-group" aria-label="adapters" data-group="adapters">
+        <h2>adapters</h2>
+        <p className="small muted">
+          <Lock /> Changing an adapter {PROTECTED_NOTE}; keys are typed at the terminal.
+        </p>
+        <ul className="settings">
+          {settings.adapters.map((row) => (
+            <li key={row.capability} className="setting" data-capability={row.capability} data-protected="yes">
+              <div className="setting-h">
+                <span className="setting-name">{row.capability}</span>
+                <span className="setting-value">{row.adapter ?? 'none'}</span>
+                <Lock />
+              </div>
+              <Link href={reconfigurePath(row.capability)} aria-label={`Reconfigure ${row.capability}`}>
+                Reconfigure
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {install ? (
+        <section className="card settings-group" aria-label="install" data-group="install">
+          <h2>install</h2>
+          <ul className="settings">
+            {Object.entries(install).map(([key, value]) => (
+              <SettingRow
+                key={key}
+                name={key}
+                value={value}
+                locked
+                save={saving((next, confirm) => client.call('settings.install.set', { key, value: next }, { confirm }))}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+export function Settings() {
+  const { slug } = useSelection();
+  const params = useParams<{ page?: string; capability?: string }>();
+
+  if (params.page === 'setup') return <Wizard />;
+  if (params.page === 'reconfigure' && params.capability && slug) {
+    return <Wizard key={params.capability} slug={slug} capability={params.capability} />;
+  }
+
+  return (
+    <section aria-labelledby="screen-title" className="settings-screen">
+      <h1 id="screen-title">
+        Settings
+        {slug ? <span className="muted"> · {slug}</span> : null}
+      </h1>
+      {slug ? <ReceptionistSettings key={slug} slug={slug} /> : <EmptyState title="No receptionist selected" />}
+      <p className="small muted">
+        <Lock /> = {PROTECTED_NOTE} (see <Link href={APPROVALS_PATH}>Approvals</Link>).
+      </p>
+      <nav className="actions" aria-label="More settings">
+        <Link href={SETUP_PATH}>Set up another receptionist</Link>
+        <Link href={DEVICES_PATH}>Devices</Link>
+      </nav>
+    </section>
+  );
+}

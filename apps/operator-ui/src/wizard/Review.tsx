@@ -66,9 +66,7 @@ export function Review({ lines, unavailable, label, apply, onBack }: ReviewProps
         ))}
       </ul>
       {outcome.kind === 'applied' ? (
-        <StatusLine tone="ok">
-          Applied.{outcome.next ? ` Next: ${outcome.next}` : null}
-        </StatusLine>
+        <StatusLine tone="ok">Applied.{outcome.next ? ` Next: ${outcome.next}` : null}</StatusLine>
       ) : null}
       {outcome.kind === 'pending' ? (
         <div className="pending-approval" data-approval={outcome.approval.id}>

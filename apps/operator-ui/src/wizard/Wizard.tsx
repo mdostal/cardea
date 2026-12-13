@@ -135,7 +135,8 @@ export function Wizard({ slug, capability }: WizardProps) {
   };
 
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
-    if (slug) return client.call('settings.wizard', { slug, ...(capability ? { capability } : {}), answers }, { confirm });
+    if (slug)
+      return client.call('settings.wizard', { slug, ...(capability ? { capability } : {}), answers }, { confirm });
     const created = text(answers.slug);
     const added = await client.call('receptionist.add', {
       slug: created,
@@ -165,7 +166,7 @@ export function Wizard({ slug, capability }: WizardProps) {
             {steps.map((step, index) => (
               <li
                 key={step.id}
-                className={index <= at ? 'on' : undefined}
+                className={index <= at ? 'step-dot on' : 'step-dot'}
                 aria-current={index === at ? 'step' : undefined}
                 title={step.title}
               >
