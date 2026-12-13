@@ -177,7 +177,10 @@ export function meetingJoinConformance(file: MeetingJoinSubjectFile, h: Harness<
         const s = await subject();
         s.hold();
         let waiting = 0;
-        const joining = s.joiner.join(request(s, new AbortController().signal, () => void (waiting += 1)));
+        const onWaiting = () => {
+          waiting += 1;
+        };
+        const joining = s.joiner.join(request(s, new AbortController().signal, onWaiting));
         await ticks();
         hh.expect(waiting).toBeGreaterThanOrEqual(1);
         s.admit?.();
