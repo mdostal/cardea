@@ -236,7 +236,8 @@ it('a paired browser watches, takes over, speaks, releases, puts through and end
   await page.getByRole('button', { name: 'Start', exact: true }).tap();
   const said = page.getByLabel('What you say');
   await said.waitFor();
-  expect(await page.getByRole('log').innerText()).toMatch(/\w{3}/);
+  // It comes over the event stream, after the box is there.
+  await expect.poll(() => page.getByRole('log').innerText(), { timeout: 8000 }).toMatch(/\w{3}/);
   step('started a test conversation; the opening line is in the transcript');
   for (const text of ['Hello, this is Riley Sample from Example Publishing.', 'It is about a book design project.']) {
     await said.fill(text);
