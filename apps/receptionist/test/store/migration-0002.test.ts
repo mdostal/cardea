@@ -161,6 +161,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0003_audit_via.sql',
       '0004_route_bindings.sql',
       '0005_approvals.sql',
+      '0006_removing_state.sql',
     ]);
     expect(registry.instanceId).toBe(instanceId);
     expect(await registry.listReceptionists()).toEqual(receptionists);
