@@ -86,6 +86,6 @@ describe('UI.40 sessions', () => {
     expect(tagged.map((item) => item.dataset.seq)).toEqual(['12', '13']);
     for (const item of tagged) expect(item.querySelector('.not-stored')?.textContent).toBe('not stored');
     expect(lineTexts()).toContain('recording stopped, lines from here are not stored');
-    expect(document.querySelector('.live-meta')?.textContent).toContain('recording stopped');
+    expect(document.querySelector('.recording-state')?.textContent).toBe('Recording: stopped by the caller');
   });
 });

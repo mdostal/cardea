@@ -111,16 +111,17 @@ Each operation reads only the named receptionist's own file (D10).
 | `messages.show` | `cardea messages show <slug> <id>` | `read_sensitive` | One message |
 | `messages.mark_read` | `cardea messages read <slug> <id>` | `write` | `read_at` and whether this call changed it; the first change writes a `message_read` audit row |
 | `calls.list` | `cardea calls list <slug>` | `read` | Calls, newest first: ids, times, channel, runtime and model ids, outcome, the message id, recording state and `recording_mode` (`audio` or `transcript_only`) |
-| `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript and the carrier's audio recording id |
-| `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live`. Nothing starts a recording |
+| `calls.show` | `cardea calls show <slug> <id>` | `read` (`read_sensitive` for summary and transcript) | One call with its counters and `recording_mode`; with `read_sensitive`, also its summary, transcript and the carrier's audio recording ids |
+| `calls.recording.stop` | `cardea calls recording-stop <slug> <session-id>` | `write`, with a confirmation (`--yes` on the CLI) | Stops the recording of a live call (`docs/recording.md`): `recording: "stopped"` and whether this call changed it. A call that is not live fails with `call_not_live` |
+| `calls.recording.start` | `cardea calls recording-start <slug> <session-id>` | `write`, with a confirmation; not on MCP | Speaks the recording announcement to the caller, then starts the audio recording of a live call: `recording: "recording"`. Refused once the caller asked to stop, and where the channel cannot record audio |
 
-A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept. Retention and deletion of these records come in E5.
+A call is written once, at call end, in one transaction: the call row, its turns, the message taken and a `call_recorded` audit row (ids, the outcome kind, runtime and model ids; no text). When recording was off no turns are kept, and when it was stopped only the turns before the stop are kept, and those after the operator started it again. Retention and deletion of these records come in E5.
 
 ## Live calls and call events
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
-| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts, where a put-through would go (`forward_target`: the id and label of the first configured target, or null; never a number) and its last event `seq`; with `read_sensitive`, also the caller label |
+| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state and `recording_mode`, the controls the session accepts, where a put-through would go (`forward_target`: the id and label of the first configured target, or null; never a number) and its last event `seq`; with `read_sensitive`, also the caller label |
 | `calls.events` | `cardea calls events <slug> <id> [--after-seq n] [--limit n] [--wait-ms ms] [--follow]` | `read_sensitive` | The events of one call after `after_seq`, oldest first (default limit 50, at most 500), with `source` (`live` or `store`), `ended`, `last_seq` and any `gap` |
 
 | `calls.live.say` | `cardea calls say <slug> <id> "<line>"` | `write` | Speaks one line to the caller, word for word: `spoken` and who answers now (`mode`) |
@@ -278,6 +279,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
 | `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
 | `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |
+| `calls.recording.start` (MCP only) | Not excluded there. | Whether a person is recorded is decided by a person. An AI client can stop a recording. |
 
 ## Environment variables
 

@@ -21,6 +21,7 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
+  'calls.recording.start': { slug: 'studio', session_id: 'call-1' },
   'calls.live.take': { slug: 'studio', session_id: 'call-1' },
   'calls.live.forward': { slug: 'studio', session_id: 'call-1', target_id: 'operator' },
   'calls.live.end': { slug: 'studio', session_id: 'call-1' },
@@ -49,6 +50,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'calls.recording.stop') {
         return { session_id: 'call-1', recording: 'stopped', changed: true };
       }
+      if (op.name === 'calls.recording.start') return { session_id: 'call-1', recording: 'recording' };
       if (op.name === 'calls.live.take') return { session_id: 'call-1', mode: 'operator' };
       if (op.name === 'calls.live.forward') return { session_id: 'call-1', target_id: 'operator', simulated: false };
       if (op.name === 'calls.live.end') return { session_id: 'call-1', ended: true, changed: true };

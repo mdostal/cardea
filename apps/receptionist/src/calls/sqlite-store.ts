@@ -28,6 +28,8 @@ export interface CallFacts {
   recordingMode?: 'audio' | 'transcript_only';
   /** The carrier's id of the audio recording, when one was started. An id, never audio or an address. */
   audioRecordingId?: string;
+  /** The ids of further recordings of the same call, one for each time the operator started it again. */
+  moreAudioRecordingIds?: readonly string[];
   turns: readonly StoredTurn[];
 }
 
@@ -137,6 +139,13 @@ export async function recordCall(
         call.callId,
       ]);
     }
+    const moreIds = (facts.moreAudioRecordingIds ?? []).filter((id) => RECORDING_ID.test(id));
+    if (moreIds.length > 0) {
+      await tx.run('update calls set more_audio_recording_ids = ? where id = ?', [
+        JSON.stringify(moreIds),
+        call.callId,
+      ]);
+    }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
         call.callId,
@@ -220,6 +229,7 @@ interface CallRow {
   memory_note: string | null;
   recording_mode: 'audio' | 'transcript_only' | null;
   audio_recording_id: string | null;
+  more_audio_recording_ids: string | null;
   message_id: string | null;
 }
 
@@ -227,7 +237,8 @@ const MESSAGE_COLUMNS =
   'id, call_id, contact_id, caller_name, callback_number, reason, note, summary, created_at, read_at';
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
-  c.memory_note, c.recording_mode, c.audio_recording_id, (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
+  c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids,
+  (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
 
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
   id: row.id,
@@ -257,6 +268,8 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   transcriptStoppedAtTurn: row.transcript_stopped_at_turn,
   recordingMode: row.recording_mode,
   audioRecordingId: row.audio_recording_id,
+  moreAudioRecordingIds:
+    row.more_audio_recording_ids === null ? [] : (JSON.parse(row.more_audio_recording_ids) as string[]),
   summary: row.summary,
   memory: row.memory_note,
   messageId: row.message_id,

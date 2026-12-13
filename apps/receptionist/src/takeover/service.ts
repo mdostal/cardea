@@ -128,6 +128,13 @@ export interface TakeoverServiceDeps {
 export interface TakeoverService extends TakeoverAccess {
   /** A conversation started; returns the function that says it is over. */
   register(conversation: HeldConversation): () => void;
+  /**
+   * Speaks a fixed line of the receptionist to the caller, runs `after` and keeps the line in the
+   * history, the events and the transcript, in order with the operator's other actions.
+   */
+  announce<T>(sessionId: string, line: string, after: () => Promise<T>): Promise<T>;
+  /** Whether a line can be spoken outside a model turn on this path. */
+  readonly speaks: boolean;
   /** True while the model must not answer: an operator holds the conversation, or it is ending. */
   holds(sessionId: string): boolean;
   /** True for a live session, and for one the operator ended. */
@@ -261,6 +268,23 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         if (sessions.get(conversation.sessionId) === state) sessions.delete(conversation.sessionId);
       };
     },
+
+    speaks: output.operatorSpeech,
+    announce: (sessionId, line, after) =>
+      inOrder(sessionId, async (state) => {
+        needsSpeech();
+        try {
+          await output.speak(sessionId, line);
+        } catch (error) {
+          warn(error, 'a fixed line could not be spoken');
+          throw new TakeoverError('not_live');
+        }
+        try {
+          return await after();
+        } finally {
+          spoken(state, line, 'model');
+        }
+      }),
 
     holds(sessionId) {
       const state = sessions.get(sessionId);

@@ -1,0 +1,112 @@
+// UI.59, and UI.56 and UI.57 through the running service: a stop by the caller, and a stop and a start
+// by the operator, are each one `recording.state` event with its reason, on a call that arrives from a
+// fake carrier at the service `cardea start` runs.
+import { afterEach, describe, expect, it } from 'vitest';
+import { RECORDING_ANNOUNCEMENT, STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
+import { waitFor } from '../support/fake-carrier-net.js';
+import { SLUG } from '../support/fake-providers.js';
+import { type LivePhone, livePhone, OTHER_SLUG, sayAll, until } from '../support/live-phone.js';
+
+let phone: LivePhone | undefined;
+afterEach(async () => {
+  await phone?.close();
+  phone = undefined;
+});
+
+const reply = (say: string) => ({ say, action: null });
+
+async function talking() {
+  phone = await livePhone();
+  const p = phone;
+  p.h.script([reply('One.'), reply('Two.'), reply('Three.'), reply('Four.')]);
+  const call = await p.carrier.call();
+  const relay = await call.connect();
+  await waitFor(() => relay.isOpen());
+  await sayAll(relay, ['First thing.']);
+  const id = (await p.live())[0]?.session_id ?? '';
+  const states = async () =>
+    (await p.events(id)).events.filter((e) => e.type === 'recording.state').map((e) => ({ ...e.data }));
+  const show = async () => {
+    let out = '';
+    await until(async () => {
+      const printed = await p.h.run(['calls', 'show', SLUG, id, '--json']);
+      out = printed.out;
+      return printed.err === '';
+    });
+    return JSON.parse(out).call as Record<string, unknown> & { transcript: { text: string }[] };
+  };
+  return { p, call, relay, id, input: { slug: SLUG, session_id: id }, states, show };
+}
+
+describe('recording.state in the running service (UI.59)', () => {
+  it('state changes are events with a reason', async () => {
+    const { p, call, relay, id, input, states, show } = await talking();
+    await until(async () => p.h.twilio.calls('recording.start').length === 1);
+
+    expect((await p.confirmed('calls.recording.stop', input)).status).toBe(200);
+    expect(await states()).toEqual([{ from: 'recording', to: 'stopped', reason: 'operator' }]);
+    await sayAll(relay, ['Second thing, off the record.']);
+    const unkept = (await p.events(id)).events.filter((e) => !e.stored).map((e) => e.type);
+    expect(unkept).toEqual(['turn.heard', 'reply.spoken']);
+
+    // The start: the caller hears the announcement, then the carrier records again.
+    const before = relay.texts().length;
+    const started = await p.confirmed('calls.recording.start', input);
+    expect(started.body.data).toEqual({ session_id: id, recording: 'recording' });
+    expect(
+      relay
+        .texts()
+        .slice(before)
+        .map((t) => t.token),
+    ).toEqual([RECORDING_ANNOUNCEMENT]);
+    expect(p.h.twilio.calls('recording.start')).toHaveLength(2);
+    expect((await states()).at(-1)).toEqual({ from: 'stopped', to: 'recording', reason: 'operator' });
+    await sayAll(relay, ['Third thing.']);
+    expect((await p.events(id)).events.filter((e) => !e.stored)).toHaveLength(2);
+
+    // The caller's stop ends it for the rest of the call.
+    await sayAll(relay, ['Please stop recording.']);
+    expect(relay.texts().at(-1)?.token ?? '').not.toBe('');
+    expect(relay.texts().some((t) => t.token.includes(STOP_ACKNOWLEDGEMENT))).toBe(true);
+    expect((await states()).at(-1)).toEqual({ from: 'recording', to: 'stopped', reason: 'caller_request' });
+    expect(await states()).toHaveLength(3);
+    const said = relay.texts().length;
+    const refused = await p.confirmed('calls.recording.start', input);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toMatch(/^stopped_by_caller: /);
+    expect(relay.texts()).toHaveLength(said);
+    expect(p.h.twilio.calls('recording.start')).toHaveLength(2);
+    await call.hangUp();
+
+    const record = await show();
+    expect(record).toMatchObject({ recording_state: 'stopped', recording_mode: 'audio' });
+    expect(record.audio_recording_id).toBeTruthy();
+    expect(record.more_audio_recording_ids).toHaveLength(1);
+    const kept = record.transcript.map((turn) => turn.text);
+    expect(kept).toEqual(expect.arrayContaining(['First thing.', 'Third thing.', 'Please stop recording.']));
+    expect(kept).not.toContain('Second thing, off the record.');
+    const events = await p.h.run(['calls', 'events', SLUG, id, '--json']);
+    expect(events.out).toContain('Third thing.');
+    expect(events.out).not.toContain('off the record');
+  });
+
+  it('a start reaches only a live call of its own receptionist, and the CLI and public listener have none', async () => {
+    const { p, call, input, id } = await talking();
+    await p.confirmed('calls.recording.stop', input);
+    const crossed = await p.confirmed('calls.recording.start', { slug: OTHER_SLUG, session_id: id });
+    expect(crossed.status).toBe(400);
+    expect(crossed.body.error.message).toMatch(/^not_live: /);
+    const shell = await p.h.run(['calls', 'recording-start', SLUG, id, '--yes']);
+    expect(shell.exitCode).toBe(1);
+    expect(shell.err).toContain('can only be started from the running Cardea service');
+    const open = await fetch(`${p.publicUrl}/api/v1/operations/calls.recording.start`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${p.bearer}`, 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    expect(open.status).toBe(404);
+    expect((await p.live())[0]?.recording_state).toBe('stopped');
+    await call.hangUp();
+    expect((await p.confirmed('calls.recording.start', input)).body.error.message).toMatch(/^not_live: /);
+  });
+});

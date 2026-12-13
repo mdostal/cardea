@@ -13,6 +13,8 @@ export interface LiveCallInfo {
   runtimeId: string | null;
   takeover: 'model' | 'operator';
   recording: 'recording' | 'stopped';
+  /** Whether audio is recorded, or a transcript only; null when the host did not say. */
+  recordingMode: 'audio' | 'transcript_only' | null;
   controls: (typeof SESSION_CONTROLS)[number][];
   /** The caller label as the channel gave it: untrusted text. */
   caller: UntrustedText | null;
@@ -52,6 +54,8 @@ interface SessionState {
   runtimeId: string | null;
   takeover: 'model' | 'operator';
   recording: 'recording' | 'stopped';
+  /** Whether audio is recorded, or a transcript only; null when the host did not say. */
+  recordingMode: 'audio' | 'transcript_only' | null;
   controls: (typeof SESSION_CONTROLS)[number][];
   caller: UntrustedText | null;
   ended: boolean;
@@ -82,6 +86,7 @@ export function createLiveCalls(deps: {
         runtimeId: null,
         takeover: 'model',
         recording: 'recording',
+        recordingMode: null,
         controls: [],
         caller: null,
         ended: false,
@@ -93,13 +98,16 @@ export function createLiveCalls(deps: {
         case 'session.started':
           state.runtimeId = event.data.runtimeId ?? null;
           state.controls = [...event.data.controls];
+          state.recordingMode = event.data.recording ?? null;
           state.caller = event.untrusted?.caller ?? null;
           break;
         case 'takeover.state':
           state.takeover = event.data.mode;
           break;
         case 'recording.state':
-          state.recording = event.data.to;
+          state.recording = event.data.to === 'stopped' ? 'stopped' : 'recording';
+          if (event.data.to === 'transcript_only') state.recordingMode = 'transcript_only';
+          else if (event.data.to === 'recording') state.recordingMode = 'audio';
           break;
         case 'session.ended':
           state.ended = true;
@@ -134,6 +142,7 @@ export function createLiveCalls(deps: {
           runtimeId: state?.runtimeId ?? null,
           takeover: state?.takeover ?? 'model',
           recording: state?.recording ?? 'recording',
+          recordingMode: state?.recordingMode ?? null,
           controls: [...(state?.controls ?? [])],
           caller: state?.caller ?? null,
           lastSeq: s.lastSeq,

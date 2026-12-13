@@ -31,6 +31,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'calls.live.release': 'run',
   'calls.live.forward': 'run',
   'calls.live.end': 'run',
+  'calls.recording.stop': 'run',
+  'calls.recording.start': 'run',
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
   'calls.list': 'run',
   'calls.show': 'run',
