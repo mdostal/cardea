@@ -12,12 +12,26 @@ import { inspectAdapter } from '../core/doctor.js';
 import { addProblem, initInstance, initOutlook, recoverLeftovers } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
-import { createSettingsChooser } from '../settings/service.js';
+import type {
+  CreateResult,
+  InitResult,
+  OperationServices,
+  SettingsWizardResult,
+  SetupRequest,
+} from '../operations/types.js';
+import { createSettingsChooser, createSettingsServices, receptionistSettings } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
-import { type ApplyFaults, type ApplyResult, applyWizard, withoutSecretMarkers } from './apply.js';
+import {
+  type ApplyFaults,
+  type ApplyResult,
+  applyCapabilityWizard,
+  applyWizard,
+  capabilityScope,
+  reconfigurable,
+  withoutSecretMarkers,
+} from './apply.js';
 import { buildWizardPlan } from './plan.js';
-import { runWizard, type WizardApplyInput, type WizardPrompter } from './runner.js';
+import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter, type WizardScope } from './runner.js';
 import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY } from './steps/core.js';
 
 export interface SetupCore {
@@ -120,9 +134,58 @@ function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reaso
   return parseSlug(String(answers[SLUG_KEY] ?? ''));
 }
 
-/** The `init` and `receptionist.add` functions of `ctx.services`, over the wizard's plan and apply. */
-export function createSetupServices(core: SetupCore): Pick<OperationServices, 'initInstance' | 'createReceptionist'> {
+/** The scope of a `settings wizard` run on this receptionist, from its stored type and adapters. */
+async function scopeOf(
+  core: SetupCore,
+  home: HomePath,
+  slug: Slug,
+  capability: string,
+): Promise<{ ok: true; scope: WizardScope } | { ok: false; reason: string }> {
+  const read = await receptionistSettings(home, slug);
+  if (!read.ok) return read;
+  return capabilityScope(core.registry, read.settings.document, capability);
+}
+
+/** The `init`, `receptionist.add` and `settings.wizard` functions of `ctx.services`, over the wizard's plan and apply. */
+export function createSetupServices(
+  core: SetupCore,
+): Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> {
+  const settings = createSettingsServices({
+    registry: core.registry,
+    ...(core.osUser ? { osUser: core.osUser } : {}),
+  });
   return {
+    async settingsWizard(home, request): Promise<SettingsWizardResult> {
+      const scoped = await scopeOf(core, home, request.slug, request.capability);
+      if (!scoped.ok) return scoped;
+      const { scope } = scoped;
+      let applied: SettingsWizardResult | undefined;
+      const result = await runWizard({
+        registry: core.registry,
+        scope,
+        scripted: true,
+        answers: request.answers,
+        ...(request.secrets ? { secrets: request.secrets } : {}),
+        apply: async (input) => {
+          applied = await applyCapabilityWizard(
+            {
+              home,
+              registry: core.registry,
+              settings,
+              by: request.by,
+              ...(core.faults ? { faults: core.faults } : {}),
+            },
+            scope,
+            request.slug,
+            input,
+          );
+          return applied.ok ? { ok: true } : applied;
+        },
+      });
+      if (!result.ok) return result;
+      return applied ?? { ok: false, reason: 'The wizard ended without changing anything.' };
+    },
+
     async initInstance(home, request): Promise<InitResult> {
       const slug = slugOf(request.answers);
       if (!slug.ok) return slug;
@@ -160,7 +223,14 @@ export function createSetupServices(core: SetupCore): Pick<OperationServices, 'i
 }
 
 export type CollectedAnswers =
-  { ok: true; answers: Answers; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
+  | {
+      ok: true;
+      answers: Answers;
+      secrets: ReadonlyMap<string, Secret>;
+      /** True when a person confirmed the change at the review, which counts as its confirmation. */
+      confirmed?: boolean;
+    }
+  | { ok: false; reason: string };
 
 /**
  * The terminal front end: asks a person for whatever `answers` (the flags) leaves open, shows the
@@ -171,7 +241,10 @@ export async function collectAnswers(opts: {
   registry: Registry;
   prompter: WizardPrompter;
   answers: Answers;
+  /** Set for `settings wizard`: the answers name a receptionist of this home and the capability to reconfigure. */
+  scope?: CollectScope;
 }): Promise<CollectedAnswers> {
+  if (opts.scope !== undefined) return collectCapability(opts, opts.scope);
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({
     registry: opts.registry,
@@ -187,4 +260,67 @@ export async function collectAnswers(opts: {
   if (collected === undefined) return { ok: false, reason: 'Setup ended before the review. Nothing was created.' };
   const { answers, secrets } = collected as WizardApplyInput;
   return { ok: true, answers: withoutSecretMarkers(answers, secrets), secrets };
+}
+
+/** What `settings wizard` tells the terminal front end: which home its receptionist lives in. */
+export interface CollectScope {
+  wizard: 'capability';
+  home: HomePath;
+}
+
+/** The answers keys `settings wizard` carries besides the capability's own questions. */
+const CAPABILITY_KEY = 'capability';
+
+/**
+ * The terminal front end of `settings wizard`: asks for the capability when none was named, then
+ * that capability's steps only, with the adapter in use as what Enter keeps. A person confirmed the
+ * change at the review, which the returned `confirmed` records.
+ */
+async function collectCapability(
+  opts: { registry: Registry; prompter: WizardPrompter; answers: Answers },
+  scope: CollectScope,
+): Promise<CollectedAnswers> {
+  const { [SLUG_KEY]: slugAnswer, [CAPABILITY_KEY]: named, ...rest } = opts.answers;
+  const slug = parseSlug(String(slugAnswer ?? ''));
+  if (!slug.ok) return slug;
+  const read = await receptionistSettings(scope.home, slug.slug);
+  if (!read.ok) return read;
+  let capability = typeof named === 'string' ? named : undefined;
+  if (capability === undefined || capability === '') {
+    const choices = reconfigurable(opts.registry, read.settings.document);
+    opts.prompter.step('Choose what to reconfigure', `Only that capability's questions are asked; nothing else changes.`);
+    const field = { name: CAPABILITY_KEY, label: 'Capability', kind: 'choice' as const, required: true, choices };
+    try {
+      const answer = await opts.prompter.ask(field, (value) =>
+        typeof value === 'string' && choices.includes(value) ? undefined : `choose one of: ${choices.join(', ')}.`,
+      );
+      capability = String(answer);
+    } catch (error) {
+      if (error instanceof WizardCancelled) return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };
+      throw error;
+    }
+  }
+  const scoped = capabilityScope(opts.registry, read.settings.document, capability);
+  if (!scoped.ok) return scoped;
+  let collected: WizardApplyInput | undefined;
+  const result = await runWizard({
+    registry: opts.registry,
+    scope: scoped.scope,
+    scripted: false,
+    answers: rest,
+    prompter: opts.prompter,
+    apply: async (input) => {
+      collected = input;
+      return { ok: true };
+    },
+  });
+  if (!result.ok) return result.cancelled ? { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' } : result;
+  if (collected === undefined) return { ok: false, reason: 'The wizard ended before the review. Nothing was changed.' };
+  const { answers, secrets } = collected as WizardApplyInput;
+  return {
+    ok: true,
+    answers: { ...withoutSecretMarkers(answers, secrets), [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
+    secrets,
+    confirmed: true,
+  };
 }

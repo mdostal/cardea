@@ -159,11 +159,13 @@ function resolve(
   registry: Registry,
   preset: TypePreset,
   answers: Answers,
+  only?: string,
 ): { steps: ResolvedStep[]; unavailable: string[] } {
   const choices: ResolvedStep[] = [];
   const adapterSteps: ResolvedStep[] = [];
   const unavailable: string[] = [];
   for (const ask of preset.asks) {
+    if (only !== undefined && ask.capability !== only) continue;
     const adapters = registry.byCapability(ask.capability);
     if (adapters.length === 0) {
       unavailable.push(ask.capability);
@@ -176,6 +178,10 @@ function resolve(
     for (const step of chosen.wizardSteps) {
       if (step.when === undefined || step.when(own)) adapterSteps.push(adapterStep(chosen, step));
     }
+  }
+  // One capability reconfigured on its own: its choice and its adapter's steps, then review and apply.
+  if (only !== undefined) {
+    return { steps: [...choices, ...adapterSteps, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable };
   }
   return {
     steps: [
@@ -232,9 +238,12 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
  * the type asks about that has an adapter, the chosen adapters' steps (those their `when` keeps),
  * recording for a type that records, review, apply, verify. A step with nothing to answer is never
  * `next`: review, apply and verify are carried out by the runner once `next` is `null`.
+ *
+ * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
+ * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */
-export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers): WizardPlan {
-  const { steps, unavailable } = resolve(registry, preset, answers);
+export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers, only?: string): WizardPlan {
+  const { steps, unavailable } = resolve(registry, preset, answers, only);
   const next = steps.find((step) => problemsOf(step, answers).length > 0);
   return { steps: steps.map((step) => step.view), next: next?.view ?? null, unavailable };
 }
@@ -243,7 +252,13 @@ export function buildWizardPlan(registry: Registry, preset: TypePreset, answers:
  * Why one step of the plan cannot be taken as answered: one line per field without a usable answer,
  * or the step's own check when every field has one. Empty when the step is complete or not in the plan.
  */
-export function stepProblems(registry: Registry, preset: TypePreset, stepId: string, answers: Answers): string[] {
-  const step = resolve(registry, preset, answers).steps.find((candidate) => candidate.view.id === stepId);
+export function stepProblems(
+  registry: Registry,
+  preset: TypePreset,
+  stepId: string,
+  answers: Answers,
+  only?: string,
+): string[] {
+  const step = resolve(registry, preset, answers, only).steps.find((candidate) => candidate.view.id === stepId);
   return step === undefined ? [] : problemsOf(step, answers);
 }
