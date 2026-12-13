@@ -12,6 +12,7 @@ import {
   callsLiveTakeOperation,
 } from './ops/calls-live.js';
 import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
+import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import {
@@ -20,6 +21,7 @@ import {
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
+import { KNOWLEDGE_OPERATIONS } from './ops/knowledge.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import {
   numbersBindOperation,
@@ -89,6 +91,8 @@ export const ALL_OPERATIONS = [
   talkSayOperation,
   talkEndOperation,
   talkVoiceOperation,
+  ...KNOWLEDGE_OPERATIONS,
+  ...CONTACTS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);
