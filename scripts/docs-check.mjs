@@ -276,6 +276,30 @@ export const CASES = [
     required: [],
   })),
   {
+    // m5-forget-export-retention: data-handling.md says how to erase, export and set retention.
+    name: 'data-handling.md names the commands and the default',
+    file: 'docs/data-handling.md',
+    required: [
+      'cardea contacts forget <slug> --phone',
+      'cardea memory export <slug> --to',
+      'cardea retention run <slug> --dry-run',
+      'Everything is kept until you set a period',
+      'People who share a number are erased together',
+    ],
+  },
+  {
+    // m5-forget-export-retention: what stays out of Cardea's reach is said, not implied.
+    name: 'data-handling.md says what cannot be erased',
+    file: 'docs/data-handling.md',
+    section: 'What Cardea cannot erase',
+    required: [
+      'Backups already made',
+      'Recordings held by the provider',
+      'Logs held by the provider',
+      'external memory system',
+    ],
+  },
+  {
     // M5-G (m5-graph-sqlite-builtin): docs/memory.md describes the graph, kinds, relations, file location, search and isolation.
     name: 'memory.md describes the built-in knowledge graph',
     file: 'docs/memory.md',

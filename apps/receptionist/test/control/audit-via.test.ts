@@ -167,6 +167,42 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       statement: { erased: [], notErased: [], summary: '' },
     },
   },
+  'contacts.forget': {
+    input: { slug: 'studio', phone: '+15555550123' },
+    output: {
+      receptionist: 'studio',
+      found: false,
+      adapter: 'memory.builtin',
+      erased: { people: 0, knowledge: 0, memory: 0, calls: 0, turns: 0, events: 0, messages: 0, audit: 0 },
+      recordings: { deleted: 0, held_by_provider_not_erased: 0 },
+      held_recording_ids: [],
+      notes: [],
+    },
+  },
+  'memory.export': {
+    input: { slug: 'studio', to: '/tmp/exports/all.jsonl' },
+    output: {
+      receptionist: 'studio',
+      file: '/tmp/exports/all.jsonl',
+      nodes: 0,
+      addresses: 0,
+      edges: 0,
+      remembered: 0,
+      notes: [],
+    },
+  },
+  'retention.run': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      dry_run: false,
+      periods: { transcripts_days: null, contacts_days: null, recordings_days: null },
+      transcripts: { calls: 0, turns: 0, events: 0 },
+      recordings: { due: 0, deleted: 0, held_by_provider_not_erased: 0 },
+      contacts: { people: 0, calls: 0, messages: 0 },
+      notes: [],
+    },
+  },
   'receptionist.release': {
     input: { slug: 'studio', step: 'finish' },
     output: { slug: 'studio', step: 'finish', live: 0, sessions: [] },

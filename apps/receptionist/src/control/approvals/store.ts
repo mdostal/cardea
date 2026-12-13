@@ -14,7 +14,7 @@ import {
 import { redact } from '../../log/redact.js';
 import type { OperationVia } from '../../operations/types.js';
 import { migrate } from '../../store/migrate.js';
-import { openStore, type Store } from '../../store/sqlite.js';
+import { clearWriteAheadLog, openStore, type Store } from '../../store/sqlite.js';
 import { INSTANCE_DB, REGISTRY_APPLICATION_ID, REGISTRY_MIGRATIONS } from '../../store/system-store.js';
 import type { ApprovalRequest, ApprovalStatus, PendingApproval } from './port.js';
 
@@ -94,7 +94,20 @@ export function sanitizeApprover(raw: string): string {
 
 export function createApprovalStore(store: Store, now: () => number = () => Date.now()): ApprovalStore {
   async function expireStale(tx: Store, current: number): Promise<void> {
-    await tx.run("update approvals set status = 'expired' where status = 'pending' and expires_at <= ?", [current]);
+    await tx.run(
+      `update approvals set status = 'expired', input_json = '{}', summary = 'expired'
+       where status = 'pending' and expires_at <= ?`,
+      [current],
+    );
+  }
+
+  /**
+   * Nothing reads the input of a decided approval again, and it may name a person (`contacts.forget`
+   * holds the number to erase), so it goes with the decision, from the write-ahead log too. The audit
+   * keeps what was decided.
+   */
+  async function decide(tx: Store, id: string, status: Exclude<ApprovalStatus, 'pending'>): Promise<void> {
+    await tx.run("update approvals set status = ?, input_json = '{}', summary = ? where id = ?", [status, status, id]);
   }
 
   return {
@@ -160,10 +173,10 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
     async markApplied(id: string, approver: string): Promise<PendingApproval> {
       const current = now();
       const safeApprover = sanitizeApprover(approver);
-      return store.transaction(async (tx) => {
+      const decided = await store.transaction(async (tx) => {
         const row = await tx.get<ApprovalRow>('select * from approvals where id = ?', [id]);
         if (row === undefined) throw new Error(`Approval ${id} not found`);
-        await tx.run("update approvals set status = 'applied' where id = ?", [id]);
+        await decide(tx, id, 'applied');
         await writeSystemAudit(tx, {
           kind: APPROVAL_APPLIED,
           operation: row.operation,
@@ -174,15 +187,17 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
         });
         return toPendingApproval({ ...row, status: 'applied' });
       });
+      await clearWriteAheadLog(store);
+      return decided;
     },
 
     async markRefused(id: string, approver?: string): Promise<PendingApproval> {
       const current = now();
       const safeApprover = approver !== undefined ? sanitizeApprover(approver) : undefined;
-      return store.transaction(async (tx) => {
+      const decided = await store.transaction(async (tx) => {
         const row = await tx.get<ApprovalRow>('select * from approvals where id = ?', [id]);
         if (row === undefined) throw new Error(`Approval ${id} not found`);
-        await tx.run("update approvals set status = 'refused' where id = ?", [id]);
+        await decide(tx, id, 'refused');
         await writeSystemAudit(tx, {
           kind: APPROVAL_REFUSED,
           operation: row.operation,
@@ -193,15 +208,17 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
         });
         return toPendingApproval({ ...row, status: 'refused' });
       });
+      await clearWriteAheadLog(store);
+      return decided;
     },
 
     async markExpired(id: string, approver?: string): Promise<PendingApproval> {
       const current = now();
       const safeApprover = approver !== undefined ? sanitizeApprover(approver) : undefined;
-      return store.transaction(async (tx) => {
+      const decided = await store.transaction(async (tx) => {
         const row = await tx.get<ApprovalRow>('select * from approvals where id = ?', [id]);
         if (row === undefined) throw new Error(`Approval ${id} not found`);
-        await tx.run("update approvals set status = 'expired' where id = ?", [id]);
+        await decide(tx, id, 'expired');
         await writeSystemAudit(tx, {
           kind: APPROVAL_REFUSED,
           operation: row.operation,
@@ -212,6 +229,8 @@ export function createApprovalStore(store: Store, now: () => number = () => Date
         });
         return toPendingApproval({ ...row, status: 'expired' });
       });
+      await clearWriteAheadLog(store);
+      return decided;
     },
   };
 }

@@ -35,7 +35,7 @@ import type {
 } from '../operations/types.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
-import { createSqliteScopeStorage, hasAdapterStorage } from '../store/storage.js';
+import { createSqliteScopeStorage, hasAdapterStorage, linkScopeStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
 import { memorySelfTest } from './memory.js';
@@ -185,13 +185,16 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
         }
         storage = createSqliteScopeStorage(store, adapter.id);
       }
-      return createScope({
+      const scope = createScope({
         id: row.slug,
         displayName: row.brand,
         dir: scopeDir(home, row.slug, adapter.id),
         secrets: secretsFor(row.slug, adapter),
         ...(storage === undefined ? {} : { storage }),
       });
+      // createScope seals the storage in a copy; link it so the built-in memory reaches its file.
+      if (storage !== undefined && scope.storage !== undefined) linkScopeStorage(scope.storage, storage);
+      return scope;
     },
 
     secretsFor,
