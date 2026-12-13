@@ -1,52 +1,246 @@
 [
-  { "method": "GET", "url": "/api/v1/events/stream" },
-  { "method": "GET", "url": "/api/v1/openapi.json" },
-  { "method": "POST", "url": "/api/v1/operations/adapters.check" },
-  { "method": "POST", "url": "/api/v1/operations/adapters.list" },
-  { "method": "POST", "url": "/api/v1/operations/adapters.show" },
-  { "method": "POST", "url": "/api/v1/operations/approvals.list" },
-  { "method": "POST", "url": "/api/v1/operations/calls.events" },
-  { "method": "POST", "url": "/api/v1/operations/calls.list" },
-  { "method": "POST", "url": "/api/v1/operations/calls.live.end" },
-  { "method": "POST", "url": "/api/v1/operations/calls.live.forward" },
-  { "method": "POST", "url": "/api/v1/operations/calls.live.list" },
-  { "method": "POST", "url": "/api/v1/operations/calls.live.release" },
-  { "method": "POST", "url": "/api/v1/operations/calls.live.say" },
-  { "method": "POST", "url": "/api/v1/operations/calls.live.take" },
-  { "method": "POST", "url": "/api/v1/operations/calls.recording.start" },
-  { "method": "POST", "url": "/api/v1/operations/calls.recording.stop" },
-  { "method": "POST", "url": "/api/v1/operations/calls.show" },
-  { "method": "POST", "url": "/api/v1/operations/doctor.fix" },
-  { "method": "POST", "url": "/api/v1/operations/doctor.run" },
-  { "method": "POST", "url": "/api/v1/operations/knowledge.public" },
-  { "method": "POST", "url": "/api/v1/operations/messages.list" },
-  { "method": "POST", "url": "/api/v1/operations/messages.mark_read" },
-  { "method": "POST", "url": "/api/v1/operations/messages.show" },
-  { "method": "POST", "url": "/api/v1/operations/numbers.bind" },
-  { "method": "POST", "url": "/api/v1/operations/numbers.buy" },
-  { "method": "POST", "url": "/api/v1/operations/numbers.search" },
-  { "method": "POST", "url": "/api/v1/operations/receptionist.add" },
-  { "method": "POST", "url": "/api/v1/operations/receptionist.backup" },
-  { "method": "POST", "url": "/api/v1/operations/receptionist.list" },
-  { "method": "POST", "url": "/api/v1/operations/receptionist.release" },
-  { "method": "POST", "url": "/api/v1/operations/receptionist.remove" },
-  { "method": "POST", "url": "/api/v1/operations/receptionist.restore" },
-  { "method": "POST", "url": "/api/v1/operations/settings.adapter" },
-  { "method": "POST", "url": "/api/v1/operations/settings.install.set" },
-  { "method": "POST", "url": "/api/v1/operations/settings.install.show" },
-  { "method": "POST", "url": "/api/v1/operations/settings.set" },
-  { "method": "POST", "url": "/api/v1/operations/settings.show" },
-  { "method": "POST", "url": "/api/v1/operations/settings.wizard" },
-  { "method": "POST", "url": "/api/v1/operations/status.get" },
-  { "method": "POST", "url": "/api/v1/operations/talk.end" },
-  { "method": "POST", "url": "/api/v1/operations/talk.say" },
-  { "method": "POST", "url": "/api/v1/operations/talk.start" },
-  { "method": "POST", "url": "/api/v1/operations/talk.voice" },
-  { "method": "POST", "url": "/api/v1/operations/token.rotate" },
-  { "method": "POST", "url": "/api/v1/operations/tunnel.status" },
-  { "method": "POST", "url": "/api/v1/operations/ui.sessions.list" },
-  { "method": "POST", "url": "/api/v1/operations/ui.sessions.revoke" },
-  { "method": "POST", "url": "/api/v1/operations/wizard.next" },
-  { "method": "GET", "url": "/api/v1/status" },
-  { "method": "GET", "url": "/health" }
+  {
+    "method": "GET",
+    "url": "/api/v1/events/stream"
+  },
+  {
+    "method": "GET",
+    "url": "/api/v1/openapi.json"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/adapters.check"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/adapters.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/adapters.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/approvals.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.events"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.live.end"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.live.forward"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.live.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.live.release"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.live.say"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.live.take"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.recording.start"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.recording.stop"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/calls.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/contacts.add"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/contacts.find"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/contacts.link"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/contacts.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/doctor.fix"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/doctor.run"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.add"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.import"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.public"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.remove"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.search"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/knowledge.update"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/messages.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/messages.mark_read"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/messages.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/numbers.bind"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/numbers.buy"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/numbers.search"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/receptionist.add"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/receptionist.backup"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/receptionist.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/receptionist.release"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/receptionist.remove"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/receptionist.restore"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/settings.adapter"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/settings.install.set"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/settings.install.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/settings.set"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/settings.show"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/settings.wizard"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/status.get"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/talk.end"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/talk.say"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/talk.start"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/talk.voice"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/token.rotate"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/tunnel.status"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/ui.sessions.list"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/ui.sessions.revoke"
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/operations/wizard.next"
+  },
+  {
+    "method": "GET",
+    "url": "/api/v1/status"
+  },
+  {
+    "method": "GET",
+    "url": "/health"
+  }
 ]

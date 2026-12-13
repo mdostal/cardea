@@ -1,4 +1,4 @@
-// M5.25 (catalogue case 42): making an entry public is approval-required. From the CLI off a terminal it writes nothing
+// M5.25 (catalogue case 46): making an entry public is approval-required. From the CLI off a terminal it writes nothing
 // and answers with the exact text awaiting approval; an API caller holding confirmed:true writes
 // nothing and is refused as approval-required. Making it private and removing it are confirmed.
 import { describe, expect, it } from 'vitest';

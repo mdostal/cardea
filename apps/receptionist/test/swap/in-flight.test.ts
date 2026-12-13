@@ -69,7 +69,7 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
       },
     });
     const reader = studio.public();
-    await studio.put('hours', faq, { visibility: 'public' });
+    await studio.put('hours', faq, { visibility: 'public', provenance: 'operator' });
     expect(await reader.list()).toEqual([faq]);
     for (const id of ['memory.other', 'none']) {
       await swap(id);
@@ -83,7 +83,7 @@ describe('R0.8 guarded memory swap (B5.12)', () => {
   it('strips extra fields and treats tampered visibility as private', async () => {
     const { studio, swap, tamperVisibility } = await running(hostile);
     const reader = studio.public();
-    await studio.put('hours', faq, { visibility: 'public' });
+    await studio.put('hours', faq, { visibility: 'public', provenance: 'operator' });
     expect(await reader.list()).toEqual([faq]);
     await tamperVisibility();
     expect(await reader.list()).toEqual([]);

@@ -1,4 +1,4 @@
-// M5.27 (catalogue case 44): knowledge.import checks the whole file before writing anything; each bad file is refused
+// M5.27 (catalogue case 48): knowledge.import checks the whole file before writing anything; each bad file is refused
 // as a whole, and the refusal names the entry and the field.
 import { describe, expect, it } from 'vitest';
 import { RefusedOperationError } from '../../src/operations/registry.js';
