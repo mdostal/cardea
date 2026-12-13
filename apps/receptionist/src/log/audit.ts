@@ -109,6 +109,10 @@ export const RECORDING_STATE_CHANGED = 'recording_state_changed';
 export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
 export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
 
+/** What became of a stop the carrier did not confirm at once: still open, or confirmed by a later try. */
+export const CARRIER_STOP_REASONS = ['carrier_unconfirmed', 'carrier_confirmed'] as const;
+export type CarrierStopReason = (typeof CARRIER_STOP_REASONS)[number];
+
 /**
  * An operator acted on a live call (ui-takeover-ops): which action, on which session, through which
  * surface and token; never a line. A takeover that went back to the model by itself has actor
@@ -295,7 +299,7 @@ const auditRow = z
       /** To `recording` only by the operator's start (D26); a caller can only stop (D42). */
       from: z.enum(['recording', 'transcript_only', 'stopped']),
       to: z.enum(['recording', 'stopped']),
-      reason: z.enum(RECORDING_CHANGE_REASONS),
+      reason: z.enum([...RECORDING_CHANGE_REASONS, ...CARRIER_STOP_REASONS]),
       /** The surface an operator's stop or start came through; absent for a caller's request. */
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),

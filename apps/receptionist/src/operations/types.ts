@@ -267,7 +267,7 @@ export interface SettingsServices {
 
 /** The operator's stop of one receptionist's live recordings (s1-recording-minimum). */
 export interface RecordingStopAccess {
-  /** `not_live` for a session this receptionist does not have live (a finished call, or another receptionist's). */
+  /** `not_live` for a session this receptionist does not have live (a finished call, or another receptionist's). Rejects with a `RecordingStopError` while the carrier has not confirmed. */
   stop(sessionId: string, by: { via: OperationVia }): Promise<'stopped' | 'already_stopped' | 'not_live'>;
 }
 

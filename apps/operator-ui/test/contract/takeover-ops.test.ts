@@ -67,7 +67,8 @@ describe('UI.55 the live controls and the operations', () => {
       stopped: true,
       carrier_failed: true,
     };
-    expect(Object.keys(RECORDING_REFUSALS).sort()).toEqual(Object.keys(codes).sort());
+    // The stop has one of its own.
+    expect(Object.keys(RECORDING_REFUSALS).sort()).toEqual([...Object.keys(codes), 'carrier_unconfirmed'].sort());
     expect(callsRecordingStartOperation.surfaces.mcp).toBe(false);
   });
 

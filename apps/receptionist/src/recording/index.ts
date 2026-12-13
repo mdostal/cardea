@@ -4,6 +4,7 @@ export {
   type AudioHandle,
   createRecordingControl,
   createRecordingSessions,
+  type Later,
   type RecordingChange,
   type RecordingControlDeps,
   type RecordingFacts,
@@ -11,6 +12,7 @@ export {
   type RecordingSessions,
   RecordingStopError,
   type ResumeResult,
+  STOP_RETRY_MS,
 } from './control.js';
 export {
   announcedGreeting,

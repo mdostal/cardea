@@ -17,8 +17,7 @@ import {
   systemNotice,
   type TurnHandler,
 } from '@cardea/conversation';
-import type { RecordingChangeReason } from '../log/audit.js';
-import type { AudioHandle, RecordingMode, RecordingSessions } from './control.js';
+import type { AudioHandle, RecordingChange, RecordingMode, RecordingSessions } from './control.js';
 import { AUDIO_CAPABLE_CHANNELS } from './paths.js';
 import { type RecordingPolicy, recordingNotChosen } from './policy.js';
 import { detectStopRequest } from './stop-detector.js';
@@ -37,9 +36,11 @@ export const RECORDING_ANNOUNCEMENT =
 export const STOP_ACKNOWLEDGEMENT = 'I have stopped the recording.';
 
 /** What the model is told, once, as a `system_notice` part after recording stopped. Data, not a rule. */
-export const STOP_NOTICES: Readonly<Record<RecordingChangeReason, string>> = Object.freeze({
+export const STOP_NOTICES: Readonly<Record<RecordingChange['reason'], string>> = Object.freeze({
   caller_request: "recording was stopped at the caller's request",
   operator: 'recording was stopped by the operator',
+  carrier_unconfirmed: 'a stop of the recording was requested, but it is not confirmed that the recording stopped',
+  carrier_confirmed: 'it is now confirmed that the recording stopped',
 });
 
 /** The receptionist's recording question is unanswered, so no call goes live. */
@@ -170,7 +171,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       const recorder = deps.recorder;
       let turns = 0;
       /** True while a turn is answered whose model calls carry the stop notice. */
-      let notice: RecordingChangeReason | undefined;
+      let notice: RecordingChange['reason'] | undefined;
 
       const startAudio = (): void => {
         if (recorder === undefined || sessions.mode(sessionId) !== 'audio') return;
@@ -197,6 +198,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
           // The first turn arrives after the announcement was spoken: only now may audio be recorded.
           startAudio();
         }
+        // The carrier confirmed the caller's stop after the turn that asked: now it can be said.
+        if (sessions.takeLateStop(sessionId)) acknowledge = true;
         notice = sessions.takeNotice(sessionId);
         try {
           for await (const event of inner(turn, signal)) {

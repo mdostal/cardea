@@ -37,7 +37,7 @@ A caller who says "stop recording", "don't record this call", "turn off the reco
 
 - The decision is made by a fixed list of phrases in code (`recording/stop-detector.ts`), not by the model. It is deliberately narrow: a phrase it misses leaves recording on, and the caller can say it again in the announced words.
 - The carrier recording stops. No further words of the conversation are kept: the transcript ends with the turn that asked, and the call's events after it carry no text. The message or summary of the call is still kept.
-- The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the recording really stopped.
+- The caller hears "I have stopped the recording." before the reply to that turn. The sentence is fixed and spoken by code, once, and only when the carrier confirmed that the recording stopped ([below](#when-the-carrier-does-not-confirm-a-stop)).
 - The model is told once, as data: "recording was stopped at the caller's request". It decided nothing.
 - One audit row `recording_state_changed` is written: the session id, `recording` to `stopped`, the reason. It holds nothing that was said.
 - It is final for that call: the operator cannot start it again either. Saying it twice does nothing more.
@@ -71,6 +71,15 @@ A refused start changes nothing and answers with one of these codes:
 Starting is not an MCP tool: whether a person is recorded is decided by a person. The live calls are in the running service, so both work through the operator API of `cardea start`; the CLI commands run in another process and say so.
 
 A caller who asks to stop while an operator holds the conversation ([takeover.md](takeover.md)) is obeyed the same way and hears the same sentence. The operator's own lines are kept and dropped like the receptionist's.
+
+### When the carrier does not confirm a stop
+
+The recording counts as stopped and no more text is kept from the moment somebody asks, whatever the carrier answers. The audio is the carrier's, though, so until it confirms, nobody is told that it stopped:
+
+- The caller does not hear "I have stopped the recording.", and the model is told "a stop of the recording was requested, but it is not confirmed that the recording stopped".
+- The live panel shows a warning, and `calls.recording.stop` answers `carrier_unconfirmed`. To be sure that the recording ends, end the call.
+- Cardea asks the carrier again after 2, 5 and 15 seconds, and once more when the call ends. When one of them works, the warning goes away, and a caller who had asked hears the sentence with the next reply.
+- Both are events and audit rows from and to `stopped`, with the reason `carrier_unconfirmed` and then `carrier_confirmed`. When the second never comes, check the recording in the carrier's console.
 
 Every change is a `recording.state` event with `from`, `to` and the reason: `caller_request`, `operator`, or `carrier_failed` when the carrier did not start the recording a call began with, which then keeps a transcript only.
 

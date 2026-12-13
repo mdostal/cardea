@@ -23,6 +23,8 @@ export const REASONS: Record<string, string> = {
   forward_failed: 'forward failed',
   operator_unavailable: 'operator unavailable',
   carrier_failed: 'the carrier did not record',
+  carrier_unconfirmed: 'the carrier did not confirm',
+  carrier_confirmed: 'the carrier confirmed',
   limit_reached: 'limit reached',
   caller_chose: 'caller chose',
   operator: 'operator',
@@ -91,6 +93,8 @@ export function eventLineText(line: EventLine): string {
     }
     case 'recording':
       if (line.code === 'stopped') return 'recording stopped, lines from here are not stored';
+      if (line.code === 'carrier_unconfirmed') return 'the carrier has not confirmed that the recording stopped';
+      if (line.code === 'carrier_confirmed') return 'the carrier confirmed that the recording stopped';
       return line.code === 'transcript_only' ? 'the carrier did not start the recording' : 'recording on';
     case 'takeover':
       if (line.code === 'take') return 'operator took over';
@@ -145,6 +149,10 @@ export const REFUSALS: Record<string, string> = {
   line_refused: 'The line was not spoken.',
 };
 
+/** Shown to the operator while a stop is not confirmed. */
+export const UNCONFIRMED =
+  'The carrier has not confirmed that the audio stopped. Cardea asks it again; end the call to be sure.';
+
 /** What a refused recording control says, by the server's code (`RecordingStartRefusal`). */
 export const RECORDING_REFUSALS: Record<string, string> = {
   not_live: 'This call has ended. Nothing was changed.',
@@ -152,6 +160,7 @@ export const RECORDING_REFUSALS: Record<string, string> = {
   stopped_by_caller: 'The caller asked not to be recorded, so it cannot be started again on this call.',
   unsupported_by_runtime: 'This channel cannot record audio.',
   stopped: 'Recording was stopped again before it had started.',
+  carrier_unconfirmed: UNCONFIRMED,
   carrier_failed: 'The carrier did not start the recording. Nothing is recorded; try again.',
 };
 

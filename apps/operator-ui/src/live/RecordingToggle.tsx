@@ -8,7 +8,7 @@ import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { ConfirmSheet } from './ConfirmSheet';
 import type { SessionView } from './reduce';
-import { RECORDING_REFUSALS, refusalText } from './text';
+import { RECORDING_REFUSALS, refusalText, UNCONFIRMED } from './text';
 
 /** How the call is recorded, in a few words. */
 export function recordingLine(view: Pick<SessionView, 'recording' | 'recordingMode' | 'recordingReason'>): string {
@@ -59,7 +59,7 @@ export function RecordingToggle({ slug, view }: { slug: string; view: SessionVie
   // A call that ends under an open question answers it with no.
   useEffect(() => () => answer.current?.(false), []);
 
-  const state = `${view.recording} ${view.recordingMode} ${view.recordingReason}`;
+  const state = `${view.recording} ${view.recordingMode} ${view.recordingReason} ${view.recordingUnconfirmed}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: it is the change that clears the message
   useEffect(() => setProblem(null), [state]);
 
@@ -99,7 +99,8 @@ export function RecordingToggle({ slug, view }: { slug: string; view: SessionVie
       </p>
       {canStart ? button('start') : null}
       {canStop ? button('stop') : null}
-      {problem ? <StatusLine tone="warn">{problem}</StatusLine> : null}
+      {view.recordingUnconfirmed ? <StatusLine tone="warn">{UNCONFIRMED}</StatusLine> : null}
+      {problem && problem !== UNCONFIRMED ? <StatusLine tone="warn">{problem}</StatusLine> : null}
       {asking ? <ConfirmSheet {...SHEETS[asking.change]} text={asking.text} onAnswer={reply} /> : null}
     </section>
   );

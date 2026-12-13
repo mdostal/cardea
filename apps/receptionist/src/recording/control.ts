@@ -13,7 +13,7 @@
 // `stop`, so nothing said on a call can choose it.
 import type { RecordingControl } from '@cardea/conversation';
 import type { StoredTurn } from '../calls/records.js';
-import type { AuditSurface, RecordingChangeReason } from '../log/audit.js';
+import type { AuditSurface, CarrierStopReason, RecordingChangeReason } from '../log/audit.js';
 
 export type RecordingMode = 'audio' | 'transcript_only';
 
@@ -42,7 +42,8 @@ export interface RecordingChange {
   /** `transcript_only`: text was kept and no audio. */
   from: 'recording' | 'transcript_only' | 'stopped';
   to: 'recording' | 'stopped';
-  reason: RecordingChangeReason;
+  /** A carrier reason follows a stop, from and to `stopped`: whether the audio is known to have stopped. */
+  reason: RecordingChangeReason | CarrierStopReason;
   surface?: AuditSurface;
   /** ISO 8601. */
   at: string;
@@ -51,7 +52,8 @@ export interface RecordingChange {
 /** Why the operator cannot start a recording, or what became of the start. */
 export type ResumeResult =
   | { result: 'started'; from: 'transcript_only' | 'stopped' }
-  | { result: 'already_recording' | 'stopped_by_caller' | 'stopped' | 'not_live' }
+  /** `unconfirmed`: what had been started was told to stop, and the carrier did not confirm it. */
+  | { result: 'already_recording' | 'stopped_by_caller' | 'stopped' | 'not_live'; unconfirmed?: true }
   | { result: 'failed'; audioError: unknown };
 
 export interface RecordingSessions {
@@ -77,6 +79,16 @@ export interface RecordingSessions {
     sessionId: string,
     reason?: RecordingChangeReason,
   ): Promise<{ result: 'stopped'; audioError?: unknown } | { result: 'already_stopped' | 'not_live' }>;
+  /** True while the carrier has not confirmed that a recording of this call stopped. */
+  unconfirmed(sessionId: string): boolean;
+  /**
+   * Tries the unconfirmed stops of a session again, after each of `STOP_RETRY_MS` and once more when
+   * the session ends. `confirmed` runs once, when the last of them is confirmed and recording was not
+   * started again meanwhile.
+   */
+  retryStop(sessionId: string, confirmed: () => void): void;
+  /** True once after a late confirmation, when the caller had asked to stop and is still to be told. */
+  takeLateStop(sessionId: string): boolean;
   /** True once the caller asked to stop: nothing starts a recording of this call again. */
   stoppedByCaller(sessionId: string): boolean;
   /** Why `resumeAudio` would refuse now; undefined when it would start. */
@@ -88,9 +100,9 @@ export interface RecordingSessions {
    */
   resumeAudio(sessionId: string, start: () => Promise<AudioHandle>): Promise<ResumeResult>;
   /** Why the model should be told recording stopped, once per stop; undefined when there is nothing to tell. */
-  takeNotice(sessionId: string): RecordingChangeReason | undefined;
+  takeNotice(sessionId: string): RecordingChange['reason'] | undefined;
   /** Sets the reason the next `takeNotice` reports. */
-  noteStopped(sessionId: string, reason: RecordingChangeReason): void;
+  noteStopped(sessionId: string, reason: RecordingChange['reason']): void;
   /** The session ended: its carrier recording is stopped and it is no longer live. Its facts stay readable. */
   end(sessionId: string): Promise<void>;
   /** The recording facts of a session, live or ended; undefined for one this table never held. */
@@ -107,7 +119,13 @@ interface Entry {
   audio?: Promise<AudioHandle | undefined>;
   /** Every carrier recording of the call, in order. */
   audioRecordingIds: string[];
-  notice?: RecordingChangeReason;
+  notice?: RecordingChange['reason'];
+  /** Recordings that were told to stop and are not known to have stopped. */
+  unconfirmed: Set<AudioHandle>;
+  /** Set while retries run: reports the confirmation of the last one. */
+  confirmed?: () => void;
+  cancelRetry?: () => void;
+  lateStop: boolean;
   stoppedByCaller: boolean;
   /** How often a stop was asked for, so one asked while a start is in flight is seen. */
   stopRequests: number;
@@ -119,8 +137,22 @@ interface Entry {
 /** How many ended sessions keep their facts in memory for a late reader; older ones are dropped. */
 export const ENDED_SESSIONS_KEPT = 200;
 
+/** How long after a stop the carrier did not confirm it is asked again. */
+export const STOP_RETRY_MS: readonly number[] = Object.freeze([2_000, 5_000, 15_000]);
+
+/** Runs `fn` later and returns what cancels it. A waiting retry never keeps the process up. */
+export type Later = (fn: () => void, ms: number) => () => void;
+
+const realLater: Later = (fn, ms) => {
+  const timer = setTimeout(fn, ms);
+  timer.unref();
+  return () => clearTimeout(timer);
+};
+
 export function createRecordingSessions(
   opts: {
+    /** Test seam for the retries of an unconfirmed stop. */
+    later?: Later;
     warn?(error: unknown, message: string): void;
     /** The carrier did not start the recording the call was announced with; it keeps a transcript only. */
     onAudioFailed?(sessionId: string): void;
@@ -129,10 +161,38 @@ export function createRecordingSessions(
   const entries = new Map<string, Entry>();
   const ended: string[] = [];
   const warn = opts.warn ?? (() => {});
+  const later = opts.later ?? realLater;
 
   const stopAudio = async (entry: Entry): Promise<void> => {
     const handle = await entry.audio;
-    if (handle !== undefined) await handle.stop();
+    if (handle === undefined) return;
+    try {
+      await handle.stop();
+    } catch (error) {
+      entry.unconfirmed.add(handle);
+      throw error;
+    }
+  };
+
+  /** One more try for every stop the carrier has not confirmed. Never rejects. */
+  const tryAgain = async (entry: Entry): Promise<void> => {
+    for (const handle of [...entry.unconfirmed]) {
+      try {
+        await handle.stop();
+        entry.unconfirmed.delete(handle);
+      } catch (error) {
+        warn(error, 'the carrier still did not confirm that a recording stopped');
+      }
+    }
+    if (entry.unconfirmed.size > 0) return;
+    const { confirmed } = entry;
+    entry.confirmed = undefined;
+    entry.cancelRetry?.();
+    entry.cancelRetry = undefined;
+    // Started again meanwhile: the old recording is over, and the call is being recorded all the same.
+    if (confirmed === undefined || entry.state !== 'stopped') return;
+    entry.lateStop = entry.stoppedByCaller;
+    confirmed();
   };
 
   const refusal = (entry: Entry): 'already_recording' | 'stopped_by_caller' | 'not_live' | undefined => {
@@ -159,6 +219,8 @@ export function createRecordingSessions(
         stoppedByCaller: false,
         stopRequests: 0,
         resuming: false,
+        unconfirmed: new Set(),
+        lateStop: false,
       });
     },
     state: (sessionId) => {
@@ -215,8 +277,14 @@ export function createRecordingSessions(
       }
       entry.audioRecordingIds.push(handle.recordingId);
       if (entry.stopRequests !== asked || !entry.live) {
-        await handle.stop().catch((error) => warn(error, 'a carrier recording could not be stopped'));
-        return { result: entry.stoppedByCaller ? 'stopped_by_caller' : entry.live ? 'stopped' : 'not_live' };
+        await handle.stop().catch((error) => {
+          entry.unconfirmed.add(handle);
+          warn(error, 'a carrier recording could not be stopped');
+        });
+        return {
+          result: entry.stoppedByCaller ? 'stopped_by_caller' : entry.live ? 'stopped' : 'not_live',
+          ...(entry.unconfirmed.has(handle) ? { unconfirmed: true as const } : {}),
+        };
       }
       const from = entry.state === 'stopped' ? 'stopped' : 'transcript_only';
       entry.audio = Promise.resolve(handle);
@@ -226,6 +294,33 @@ export function createRecordingSessions(
       // The stop the model was to be told about no longer holds.
       entry.notice = undefined;
       return { result: 'started', from };
+    },
+    unconfirmed: (sessionId) => (entries.get(sessionId)?.unconfirmed.size ?? 0) > 0,
+    retryStop(sessionId, confirmed) {
+      const entry = entries.get(sessionId);
+      if (entry === undefined || entry.unconfirmed.size === 0) return;
+      entry.confirmed = confirmed;
+      entry.cancelRetry?.();
+      if (!entry.live) {
+        void tryAgain(entry);
+        return;
+      }
+      const next = (attempt: number): void => {
+        const ms = STOP_RETRY_MS[attempt];
+        if (ms === undefined) return;
+        entry.cancelRetry = later(() => {
+          void tryAgain(entry).then(() => {
+            if (entry.live && entry.unconfirmed.size > 0) next(attempt + 1);
+          });
+        }, ms);
+      };
+      next(0);
+    },
+    takeLateStop(sessionId) {
+      const entry = entries.get(sessionId);
+      if (!entry?.lateStop) return false;
+      entry.lateStop = false;
+      return true;
     },
     async stop(sessionId, reason) {
       const entry = entries.get(sessionId);
@@ -263,10 +358,12 @@ export function createRecordingSessions(
       if (!entry.live) return;
       entry.live = false;
       ended.push(sessionId);
+      entry.cancelRetry?.();
       while (ended.length > ENDED_SESSIONS_KEPT) entries.delete(ended.shift() as string);
       if (entry.state === 'recording') {
         await stopAudio(entry).catch((error) => warn(error, 'a carrier recording could not be stopped at call end'));
       }
+      if (entry.unconfirmed.size > 0) await tryAgain(entry);
     },
     facts(sessionId) {
       const entry = entries.get(sessionId);
@@ -292,7 +389,7 @@ export class RecordingStopError extends Error {
   override readonly name = 'RecordingStopError';
   constructor() {
     super(
-      'Recording was marked stopped and no more text is kept, but the carrier did not confirm that the audio recording stopped.',
+      'Recording was marked stopped and no more text is kept, but the carrier has not confirmed that the audio recording stopped. Cardea asks it again.',
     );
   }
 }
@@ -312,6 +409,30 @@ export interface RecordingControlDeps {
 }
 
 /**
+ * A stop the carrier did not confirm: the model is told so in place of "recording was stopped", it is
+ * audited and reported, the stop is tried again, and a later confirmation is told the same three ways.
+ */
+export async function followUnconfirmedStop(
+  deps: Pick<RecordingControlDeps, 'sessions' | 'audit' | 'onChange' | 'now'>,
+  sessionId: string,
+): Promise<void> {
+  const tell = async (reason: CarrierStopReason): Promise<void> => {
+    deps.sessions.noteStopped(sessionId, reason);
+    const at = (deps.now ?? (() => new Date().toISOString()))();
+    const change: RecordingChange = { sessionId, from: 'stopped', to: 'stopped', reason, at };
+    try {
+      deps.onChange?.(change);
+    } catch {
+      // Reporting a change never undoes it.
+    }
+    await deps.audit?.(change);
+  };
+  // First, so that nothing that fails below leaves the recording running.
+  deps.sessions.retryStop(sessionId, () => void tell('carrier_confirmed').catch(() => undefined));
+  await tell('carrier_unconfirmed');
+}
+
+/**
  * The engine's `RecordingControl` over a receptionist's sessions. `stop` is the only member.
  * The first `stop` of a live session stops the carrier recording and the transcript, writes one
  * audit row and reports the change; every later one, and one for a session that is not live, does
@@ -322,7 +443,12 @@ export function createRecordingControl(deps: RecordingControlDeps): RecordingCon
   return Object.freeze({
     async stop(sessionId: string): Promise<void> {
       const outcome = await deps.sessions.stop(sessionId, deps.reason);
-      if (outcome.result !== 'stopped') return;
+      if (outcome.result !== 'stopped') {
+        // Whoever asks now must not be told that it stopped either.
+        if (outcome.result === 'already_stopped' && deps.sessions.unconfirmed(sessionId))
+          throw new RecordingStopError();
+        return;
+      }
       deps.sessions.noteStopped(sessionId, deps.reason);
       const change: RecordingChange = {
         sessionId,
@@ -338,7 +464,10 @@ export function createRecordingControl(deps: RecordingControlDeps): RecordingCon
       } catch {
         // Reporting a change never undoes it.
       }
-      if (outcome.audioError !== undefined) throw new RecordingStopError();
+      if (outcome.audioError !== undefined) {
+        await followUnconfirmedStop(deps, sessionId);
+        throw new RecordingStopError();
+      }
     },
   });
 }
