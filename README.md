@@ -75,18 +75,19 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 
 ## Quickstart
 
-Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with `node_modules/.bin` on your `PATH` (`export PATH="$PWD/node_modules/.bin:$PATH"`; `npm ci` links the `cardea` CLI there):
+Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with a `cardea` shell function that runs the workspace CLI (`npm ci` does not link `cardea` into `node_modules/.bin`):
 
 ```sh
 npm ci && npm run build
+cardea() { npm run -s cardea -- "$@"; }
 cardea version                                   # 0.1.0-dev.0
 npm test -w @cardea/conversation -- boundary     # passes
 npm test -- no-workflows gate-summary            # passes
-npm run verify          # VERIFY OK <commit>
+npm run verify          # VERIFY OK <commit> <date>
 scripts/gate-summary
 ```
 
-Without the `PATH` change, `npm run -s cardea -- <command>` runs the same CLI.
+`npm run -s cardea -- <command>` is the same CLI without the function. `scripts/smoke` runs the "First run" commands below this way from a fresh clone of `HEAD`, as a step of `scripts/verify`; it needs `TMPDIR` (or `CARDEA_SMOKE_SCRATCH`) pointing at a scratch directory outside the repository.
 
 On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". Create an instance (First run) before starting the service (Service).
 
@@ -171,7 +172,7 @@ The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a stat
 
 The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, the tests of all workspaces, `npm run smoke`, then `npm run scan`. The smoke step (`scripts/smoke.mjs`) runs the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port: `init`, `start`, 401 from `/api/v1/status` without the token and 200 with it, a refused second `start`, then it stops the service. On success its last line is `VERIFY OK <commit>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check) and `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service). On success its last line is `VERIFY OK <commit> <date>`.
 
 `scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 
