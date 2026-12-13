@@ -80,7 +80,10 @@ describe('a stop the carrier does not confirm', () => {
     expect(told(2)).toContain(STOP_NOTICES.carrier_confirmed);
     expect((await audit()).at(-1)).toBe('system stopped carrier_confirmed');
     await call.hangUp();
+    await settle();
     expect(carrier.stopped).toHaveLength(3);
+    expect(wired.changes.map((c) => c.reason)).not.toContain('carrier_never_confirmed');
+    expect(await audit()).not.toContain('system stopped carrier_never_confirmed');
     expect(JSON.stringify(wired.sessions.facts(ID)?.turns)).not.toContain('private');
   });
 
@@ -92,9 +95,11 @@ describe('a stop the carrier does not confirm', () => {
     expect(carrier.stopped).toHaveLength(1 + STOP_RETRY_MS.length);
     await call.say('Something private.');
     await call.hangUp();
+    await settle();
     expect(carrier.stopped).toHaveLength(2 + STOP_RETRY_MS.length);
     expect(heard()).not.toContain(STOP_ACKNOWLEDGEMENT);
-    expect((await audit()).at(-1)).toBe('system stopped carrier_unconfirmed');
+    expect(wired.changes.at(-1)).toMatchObject({ from: 'stopped', to: 'stopped', reason: 'carrier_never_confirmed' });
+    expect((await audit()).at(-1)).toBe('system stopped carrier_never_confirmed');
     expect(wired.sessions.facts(ID)?.recordingState).toBe('stopped');
     expect(JSON.stringify(wired.sessions.facts(ID)?.turns)).not.toContain('private');
   });

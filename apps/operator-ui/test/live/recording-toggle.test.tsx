@@ -105,4 +105,26 @@ describe('UI.60 the recording toggle', () => {
     expect(button('Start recording')).toBeNull();
     expect(screen.getByText('the caller asked not to be recorded')).toBeTruthy();
   });
+
+  it('shows on the ended call when the carrier never confirmed the stop, and not when it confirmed', () => {
+    const { services } = renderLiveCall({ events: [started(WITH_START)] });
+    push(services, [
+      recordingState('recording', 'stopped', 'caller_request'),
+      recordingState('stopped', 'stopped', 'carrier_unconfirmed'),
+      recordingState('stopped', 'stopped', 'carrier_never_confirmed'),
+      { type: 'session.ended', data: { outcome: 'ended', endedBy: 'caller_hung_up', durationMs: 5000, turns: 1 } },
+    ]);
+    expect(document.querySelector('[data-recording-carrier="never_confirmed"]')?.textContent).toContain(
+      'the carrier never confirmed that the audio recording stopped',
+    );
+
+    const confirmed = renderLiveCall({ events: [started(WITH_START)] });
+    push(confirmed.services, [
+      recordingState('recording', 'stopped', 'caller_request'),
+      recordingState('stopped', 'stopped', 'carrier_unconfirmed'),
+      recordingState('stopped', 'stopped', 'carrier_confirmed'),
+      { type: 'session.ended', data: { outcome: 'ended', endedBy: 'caller_hung_up', durationMs: 5000, turns: 1 } },
+    ]);
+    expect(confirmed.container.querySelector('[data-recording-carrier="never_confirmed"]')).toBeNull();
+  });
 });
