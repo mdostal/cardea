@@ -346,7 +346,8 @@ function checkRequired(source: string, registry: Registry, given: Answers, secre
   }
   for (const step of buildWizardPlan(registry, presetOf(answers), answers).steps) {
     for (const field of step.fields) {
-      if (!field.required || answers[field.name] !== undefined) continue;
+      const value = answers[field.name];
+      if (!field.required || (value !== undefined && value !== '')) continue;
       const how =
         field.kind === 'secret'
           ? `name a file holding it as ${field.name}${FILE_REFERENCE_SUFFIX}`

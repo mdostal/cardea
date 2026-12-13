@@ -75,6 +75,15 @@ describe('R0.16 answers file (B6.4)', () => {
     expect(noBrand.field).toBe('brand');
     expect(noBrand.message).toContain('brand is required (Brand)');
 
+    // An empty answer is no answer.
+    const emptyBrand = refusal(() =>
+      loadAnswersFile(
+        writeAnswers(dir, ['slug: studio', 'brand:', 'recording:', '  audio_default: true']),
+        testRegistry(),
+      ),
+    );
+    expect(emptyBrand.field).toBe('brand');
+
     // An adapter's own required field, once that adapter is chosen.
     const noKey = refusal(() => loadAnswersFile(writeAnswers(dir, [...BASE, ...NUMBERS]), testRegistry()));
     expect(noKey.field).toBe('numbers.alpha.ACCOUNT_KEY');
