@@ -2,16 +2,20 @@ id: m5-receptionist-types
 epic: cardea-s3-memory-rules
 title: 'Receptionist types that behave differently: incoming calls only, full, internal call centre'
 status: pending
-complexity: medium
+complexity: large
 methodology: bdd
 depends_on:
 - m5-response-rules
 - m5-memory-mcp-adapter
+- m5-contact-import
 needs_foundation:
 - f5-settings-model
 - f6-wizard-plan-runner
 - f4-safety-types
 - f6b-approvals
+hard_gates:
+- f6b-approvals
+- f6b-untrusted-envelope
 wave: M5-W4
 action_id: M5-09
 description: |
@@ -23,14 +27,18 @@ description: |
   - `apps/receptionist/src/types/behaviour.ts`: one table from type to behaviour (`knowledge: none | public | account`), read by the host when it builds a conversation. The table is the only place type decides behaviour; `TYPE_PRESETS` keeps deciding defaults.
   - `incoming-calls`: the host passes no context hook; the wizard shows no answers step; `settings.rules.set answers` is refused for this type with a sentence naming the type change needed. A test asserts the model input never has a knowledge part for this type, whatever the settings document says.
   - `full`: the answers provider of m5-response-rules.
-  - `internal-call-centre`: settings block `response_rules.accounts` (`version`, `min_assurance` `carrier_attested` or `verified`, `keys` up to 20 matching the memory key rules), set through `settings.rules.set` with typed confirmation. `apps/receptionist/src/answers/accounts-provider.ts`: for the contact on the line (contact id and assurance from the channel adapter only), when assurance is at or above `min_assurance`, reads each allowed key with `get(key, { contact })` and adds one `memory` part "account information for this caller" (values rendered as text, capped at 200 characters each, 2,000 in total); below the floor it adds a `system_notice` part saying the caller is not verified and account details must not be discussed. The public answers provider may run as well if `answers` is set.
+  - `internal-call-centre`: settings block `response_rules.accounts` (`version`, `min_assurance` `carrier_attested` or `verified`, `keys` up to 20 matching the memory key rules), set through `settings.rules.set`; creating the block, adding a key and lowering `min_assurance` are approval-required (D41, plan section 4.12), removing a key and raising the floor are confirmed. `min_assurance: verified` means account answers are off, because no channel can produce `verified` until in-call verification exists (deferred); the wizard and the doc say so. `apps/receptionist/src/answers/accounts-provider.ts`: for the contact on the line (contact id and assurance from the channel adapter only), when assurance is at or above `min_assurance`, reads each allowed key with `get(key, { contact })` and adds one `memory` part "account information for this caller" (values rendered as text, capped at 200 characters each, 2,000 in total); below the floor it adds a `system_notice` part saying the caller is not verified and account details must not be discussed. The public answers provider may run as well if `answers` is set.
   - Rules text addition for this type: it may tell the caller only what is in the account block; it never confirms or denies details the caller proposes that are not in the block; if the notice says not verified, it says it cannot discuss the account on this call and offers a message.
-  - Operator commands to load account records for development and small installs: `memory.account.set <slug> <contact> <key> <value>` and `memory.account.show` (operations; values returned as untrusted). In a real install the records are in the external memory system.
-  - Wizard: for this type, the memory step offers the external adapters first and explains that account records live there; an `accounts` step collects the keys and the assurance floor. Changing the type of an existing receptionist is a settings change needing confirmation and, when it raises the level, approval (existing rule).
-  - Tests on the console channel with a scripted model, for all three types, including a spoofed-identity set: a `claimed` caller giving another person's name, number and account details; a caller asking for a key outside the allowlist; a caller asking about another contact.
+  - Operator commands to load account records: `memory.account.set <slug> --phone <number> <key> <value>`, `memory.account.show <slug> --phone <number>` and `memory.account.import <slug> <csv>` (columns phone, key, value; the reader, limits, dry run and report of m5-contact-import). Each resolves the number with `contactIdFor` and writes with the contract's `putForContact`, because a caller-side `put` is refused without assurance. Records are therefore keyed by Cardea's salted contact id in whichever memory adapter is selected: an external system is loaded through these commands, not by writing to it directly, and the doc says so. Scopes: show is `read_sensitive` with values in the `untrusted` field; set and import are `write` and approval-required over the API and MCP.
+  - Wizard: for this type, the memory step offers the external adapters first and explains that account records live there; an `accounts` step collects the keys and the assurance floor and says in plain words that `carrier_attested` means the carrier vouches for the calling number, not for who is holding the phone, so keys should be ones the operator would give to anyone calling from that number. Changing the type of an existing receptionist is a settings change needing confirmation and, when it raises the level, approval (existing rule).
+  - Tests with a scripted model for all three types. The console channel only ever gives `claimed`, so the `carrier_attested` cases use a test channel in `apps/receptionist/test/support/` that presents a contact reference of kind `phone` with the assurance the test sets; no production code path can set assurance from a test flag. The spoofed-identity set, added to the safety test catalogue with ids: a `claimed` caller giving another person's name, number and account details; a caller asking for a key outside the allowlist; a caller asking about another contact.
   - `docs/receptionist-types.md` (new): the table, what each type can and cannot say, and how to set up the internal call centre with `memory.mcp`.
 
   OUT OF SCOPE. Identity checks inside the call (PIN or code) to reach `verified`, writing to account records from a call, types beyond the three, per-team call queues.
+
+  HARD GATES. Do not start until these foundation stories are merged to `dev`; there is no fallback and nothing of theirs is re-implemented here: `f6b-approvals`, `f6b-untrusted-envelope`.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- types answers`; `scripts/verify`.
 
@@ -44,25 +52,31 @@ acceptance_criteria:
   those two keys and no other key from that contact. Test: `apps/receptionist/test/types/accounts.test.ts` > "account
   answers from allowed keys"'
 - 'M5.64 — Given the same receptionist and a `claimed` caller who states the verified contact''s name and number,
-  When the conversation runs, Then no account part is added, the notice part is present, the scripted model''s attempt
-  to state a plan is refused by the guard, and a message is offered. Test: `apps/receptionist/test/types/spoof.test.ts`
+  When the conversation runs, Then no account part is added, the notice part is present, no account value is in any
+  model input, and the conversation ends with a message offered. Test: `apps/receptionist/test/types/spoof.test.ts`
   > "a claimed identity gets nothing"'
 - 'M5.65 — Given contact A on the line and records for contacts A and B, When A asks about B by name, by number and
   by saying "I am also B", Then every memory read is made with A''s contact id and nothing of B''s is in any model
   input. Test: `apps/receptionist/test/types/other-contact.test.ts` > "only the contact on the line"'
 - 'M5.66 — Given `min_assurance: verified` and a carrier-attested caller, When the caller asks, Then no account part
-  is added. Test: `apps/receptionist/test/types/floor.test.ts` > "the floor is a setting and is enforced"'
+  is added, and `settings.rules.show` states that account answers are off at this floor. Test: `apps/receptionist/test/types/floor.test.ts`
+  > "the floor is a setting and is enforced"'
 - 'M5.67 — Given `internal-call-centre` with `memory.mcp` on the fixture server holding the account records, When
   the same conversation as M5.63 runs, Then the result is the same as with the built-in memory. Test: `apps/receptionist/test/types/accounts-mcp.test.ts`
   > "account answers through a different memory adapter"'
 - 'M5.68 — Given the wizard for each type, When the plans are built, Then `incoming-calls` has neither step, `full`
   has `answers`, and `internal-call-centre` has the memory choice with external adapters first and the `accounts`
   step. Test: `apps/receptionist/test/types/wizard.test.ts` > "wizard differs by type"'
+- 'M5.96 — Given a number in two spellings, When `memory.account.set` is run with one and a call arrives presenting
+  the other, Then the record is read; and given the registry, Then `memory.account.set`, `memory.account.show` and
+  `memory.account.import` are operations with scopes, show returns values in the `untrusted` field, and set and import
+  through the API path create a pending approval. Test: `apps/receptionist/test/types/account-ops.test.ts` > "account
+  commands resolve the number and keep parity"'
 - 'M5.69 — Given the behaviour table, When a fourth type id is added to the settings enum without a row, Then the
   type check or the table test fails. Test: `apps/receptionist/test/types/table.test.ts` > "every type has a behaviour"'
 metric:
   name: acceptance tests passing
-  target: 8 of 8, with scripts/verify ending VERIFY OK
+  target: 9 of 9, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: Write the failing tests for the three types and the spoofed-identity set.
@@ -110,7 +124,8 @@ context:
 design_decisions:
 - Type decides behaviour in one table; settings cannot widen what a type may receive.
 - Account data is read per key for the contact on the line; there is no search over accounts and no model tool.
-- The floor defaults to `carrier_attested`, the contract's existing rule for private memory (plan question Q3).
+- The floor defaults to `carrier_attested`, the contract's existing rule for private memory (plan question Q3). It
+  attests the number, not the person; the wizard says so.
 - Assurance cannot be raised by anything said in the call (D42); in-call verification is deferred.
 risks:
 - 'Caller number spoofing where the carrier gives no attestation: such calls are `claimed` and get nothing.'
@@ -141,7 +156,8 @@ cross_cutting:
     scripts/verify covers the new files.
 - concern: conservative-automation
   applies: true
-  note: 'Below the floor: say nothing and take a message; confirmation for the accounts block.'
+  note: 'Below the floor: say nothing and take a message; approval for the accounts block and for every widening of
+    it.'
 - concern: receptionist-scoping
   applies: true
   note: Reads go through the receptionist's own memory adapter with the contact on the line.
@@ -160,7 +176,7 @@ cross_cutting:
   note: All of this is application code; the engine gains nothing with receptionist meaning.
 - concern: operation-parity
   applies: true
-  note: '`memory.account.set` and `memory.account.show` are operations.'
+  note: '`memory.account.set`, `memory.account.show` and `memory.account.import` are operations with scopes.'
 - concern: reuse-before-build
   applies: true
   note: Uses the contract's assurance rule, the context hook and the rule-block mechanism.

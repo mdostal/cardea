@@ -10,6 +10,7 @@ needs_foundation:
 - f2-operations-layer
 - f3-start-status
 - f5-settings-model
+hard_gates: []
 wave: M5-W0
 action_id: M5-11
 description: |
@@ -18,15 +19,17 @@ description: |
   WHAT. `receptionist.backup` and `receptionist.remove`, deferred from the foundation. Removal is safe while the service runs, and both commands say plainly what is and is not erased. WHY. D10 (one install, several receptionists, added and removed without touching the others), the foundation's deferred items, D27.
 
   IN SCOPE.
-  - `receptionist.backup <slug> --to <dir>`: an operation (`admin`). Writes `<dir>/<slug>-<timestamp>/` containing the database copied with `VACUUM INTO` (consistent while the service runs), a copy of the receptionist's adapter directories, and `manifest.json` (Cardea version, schema version, row counts per table, adapter ids, what is left out). Never copies `secrets.env` or any secret value; the manifest lists the secret names the receptionist's adapters need. Directory mode 0700; refused inside a git work tree or when the target exists.
-  - `receptionist.restore --from <backup-dir> [--as <slug>]`: creates a receptionist from a backup when the slug is free, runs migrations forward, and leaves it `blocked` until `doctor` passes (secrets are not in the backup). Refuses a backup made by a newer schema.
-  - `receptionist.remove <slug>`: an operation (`admin`) with typed confirmation of the slug. Order: set state `removing` in the registry (new state beside `ready` and `blocked`; a registry migration); new conversations for it are refused with the standard unavailable response; wait for live sessions to end up to a drain time (default 60 seconds, `--now` ends them); remove its route bindings and stop its adapters; delete `<home>/receptionists/<slug>/`; delete its registry row; write a tombstone (slug, time, counts) to `system_audit`. A crash in the middle leaves `removing`, and running the command again finishes it. Offers `--backup-to <dir>` to back up first.
+  - `receptionist.backup <slug> --to <dir>`: an operation (`admin`); over the API and MCP it is approval-required and the target must be under `<home>/backups/`. Includes local recording files. Writes `<dir>/<slug>-<timestamp>/` containing the database copied with `VACUUM INTO` (consistent while the service runs), a copy of the receptionist's adapter directories, and `manifest.json` (Cardea version, schema version, row counts per table, adapter ids, what is left out). Never copies `secrets.env` or any secret value; the manifest lists the secret names the receptionist's adapters need. Directory mode 0700; refused inside a git work tree or when the target exists.
+  - `receptionist.restore --from <backup-dir> [--as <slug>]`: approval-required over the API and MCP, source under `<home>/backups/` only; creates a receptionist from a backup when the slug is free, runs migrations forward, and leaves it `blocked` until `doctor` passes (secrets are not in the backup). Refuses a backup made by a newer schema.
+  - `receptionist.remove <slug>`: an operation (`admin`), approval-required (plan section 4.12): in the terminal the operator types the slug; over the API and MCP it only creates a pending approval. Until `f6b-approvals` is on `dev`, remove, restore, backup and `--purge-secrets` are listed in `operations/exclusions.ts` as CLI-only with that reason; `m5-acceptance-handoff` removes the exclusions. Order: set state `removing` in the registry (new state beside `ready` and `blocked`: the registry table has `check (state in ('ready', 'blocked'))`, so the migration, `0005_removing_state.sql` when planned, rebuilds `receptionists` with the wider check and copies the rows; `ReceptionistState` in `store/system-store.ts` gains `removing`); new conversations for it are refused with the standard unavailable response; wait for live sessions to end up to a drain time (default 60 seconds, `--now` ends them); remove its route bindings and stop its adapters; delete `<home>/receptionists/<slug>/`; delete its registry row; write a tombstone (slug, time, counts) to `system_audit`. A crash in the middle leaves `removing`, and running the command again finishes it. Offers `--backup-to <dir>` to back up first.
   - `--purge-secrets` also removes the secrets named only by this receptionist's adapters; without it the output lists them as kept.
-  - Both commands print the statement of what is erased and what is not (plan section 4.10): erased are the database (knowledge, contacts, calls, transcripts, messages, settings), adapter files and route bindings; not erased are backups already made, anything held by a provider (recordings at the carrier, the phone number, which stays rented until released, and how to release it), data in an external memory system, secrets unless purged, and log files.
+  - Both commands print the statement of what is erased and what is not (plan section 4.10): erased are the database (knowledge, contacts, calls, transcripts, messages, settings), adapter files and route bindings; not erased are backups already made, anything held by a provider (recordings at the carrier, named by count from `calls.audio_recording_id`, the phone number, which stays rented until released, and how to release it), data in an external memory system, secrets unless purged, and log files.
   - `receptionist.list` and `status.get` show the `removing` state. Other receptionists are untouched: a test runs a conversation on a second receptionist during removal of the first.
   - `docs/receptionist-lifecycle.md` (new): add, back up, restore, remove, and the statement.
 
   OUT OF SCOPE. Releasing a phone number at the carrier, scheduled backups, encrypted or remote backups, erasing one person (m5-forget-export-retention), instance-wide uninstall.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- lifecycle`; `scripts/verify`.
 
@@ -56,12 +59,16 @@ acceptance_criteria:
   and without `--purge-secrets`, Then without it both stay and are listed as kept; with it only the unshared one is
   removed. Test: `apps/receptionist/test/lifecycle/secrets.test.ts` > "secrets are kept unless purged, shared ones
   always"'
-- 'M5.85 — Given the registry, When the parity test runs, Then backup, restore and remove are operations, and the
-  output of each contains the required sentences checked by `scripts/docs-check.mjs` against `docs/receptionist-lifecycle.md`.
+- 'M5.98 — Given a registry database made by the current migrations with two receptionists, one `blocked`, When the
+  new registry migration runs, Then both rows are kept with their state and `removing` is accepted by the table. Test:
+  `apps/receptionist/test/lifecycle/registry-migration.test.ts` > "removing state is added without losing rows"'
+- 'M5.85 — Given the registry, When the parity test runs, Then backup, restore and remove are operations, each is
+  either approval-required over the API path or listed in `exclusions.ts` as CLI-only with the approvals reason, and
+  the output of each contains the required sentences checked by `scripts/docs-check.mjs` against `docs/receptionist-lifecycle.md`.
   Test: `apps/receptionist/test/operations/thin-wrappers.test.ts` and docs-check'
 metric:
   name: acceptance tests passing
-  target: 8 of 8, with scripts/verify ending VERIFY OK
+  target: 9 of 9, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: 'Write the failing tests: backup under writes, restore, remove with a second receptionist, drain, resume,
@@ -112,8 +119,8 @@ design_decisions:
 - '`VACUUM INTO` gives a consistent copy without stopping the service.'
 - Secrets are never in a backup; a restored receptionist is blocked until they are present.
 - A `removing` state makes removal resumable and keeps new conversations out while live ones end.
-- Whether remove joins the approval-required class over the API and MCP is plan question Q4; until answered it is
-  `admin` scope with typed confirmation.
+- Remove, restore, backup and purge are approval-required over the API and MCP from the start, CLI-only until approvals
+  are on `dev` (plan section 4.12, question Q4).
 risks:
 - 'Deleting the wrong directory: the path is built from the validated slug under the receptionists directory, resolved,
   checked to be inside it, and symlinks are not followed; a test tries `..` and a symlinked slug directory.'

@@ -13,6 +13,7 @@ needs_foundation:
 - f6-wizard-plan-runner
 - f4-secrets-local
 - f5-swap-proof
+hard_gates: []
 wave: M5-W2
 action_id: M5-07
 description: |
@@ -22,16 +23,18 @@ description: |
 
   IN SCOPE.
   - Dependency: the official MCP SDK client (`@modelcontextprotocol/sdk`). VERIFY AT BUILD TIME: version, licence (MIT when planned), installs under `npm ci --ignore-scripts`; imported in one file only (`apps/receptionist/src/adapters/memory/mcp/client.ts`), enforced by a boundary test.
-  - Descriptor `memory.mcp` (static registration): settings `command` (an executable name or absolute path), `args` (up to 16), `env_secret_names` (names of secrets passed as environment variables, values from the secrets store), `tool_map` (optional overrides of the tool names), `timeout_ms` (default 5,000). Wizard steps: the command and arguments with the reference server as the example, an optional secret, then a check that starts the server, lists its tools and reports which features are available. `doctor` repeats the check.
+  - Descriptor `memory.mcp` (static registration): settings `server` (`bundled` by default, or `custom`), `command` (for `custom`: an executable name or absolute path), `args` (up to 16), `env_secret_names` (names of secrets passed as environment variables, values from the secrets store), `tool_map` (optional overrides of the tool names), `timeout_ms` (default 5,000). A bundled memory server ships with Cardea (`cardea memory-server`, stdio, one JSON file in the adapter's own directory under the receptionist, the reference tool names); it is the wizard's default so the operator arranges nothing beforehand (D45), and it is the server the tests use. Wizard steps: bundled or custom; for custom the command and arguments and an optional secret; then a check that starts the server, lists its tools and reports which features are available. `doctor` repeats the check.
   - Mapping to the reference knowledge-graph tools (`create_entities`, `create_relations`, `add_observations`, `delete_entities`, `delete_relations`, `read_graph`, `search_nodes`, `open_nodes`): a node is an entity whose name is `<receptionist-scope>/<node id>` and whose observations hold one JSON envelope `{v, kind, title, body, props, visibility, provenance, contactId}`; an edge is a relation; `put`/`get`/`entry` use entities named `<scope>/kv/<contact or ->/<key>`. Features are declared from the tools the server lists: graph and search when the eight are present; erase when delete is present; export when `read_graph` is present.
-  - Everything read back is parsed strictly; an envelope that fails to parse is treated as absent and, for visibility, as private. Entities outside this receptionist's scope prefix are ignored even if the server returns them. `public()` returns only envelopes with visibility public and provenance operator that parse as `PublicEntry`.
+  - Everything read back is parsed strictly; an envelope that fails to parse is treated as absent and, for visibility, as private. Entities outside this receptionist's scope prefix are ignored even if the server returns them. `public()` returns an empty reader always: public knowledge stays in the receptionist's own database and is never sent to or read from the server (plan section 4.7). The adapter holds per-contact memory (`put`, `get`, `entry`, `putForContact`) and, when the server has the tools, the contacts graph.
   - Trust: tool descriptions, tool results and server errors are data. Nothing from the server is placed in rules; text from it reaches operations in the `untrusted` field. Results are capped at 256 KB and 500 entities per call. The process is started without a shell, with only the named environment variables, and is stopped with the receptionist.
-  - Failure behaviour: if the server is down or slow, reads return nothing and writes are queued in memory up to 100 and retried, then dropped with an audit line; a conversation never waits more than `timeout_ms` and never fails because memory is down.
+  - Failure behaviour: if the server is down or slow, reads return nothing and writes are queued, at most 100, in the receptionist's `adapter_kv` (so a restart does not lose them) and retried in order; beyond 100 the oldest is dropped, counted, and an audit line written. `doctor` shows the queued and dropped counts. A conversation never waits more than `timeout_ms` and never fails because memory is down.
   - Tests use an in-process fixture MCP memory server (in `apps/receptionist/test/support/`) over the SDK's in-memory transport, plus one test that starts a fixture server as a child process over stdio. No network, no package download.
-  - Swap proof with shipped adapters: on a running service, `cardea settings adapter <slug> memory memory.mcp --yes` then back to `memory.builtin`; conversations before, between and after work; each adapter's data stays where it was; replaces the test-only `memory.other` in the swap test where a real adapter is now available.
+  - Swap proof with shipped adapters: on a running service, `cardea settings adapter <slug> memory memory.mcp` then back to `memory.builtin`; the confirmation text names what will leave Cardea's own database once the swap is made (call summaries per contact, contacts, account records) and what stays (public knowledge, call records); conversations before, between and after work; each adapter's data stays where it was; replaces the test-only `memory.other` in the swap test where a real adapter is now available.
   - `docs/adapters.md`: section "Memory: `memory.mcp`" (what it is, the feature table, that data lives in the external system and is not copied, how to refill knowledge with `knowledge.import`).
 
   OUT OF SCOPE. mem0 (next story), HTTP or SSE transports, syncing or copying data between adapters, Pantheon-mode memory, running an MCP server for Cardea's own operations (foundation story).
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/memory/mcp swap`; `scripts/verify`.
 
@@ -40,21 +43,25 @@ acceptance_criteria:
 - 'M5.48 — Given `memory.mcp` connected to the fixture server, When the memory conformance suite runs, Then the ten
   original cases and every case for the features it declares pass. Test: `apps/receptionist/test/adapters/memory/mcp.test.ts`
   > "mcp adapter passes conformance"'
-- 'M5.49 — Given a fixture server that returns another scope''s entities, an envelope with altered visibility, an
-  oversized result and a tool result containing an instruction sentence, When the adapter reads, Then foreign entities
-  are ignored, the altered one is private, the oversized call is refused, and the sentence appears only as data. Test:
-  `apps/receptionist/test/adapters/memory/mcp-hostile.test.ts` > "a hostile server cannot widen what is read"'
-- 'M5.50 — Given a server that lists only search and read tools, When `features()` is read and `contacts.add` is run,
-  Then graph is false and the operation answers "not supported by `memory.mcp`". Test: `apps/receptionist/test/adapters/memory/mcp-features.test.ts`
+- 'M5.49 — Given a fixture server that returns another scope''s entities, an envelope with visibility altered to public,
+  an oversized result and a tool result containing an instruction sentence, When the adapter reads and the leak suite
+  of m5-public-projection''s kind is run over `public()`, Then foreign entities are ignored, `public()` is empty,
+  the oversized call is refused, and the sentence appears only as data. Test: `apps/receptionist/test/adapters/memory/mcp-hostile.test.ts`
+  > "a hostile server cannot widen what is read"'
+- 'M5.50 — Given a server that lists only search and read tools, When `features()` is read, Then graph and erase are
+  false, search is true, and `graph`, `forget` are undefined. Test: `apps/receptionist/test/adapters/memory/mcp-features.test.ts`
   > "features follow the server''s tools"'
 - 'M5.51 — Given a server that stops answering mid-conversation, When turns continue on the console channel, Then
-  each turn completes within the turn budget, no error reaches the caller, an audit line records the outage and queued
-  writes are delivered when the server returns. Test: `apps/receptionist/test/adapters/memory/mcp-outage.test.ts`
-  > "memory down never breaks a call"'
-- 'M5.52 — Given the wizard with `memory.mcp` chosen and a fixture server command, When the plan is applied, Then
-  the check step lists the tools found and the features, and with a command that does not exist the step fails with
-  a plain sentence and nothing is saved. Test: `apps/receptionist/test/adapters/memory/mcp-wizard.test.ts` > "wizard
-  checks the server"'
+  each turn completes within the turn budget, no error reaches the caller, an audit line records the outage, queued
+  writes are delivered in order when the server returns, and writes queued before a service restart are delivered
+  after it. Test: `apps/receptionist/test/adapters/memory/mcp-outage.test.ts` > "memory down never breaks a call"'
+- 'M5.95 — Given 105 writes queued during an outage, When `doctor` runs, Then it reports 100 queued and 5 dropped
+  and the audit has one line with the count and no memory text. Test: `apps/receptionist/test/adapters/memory/mcp-queue.test.ts`
+  > "bounded, persisted, counted"'
+- 'M5.52 — Given the wizard with `memory.mcp` chosen, When the plan is applied with the default, Then the bundled
+  server is used with no question beyond the choice, the check step lists the tools found and the features; and with
+  a custom command that does not exist the step fails with a plain sentence and nothing is saved. Test: `apps/receptionist/test/adapters/memory/mcp-wizard.test.ts`
+  > "wizard checks the server"'
 - 'M5.53 — Given a running service with `memory.builtin` holding a contact''s last call, When memory is swapped to
   `memory.mcp` and back from the CLI, Then each swap needs confirmation, a conversation works after each, the built-in
   data is intact afterwards, and nothing was copied to the MCP server. Test: `apps/receptionist/test/swap/memory-shipped.test.ts`
@@ -66,7 +73,7 @@ acceptance_criteria:
   imports no core module. Test: `apps/receptionist/test/boundary/` (extended)'
 metric:
   name: acceptance tests passing
-  target: 8 of 8, with scripts/verify ending VERIFY OK
+  target: 9 of 9, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: 'Write the fixture MCP memory server and the failing tests: conformance, hostile server, features,
@@ -122,6 +129,8 @@ design_decisions:
 risks:
 - 'A memory server returns more than was asked or other tenants'' data: scope prefix filter and strict parse, tested
   with a hostile fixture.'
+- 'Private call memory leaves Cardea''s database for another process: the swap confirmation says so in plain words
+  and the doc repeats it.'
 - 'The reference server''s tool names change: `tool_map` setting and feature detection by listed tools.'
 - 'The SDK pulls a large dependency tree: recorded at the build-time check; one import site.'
 references:
@@ -137,7 +146,7 @@ cross_cutting:
   note: 'Server output is data: strict parse, caps, untrusted marking; hostile-server test.'
 - concern: guest-leak-prevention
   applies: true
-  note: Public reader returns only strict PublicEntry with operator provenance, whatever the server returns.
+  note: The adapter's public reader is always empty; public knowledge never leaves or enters through the server.
 - concern: identity-isolation
   applies: false
   note: No email, calendar, organizer or reply-to handling.
@@ -153,7 +162,8 @@ cross_cutting:
   note: Scope prefix on every entity; foreign entities ignored.
 - concern: easy-standalone-setup
   applies: true
-  note: Optional adapter with a wizard step and a check; built-in memory stays the default.
+  note: Optional adapter; a bundled server is the default so nothing is arranged beforehand; built-in memory stays
+    the default.
 - concern: pr-and-release-process
   applies: true
   note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).

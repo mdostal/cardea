@@ -12,6 +12,7 @@ needs_foundation:
 - f5-settings-model
 - f6-wizard-plan-runner
 - f4-secrets-local
+hard_gates: []
 wave: M5-W3
 action_id: M5-08
 description: |
@@ -20,14 +21,16 @@ description: |
   WHAT. `memory.mem0`: mem0's open-source library as a receptionist's memory, for per-contact memories and search. WHY. D33 names mem0 as one of the first two external memory adapters; D18. This story is off the epic's critical path: if the build-time check fails it ends with a written record and no adapter.
 
   IN SCOPE.
-  - Step one is a gate. VERIFY AT BUILD TIME for `mem0ai`: version, licence (Apache-2.0 when planned), that it installs under `npm ci --ignore-scripts` on the supported platforms with no native build and no download at install, the size of its dependency tree, and that its open-source mode can run with a local store and the providers Cardea already has. If any check fails, stop: write the findings to `.pHive/epics/cardea-s3-memory-rules/docs/mem0-check.md`, open the pull request with only that file, and say so on the ticket. The remaining items apply when the gate passes.
+  - Step one is a gate. VERIFY AT BUILD TIME for `mem0ai`: version, licence (Apache-2.0 when planned), that it installs under `npm ci --ignore-scripts` on the supported platforms with no native build and no download at install, the size of its dependency tree, that its open-source mode can run with a local store, and that it has an embedding model available without a new operator prerequisite. Cardea has no embedding provider today: the gate passes on this point only if the receptionist's configured `llm` provider also offers embeddings through the key the wizard already holds, or a wizard step `embedding` obtains the one extra key (D45). If any check fails, stop: write the findings to `.pHive/epics/cardea-s3-memory-rules/docs/mem0-check.md`, open the pull request with only that file, and say so on the ticket. The remaining items apply when the gate passes.
   - Descriptor `memory.mem0`: settings for the store location (inside the adapter's own directory under the receptionist) and for which of the receptionist's configured model and embedding providers to use; secrets by name from the secrets store; wizard steps that reuse the `llm` adapter's settings and ask for nothing the wizard has not already obtained (D45). Imported in one file only.
   - Mapping: receptionist scope as mem0's agent id and contact id as its user id; `put` stores the value with visibility and provenance in metadata and, where the library offers it, without model-side rewriting, so `get` returns what was put; search uses mem0's search. Features: search and erase (per contact); graph and export false unless the conformance cases for them pass.
-  - `public()`: only records stored with visibility public and provenance operator, parsed as `PublicEntry`; anything mem0 inferred or rewrote is never public.
+  - `public()` returns an empty reader always (plan section 4.7): public knowledge stays in the receptionist's own database; nothing mem0 holds, infers or rewrites can be heard by a caller as knowledge.
   - Trust: text returned by mem0 (including model-written memories) is data with provenance `summary` or `external`, never rules; returned to operations in the `untrusted` field.
   - Tests: the conformance suite against the adapter with mem0's store on a scratch directory and with model and embedding calls replaced by fakes; no network. `docs/adapters.md`: section "Memory: `memory.mem0`".
 
   OUT OF SCOPE. mem0's hosted platform, mem0's graph memory with an external graph database, syncing with the built-in memory.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/receptionist -- adapters/memory/mem0`; `scripts/verify`.
 
@@ -43,9 +46,9 @@ acceptance_criteria:
   or a contact, and `forget(contact)` removes that contact''s memories only. Test: `apps/receptionist/test/adapters/memory/mem0-scope.test.ts`
   > "scoped by receptionist and contact"'
 - 'M5.59 — Given a memory whose text was rewritten by the (faked) model to include an instruction and a claim of public
-  visibility, When read through `public()` and through the conversation memory part, Then it is not public and appears
-  only as data. Test: `apps/receptionist/test/adapters/memory/mem0-inferred.test.ts` > "inferred text is never public
-  or rules"'
+  visibility, When read through `public()`, `publicKnowledgeFor` and the conversation memory part, Then both public
+  readers return nothing from mem0 and the text appears only as data. Test: `apps/receptionist/test/adapters/memory/mem0-inferred.test.ts`
+  > "inferred text is never public or rules"'
 - 'M5.60 — Given the wizard with `memory.mem0` chosen on a receptionist that already has an `llm` adapter, When the
   plan is built, Then no step asks for a key the wizard already holds and the check step passes with fakes. Test:
   `apps/receptionist/test/adapters/memory/mem0-wizard.test.ts` > "reuses configured providers"'
@@ -117,7 +120,7 @@ cross_cutting:
   note: Model-written memories are data; never public, never rules.
 - concern: guest-leak-prevention
   applies: true
-  note: Public reader returns only operator-written public entries.
+  note: The adapter's public reader is always empty.
 - concern: identity-isolation
   applies: false
   note: No email, calendar, organizer or reply-to handling.

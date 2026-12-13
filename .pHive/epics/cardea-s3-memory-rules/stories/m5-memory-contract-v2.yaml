@@ -8,6 +8,7 @@ depends_on: []
 needs_foundation:
 - f5-memory-contract-builtin
 - f4-conformance-testing
+hard_gates: []
 wave: M5-W0
 action_id: M5-01
 description: |
@@ -16,14 +17,16 @@ description: |
   WHAT. Grow the engine's memory contract from key-value to a knowledge graph with search, erase and export, declared per adapter through `features()`, and extend the conformance suite so every memory adapter is held to the same rules. The built-in adapter gets the new methods over a storage port with an in-memory implementation. WHY. D18 (memory built in and pluggable), D10 (a graph per receptionist), D42 (visibility, provenance, assurance). The contract is marked unstable until this epic; this story changes it once, and `m5-acceptance-handoff` freezes it.
 
   IN SCOPE.
-  - `packages/conversation/src/memory/contract.ts`: add `MemoryFeatures`, `KnowledgeNode`, `KnowledgeNodeInput`, `KnowledgeEdge`, `SearchHit`, `KnowledgeGraph`, `ForgetReport`, `ExportRecord` and the optional `graph()`, `forget()`, `export()` and required `features()` on `MemoryCapability`, exactly as in plan section 4.1. `put`, `get`, `entry` and `public()` keep their signatures and rules. `PublicKnowledgeReader` gains optional `search(query, {limit})`, limit at most 5, returning `PublicEntry` only.
+  - `packages/conversation/src/memory/contract.ts`: add `MemoryFeatures`, `MemoryWriter`, `KnowledgeNode`, `KnowledgeNodeInput`, `KnowledgeEdge`, `SearchHit`, `KnowledgeGraph`, `ForgetReport`, `ExportRecord` and the optional `graph(writer)`, `forget()`, `export()`, `putForContact()` and required `features()` on `MemoryCapability`, exactly as in plan section 4.1. Provenance is never supplied by the caller of the graph: `graph(writer)` takes a writer role (`operator`, `import`, `system`) and stamps `operator`, `external` or `summary`; `KnowledgeNodeInput` has no provenance field. `putForContact(contactId, key, value)` is the operator-side write of a private per-contact record (account records): it makes no assurance check because the writer is the operator, not a caller, stamps provenance `operator`, and the value is still read only through `get(key, { contact })` under the existing assurance rule. `put`, `get`, `entry` and `public()` keep their signatures and rules. `PublicKnowledgeReader` gains optional `search(query, {limit})`, limit at most 5, returning `PublicEntry` only.
   - `memory/kinds.ts`: a kind registry (`registerKind(kind, zodSchemaForProps)`, `validateNode`) holding only the generic `note` kind; unknown kinds are refused with a typed error. Limits as constants: id pattern, title 200, body 4000, 32 props, search limit 20, depth 3.
   - `memory/graph-storage.ts`: the `GraphStorage` port (node, key and edge rows; two text indexes named `all` and `public`) and `createMemoryGraphStorage()` (in-memory, for tests and the engine's own suite). Key values are normalised in one exported function (`normaliseKey`): email lower-cased, phone to digits with a leading plus, domain lower-cased without a trailing dot, name case-folded and whitespace-collapsed.
   - `memory/builtin.ts`: `createBuiltinMemory(storage, { graph?: GraphStorage })`. With a graph storage it reports all four features and implements the graph, `forget` and `export`; without one it behaves as today and reports all features false. `MEMORY_BUILTIN_ID` is unchanged.
-  - `testing/memory-conformance.ts`: keep the ten cases; add cases that run when the feature is declared: default-private nodes; tampered or missing visibility reads as private; A never reads B through `getNode`, `lookup`, `neighbours` or `search`; `public().search` returns only `PublicEntry` and never a private node whose text matches; an injection string in a title or body changes no output field; `removeNode` removes keys and edges; `neighbours` honours the validity window and the depth cap and terminates on a cycle; `forget(contact)` leaves nothing reachable for that contact and nothing changed for another; `export` yields every node, key and edge once; an undeclared feature has no method.
+  - `testing/memory-conformance.ts`: keep the ten cases; add cases that run when the feature is declared: default-private nodes; tampered or missing visibility reads as private; A never reads B through `getNode`, `lookup`, `neighbours` or `search`; `public().search` returns only `PublicEntry` and never a private node whose text matches; an injection string in a title or body changes no output field; `removeNode` removes keys and edges; `neighbours` honours the validity window and the depth cap and terminates on a cycle; `forget(contact)` leaves nothing reachable for that contact and nothing changed for another; `export` yields every node, key and edge once; an undeclared feature has no method; a node written through each writer role carries that role's provenance and no input can override it; a record written with `putForContact` is returned by `get` to a `carrier_attested` contact and refused to a `claimed` one.
   - `packages/conversation/src/public.ts` exports the new types. `docs/adapters.md`, memory section: the feature table and the rules a memory adapter must keep; keep every phrase `scripts/docs-check.mjs` requires.
 
   OUT OF SCOPE. SQLite storage, FTS, the data move, operations, the projection rules beyond what the contract states, any external adapter.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0007 or later; registry: 0005 or later). A person is named to an operation by phone number or email and resolved to a contact id through `contactIdFor` (plan section 4.11), never by a raw contact id typed by hand. Widening or destructive operations are in the approval-required class (plan section 4.12): in an interactive terminal the typed confirmation is the human approval; over the API or MCP they only create a pending approval, and until `f6b-approvals` is on `dev` they are listed in `operations/exclusions.ts` as CLI-only with that reason. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
 
   LOCAL COMMANDS. `npm test -w @cardea/conversation -- memory`; `scripts/verify`.
 
@@ -51,11 +54,19 @@ acceptance_criteria:
 - 'M5.7 — Given a node of an unregistered kind, a title of 201 characters, 33 props and an id with an uppercase letter,
   When upserted, Then each is refused naming the field. Test: `packages/conversation/test/memory/validate.test.ts`
   > "validation table"'
+- 'M5.91 — Given nodes written through `graph(''operator'')`, `graph(''import'')` and `graph(''system'')` with an
+  input object that also carries a `provenance` property, When read back, Then provenance is `operator`, `external`
+  and `summary` by role, and the extra property was refused or ignored. Test: `packages/conversation/test/memory/writer-role.test.ts`
+  > "provenance comes from the writer role"'
+- 'M5.92 — Given an account record written with `putForContact`, When `get` is called for that contact at `carrier_attested`
+  and at `claimed`, Then the first returns the value and the second is refused with the assurance error; a contact
+  id of another person returns nothing. Test: `packages/conversation/test/memory/put-for-contact.test.ts` > "operator
+  write, assurance-gated read"'
 - 'M5.8 — Given the engine package, When the boundary test runs, Then it imports only `zod`, `node:crypto` and `node:events`.
   Test: existing engine boundary test'
 metric:
   name: acceptance tests passing
-  target: 8 of 8, with scripts/verify ending VERIFY OK
+  target: 10 of 10, with scripts/verify ending VERIFY OK
 steps:
 - id: s1
   description: Write the new conformance cases and the unit tests above first; they fail against today's contract.
