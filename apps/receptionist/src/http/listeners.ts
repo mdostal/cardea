@@ -22,7 +22,7 @@ export interface StartListenersOptions {
   /** Writes a `system_audit` row; a rejection aborts startup. */
   audit(row: PublicListenerAuditRow): Promise<void>;
   log: Logger;
-  /** Adds routes to the public listener. Only the composition root passes one; nothing does in this epic. */
+  /** Adds routes to the public listener (src/public/mount.ts). Only the composition root passes one. */
   mount?(app: FastifyInstance): void;
 }
 
