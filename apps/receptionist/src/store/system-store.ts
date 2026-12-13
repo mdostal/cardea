@@ -27,6 +27,12 @@ export const REGISTRY_MIGRATIONS = fileURLToPath(new URL('./migrations/registry/
 
 export type ReceptionistState = 'ready' | 'blocked';
 
+/**
+ * The `last_error` of a receptionist whose setup has not finished: its registry row is written but
+ * its secrets are not all stored yet. It stays `blocked` until setup completes or is rolled back.
+ */
+export const SETUP_INCOMPLETE = 'setup_incomplete';
+
 export interface ReceptionistRow {
   id: string;
   slug: Slug;
@@ -67,12 +73,18 @@ export interface SystemStore {
   getReceptionist(slug: Slug): Promise<ReceptionistRow | undefined>;
   /**
    * Records a receptionist whose file is already built and migrated: the `audit_log` row in its
-   * file, then the registry row and the `system_audit` row in one registry transaction.
+   * file, then the registry row and the `system_audit` row in one registry transaction. With
+   * `pending` the row starts `blocked` with `setup_incomplete`: setup still has secrets to store.
    */
   registerReceptionist(
     receptionist: Store,
-    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor },
+    input: { id: string; slug: Slug; brand: string; blurb: string; actor: AuditActor; pending?: boolean },
   ): Promise<void>;
+  /**
+   * Takes back a registration whose setup was rolled back: deletes the registry row and the
+   * `system_audit` rows of that id in one transaction, so nothing of it remains.
+   */
+  removeReceptionist(id: string): Promise<void>;
   /**
    * Records a receptionist directory that was built by this instance but never registered (a crash
    * after the rename): the same rows as `registerReceptionist`, with the kind `receptionist_recovered`.
@@ -159,10 +171,22 @@ function toRow(raw: RawRow): ReceptionistRow {
   };
 }
 
-async function insertRow(tx: Store, input: { id: string; slug: Slug; brand: string; blurb: string }): Promise<void> {
+/** The registry row of a receptionist: `ready`, or `blocked` with `setup_incomplete` while its setup is `pending`. */
+async function insertRow(
+  tx: Store,
+  input: { id: string; slug: Slug; brand: string; blurb: string; pending?: boolean },
+): Promise<void> {
   await tx.run(
-    "insert into receptionists (id, slug, brand, blurb, state, created_at) values (?, ?, ?, ?, 'ready', ?)",
-    [input.id, input.slug, input.brand, input.blurb, new Date().toISOString()],
+    'insert into receptionists (id, slug, brand, blurb, state, last_error, created_at) values (?, ?, ?, ?, ?, ?, ?)',
+    [
+      input.id,
+      input.slug,
+      input.brand,
+      input.blurb,
+      input.pending === true ? 'blocked' : 'ready',
+      input.pending === true ? SETUP_INCOMPLETE : null,
+      new Date().toISOString(),
+    ],
   );
 }
 
@@ -209,6 +233,11 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       recordReceptionistCreated(receptionist, store, { receptionistId: input.id, actor: input.actor }, (tx) =>
         insertRow(tx, input),
       ),
+    removeReceptionist: (id) =>
+      store.transaction(async (tx) => {
+        await tx.run('delete from system_audit where receptionist_id = ?', [id]);
+        await tx.run('delete from receptionists where id = ?', [id]);
+      }),
     adoptReceptionist: (receptionist, input) =>
       recordReceptionistCreated(
         receptionist,

@@ -18,9 +18,21 @@ function cleanHome(): HomePath {
 async function initialised(): Promise<HomePath> {
   const home = cleanHome();
   const env = { CARDEA_HOME: home };
+  // `init` is the setup wizard: a scripted run gives the recording choice outright.
   const studio = ['--receptionist', 'studio', '--brand', 'Example Studio', '--blurb', 'Design consulting.'];
-  expect((await cardea(env, 'init', '--yes', ...studio)).exitCode).toBe(0);
-  const added = await cardea(env, 'receptionist', 'add', 'personal', '--yes', '--brand', 'Example Home', '--blurb', '');
+  expect((await cardea(env, 'init', '--yes', ...studio, '--no-record-audio')).exitCode).toBe(0);
+  const added = await cardea(
+    env,
+    'receptionist',
+    'add',
+    'personal',
+    '--yes',
+    '--brand',
+    'Example Home',
+    '--blurb',
+    '',
+    '--no-record-audio',
+  );
   expect(added.exitCode).toBe(0);
   return home;
 }
@@ -58,7 +70,7 @@ describe('cardea start', () => {
     const run = await cardea({ CARDEA_HOME: cleanHome() }, 'start');
     expect(run.exitCode).toBe(1);
     expect(run.out).toBe('');
-    expect(run.err).toMatch(/^error: .*is not a Cardea instance home yet\. Run `cardea init /);
+    expect(run.err).toMatch(/^error: .*is not a Cardea instance home yet\. Run `cardea init`/);
     expect(startedServices()).toEqual([]);
   });
 
@@ -112,6 +124,6 @@ describe('cardea status', () => {
   it('status refuses a home that was never initialised', async () => {
     const run = await cardea({ CARDEA_HOME: cleanHome() }, 'status');
     expect(run.exitCode).toBe(1);
-    expect(run.err).toMatch(/Run `cardea init /);
+    expect(run.err).toMatch(/Run `cardea init`/);
   });
 });

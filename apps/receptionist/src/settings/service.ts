@@ -14,7 +14,9 @@ import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import {
   ADAPTER_CHANGED,
+  type AuditActor,
   type AuditRow,
+  type AuditSurface,
   NO_ADAPTER,
   recordsValue,
   SETTINGS_CHANGED,
@@ -99,19 +101,78 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
   return Number(meta?.value ?? 0);
 }
 
+/** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
+export interface SeedChoices {
+  /** The answer to the recording question. */
+  recording?: { audio_default: boolean; announce: boolean };
+  /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
+  adapters?: Readonly<Record<string, AdapterChoice | null>>;
+  /** Who chose, for the audit rows of these values. */
+  by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string };
+}
+
 export interface SeedInput {
   receptionistId: string;
   /** The receptionist's type; the default type when left out. */
   type?: TypeId;
   /** Test seam; production seeds the ten capability ids. */
   capabilities?: readonly string[];
+  /** The setup wizard's choices (f6-apply-rollback); a plain create leaves them out. */
+  choices?: SeedChoices;
+}
+
+/** The preset document with setup's choices on top, and one audit row per choice that differs from the preset. */
+function withChoices(
+  preset: SettingsDocument,
+  receptionistId: string,
+  choices: SeedChoices,
+): { document: SettingsDocument; rows: AuditRow[] } {
+  const by = {
+    actor: choices.by?.actor ?? 'operator',
+    receptionistId,
+    ...(choices.by?.surface ? { surface: choices.by.surface } : {}),
+    ...(choices.by?.osUser ? { osUser: choices.by.osUser } : {}),
+  } as const;
+  const rows: AuditRow[] = [];
+  let document = preset;
+  if (choices.recording !== undefined) {
+    document = { ...document, recording: { ...document.recording, ...choices.recording } };
+    for (const field of ['audio_default', 'announce'] as const) {
+      const from = preset.recording[field];
+      const to = choices.recording[field];
+      if (from === to) continue;
+      rows.push({
+        kind: SETTINGS_CHANGED,
+        ...by,
+        key: `recording.${field}`,
+        from: auditValue(from),
+        to: auditValue(to),
+      });
+    }
+  }
+  for (const [capability, choice] of Object.entries(choices.adapters ?? {})) {
+    if (capability === SECRETS_CAPABILITY) continue;
+    const before = preset.adapters[capability] ?? null;
+    if (JSON.stringify(before) === JSON.stringify(choice)) continue;
+    document = { ...document, adapters: { ...document.adapters, [capability]: choice } };
+    rows.push({
+      kind: ADAPTER_CHANGED,
+      ...by,
+      capability,
+      from: before?.id ?? NO_ADAPTER,
+      to: choice?.id ?? NO_ADAPTER,
+    });
+  }
+  return { document, rows };
 }
 
 /** Seeds inside a transaction that is already open. Returns false when settings are already stored. */
 async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
   if ((await tx.get('select 1 as found from settings where singleton = 1')) !== undefined) return false;
   const document = defaultSettings(init.type ?? DEFAULT_TYPE, init.capabilities);
-  await writeSettings(tx, document);
+  const chosen = withChoices(document, init.receptionistId, init.choices ?? {});
+  // One write and one revision: the preset and setup's choices are stored together.
+  await writeSettings(tx, chosen.document);
   // One row per seeded group (B5.16). The preset chose these values, so the actor is the system.
   const seeded = { actor: 'system', receptionistId: init.receptionistId, seeded: true } as const;
   const rows: AuditRow[] = [
@@ -124,7 +185,7 @@ async function seedIn(tx: Store, init: SeedInput): Promise<boolean> {
   for (const [capability, choice] of Object.entries(document.adapters)) {
     if (choice !== null) rows.push({ kind: ADAPTER_CHANGED, ...seeded, capability, from: NO_ADAPTER, to: choice.id });
   }
-  for (const row of rows) await writeAudit(tx, row);
+  for (const row of [...rows, ...chosen.rows]) await writeAudit(tx, row);
   return true;
 }
 
@@ -137,7 +198,8 @@ export function seedSettings(store: Store, init: SeedInput): Promise<boolean> {
   return store.transaction((tx) => seedIn(tx, init));
 }
 
-function osUserName(): string {
+/** The OS account recorded with a change, reduced to the characters an audit row accepts. */
+export function osUserName(): string {
   let name = '';
   try {
     name = userInfo().username;

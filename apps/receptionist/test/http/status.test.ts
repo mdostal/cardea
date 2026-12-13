@@ -18,6 +18,7 @@ describe('R0.7 listeners and trust boundary', () => {
     await server.ready();
     expect(operatorRoutes(server)).toEqual(snapshot);
     expect(snapshot).toEqual([
+      { method: 'GET', url: '/api/v1/events/stream' },
       { method: 'GET', url: '/api/v1/status' },
       { method: 'GET', url: '/health' },
     ]);
@@ -204,6 +205,6 @@ describe('R0.5 start and status on a real home', () => {
         logger: captureLogger().log,
         config: { operator: { host: '127.0.0.1', port: 0 } },
       }),
-    ).rejects.toThrow(/is not a Cardea instance home yet\. Run `cardea init /);
+    ).rejects.toThrow(/is not a Cardea instance home yet\. Run `cardea init`/);
   });
 });

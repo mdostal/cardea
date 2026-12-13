@@ -48,6 +48,40 @@ const WRITE_NAMES = [
 /** The modules whose exports are settings writes. */
 const WRITE_MODULES = [join('settings', 'service')];
 
+/**
+ * Exports of a write module that only read: a module outside the writers may import these by name
+ * (setup reads the chosen adapters and the OS user it records). Any other import of a write module,
+ * a namespace import or a re-export included, is a finding.
+ */
+const READ_EXPORTS = ['osUserName', 'createSettingsChooser'];
+
+/** True when every import of `specifier` in `file` names only `READ_EXPORTS`. */
+function readsOnly(file: string, specifier: string): boolean {
+  let only = true;
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === specifier
+    ) {
+      const bindings = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : undefined;
+      const named =
+        ts.isImportDeclaration(node) &&
+        node.importClause?.name === undefined &&
+        bindings !== undefined &&
+        ts.isNamedImports(bindings) &&
+        bindings.elements.every((el) => READ_EXPORTS.includes((el.propertyName ?? el.name).text));
+      if (!named) only = false;
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      only = false;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parseFile(file));
+  return only;
+}
+
 /** SQL that writes a settings table or the revision a running service compares. */
 const SETTINGS_SQL =
   /\b(insert(\s+or\s+\w+)?\s+into|replace\s+into|update|delete\s+from)\s+["`[]?(install_settings|settings)\b|\bsettings_revision\b/i;
@@ -62,7 +96,10 @@ function settingsWriteFindings(src: string, engine: string): string[] {
 
   for (const ref of reachedReferences(src, guarded)) {
     if (ref.chain.length !== 1 || !isRelativeSpecifier(ref.specifier)) continue;
-    if (WRITE_MODULES.includes(relative(src, targetOf(ref.file, ref.specifier)))) {
+    if (
+      WRITE_MODULES.includes(relative(src, targetOf(ref.file, ref.specifier))) &&
+      !readsOnly(ref.file, ref.specifier)
+    ) {
       findings.push(`${describeReference(src, ref)} imports a settings write module`);
     }
   }
@@ -151,6 +188,12 @@ describe('R0.15 settings: no write path from the engine (B5.24)', () => {
     ],
     ['src/channels/host.ts', "import * as settings from '../settings/service.js';\nexport { settings };\n"],
     [
+      'src/wizard/apply.ts',
+      "import { osUserName, createSettingsServices as make } from '../settings/service.js';\nexport { osUserName, make };\n",
+    ],
+    ['src/wizard/setup.ts', "export { createSettingsChooser } from '../settings/service.js';\n"],
+    ['src/wizard/steps/core.ts', "export const load = () => import('../../settings/service.js');\n"],
+    [
       'src/screening/source.ts',
       'export const save = (s: { writeSettings(d: unknown): void }) => s.writeSettings({});\n',
     ],
@@ -174,10 +217,13 @@ describe('R0.15 settings: no write path from the engine (B5.24)', () => {
     expect(findings.join('\n')).toContain(path.replace(/^(src|engine)\//, ''));
   });
 
-  it('accepts settings writes in settings/, operations/ and the allowed composition roots', () => {
+  it('accepts settings writes in settings/, operations/ and the allowed composition roots, and read-only imports', () => {
     const { src, engine } = planted({
       'src/core/init.ts': "import { seedSettings } from '../settings/service.js';\nexport { seedSettings };\n",
       // Reading is not writing.
+      'src/wizard/apply.ts': "import { osUserName } from '../settings/service.js';\nexport const who = osUserName;\n",
+      'src/wizard/setup.ts':
+        "import { createSettingsChooser as chooser } from '../settings/service.js';\nexport { chooser };\n",
       'src/calls/host.ts': "export const sql = 'select document from settings where singleton = 1';\n",
     });
     expect(settingsWriteFindings(src, engine)).toEqual([]);
