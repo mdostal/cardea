@@ -71,6 +71,12 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
                   : 'recording'}
           </span>
         ) : null}
+        {ended && view.recordingNeverConfirmed ? (
+          <span className="warn" data-recording-carrier="never_confirmed">
+            {' '}
+            · the carrier never confirmed that the audio recording stopped
+          </span>
+        ) : null}
         <span className={verdict && verdict.verdict !== 'allow' ? 'live-monitor warn' : 'live-monitor'}>
           {' '}
           · {monitor}

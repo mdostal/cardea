@@ -189,8 +189,15 @@ export const EVENT_SCHEMAS = {
       // `transcript_only`: text is kept and no audio; `to` is that only when the carrier did not start.
       from: z.enum(['recording', 'transcript_only', 'stopped']),
       to: z.enum(['recording', 'transcript_only', 'stopped']),
-      // The last two follow a stop, from and to `stopped`: whether the carrier confirmed that the audio stopped.
-      reason: z.enum(['caller_request', 'operator', 'carrier_failed', 'carrier_unconfirmed', 'carrier_confirmed']),
+      // The last three follow a stop, from and to `stopped`: whether the carrier confirmed that the audio stopped.
+      reason: z.enum([
+        'caller_request',
+        'operator',
+        'carrier_failed',
+        'carrier_unconfirmed',
+        'carrier_confirmed',
+        'carrier_never_confirmed',
+      ]),
     }),
     untrusted: untrusted({}),
   },
