@@ -424,9 +424,12 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       adapterId: 'secrets.local',
     });
 
-    // The adapter operations only read. Two inputs name an adapter: the id `adapters.show` displays
-    // and the one `settings.adapter` switches to, which refuses the secrets capability
-    // (test/settings/validation.test.ts > "an adapter not in that capability").
+    // The adapter operations only read. Three inputs name an adapter: the id `adapters.show` displays,
+    // the one `settings.adapter` switches to, which refuses the secrets capability
+    // (test/settings/validation.test.ts > "an adapter not in that capability"), and the one
+    // `settings.wizard` reconfigures a capability with, which refuses `secrets` by name
+    // (test/wizard/apply.test.ts > "single-capability wizard touches only that capability").
+    // Both writers take the admin scope.
     for (const name of ['adapters.list', 'adapters.show', 'adapters.check']) {
       expect(operations.get(name)?.scopes, name).toEqual(['read']);
     }
@@ -436,7 +439,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       };
       return Object.keys(json.properties ?? {}).some((field) => /adapter/i.test(field));
     }).map((operation) => operation.name);
-    expect(taking).toEqual(['adapters.show', 'settings.adapter']);
+    expect(taking).toEqual(['adapters.show', 'settings.adapter', 'settings.wizard']);
+    for (const name of ['settings.adapter', 'settings.wizard']) {
+      expect(operations.get(name)?.scopes, name).toEqual(['admin']);
+    }
   });
 
   it('each selection is written as an adapter_selected audit row', async () => {
