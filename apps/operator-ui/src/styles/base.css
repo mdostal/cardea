@@ -780,3 +780,68 @@ select.field {
 .message .btn {
   align-self: flex-start;
 }
+
+/* setup wizard and settings (ui-wizard-settings) */
+.dots {
+  display: flex;
+  gap: var(--space-1);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+
+.step-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  border: 1px solid var(--color-border-strong);
+}
+
+.step-dot.on {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.field-problem {
+  color: var(--color-danger);
+  font-size: var(--scale-sm);
+  margin: var(--space-1) 0 0;
+}
+
+.wizard-field {
+  margin: var(--space-4) 0;
+}
+
+.step-help,
+.handoff-text {
+  white-space: pre-line;
+}
+
+.secret-hand-off .command {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: var(--space-2) 0;
+}
+
+.review-lines,
+.settings {
+  list-style: none;
+  padding: 0;
+}
+
+.setting {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.setting-h {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.setting-value {
+  font-family: var(--font-mono);
+  margin-left: auto;
+}

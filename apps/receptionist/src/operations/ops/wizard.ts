@@ -1,0 +1,256 @@
+// `wizard.next`: the wizard plan as data, for the browser wizard (ui-wizard-settings). It builds the
+// same plan the terminal wizard builds (buildWizardPlan) from the answers so far and says which step
+// still needs an answer. It never takes a protected value: a value for a `secret` field is refused,
+// naming the field and never repeating the value, and the reply only says whether one is held.
+import type { Registry } from '@cardea/conversation';
+import { z } from 'zod';
+import { parseSlug } from '../../store/slug.js';
+import {
+  type AnswerValue,
+  adapterChoiceKey,
+  adapterFieldKey,
+  buildWizardPlan,
+  type PlanField,
+  type PlanStep,
+  SECRET_PROVIDED,
+  stepProblems,
+} from '../../wizard/plan.js';
+import {
+  APPLY_STEP_ID,
+  presetOf,
+  REVIEW_STEP_ID,
+  reviewLines,
+  TYPE_KEY,
+  TYPE_PRESETS,
+  VERIFY_STEP_ID,
+} from '../../wizard/steps/core.js';
+import { OperationError } from '../registry.js';
+import type { Operation, OperationContext, WizardServices } from '../types.js';
+import { slugField } from './fields.js';
+
+const answerValue = z.union([z.string().max(2000), z.boolean()]);
+
+const nextInput = z.strictObject({
+  /** The receptionist being reconfigured; left out while a new one is set up. */
+  slug: slugField.optional(),
+  /** Reconfigure only this capability's adapter choice and steps. */
+  capability: z.string().min(1).max(64).optional(),
+  /** The receptionist type; stands for the `type` answer when the answers leave it out. */
+  preset: z.string().min(1).max(64).optional(),
+  answers: z.record(z.string().max(200), answerValue),
+});
+
+const fieldOutput = z.strictObject({
+  name: z.string(),
+  label: z.string(),
+  kind: z.enum(['text', 'secret', 'choice', 'boolean', 'number']),
+  required: z.boolean(),
+  choices: z.array(z.string()).optional(),
+  help: z.string().optional(),
+  default: z.union([z.string(), z.boolean()]).optional(),
+  suggested: z.union([z.string(), z.boolean()]).optional(),
+  silent: z.boolean().optional(),
+  labels: z.strictObject({ yes: z.string(), no: z.string() }).optional(),
+});
+
+const stepOutput = z.strictObject({
+  id: z.string(),
+  title: z.string(),
+  help: z.string().optional(),
+  fields: z.array(fieldOutput),
+});
+
+const nextOutput = z.strictObject({
+  next: stepOutput.nullable(),
+  /** Every step of the plan in order, so a front end can show where `next` stands. */
+  steps: z.array(z.strictObject({ id: z.string(), title: z.string() })),
+  unavailable: z.array(z.string()),
+  progress: z.strictObject({ index: z.number().int(), total: z.number().int() }),
+  /** Why `next` is not answered yet, per field (`field` null for the step's own check). */
+  problems: z.array(z.strictObject({ field: z.string().nullable(), message: z.string() })),
+  /**
+   * The protected values the plan asks for: whether one is held, and the command that sets it at a
+   * terminal. `after_apply` is true while the receptionist does not exist yet: the value is set once
+   * it does, so the plan goes on without it.
+   */
+  protected_values: z.array(
+    z.strictObject({ field: z.string(), present: z.boolean(), after_apply: z.boolean(), command: z.string() }),
+  ),
+  /** What apply will create or change, one line per answer; empty until every step is answered. */
+  review: z.array(z.string()),
+});
+
+type NextOutput = z.infer<typeof nextOutput>;
+
+function wizardServices(ctx: OperationContext): WizardServices {
+  const wizard = ctx.services.wizard;
+  if (wizard === undefined) throw new OperationError('The setup wizard is not available in this process.');
+  return wizard;
+}
+
+/** Every `secret` field any registered adapter asks, keyed as in the answers, with its adapter. */
+function secretFields(registry: Registry): Map<string, { adapterId: string; capability: string; name: string }> {
+  const keys = new Map<string, { adapterId: string; capability: string; name: string }>();
+  for (const capability of registry.capabilities) {
+    for (const adapter of registry.byCapability(capability)) {
+      for (const step of adapter.wizardSteps) {
+        for (const field of step.fields) {
+          if (field.kind !== 'secret') continue;
+          keys.set(adapterFieldKey(adapter.id, field.name), { adapterId: adapter.id, capability, name: field.name });
+        }
+      }
+    }
+  }
+  return keys;
+}
+
+/** The terminal command that sets the protected values of one capability. */
+function secretCommand(slug: string | undefined, capability: string): string {
+  return `cardea settings wizard ${slug ?? '<slug>'} ${capability}`;
+}
+
+/** The steps one capability's reconfiguration walks: its adapter choice, that adapter's steps, then review to verify. */
+function capabilitySteps(registry: Registry, capability: string, steps: readonly PlanStep[]): PlanStep[] {
+  const prefixes = registry.byCapability(capability).map((adapter) => `${adapter.id}.`);
+  const tail = new Set([REVIEW_STEP_ID, APPLY_STEP_ID, VERIFY_STEP_ID]);
+  return steps.filter(
+    (step) =>
+      step.id === adapterChoiceKey(capability) ||
+      prefixes.some((prefix) => step.id.startsWith(prefix)) ||
+      tail.has(step.id),
+  );
+}
+
+/** Splits a plan problem into the field it names and the message; a step's own check names no field. */
+function attribute(step: PlanStep, problem: string): { field: string | null; message: string } {
+  const named = step.fields.find((field) => problem.startsWith(`${field.name} `));
+  if (named !== undefined) return { field: named.name, message: problem };
+  const own = `${step.id}: `;
+  const message = problem.startsWith(own) ? problem.slice(own.length) : problem;
+  return { field: step.fields.length === 1 ? (step.fields[0]?.name ?? null) : null, message };
+}
+
+function fieldView(field: PlanField): z.infer<typeof fieldOutput> {
+  const view: z.infer<typeof fieldOutput> = {
+    name: field.name,
+    label: field.label,
+    kind: field.kind,
+    required: field.required,
+  };
+  if (field.choices !== undefined) view.choices = [...field.choices];
+  if (field.help !== undefined) view.help = field.help;
+  if (field.default !== undefined) view.default = field.default;
+  if (field.suggested !== undefined) view.suggested = field.suggested;
+  if (field.silent !== undefined) view.silent = field.silent;
+  if (field.labels !== undefined) view.labels = { ...field.labels };
+  return view;
+}
+
+function stepView(step: PlanStep): z.infer<typeof stepOutput> {
+  return {
+    id: step.id,
+    title: step.title,
+    ...(step.help === undefined ? {} : { help: step.help }),
+    fields: step.fields.map(fieldView),
+  };
+}
+
+/** The protected values still to be typed once the receptionist exists, as empty answers. */
+function pendingAfterApply(held: ReadonlyMap<string, { after_apply: boolean }>): Record<string, string> {
+  return Object.fromEntries([...held].filter(([, secret]) => secret.after_apply).map(([key]) => [key, '']));
+}
+
+/** Says which wizard step still needs an answer, on the same plan the terminal wizard builds. */
+export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput> = {
+  name: 'wizard.next',
+  description:
+    'Show the next setup wizard step for the answers so far, with progress and which protected values are held. Never takes a protected value.',
+  input: nextInput,
+  output: nextOutput,
+  scopes: ['read'],
+  async handler(ctx, input): Promise<NextOutput> {
+    const { registry, secretPresent } = wizardServices(ctx);
+    const secrets = secretFields(registry);
+
+    const answeredSlug = typeof input.answers.slug === 'string' ? parseSlug(input.answers.slug) : undefined;
+    const commandSlug = input.slug ?? (answeredSlug?.ok === true ? answeredSlug.slug : undefined);
+    // A protected value is typed at a terminal, never sent here: refuse it, naming only the field.
+    for (const key of Object.keys(input.answers)) {
+      const secret = secrets.get(key) ?? secrets.get(key.replace(/_FILE$/, ''));
+      if (secret !== undefined) {
+        throw new OperationError(
+          `${key} is a protected value; it is never sent from a browser. Type it at a terminal: ${secretCommand(commandSlug, secret.capability)}`,
+        );
+      }
+    }
+    if (input.capability !== undefined && !registry.capabilities.includes(input.capability)) {
+      throw new OperationError(
+        `${input.capability} is not a capability; choose one of: ${registry.capabilities.join(', ')}`,
+      );
+    }
+    if (input.capability !== undefined && input.slug === undefined) {
+      throw new OperationError('Reconfiguring one capability needs the receptionist: pass slug.');
+    }
+    if (input.preset !== undefined && !TYPE_PRESETS.some((preset) => preset.id === input.preset)) {
+      throw new OperationError(
+        `${input.preset} is not a receptionist type; choose one of: ${TYPE_PRESETS.map((p) => p.id).join(', ')}`,
+      );
+    }
+
+    const answers: Record<string, AnswerValue> = { ...input.answers };
+    if (input.preset !== undefined && answers[TYPE_KEY] === undefined) answers[TYPE_KEY] = input.preset;
+    if (input.slug !== undefined) answers.slug = input.slug;
+    const slug = typeof answers.slug === 'string' && answers.slug !== '' ? answers.slug : undefined;
+    const row =
+      slug === undefined ? undefined : (await ctx.services.listReceptionists(ctx.home)).find((r) => r.slug === slug);
+    const registered = row !== undefined;
+
+    // Which protected values the plan asks for and whether each is held. The plan only grows as
+    // answers are added, so settle it until no new protected field appears.
+    const held = new Map<string, NextOutput['protected_values'][number]>();
+    for (;;) {
+      const plan = buildWizardPlan(registry, presetOf(answers), answers);
+      const asked = plan.steps.flatMap((step) => step.fields).filter((field) => secrets.has(field.name));
+      const fresh = asked.filter((field) => !held.has(field.name));
+      if (fresh.length === 0) break;
+      for (const field of fresh) {
+        const secret = secrets.get(field.name);
+        if (secret === undefined) continue;
+        const present =
+          row !== undefined
+            ? await secretPresent(ctx.home, { slug: row.slug, adapterId: secret.adapterId, name: secret.name })
+            : false;
+        held.set(field.name, {
+          field: field.name,
+          present,
+          after_apply: !registered,
+          command: secretCommand(slug, secret.capability),
+        });
+        if (present || !registered) answers[field.name] = SECRET_PROVIDED;
+      }
+    }
+
+    const preset = presetOf(answers);
+    const plan = buildWizardPlan(registry, preset, answers);
+    const steps = input.capability === undefined ? plan.steps : capabilitySteps(registry, input.capability, plan.steps);
+    const next =
+      input.capability === undefined
+        ? plan.next
+        : (steps.find((step) => stepProblems(registry, preset, step.id, answers).length > 0) ?? null);
+    const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
+    const problems =
+      next === null ? [] : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
+    const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
+
+    return {
+      next: next === null ? null : stepView(next),
+      steps: steps.map((step) => ({ id: step.id, title: step.title })),
+      unavailable: [...plan.unavailable],
+      progress: { index, total: steps.length },
+      problems,
+      protected_values: [...held.values()].filter((value) => asked.has(value.field)),
+      // The terminal's own review page; a value still to be typed after apply reads "not set".
+      review: next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }) : [],
+    };
+  },
+};
