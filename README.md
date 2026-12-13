@@ -288,6 +288,8 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 Every operator action is registered once in `apps/receptionist/src/operations/index.ts` and exposed through three thin surfaces: the `cardea` CLI, the operator HTTP API under `/api/v1/` (`POST /api/v1/operations/<name>`, `GET /api/v1/status`, `GET /api/v1/openapi.json`, `GET /api/v1/events/stream`) and the MCP server (`cardea mcp` over stdio, or `/mcp` when `CARDEA_MCP_HTTP=1`). All control surfaces live on the operator listener or stdio only, never on the public listener, and a parity test keeps them in step. See [`docs/control-surfaces.md`](docs/control-surfaces.md) for curl examples, scopes, the untrusted-data envelope, approval-required operations (`cardea approve`), the exclusion list and environment variables.
 
+The operator can steer a live phone call through the operator API: say a line, take the conversation and give it back, put the call through to a configured target, or end it. See [`docs/takeover.md`](docs/takeover.md).
+
 ## Operator UI
 
 The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.

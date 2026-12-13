@@ -100,6 +100,14 @@ A call is written once, at call end, in one transaction: the call row, its turns
 | `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts and its last event `seq`; with `read_sensitive`, also the caller label |
 | `calls.events` | `cardea calls events <slug> <id> [--after-seq n] [--limit n] [--wait-ms ms] [--follow]` | `read_sensitive` | The events of one call after `after_seq`, oldest first (default limit 50, at most 500), with `source` (`live` or `store`), `ended`, `last_seq` and any `gap` |
 
+| `calls.live.say` | `cardea calls say <slug> <id> "<line>"` | `write` | Speaks one line to the caller, word for word: `spoken` and who answers now (`mode`) |
+| `calls.live.take` | `cardea calls take <slug> <id>` | `write`, with a confirmation | `mode: "operator"`: the receptionist stops answering |
+| `calls.live.release` | `cardea calls release <slug> <id>` | `write` | `mode: "model"`: the receptionist answers again |
+| `calls.live.forward` | `cardea calls forward <slug> <id> [--target <target-id>]` | `write`, with a confirmation | Puts the call through to a configured target: `target_id`, and `simulated` where nothing is dialed |
+| `calls.live.end` | `cardea calls end <slug> <id>` | `write`, with a confirmation | Closes the call: `ended`, and whether this call `changed` it |
+
+The five controls and their refusals are described in [takeover.md](takeover.md). They act on the calls of the running service, so they work through its operator API; a CLI command is another process and says so. The API answers a refused control with `400` `invalid_input` and the fixed refusal as the message.
+
 `calls.events` takes `session_id` (a live session) or `call_id` (a finished call), exactly one; the CLI passes its `<id>` as the session id, which is also the call id once the call is recorded. It reads the live journal first: a call in progress, or one that ended within the journal's grace time. Otherwise it reads the events kept with the call record (`source: "store"`). An id that is neither gives an error that names the field, not the value.
 
 - **Long poll.** With `wait_ms` (at most 20000) and no event after `after_seq` yet, a live read waits until a newer event arrives or the time passes, then answers; an ended call or a stored record answers at once. A reader polls again with `after_seq` set to the `last_seq` it got.
@@ -246,6 +254,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `token show` | Prints or writes the operator credential; terminal-only so credentials never cross HTTP. | Prints a credential; a token must never pass through a model or MCP client context. |
 | `secret entry` | Secret values are entered only at a masked terminal prompt or `*_FILE` reference. | Secret values must never pass through a model or MCP tool arguments. |
 | `approve` | Safety-critical approvals must be confirmed by a human at an interactive TTY (D41). | An LLM or MCP client must never approve its own pending safety-critical change (D41). |
+| `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |
 
 ## Environment variables
 
