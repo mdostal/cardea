@@ -2,9 +2,9 @@
 // get the same answer; five wrong codes in a minute lock pairing and leave an audit row.
 import { describe, expect, it } from 'vitest';
 import { createPairing } from '../../../src/control/ui/pairing.js';
+import type { HomePath } from '../../../src/home/resolve.js';
 import { UI_REMEMBER_MS, UI_SESSION_MS } from '../../../src/home/token.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
-import type { HomePath } from '../../../src/home/resolve.js';
 import { exchange, initialised, pair, uiServer } from './support.js';
 
 async function auditKinds(home: HomePath): Promise<string[]> {
@@ -89,7 +89,10 @@ describe('UI.29 POST /api/v1/ui/session', () => {
     const locked = await exchange(server, { code });
     expect(locked.statusCode).toBe(429);
     expect(locked.json()).toEqual({
-      error: { code: 'rate_limited', message: 'Too many attempts. Wait a minute, then run `cardea ui pair` for a new code.' },
+      error: {
+        code: 'rate_limited',
+        message: 'Too many attempts. Wait a minute, then run `cardea ui pair` for a new code.',
+      },
     });
     expect((await auditKinds(home)).filter((kind) => kind === 'ui_pairing_locked')).toHaveLength(1);
 

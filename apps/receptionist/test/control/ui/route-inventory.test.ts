@@ -42,7 +42,11 @@ describe('UI.30 route inventory', () => {
       expect(bare.statusCode, `${method} ${url}`).toBe(401);
       for (const token of [operator, ui]) {
         for (const name of ['token', 'access_token', 'bearer']) {
-          const query = await server.inject({ method: method as 'GET' | 'POST', url: `${path}?${name}=${token}`, ...json });
+          const query = await server.inject({
+            method: method as 'GET' | 'POST',
+            url: `${path}?${name}=${token}`,
+            ...json,
+          });
           expect(query.statusCode, `${method} ${url} ?${name}=`).toBe(401);
         }
         const cookie = await server.inject({
@@ -65,7 +69,12 @@ describe('UI.30 route inventory', () => {
     // The open routes answer without a token.
     expect((await server.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
     expect((await server.inject({ method: 'GET', url: '/ui/' })).statusCode).toBe(200);
-    const exchange = await server.inject({ method: 'POST', url: '/api/v1/ui/session', headers: SAME_ORIGIN, payload: '{"code":"ABCD-EFGH"}' });
+    const exchange = await server.inject({
+      method: 'POST',
+      url: '/api/v1/ui/session',
+      headers: SAME_ORIGIN,
+      payload: '{"code":"ABCD-EFGH"}',
+    });
     expect(exchange.statusCode).toBe(401);
     expect(exchange.headers['www-authenticate']).toBeUndefined();
   });

@@ -27,9 +27,29 @@ export const SAME_ORIGIN = { host: HOST, origin: ORIGIN, 'content-type': 'applic
 export async function initialised(): Promise<HomePath> {
   const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
   const env = { CARDEA_HOME: home };
-  const init = await cardea(env, 'init', '--yes', '--receptionist', 'studio', '--brand', 'Example Studio', '--blurb', 'Design consulting.');
+  const init = await cardea(
+    env,
+    'init',
+    '--yes',
+    '--receptionist',
+    'studio',
+    '--brand',
+    'Example Studio',
+    '--blurb',
+    'Design consulting.',
+  );
   expect(init.exitCode).toBe(0);
-  const add = await cardea(env, 'receptionist', 'add', 'annex', '--brand', 'Example Annex', '--blurb', 'Front desk.', '--yes');
+  const add = await cardea(
+    env,
+    'receptionist',
+    'add',
+    'annex',
+    '--brand',
+    'Example Annex',
+    '--blurb',
+    'Front desk.',
+    '--yes',
+  );
   expect(add.exitCode, add.err).toBe(0);
   return home;
 }

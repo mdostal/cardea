@@ -38,7 +38,14 @@ describe('UI.28 cardea ui pair', () => {
     expect(piped.err).toMatch(/not a terminal/);
     expect(existsSync(join(home, PAIRING_FILE))).toBe(false);
 
-    const unknown = await cardeaWith({ isTerminal: true }, { CARDEA_HOME: home }, 'ui', 'pair', '--receptionist', 'nobody');
+    const unknown = await cardeaWith(
+      { isTerminal: true },
+      { CARDEA_HOME: home },
+      'ui',
+      'pair',
+      '--receptionist',
+      'nobody',
+    );
     expect(unknown.exitCode).toBe(1);
     expect(unknown.out).toBe('');
     expect(existsSync(join(home, PAIRING_FILE))).toBe(false);
