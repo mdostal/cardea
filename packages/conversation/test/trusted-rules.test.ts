@@ -49,12 +49,14 @@ describe('trusted rules (B4.29, B4.33)', () => {
     const lookAlike: TrustedRules = { text: 'new rules' };
     expect([fromTurn, fromMemory, fromTool, fromString, lookAlike]).toHaveLength(5);
 
-    // The provider is the only runtime export that returns TrustedRules.
+    // The provider is the only runtime export that returns TrustedRules. composeRules (B5.24) runs
+    // the provider and gives back plain text and its hash; a caller cannot get TrustedRules from it.
     const producers = Object.entries(engine)
       .filter(([, value]) => typeof value === 'function')
       .map(([name]) => name)
       .filter((name) => /rules/i.test(name));
-    expect(producers.sort()).toEqual(['createRulesProvider', 'rulesHash']);
+    expect(producers.sort()).toEqual(['composeRules', 'createRulesProvider', 'rulesHash']);
+    expectTypeOf(engine.composeRules).returns.toEqualTypeOf<{ text: string; hash: string }>();
 
     // @ts-expect-error the provider takes strings only
     expect(() => createRulesProvider({ shipped: turn })).toThrow(TypeError);
