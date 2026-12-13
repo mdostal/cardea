@@ -2,6 +2,33 @@
 
 Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). The CLI, the operator API and the MCP server are thin surfaces over that registry; none has logic of its own. The API and the MCP server (F6b) are not on `dev` yet; the operations below are written against their seams and appear on those surfaces as soon as they land.
 
+## SDK decision
+
+- **Date:** 2026-12-13
+- **Outcome:** v2 (no v1 fallback required)
+- **Packages and exact versions (pinned in `apps/receptionist/package.json`; queried via `npm view` on 2026-12-13, point-in-time / unverified outside that lookup):**
+  - `@modelcontextprotocol/server`: `2.5.0` (Apache-2.0)
+  - `@modelcontextprotocol/node`: `2.1.2` (Apache-2.0)
+  - `@modelcontextprotocol/client`: `2.5.0` (Apache-2.0, `devDependencies` for tests only)
+  - `fastify-type-provider-zod`: `7.0.0` (MIT)
+- **Checks passed (`apps/receptionist/test/control/mcp-sdk.test.ts`):**
+  1. **Zod 4 schemas:** `McpServer.registerTool` accepts Zod 4 `inputSchema` and `outputSchema` directly via `StandardSchemaWithJSON` and returns validated `structuredContent`.
+  2. **Stdio round-trip:** `tools/list` and `tools/call` round-trip through `StdioServerTransport` over an in-memory stream pair, verified with `@modelcontextprotocol/client` `Client`.
+  3. **Streamable HTTP on Fastify 5:** `tools/list` and `tools/call` round-trip through stateless `NodeStreamableHTTPServerTransport` mounted on a Fastify 5 route (`reply.hijack()` forwarding `request.raw`, `reply.raw`, `request.body`) on an instance with `fastify-type-provider-zod` (`validatorCompiler` and `serializerCompiler`) and a Zod-typed route active, verified with `StreamableHTTPClientTransport`.
+  4. **Import boundary:** `apps/receptionist/src/control/mcp/sdk.ts` is the only file under `apps/receptionist/src/` that imports `@modelcontextprotocol/*`, and `packages/conversation` has no MCP dependency.
+
+### Wrapper contract (`apps/receptionist/src/control/mcp/sdk.ts`)
+
+Later F6b stories import only from `apps/receptionist/src/control/mcp/sdk.ts`:
+
+- `createMcpSdkServer(info: { name: string; version: string }): McpServerInstance`
+- `McpServerInstance`:
+  - `registerTool(tool: McpToolDefinition<TInput, TOutput>): void`
+  - `connectStdio(streams?: { stdin?: Readable; stdout?: Writable }): Promise<McpStdioHandle>`
+  - `handleStreamableHttpRequest(req: IncomingMessage, res: ServerResponse, parsedBody?: unknown): Promise<void>`
+  - `close(): Promise<void>`
+- Types: `McpToolDefinition`, `McpToolResult`, `McpStdioHandle`
+
 ## Scopes
 
 Every operation declares the scopes a caller needs:
