@@ -148,7 +148,9 @@ function guardNetwork(outbound: string[]): () => void {
   };
 }
 
-export function fakeInstall(opts: { twilio?: FakeTwilioOptions; env?: NodeJS.ProcessEnv } = {}): FakeInstall {
+export function fakeInstall(
+  opts: { twilio?: FakeTwilioOptions; env?: NodeJS.ProcessEnv; publicListener?: false } = {},
+): FakeInstall {
   const outbound: string[] = [];
   const unguard = guardNetwork(outbound);
   const root = process.env.CARDEA_HOME ?? '';
@@ -176,7 +178,10 @@ export function fakeInstall(opts: { twilio?: FakeTwilioOptions; env?: NodeJS.Pro
   const seams: CliSeams = {
     adapters,
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
-    listen: { operator: { host: '127.0.0.1', port: 0 }, public: { host: '127.0.0.1', port: 0 } },
+    listen: {
+      operator: { host: '127.0.0.1', port: 0 },
+      ...(opts.publicListener === false ? {} : { public: { host: '127.0.0.1', port: 0 } }),
+    },
     logger: createLogger({ destination }),
   };
   const env: NodeJS.ProcessEnv = { ...opts.env, CARDEA_HOME: home, CARDEA_TEST: '1' };

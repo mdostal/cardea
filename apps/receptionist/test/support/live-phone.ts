@@ -53,7 +53,9 @@ export interface LivePhone {
   close(): Promise<void>;
 }
 
-export async function livePhone(opts: { env?: NodeJS.ProcessEnv } = {}): Promise<LivePhone> {
+export async function livePhone(
+  opts: { env?: NodeJS.ProcessEnv; answers?: Record<string, string | boolean | undefined> } = {},
+): Promise<LivePhone> {
   const h = fakeInstall(opts);
   const transports: { close(): void }[] = [];
   const close = async () => {
@@ -65,7 +67,7 @@ export async function livePhone(opts: { env?: NodeJS.ProcessEnv } = {}): Promise
       const run = await h.run(argv);
       if (run.err !== '') throw new Error(run.err);
     };
-    await must(['init', '--answers', h.answersFile()]);
+    await must(['init', '--answers', h.answersFile(opts.answers)]);
     const second = ['--yes', '--brand', 'Second Desk', '--blurb', 'Second.', '--no-record-audio'];
     await must(['receptionist', 'add', OTHER_SLUG, ...second]);
     await must(['start']);
