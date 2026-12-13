@@ -2,13 +2,10 @@ import { z } from 'zod';
 import { createOperationContext } from '../../operations/context.js';
 import { ConfirmationRequiredError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { buildUntrustedEnvelope, envelopeResponseSchema, formatMcpEnvelope } from '../untrusted.js';
 import type { McpToolDefinition, McpToolResult } from './sdk.js';
 
 export type McpDeps = Pick<OperationContext, 'home' | 'services'>;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Fixed error response for MCP tool calls; never includes outside text. */
 export function mcpErrorResult(
@@ -33,12 +30,11 @@ export function operationToMcpTool(
   grantedScopes: ReadonlySet<OperationScope>,
   onInvoke?: (opName: string) => void,
 ): McpToolDefinition {
-  const outputSchema = op.output instanceof z.ZodObject ? op.output : undefined;
   return {
     name: op.name,
     description: op.description,
     inputSchema: op.input,
-    ...(outputSchema ? { outputSchema } : {}),
+    outputSchema: envelopeResponseSchema,
     handler: async (rawInput: unknown): Promise<McpToolResult> => {
       onInvoke?.(op.name);
       const ctx = createOperationContext({
@@ -49,9 +45,12 @@ export function operationToMcpTool(
       });
       try {
         const output = await ops.invoke(ctx, op.name, rawInput);
+        const envelope = buildUntrustedEnvelope(op.output, output, {
+          ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
+        });
         return {
-          content: [{ type: 'text', text: JSON.stringify(output) }],
-          ...(outputSchema && isPlainObject(output) ? { structuredContent: output } : {}),
+          content: [{ type: 'text', text: formatMcpEnvelope(envelope) }],
+          structuredContent: { ...envelope },
         };
       } catch (error) {
         if (error instanceof ConfirmationRequiredError) {

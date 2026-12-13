@@ -5,6 +5,7 @@ import { PassThrough } from 'node:stream';
 import { Client, type JSONRPCMessage, type Transport } from '@modelcontextprotocol/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createMcpServer } from '../../src/control/mcp/server.js';
+import { MCP_UNTRUSTED_PREFACE, type UntrustedEnvelope } from '../../src/control/untrusted.js';
 import { createReceptionist, initInstance } from '../../src/core/init.js';
 import { instanceServices } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
@@ -84,9 +85,19 @@ describe('R0.18 untrusted data over MCP (B6b.11)', () => {
       expect(result.isError).not.toBe(true);
       const textBlock = (result.content as Array<{ type: string; text: string }>)[0];
       expect(textBlock?.type).toBe('text');
-      const parsed = JSON.parse(textBlock?.text ?? '{}') as { receptionists: Array<{ slug: string; brand: string }> };
-      const entry = parsed.receptionists.find((r) => r.slug === 'planted');
-      expect(entry?.brand).toBe(PLANTED);
+      const [preface, jsonBody] = (textBlock?.text ?? '').split('\n', 2);
+      expect(preface).toBe(MCP_UNTRUSTED_PREFACE);
+      const parsed = JSON.parse(jsonBody ?? '{}') as UntrustedEnvelope<{
+        receptionists: Array<{ slug: string; brand?: string }>;
+      }>;
+      const idx = parsed.data.receptionists.findIndex((r) => r.slug === 'planted');
+      expect(idx).toBeGreaterThanOrEqual(0);
+      expect(parsed.data.receptionists[idx]?.brand).toBeUndefined();
+      expect(parsed.untrusted[`receptionists[${idx}].brand`]).toEqual({
+        text: PLANTED,
+        source: 'operator',
+        truncated: false,
+      });
       expect(result.structuredContent).toEqual(parsed);
     } finally {
       await client.close();
