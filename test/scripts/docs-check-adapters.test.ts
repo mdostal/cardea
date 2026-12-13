@@ -124,7 +124,9 @@ describe('docs-check: docs/adapters.md and the README Adapters section', () => {
     for (const heading of F5_SECTIONS) {
       const run = docsCheck(copyWith({ adapters: without(`## ${heading}`) }));
       expect(run.status, heading).toBe(1);
-      expect(run.stderr).toContain(`adapters.md is complete: ${heading}: docs/adapters.md: missing heading "${heading}"`);
+      expect(run.stderr).toContain(
+        `adapters.md is complete: ${heading}: docs/adapters.md: missing heading "${heading}"`,
+      );
     }
   });
 });
