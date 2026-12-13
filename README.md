@@ -140,7 +140,7 @@ kill %1                                          # stops the service
 
 A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
 
-The operator listener serves two routes, both `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
+The operator listener serves three routes, all `GET`. `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. `/api/v1/events/stream` streams conversation events as Server-Sent Events: see [docs/control-surfaces.md](docs/control-surfaces.md#event-stream-server-sent-events). The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
 
 ### Operator token
 
