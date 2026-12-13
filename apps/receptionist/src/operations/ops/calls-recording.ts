@@ -30,6 +30,7 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
   output: stopOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   confirm: {
     required: () => true,
     describe: ({ slug, session_id }) =>

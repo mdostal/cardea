@@ -90,6 +90,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     input: z.strictObject({}),
     output: z.strictObject({ ok: z.boolean() }),
     scopes: ['read'] as const,
+    mutates: false,
     surfaces: { cli: true, api: true, mcp: true },
     handler: async () => ({ ok: 'outside text' }),
   };

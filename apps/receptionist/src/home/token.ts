@@ -17,6 +17,7 @@ import {
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Secret } from '@cardea/conversation';
+import { OPERATION_SCOPES, type OperationScope } from '../operations/scopes.js';
 import { gitWorkTreeOf, openPrivate } from './guards.js';
 import { readPrivateFile, withHomeLock, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
@@ -363,5 +364,162 @@ export function createUiSessionReader(
       if (stored.length === wanted.length && timingSafeEqual(stored, wanted) && isLive(session, now)) found = session;
     }
     return found === undefined ? undefined : publicView(found);
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Token records (f6b-api-guards). Metadata lives in `<home>/tokens.json` (0600, no secret values);
+// secret values live in `<home>/secrets.env` under reserved names (`CARDEA_TOKEN_<NAME>`).
+
+export const TOKENS_FILE = 'tokens.json';
+
+export interface TokenRecord {
+  id: string;
+  scopes: readonly OperationScope[];
+  receptionists: 'all' | readonly string[];
+}
+
+export interface StoredTokenMetadata extends TokenRecord {
+  name: string;
+  created_at: string;
+}
+
+/** Reserved `secrets.env` key for a named extra token record (never the operator token). */
+export function tokenSecretKey(name: string): string {
+  const normalized = name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_');
+  if (normalized === '' || normalized === 'OPERATOR') {
+    throw new Error(`Invalid token record name ${JSON.stringify(name)}.`);
+  }
+  return `CARDEA_TOKEN_${normalized}`;
+}
+
+function parseTokenRecords(text: string | undefined): StoredTokenMetadata[] {
+  if (text === undefined || text.trim() === '') return [];
+  const data = JSON.parse(text) as { tokens?: unknown };
+  if (!Array.isArray(data.tokens)) return [];
+  return data.tokens.filter(
+    (t): t is StoredTokenMetadata =>
+      typeof t === 'object' &&
+      t !== null &&
+      typeof (t as StoredTokenMetadata).id === 'string' &&
+      typeof (t as StoredTokenMetadata).name === 'string' &&
+      Array.isArray((t as StoredTokenMetadata).scopes) &&
+      ((t as StoredTokenMetadata).receptionists === 'all' || Array.isArray((t as StoredTokenMetadata).receptionists)) &&
+      typeof (t as StoredTokenMetadata).created_at === 'string',
+  );
+}
+
+function writeSecretValue(home: HomePath, key: string, token: string): void {
+  const target = secretsPath(home);
+  const existing = existsSync(target) ? readFileSync(target, 'utf8') : '';
+  const kept = existing
+    .split('\n')
+    .filter((line, i, all) => !(i === all.length - 1 && line === '') && !isEntryOf(line, key));
+  const text = [...kept, `${key}=${token}`].join('\n');
+  const temp = join(home, `.${SECRETS_FILE}.${randomBytes(8).toString('hex')}.tmp`);
+  const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
+  try {
+    try {
+      writeSync(fd, `${text}\n`);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, target);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+/**
+ * Creates or replaces a named token record (such as `read`): writes its metadata (no secret value)
+ * to `<home>/tokens.json` (0600) and stores its 256-bit secret in `<home>/secrets.env` under a
+ * reserved key.
+ */
+export function createTokenRecord(
+  home: HomePath,
+  input: { name: string; scopes: readonly OperationScope[]; receptionists?: 'all' | readonly string[] },
+  now: Date = new Date(),
+): { token: Secret; record: TokenRecord } {
+  const key = tokenSecretKey(input.name);
+  const raw = randomBytes(32).toString('base64url');
+  const id = tokenIdOf(raw);
+  const receptionists = input.receptionists ?? 'all';
+  const entry: StoredTokenMetadata = {
+    id,
+    name: input.name,
+    scopes: [...input.scopes],
+    receptionists: receptionists === 'all' ? 'all' : [...receptionists],
+    created_at: now.toISOString(),
+  };
+  withHomeLock(home, TOKENS_FILE, () => {
+    writeSecretValue(home, key, raw);
+    const kept = parseTokenRecords(readPrivateFile(home, TOKENS_FILE)).filter((t) => t.name !== input.name);
+    writePrivateFile(home, TOKENS_FILE, `${JSON.stringify({ version: 1, tokens: [...kept, entry] }, null, 2)}\n`);
+  });
+  return {
+    token: Secret.of(raw),
+    record: { id: entry.id, scopes: entry.scopes, receptionists: entry.receptionists },
+  };
+}
+
+/**
+ * Resolves a presented bearer token against the operator token and any records in `<home>/tokens.json`.
+ * Both `secrets.env` and `tokens.json` are re-read whenever their mtime, size or inode changes (B3.22).
+ */
+export function createTokenResolver(home: HomePath): (bearer: string) => Promise<TokenRecord | undefined> {
+  const envFile = secretsPath(home);
+  const metaFile = join(home, TOKENS_FILE);
+  let lastEnv: { stamp: string; entries: Map<string, string> } | undefined;
+  let lastMeta: { stamp: string; records: StoredTokenMetadata[] } | undefined;
+
+  async function readEnvEntries(): Promise<Map<string, string>> {
+    try {
+      const info = await stat(envFile, { bigint: true });
+      const stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (lastEnv?.stamp !== stamp) {
+        lastEnv = { stamp, entries: parseEnv(await readFile(envFile, 'utf8')) };
+      }
+      return lastEnv.entries;
+    } catch {
+      lastEnv = undefined;
+      return new Map();
+    }
+  }
+
+  async function readRecords(): Promise<StoredTokenMetadata[]> {
+    try {
+      const info = await stat(metaFile, { bigint: true });
+      const stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (lastMeta?.stamp !== stamp) {
+        lastMeta = { stamp, records: parseTokenRecords(await readFile(metaFile, 'utf8')) };
+      }
+      return lastMeta.records;
+    } catch {
+      lastMeta = undefined;
+      return [];
+    }
+  }
+
+  return async (bearer: string) => {
+    const entries = await readEnvEntries();
+    const wanted = digest(bearer);
+    const opToken = entries.get(OPERATOR_TOKEN_KEY);
+    if (opToken !== undefined && opToken !== '' && timingSafeEqual(digest(opToken), wanted)) {
+      return { id: tokenIdOf(opToken), scopes: [...OPERATION_SCOPES], receptionists: 'all' };
+    }
+    const records = await readRecords();
+    let matched: TokenRecord | undefined;
+    for (const rec of records) {
+      const secret = entries.get(tokenSecretKey(rec.name));
+      if (secret !== undefined && secret !== '' && timingSafeEqual(digest(secret), wanted)) {
+        matched = { id: rec.id, scopes: rec.scopes, receptionists: rec.receptionists };
+      }
+    }
+    return matched;
   };
 }

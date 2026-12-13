@@ -3,6 +3,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { apiError } from '../control/api/errors.js';
+import type { TokenRecord } from '../home/token.js';
+import { OPERATION_SCOPES, type OperationScope } from '../operations/scopes.js';
 
 const UNAUTHORIZED = { error: 'unauthorized' } as const;
 
@@ -34,9 +36,21 @@ export function bearerToken(header: string | string[] | undefined): string | und
  * or a browser's `ui` token (ui-auth-session), which holds only its record's scopes and receptionists.
  */
 export type BearerCaller =
-  { kind: 'operator' } | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
+  | { kind: 'operator'; id?: string }
+  | { kind: 'token'; id: string; scopes: readonly OperationScope[]; receptionists: 'all' | readonly string[] }
+  | { kind: 'ui'; id: string; scopes: readonly string[]; receptionists: readonly string[] };
 
 const callers = new WeakMap<FastifyRequest, BearerCaller>();
+
+type AuthFailureHandler = (request: FastifyRequest, reply: FastifyReply) => boolean;
+const authFailureHandlers = new WeakMap<FastifyInstance, AuthFailureHandler[]>();
+
+/** Registers a hook invoked on failed bearer auth; returning true means the hook already sent the reply (e.g. 429). */
+export function onAuthFailed(app: FastifyInstance, handler: AuthFailureHandler): void {
+  const list = authFailureHandlers.get(app) ?? [];
+  list.push(handler);
+  authFailureHandlers.set(app, list);
+}
 
 /** The caller of a request that passed the bearer check; undefined on an open route. */
 export function callerOf(request: FastifyRequest): BearerCaller | undefined {
@@ -46,6 +60,8 @@ export function callerOf(request: FastifyRequest): BearerCaller | undefined {
 export interface BearerAuthOptions {
   /** The current operator token; called on every request, so a rotated token takes effect at once. */
   readToken(): Promise<string>;
+  /** Optional token-record resolver (`tokens.json` + `secrets.env`). */
+  resolveBearer?(presented: string): Promise<TokenRecord | undefined>;
   /**
    * Looks a presented token up among the `ui` token records; called on every request after the
    * operator token did not match, so a revoked or expired record is refused at once.
@@ -53,6 +69,10 @@ export interface BearerAuthOptions {
   resolveUiToken?(presented: string): Promise<Omit<Extract<BearerCaller, { kind: 'ui' }>, 'kind'> | undefined>;
   /** Route paths that need no token. Every other route, present or future, needs one. */
   open: readonly string[];
+}
+
+function isFullOperatorRecord(record: TokenRecord): boolean {
+  return record.receptionists === 'all' && OPERATION_SCOPES.every((scope) => record.scopes.includes(scope));
 }
 
 /**
@@ -72,16 +92,30 @@ export function registerBearerAuth(app: FastifyInstance, opts: BearerAuthOptions
     if (presented === undefined) {
       reason = 'no bearer token in the Authorization header';
     } else {
-      let expected: string | undefined;
-      try {
-        expected = await opts.readToken();
-      } catch {
-        // The cause may quote the secrets file; say only that it could not be read.
-        expected = undefined;
-      }
-      if (expected !== undefined && expected !== '' && tokensMatch(presented, expected)) {
-        callers.set(request, { kind: 'operator' });
-        return;
+      let tokenReadable = true;
+      if (opts.resolveBearer !== undefined) {
+        const record = await opts.resolveBearer(presented).catch(() => undefined);
+        if (record !== undefined) {
+          callers.set(
+            request,
+            isFullOperatorRecord(record) ? { kind: 'operator', id: record.id } : { kind: 'token', ...record },
+          );
+          return;
+        }
+      } else {
+        let expected: string | undefined;
+        try {
+          expected = await opts.readToken();
+        } catch {
+          // The cause may quote the secrets file; say only that it could not be read.
+          expected = undefined;
+        }
+        if (expected === undefined || expected === '') {
+          tokenReadable = false;
+        } else if (tokensMatch(presented, expected)) {
+          callers.set(request, { kind: 'operator' });
+          return;
+        }
       }
       const ui =
         opts.resolveUiToken === undefined ? undefined : await opts.resolveUiToken(presented).catch(() => undefined);
@@ -89,11 +123,15 @@ export function registerBearerAuth(app: FastifyInstance, opts: BearerAuthOptions
         callers.set(request, { kind: 'ui', ...ui });
         return;
       }
-      reason = expected === undefined || expected === '' ? 'the operator token could not be read' : 'wrong token';
+      reason = tokenReadable ? 'wrong token' : 'the operator token could not be read';
+    }
+
+    for (const handler of authFailureHandlers.get(app) ?? []) {
+      if (handler(request, reply)) return;
     }
 
     request.log.warn({ method: request.method, route, reason }, 'operator authentication failed');
-    if (route.startsWith('/api/v1/operations/') || route === '/api/v1/openapi.json') {
+    if (route.startsWith('/api/v1/operations/') || route === '/api/v1/openapi.json' || route.startsWith('/mcp')) {
       reply.header('www-authenticate', 'Bearer');
       return apiError(reply, 'unauthorized');
     }

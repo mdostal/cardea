@@ -5,6 +5,7 @@ import { registerStatusAlias } from '../../http/routes/status.js';
 import { createOperationContext } from '../../operations/context.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
 import { EXCLUSIONS } from '../exclusions.js';
+import { operationsForScopes } from '../guards.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
@@ -39,7 +40,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 body: op.input,
                 response: { 200: envelopeResponseSchema },
               },
-              preValidation: checkCaller(op),
+              preValidation: checkCaller(ops, op),
             },
             async (request, reply) => {
               const caller = callerOf(request);
@@ -48,7 +49,9 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 ...deps,
                 via: 'api',
                 actor: 'operator',
-                ...(caller.kind === 'ui' ? { scopes: caller.scopes as readonly OperationScope[] } : {}),
+                ...(caller.kind === 'ui' || caller.kind === 'token'
+                  ? { scopes: caller.scopes as readonly OperationScope[] }
+                  : {}),
               });
               // Keep the existing registry confirmation invariant without parsing transformed input twice.
               if (op.confirm?.required(request.body)) {
@@ -68,13 +71,20 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
   };
 }
 
-// A browser session retains its two session operations and its existing approval prompt.
-function checkCaller(op: AnyOperation) {
+// A browser session retains its two session operations and its existing approval prompt;
+// a scoped token is checked against `operationsForScopes`.
+function checkCaller(ops: OperationRegistry, op: AnyOperation) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header('cache-control', 'no-store');
     const caller = callerOf(request);
     if (!caller) return apiError(reply, 'unauthorized');
     if (caller.kind === 'operator') return;
+    if (caller.kind === 'token') {
+      if (!operationsForScopes(ops, caller.scopes, 'api').some((allowed) => allowed.name === op.name)) {
+        return apiError(reply, 'forbidden');
+      }
+      return;
+    }
     if (op.scopes.includes('admin')) {
       return reply.code(403).send({
         error: { code: 'approval_required', message: 'This needs the operator to approve it at the terminal.' },

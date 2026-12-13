@@ -60,6 +60,7 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, limit }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     return { calls: (await records.listCalls({ limit })).map(base) };
@@ -99,6 +100,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, id }) {
     const records = await ctx.services.callRecords(ctx.home, slug);
     const found = await records.getCall(id);

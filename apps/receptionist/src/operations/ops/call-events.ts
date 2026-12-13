@@ -48,6 +48,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
   output: liveOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug }) {
     const live = await liveCallsOf(ctx, slug);
     const sensitive = maySeeSensitive(ctx);
@@ -173,6 +174,7 @@ export const callsEventsOperation: Operation<typeof eventsInput, typeof eventsOu
   output: eventsOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read_sensitive'],
+  mutates: false,
   async handler(ctx, input) {
     if (!maySeeSensitive(ctx)) throw new OperationError('calls.events needs the read_sensitive scope.');
     const { slug, after_seq: afterSeq, limit, wait_ms: waitMs } = input;

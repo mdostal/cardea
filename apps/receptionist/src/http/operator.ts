@@ -25,7 +25,10 @@ export interface OperatorServerOptions {
    * The routes behind the operator token. With it the listener serves `GET /api/v1/status` and
    * checks the bearer token on every route but `/health`; without it the listener serves `/health` only.
    */
-  api?: StatusRouteDeps & { readToken(): Promise<string> };
+  api?: StatusRouteDeps & {
+    readToken(): Promise<string>;
+    resolveBearer?: BearerAuthOptions['resolveBearer'];
+  };
   control?: FastifyPluginAsync;
   /**
    * The operator UI (ui-auth-session), built by the composition root: its routes, the ones of them
@@ -123,17 +126,23 @@ export function createOperatorServer(opts: OperatorServerOptions): FastifyInstan
   const ui = opts.api === undefined ? undefined : opts.ui;
   const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? [])];
   openLists.set(server, open);
-  if (opts.api !== undefined) {
-    registerBearerAuth(server, {
-      readToken: opts.api.readToken,
-      open: open.map((route) => route.url),
-      ...(ui === undefined ? {} : { resolveUiToken: ui.resolveUiToken }),
-    });
-  }
   registerHealthRoute(server, opts.version);
   if (opts.api !== undefined) {
     if (opts.control) server.register(opts.control);
     else registerStatusRoute(server, opts.api);
+    const apiOpts = opts.api;
+    const authPlugin = Object.assign(
+      async (app: FastifyInstance) => {
+        registerBearerAuth(app, {
+          readToken: apiOpts.readToken,
+          ...(apiOpts.resolveBearer === undefined ? {} : { resolveBearer: apiOpts.resolveBearer }),
+          open: open.map((route) => route.url),
+          ...(ui === undefined ? {} : { resolveUiToken: ui.resolveUiToken }),
+        });
+      },
+      { [Symbol.for('skip-override')]: true },
+    );
+    server.register(authPlugin);
   }
   if (opts.api !== undefined && opts.events !== undefined) {
     registerEventsStreamRoute(server, {

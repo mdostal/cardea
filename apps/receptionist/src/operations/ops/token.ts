@@ -19,6 +19,7 @@ export const tokenRotateOperation: Operation<typeof rotateInput, typeof rotateOu
   output: rotateOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   async handler(ctx, { confirm }) {
     if (confirm.trim() !== ROTATE_SENTENCE) {
       throw new OperationError(`To rotate, confirm with the sentence "${ROTATE_SENTENCE}"; nothing changed.`);

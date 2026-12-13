@@ -21,6 +21,7 @@ export const doctorRunOperation: Operation<typeof doctorInput, typeof doctorOutp
   output: doctorOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     return ctx.services.doctor(ctx.home);
   },

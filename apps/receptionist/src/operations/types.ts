@@ -397,6 +397,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   outputByteCap?: number;
   /** Never empty. Mutating operations need `write` or `admin`. */
   scopes: readonly OperationScope[];
+  /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */
+  mutates: boolean;
   confirm?: OperationConfirm<z.infer<I>>;
   setup?: OperationSetup;
   handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;

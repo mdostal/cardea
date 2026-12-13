@@ -81,6 +81,7 @@ export const talkStartOperation: Operation<typeof startInput, typeof startOutput
   output: startOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { slug, caller_label }) {
     const result = await sessions(ctx).start(ctx.home, { slug, callerLabel: caller_label || 'local' });
     if (!result.ok) throw new OperationError(result.reason);
@@ -104,6 +105,7 @@ export const talkSayOperation: Operation<typeof sayInput, typeof sayOutput> = {
   output: sayOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { session_id, text }) {
     const result = await sessions(ctx).say(ctx.home, { sessionId: session_id, text });
     if (!result.ok) throw new OperationError(result.reason);
@@ -121,6 +123,7 @@ export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
   output: endOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   async handler(ctx, { session_id }) {
     const result = await sessions(ctx).end(ctx.home, { sessionId: session_id });
     if (!result.ok) throw new OperationError(result.reason);
@@ -141,6 +144,7 @@ export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput
   output: voiceOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug }) {
     const talk = ctx.services.talk;
     return { configured: talk === undefined ? false : await talk.voiceConfigured(ctx.home, slug) };
