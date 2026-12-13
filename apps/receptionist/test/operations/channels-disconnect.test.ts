@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createRouteBindings } from '../../src/public/binding.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { CHAT, channelsHome, OTHER } from '../channels/harness.js';
+import { slug } from '../store/fixtures.js';
 
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -17,11 +18,19 @@ describe('C4.23 channels.disconnect', () => {
     /** What was still there when the channel finished its sessions. */
     const finished: { sessions: string[]; entry: boolean; secret: boolean; bindings: number }[] = [];
     let h: Awaited<ReturnType<typeof channelsHome>> | undefined;
+    const homeOf = () => {
+      if (h === undefined) throw new Error('the home is not built yet');
+      return h;
+    };
+    const studioId = async (system: Awaited<ReturnType<typeof openSystemStore>>) => {
+      const row = await system.getReceptionist(slug('studio'));
+      if (row === undefined) throw new Error('studio is not stored');
+      return row.id;
+    };
     const bindingsOf = async () => {
-      const system = await openSystemStore(h!.home);
+      const system = await openSystemStore(homeOf().home);
       try {
-        const row = await system.getReceptionist('studio');
-        return (await system.listRouteBindings(row!.id)).filter((binding) => binding.adapterId === CHAT);
+        return (await system.listRouteBindings(await studioId(system))).filter((binding) => binding.adapterId === CHAT);
       } finally {
         await system.close();
       }
@@ -32,7 +41,7 @@ describe('C4.23 channels.disconnect', () => {
         opts: {
           sessions: 2,
           async onStop() {
-            const home = h!;
+            const home = homeOf();
             finished.push({
               sessions: [...(home.hosts.get(CHAT)?.begun ?? [])],
               entry: (await home.channelsDoc())?.some((entry) => entry.id === CHAT) === true,
@@ -52,8 +61,7 @@ describe('C4.23 channels.disconnect', () => {
     await h.connected.sync();
     const system = await openSystemStore(h.home);
     try {
-      const row = await system.getReceptionist('studio');
-      await createRouteBindings(system).bindRoute({ receptionistId: row!.id } as never, CHAT);
+      await createRouteBindings(system).bindRoute({ receptionistId: await studioId(system) } as never, CHAT);
     } finally {
       await system.close();
     }
