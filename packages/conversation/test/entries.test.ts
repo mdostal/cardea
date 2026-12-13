@@ -61,12 +61,14 @@ describe('B5.20 engine entries', () => {
       'PublicEntrySchema',
       'PublicKnowledgeReader',
       'createBuiltinMemory',
+      'guardedPublicReader',
       'memoryBuiltin',
     ]);
     expect(Object.keys(publicEntry).sort()).toEqual([
       'MEMORY_BUILTIN_ID',
       'PublicEntrySchema',
       'createBuiltinMemory',
+      'guardedPublicReader',
       'memoryBuiltin',
     ]);
     expect(
@@ -91,13 +93,22 @@ describe('B5.20 engine entries', () => {
     // A consumer of the root entry alone loads none of the modules that hold them.
     const rootGraph = runtimeGraph(join(engineSrc, 'index.ts'));
     expect(rootGraph).toContain(join('memory', 'contract.ts'));
-    for (const file of ['public.ts', join('memory', 'public-entry.ts'), join('memory', 'builtin.ts')]) {
+    for (const file of [
+      'public.ts',
+      join('memory', 'public-entry.ts'),
+      join('memory', 'builtin.ts'),
+      join('memory', 'public-reader.ts'),
+    ]) {
       expect(rootGraph, file).not.toContain(file);
     }
     expect(rootGraph.filter((file) => file.startsWith('testing'))).toEqual([]);
     const publicGraph = runtimeGraph(join(engineSrc, 'public.ts'));
     expect(publicGraph).toEqual(
-      expect.arrayContaining([join('memory', 'public-entry.ts'), join('memory', 'builtin.ts')]),
+      expect.arrayContaining([
+        join('memory', 'public-entry.ts'),
+        join('memory', 'builtin.ts'),
+        join('memory', 'public-reader.ts'),
+      ]),
     );
 
     // The manifest offers the subpath, types first.
