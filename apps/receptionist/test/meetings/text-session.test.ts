@@ -17,19 +17,16 @@ describe('shared text session (J3.127)', () => {
     let tickCount = 0;
     let finishCount = 0;
 
-    const base = createScriptedConversation(
-      (history) => {
-        const last = history.at(-1);
-        return { say: `Reply to: ${last?.text ?? ''}` };
-      },
-      'meeting-conv-text-1',
-    );
+    const base = createScriptedConversation((history) => {
+      const last = history.at(-1);
+      return { say: `Reply to: ${last?.text ?? ''}` };
+    }, 'meeting-conv-text-1');
     const conversation = {
       ...base,
       openingLine: 'Hello, AI assistant here.',
       tick() {
         tickCount += 1;
-        base.tick();
+        return base.tick();
       },
       async finish(how: Parameters<typeof base.finish>[0]) {
         finishCount += 1;

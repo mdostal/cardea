@@ -21,7 +21,7 @@ describe('meeting runner: state events and isolation from live calls (J3.07)', (
     });
     const rig = meetingRig([{ id: 'channel.meet-browser', joiner }]);
 
-    const journal = createLiveJournal(rig.bus, { clock: rig.clock });
+    const journal = createLiveJournal(rig.bus, { clock: rig.clock, maxEventsPerSession: 100, graceMs: 60_000 });
     const liveCalls = createLiveCalls({ bus: rig.bus, journal });
 
     try {
