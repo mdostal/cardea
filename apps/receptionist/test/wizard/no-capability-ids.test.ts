@@ -4,7 +4,7 @@
 // with the TypeScript compiler API and reports every string literal, or literal part of a template,
 // that is exactly a capability id. Comments and identifiers are not read: `secrets` is an ordinary
 // variable name. Adapter ids such as `memory.builtin` and answer keys such as `adapters.memory` are
-// not capability ids.
+// not capability ids, and neither is `field: 'email'`, which names an input of an operation.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -26,6 +26,10 @@ const GUARDED = ['wizard', 'settings', 'cli', 'http'];
  */
 const PRESET_TABLE = [join('settings', 'presets.ts'), join('wizard', 'steps', 'core.ts')];
 
+/** True for the value of a property called `field`: the input an option or argument of a command fills. */
+const namesAField = (node: ts.Node): boolean =>
+  ts.isPropertyAssignment(node.parent) && node.parent.initializer === node && node.parent.name.getText() === 'field';
+
 function capabilityIdFindings(src: string): string[] {
   const ids = new Set<string>(CAPABILITY_IDS);
   const findings: string[] = [];
@@ -41,7 +45,8 @@ function capabilityIdFindings(src: string): string[] {
             ts.isTemplateHead(node) ||
             ts.isTemplateMiddle(node) ||
             ts.isTemplateTail(node)) &&
-          ids.has(node.text)
+          ids.has(node.text) &&
+          !namesAField(node)
         ) {
           const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
           findings.push(`${rel}:${line + 1}: ${node.getText(sf)}`);
@@ -101,6 +106,7 @@ describe('R0.16 wizard: capabilities come from the id list', () => {
         'cli/commands/help.ts',
         '// The `numbers` capability is asked last.\nexport const secrets = new Map<string, string>();\n',
       ],
+      ['cli/commands/contacts.ts', "export const option = { flags: '--email <address>', field: 'email' };\n"],
       ['settings/presets.ts', "export const asks = (capability: string) => capability === 'memory';\n"],
     ];
     for (const [path = '', contents = ''] of accepted) {

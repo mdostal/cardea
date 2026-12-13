@@ -76,7 +76,7 @@ export const BUSY_TIMEOUT_MS = 5000;
 
 /**
  * Opens (or creates, mode 0600 given at open) the SQLite file at `path`. Every connection sets
- * WAL, `busy_timeout` and `foreign_keys`, enables defensive mode and refuses ATTACH, so a Store
+ * WAL, `busy_timeout`, `foreign_keys` and `secure_delete`, enables defensive mode and refuses ATTACH, so a Store
  * reaches exactly one file. With `applicationId`, a file this call created is stamped with it and
  * an existing file must already carry it, otherwise the open fails.
  */
@@ -91,7 +91,28 @@ export async function openStore(path: string, opts: { applicationId?: number } =
     db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
     db.exec('pragma journal_mode = wal');
     db.exec('pragma foreign_keys = on');
+    // Deleted text is overwritten, not left in free pages: erasing a person must leave no bytes of them.
+    db.exec('pragma secure_delete = on');
     if (opts.applicationId !== undefined) checkApplicationId(db, path, opts.applicationId, created);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return wrap(db, new Serial(), { open: true }, 0);
+}
+
+/**
+ * Opens an existing file for reading only. It never takes the write lock, so it can be asked often
+ * beside a live call's own writes; it creates and migrates nothing, and a write on it fails.
+ */
+export async function openStoreForReading(path: string, opts: { applicationId: number }): Promise<Store> {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    db.setAuthorizer((action) =>
+      action === sqliteConstants.SQLITE_ATTACH ? sqliteConstants.SQLITE_DENY : sqliteConstants.SQLITE_OK,
+    );
+    db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    checkApplicationId(db, path, opts.applicationId, false);
   } catch (error) {
     db.close();
     throw error;
@@ -227,4 +248,23 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
         db.close();
       }),
   };
+}
+
+/**
+ * Empties the write-ahead log, so text that was deleted is in no file. Another process may hold the
+ * log for a moment, so it is tried a few times; false when it never got free.
+ */
+export async function clearWriteAheadLog(db: Store): Promise<boolean> {
+  // SQLite waits without giving the process a turn, so it waits briefly and the pauses are ours.
+  await db.exec('pragma busy_timeout = 50');
+  try {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const row = await db.get<{ busy: number }>('pragma wal_checkpoint(truncate)');
+      if (Number(row?.busy ?? 0) === 0) return true;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return false;
+  } finally {
+    await db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  }
 }

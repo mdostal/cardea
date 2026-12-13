@@ -16,10 +16,15 @@ export function channelKindOf(descriptor: AdapterDescriptor<string>): ChannelKin
   return (descriptor as { channelKind?: unknown }).channelKind === 'message' ? 'message' : 'live';
 }
 
+/** True when `descriptor` is of the channel capability at all. */
+export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
+  return descriptor.capability === 'channel';
+}
+
 /**
  * What a text channel is created with besides its scope and settings: the values `runTextChannel`
  * takes (channels plan 4.1). A descriptor's `create` hands it on: `runTextChannel(parts, context)`.
- * `src/channels/connected.ts` passes it as the third argument of `create`, which the engine's
+ * `src/core/connected-channels.ts` passes it as the third argument of `create`, which the engine's
  * descriptor type leaves out, so a descriptor that ignores it still fits.
  */
 export interface ChannelContext extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events'> {

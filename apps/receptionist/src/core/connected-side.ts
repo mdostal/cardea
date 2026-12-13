@@ -9,12 +9,6 @@
 // session and not before, under the channel's id: the same host, guard, limits and live side as a
 // phone call. Nothing here reads what a party wrote.
 import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
-import {
-  type ConnectedChannels,
-  type ConnectedChannelView,
-  type ConnectedSettings,
-  createConnectedChannels,
-} from '../channels/connected.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { HomePath } from '../home/resolve.js';
@@ -24,6 +18,12 @@ import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import type { HomeRuntime } from './adapters.js';
+import {
+  type ConnectedChannels,
+  type ConnectedChannelView,
+  type ConnectedSettings,
+  createConnectedChannels,
+} from './connected-channels.js';
 import type { LiveSide } from './live-side.js';
 import { openReceptionistRuntime, type StoredSettingsAccess } from './receptionist-runtime.js';
 

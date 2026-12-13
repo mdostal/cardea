@@ -51,6 +51,8 @@ describe('audit (B2.5)', () => {
       ['via', 'TEXT'],
       ['client', 'TEXT'],
       ['token_id', 'TEXT'],
+      // How much an erase or a retention sweep deleted (0010_audit_counts.sql).
+      ['counts_json', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -77,6 +79,7 @@ describe('audit (B2.5)', () => {
         reason: null,
         via: 'cli',
         client: null,
+        counts_json: null,
         token_id: null,
       },
     ]);

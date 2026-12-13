@@ -7,15 +7,16 @@
 // changed audience is what the next `audience()` call returns, with no restart. Stopping aborts each
 // signal once and waits for `run` to settle, so a runner finishes its open sessions first.
 //
-// Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
+// It reads the settings, so it lives with the composition and not under `channels/`, which the
+// visitor-facing model reaches (B5.27). Nothing here talks to a platform: the adapter does, inside `run`. Reasons are fixed texts or an
 // adapter's own error message; nothing a party wrote is kept.
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
+import { type ChannelContext, channelKindOf } from '../channels/kind.js';
+import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import { channelProblem } from '../settings/channels.js';
 import { type Audience, type ChannelEntry, TEXT_LIMITS, type TextLimits } from '../settings/schema.js';
-import { type ChannelContext, channelKindOf } from './kind.js';
-import type { TextChannelLimits } from './text/limits.js';
 
 export type ChannelState = 'running' | 'failed' | 'not_started';
 

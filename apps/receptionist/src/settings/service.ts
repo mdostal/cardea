@@ -23,7 +23,13 @@ import {
   writeAudit,
 } from '../log/audit.js';
 import { redact } from '../log/redact.js';
-import type { ChangeBy, SettingsChangeResult, SettingsServices, SettingsView } from '../operations/types.js';
+import type {
+  ChangeBy,
+  ChannelSettings,
+  SettingsChangeResult,
+  SettingsServices,
+  SettingsView,
+} from '../operations/types.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -48,12 +54,14 @@ import {
 } from './safety.js';
 import {
   type AdapterChoice,
-  type Audience,
   CHANNELS_MAX,
   type ChannelEntry,
   LEVELS,
   parseSettingsDocument,
+  RETENTION_DAYS_MAX,
+  type RetentionSettings,
   RULE_BLOCK_NAME,
+  retentionOf,
   type SettingsDocument,
   SettingsError,
   TEXT_LIMITS,
@@ -256,6 +264,19 @@ const recordingFlag = (field: 'per_call_override' | 'announce'): Settable<boolea
   write: (document, value) => ({ ...document, recording: { ...document.recording, [field]: value } }),
 });
 
+/** A retention period: a shorter one deletes data sooner, so it needs a confirmation. */
+const retentionDays = (field: keyof RetentionSettings): Settable<number | null> => ({
+  allowed: `a whole number of days from 1 to ${RETENTION_DAYS_MAX}, or keep`,
+  parse: (value) => {
+    if (value === 'keep') return null;
+    const days = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : Number.NaN;
+    return days <= RETENTION_DAYS_MAX ? days : INVALID;
+  },
+  read: (document) => retentionOf(document)[field],
+  write: (document, value) => ({ ...document, retention: { ...retentionOf(document), [field]: value } }),
+  raises: (from, to) => to !== null && (from === null || to < from),
+});
+
 /** A change of the safety block: audited as the rules hash before and after, never the text. */
 const safetyChange = (
   auditKey: 'rules_version' | 'operator_segments',
@@ -311,6 +332,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<boolean | null>,
   'recording.per_call_override': recordingFlag('per_call_override'),
   'recording.announce': recordingFlag('announce'),
+  'retention.transcripts_days': retentionDays('transcripts_days'),
+  'retention.contacts_days': retentionDays('contacts_days'),
+  'retention.recordings_days': retentionDays('recordings_days'),
   'safety.rules_version': safetyChange('rules_version', {
     allowed: `${SHIPPED_RULES_VERSIONS.join(' or ')} (the rules versions this build ships)`,
     parse: (value, { safety }) => {
@@ -403,6 +427,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     },
     { setting: 'recording.per_call_override', value: document.recording.per_call_override },
     { setting: 'recording.announce', value: document.recording.announce },
+    ...Object.entries(retentionOf(document)).map(([field, days]) => ({
+      setting: `retention.${field}`,
+      value: days ?? 'keep',
+    })),
     { setting: 'safety.rules_version', value: document.safety.rules_version },
     {
       setting: 'safety.rules_hash',
@@ -490,24 +518,7 @@ interface Change {
   audit: (by: { receptionistId: string }) => AuditRow;
 }
 
-/** One change of a receptionist's connected text channels (channels plan 4.2, 4.9). */
-export type ChannelChange =
-  | { kind: 'connect'; settings: Record<string, unknown> }
-  | { kind: 'audience'; audience: Audience }
-  | { kind: 'disconnect' };
-
-export interface SettingsService extends SettingsServices {
-  /**
-   * Adds, narrows or widens, or removes one `channels` entry. Connecting and widening to `guests`
-   * need a person at an interactive terminal; narrowing and removing need a confirmation. A new
-   * entry always starts `operator_only`. The audit row names the adapter, never its settings.
-   */
-  setChannel(
-    home: HomePath,
-    input: { slug: Slug; adapter: string; change: ChannelChange },
-    by: ChangeBy,
-  ): Promise<SettingsChangeResult>;
-
+export interface SettingsService extends SettingsServices, ChannelSettings {
   /**
    * Stores one rule block under `response_rules` (for example `screening`). The block must carry
    * its own `version`; the other keys of the document are left as they are (B5.7). The audit row
@@ -600,7 +611,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         if (raised && key === 'response_rules.may_respond' && !(by.via === 'cli' && by.confirmedVia === 'prompt')) {
           throw needsAPerson(key);
         }
-        if (raised && by.confirmedVia === undefined) throw needsConfirmation(`raising ${key}`);
+        if (raised && by.confirmedVia === undefined)
+          throw needsConfirmation(`${key.startsWith('retention.') ? 'shortening' : 'raising'} ${key}`);
         const next = settable.write(current, to);
         const { audited } = settable;
         const values = audited

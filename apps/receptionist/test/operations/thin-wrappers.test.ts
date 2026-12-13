@@ -6,15 +6,19 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Command } from 'commander';
+import Fastify from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
 import { registerCommands as registerChannels } from '../../src/cli/commands/channels.js';
+import { registerCommands as registerDataHandling } from '../../src/cli/commands/data-handling.js';
 import { registerCommands as registerDevPhone } from '../../src/cli/commands/dev-phone.js';
 import { registerCommands as registerDoctor } from '../../src/cli/commands/doctor.js';
 import { registerCommands as registerKnowledge } from '../../src/cli/commands/knowledge.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
 import { QUOTED_HEADER } from '../../src/cli/output.js';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { registerBearerAuth } from '../../src/http/auth.js';
 import { bindCliRuntime, operationOf, operationsOf, registerOperationCommand } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS, type CommandExclusion } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
@@ -235,6 +239,54 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     });
     // Only the operator's own words are public, so no field is marked as outside text.
     expect(operations.untrustedPaths('knowledge.public')).toEqual([]);
+  });
+
+  it('erasing and exporting need an approval over the API, and the sweep is an operation (M5.77)', async () => {
+    const program = new Command('cardea');
+    registerDataHandling(program);
+    expect(leaves(program).map(({ path, command }) => [path, operationOf(command)])).toEqual([
+      ['contacts forget', 'contacts.forget'],
+      ['memory export', 'memory.export'],
+      ['retention run', 'retention.run'],
+    ]);
+    const surfaces = { cli: true, api: true, mcp: true };
+    const gated = { surfaces, class: 'approval_required', scopes: ['admin'], mutates: true };
+    expect(operations.get('contacts.forget')).toMatchObject(gated);
+    expect(operations.get('memory.export')).toMatchObject(gated);
+    expect(operations.get('retention.run')).toMatchObject({ surfaces, scopes: ['write'], mutates: true });
+
+    const f = await homeWith(['studio']);
+    const opened: string[] = [];
+    const app = Fastify();
+    registerBearerAuth(app, { readToken: async () => 'test-token', open: [] });
+    await app.register(
+      createApiPlugin(operations, {
+        home: f.home,
+        services: {
+          ...f.services,
+          dataHandling: async () => {
+            opened.push('data');
+            throw new Error('nothing may be opened before the approval');
+          },
+        },
+      }),
+    );
+    for (const [name, input] of [
+      ['contacts.forget', { slug: 'studio', phone: '+15555550123' }],
+      ['memory.export', { slug: 'studio', to: join(f.home, 'exports', 'all.jsonl') }],
+    ] as const) {
+      const url = `/api/v1/operations/${name}`;
+      const headers = { authorization: 'Bearer test-token' };
+      // A caller that says it is confirmed is refused; the request itself only waits for a person.
+      const confirmed = await app.inject({ method: 'POST', url, headers, payload: { ...input, confirmed: true } });
+      expect(confirmed.statusCode, name).toBe(400);
+      const asked = await app.inject({ method: 'POST', url, headers, payload: input });
+      expect(asked.statusCode, name).toBe(202);
+      expect(asked.json().data.pending_approval.id, name).toBeTypeOf('string');
+    }
+    expect(opened).toEqual([]);
+    expect(existsSync(join(f.home, 'exports'))).toBe(false);
+    await app.close();
   });
 
   it('doctor --fix calls the operation that repairs; doctor alone only reads', () => {

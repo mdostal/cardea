@@ -2,16 +2,16 @@
 // than eight entries, a repeated id, an unknown key. Whether an entry names a text channel this
 // build has, with settings that adapter accepts, needs the registry, so it is checked here. A fault
 // names the entry, never a value. It is not part of `settingsProblem`: one bad channel is reported
-// by `status` and `doctor` and does not stop the receptionist (src/channels/connected.ts).
+// by `status` and `doctor` and does not stop the receptionist (src/core/connected-channels.ts).
 import type { Registry } from '@cardea/conversation';
-import { channelKindOf } from '../channels/kind.js';
+import { channelKindOf, isChannel } from '../channels/kind.js';
 import type { ChannelEntry, SettingsDocument } from './schema.js';
 
 /** Why one connected channel cannot run with this build's registry, or undefined. */
 export function channelProblem(entry: ChannelEntry, registry: Registry): string | undefined {
   const adapter = registry.get(entry.id);
   if (adapter === undefined) return `unknown adapter ${entry.id}`;
-  if (adapter.capability !== 'channel') return `${entry.id} is not a channel adapter`;
+  if (!isChannel(adapter)) return `${entry.id} is not a channel adapter`;
   if (channelKindOf(adapter) !== 'message') {
     return `${entry.id} is a live channel; only text channels can be connected`;
   }

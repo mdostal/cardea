@@ -18,6 +18,7 @@ import {
   channelsDisconnectOperation,
   channelsListOperation,
 } from './ops/channels.js';
+import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import { knowledgePublicOperation } from './ops/knowledge.js';
@@ -93,6 +94,9 @@ export const ALL_OPERATIONS = [
   callsLiveForwardOperation,
   callsLiveEndOperation,
   knowledgePublicOperation,
+  contactsForgetOperation,
+  memoryExportOperation,
+  retentionRunOperation,
   wizardNextOperation,
   numbersSearchOperation,
   numbersBuyOperation,

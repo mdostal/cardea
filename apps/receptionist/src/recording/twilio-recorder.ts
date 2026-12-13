@@ -9,6 +9,8 @@
 //          is the recording id. `dual` keeps the caller and the receptionist on separate channels.
 //   stop   calls(callSid).recordings(recordingSid).update({ status: 'stopped' })
 //          POST …/Calls/{callSid}/Recordings/{recordingSid}.json; ends the recording at once.
+//   delete recordings(recordingSid).remove()
+//          DELETE /2010-04-01/Accounts/{sid}/Recordings/{recordingSid}.json; the audio is gone for good.
 // NOT VERIFIED ON A LIVE CALL: the pages say nothing about starting a recording this way while the
 // call is inside <Connect><ConversationRelay>. The story's manual check settles it; if the carrier
 // refuses, `start` fails, the call keeps a transcript only and the call record says so.
@@ -45,7 +47,7 @@ export interface TwilioRecorderDeps {
 const CALL_SID = /^[A-Za-z0-9_-]{1,64}$/;
 const RECORDING_SID = /^[A-Za-z0-9]{1,64}$/;
 
-function failure(operation: 'start' | 'stop', error: unknown): CallRecorderError {
+function failure(operation: 'start' | 'stop' | 'delete', error: unknown): CallRecorderError {
   if (error instanceof CallRecorderError) return error;
   const status = (error as { status?: unknown } | null)?.status;
   const refused = typeof status === 'number' && status >= 400 && status < 500;
@@ -97,6 +99,18 @@ export function createTwilioRecorder(deps: TwilioRecorderDeps): CallRecorder {
         // Gone already: the call ended, and its recording with it.
         if ((error as { status?: unknown } | null)?.status === 404) return;
         throw failure('stop', error);
+      }
+    },
+    async delete(recordingId) {
+      if (!RECORDING_SID.test(recordingId)) {
+        throw new CallRecorderError('invalid', 'That is not a carrier recording id.');
+      }
+      try {
+        await (await client()).recordings(recordingId).remove();
+      } catch (error) {
+        // Deleted before, by an earlier run or in the carrier's console.
+        if ((error as { status?: unknown } | null)?.status === 404) return;
+        throw failure('delete', error);
       }
     },
   };

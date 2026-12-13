@@ -3,12 +3,12 @@
 // the `channels` services over them, and the CLI, the operator API and MCP over the real operations
 // with terminal approvals. Nothing reaches a network; the token typed at the "terminal" is invented.
 import { Secret } from '@cardea/conversation';
-import { createConnectedChannels } from '../../src/channels/connected.js';
-import { createChannelsServices } from '../../src/channels/services.js';
 import type { ConversationHost } from '../../src/contracts/channel.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
+import { createChannelsServices } from '../../src/core/channels-services.js';
+import { createConnectedChannels } from '../../src/core/connected-channels.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices, TerminalSecretField } from '../../src/operations/types.js';

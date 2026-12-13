@@ -94,8 +94,9 @@ describe('M5.10 receptionist knowledge graph isolation', () => {
       // search
       const alphaSearch = await alphaGraph.search(rareWord);
       const betaSearch = await betaGraph.search(rareWord);
-      expect(alphaSearch.map((h) => h.node.id)).toEqual(['note-alpha']);
-      expect(betaSearch.map((h) => h.node.id)).toEqual(['note-beta']);
+      // Operator search sees the receptionist's own nodes, its public entries among them, and never the other's.
+      expect(alphaSearch.map((h) => h.node.id).sort()).toEqual(['note-alpha', 'pub-alpha']);
+      expect(betaSearch.map((h) => h.node.id).sort()).toEqual(['note-beta', 'pub-beta']);
 
       // public().search
       const alphaPublic = await alpha.public().search!(rareWord);

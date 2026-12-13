@@ -95,7 +95,7 @@ describe('migrations (B2.1, B2.4)', () => {
       .filter((f) => f.endsWith('.sql'))
       .map((f) => f.slice(0, 4))
       .sort();
-    expect(shipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009']);
+    expect(shipped).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010']);
     writeFileSync(join(migrations, '0099_notes.sql'), 'create table notes (id text primary key) strict;\n');
     const planted = await openStore(receptionistDbPath(home, 'bravo'));
     await planted.exec('create table notes (other integer)');

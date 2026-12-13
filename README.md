@@ -240,7 +240,7 @@ Read these before you put real calls or secrets into Cardea.
 
 - **File modes protect against other local users only.** The instance home is created with directories at mode 0700 and files at 0600. That keeps other accounts on the machine out; it does not protect against root or anything that runs as your own user.
 - **Everything is unencrypted at rest.** The stores (`instance.db`, each `cardea.db`), `secrets.env` and the operator token are plain files. Nothing is encrypted at rest; use full-disk encryption if the machine needs it.
-- **Deleting is not secure erase.** Removing a secret, a message, a call record or a receptionist deletes it through SQLite or the file system; the bytes may stay on disk, in SQLite free pages and in backups until they are overwritten.
+- **Deleting is not secure erase.** Removing a secret, a message, a call record or a receptionist deletes it through SQLite or the file system; the bytes may stay on disk and in backups. Deleted rows are overwritten in the database files, but not in file system snapshots or copies. See `docs/data-handling.md` for erasing one person.
 - **Adapters are trusted in-process code.** An adapter runs in the Cardea process with its full rights; the boundary tests are a lint, not a sandbox. There is no dynamic loading: the adapters of a build are the static `ADAPTERS` list in `apps/receptionist/src/adapters/index.ts`, nothing is loaded from a path, a directory listing or the environment, and a new adapter means a code change that goes through review.
 - **Secrets in environment variables are visible.** A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`; prefer the interactive prompt or a `_FILE` file.
 
@@ -429,9 +429,12 @@ cardea messages read <slug> <id>   # marks it read; audited as message_read
 cardea calls list <slug>
 cardea calls show <slug> <id>   # summary and transcript need read_sensitive
 cardea knowledge public <slug>   # exactly what a caller could hear (docs/memory.md)
+cardea contacts forget <slug> --phone <number>   # erases one person (docs/data-handling.md)
+cardea memory export <slug> --to <file>
+cardea retention run <slug> --dry-run
 ```
 
-Every command takes `--home` and `--json`. What a caller said (caller name, callback number, reason, note, summary, transcript text) is untrusted data: the operations mark those fields, plain-text output prints them quoted and escaped under a `Quoted caller text:` header after the other fields, and the API and MCP return them in a separate `untrusted` field (see `docs/control-surfaces.md`). Retention and deletion of these records come in E5; until then they are kept.
+Every command takes `--home` and `--json`. What a caller said (caller name, callback number, reason, note, summary, transcript text) is untrusted data: the operations mark those fields, plain-text output prints them quoted and escaped under a `Quoted caller text:` header after the other fields, and the API and MCP return them in a separate `untrusted` field (see `docs/control-surfaces.md`). They are kept until you erase a person or set a retention period (see `docs/data-handling.md`).
 
 Before opening a PR:
 

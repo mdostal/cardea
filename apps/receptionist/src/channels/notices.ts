@@ -9,7 +9,6 @@
 // throws is logged without any text and changes nothing. Text written back to a notice is never a
 // command; nothing here reads it.
 import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
-import type { ConnectedChannels } from './connected.js';
 
 /** The longest summary a notice carries, in characters (code points). */
 export const NOTICE_SUMMARY_MAX = 500;
@@ -17,10 +16,17 @@ export const NOTICE_SUMMARY_MAX = 500;
 /** Why a conversation that ended without a message still needs the operator. */
 const ATTENTION = new Set(['forward_failed', 'operator_unavailable', 'limit_reached']);
 
+/** The running channels of one receptionist, as far as a notice needs them. */
+export interface NoticeChannels {
+  running(
+    audience: 'operator_only',
+  ): readonly { id: string; instance: { notify?(notice: { text: string }): Promise<void> } }[];
+}
+
 export interface NoticeDeps {
   bus: Pick<ConversationEventBus, 'subscribeAll'>;
   /** The running connected channels of a receptionist. */
-  channelsOf(slug: string): Pick<ConnectedChannels, 'running'> | undefined;
+  channelsOf(slug: string): NoticeChannels | undefined;
   /** Whether the receptionist's `notices.include_summary` is on as stored now. */
   includeSummary(slug: string): Promise<boolean>;
   /** The stored summary of a taken message; read only when the summary is on. */

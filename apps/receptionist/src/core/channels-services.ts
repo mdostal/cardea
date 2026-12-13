@@ -10,24 +10,25 @@
 // service (a CLI call while `cardea start` runs elsewhere) changes the settings only; the running
 // service reads them again within seconds and starts or stops the channel itself.
 import type { AdapterDescriptor, Registry, Secret } from '@cardea/conversation';
-import type { HomeRuntime } from '../core/adapters.js';
+import { channelKindOf } from '../channels/kind.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
   ChangeBy,
   ChannelChangeResult,
   ChannelRow,
+  ChannelSettings,
   ChannelsListResult,
   ChannelsServices,
   TerminalSecretField,
 } from '../operations/types.js';
-import { receptionistSettings, type SettingsService } from '../settings/service.js';
+import { receptionistSettings } from '../settings/service.js';
 import { openSystemStore } from '../store/system-store.js';
-import type { ConnectedChannels } from './connected.js';
-import { channelKindOf } from './kind.js';
+import type { HomeRuntime } from './adapters.js';
+import type { ConnectedChannels } from './connected-channels.js';
 
 export interface ChannelsServicesDeps {
   registry: Registry;
-  settings: Pick<SettingsService, 'setChannel'>;
+  settings: ChannelSettings;
   /** Opens a home for its secrets; the caller's mechanism. */
   open(home: HomePath): HomeRuntime;
   /** The running channels of `slug` in this process, when it is the running service. */
@@ -76,7 +77,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
   };
 
   const changed = (
-    result: Awaited<ReturnType<SettingsService['setChannel']>>,
+    result: Awaited<ReturnType<ChannelSettings['setChannel']>>,
     adapter: string,
     lines: string[],
   ): ChannelChangeResult =>

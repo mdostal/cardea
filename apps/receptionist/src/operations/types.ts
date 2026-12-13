@@ -6,6 +6,7 @@ import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
+import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
@@ -371,6 +372,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * Absent in a stub; `knowledge.public` then fails naming why.
    */
   publicKnowledge?(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
+  /**
+   * Erasing one person, exporting knowledge and the retention sweep of one receptionist. The caller
+   * closes it. Absent in a stub, where those operations fail naming why.
+   */
+  dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
@@ -444,6 +450,26 @@ export interface ChannelsServices {
   disconnect(home: HomePath, input: { slug: Slug; adapter: string }, by: ChangeBy): Promise<ChannelChangeResult>;
 }
 
+/** One change of a receptionist's connected text channels (channels plan 4.2, 4.9). */
+export type ChannelChange =
+  | { kind: 'connect'; settings: Record<string, unknown> }
+  | { kind: 'audience'; audience: 'operator_only' | 'guests' }
+  | { kind: 'disconnect' };
+
+/** The settings half of the `channels` operations. */
+export interface ChannelSettings {
+  /**
+   * Adds, narrows or widens, or removes one `channels` entry. Connecting and widening to `guests`
+   * need a person at an interactive terminal; narrowing and removing need a confirmation. A new
+   * entry always starts `operator_only`. The audit row names the adapter, never its settings.
+   */
+  setChannel(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; change: ChannelChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
 /** The `system_audit` kinds about browser sessions. */
 export type UiAuditKind = 'ui_pairing_locked' | 'ui_session_created' | 'ui_session_revoked';
 
@@ -451,6 +477,11 @@ export interface OperationContext {
   readonly home: HomePath;
   readonly actor: AuditActor;
   readonly via: OperationVia;
+  /**
+   * The surface an approved call was asked for on. An approval runs at the terminal (`via` is `cli`), but
+   * what a request from the API or MCP may name, such as a file, stays limited as it was for that surface.
+   */
+  readonly requestedVia?: OperationVia;
   /** How the caller confirmed this call, when it did; a handler passes it on to the audit row. */
   readonly confirmedVia?: ConfirmedVia;
   /** The MCP clientInfo.name (sanitized, capped at 64 chars) when called over MCP. */
@@ -474,6 +505,11 @@ export interface OperationContext {
    * takes a receptionist some other way, asks `mayReach`.
    */
   readonly receptionists?: readonly string[];
+}
+
+/** The surface whose limits apply to this call: the one it was asked for on, when it was approved later. */
+export function surfaceOf(ctx: OperationContext): OperationVia {
+  return ctx.requestedVia ?? ctx.via;
 }
 
 /** True when the caller may act on and read the receptionist `slug`. */
@@ -510,6 +546,11 @@ export interface OperationSetup {
 export interface OperationConfirm<I> {
   required(input: I): boolean;
   describe(input: I): string;
+  /**
+   * What this call would do to what is stored now, as fixed text and counts, shown to the person at the
+   * terminal before they confirm or approve. It changes nothing; a throw ends the call unconfirmed.
+   */
+  preview?(ctx: OperationContext, input: I): Promise<string>;
   scriptable: boolean | ((input: I) => boolean);
 }
 

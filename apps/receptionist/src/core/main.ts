@@ -10,9 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
-import type { ConnectedChannelView } from '../channels/connected.js';
 import { createNoticeDispatcher } from '../channels/notices.js';
-import { createChannelsServices } from '../channels/services.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
@@ -41,7 +39,13 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { textLimitsOf } from '../settings/schema.js';
-import { createSettingsChooser, createSettingsServices, receptionistSettings } from '../settings/service.js';
+import {
+  createSettingsChooser,
+  createSettingsServices,
+  readSettings,
+  receptionistSettings,
+} from '../settings/service.js';
+import { readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { readTunnelStatus } from '../tunnel/status.js';
@@ -57,7 +61,10 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
+import { createChannelsServices } from './channels-services.js';
+import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
+import { hasRetentionPeriod, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   coreServices,
@@ -208,6 +215,7 @@ export function instanceServices(
       bind: (home, slug) => phone.bind(home, slug),
     },
     tunnelStatus: readTunnelStatus,
+    dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -349,9 +357,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           settings: mechanism.stored,
           live,
           async read(slug) {
-            const stored = await receptionistSettings(home, slug);
-            if (!stored.ok) throw new Error(stored.reason);
-            return { channels: stored.settings.document.channels ?? [], text: textLimitsOf(stored.settings.document) };
+            // Asked every few seconds while calls are live, so it must never take a write lock.
+            const { document } = await readReceptionistFile(home, slug, readSettings);
+            return { channels: document.channels ?? [], text: textLimitsOf(document) };
           },
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
           warn: warnFor,
@@ -413,8 +421,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           bus,
           channelsOf: (slug) => connected.get(slug),
           async includeSummary(slug) {
-            const stored = await receptionistSettings(home, slug as Slug);
-            return stored.ok && stored.settings.document.notices?.include_summary === true;
+            const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
+            return document.notices?.include_summary === true;
           },
           async summary(slug, messageId) {
             const parsed = parseSlug(slug);
@@ -544,6 +552,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   }
 
   operatorUrl = urlOf(listeners.operator);
+  // What is older than a receptionist's retention period is deleted now and once a day.
+  const retention: RetentionSchedule = startRetention({
+    receptionists: () => receptionistStatus(home),
+    expires: (slug) => hasRetentionPeriod(home, slug),
+    open: (slug) => openDataHandling(mechanism, home, slug),
+    log: logger,
+  });
+
   return {
     operatorUrl,
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
@@ -559,6 +575,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
+        await retention.stop();
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.

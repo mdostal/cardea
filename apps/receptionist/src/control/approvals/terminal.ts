@@ -56,6 +56,7 @@ export function createTerminalApprovals(deps: TerminalApprovalsDeps): ApprovalsP
         via: 'cli',
         actor: 'operator',
         confirmedVia: 'prompt',
+        requestedVia: record.surface,
         services: deps.services,
         ...(opts?.secrets === undefined ? {} : { secrets: opts.secrets }),
       });
