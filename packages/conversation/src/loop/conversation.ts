@@ -112,6 +112,13 @@ export interface ConversationConfig {
   modelTimeoutMs?: number;
 }
 
+/**
+ * A line exchanged while the model is not the one answering: a turn of the other party, or what was
+ * said to them. `counted` marks a party turn that already went through `handler`, which counted it,
+ * and was aborted before it was answered.
+ */
+export type ExchangedLine = { party: Turn; counted?: boolean } | { said: string };
+
 /** One live conversation with one contact. */
 export interface Conversation {
   readonly sessionId: string;
@@ -122,6 +129,14 @@ export interface Conversation {
   tick(): GuardVerdict | undefined;
   /** The caller cut the last reply short; history keeps only what was heard. */
   noteInterrupted(heardText: string): void;
+  /**
+   * Adds a line exchanged outside a model turn to the history, as it happens: the other party's as
+   * `party`, whatever was said to them as `assistant`. The model is not called, and the line is
+   * history only: never a rule, a notice or a context part. The limits and the monitor see a party
+   * line as they see any turn; a verdict that ends the conversation ends it here too and is
+   * returned, with the line to close with in `outcome().finalLine`. Ignored once the conversation ended.
+   */
+  noteExchange(line: ExchangedLine): GuardVerdict | undefined;
   outcome(): ConversationOutcome | undefined;
   state(): Readonly<ConversationState>;
   /** Ends the conversation from outside; returns the outcome, or the existing one when it had already ended. */
@@ -302,10 +317,30 @@ export async function createConversation(
     }
   };
 
-  async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
+  /** Counts a party turn, the elapsed time and its DTMF digits, and asks the monitor about it. */
+  const countTurn = (turn: Turn): { limitBreach?: GuardVerdict; monitorVerdict?: GuardVerdict } => {
     const now = cfg.clock.now();
     lastActivity = now;
     turns += 1;
+    const limitVerdicts: (GuardVerdict | undefined)[] = [
+      counter.note({ type: 'turn' }),
+      counter.note({ type: 'elapsed', ms: now - startedAt }),
+    ];
+    const monitorVerdicts: (GuardVerdict | undefined)[] = [observe({ type: 'turn', sessionId, turn })];
+    for (const part of turn.parts) {
+      if (part.type !== 'dtmf') continue;
+      monitorVerdicts.push(observe({ type: 'dtmf', sessionId, digits: part.digits }));
+      for (const _digit of part.digits) {
+        counters.dtmf += 1;
+        limitVerdicts.push(counter.note({ type: 'dtmf', atMs: now }));
+      }
+    }
+    const limitBreach = merge(...limitVerdicts);
+    const monitorVerdict = merge(...monitorVerdicts);
+    return { ...(limitBreach ? { limitBreach } : {}), ...(monitorVerdict ? { monitorVerdict } : {}) };
+  };
+
+  async function* runTurn(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
     const party = partyLine(turn);
 
     /** Ends the conversation with a scripted line: one reply, then the end event. */
@@ -328,22 +363,8 @@ export async function createConversation(
     }
 
     // 1. Count the turn, the elapsed time and the DTMF digits; ask the monitor.
-    const limitVerdicts: (GuardVerdict | undefined)[] = [
-      counter.note({ type: 'turn' }),
-      counter.note({ type: 'elapsed', ms: now - startedAt }),
-    ];
-    const monitorVerdicts: (GuardVerdict | undefined)[] = [observe({ type: 'turn', sessionId, turn })];
-    for (const part of turn.parts) {
-      if (part.type !== 'dtmf') continue;
-      monitorVerdicts.push(observe({ type: 'dtmf', sessionId, digits: part.digits }));
-      for (const _digit of part.digits) {
-        counters.dtmf += 1;
-        limitVerdicts.push(counter.note({ type: 'dtmf', atMs: now }));
-      }
-    }
-    const limitBreach = merge(...limitVerdicts);
+    const { limitBreach, monitorVerdict } = countTurn(turn);
     if (limitBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', limitBreach);
-    const monitorVerdict = merge(...monitorVerdicts);
     if (monitorVerdict) {
       const closes = closing(monitorVerdict);
       if (closes) return yield* close(closes.line, closes.action, 'guard', monitorVerdict);
@@ -468,11 +489,15 @@ export async function createConversation(
     if (action) yield { type: 'end', sessionId, reason: `action:${action.type}` };
   }
 
-  async function* handle(turn: Turn, turnSignal: AbortSignal): AsyncGenerator<ReplyEvent> {
+  const checkTurn = (turn: Turn): void => {
     if (turn.sessionId !== sessionId) throw new Error('the turn belongs to another session');
     if (turn.modality === 'audio' || turn.parts.some((part) => part.type === 'audio')) {
       throw new TypeError('the turn loop takes text and DTMF only; the voice runtime transcribes audio first');
     }
+  };
+
+  async function* handle(turn: Turn, turnSignal: AbortSignal): AsyncGenerator<ReplyEvent> {
+    checkTurn(turn);
     if (current) return;
     const signal = AbortSignal.any([session.signal, turnSignal]);
     if (signal.aborted) return;
@@ -520,6 +545,29 @@ export async function createConversation(
     }
   };
 
+  const noteExchange = (line: ExchangedLine): GuardVerdict | undefined => {
+    if ('party' in line) checkTurn(line.party);
+    if (current) return undefined;
+    lastActivity = cfg.clock.now();
+    if ('said' in line) {
+      if (line.said.length > 0) history.push({ role: 'assistant', text: line.said });
+      return undefined;
+    }
+    const { limitBreach, monitorVerdict } = line.counted ? {} : countTurn(line.party);
+    const party = partyLine(line.party);
+    if (party.length > 0) history.push({ role: 'party', text: party });
+    const verdict = limitBreach ?? monitorVerdict;
+    const closes = limitBreach
+      ? { line: lines.limit, action: TAKE_MESSAGE }
+      : monitorVerdict && closing(monitorVerdict);
+    // A `refuse` asks for the scripted redirect in place of a reply; here nobody is replying.
+    if (!verdict || !closes) return undefined;
+    finish(closes.action, limitBreach ? 'limit' : 'guard', verdict, closes.line);
+    history.push({ role: 'assistant', text: closes.line });
+    session.abort();
+    return verdict;
+  };
+
   const end = (cause: ConversationOutcome['cause']): ConversationOutcome => {
     const outcome = finish(cause === 'caller_ended' ? { type: 'end', reason: 'caller_request' } : TAKE_MESSAGE, cause);
     session.abort();
@@ -532,6 +580,7 @@ export async function createConversation(
     signal: session.signal,
     tick,
     noteInterrupted,
+    noteExchange,
     outcome: () => current,
     state,
     end,
