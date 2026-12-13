@@ -14,6 +14,8 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
     reason:
       'owns the process: it runs the listeners until it is stopped, so there is nothing for the API or MCP to call',
   },
+  // f3-token-cmds: F6b's parity exclusion list names it with the same reason.
+  { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // s1-phone-twilio: hidden; it goes away, or stays hidden, when s1-wizard-e2e sets a call up through the wizard.

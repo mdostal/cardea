@@ -3,10 +3,13 @@
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsListOperation, callsShowOperation } from './ops/calls.js';
+import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { statusGetOperation } from './ops/status.js';
+import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
+import { tokenRotateOperation } from './ops/token.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -17,6 +20,8 @@ export const ALL_OPERATIONS = [
   adaptersShowOperation,
   adaptersCheckOperation,
   statusGetOperation,
+  doctorRunOperation,
+  tokenRotateOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
@@ -24,6 +29,10 @@ export const ALL_OPERATIONS = [
   callsShowOperation,
   callsLiveListOperation,
   callsEventsOperation,
+  talkStartOperation,
+  talkSayOperation,
+  talkEndOperation,
+  talkVoiceOperation,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AuditActor,
+  type InstallAuditKind,
   newOpaqueId,
-  type PUBLIC_LISTENER_ENABLED,
   recordReceptionistCreated,
   type SystemAuditKind,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -81,7 +81,7 @@ export interface SystemStore {
   /** Sets `state` and `last_error`; a change of state also writes a `system_audit` row. */
   setReceptionistState(id: string, state: ReceptionistState, lastError: string | null): Promise<void>;
   /** Writes an install-level `system_audit` row: one that names no receptionist. */
-  recordInstallAudit(kind: typeof PUBLIC_LISTENER_ENABLED): Promise<void>;
+  recordInstallAudit(kind: InstallAuditKind): Promise<void>;
   listSystemAudit(): Promise<SystemAuditEntry[]>;
   /** The binding stored under exactly this route id, or `undefined`. Never matches a slug or a receptionist id. */
   findRouteBinding(routeId: string): Promise<RouteBindingRow | undefined>;

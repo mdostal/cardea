@@ -1,9 +1,10 @@
 import * as crypto from 'node:crypto';
-import { renameSync, utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, utimesSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { createTokenReader, OPERATOR_TOKEN_KEY } from '../../src/home/token.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { createTokenReader, OPERATOR_TOKEN_KEY, rotateToken } from '../../src/home/token.js';
 import { bearerToken, tokensMatch } from '../../src/http/auth.js';
 import { createPublicServer, PUBLIC_NOT_FOUND_BODY } from '../../src/http/public.js';
 import {
@@ -189,7 +190,7 @@ describe('R0.7 listeners and trust boundary', () => {
       expect(text()).not.toContain(OTHER_TOKEN);
     });
 
-    it('rotate takes effect on a running service', async () => {
+    it('rotate takes effect on a running service without restart', async () => {
       const file = join(process.env.CARDEA_HOME as string, 'secrets.env');
       const write = (path: string, token: string) =>
         writeFileSync(path, `OTHER_SECRET=placeholder\n${OPERATOR_TOKEN_KEY}=${token}\n`, { mode: 0o600 });
@@ -216,6 +217,14 @@ describe('R0.7 listeners and trust boundary', () => {
       utimesSync(file, new Date(), new Date(Date.now() + 5000));
       expect(await status(third)).toBe(200);
       expect(await status(OTHER_TOKEN)).toBe(401);
+
+      // rotateToken, which `cardea token rotate` calls: the same server takes the new token at once.
+      rotateToken(process.env.CARDEA_HOME as HomePath);
+      const rotated = /^CARDEA_OPERATOR_TOKEN=(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
+      expect(rotated).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(readFileSync(file, 'utf8')).toContain('OTHER_SECRET=placeholder\n');
+      expect(await status(rotated)).toBe(200);
+      expect(await status(third)).toBe(401);
     });
 
     it('the token reader fails when the file or the token is missing, and recovers', async () => {
