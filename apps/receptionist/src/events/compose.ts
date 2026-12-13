@@ -44,6 +44,8 @@ export interface RecordCallsDeps {
   /** What the host gathered in memory about the session. */
   facts(sessionId: string): CallFacts;
   now(): string;
+  /** Told of each outcome once its call is written; a rejection fails the finish, as a failed write does. */
+  onStored?(entry: OutcomeEntry): Promise<void>;
 }
 
 export interface ComposeEventsDeps<C extends LiveChannelAdapter, S extends OutcomeSink> {
@@ -117,9 +119,12 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
       'system',
       writeEvents,
     );
+    await deps.onStored?.(entry);
   };
 
+  // Every other member (the opening line, the contact, the mode) passes through as the host built it.
   const wrapConversation = (inner: LiveConversation): LiveConversation => ({
+    ...inner,
     get sessionId() {
       return inner.sessionId;
     },

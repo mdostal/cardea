@@ -38,6 +38,7 @@ import {
   type PublicSocket,
   type ResolvedTarget,
   type RouteHandlers,
+  type RuntimeEvent,
 } from '../../../contracts/index.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
@@ -148,6 +149,18 @@ export function phoneContact(input: {
   });
 }
 
+/**
+ * What the channel reports of the steps only it sees, for whoever follows calls live: ids and closed
+ * words, never a number. A reporter must not throw.
+ */
+export interface PhoneCallReports {
+  /** The operator's phone is being dialled for this session. */
+  forwardAttempted(sessionId: string, targetId: string): void;
+  forwardResult(sessionId: string, targetId: string, reached: 'yes' | 'no'): void;
+  /** A signal of the speech runtime. */
+  runtime(sessionId: string, event: RuntimeEvent): void;
+}
+
 export interface PhoneCallDeps {
   settings: PhoneTwilioSettings;
   /** The carrier account's auth token, read at the moment of each check. */
@@ -176,6 +189,7 @@ export interface PhoneCallDeps {
   interruptible?: boolean;
   /** Receives failures, never request content. */
   log?: RelayLog;
+  reports?: PhoneCallReports;
 }
 
 type Phase = 'answered' | 'talking' | 'handoff' | 'dialing' | 'bridged' | 'fallback_wait' | 'fallback' | 'ending';
@@ -449,6 +463,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     call.sessionId = undefined;
     if (mode === 'message_only') {
       const action = call.fallback?.outcome()?.action;
+      // Its message goes into the screening conversation's outcome; it is never finished itself.
+      call.fallback?.discard?.();
       await endCall(call, failedForward(call, action?.type === 'take_message' ? action.message : undefined));
       return;
     }
@@ -513,7 +529,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         sessionId: conversation.sessionId,
         contact: call.contact,
         conversation,
-        onEvent: () => {},
+        onEvent: (event) => deps.reports?.runtime(conversation.sessionId, event),
       });
     } catch (error) {
       warn(error, 'the relay session could not be attached');
@@ -603,6 +619,8 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
 
   const beginForward = (call: Call, target: ResolvedTarget): Promise<ForwardResult> =>
     new Promise<ForwardResult>((resolve) => {
+      const sessionId = call.live?.sessionId ?? '';
+      deps.reports?.forwardAttempted(sessionId, target.id);
       let settled = false;
       call.forward = {
         target,
@@ -610,6 +628,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
         settle(reached) {
           if (settled) return;
           settled = true;
+          deps.reports?.forwardResult(sessionId, target.id, reached);
           resolve({ targetId: target.id, mode: 'cold', reached });
         },
       };

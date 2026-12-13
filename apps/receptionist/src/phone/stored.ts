@@ -7,6 +7,7 @@
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
+import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES, twilioHttpClientOf } from '../adapters/numbers/twilio/descriptor.js';
 import { CarrierSpeechSettingsSchema } from '../adapters/voice-runtime/carrier-speech/descriptor.js';
 import {
@@ -15,7 +16,9 @@ import {
 } from '../adapters/voice-runtime/carrier-speech/runtime.js';
 import type { RelayTimers } from '../adapters/voice-runtime/carrier-speech/session.js';
 import type { HomeRuntime } from '../core/adapters.js';
+import type { LiveSide } from '../core/live-side.js';
 import { openReceptionistRuntime, type StoredSettingsAccess } from '../core/receptionist-runtime.js';
+import { type ConversationEventBus, forwardReports, runtimeEventSink } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
@@ -38,6 +41,8 @@ export interface StoredPhoneDeps {
   registry: Registry;
   settings: Pick<StoredSettingsAccess, 'document'>;
   log?: Logger;
+  /** The running service's live side: calls show up in its live list, and the operator can act on them. */
+  live?: LiveSide;
   /** Test seam. */
   limits?: ConversationLimits;
 }
@@ -50,6 +55,16 @@ export async function readInstallSetting(home: HomePath, key: string): Promise<s
   } finally {
     await system.close();
   }
+}
+
+/** What the phone channel reports of its own steps, as events: the dial, and what the runtime signals. */
+function phoneReports(bus: ConversationEventBus): PhoneCallReports {
+  const forward = forwardReports(bus);
+  return {
+    forwardAttempted: forward.attempted,
+    forwardResult: forward.result,
+    runtime: (sessionId, event) => runtimeEventSink(bus, sessionId)(event),
+  };
 }
 
 /**
@@ -104,6 +119,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     limits: deps.limits ?? firstNumberLimits,
     clock,
     warn,
+    ...(deps.live === undefined ? {} : { live: deps.live }),
   });
 
   return {
@@ -121,6 +137,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
       timers: realTimers,
       log: { warn: (fields, message) => deps.log?.warn({ ...fields, receptionist: slug }, message) },
     }),
+    ...(deps.live === undefined ? {} : { reports: phoneReports(deps.live.bus) }),
     host: receptionist.host,
     close: () => receptionist.close(),
   };

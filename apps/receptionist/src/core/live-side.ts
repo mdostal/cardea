@@ -1,0 +1,67 @@
+// The live side of one running service (PANT-2311): the event bus and the journal every conversation
+// publishes to, and the receptionists that hold live calls in this process. `startService` builds one
+// and hands it to the adapter mechanism, so the host a phone call runs on is the one the operator's
+// live list, event stream and recording stop follow. A process that runs no calls (the CLI) builds
+// none, and those operations say so.
+//
+// One receptionist never reaches another's calls (D10): events carry the receptionist's slug as their
+// scope, and an action is only ever tried on the runtimes that joined under the slug it names.
+import type { ConversationEventBus } from '../events/bus.js';
+import type { LiveJournal } from '../events/journal.js';
+import { createLiveCalls } from '../events/live-calls.js';
+import type { OperationServices, RecordingStopAccess } from '../operations/types.js';
+import type { Slug } from '../store/slug.js';
+
+/** What a receptionist's running host offers an operator. */
+export interface LiveReceptionist {
+  readonly stopRecording: RecordingStopAccess;
+}
+
+/** What the composition root gives each receptionist's host. */
+export interface LiveSide {
+  readonly bus: ConversationEventBus;
+  readonly journal: LiveJournal;
+  /** The receptionist takes calls in this process from now on; returns the function that says it no longer does. */
+  join(slug: Slug, receptionist: LiveReceptionist): () => void;
+}
+
+export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording'>>;
+
+export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJournal }): LiveSide & {
+  readonly services: LiveServices;
+  /** Pending waits resolve and the live list stops following the bus. */
+  close(): void;
+} {
+  const calls = createLiveCalls(deps);
+  // A settings change replaces a receptionist's host while the old one lets its calls end, so one slug
+  // can have several.
+  const joined = new Map<string, Set<LiveReceptionist>>();
+  const of = (slug: Slug): readonly LiveReceptionist[] => [...(joined.get(slug) ?? [])];
+
+  return {
+    bus: deps.bus,
+    journal: deps.journal,
+    join(slug, receptionist) {
+      const held = joined.get(slug) ?? new Set();
+      held.add(receptionist);
+      joined.set(slug, held);
+      return () => {
+        held.delete(receptionist);
+        if (held.size === 0 && joined.get(slug) === held) joined.delete(slug);
+      };
+    },
+    services: {
+      liveCalls: async (_home, slug) => calls.access(slug),
+      recording: async (_home, slug) => ({
+        async stop(sessionId, by) {
+          for (const receptionist of of(slug)) {
+            const result = await receptionist.stopRecording.stop(sessionId, by);
+            if (result !== 'not_live') return result;
+          }
+          return 'not_live';
+        },
+      }),
+    },
+    close: () => calls.close(),
+  };
+}

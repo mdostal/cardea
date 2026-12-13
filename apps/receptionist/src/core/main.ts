@@ -55,6 +55,7 @@ import {
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
+import { createLiveSide, type LiveSide } from './live-side.js';
 import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
@@ -284,14 +285,16 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       logger.info('public listener not started: no receptionist uses an adapter that declares routes');
     }
   }
-  // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
-  const services = instanceServices(env, mechanism);
-
   // The event stream (ui-sse-stream) follows this process's bus: live sessions from the journal,
   // finished calls from the receptionist's own file. It is mounted on the operator listener only.
   const clock = { now: () => Date.now() };
   const bus = createEventBus({ clock });
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
+  // The same bus and journal go to the receptionists that take calls here, so their conversations
+  // are what the stream, the live list and the operator's live operations show and act on.
+  const live = createLiveSide({ bus, journal });
+  // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
+  const services: OperationServices = { ...instanceServices(env, mechanism), ...live.services };
   const records = createCallRecordsService();
   const streams = createEventStream({
     bus,
@@ -318,7 +321,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   try {
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
-      const open = mechanism.open(home);
+      const open = mechanism.open(home, live);
       runtime = open;
       bindingStore = await openSystemStore(home);
       const bindings = createRouteBindings(bindingStore);
@@ -392,6 +395,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     }
   } catch (error) {
     streams.dispose();
+    live.close();
     journal.close();
     await closePublicSide().catch(() => undefined);
     throw error;
@@ -409,6 +413,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     close() {
       closing ??= (async () => {
         streams.dispose();
+        live.close();
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         await closePublicSide();
@@ -480,8 +485,11 @@ export interface AdapterMechanism {
   readonly registry: Registry;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
   readonly services: AdapterServices & { wizard: WizardServices };
-  /** Opens a home with its own resolver. The caller closes it. */
-  open(home: HomePath): HomeRuntime;
+  /**
+   * Opens a home with its own resolver. The caller closes it. With `live`, the phone calls it takes
+   * publish their events there; only the running service passes one.
+   */
+  open(home: HomePath, live?: LiveSide): HomeRuntime;
   /** The adapter findings and install-default notes of every receptionist, for `doctor`. */
   doctor(home: HomePath): Promise<AdapterFinding[]>;
 }
@@ -495,7 +503,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const env = opts.env ?? process.env;
   const stored = opts.stored;
   /** The home and the open runtime each scope was made for, so a wired adapter reads its own home. */
-  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime }>();
+  const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide }>();
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
@@ -510,6 +518,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       registry,
       settings: stored,
       ...(opts.logger ? { log: opts.logger } : {}),
+      ...(origin.live === undefined ? {} : { live: origin.live }),
     });
   });
   const registry: Registry = createRegistry({
@@ -521,7 +530,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   });
   const fixed = withFixedSecrets(opts.choose ?? chooseAdapter);
 
-  const open = (home: HomePath): HomeRuntime => {
+  const open = (home: HomePath, liveSide?: LiveSide): HomeRuntime => {
     const access = openHomeAccess({ home, env, ...(opts.logger ? { logger: opts.logger } : {}) });
     // With stored settings, an explicit `choose` (a test seam) still wins.
     const chooser = opts.choose === undefined ? (stored?.chooser(home) ?? createSettingsChooser(home)) : undefined;
@@ -532,7 +541,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       drainBeforeReplace: (capability) => capability === 'memory',
       scopeFor: async (scopeId, adapter) => {
         const scope = await access.scopeFor(scopeId, adapter);
-        made.set(scope, { home, runtime });
+        made.set(scope, { home, runtime, ...(liveSide === undefined ? {} : { live: liveSide }) });
         return scope;
       },
       onSelect: (scopeId, capability, sessionId, adapterId) =>

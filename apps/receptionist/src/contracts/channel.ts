@@ -47,6 +47,12 @@ export interface LiveConversation {
   outcome(): ConversationOutcome | undefined;
   finish(how: EndHow): Promise<CallOutcome>;
   /**
+   * The channel is done with a conversation it will never `finish`, because the call's one outcome
+   * is another conversation's (the message-only one after a failed forward). Nothing is recorded;
+   * whoever follows the session live is told it is over. Optional, idempotent.
+   */
+  discard?(): void;
+  /**
    * The caller spoke over the last reply and heard only `heardText` of it
    * (s1-carrier-speech-runtime). The next model call's history keeps the heard
    * part, not the whole reply. Optional until the engine turn loop provides it.
