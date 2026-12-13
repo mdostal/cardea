@@ -107,6 +107,8 @@ export interface SessionInfo {
   caller?: UntrustedText;
   channel?: { id: string; kind: string };
   controls: readonly string[];
+  /** `message_only` after a failed forward: the call can only take a message, so it is not put through again. */
+  mode?: 'screen' | 'message_only';
 }
 
 export interface SessionView {
@@ -118,6 +120,10 @@ export interface SessionView {
   forward: Forward | null;
   recording: 'recording' | 'stopped' | null;
   takeover: 'model' | 'operator';
+  /** The id of the session that holds the conversation (a browser's `ui_...`), while an operator does. */
+  holder: string | null;
+  /** The operator ended the call or put it through; nothing steers it any more and its end is on the way. */
+  leaving: 'end' | 'forward' | null;
   outcome: Outcome | null;
 }
 
@@ -163,6 +169,8 @@ function emptyView(event: StreamEvent): SessionView {
     forward: null,
     recording: null,
     takeover: 'model',
+    holder: null,
+    leaving: null,
     outcome: null,
   };
 }
@@ -179,6 +187,7 @@ function apply(view: SessionView, event: StreamEvent) {
       view.session.controls = Array.isArray(data.controls)
         ? data.controls.filter((c): c is string => typeof c === 'string')
         : [];
+      if (data.mode === 'screen' || data.mode === 'message_only') view.session.mode = data.mode;
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
       return;
     }
@@ -260,9 +269,16 @@ function apply(view: SessionView, event: StreamEvent) {
     case 'takeover.state': {
       const mode = data.mode === 'operator' ? 'operator' : 'model';
       const action = str(data.action);
+      const actor = str(data.operatorSessionId);
       view.takeover = mode;
+      // A line from a second device changes nobody's hold; only a take does.
+      if (mode === 'model') view.holder = null;
+      else if (action === 'take' || view.holder === null) view.holder = actor ?? null;
+      if (action === 'end') view.leaving = 'end';
+      if (action === 'forward_now') view.leaving = 'forward';
       if (action === 'take' || action === 'release') {
-        view.lines.push({ ...base, kind: 'event', event: 'takeover', code: action, by: mode });
+        const reason = action === 'release' && actor === 'system' ? 'idle' : undefined;
+        view.lines.push({ ...base, kind: 'event', event: 'takeover', code: action, by: mode, reason });
       }
       return;
     }

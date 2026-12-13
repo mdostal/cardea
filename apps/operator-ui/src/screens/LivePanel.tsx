@@ -6,8 +6,8 @@
 // When translation is on (ui-translation) and the call has translated lines, a switch shows or hides
 // them; it changes only what this screen draws.
 //
-// The controls (say, take over, forward, end) come with ui-live-controls; their slot is reserved
-// here and the outcome card takes its place when the call ends.
+// Under the transcript sit the controls (`TakeoverBar`: say a line, take over, put through, end); the
+// outcome card takes their place when the call ends.
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
@@ -18,6 +18,7 @@ import { LiveTranscript } from '../live/LiveTranscript';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
 import { SessionSwitcher } from '../live/SessionSwitcher';
+import { TakeoverBar } from '../live/TakeoverBar';
 import { outcomeText } from '../live/text';
 import { toOutcome } from '../records/text';
 
@@ -106,7 +107,11 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
             </label>
           ) : null}
           <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
-          {view.outcome ? <OutcomeCard outcome={view.outcome} /> : <div data-slot="controls" />}
+          {view.outcome ? (
+            <OutcomeCard outcome={view.outcome} />
+          ) : slug ? (
+            <TakeoverBar key={`c-${view.session.id}`} slug={slug} view={view} />
+          ) : null}
         </div>
       ) : (
         <Quiet slug={slug} />

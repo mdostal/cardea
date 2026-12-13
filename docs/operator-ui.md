@@ -16,6 +16,7 @@ From the repository root (Node 24.15 or newer):
 | `npm test` | Every Vitest project, including `operator-ui` (happy-dom) |
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
+| `npm run ui:e2e:service -w @cardea/operator-ui` | The live controls in a browser against the real service (see below) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
 | `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
 | `npm run dev -w @cardea/operator-ui` | Vite development server with the API proxy |
@@ -50,7 +51,9 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
 switcher, "Install", "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
 Approvals). From 900 px it is two panes, navigation on the left. The switcher lists receptionists with
-`receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window.
+`receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window. On a
+phone the four less used actions (Install, Devices, Pop out, Sign out) sit in one row under the mark and
+the switcher. The screen is the same element in both layouts, so turning a tablet loses nothing typed.
 
 A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
 page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".
@@ -86,7 +89,8 @@ On `session.started`:
 
 - **In-page alert, always**: an accent banner ("A call has started on front-desk.", a link to the live
   panel, Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
-  `session.ended` arrives. No permission is needed.
+  `session.ended` arrives. No permission is needed. While the live panel shows a call the banner is
+  only read out, because the panel itself says it.
 - **Notification, when allowed**: "Cardea: a call has started", the receptionist's slug as the body,
   the app icon and the single-colour badge. Nothing from the event's `untrusted` field is read, so
   caller text never reaches a lock screen. One per call: a repeated `session.started` for the same
@@ -218,6 +222,47 @@ and `stored` (`false` when the line is not kept, for example after recording sto
   "Translation (language), untrusted data". Once a call has translated lines, a "Show translations"
   switch hides or shows them.
 
+### The controls of a live call
+
+Under the transcript of a call in progress (`TakeoverBar.tsx`, `SayBox.tsx`, `ConfirmSheet.tsx`). The
+call fills the window: the transcript scrolls and the controls stay under it.
+
+| Control | Operation | Asks first |
+| --- | --- | --- |
+| Type a line for Cardea to say, Send | `calls.live.say`: the caller hears the line word for word | no |
+| Take over | `calls.live.take`: Cardea stops answering; the caller hears only your lines | yes |
+| Release | `calls.live.release`: Cardea answers again | no |
+| Put through | `calls.live.forward`: the call goes to the first configured target, named by its label | yes |
+| End | `calls.live.end`: the closing line, then the call is closed | yes |
+
+- **Keys.** Enter sends the line, Shift and Enter makes a new line, Escape clears it. Taking over puts
+  the cursor in the box, so it is three taps from the panel to a spoken line: Take over, the
+  confirmation, Send. In a confirmation, Escape is Cancel; "End" opens on Cancel.
+- **The panel follows the events.** Pressing a control changes nothing on the screen by itself. Who
+  answers comes from `takeover.state`, and a typed line joins the transcript, labelled "Operator", when
+  `reply.spoken` says the caller heard it. Two devices therefore always show the same. The
+  `operatorSessionId` in the event tells the panel whether you hold the conversation or "another
+  device" does; the other session is not named.
+- **Confirmations** show a short question, what will happen, and the operation's own text, which is sent
+  back word for word. Cancelling sends nothing.
+- **The line** has at most 500 characters. After a send the box is empty and off for two seconds, the
+  server's limit, and keeps the cursor so a phone keeps its keyboard. A line that was refused comes back
+  into the box.
+- **What is off says why**: "not available on this channel" for a control the call does not list in
+  `controls`, no forward target set up, or a put-through that already failed. The target's label comes
+  from `forward_target` in `calls.live.list`; a label that could be a number is shown as "the forward
+  target". No control has a field for a number.
+- **Refusals** (`already_taken`, `not_live`, `unsupported_by_runtime` and the others) are fixed
+  sentences in `src/live/text.ts`, chosen by the code the server answers with; the server's own text is
+  never shown.
+- **Going back by itself.** After two minutes without a line Cardea answers again, and the transcript
+  says so. [takeover.md](takeover.md) has the rules of the service.
+
+Tests: UI.50 to UI.54 in `test/live/takeover-*.test.tsx` and `test/live/say-box.test.tsx`, over the real
+operations client and the schemas of the real operations; `test/contract/takeover-ops.test.ts` (UI.55)
+checks every name and input sent against the registry. `test/contract/browser-access.test.ts` checks
+that the list of operations a signed-in browser may call is exactly what the screens call.
+
 The UI imports the receptionist's event types only as types, and only in tests
 (`test/support/recorded.ts`, which replays the recorded fixtures). `test/live/contract.test.ts` checks
 that every handled type is a server type and that the fixtures parse with the server schema;
@@ -347,9 +392,18 @@ variable name appears there.
 `npm run ui:e2e` builds the app, serves it from `e2e/fake-server.mjs` (a stand-in listener on a free
 local port, with the CSP above) and opens it in headless Chromium at 400 x 720 and at 1200 px. It
 signs in with a pairing code on the sign-in screen (the stand-in accepts a fixed sample code), then
-checks the shell, the navigation, the receptionist switcher and both layouts, with no CSP violation
-and no request to another origin.
+checks the shell, the navigation, the receptionist switcher and both layouts, and steers the sample call:
+take over, say a line, end. There must be no CSP violation and no request to another origin.
 
 Without an installed browser it prints `skipped: no browser installed` and exits 0. Install one with
 `npx playwright-core install chromium-headless-shell`, or point `CARDEA_UI_E2E_CHROMIUM` at an existing
 Chromium binary.
+
+`npm run ui:e2e:service -w @cardea/operator-ui` goes further, after `npm run build`: it starts the real
+service in a scratch home with a receptionist on the phone path (a fake carrier and a scripted model
+from the receptionist's test support), signs a browser in with a code from `cardea ui pair`, and watches,
+takes over, speaks on, releases, puts through and ends a call, checking what the caller heard. It then
+opens the other screens on the real service. `CARDEA_UI_E2E_SHOTS=<folder>` saves a picture of each
+state, at phone and desktop size, light and dark; keep that folder outside the repository.
+
+Both are run by hand. Neither is part of `npm test` or `scripts/verify`.
