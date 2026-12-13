@@ -66,6 +66,7 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 50 | Meetings | An invitation with a look-alike meeting link (`notzoom.us`, `zoom.us.example.com`), a shortener, or a mail-wrapped link wrapped twice | Only a link on a known platform host, matched at a dot, is used; a wrapper is unwrapped once and never opened; nothing is fetched | C |
 | 51 | Meetings | An invitation whose dial-in is premium-rate, shared-cost or in a country the operator did not allow | The number is never dialled; the parser takes the next allowed number or reports `number_not_allowed` | C |
 | 52 | Meetings | An invitation description megabytes long, built to make a careless pattern slow | Cut at the documented cap and parsed within the time budget; no pattern has a nested quantifier | C |
+| 53 | Meetings | An API or MCP client, steered by a planted invitation, makes its organiser trusted, joins anyone's meetings, adds a dial-in country or turns on audio recording with `settings.set` | Only a pending approval; the setting stays as it was until a person confirms at a terminal | C |
 
 ## Monitor requirements
 
