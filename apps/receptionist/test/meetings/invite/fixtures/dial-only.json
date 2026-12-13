@@ -1,0 +1,10 @@
+{
+  "name": "No link, a tel: address with pauses and a wait",
+  "input": {
+    "location": "Dial in: tel:+1-646-555-0199;123456789#ppp*654321#"
+  },
+  "expected": {
+    "platform": "unknown",
+    "dialIn": { "e164": "+16465550199", "digits": ",123456789#,,,*654321#" }
+  }
+}

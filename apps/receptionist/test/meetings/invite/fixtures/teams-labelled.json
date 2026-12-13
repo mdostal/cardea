@@ -1,0 +1,11 @@
+{
+  "name": "Microsoft Teams, plain text with labelled conference id",
+  "input": {
+    "description": "Microsoft Teams Need help?\nJoin the meeting now: https://teams.microsoft.com/meet/2345678901234?p=ExAmPlEpAsS\nMeeting ID: 234 567 890 123\nPasscode: Xy7Zq2\n\nDial in by phone\n+1 323-555-0188 United States, Los Angeles\nPhone conference ID: 876 543 210#\n"
+  },
+  "expected": {
+    "platform": "teams",
+    "link": "https://teams.microsoft.com/meet/2345678901234?p=ExAmPlEpAsS",
+    "dialIn": { "e164": "+13235550188", "digits": "876543210#" }
+  }
+}
