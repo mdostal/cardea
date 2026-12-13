@@ -89,7 +89,7 @@ Every change is a `recording.state` event with `from`, `to` and the reason: `cal
 ## Consent and retention are the operator's to decide
 
 - **Consent.** Many places require that everyone on a call is told it is recorded, and some require that they agree. Cardea announces every audio recording; it does not know the rules where you and your callers are. Check them before you turn audio on.
-- **Retention.** Audio is kept by the carrier under your account, and transcripts are kept on this machine, until you delete them. Cardea has no retention period and deletes nothing by itself in this version.
+- **Retention.** Audio is kept by the carrier under your account, and transcripts are kept on this machine, until you delete them or set a retention period. No period is set to begin with. See [data-handling.md](data-handling.md).
 
 ## In this version
 

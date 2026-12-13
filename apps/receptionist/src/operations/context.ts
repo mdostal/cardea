@@ -10,6 +10,8 @@ export function createOperationContext(opts: {
   services: OperationServices;
   actor?: AuditActor;
   confirmedVia?: ConfirmedVia;
+  /** Set when an approval runs: the surface it was asked for on. */
+  requestedVia?: OperationVia;
   client?: string;
   tokenId?: string;
   secrets?: ReadonlyMap<string, Secret>;
@@ -21,6 +23,7 @@ export function createOperationContext(opts: {
     actor: opts.actor ?? 'operator',
     via: opts.via,
     ...(opts.confirmedVia ? { confirmedVia: opts.confirmedVia } : {}),
+    ...(opts.requestedVia ? { requestedVia: opts.requestedVia } : {}),
     ...(opts.client ? { client: opts.client } : {}),
     ...(opts.tokenId ? { tokenId: opts.tokenId } : {}),
     ...(opts.secrets && opts.secrets.size > 0 ? { secrets: opts.secrets } : {}),

@@ -58,6 +58,7 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
+import { hasRetentionPeriod, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   coreServices,
@@ -208,6 +209,7 @@ export function instanceServices(
       bind: (home, slug) => phone.bind(home, slug),
     },
     tunnelStatus: readTunnelStatus,
+    dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -544,6 +546,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   }
 
   operatorUrl = urlOf(listeners.operator);
+  // What is older than a receptionist's retention period is deleted now and once a day.
+  const retention: RetentionSchedule = startRetention({
+    receptionists: () => receptionistStatus(home),
+    expires: (slug) => hasRetentionPeriod(home, slug),
+    open: (slug) => openDataHandling(mechanism, home, slug),
+    log: logger,
+  });
+
   return {
     operatorUrl,
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
@@ -559,6 +569,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
+        await retention.stop();
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.

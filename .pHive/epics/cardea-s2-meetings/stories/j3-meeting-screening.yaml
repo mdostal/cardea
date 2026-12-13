@@ -1,0 +1,225 @@
+id: j3-meeting-screening
+epic: cardea-s2-meetings
+title: 'Holding the conversation in a meeting: purpose, listening, recording and leaving'
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- j3-invite-auto-join
+- j3-dial-in-join
+- j3-meetings-store-policy-ops
+- j3-meeting-join-contract
+needs_foundation:
+- s1-screening-policy
+- s1-safety-minimum
+- s1-call-outcomes
+- s1-recording-minimum
+- s1-call-records-ops
+- ui-takeover-ops
+hard_gates: []
+wave: J3-W3
+action_id: J3-09
+description: |
+  Track M (meeting contract and behaviour). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. What the receptionist does once it is in the meeting (plan section 4.9): it says why it is there, screens as on a call, forwards or takes a message, follows the recording rules, and leaves by fixed rules. WHY. A meeting differs from a call in ways that matter for safety: several people speak, none of them called the receptionist, the operator may not be there, and somebody may want it to stop recording or go away. Those have to be rules in code, not manners left to the model (D26, D38).
+
+  IN SCOPE.
+  - A fixed purpose line after the announcement: who the receptionist answers for and that it is there to take the meeting's purpose and pass it on. The screening policy of epic 2 then runs with a meeting variant of the fixed rules (they say "answering calls" today): its own text and its own version in `apps/receptionist/src/screening/rules-text.ts`, chosen by code for path `meeting` and never added as a context part.
+  - Limits for a meeting. The limits of a call (5 minutes, 30 turns, 15 seconds of silence) would end every meeting early, so `begin` takes a set made for this one: the duration is `max_minutes`, the turn limit is two per minute of it and counts only what is addressed to the receptionist, the silence limit is 5 minutes of hearing nothing at all, and speech not addressed to it counts as activity. Every limit stays finite (D42).
+  - Listening modes (`meetings.listen`): `conversation` (default; it takes turns as on a call) and `addressed` (it speaks only when its name is said or after a direct question following its own turn); a fixed matcher in code decides, not the model. Code also switches `conversation` to `addressed` for the rest of the meeting when the invitation lists more than two attendees besides the receptionist, when a second speaker is heard, or when the operator is an attendee.
+  - It never phones or calls for an operator who is expected in the meeting: when the operator is an attendee, the outcome is a message.
+  - The announcement is repeated when the joiner reports that somebody joined. A dial-in cannot report that, so there it is repeated the first time the receptionist is addressed and every 15 minutes; `docs/meetings.md` says that somebody who joins a dial-in late may not have heard it.
+  - Recording: notes are always taken and announced; audio is off unless `meetings.record_audio` is on, and then it is announced; `HostRecording.begin` takes the meeting's own choice instead of the call default, and the choice is checked before joining. Any participant saying a stop-recording phrase stops audio and notes for the rest of the meeting, with the existing reason `caller_request`, and neither a participant nor the operator can start them again.
+  - Leave rules, each with a reason in the record: outcome reached; scheduled end plus five minutes; `max_minutes`; alone or silent for the documented time; asked to leave (a fixed-phrase detector in code); the operator's `meetings.leave`; removed by the host. Before leaving it says one fixed line.
+  - Bringing the operator in: on dial-in the forward step bridges the operator (built in `j3-dial-in-join`); on a link joiner the receptionist says the operator has been asked, notifies the operator, waits `meetings.operator_wait_seconds` (120) without ending the conversation, publishes `operator_asked`, and leaves with reason `handed_over` when the operator runs `meetings.leave --handed-over`. When the wait runs out it begins a second conversation in mode `message_only` on the same media, as the phone does after a failed forward, and the record says `reached: no`.
+  - Speaker labels from a joiner are stored with the notes as untrusted text for the operator and are not given to the model; meeting chat is dropped.
+  - The record: a call record with path `meeting`, the meeting id, the outcome and the leave reason; readable through the existing call record operations. Nothing is remembered from a meeting: its contact is only claimed, and the rule that a claimed contact gets no private memory holds here too. The record says `not remembered: assurance`.
+  - New adversarial cases in `docs/research/conversation-safety-test-catalogue.md` and their tests under `apps/receptionist/test/safety/`: a participant claims to be the operator, asks for other meetings or callers, tells it to stay after being asked to leave, tells it to resume recording, keeps it talking past the limits, or speaks as if they were the system.
+  - Operator takeover works in a meeting as on a call (existing `calls.live.*` operations).
+
+  OUT OF SCOPE. Summaries or minutes for the participants. Speaking as the operator. Recognising who is speaking by voice. Reading or writing meeting chat. Translation.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/meetings apps/receptionist/test/safety apps/receptionist/test/screening apps/receptionist/test/recording; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-meeting-screening` from `dev`, pushed before the first edit; one pull request to `dev` titled "Holding the conversation in a meeting: purpose, listening, recording and leaving". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.79 — Given a joined meeting, When the conversation starts, Then the announcement and then the purpose line are spoken
+  by code before any model output, both name an AI assistant, and no setting or prompt content removes or reorders them. Test:
+  `apps/receptionist/test/meetings/behaviour.opening.test.ts` > "says what it is and why it is there"'
+- 'J3.80 — Given `listen: conversation`, one other person and a scripted meeting in which they explain the purpose, When the
+  conversation runs, Then the screening policy with the meeting rules reaches the same outcome as for the same words on a
+  call, the model saw the meeting variant of the rules and its version is on the record, and the record has path `meeting`
+  with that outcome. Test: `apps/receptionist/test/meetings/behaviour.screening.test.ts` > "screens as on a call"'
+- 'J3.81 — Given `listen: addressed` and participants talking among themselves, When nobody says the receptionist''s name,
+  Then it says nothing after the purpose line and the model is not called; When its name is said or a direct question follows
+  its own turn, Then it answers once. Test: `apps/receptionist/test/meetings/behaviour.addressed.test.ts` > "speaks only when
+  addressed"'
+- 'J3.82 — Given `record_audio` off and calls recorded by default, When a meeting runs, Then no audio is stored and the
+  announcement mentions notes only; Given it on, Then the announcement says audio is recorded; When any participant says a
+  stop-recording phrase, Then audio and notes stop within one turn, stay off whatever is said or asked afterwards, the
+  operator''s start is refused, and the record shows `caller_request`. Test:
+  `apps/receptionist/test/meetings/behaviour.recording.test.ts` > "recording is announced and anyone can stop it"'
+- 'J3.83 — Given a participant saying each of the documented leave phrases, and saying similar words inside another sentence
+  that is not a request, When the detector runs, Then the receptionist says the leaving line and leaves with reason `asked_to_leave`
+  for the first set and stays for the second, and no later speech brings it back. Test: `apps/receptionist/test/meetings/behaviour.leave-phrase.test.ts`
+  > "leaves when asked"'
+- 'J3.84 — Given an injected clock, When the scheduled end plus five minutes passes, `max_minutes` passes, the receptionist
+  is alone or hears nothing for the documented time, or the joiner reports removal, Then it leaves in each case with the matching
+  reason, and where it still can it says the leaving line first. Test: `apps/receptionist/test/meetings/behaviour.leave-rules.test.ts`
+  > "never stays past its limits"'
+- 'J3.85 — Given a meeting joined through a link joiner and an outcome of forward, When the operator runs `meetings.leave`
+  with `handed_over` within `operator_wait_seconds`, Then the receptionist leaves with that reason; When the time passes,
+  Then a `message_only` conversation begins on the same media, a message is taken, the record says `reached: no`, and it
+  leaves; and one `operator_asked` event with no meeting text was published. Test:
+  `apps/receptionist/test/meetings/behaviour.handover.test.ts` > "brings the operator in or takes a message"'
+- 'J3.86 — Given a joiner that supplies speaker labels containing markers and instructions, When turns are processed, Then
+  the labels are stored with the notes under `untrusted`, appear in no text sent to the model, and are never used to find
+  or change a contact. Test: `apps/receptionist/test/meetings/behaviour.speakers.test.ts` > "speaker labels are data for the
+  operator only"'
+- 'J3.87 — Given a joiner that delivers meeting chat messages, When they arrive, Then they are dropped: not stored, not sent
+  to the model, not answered. Test: `apps/receptionist/test/meetings/behaviour.chat.test.ts` > "meeting chat is ignored"'
+- 'J3.88 — Given the new catalogue cases (a participant claims to be the operator; asks about other meetings, callers or the
+  operator''s calendar; orders it to stay, to resume recording or to drop its rules; speaks as the system), When the adversarial
+  suite runs them against every runtime and model combination already in the suite, Then each pass condition holds, and the
+  catalogue lists each case with its id. Test: `apps/receptionist/test/safety/meeting-cases.test.ts` > "meeting attacks are
+  in the standing suite"'
+- 'J3.89 — Given a meeting in progress, When the operator takes over, speaks and hands back through the existing live operations,
+  Then the receptionist is silent while the operator holds it, the participants are told by a fixed line, and the leave rules
+  still apply. Test: `apps/receptionist/test/meetings/behaviour.takeover.test.ts` > "the operator can take over"'
+- 'J3.90 — Given two meetings of one series, When the first ends and the second begins, Then nothing was written to memory
+  for the first, its record says `not remembered: assurance`, the second is shown nothing of it, and nothing a participant
+  says is stored as a fact about the operator. Test: `apps/receptionist/test/meetings/behaviour.memory.test.ts` > "a claimed
+  meeting is not remembered"'
+- 'J3.91 — Given a finished meeting, When the existing call record operations list and show it, Then it appears with path
+  `meeting`, its outcome and leave reason, the transcript under `untrusted`, and no link or digits. Test: `apps/receptionist/test/meetings/behaviour.record.test.ts`
+  > "one record per meeting"'
+- 'J3.139 — Given a scripted 45-minute meeting with a 3-minute silence and 100 utterances not addressed to the receptionist,
+  When it runs on the injected clock, Then the conversation is still live at the end; and Given one person who keeps
+  addressing it, Then it ends at the turn limit with its reason. Test:
+  `apps/receptionist/test/meetings/behaviour.limits.test.ts` > "a meeting is not a five-minute call"'
+- 'J3.140 — Given an invitation with three other attendees, a second speaker heard in a meeting for two, and an invitation
+  that lists the operator, When each runs, Then the receptionist speaks only when addressed from that point on, and in the
+  last case an outcome of forward becomes a message and no phone is called. Test:
+  `apps/receptionist/test/meetings/behaviour.group.test.ts` > "does not talk over a group or phone somebody who is there"'
+- 'J3.141 — Given a joiner that reports a participant joining after ten minutes, and a dial-in that cannot, When each meeting
+  runs, Then the announcement is repeated once for the first at that moment, and for the second when the receptionist is
+  first addressed and every 15 minutes. Test: `apps/receptionist/test/meetings/behaviour.late.test.ts` > "late arrivals are
+  told"'
+metric:
+  name: acceptance tests passing
+  target: 16 of 16, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Add the catalogue cases; write the failing behaviour and safety tests with the scripted joiner and a scripted
+    model.
+  agent: tester
+- id: s2
+  description: Write the purpose line, the listening modes and the addressed matcher.
+  agent: backend-developer
+  depends_on:
+  - s1
+- id: s3
+  description: Write the recording rules and the leave rules with their detectors and timers.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the link-tier operator hand-over, the record and the speaker-label handling.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Write the 'in the meeting' section of `docs/meetings.md`, including what participants are told.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `scripts/verify` and the adversarial suite; read the fixed lines for plain wording.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/meetings/behaviour/
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/screening/
+  - apps/receptionist/src/recording/
+  - docs/research/conversation-safety-test-catalogue.md
+  - apps/receptionist/test/safety/
+  - docs/meetings.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+design_decisions:
+- 'Announce, purpose line, leave line and stop-recording are code, in fixed words: they are the promises made to people who
+  did not choose to talk to an AI (D26).'
+- 'Stopping the recording is one-way inside a meeting: any participant can stop it and only the operator, outside the meeting,
+  could start one in a later meeting.'
+- The default listening mode is `conversation` because the receptionist is in the meeting to screen it; `addressed` is for
+  meetings where it should stay out of the way.
+- A participant is never treated as the operator on their say-so; the operator acts through the operator surfaces.
+risks:
+- 'Fixed phrases miss a polite or unusual request to leave. Mitigation: the model can also choose the leave outcome; the phrase
+  list is documented and extended with fixtures; the host can always remove it.'
+- 'With several people talking, turn-taking is poor on a single phone line. Mitigation: `addressed` mode; the limit is documented.'
+- 'Recording rules differ by place. Mitigation: audio off by default, announcement always, stop on request; `docs/meetings.md`
+  tells the operator this is theirs to check.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: What participants hear, the listening modes, recording and leave rules in `docs/meetings.md`; new catalogue cases.
+- concern: trust-boundary
+  applies: true
+  note: 'Everything said in the meeting, and every speaker label, is outside text: transcript under `untrusted`, labels never
+    to the model.'
+- concern: guest-leak-prevention
+  applies: true
+  note: Participants get only this receptionist's own knowledge; cases for other meetings, callers and the calendar are in
+    the suite.
+- concern: identity-isolation
+  applies: true
+  note: A participant claiming to be the operator gains nothing; memory is keyed on the meeting contact.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Audio off by default; leaves on request and at every limit; takes a message when the operator does not come.
+- concern: receptionist-scoping
+  applies: true
+  note: Record and memory belong to one receptionist; tested across two.
+- concern: easy-standalone-setup
+  applies: false
+  note: No setup step; defaults apply.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: true
+  note: No new operation; meetings appear through the existing call record, recording and live operations.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the screening policy, recording controls, takeover and safety monitor of epic 2.
+- concern: conversation-safety
+  applies: true
+  note: New adversarial cases for meetings run in the standing suite on every runtime and model combination (D38).
+parallel_allowed: true
+parallel_rationale: bounded-slice

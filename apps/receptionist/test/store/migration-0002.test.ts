@@ -76,7 +76,18 @@ describe('R0.4 forward migrations on an existing home', () => {
     const stores = new ReceptionistStores(home, registry);
     expect(await stores.loadAll()).toEqual({ ready: [a.slug, b.slug], blocked: [] });
     const store = await stores.get(a.slug);
-    expect(await versions(store)).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009']);
+    expect(await versions(store)).toEqual([
+      '0001',
+      '0002',
+      '0003',
+      '0004',
+      '0005',
+      '0006',
+      '0007',
+      '0008',
+      '0009',
+      '0010',
+    ]);
     expect(await tables(store)).toEqual([
       'adapter_kv',
       'audit_log',

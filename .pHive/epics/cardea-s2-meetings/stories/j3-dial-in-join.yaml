@@ -1,0 +1,216 @@
+id: j3-dial-in-join
+epic: cardea-s2-meetings
+title: Joining by dialling in, through the phone adapter
+status: pending
+complexity: large
+methodology: bdd
+depends_on:
+- j3-meeting-join-contract
+- j3-invite-parser
+- j3-meeting-settings
+needs_foundation:
+- s1-phone-twilio
+- s1-numbers-twilio
+- s1-carrier-speech-runtime
+- s1-public-endpoint-binding
+- s1-call-outcomes
+- s1-recording-minimum
+hard_gates: []
+wave: J3-W1
+action_id: J3-05
+description: |
+  Track J (joiners). Plan: `.pHive/epics/cardea-s2-meetings/docs/meetings-plan.md`.
+
+  WHAT. The first way into a meeting (plan section 4.3, D33): `channel.phone-twilio` gains `can_join_meeting` and joins by placing one outbound call to the meeting's dial-in number, sending the meeting id and passcode as tones, and then talking through the same speech path as an inbound call. WHY. Dial-in needs nothing new from the operator: the number, the carrier account and the speech runtime are already set up by epic 2's wizard, it works on every platform that offers a number, and no bot or third party is involved.
+
+  IN SCOPE.
+  - A build-time check, done first and recorded in the pull request: read the carrier's current documentation for placing an outbound call that sends digits after answer and then connects the call to the conversation relay used for inbound calls. This plan did not confirm either from the documentation. If the relay cannot be used on an outbound call, use the adapter's other speech path from epic 2 and say so in the pull request; if no path works, stop and raise it on the ticket as `needs-operator` with the evidence.
+  - `canJoin`: true when the target has a dial-in number the number policy allows; no network call.
+  - `join`: one carrier API call from the receptionist's own number to the dial-in number with a time limit of `meetings.max_minutes` plus a margin, answering instructions served from a new route suffix `meeting-voice` and status callbacks from `meeting-status` on the public mount, digits sent with pauses, and a settle gate before `joined` is returned: `meetings.dial_in.settle_seconds` (default 8) after the last tone, and no waiting or refusal phrase heard.
+  - A fixed-phrase matcher in code, kept as data per platform, for what the bridge itself says: waiting for the host or in a waiting room reports `waiting`; a wrong id or passcode ends the join as `failed: bad_target`; the meeting is locked or has ended ends it as `refused: locked`. A matched phrase is never a turn, before or after the join. Nothing the receptionist hears is kept as a message or an outcome until one utterance that matches no phrase has followed the announcement, so a conversation with a machine leaves no message.
+  - The outbound leg holds its relay connection open after the settle gate until the runner hands it the conversation through `media.attach`.
+  - The account id the call needs belongs to the number adapter today. It is passed in through the same wiring the recorder uses; without it `canJoin` is false and doctor says why.
+  - A settings change during a meeting builds a new adapter instance. Carrier callbacks for a call go to the instance that placed it until that call ends.
+  - Outbound calls have their own step time limit: the 30-second one of inbound calls would sweep a call that is still sending digits.
+  - The number policy is applied again inside the adapter immediately before the call is placed.
+  - The carrier's status callbacks map to `joined`, `failed: unreachable` (busy, no answer, rejected) and `failed: provider_error`; the request signature is checked as for inbound calls and a callback for an unknown call id is refused.
+  - `leave`: ends the call through the carrier; safe to repeat.
+  - Forwarding in a meeting. There is no conference in this adapter: a forward is one `<Dial>` on the same leg. So a fixed line tells the meeting the operator is being called, `<Dial>` bridges the operator's phone to that leg, the leave rules and the meeting's time limit pause while the operator is bridged, and the leg ends when the operator hangs up. The lines say "meeting", not "call". A build-time check records what the meeting hears while the phone rings.
+  - A fake carrier for outbound calls in `apps/receptionist/test/support/`, and the adapter's subject file under `test/conformance/meeting-joiners/`.
+
+  OUT OF SCOPE. Calling a person. This adapter still places no call except to a meeting's dial-in number through the runner; `test/boundary/no-dial-in-calls.test.ts` stays as it is. Link joining. The purpose line, listening modes and leave rules (`j3-meeting-screening`). Understanding bridge prompts beyond the fixed phrases.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. A migration takes the next free number after merging `origin/dev`; a story that merges after another renumbers its own unmerged file. The exclusion list in the parity test (`apps/receptionist/test/control/parity.test.ts`) is edited by `j3-meetings-store-policy-ops` only, for the operations plan section 4.10 keeps off MCP. The conformance suites are not edited by a story that adds a subject: each story asserts its own operations in its own test file and adds its own subject file. Names, results and reasons are the ones in the table of plan section 4.1, and no story adds its own. The lists that hold one line per item (`ContactIdKind`, `apps/receptionist/src/adapters/index.ts`, `test/http/operator-routes.snapshot.json`, the command map in `test/operations/thin-wrappers.test.ts`, the inputs in `test/control/confirm.test.ts`) get this story's own lines, added after merging `origin/dev`. An adapter never calls the conversation host and only the meeting runner calls a joiner. The engine (`packages/conversation`) gains nothing. Text from outside (invitation title, description and location, organiser and attendee addresses, speaker labels, a provider's error text) is data: it is never model input, it is an `untrusted` field to API and MCP clients, text and never HTML in the operator UI, and never in a log line or an event's `data`. A meeting link or a dial-in digit string is never logged and is shown only masked. An event that is not selected as an invitation is never stored, logged or published. The widening settings and operations of plan section 4.12 need a person in the terminal: over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package, image or service named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts` where it is a package) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. npx vitest run --maxWorkers=4 apps/receptionist/test/phone apps/receptionist/test/conformance/meeting-join.test.ts apps/receptionist/test/boundary; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-j3-dial-in-join` from `dev`, pushed before the first edit; one pull request to `dev` titled "Joining by dialling in, through the phone adapter". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network, no live carrier, meeting platform, bot service or calendar, only the fakes in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; no real calendar address, meeting link or token. Providers (D45): the operator never arranges an account, key, calendar address or public address beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'J3.41 — Given the phone adapter as a subject file with the fake carrier, declaring `can_wait` and neither
+  `labels_speakers` nor `reports_participants`, When the meeting-join suite runs, Then every case for those abilities passes.
+  Test: `apps/receptionist/test/conformance/meeting-join.test.ts` > "phone adapter passes the suite"'
+- 'J3.42 — Given a target with an allowed dial-in number, When `join` runs, Then exactly one outbound call is requested from
+  the receptionist''s own number to that number, with the time limit set from `meetings.max_minutes`, the answer address on
+  the receptionist''s public mount with suffix `meeting-voice`, and no other number anywhere in the request. Test: `apps/receptionist/test/phone/meeting-join.call.test.ts`
+  > "one bounded call to the dial-in number"'
+- 'J3.43 — Given digits with a meeting id, a passcode and pauses, When the call is answered, Then the tones are sent in order
+  with the pauses, a digits string with any character outside `0-9`, `*`, `#` and the pause mark is refused before any call,
+  and the digits appear in no log line or event. Test: `apps/receptionist/test/phone/meeting-join.digits.test.ts` > "meeting
+  id and passcode as tones"'
+- 'J3.44 — Given a target whose number the number policy refuses (premium rate, shared cost, a country outside `meetings.dial_in.allowed_countries`),
+  When `canJoin` and then `join` are called directly, Then `canJoin` is false, `join` returns `refused` with `number_not_allowed`,
+  and the fake carrier received no request. Test: `apps/receptionist/test/phone/meeting-join.number-policy.test.ts` > "the
+  adapter checks the number itself"'
+- 'J3.45 — Given an answered call, When less than `settle_seconds` have passed since the last tone, or a waiting phrase was
+  heard, Then `join` has not settled and nothing is spoken; When the bridge says the id is wrong, Then it settles as `failed:
+  bad_target`; When the time has passed with no such phrase, Then it settles as `joined` once. Test:
+  `apps/receptionist/test/phone/meeting-join.settle.test.ts` > "joined means the bridge let it in"'
+- 'J3.46 — Given a request to the `meeting-voice` route or the status callback with a wrong signature, with no signature,
+  or with a valid signature for a call id this adapter did not place, When it arrives, Then it is refused, nothing is spoken
+  and no state changes. Test: `apps/receptionist/test/phone/meeting-join.signature.test.ts` > "only the carrier, only our
+  call"'
+- 'J3.47 — Given the fake carrier reporting busy, no answer, rejected, a carrier error on create, a hang-up during the settle
+  gate, and an adapter without an account id, When `join` is asked for, Then the results are `failed: unreachable` three
+  times, `failed: provider_error`, and `failed: unreachable`, each without text from the carrier, and in the last case
+  `canJoin` is false and no request is made. Test: `apps/receptionist/test/phone/meeting-join.failures.test.ts` > "failures
+  map to the enum"'
+- 'J3.48 — Given a joined call, When `leave` is called twice and when the signal aborts during `join`, Then the call is ended
+  through the carrier once in each case and no call is left open. Test: `apps/receptionist/test/phone/meeting-join.leave.test.ts`
+  > "leave ends the call"'
+- 'J3.49 — Given a meeting joined by dial-in and a screening outcome of forward, When the forward step runs, Then the meeting
+  hears a fixed line first, the operator''s phone is bridged to the same leg, the leg stays up and no leave rule fires while
+  the operator is connected, it ends when the operator hangs up, and if the operator does not answer the receptionist says so
+  in meeting wording and takes a message. Test: `apps/receptionist/test/phone/meeting-forward.test.ts` > "forward brings the
+  operator into the meeting"'
+- 'J3.50 — Given this story''s diff, When the existing inbound call tests and `test/boundary/no-dial-in-calls.test.ts` run
+  without any edit to them, Then they pass, and a new boundary test shows the outbound call function is reachable only from
+  the adapter''s `join`. Test: `apps/receptionist/test/boundary/meeting-dial-only-from-join.test.ts` > "no other outbound
+  call exists"'
+- 'J3.51 — Given carrier credentials containing a marker, When join, failure, leave and doctor paths run, Then the marker
+  appears in no log line, event, error or fixture. Test: `apps/receptionist/test/phone/meeting-join.secrets.test.ts` > "credentials
+  stay in the secret store"'
+- 'J3.135 — Given a bridge that speaks only its own prompts after the join ("you are the only participant", "the meeting will
+  end soon"), When the receptionist leaves on its silence limit, Then no prompt became a turn, the model was called for none,
+  and no message was stored. Test: `apps/receptionist/test/phone/meeting-join.prompts.test.ts` > "a machine is not a guest"'
+- 'J3.136 — Given a meeting in progress, When a setting changes so that a new adapter instance is built and the meeting then
+  forwards, speaks and ends, Then every callback of that call is answered by the instance that placed it and a new inbound
+  call by the new one. Test: `apps/receptionist/test/phone/meeting-join.revision.test.ts` > "a settings change does not
+  strand the meeting"'
+metric:
+  name: acceptance tests passing
+  target: 13 of 13, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Read the carrier documentation for digits on an outbound call and for the speech path on an outbound call;
+    record the finding and the chosen path in the pull request.
+  agent: architect
+- id: s2
+  description: Write the fake outbound carrier, the subject file and the failing tests.
+  agent: tester
+  depends_on:
+  - s1
+- id: s3
+  description: Write `canJoin`, `join`, the `meeting-voice` route, the status mapping and `leave` until the tests pass.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Extend the forward step to bridge the operator into a meeting call.
+  agent: backend-developer
+  depends_on:
+  - s3
+- id: s5
+  description: Add dial-in joining, its costs and its limits to `docs/meetings.md`.
+  agent: technical-writer
+  depends_on:
+  - s4
+- id: s6
+  description: Run `scripts/verify`; confirm the inbound call tests and the boundary test pass unedited.
+  agent: reviewer
+  depends_on:
+  - s5
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/phone-twilio/adapter.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/descriptor.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/handlers.ts
+  - apps/receptionist/src/adapters/channel/phone-twilio/twiml.ts
+  - apps/receptionist/test/boundary/no-dial-in-calls.test.ts
+  - apps/receptionist/test/support/
+  - docs/meetings.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - twilio 6.4.0
+design_decisions:
+- 'The same adapter, not a new one: the number, the credentials, the signature check and the speech path already exist, and
+  D33 names dial-in as the first tier for that reason.'
+- The number policy runs in the parser, in the policy and again in the adapter, because the adapter is the last code before
+  money is spent.
+- 'A timer and a fixed list of phrases decide when the bridge has settled. A timer alone would report `joined` after a wrong passcode
+  and announce the receptionist to a machine; a model would be slower and could be steered.'
+risks:
+- 'Not verified in this plan: that the carrier sends digits on an outbound call the way this story assumes, and that the conversation
+  relay works on an outbound call. Mitigation: the first step checks both against the current documentation; the fallback
+  speech path and the stop condition are in scope.'
+- 'A bridge that asks for the digits later than the pauses allow, or asks for a name to be spoken. Mitigation: pauses come
+  from the invitation; `settle_seconds` is a setting; a bridge that says the id is wrong ends
+  the join as `failed: bad_target`, and one whose phrase is not in the list is joined as if it were a person, says its announcement
+  and leaves on the silence limit with no message stored.'
+- 'On a dial-in the meeting sees a phone number, not a name. Mitigation: the spoken announcement carries the identity; documented.'
+- 'Cost: an outbound call for the length of the meeting. Mitigation: `max_minutes`, `max_joins_per_day`, the carrier time
+  limit, the number policy.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: Dial-in joining, its limits and what it costs in `docs/meetings.md`.
+- concern: trust-boundary
+  applies: true
+  note: Carrier requests are signature-checked; carrier text never leaves the adapter; digits are validated.
+- concern: guest-leak-prevention
+  applies: true
+  note: The request holds only the dial-in number and digits; nothing about the operator.
+- concern: identity-isolation
+  applies: true
+  note: The call is placed from the receptionist's own number, never from an operator line.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented meeting ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: One call, time-limited, only to an allowed ordinary number, only through the runner.
+- concern: receptionist-scoping
+  applies: true
+  note: Number, credentials and public mount are the receptionist's own.
+- concern: easy-standalone-setup
+  applies: true
+  note: 'Nothing new to set up: uses what epic 2''s wizard already configured.'
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon mode (approvals in Consus, people in Rolodex) stays
+    behind the same interfaces, later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning (D22).
+- concern: operation-parity
+  applies: false
+  note: No operation is added here; joining is reached through `meetings.join` and the scheduler.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the phone adapter, its carrier package, signature check, speech runtime and forward step.
+- concern: conversation-safety
+  applies: true
+  note: The meeting cannot make the adapter call anything; hard limits on number, time and count are in code.
+parallel_allowed: true
+parallel_rationale: bounded-slice

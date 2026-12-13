@@ -1,0 +1,172 @@
+// M5.70 and what goes with it: one person is erased everywhere Cardea stores them, and nobody else is.
+import { existsSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  bytesUnder,
+  call,
+  interactions,
+  localRecording,
+  NAME,
+  OTHER_PHONE,
+  PHONE,
+  person,
+  RARE_WORD,
+  rig,
+  rows,
+  takeoverRow,
+} from './support.js';
+
+const EMAIL = 'jordan@example.com';
+
+describe('contacts.forget (M5.70)', () => {
+  it('one person is erased everywhere', async () => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    await interactions(r, 'person-a', PHONE, 3);
+    const first = await call(r, 1, PHONE, { message: true, recordingId: 'RElocal1', text: `About ${RARE_WORD}.` });
+    const second = await call(r, 2, PHONE);
+    const file = localRecording(r, 'RElocal1.wav');
+    await takeoverRow(r, first);
+    await person(r, { id: 'person-b', name: 'Robin Example', phone: OTHER_PHONE });
+    const theirs = await call(r, 3, OTHER_PHONE, { message: true, recordingId: 'REother' });
+    const otherFile = localRecording(r, 'REother.wav');
+
+    const { out, err, code, asked } = await r.cli(['contacts', 'forget', 'studio', '--phone', PHONE, '--json']);
+    expect(err).toBe('');
+    expect(code).toBe(0);
+    // The person sees the counts before they confirm.
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain('2 call(s)');
+    expect(asked[0]).toContain('1 message(s), 1 recording(s)');
+
+    const result = JSON.parse(out);
+    expect(result).toMatchObject({
+      found: true,
+      adapter: 'memory.builtin',
+      erased: { people: 1, knowledge: 4, calls: 2, turns: 4, events: 2, messages: 1, audit: 3 },
+      recordings: { deleted: 1, held_by_provider_not_erased: 0 },
+    });
+    expect(result.notes.join(' ')).toContain('Backups made earlier still hold this person');
+
+    expect(existsSync(file)).toBe(false);
+    expect(await r.graph.getNode('person-a')).toBeUndefined();
+    expect(await r.graph.lookup('email', EMAIL)).toEqual([]);
+    expect(await r.graph.listNodes({ kind: 'interaction' })).toEqual([]);
+    const mine = r.contactId(PHONE);
+    for (const sql of [
+      'select 1 from calls where contact_id = ?',
+      'select 1 from messages where contact_id = ?',
+      'select 1 from kg_node_keys where contact_id = ?',
+      'select 1 from adapter_kv where instr(key, ?) > 0',
+      'select 1 from audit_log where subject_id = ?',
+    ]) {
+      expect(await r.store.all(sql, [mine]), sql).toEqual([]);
+    }
+    for (const id of [first, second]) {
+      expect(await r.store.all('select 1 from audit_log where subject_id = ? or session_id = ?', [id, id])).toEqual([]);
+    }
+    expect(await r.store.get("select 1 from meta where key = 'erase_pending'")).toBeUndefined();
+
+    // The other person is whole.
+    expect(existsSync(otherFile)).toBe(true);
+    expect(await r.graph.getNode('person-b')).toBeDefined();
+    expect(await r.store.all('select id from calls')).toEqual([{ id: theirs }]);
+    expect(await rows(r, 'call_turns')).toBe(2);
+    expect(await rows(r, 'call_events')).toBe(1);
+    expect(await rows(r, 'messages')).toBe(1);
+    expect(
+      await r.memory.get(`call/${theirs}`, {
+        contact: { contactId: r.contactId(OTHER_PHONE), assurance: 'carrier_attested' },
+      }),
+    ).toBeDefined();
+
+    // One audit row: counts and who asked, nothing that says who was erased.
+    const audit = await r.store.all<Record<string, unknown>>("select * from audit_log where kind = 'contact_erased'");
+    expect(audit).toHaveLength(1);
+    expect(JSON.parse(String(audit[0]?.counts_json))).toMatchObject({ calls: 2, messages: 1, recordings_deleted: 1 });
+    const text = JSON.stringify(audit);
+    for (const secret of [PHONE, PHONE.slice(1), NAME, EMAIL, mine, first, 'person-a']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('an email finds the person and every number of theirs', async () => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    await r.graph.setKeys('person-a', [
+      { kind: 'email', value: EMAIL },
+      { kind: 'phone', value: PHONE },
+      { kind: 'phone', value: OTHER_PHONE },
+    ]);
+    await call(r, 1, PHONE);
+    await call(r, 2, OTHER_PHONE);
+    const data = await r.open();
+    const result = await data.forget({ email: 'Jordan@Example.com' }, { actor: 'operator', via: 'cli' });
+    await data.close();
+    expect(result.erased).toMatchObject({ people: 1, calls: 2 });
+    expect(await rows(r, 'calls')).toBe(0);
+  });
+
+  it('nothing changes when the person at the terminal does not confirm', async () => {
+    const r = await rig();
+    await call(r, 1, PHONE, { message: true });
+    const { err, code } = await r.cli(['contacts', 'forget', 'studio', '--phone', PHONE], 'no');
+    expect(code).toBe(1);
+    expect(err).toContain('Cancelled; nothing changed.');
+    const yes = await r.cli(['contacts', 'forget', 'studio', '--phone', PHONE, '--yes']);
+    expect(yes.code).toBe(1);
+    expect(await rows(r, 'calls')).toBe(1);
+    expect(await rows(r, 'messages')).toBe(1);
+  });
+
+  it('a run that stopped half way is finished by the next one, and a third finds nothing', async () => {
+    const r = await rig();
+    await person(r, { id: 'person-a', phone: PHONE, email: EMAIL });
+    await call(r, 1, PHONE, { message: true, channelId: 'phone', recordingId: 'REheld' });
+    let reachable = false;
+    const erasers = () => ({
+      async delete() {
+        if (!reachable) throw new Error('connection reset');
+      },
+    });
+    const stopped = await r.open({ erasers });
+    await expect(stopped.forget({ email: EMAIL }, { actor: 'operator', via: 'cli' })).rejects.toThrow(
+      /could not be reached.*Run the command again to finish/,
+    );
+    await stopped.close();
+    // The node, and with it the way from the email to the number, is gone; the calls are still there.
+    expect(await r.graph.getNode('person-a')).toBeUndefined();
+    expect(await rows(r, 'calls')).toBe(1);
+
+    reachable = true;
+    const again = await r.open({ erasers });
+    const result = await again.forget({ email: EMAIL }, { actor: 'operator', via: 'cli' });
+    expect(result).toMatchObject({ found: true, erased: { calls: 1, messages: 1 }, recordings: { deleted: 1 } });
+    expect(await again.forget({ email: EMAIL }, { actor: 'operator', via: 'cli' })).toMatchObject({ found: false });
+    await again.close();
+    expect(await rows(r, 'calls')).toBe(0);
+    expect(await r.store.all("select 1 from audit_log where kind = 'contact_erased'")).toHaveLength(1);
+  });
+
+  it('an approval that asked for the erase keeps no number once it is decided', async () => {
+    const r = await rig();
+    await call(r, 1, PHONE, { message: true });
+    const { createTerminalApprovals } = await import('../../src/control/approvals/terminal.js');
+    const { operations } = await import('../../src/operations/index.js');
+    const port = createTerminalApprovals({ home: r.home, ops: operations, services: r.services });
+    const asked = await port.request({
+      operation: 'contacts.forget',
+      receptionistSlug: 'studio',
+      input: { slug: 'studio', phone: PHONE },
+      summary: `Erase ${PHONE}`,
+      surface: 'api',
+    });
+    const { out, code, err } = await r.cli(['approve', asked.id], 'approve');
+    expect(err).toBe('');
+    expect(code).toBe(0);
+    expect(out).toContain('1 call(s)');
+    expect(await rows(r, 'calls')).toBe(0);
+    // Not in the instance database either, nor in any other file of the home.
+    for (const file of bytesUnder(r.home)) expect(file.text.includes(PHONE), file.path).toBe(false);
+  });
+});

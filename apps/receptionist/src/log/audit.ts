@@ -128,6 +128,27 @@ export const TAKEOVER_ACTIONS = ['say', 'take', 'release', 'forward_now', 'end']
 export const PUBLIC_ENTRY_DROPPED = 'public_entry_dropped';
 export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const;
 
+/**
+ * One person was erased, or the retention sweep ran (m5-forget-export-retention). The row holds the time
+ * and how many rows of each kind were deleted; never who, and no id of what was erased.
+ */
+export const CONTACT_ERASED = 'contact_erased';
+export const RETENTION_SWEPT = 'retention_swept';
+export const DATA_HANDLING_AUDIT_KINDS = [CONTACT_ERASED, RETENTION_SWEPT] as const;
+/** What a row of those kinds may count. */
+export const AUDIT_COUNTS = [
+  'people',
+  'knowledge',
+  'memory',
+  'calls',
+  'turns',
+  'events',
+  'messages',
+  'audit',
+  'recordings_deleted',
+  'recordings_held',
+] as const;
+
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -140,6 +161,7 @@ export const AUDIT_KINDS = [
   RECORDING_STATE_CHANGED,
   TAKEOVER_ACTION,
   PUBLIC_ENTRY_DROPPED,
+  ...DATA_HANDLING_AUDIT_KINDS,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -216,6 +238,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^level$/, z.enum(['basic', 'responding'])],
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
+  // A period in days, or not chosen: keep.
+  [/^retention\.[a-z_]+$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
   // A connected text channel (channels plan 4.2): its adapter id added or removed, never its settings.
   [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
@@ -328,6 +352,11 @@ const auditRow = z
       ...base,
       subjectId: typedId.optional(),
       reason: z.enum(PUBLIC_ENTRY_DROP_REASONS),
+    }),
+    z.strictObject({
+      kind: z.enum(DATA_HANDLING_AUDIT_KINDS),
+      ...base,
+      counts: z.partialRecord(z.enum(AUDIT_COUNTS), z.number().int().nonnegative()),
     }),
   ])
   .superRefine((row, ctx) => {
@@ -485,6 +514,14 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, reason, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.subjectId ?? null, r.reason, ...meta],
+    );
+    return;
+  }
+  if (r.kind === CONTACT_ERASED || r.kind === RETENTION_SWEPT) {
+    // The `counts_json` column exists from receptionist migration 0010 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, counts_json, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, JSON.stringify(r.counts), ...meta],
     );
     return;
   }

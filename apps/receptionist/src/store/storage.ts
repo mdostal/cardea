@@ -25,6 +25,15 @@ export function storeForScopeStorage(storage: ScopeStorage): Store | undefined {
   return STORE_BY_STORAGE.get(storage);
 }
 
+/**
+ * Records that `scoped` (the sealed copy `createScope` hands an adapter) reaches the same file as
+ * `storage`, so the built-in memory finds its receptionist's Store through either handle.
+ */
+export function linkScopeStorage(scoped: ScopeStorage, storage: ScopeStorage): void {
+  const store = STORE_BY_STORAGE.get(storage);
+  if (store !== undefined) STORE_BY_STORAGE.set(scoped, store);
+}
+
 registerBuiltinSqliteHost({
   storeForScopeStorage,
   ensureContactSalt: (store) => ensureContactSalt(store as Store),
