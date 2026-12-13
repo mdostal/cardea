@@ -100,5 +100,7 @@ describe('calls.live.* (UI.49)', () => {
       { ...row, reason: 'end', session_id: fallback },
     ]);
     expect(JSON.stringify(rows)).not.toContain('Robin');
+    // Nor is it in anything the service logged.
+    expect(p.h.printed()).not.toContain('Robin');
   });
 });
