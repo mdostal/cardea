@@ -189,7 +189,7 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     }
     const stampedProvenance = writerProvenance(writer);
 
-    return Object.freeze({
+    const graph: KnowledgeGraph = {
       async upsertNode(input) {
         const validated = validateNode(input);
         return serial(async () => {
@@ -324,7 +324,8 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
         }
         return Object.freeze(hits);
       },
-    });
+    };
+    return Object.freeze(graph);
   };
 
   const forget =
