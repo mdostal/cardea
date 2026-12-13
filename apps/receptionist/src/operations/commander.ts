@@ -50,6 +50,10 @@ export interface CliRuntime {
    */
   startMcp?(home: HomePath, scope: 'read' | 'write' | 'full'): Promise<number>;
   /**
+   * Starts Cardea's bundled file-backed MCP memory server over stdio (M5-07).
+   */
+  startMemoryServer?(filePath?: string): Promise<void>;
+  /**
    * Optional confirmation callback. The CLI entry point supplies `ask` for typed confirmation.
    */
   confirm?(description: string): Promise<boolean>;

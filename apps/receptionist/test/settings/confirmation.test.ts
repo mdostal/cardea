@@ -91,7 +91,9 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
     const before = await snapshot(h);
     const statement =
       'Change the memory adapter of studio to memory.other: the data of the adapter in use until now stays at rest ' +
-      'where it is and is not read, and the new adapter receives all writes from now on.';
+      'where it is and is not read, and the new adapter receives all writes from now on. After this swap, new call ' +
+      "summaries per contact, contacts, and account records will be stored in memory.other (outside Cardea's own " +
+      "database), while public knowledge and call records stay in Cardea's database.";
 
     // Without a confirmation nothing changes.
     const refused = await h.run(['settings', 'adapter', 'studio', 'memory', 'memory.other']);

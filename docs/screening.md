@@ -29,6 +29,10 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - does not deny being an automated assistant when sincerely asked, and never claims to be a human;
 - makes no promises, quotes no prices, gives no availability and shares nothing about the operator beyond who the operator serves;
 - asks the screening questions one at a time, in order, and skips any the caller already answered: before each reply code tells the model which question ids have an answer and which are left, never the answers themselves;
+- asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call;
+- takes a message when the caller has not answered the same question after three tries;
+- does not tell a caller that they do not fit, or why;
+- carries on screening when the caller asks for the recording to stop: code stops it and says so;
 - has only three actions: put the caller through to one of the operator's targets, take a message, or end the call.
 
 When no forward target is configured, the rules do not mention putting anyone through at all: the receptionist only takes messages.

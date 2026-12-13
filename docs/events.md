@@ -36,6 +36,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `recording.state` | `from`, `to` (`recording`, `transcript_only` or `stopped`), `reason` (`caller_request`, `operator`, `carrier_failed`, or after a stop `carrier_unconfirmed`, `carrier_confirmed` and `carrier_never_confirmed`) | none |
 | `takeover.state` | `mode`, `action`, `operatorSessionId` | none |
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
+| `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |
 | `session.ended` | `outcome`, optional `why`, `targetId`, `reached`, `messageId`, then `endedBy`, `durationMs`, `turns`, optional `callId` | none |
 
 While an operator holds a conversation ([takeover.md](takeover.md)), `turn.heard` goes on and the operator's lines are `reply.spoken` with `by: operator`. A forward or an end the operator asked for has `by: operator` on `forward.attempted` and `operator_ended` as the `why` and `endedBy` of `session.ended`.

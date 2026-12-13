@@ -2,8 +2,9 @@
 // start, fail, notify and route to. Nothing here reaches a network.
 import type { AdapterDescriptor, RouteTemplate } from '@cardea/conversation';
 import { z } from 'zod';
-import type { MessageChannelDescriptor } from '../../src/channels/kind.js';
-import type { ConversationHost, MessageChannelAdapter } from '../../src/contracts/channel.js';
+import type { ChannelContext, MessageChannelDescriptor } from '../../src/channels/kind.js';
+import { runTextChannel } from '../../src/channels/text/index.js';
+import type { ConversationHost, MessageChannelParts, MessageKindChannel } from '../../src/contracts/channel.js';
 
 /** What a test sees of one created text channel. */
 export interface TextChannelProbe {
@@ -37,6 +38,8 @@ export interface TextChannelOptions {
   onStop?: () => Promise<void>;
   /** The platform's name for where it is connected (a workspace or bot name): outside text. */
   label?: string;
+  /** Is the text session runner over these parts, made with the context it is created with. */
+  parts?: MessageChannelParts;
   /** Answers its http routes, recording each request with its raw body in `probe.requests`. */
   serveRoutes?: boolean;
 }
@@ -73,7 +76,8 @@ export function textChannel(
       const live = (context as { audience?: () => string } | undefined)?.audience;
       if (live !== undefined) probe.audience = live;
       probe.tokens.push((await scope.secrets.get('BOT_TOKEN'))?.reveal());
-      const adapter: MessageChannelAdapter & {
+      if (opts.parts !== undefined) return runTextChannel(opts.parts, context as ChannelContext);
+      const adapter: MessageKindChannel & {
         notify?(notice: { text: string }): Promise<void>;
         handle?(request: unknown): unknown;
       } = {

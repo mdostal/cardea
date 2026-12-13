@@ -15,11 +15,14 @@ import {
   type ConnectedSettings,
   createConnectedChannels,
 } from '../channels/connected.js';
-import { LOCAL_TALK_LIMITS } from '../channels/local/adapter.js';
+import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { HomePath } from '../home/resolve.js';
 import type { ChannelEntry } from '../settings/schema.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
+import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import { openSystemStore } from '../store/system-store.js';
 import type { HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
 import { openReceptionistRuntime, type StoredSettingsAccess } from './receptionist-runtime.js';
@@ -67,7 +70,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           registry: deps.registry,
           settings: deps.settings,
           path: { channelId: entry.id, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
-          limits: LOCAL_TALK_LIMITS,
+          limits: TEXT_CONVERSATION_LIMITS,
           warn: (error, message) => deps.warn(slug, error, message),
           live: deps.live,
         });
@@ -80,6 +83,18 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
         if (opened !== undefined) await (await opened.catch(() => undefined))?.close();
       },
     });
+  };
+
+  /** The receptionist's contact-id salt, the one its phone calls use. */
+  const salt = async (slug: Slug): Promise<string> => {
+    const system = await openSystemStore(deps.home);
+    const stores = new ReceptionistStores(deps.home, system);
+    try {
+      return await ensureContactSalt(await stores.get(slug));
+    } finally {
+      await stores.closeAll();
+      await system.close();
+    }
   };
 
   const syncAll = async (): Promise<void> => {
@@ -100,6 +115,8 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
             read: () => deps.read(slug),
             scopeFor: (adapter: AdapterDescriptor<string>): Promise<Scope> =>
               deps.runtime().access.scopeFor(slug, adapter),
+            salt: () => salt(slug),
+            bus: deps.live.bus,
             host: (entry) => (deps.host ?? ownHost)(slug, entry),
             warn: (error, message) => deps.warn(slug, error, message),
           }),

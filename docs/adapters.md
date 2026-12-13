@@ -11,7 +11,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | Id | Declared by | What it is | Adapters in this build |
 | --- | --- | --- | --- |
 | `secrets` | engine | Where adapter secrets are kept. | `secrets.local` |
-| `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin` |
+| `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin`, `memory.mcp` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
 | `tts` | engine | Text to speech. | none |
@@ -22,6 +22,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `email` | application | Sending and reading mail. | none |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
+- The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
 - The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
 - The ids are fixed. One is never renamed.
 - Registered is not the same as usable. In this version a receptionist can use only `secrets`, and it is always `secrets.local`: the adapter choice (`chooseAdapter` in `apps/receptionist/src/core/adapters.ts`) returns nothing for the other nine. The other adapters are registered so the registry checks them and `cardea adapters list` and `cardea adapters show` can describe them. Choosing them per receptionist is planned with the receptionist settings document.
@@ -447,8 +448,9 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 
 Four `llm` adapters ship in the application, all through the Vercel AI SDK behind the engine's `LlmAdapter` (D29, D33): `llm.openai`, `llm.anthropic`, `llm.google` and `llm.openai-compatible` (a local model server or any endpoint that speaks the OpenAI chat completions API). `apps/receptionist/src/adapters/llm/ai-sdk.ts` is the only file that imports `ai` or an `@ai-sdk/*` package; a boundary test holds that.
 
-- Setup. The wizard asks for the model (a short suggested list, default first, or "other" to type any name) and the API key, which is stored in the receptionist's secrets and never in settings. The compatible adapter first asks for the endpoint address: `https`, or plain `http` only on a loopback host (`localhost`, `127.0.0.1`, `::1`), with no user name or password in it. Its key is optional.
+- Setup. The wizard asks for the model (a short suggested list, default first, or "other" to type any name) and the API key, which is stored in the receptionist's secrets and never in settings. Moving aliases such as `gemini-flash-latest` are not suggested because an alias can start pointing at a different model between calls and may not support turning hidden reasoning off, though an operator can still type one. The compatible adapter first asks for the endpoint address: `https`, or plain `http` only on a loopback host (`localhost`, `127.0.0.1`, `::1`), with no user name or password in it. Its key is optional.
 - Structured output, no tools. Every call asks for the engine's decision schema as a JSON-schema response format; no provider is offered a tool or a tool choice (D38). The answer is parsed against the schema before it is returned.
+- No hidden reasoning. Reasoning tokens count against the turn's output limit and delay the reply, so every OpenAI, Anthropic and Google call asks for the least reasoning the model supports. `llm.openai-compatible` sends no reasoning setting, because those servers differ in what they accept; choose a model that does not think before it answers, or turn thinking off on the server.
 - What the model sees. The fixed rules are the system message and nothing else is. What the other party said, memory, tool results and notices go into user messages as labelled, JSON-encoded data blocks.
 - Failures. Every failure is an `LlmError`: `auth` (no key, 401 or 403), `rate_limit` (429), `unavailable` (5xx or no connection), `timeout` (no answer in time, or the call was cancelled) and `invalid_output` (an answer that does not match the schema). Messages never carry the key, the request or the provider's own text.
 - Loading a local model. A model server on this machine drops a model nobody used for a while and needs seconds to load it again, more than a caller should wait. For an endpoint on a loopback address, Cardea asks for one token on a fixed prompt when `cardea start` runs for a receptionist with a phone, and again as each conversation begins, while the greeting is spoken. Nothing waits for the answer, and nothing of a conversation is in it. An endpoint elsewhere is never asked: the call could cost money and there is nothing to load.
@@ -465,3 +467,21 @@ The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` 
 - **Errors.** Every Twilio failure becomes a `NumbersError` of kind `auth`, `not_found`, `quota` or `unavailable` with a message Cardea writes itself; the carrier's message, which can echo the account SID, is never copied, and no credential reaches a message or a log line.
 - **Doctor.** Offline: it reports missing credentials as a failure naming the wizard step that sets them, and makes no network call.
 - **Contract suite.** `apps/receptionist/test/conformance/numbers.suite.ts` runs against this adapter (over a fake HTTP client) and an in-memory fake; later carriers run it unchanged (D24, D25).
+
+## Memory: `memory.mcp`
+
+`memory.mcp` is Cardea’s first external memory adapter (D18, D33). It connects to any local Model Context Protocol (MCP) memory server over stdio through the official `@modelcontextprotocol/client` SDK (`2.5.0`, Apache-2.0), imported in one file only (`apps/receptionist/src/adapters/memory/mcp/client.ts`).
+
+- **Bundled default and custom servers.** By default (`server: "bundled"`), the adapter runs Cardea’s own file-backed MCP memory server (`cardea memory-server`), storing one JSON file in the adapter’s scope directory, so nothing has to be installed or arranged beforehand (D45). For a custom server (`server: "custom"`), set `command`, optional `args` (up to 16), optional `env_secret_names` (passed from the secrets store; no other environment variables are inherited), optional `tool_map`, and `timeout_ms` (default 5,000). The process is started directly without a shell and stopped when the receptionist stops.
+- **Feature table.** Features are declared dynamically from the tools the server lists:
+
+| Feature | Required tools |
+| --- | --- |
+| `graph` | All eight reference tools (`create_entities`, `create_relations`, `add_observations`, `delete_entities`, `delete_relations`, `read_graph`, `search_nodes`, `open_nodes`) |
+| `search` | `search_nodes` |
+| `erase` | `delete_entities` plus `read_graph` or `open_nodes` |
+| `export` | `read_graph` |
+
+- **Data lives in the external system and is not copied.** Swapping a receptionist to `memory.mcp` (`cardea settings adapter <slug> memory memory.mcp`) does not migrate or mirror existing data: new per-contact call summaries, contacts, and account records are written to the MCP server while earlier built-in data stays at rest in Cardea’s database. Public knowledge always stays in Cardea’s own database — `memory.mcp`’s `public()` reader is always empty, so external text never reaches callers as public knowledge. To load or refill public knowledge, use `cardea knowledge import`.
+- **Trust and outage behaviour.** Every entity is prefixed with `<scopeId>/`; foreign entities are ignored, malformed envelopes are treated as absent and private, and responses are capped at 256 KB and 500 entities per call. During an outage or timeout, reads return nothing and up to 100 writes are queued in the receptionist’s `adapter_kv` (surviving restarts); beyond 100 the oldest write is dropped, counted, and audited with no memory text. `cardea doctor` reports the queued and dropped counts.
+

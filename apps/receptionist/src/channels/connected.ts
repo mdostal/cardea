@@ -1,7 +1,7 @@
 // The text channels a receptionist has connected (channels plan 4.2), started side by side with its
 // phone channel. For one receptionist this module reads `channels`, creates each entry's adapter
-// from the registry with a context (the audience read live, the `text` limits, a clock and the
-// contact resolver), calls its `run(host, signal)` under its own abort signal and keeps the running
+// from the registry with the values the text session runner takes (the audience and the `text` limits
+// read live, the contact salt, a clock, the contact resolver and the event bus), calls its `run(host, signal)` under its own abort signal and keeps the running
 // instances by adapter id. One entry that cannot start is kept as `failed` with its reason and the
 // others run. `sync()` reads the settings again: a new entry starts, a removed one stops, and a
 // changed audience is what the next `audience()` call returns, with no restart. Stopping aborts each
@@ -11,9 +11,11 @@
 // adapter's own error message; nothing a party wrote is kept.
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
 import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
+import type { ConversationEventBus } from '../events/bus.js';
 import { channelProblem } from '../settings/channels.js';
 import { type Audience, type ChannelEntry, TEXT_LIMITS, type TextLimits } from '../settings/schema.js';
 import { type ChannelContext, channelKindOf } from './kind.js';
+import type { TextChannelLimits } from './text/limits.js';
 
 export type ChannelState = 'running' | 'failed' | 'not_started';
 
@@ -52,6 +54,10 @@ export interface ConnectedChannelsDeps {
   /** The conversation host a channel's sessions begin on; closed when the channel stops. */
   host(entry: ChannelEntry): Promise<{ host: ConversationHost; close(): Promise<void> }>;
   clock?: Clock;
+  /** The receptionist's contact-id salt, asked when a channel starts. */
+  salt(): Promise<string>;
+  /** Where the runner publishes its session notes. */
+  bus?: ConversationEventBus;
   /** The contact a platform alias belongs to; the identity until contact links exist. */
   resolveContact?(aliasId: string): string;
   /** Receives failures, never anything a party wrote. */
@@ -93,6 +99,14 @@ const DEFAULT_LIMITS = Object.fromEntries(
   Object.entries(TEXT_LIMITS).map(([key, bound]) => [key, bound.default]),
 ) as TextLimits;
 
+/** The stored `text` settings under the names the runner uses. */
+const runnerLimits = (text: TextLimits): TextChannelLimits => ({
+  idleMinutes: text.idle_minutes,
+  messagesPerMinute: text.messages_per_minute,
+  sessionsPerDay: text.sessions_per_contact_day,
+  connectionSessionsPerDay: text.sessions_per_day,
+});
+
 function isInstance(value: unknown): value is ChannelInstance {
   const v = value as Partial<ChannelInstance> | null;
   return typeof v?.run === 'function' && typeof v.dispose === 'function';
@@ -128,13 +142,16 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       item.reason = problem ?? `unknown adapter ${item.entry.id}`;
       return;
     }
-    const context: ChannelContext = {
-      audience: () => item.audience,
-      limits: () => limits,
-      clock,
-      resolveContact,
-    };
     try {
+      const context: ChannelContext = {
+        salt: await deps.salt(),
+        audience: () => item.audience,
+        limits: () => runnerLimits(limits),
+        clock,
+        resolveContact,
+        ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: item.entry.id } }),
+        onError: (error) => warn(error, 'a text channel could not deliver or record'),
+      };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
       const instance = await create(await deps.scopeFor(adapter), settings, context);

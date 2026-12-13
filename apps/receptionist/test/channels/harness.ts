@@ -65,6 +65,7 @@ export async function channelsHome(
       hosts.set(entry.id, host);
       return { host, close: async () => {} };
     },
+    salt: async () => 'salt-channels-harness-0001',
     stopWaitMs: 1_000,
   });
   services = {
