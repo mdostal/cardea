@@ -37,8 +37,9 @@ export async function initialised(): Promise<HomePath> {
     'Example Studio',
     '--blurb',
     'Design consulting.',
+    '--no-record-audio',
   );
-  expect(init.exitCode).toBe(0);
+  expect(init.exitCode, init.err).toBe(0);
   const add = await cardea(
     env,
     'receptionist',
@@ -48,6 +49,7 @@ export async function initialised(): Promise<HomePath> {
     'Example Annex',
     '--blurb',
     'Front desk.',
+    '--no-record-audio',
     '--yes',
   );
   expect(add.exitCode, add.err).toBe(0);
