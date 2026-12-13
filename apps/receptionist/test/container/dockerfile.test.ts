@@ -20,7 +20,7 @@ function parse(text: string): Instruction[] {
     const line = raw.trim();
     if (line.startsWith('#')) continue;
     if (line.endsWith('\\')) {
-      current += `${line.slice(0, -1)} `;
+      current += `${line.slice(0, -1).trimEnd()} `;
       continue;
     }
     current += line;
@@ -69,16 +69,15 @@ function copySources(instructions: Instruction[]): string[] {
   return instructions
     .filter(({ keyword }) => keyword === 'COPY' || keyword === 'ADD')
     .flatMap(({ args }) => {
-      const words = args.startsWith('[')
-        ? (JSON.parse(args) as string[])
-        : args.split(/\s+/).filter((word) => !word.startsWith('--'));
+      const rest = args.replace(/^(--\S+\s+)*/, '');
+      const words = rest.startsWith('[') ? (JSON.parse(rest) as string[]) : rest.split(/\s+/);
       return words.slice(0, -1);
     });
 }
 
 /** Port mappings given to `-p` or `--publish` anywhere in a text. */
 function publishedPorts(text: string): string[] {
-  return [...text.matchAll(/(?:^|\s)(?:-p|--publish)(?:\s+|=)(\S*\d+:\d+\S*)/g)].map((m) => m[1] ?? '');
+  return [...text.matchAll(/(?:^|[\s`])(?:-p|--publish)(?:\s+|=)([\w.:[\]]*\d+:\d+)/g)].map((m) => m[1] ?? '');
 }
 
 const dockerfile = parse(read('Dockerfile'));
