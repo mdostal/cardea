@@ -1,6 +1,6 @@
 // S1.124: the wizard's plan, built over this build's own adapters, asks in the operator's order:
-// identity, the model, screening, the forward target, recording, how people reach it, the voice
-// runtime, the carrier account, the number, the public address, then review, apply and verify. A
+// identity, the model, screening, the forward target, recording, how people reach it, browser voice,
+// the voice runtime, the carrier account, the number, the public address, then review, apply and verify. A
 // path that was not chosen adds no step, and the plan is plain data.
 import { describe, expect, it } from 'vitest';
 import { createAdapterMechanism } from '../../src/core/main.js';
@@ -29,6 +29,11 @@ const BASE = {
 
 const PHONE = {
   ...BASE,
+  'reach.browser_voice': true,
+  'voice_runtime.livekit.stt_provider': 'openai',
+  'voice_runtime.livekit.tts_voice': 'alloy',
+  'voice_runtime.livekit.reuse_model_for_speech': true,
+  'voice_runtime.livekit.fetch_server': true,
   'reach.phone': true,
   'adapters.channel': 'channel.phone-twilio',
   'adapters.numbers': 'numbers.twilio',
@@ -56,6 +61,9 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
       'forward_target',
       'recording',
       'reach',
+      'voice_runtime.livekit.speech_provider',
+      'voice_runtime.livekit.speech_key',
+      'voice_runtime.livekit.server_binary',
       'adapters.voice_runtime',
       'voice_runtime.carrier_speech.voice_runtime.carrier_speech',
       'numbers.twilio.account',
@@ -84,6 +92,9 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
     // Terminal only: no carrier account, no number, no public address.
     const terminal = ids({ ...BASE, 'reach.phone': false, 'adapters.voice_runtime': 'none' });
     for (const skipped of [
+      'voice_runtime.livekit.speech_provider',
+      'voice_runtime.livekit.speech_key',
+      'voice_runtime.livekit.server_binary',
       'numbers.twilio.account',
       'numbers.twilio.number',
       'channel.phone-twilio.calls',
@@ -93,6 +104,21 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
       expect(terminal).not.toContain(skipped);
     }
     expect(pick(terminal, milestones)).toEqual(milestones.filter((id) => terminal.includes(id)));
+    // Browser voice without the phone: its steps, and no carrier account.
+    const browser = ids({ ...BASE, 'reach.browser_voice': true, 'reach.phone': false });
+    expect(browser).toContain('voice_runtime.livekit.speech_key');
+    expect(browser).not.toContain('numbers.twilio.account');
+    // Local voice chosen as the active runtime: its steps are asked once, as that choice's own.
+    const active = ids({
+      ...BASE,
+      'reach.browser_voice': true,
+      'reach.phone': false,
+      'adapters.voice_runtime': 'voice_runtime.livekit',
+    });
+    expect(active.filter((id) => id === 'voice_runtime.livekit.speech_key')).toHaveLength(1);
+    expect(active.indexOf('voice_runtime.livekit.speech_key')).toBeGreaterThan(
+      active.indexOf('adapters.voice_runtime'),
+    );
     // No model chosen: no model steps.
     expect(ids({ ...BASE, 'adapters.llm': 'none' })).not.toContain('llm.openai.model');
     // A number that is skipped is not staged, and the address is still asked: the channel has routes.

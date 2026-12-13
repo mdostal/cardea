@@ -23,6 +23,7 @@ import {
   fakeInstall,
   MODEL_KEY,
   SLUG,
+  SPEECH_KEY,
 } from '../support/fake-providers.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -104,7 +105,7 @@ describe('where the protected values end up (S1.122)', () => {
     const whileRunning = filesUnder(h.home);
     expect(whileRunning.some((file) => file.endsWith('-wal'))).toBe(true);
     const scan = () => {
-      for (const secret of [MODEL_KEY, CARRIER_TOKEN, CARRIER_SID]) {
+      for (const secret of [MODEL_KEY, SPEECH_KEY, CARRIER_TOKEN, CARRIER_SID]) {
         expect(holding(h.home, secret), secret.slice(0, 12)).toEqual(['secrets.env']);
       }
       // The forward number: the receptionist's own database (and its journal), nothing else.
@@ -125,7 +126,14 @@ describe('where the protected values end up (S1.122)', () => {
         await system.installSettings(),
       ]);
       expect(audit.length).toBeGreaterThan(100);
-      for (const value of [MODEL_KEY, CARRIER_TOKEN, CARRIER_SID, FORWARD_NUMBER, FORWARD_NUMBER.slice(1)]) {
+      for (const value of [
+        MODEL_KEY,
+        SPEECH_KEY,
+        CARRIER_TOKEN,
+        CARRIER_SID,
+        FORWARD_NUMBER,
+        FORWARD_NUMBER.slice(1),
+      ]) {
         expect(audit).not.toContain(value);
       }
       // The number is where it belongs: the stored screening rules.
@@ -139,7 +147,7 @@ describe('where the protected values end up (S1.122)', () => {
     // Standard output, standard error and the log.
     const printed = h.printed();
     expect(printed.length).toBeGreaterThan(200);
-    for (const value of [MODEL_KEY, CARRIER_TOKEN, CARRIER_SID, FORWARD_NUMBER, FORWARD_NUMBER.slice(1)]) {
+    for (const value of [MODEL_KEY, SPEECH_KEY, CARRIER_TOKEN, CARRIER_SID, FORWARD_NUMBER, FORWARD_NUMBER.slice(1)]) {
       expect(printed).not.toContain(value);
     }
 

@@ -59,6 +59,7 @@ import {
   adapterChoiceKey,
   adapterFieldKey,
   buildWizardPlan,
+  localVoiceAdapter,
   NO_ADAPTER,
   type PlanField,
   SECRET_PROVIDED,
@@ -66,6 +67,7 @@ import {
 import type { WizardApplyInput } from './runner.js';
 import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY, TYPE_KEY } from './steps/core.js';
 import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/phone.js';
+import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 import { screeningBlock } from './steps/screening.js';
 
@@ -195,6 +197,8 @@ function adapterSetup(
     if (!translated.ok) return refused(`${adapter.id}: ${translated.reason}`);
     settings = translated.settings;
     for (const copy of translated.copies ?? []) {
+      // A value typed for this adapter itself wins over a copy.
+      if (secrets.some((secret) => secret.entry === `${adapter.id}/${copy.name}`)) continue;
       // A value typed once for another adapter and stored again under this one's own name.
       const value = input.secrets.get(copy.from);
       if (value === undefined || input.answers[copy.from] !== SECRET_PROVIDED) {
@@ -282,6 +286,23 @@ export function planSetup(
     }
   }
 
+  // Browser voice beside another active runtime: its settings are held in a rule block and its key
+  // under its own adapter id, so `voice_runtime` stays the phone's runtime (the documented fallback).
+  const rules: Record<string, Record<string, unknown>> = { screening };
+  const localVoice = localVoiceAdapter(registry, answers);
+  if (localVoice !== undefined) {
+    const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(localVoice.id, '')));
+    const setup = adapterSetup(localVoice, slug.slug, own, input);
+    if (!setup.ok) return setup;
+    secrets.push(...setup.secrets);
+    rules[LOCAL_VOICE_RULE] = {
+      version: LOCAL_VOICE_RULE_VERSION,
+      enabled: true,
+      adapter: setup.choice.id,
+      settings: setup.choice.settings,
+    };
+  }
+
   // A channel the carrier calls needs a number and a public address: what to do about both is
   // checked now, so a run that could not finish refuses before anything is created.
   let phone: PhoneIntent | undefined;
@@ -298,7 +319,7 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters, rules: { screening } },
+      choices: { ...(recording ? { recording } : {}), adapters, rules },
     },
     secrets,
     ...(phone === undefined ? {} : { phone }),

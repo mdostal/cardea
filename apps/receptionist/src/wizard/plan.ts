@@ -11,7 +11,14 @@ import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } fr
 import { ADAPTER_FIELD_DEFAULTS } from './adapter-defaults.js';
 import { APPLY_STEP, IDENTITY_STEP, REVIEW_STEP, TYPE_STEP, VERIFY_STEP } from './steps/core.js';
 import { NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
-import { PHONE_PATH_ADAPTERS, REACH_CAPABILITIES, REACH_STEP, reachesByPhone } from './steps/reach.js';
+import {
+  LOCAL_VOICE_ADAPTER,
+  PHONE_PATH_ADAPTERS,
+  REACH_CAPABILITIES,
+  REACH_STEP,
+  reachesByBrowserVoice,
+  reachesByPhone,
+} from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 
@@ -188,6 +195,17 @@ interface StepGroup {
  */
 const REACH_STEP_ORDER: readonly string[] = ['voice_runtime', 'numbers', 'channel'];
 
+/**
+ * The local voice adapter whose own steps the "browser voice" answer adds, or `undefined` when browser
+ * voice was not chosen, this build has no such adapter, or it is already the chosen voice runtime (its
+ * steps are then asked as that choice's own, once).
+ */
+export function localVoiceAdapter(registry: Registry, answers: Answers): AdapterDescriptor<string> | undefined {
+  if (!reachesByBrowserVoice(answers)) return undefined;
+  if (answers[adapterChoiceKey('voice_runtime')] === LOCAL_VOICE_ADAPTER) return undefined;
+  return registry.byCapability('voice_runtime').find((adapter) => adapter.id === LOCAL_VOICE_ADAPTER);
+}
+
 function resolve(
   registry: Registry,
   preset: TypePreset,
@@ -238,6 +256,13 @@ function resolve(
   ]) {
     reach.adapterSteps.push(...(reachSteps.get(capability) ?? []));
   }
+  const browserVoice = localVoiceAdapter(registry, answers);
+  const browserVoiceSteps =
+    browserVoice === undefined
+      ? []
+      : browserVoice.wizardSteps
+          .filter((step) => step.when === undefined || step.when(adapterAnswers(browserVoice.id, answers)))
+          .map((step) => adapterStep(browserVoice, step));
   return {
     steps: [
       coreStep(IDENTITY_STEP),
@@ -248,6 +273,7 @@ function resolve(
       coreStep(FORWARD_TARGET_STEP),
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
       coreStep(REACH_STEP),
+      ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
@@ -299,7 +325,7 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
  * Builds the plan for these answers. The order is: identity, type; the adapter choice of every
  * capability the type asks about that is not part of how people reach the receptionist, then those
  * adapters' own steps (the model's among them); screening; the forward target; recording, for a
- * type that records; how people reach it; the choices and steps of the channel, numbers and voice
+ * type that records; how people reach it; the browser voice steps when that was chosen; the choices and steps of the channel, numbers and voice
  * runtime adapters; the number and the public address when the phone path was chosen; review,
  * apply, verify. A path not chosen adds no step. A step with nothing to answer is never `next`:
  * review, apply and verify are carried out by the runner once `next` is `null`.

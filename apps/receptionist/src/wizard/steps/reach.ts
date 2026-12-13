@@ -2,11 +2,23 @@
 // (`cardea talk <slug>`). Answering a phone number is one yes: it selects the phone channel, the
 // carrier's speech and the carrier's numbers together, so the operator is not asked to pick three
 // adapters by id. The adapter choices stay ordinary answers: a script may still set each one.
+//
+// Browser voice is a second yes, and may be chosen together with the phone. The phone keeps
+// `voice_runtime.carrier_speech` as the active runtime; the local voice runtime's settings are held
+// beside it, in the `response_rules.local_voice` block (the story's documented fallback), and its key
+// under that adapter's own name in the secrets file.
 import type { Answers } from '@cardea/conversation';
 import type { CoreWizardStep } from '../plan.js';
 
 export const REACH_STEP_ID = 'reach';
 export const REACH_PHONE_KEY = 'reach.phone';
+export const REACH_BROWSER_VOICE_KEY = 'reach.browser_voice';
+
+/** The voice runtime the browser voice page runs on. */
+export const LOCAL_VOICE_ADAPTER = 'voice_runtime.livekit';
+/** The rule block that holds the browser voice settings while another runtime is active. */
+export const LOCAL_VOICE_RULE = 'local_voice';
+export const LOCAL_VOICE_RULE_VERSION = 1;
 
 /** The capabilities the phone path uses, with the adapter each one takes when the answer is yes. */
 export const PHONE_PATH_ADAPTERS: Readonly<Record<string, string>> = Object.freeze({
@@ -18,6 +30,11 @@ export const PHONE_PATH_ADAPTERS: Readonly<Record<string, string>> = Object.free
 /** The capabilities whose choice follows this step in the plan. */
 export const REACH_CAPABILITIES: readonly string[] = Object.freeze(Object.keys(PHONE_PATH_ADAPTERS));
 
+/** True when the answers say the receptionist is also reached by voice in a browser on this machine. */
+export function reachesByBrowserVoice(answers: Answers): boolean {
+  return answers[REACH_BROWSER_VOICE_KEY] === true;
+}
+
 /** True when the answers say the receptionist answers a phone number. */
 export function reachesByPhone(answers: Answers): boolean {
   return answers[REACH_PHONE_KEY] === true;
@@ -28,11 +45,20 @@ export const REACH_STEP: CoreWizardStep = {
   title: 'How people reach it',
   help: [
     'In the terminal, always: `cardea talk <slug>` is a typed conversation with this receptionist.',
-    'By voice in a browser on this machine: `cardea talk <slug> --voice`, set up on its own.',
+    'By voice in a browser on this machine: `cardea talk <slug> --voice`. The next steps ask for the speech',
+    'provider, its key and the local voice server. Transcript only, no audio; a forward there is simulated.',
     'By phone: Cardea connects your carrier account, finds or buys a number and answers it. The next',
     'steps ask for the account, the number and the public address the carrier reaches this machine at.',
   ].join('\n'),
   fields: [
+    {
+      name: REACH_BROWSER_VOICE_KEY,
+      label: 'Talk to it by voice in a browser on this machine?',
+      kind: 'boolean',
+      required: true,
+      default: false,
+      labels: { yes: 'yes, set up browser voice', no: 'no' },
+    },
     {
       name: REACH_PHONE_KEY,
       label: 'Answer a phone number?',

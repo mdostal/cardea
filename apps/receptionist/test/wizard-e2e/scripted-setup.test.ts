@@ -1,6 +1,6 @@
 // S1.120: one scripted run of the setup wizard, against fake providers, builds a whole receptionist:
 // its model, its screening rules and forward target, its recording choice, the phone channel with the
-// carrier's speech, and a number bought on the fake carrier. `cardea start` then binds that number to
+// carrier's speech, browser voice held beside it, and a number bought on the fake carrier. `cardea start` then binds that number to
 // the fake tunnel's address, and `cardea doctor` reports no failure.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,6 +22,7 @@ import {
   fakeInstall,
   MODEL_KEY,
   SLUG,
+  SPEECH_KEY,
 } from '../support/fake-providers.js';
 
 let install: FakeInstall | undefined;
@@ -47,6 +48,7 @@ describe('the setup wizard end to end (S1.120)', () => {
     expect(result).toMatchObject({ receptionist: SLUG, problems: [], phone: 'ready' });
     // What setup prints holds no credential and no number.
     expect(init.out).not.toContain(MODEL_KEY);
+    expect(init.out).not.toContain(SPEECH_KEY);
     expect(init.out).not.toContain(CARRIER_TOKEN);
     expect(init.out).not.toContain(FORWARD_NUMBER);
 
@@ -67,6 +69,7 @@ describe('the setup wizard end to end (S1.120)', () => {
     expect(adapter('numbers')?.adapter).toBe('numbers.twilio');
     expect(adapter('numbers')?.settings).toContain(bought);
     expect(JSON.stringify(shown)).not.toContain(MODEL_KEY);
+    expect(JSON.stringify(shown)).not.toContain(SPEECH_KEY);
     expect(JSON.stringify(shown)).not.toContain(CARRIER_TOKEN);
 
     // The screening rules and the forward target are in the receptionist's own stored settings, and
@@ -82,11 +85,27 @@ describe('the setup wizard end to end (S1.120)', () => {
       const stored = await (await stores.get(SLUG as Slug)).get<{ document: string }>(
         'select document from settings where singleton = 1',
       );
-      const rules = (JSON.parse(stored?.document ?? '{}') as { response_rules: { screening: unknown } }).response_rules
-        .screening;
-      expect(rules).toMatchObject({
+      const document = JSON.parse(stored?.document ?? '{}') as {
+        response_rules: { screening: unknown; local_voice: unknown };
+        adapters: Record<string, { id: string } | null>;
+      };
+      expect(document.response_rules.screening).toMatchObject({
         fitCriteria: [FIT_CRITERIA],
         forwardTargets: [{ id: 'operator', label: FORWARD_LABEL, e164: FORWARD_NUMBER }],
+      });
+      // Browser voice and phone together: the phone keeps the carrier's speech as the active runtime,
+      // and the local voice settings are held beside it (the documented fallback).
+      expect(document.adapters.voice_runtime?.id).toBe('voice_runtime.carrier_speech');
+      expect(document.response_rules.local_voice).toEqual({
+        version: 1,
+        enabled: true,
+        adapter: 'voice_runtime.livekit',
+        settings: {
+          stt: { provider: 'openai', model: 'gpt-4o-mini-transcribe' },
+          tts: { provider: 'openai', model: 'gpt-4o-mini-tts', voice: 'alloy' },
+          endpointingDelayMs: 500,
+          serverBinary: null,
+        },
       });
     } finally {
       await stores.closeAll();

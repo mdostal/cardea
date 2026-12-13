@@ -36,6 +36,8 @@ import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENT
 
 /** The model key sentinel; it must appear in the secrets file and nowhere else. */
 export const MODEL_KEY = 'SENTINEL-MODEL-KEY-0000000000000000';
+/** The speech key sentinel of the browser voice page; it must appear in the secrets file and nowhere else. */
+export const SPEECH_KEY = 'SENTINEL-SPEECH-KEY-000000000000000';
 /** The carrier token: the one the fake carrier signs with, so a signed call is accepted. */
 export const CARRIER_TOKEN = TEST_AUTH_TOKEN;
 export const CARRIER_SID = SENTINEL_SID;
@@ -94,6 +96,11 @@ export function fullAnswers(scratch: string): Record<string, string | boolean> {
     'forward.number': FORWARD_NUMBER,
     'forward.label': FORWARD_LABEL,
     'recording.audio_default': true,
+    'reach.browser_voice': true,
+    'voice_runtime.livekit.stt_provider': 'openai',
+    'voice_runtime.livekit.tts_voice': 'alloy',
+    'voice_runtime.livekit.OPENAI_API_KEY_FILE': secret('speech.key', SPEECH_KEY),
+    'voice_runtime.livekit.fetch_server': true,
     'reach.phone': true,
     'numbers.twilio.ACCOUNT_SID_FILE': secret('carrier.sid', CARRIER_SID),
     'numbers.twilio.AUTH_TOKEN_FILE': secret('carrier.token', CARRIER_TOKEN),
