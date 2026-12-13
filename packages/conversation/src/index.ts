@@ -77,14 +77,27 @@ export type {
   TargetRef,
 } from './loop/types.js';
 export {
+  type ExportRecord,
+  type ForgetReport,
+  type KnowledgeEdge,
+  type KnowledgeGraph,
+  type KnowledgeKey,
+  type KnowledgeKeyKind,
+  type KnowledgeNode,
+  type KnowledgeNodeInput,
+  type KnowledgePropValue,
   type MemoryCapability,
   type MemoryEntry,
+  type MemoryFeatures,
   type MemoryGetOptions,
   type MemoryProvenance,
   type MemoryPutOptions,
   MemoryRefusedError,
   type MemoryVisibility,
+  type MemoryWriter,
   mayHoldPrivate,
+  type SearchHit,
+  writerProvenance,
 } from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
 export {

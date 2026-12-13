@@ -26,7 +26,7 @@ function memoryWith(reader: PublicKnowledgeReader): MemoryCapability {
   const unused = (): never => {
     throw new Error('not used by the public reader');
   };
-  return { put: unused, get: unused, entry: unused, public: () => reader };
+  return { put: unused, get: unused, entry: unused, public: () => reader, features: unused };
 }
 
 /** A memory whose reader answers `list` with `entries` (any shape) and `get` by id. */
