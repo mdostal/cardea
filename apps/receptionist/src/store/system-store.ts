@@ -8,6 +8,7 @@ import {
   type AuditSurface,
   type InstallAuditKind,
   newOpaqueId,
+  RECEPTIONIST_REMOVED,
   recordReceptionistCreated,
   type SystemAuditKind,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -31,7 +32,7 @@ export const REGISTRY_MIGRATIONS = (() => {
   }
 })();
 
-export type ReceptionistState = 'ready' | 'blocked';
+export type ReceptionistState = 'ready' | 'blocked' | 'removing';
 
 /**
  * The `last_error` of a receptionist whose setup has not finished: its registry row is written but
@@ -58,6 +59,9 @@ export interface SystemAuditEntry {
   settingKey?: string;
   surface?: string;
   osUser?: string;
+  /** Set on `receptionist_removed` tombstone rows only. */
+  receptionistSlug?: string;
+  removedCounts?: { calls: number; messages: number; turns: number; events: number };
 }
 
 /** One row of `route_bindings`, with the slug of the receptionist it belongs to. */
@@ -120,6 +124,20 @@ export interface SystemStore {
    * Throws when no receptionist has that id.
    */
   ensureRouteBinding(input: { routeId: string; receptionistId: string; adapterId: string }): Promise<RouteBindingRow>;
+  /**
+   * Completes removal of a receptionist: deletes its route bindings and registry row, and writes
+   * a `receptionist_removed` tombstone (slug, time, counts) to `system_audit` in one transaction.
+   */
+  recordReceptionistRemoved(input: {
+    id: string;
+    slug: Slug;
+    counts: { calls: number; messages: number; turns: number; events: number };
+    via?: AuditSurface;
+  }): Promise<void>;
+  /** Deletes all route bindings belonging to `receptionistId`; returns the number removed. */
+  deleteRouteBindings(receptionistId: string): Promise<number>;
+  /** Lists all route bindings belonging to `receptionistId`. */
+  listRouteBindings(receptionistId: string): Promise<RouteBindingRow[]>;
   close(): Promise<void>;
 }
 
@@ -258,8 +276,14 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
         if (before === undefined) throw new Error(`no receptionist with id ${id} in the registry`);
         await tx.run('update receptionists set state = ?, last_error = ? where id = ?', [state, lastError, id]);
         if (before.state !== state) {
+          const kind =
+            state === 'blocked'
+              ? 'receptionist_blocked'
+              : state === 'removing'
+                ? 'receptionist_removing'
+                : 'receptionist_ready';
           await writeSystemAudit(tx, {
-            kind: state === 'blocked' ? 'receptionist_blocked' : 'receptionist_ready',
+            kind,
             receptionistId: id,
           });
         }
@@ -275,7 +299,14 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
           setting_key: string | null;
           surface: string | null;
           os_user: string | null;
-        }>('select id, kind, at, receptionist_id, setting_key, surface, os_user from system_audit order by at, rowid')
+          receptionist_slug: string | null;
+          removed_calls: number | null;
+          removed_messages: number | null;
+          removed_turns: number | null;
+          removed_events: number | null;
+        }>(
+          'select id, kind, at, receptionist_id, setting_key, surface, os_user, receptionist_slug, removed_calls, removed_messages, removed_turns, removed_events from system_audit order by at, rowid',
+        )
       ).map((row) => ({
         id: row.id,
         kind: row.kind,
@@ -284,6 +315,20 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
         ...(row.setting_key === null ? {} : { settingKey: row.setting_key }),
         ...(row.surface === null ? {} : { surface: row.surface }),
         ...(row.os_user === null ? {} : { osUser: row.os_user }),
+        ...(row.receptionist_slug === null ? {} : { receptionistSlug: row.receptionist_slug }),
+        ...(row.removed_calls !== null &&
+        row.removed_messages !== null &&
+        row.removed_turns !== null &&
+        row.removed_events !== null
+          ? {
+              removedCounts: {
+                calls: row.removed_calls,
+                messages: row.removed_messages,
+                turns: row.removed_turns,
+                events: row.removed_events,
+              },
+            }
+          : {}),
       })),
     installSettings: async () =>
       Object.fromEntries(
@@ -327,6 +372,29 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
         if (raw === undefined) throw new Error('the route binding was not stored');
         return toBinding(raw);
       }),
+    recordReceptionistRemoved: ({ id, slug, counts, via }) =>
+      store.transaction(async (tx) => {
+        await tx.run('delete from route_bindings where receptionist_id = ?', [id]);
+        await tx.run('delete from receptionists where id = ?', [id]);
+        await writeSystemAudit(tx, {
+          kind: RECEPTIONIST_REMOVED,
+          receptionistId: id,
+          receptionistSlug: slug,
+          removedCalls: counts.calls,
+          removedMessages: counts.messages,
+          removedTurns: counts.turns,
+          removedEvents: counts.events,
+          ...(via !== undefined ? { via } : {}),
+        });
+      }),
+    deleteRouteBindings: async (receptionistId) => {
+      const result = await store.run('delete from route_bindings where receptionist_id = ?', [receptionistId]);
+      return result.changes;
+    },
+    listRouteBindings: async (receptionistId) =>
+      (await store.all<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ?`, [receptionistId])).map((raw) =>
+        toBinding(raw),
+      ),
     close: () => store.close(),
   };
 }

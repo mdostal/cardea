@@ -16,4 +16,4 @@ export const brandField = z.string().trim().min(1, 'brand is empty; pass the nam
 
 export const blurbField = z.string().trim().max(280);
 
-export const receptionistStateField = z.enum(['ready', 'blocked']);
+export const receptionistStateField = z.enum(['ready', 'blocked', 'removing']);
