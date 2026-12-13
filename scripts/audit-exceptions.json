@@ -1,0 +1,29 @@
+{
+  "exceptions": [
+    {
+      "advisory": "GHSA-7q85-xj36-vmfc",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
+      "expires": "2027-01-13"
+    },
+    {
+      "advisory": "GHSA-rcw4-f5rp-g42v",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
+      "expires": "2027-01-13"
+    },
+    {
+      "advisory": "GHSA-j5f4-cc29-5x44",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
+      "expires": "2027-01-13"
+    },
+    {
+      "advisory": "GHSA-8238-w5pm-2374",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
+      "expires": "2027-01-13"
+    },
+    {
+      "advisory": "GHSA-xcpc-8h2w-3j85",
+      "reason": "adm-zip is a transitive dependency of @livekit/agents-plugin-silero -> onnxruntime-node with no non-breaking upstream fix",
+      "expires": "2027-01-13"
+    }
+  ]
+}
