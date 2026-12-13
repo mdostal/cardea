@@ -1,13 +1,7 @@
 // The `memory.mcp` descriptor (D18, D33, D45, M5-07): strict settings, bundled or custom stdio
 // server, wizard steps + server check, doctor check (tools, features, queue/dropped counts).
 import { join } from 'node:path';
-import type {
-  AdapterDescriptor,
-  DoctorFinding,
-  MemoryFeatures,
-  ScopeStorage,
-  WizardStep,
-} from '@cardea/conversation';
+import type { AdapterDescriptor, DoctorFinding, MemoryFeatures, ScopeStorage, WizardStep } from '@cardea/conversation';
 import { z } from 'zod';
 import {
   createMcpMemoryAdapter,
@@ -17,12 +11,7 @@ import {
   type McpToolMap,
   readMcpQueueStats,
 } from './adapter.js';
-import {
-  connectMcpStdio,
-  MCP_DEFAULT_TIMEOUT_MS,
-  type McpClientHandle,
-  type McpStdioOptions,
-} from './client.js';
+import { connectMcpStdio, MCP_DEFAULT_TIMEOUT_MS, type McpClientHandle, type McpStdioOptions } from './client.js';
 
 export const MEMORY_MCP_ID = 'memory.mcp';
 
@@ -57,7 +46,9 @@ export type McpServerCheckResult = McpServerCheckOk | McpServerCheckFail;
 
 export interface MemoryMcpDescriptorOptions {
   /** Overrides how the MCP client connects (used by in-memory tests). */
-  readonly connect?: (opts: McpStdioOptions & { scopeId: string; mode: 'bundled' | 'custom' }) => Promise<McpClientHandle>;
+  readonly connect?: (
+    opts: McpStdioOptions & { scopeId: string; mode: 'bundled' | 'custom' },
+  ) => Promise<McpClientHandle>;
   /** Path to the bundled CLI entry script for `server: "bundled"`. Defaults to `dist/cli/main.js`. */
   readonly bundledEntry?: string;
   /** Optional audit sink for outage / queue-drop / oversized events. */

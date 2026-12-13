@@ -4,11 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  checkMcpMemoryServer,
-  memoryMcp,
-  REFERENCE_MEMORY_TOOLS,
-} from '../../../src/adapters/memory/mcp/index.js';
+import { checkMcpMemoryServer, memoryMcp, REFERENCE_MEMORY_TOOLS } from '../../../src/adapters/memory/mcp/index.js';
 import { createFixtureMcpMemoryServer } from '../../support/mcp-memory-fixture.js';
 
 describe('M5.52 MCP memory wizard', () => {

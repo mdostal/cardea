@@ -9,7 +9,10 @@ describe('M5.50 MCP feature detection', () => {
 
   afterEach(async () => {
     while (handles.length > 0) {
-      await handles.pop()!.close().catch(() => {});
+      await handles
+        .pop()!
+        .close()
+        .catch(() => {});
     }
   });
 

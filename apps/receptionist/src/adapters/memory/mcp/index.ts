@@ -41,12 +41,12 @@ export {
   checkMcpMemoryServer,
   createMemoryMcpDescriptor,
   MCP_SERVER_MODES,
-  MEMORY_MCP_ID,
   type McpMemorySettings,
   McpMemorySettingsSchema,
   type McpServerCheckFail,
   type McpServerCheckOk,
   type McpServerCheckResult,
+  MEMORY_MCP_ID,
   type MemoryMcpDescriptorOptions,
   memoryMcp,
 } from './descriptor.js';

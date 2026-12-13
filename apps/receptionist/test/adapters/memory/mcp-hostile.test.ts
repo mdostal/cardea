@@ -3,8 +3,8 @@ import { createInMemoryStorage } from '@cardea/conversation/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createMcpMemoryAdapter,
-  type McpAuditEvent,
   MCP_MAX_RESULT_BYTES,
+  type McpAuditEvent,
   McpResultTooLargeError,
   REFERENCE_MEMORY_TOOLS,
 } from '../../../src/adapters/memory/mcp/index.js';
@@ -15,7 +15,10 @@ describe('M5.49 hostile MCP memory server', () => {
 
   afterEach(async () => {
     while (handles.length > 0) {
-      await handles.pop()!.close().catch(() => {});
+      await handles
+        .pop()!
+        .close()
+        .catch(() => {});
     }
   });
 

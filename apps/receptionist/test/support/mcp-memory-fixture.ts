@@ -3,11 +3,11 @@
 import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/client';
 import {
   type BundledMemoryStore,
+  connectMcpTransport,
   createBundledMemoryStore,
   handleMemoryRpc,
   type JsonRpcRequest,
   type McpClientHandle,
-  connectMcpTransport,
 } from '../../src/adapters/memory/mcp/index.js';
 
 export interface FixtureMcpMemoryOptions {

@@ -17,7 +17,6 @@ import {
   type KnowledgeNode,
   type KnowledgeNodeInput,
   type KnowledgePropValue,
-  mayHoldPrivate,
   type MemoryCapability,
   type MemoryEntry,
   type MemoryFeatures,
@@ -27,6 +26,7 @@ import {
   MemoryRefusedError,
   type MemoryVisibility,
   type MemoryWriter,
+  mayHoldPrivate,
   type ScopeStorage,
   type SearchHit,
 } from '@cardea/conversation';
@@ -788,7 +788,10 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
         return result;
       },
 
-      async search(query: string, sOpts?: { kinds?: readonly string[]; limit?: number }): Promise<readonly SearchHit[]> {
+      async search(
+        query: string,
+        sOpts?: { kinds?: readonly string[]; limit?: number },
+      ): Promise<readonly SearchHit[]> {
         const data = await callRead(tool('search_nodes'), { query }, 'graph.search');
         if (data === undefined) return [];
         const hits: SearchHit[] = [];

@@ -40,7 +40,10 @@ describe('M5.51 MCP memory outage handling', () => {
 
   afterEach(async () => {
     while (handles.length > 0) {
-      await handles.pop()!.close().catch(() => {});
+      await handles
+        .pop()!
+        .close()
+        .catch(() => {});
     }
   });
 

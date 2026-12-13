@@ -26,10 +26,7 @@ const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
 /** The application files allowed to import the MCP SDK: server wrapper (B6b.1) and memory client wrapper (M5.55). */
-const WRAPPERS = [
-  ['adapters', 'memory', 'mcp', 'client.ts'].join(sep),
-  ['control', 'mcp', 'sdk.ts'].join(sep),
-].sort();
+const WRAPPERS = [['adapters', 'memory', 'mcp', 'client.ts'].join(sep), ['control', 'mcp', 'sdk.ts'].join(sep)].sort();
 
 const isMcpSdk = (specifier: string) => specifier.startsWith('@modelcontextprotocol/');
 

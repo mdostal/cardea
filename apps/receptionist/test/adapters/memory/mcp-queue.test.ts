@@ -16,7 +16,10 @@ describe('M5.95 MCP bounded write queue', () => {
 
   afterEach(async () => {
     while (handles.length > 0) {
-      await handles.pop()!.close().catch(() => {});
+      await handles
+        .pop()!
+        .close()
+        .catch(() => {});
     }
   });
 
@@ -51,9 +54,10 @@ describe('M5.95 MCP bounded write queue', () => {
     const findings = await descriptor.doctor(
       createDoctorContext({
         scopeId: 'studio',
-        adapterId: 'memory.mcp',
-        declared: [],
-        has: async () => false,
+        displayName: 'Studio',
+        dir: '/tmp/studio/memory.mcp',
+        hasSecret: async () => false,
+        env: () => undefined,
       }),
     );
     expect(findings.some((f) => f.message.includes('100 queued') && f.message.includes('5 dropped'))).toBe(true);
