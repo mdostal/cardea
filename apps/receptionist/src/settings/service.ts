@@ -34,6 +34,7 @@ import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
+import { protectedBlockOf } from './protected.js';
 import {
   fixedRulesFor,
   rulesHashOf,
@@ -157,11 +158,6 @@ interface Settable<T> {
   write(document: SettingsDocument, value: T): SettingsDocument;
   /** True when going from `from` to `to` gives the receptionist more freedom (B5.3). */
   raises?(from: T, to: T): boolean;
-  /**
-   * A protected key (recording, safety; B5.24, B5.27): only a person confirming at the CLI prompt
-   * changes it, whatever the value, and the audit row says so.
-   */
-  protected?: true;
   /** The key and values the audit row records, when they are not the key and value set. */
   audited?: { key: string; value(document: SettingsDocument): string };
 }
@@ -179,7 +175,6 @@ const recordingFlag = (field: 'per_call_override' | 'announce'): Settable<boolea
   parse: bool,
   read: (document) => document.recording[field],
   write: (document, value) => ({ ...document, recording: { ...document.recording, [field]: value } }),
-  protected: true,
 });
 
 /** A change of the safety block: audited as the rules hash before and after, never the text. */
@@ -190,7 +185,6 @@ const safetyChange = (
   ...change,
   read: (document) => document.safety,
   write: (document, value) => ({ ...document, safety: value }),
-  protected: true,
   audited: { key: `safety.${auditKey}`, value: (document) => rulesHashOf(document.safety) },
 });
 
@@ -454,7 +448,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           );
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
-        if (settable.protected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
+        const isProtected = protectedBlockOf(key) !== undefined;
+        if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
         const to: unknown = settable.parse(value, current);
         if (to === INVALID) {
           const allowed = typeof settable.allowed === 'function' ? settable.allowed(current) : settable.allowed;
@@ -477,7 +472,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           audit: ({ receptionistId }) => ({
             kind: SETTINGS_CHANGED,
             receptionistId,
-            ...madeBy(by, raised || settable.protected === true),
+            ...madeBy(by, raised || isProtected),
             key: audited?.key ?? key,
             ...values,
           }),

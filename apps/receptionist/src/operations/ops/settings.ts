@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -61,15 +62,15 @@ const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
   },
 };
 
-/** The protected blocks: what a change of a key in each does, as the person confirming reads it. */
-const PROTECTED: Readonly<Record<string, string>> = {
+/** What a change of each protected block does, as the person confirming reads it. */
+const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
   recording: 'Change how calls on this receptionist are recorded or announced.',
   safety: 'Change the fixed conversation rules (the safety block); the rules hash changes.',
 };
 
-const protectedBlock = (key: string): string | undefined => {
-  const block = key.split('.')[0] ?? '';
-  return Object.hasOwn(PROTECTED, block) ? PROTECTED[block] : undefined;
+const protectedChange = (key: string): string | undefined => {
+  const block = protectedBlockOf(key);
+  return block === undefined ? undefined : PROTECTED[block];
 };
 
 /** Sets one setting of one receptionist. */
@@ -81,10 +82,10 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   output: changeOutput,
   scopes: ['write'],
   confirm: {
-    required: ({ key, value }) => RAISES[key]?.value === value || protectedBlock(key) !== undefined,
+    required: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
     describe: ({ slug, key }) =>
-      `${protectedBlock(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
-    scriptable: ({ key }) => protectedBlock(key) === undefined,
+      `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+    scriptable: ({ key }) => protectedChange(key) === undefined,
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));

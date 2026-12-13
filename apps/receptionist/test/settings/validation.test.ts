@@ -14,11 +14,12 @@ describe('R0.15 settings: validation (B5.2)', () => {
     expect(unknown.code).toBe(1);
     expect(unknown.err).toBe(
       'error: colour is not a setting that can be set; choose one of: type, level, response_rules.may_respond, ' +
-        'recording.audio_default, recording.per_call_override, recording.announce\n',
+        'recording.audio_default, recording.per_call_override, recording.announce, safety.rules_version, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove\n',
     );
-    // The reserved safety block is not settable here, and a key that is not shaped like one is not echoed.
-    expect((await h.run(['settings', 'set', 'studio', 'safety.rules_version', '2'])).err).toMatch(
-      /^error: safety\.rules_version is not a setting that can be set/,
+    // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
+    expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(
+      /^error: safety\.rules_hash is not a setting that can be set/,
     );
     const odd = await h.run(['settings', 'set', 'studio', 'Not A Key 0000', 'x']);
     expect(odd.err).toMatch(/^error: that is not a setting that can be set/);

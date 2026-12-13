@@ -10,6 +10,9 @@ const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 
 type Recording = { audio_default: boolean | null; per_call_override: boolean; announce: boolean };
 
+/** Every recording change needs a person at the prompt (B5.27); this one says yes. */
+const PERSON = { confirm: async () => true };
+
 const recording = async (h: Awaited<ReturnType<typeof settingsHome>>, name = 'studio') =>
   ((await h.stored(name)).document as { recording: Recording }).recording;
 
@@ -27,9 +30,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     expect(shown.out).toMatch(/^recording\.per_call_override\s+true$/m);
     expect(shown.out).toMatch(/^recording\.announce\s+true$/m);
 
-    // An unknown key or a wrong type is rejected naming the key, and nothing changes.
+    // An unknown key or a wrong type is rejected naming the key, and nothing changes, even when a person confirms.
     const before = await snapshot(h);
-    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value]);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
     expect((await set('recording.video_default', 'true')).err).toMatch(
       /^error: recording\.video_default is not a setting that can be set/,
     );
@@ -73,7 +76,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
 
   it('announce stays true when audio is on', async () => {
     const h = await settingsHome();
-    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value]);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
     const rule =
       'error: the settings are not valid: recording.announce cannot be false while recording.audio_default is true: ' +
       'callers are told when audio is recorded\n';
@@ -97,13 +100,13 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
 
   it('recording is audited', async () => {
     const h = await settingsHome();
-    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value]);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
     await set('recording.audio_default', 'true');
     await set('recording.per_call_override', 'false');
     await set('recording.audio_default', 'unset');
     await set('recording.announce', 'false');
 
-    // Like any settings change: one row each, with the key, from and to.
+    // Like any settings change: one row each, with the key, from and to, and confirmed by a person (B5.27).
     const row = (setting_key: string, from_value: string, to_value: string) => ({
       kind: 'settings_changed',
       actor: 'operator',
@@ -112,7 +115,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       to_value,
       surface: 'cli',
       os_user: OS_USER,
-      confirmed_via: null,
+      confirmed_via: 'prompt',
       seeded: null,
     });
     expect((await h.audit('studio')).filter((entry) => entry.seeded === null)).toEqual([
@@ -143,8 +146,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // The pattern does find the block where it lives.
     expect(listSourceFiles(settingsDir).some((file) => FIELD.test(readFileSync(file, 'utf8')))).toBe(true);
 
-    // Imports: the settings modules are reached from two places only, the CLI's services (to build
-    // the operation services) and the create path (to seed a new receptionist). Neither reads a block.
+    // Imports: the settings modules are reached from three places only, the CLI's services (to build
+    // the operation services), the create path (to seed a new receptionist) and the settings.set
+    // operation, which reads the list of protected keys (B5.27) and nothing else. None reads a block.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -153,7 +157,15 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       )
       .map((file) => relative(appSrc, file))
       .sort();
-    expect(importers).toEqual([join('cli', 'services.ts'), join('core', 'init.ts')]);
+    expect(importers).toEqual([
+      join('cli', 'services.ts'),
+      join('core', 'init.ts'),
+      join('operations', 'ops', 'settings.ts'),
+    ]);
+    const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))
+      .map((ref) => ref.specifier)
+      .filter((specifier) => specifier.includes('settings/'));
+    expect(opImports).toEqual(['../../settings/protected.js']);
   });
 });
 
