@@ -206,9 +206,13 @@ export function openStream(port: number, path: string, headers: Record<string, s
             check();
           });
         },
-        close: () => req.destroy(),
+        close: () => {
+          req.destroy();
+        },
       };
-      cleanups.push(() => req.destroy());
+      cleanups.push(() => {
+        req.destroy();
+      });
       resolve(reader);
     });
     req.on('error', reject);
