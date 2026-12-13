@@ -18,6 +18,7 @@ describe('R0.7 listeners and trust boundary', () => {
     await server.ready();
     expect(operatorRoutes(server)).toEqual(snapshot);
     expect(snapshot).toEqual([
+      { method: 'GET', url: '/api/v1/events/stream' },
       { method: 'GET', url: '/api/v1/status' },
       { method: 'GET', url: '/health' },
     ]);
