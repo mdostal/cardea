@@ -20,7 +20,7 @@ const MUTATING_OPS: readonly AnyOperation[] = operations.operations.filter(
 );
 
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
-const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> }> = {
+const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
     output: { home: '/tmp/home', receptionist: 'studio', created: ['home'], existed: [], next: 'cardea start' },
