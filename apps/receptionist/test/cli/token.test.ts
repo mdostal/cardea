@@ -85,13 +85,23 @@ describe('cardea token rotate', () => {
     expect(tokenOf(home)).toBe(old);
 
     // The sentence typed at the terminal rotates.
-    const typed = await cardeaWith({ isTerminal: true, ask: async () => ROTATE }, { CARDEA_HOME: home }, 'token', 'rotate');
+    const typed = await cardeaWith(
+      { isTerminal: true, ask: async () => ROTATE },
+      { CARDEA_HOME: home },
+      'token',
+      'rotate',
+    );
     expect(typed).toMatchObject({ exitCode: 0, err: '' });
     expect(tokenOf(home)).not.toBe(old);
 
     // `token show` asks too, and prints nothing on a wrong answer.
     const current = tokenOf(home);
-    const refused = await cardeaWith({ isTerminal: true, ask: async () => 'y' }, { CARDEA_HOME: home }, 'token', 'show');
+    const refused = await cardeaWith(
+      { isTerminal: true, ask: async () => 'y' },
+      { CARDEA_HOME: home },
+      'token',
+      'show',
+    );
     expect(refused.exitCode).toBe(1);
     expect(refused.out).not.toContain(current);
     expect(refused.err).not.toContain(current);

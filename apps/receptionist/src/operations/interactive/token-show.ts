@@ -2,8 +2,9 @@
 // so it is not an operation and has no API or MCP form; it is listed in operations/exclusions.ts.
 // Trust rule: the token goes to a terminal only after the person there types a confirmation, or to a
 // private header file outside any git work tree; never to a redirected stdout, a log or an error.
-import { readOperatorToken, writeHeaderFile } from '../../home/token.js';
+
 import { resolveHome } from '../../home/resolve.js';
+import { readOperatorToken, writeHeaderFile } from '../../home/token.js';
 
 /** The sentence a person types before the token is printed. */
 export const SHOW_SENTENCE = 'show the operator token';
