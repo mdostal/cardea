@@ -1,0 +1,87 @@
+// How the answers of an adapter's own wizard steps become its stored settings (s1-wizard-e2e).
+// Most adapters ask exactly their settings, and their answers are stored as they are. A few ask
+// in the operator's words and store something else: the model step offers a list and "other", the
+// phone step asks whether to reuse the carrier token, the number step holds what the staged
+// actions need. Each of those has an entry here; an adapter without one keeps the plain rule, and
+// an answer with nowhere to go is still refused (fail closed).
+//
+// This is application data about this build's adapters. The engine's descriptor is unchanged.
+import type { Answers } from '@cardea/conversation';
+import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
+import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
+import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
+import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+
+export type TranslatedSettings =
+  | {
+      ok: true;
+      settings: Record<string, unknown>;
+      /** Protected values this adapter takes from another adapter's answers: its own name, and the answers key of the value. */
+      copies?: readonly { name: string; from: string }[];
+    }
+  | { ok: false; reason: string };
+
+/** Turns one adapter's own answers (non-secret, under the names it gave them) into its settings. */
+export type AdapterAnswers = (own: Answers) => TranslatedSettings;
+
+const filled = (value: Answers[string]): boolean => value !== undefined && value !== '';
+
+const llm: AdapterAnswers = (own) => {
+  const model = modelFromAnswers(own);
+  if (model === undefined) return { ok: false, reason: 'no model was chosen.' };
+  return { ok: true, settings: { model, ...(filled(own.baseUrl) ? { baseUrl: own.baseUrl } : {}) } };
+};
+
+const phoneTwilio: AdapterAnswers = (own) => {
+  if (own[SAME_ACCOUNT_FIELD] !== true) {
+    return {
+      ok: false,
+      reason: `${SAME_ACCOUNT_FIELD} must be yes in this version: incoming calls are checked with the Auth Token of the Twilio account the number is on.`,
+    };
+  }
+  const calls = typeof own.maxConcurrentCalls === 'string' ? own.maxConcurrentCalls.trim() : '';
+  return {
+    ok: true,
+    settings: {
+      ...(typeof own.whisperAccept === 'boolean' ? { whisperAccept: own.whisperAccept } : {}),
+      ...(calls === '' ? {} : { maxConcurrentCalls: Number(calls) }),
+    },
+    copies: [{ name: 'AUTH_TOKEN', from: `${NUMBERS_TWILIO_ID}.${TWILIO_SECRET_NAMES.authToken}` }],
+  };
+};
+
+/** The number itself is found or bought after the receptionist exists (wizard/actions.ts); only the country is a setting. */
+const numbersTwilio: AdapterAnswers = (own) => ({
+  ok: true,
+  settings:
+    typeof own.country === 'string' && own.country.trim() !== '' ? { country: own.country.trim().toUpperCase() } : {},
+});
+
+/**
+ * The local voice runtime asks in the operator's words: the speech provider and voice, whether to copy
+ * the OpenAI model key, and the pinned download or an installed server's path. Fetching the pinned
+ * server is left to `cardea talk --voice` and doctor; the setting records only an installed path.
+ */
+const livekit: AdapterAnswers = (own) => {
+  const provider = typeof own.stt_provider === 'string' ? own.stt_provider : 'openai';
+  const voice = typeof own.tts_voice === 'string' && own.tts_voice !== '' ? { voice: own.tts_voice } : {};
+  const path = typeof own.serverBinary === 'string' && own.serverBinary !== '' ? own.serverBinary : null;
+  return {
+    ok: true,
+    settings: { stt: { provider }, tts: { provider, ...voice }, serverBinary: path },
+    ...(own.reuse_model_for_speech === true
+      ? { copies: [{ name: SPEECH_KEY_SECRET, from: `llm.openai.${LLM_KEY_SECRET}` }] }
+      : {}),
+  };
+};
+
+export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
+  'llm.openai': llm,
+  'llm.anthropic': llm,
+  'llm.google': llm,
+  'llm.openai-compatible': llm,
+  'channel.phone-twilio': phoneTwilio,
+  [NUMBERS_TWILIO_ID]: numbersTwilio,
+  [LIVEKIT_RUNTIME_ID]: livekit,
+});

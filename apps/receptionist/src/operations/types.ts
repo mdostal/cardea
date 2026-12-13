@@ -29,7 +29,56 @@ export interface SetupNotes {
   unavailable?: readonly string[];
   /** What the check after setup found wrong, one line each; empty when the receptionist is in order. */
   problems?: readonly string[];
+  /**
+   * Where the phone path stands, when the answers asked for one: `ready`, or `pending` when the
+   * number could not be found, bought or bound. A pending phone path keeps the receptionist.
+   */
+  phone?: PhoneSetupNote;
 }
+
+/** What phone setup did, in Cardea's own words; no number, address or credential. */
+export interface PhoneSetupNote {
+  state: 'ready' | 'pending';
+  lines: readonly string[];
+}
+
+/** A number on offer, with the monthly price exactly as the carrier reported it, when it did. */
+export interface NumberOfferView {
+  e164: string;
+  locality?: string;
+  monthlyPrice?: { amount: string; currency: string };
+}
+
+/**
+ * One receptionist's carrier numbers, for the `numbers.*` operations. Each call fails with an Error
+ * whose message Cardea wrote (never the carrier's own text, never a credential).
+ */
+export interface PhoneNumberServices {
+  search(
+    home: HomePath,
+    slug: Slug,
+    query: { country: string; areaCode?: string; contains?: string; limit: number },
+  ): Promise<NumberOfferView[]>;
+  /** At most one purchase per receptionist: a number it has or the account owns is used, not bought. */
+  buy(
+    home: HomePath,
+    slug: Slug,
+    wanted: { e164: string; country: string },
+    by: ChangeBy,
+  ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
+  bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+}
+
+/** How callers reach this install: the configured provider and whether an address is stored. */
+export interface TunnelStatus {
+  provider?: string;
+  publicBaseUrl?: string;
+  findings: readonly { id: string; level: 'ok' | 'warn' | 'fail'; message: string }[];
+}
+
+export type PhoneSetupResult =
+  | { ok: true; receptionist: Slug; state: 'ready' | 'pending'; lines: readonly string[] }
+  | { ok: false; reason: string };
 
 /** `recovered` is present only when `init` adopted something a crashed run left behind. */
 export type InitResult =
@@ -258,6 +307,15 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * that runs no calls (the CLI), where `calls.recording.stop` fails naming why.
    */
   recording?(home: HomePath, slug: Slug): Promise<RecordingStopAccess>;
+  /**
+   * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
+   * the number (at most once) and binds it. Absent where the build has no phone path wired.
+   */
+  finishPhoneSetup?(home: HomePath, slug: Slug, by: ChangeBy): Promise<PhoneSetupResult>;
+  /** The carrier numbers of a receptionist; absent where the build has no phone path wired. */
+  phoneNumbers?: PhoneNumberServices;
+  /** How callers reach this install, from the stored install settings; offline. */
+  tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
   wizard?: WizardServices;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */

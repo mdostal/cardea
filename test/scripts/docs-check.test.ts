@@ -19,6 +19,7 @@ const CHECKED = [
   'docs/deep-dive',
   'docs/contributing.md',
   'docs/adapters.md',
+  'docs/first-receptionist.md',
   'packages/conversation/README.md',
   '.pHive/CONTEXT.md',
   '.pHive/project-profile.yaml',

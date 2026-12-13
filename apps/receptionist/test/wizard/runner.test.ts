@@ -38,6 +38,13 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'adapters.numbers': 'none',
       'recording.audio_default': true,
       'recording.announce': true,
+      // No fit criteria and no forward target: every caller leaves a message. Terminal only.
+      'screening.fit_criteria': '',
+      'screening.greeting': '',
+      'forward.number': '',
+      'forward.label': 'the owner',
+      'reach.browser_voice': false,
+      'reach.phone': false,
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
     // A capability with no adapter is one line; then the lines of apply and verify.
@@ -173,10 +180,16 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'blurb',
       'type',
       'adapters.memory',
+      'screening.fit_criteria',
+      'screening.greeting',
+      'forward.number',
+      'forward.label',
+      'recording.audio_default',
+      'reach.browser_voice',
+      'reach.phone',
       'adapters.numbers',
       'numbers.alpha.ACCOUNT_KEY',
       'numbers.alpha.plan',
-      'recording.audio_default',
     ]);
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toMatchObject({

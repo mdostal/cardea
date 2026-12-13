@@ -26,7 +26,10 @@ import {
   SECRET_PROVIDED,
 } from './plan.js';
 import { IDENTITY_STEP, isSetupCapability, presetOf, TYPE_STEP } from './steps/core.js';
+import { PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
+import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 
 /** The largest file a `*_FILE` reference may name: a single key or token fits many times over. */
 export const SECRET_FILE_MAX_BYTES = 64 * 1024;
@@ -100,7 +103,16 @@ export function isTokenShaped(value: string): boolean {
 /** Every key an answers file may hold: the wizard's own fields and those of every registered adapter. */
 function knownFields(registry: Registry): Map<string, PlanField> {
   const fields = new Map<string, PlanField>();
-  for (const step of [IDENTITY_STEP, TYPE_STEP, RECORDING_STEP]) {
+  for (const step of [
+    IDENTITY_STEP,
+    TYPE_STEP,
+    SCREENING_STEP,
+    FORWARD_TARGET_STEP,
+    RECORDING_STEP,
+    REACH_STEP,
+    PHONE_NUMBER_STEP,
+    PUBLIC_ADDRESS_STEP,
+  ]) {
     for (const field of step.fields) fields.set(field.name, field);
   }
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.

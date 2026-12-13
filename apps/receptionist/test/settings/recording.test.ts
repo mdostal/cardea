@@ -166,13 +166,16 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .map((file) => relative(appSrc, file))
       .sort();
     expect(importers).toEqual([
+      join('cli', 'services.ts'),
       join('core', 'init.ts'),
       join('core', 'main.ts'),
+      join('core', 'receptionist-runtime.ts'),
       join('operations', 'ops', 'settings.ts'),
       READER,
       join('wizard', 'apply.ts'),
       join('wizard', 'setup.ts'),
       join('wizard', 'steps', 'core.ts'),
+      join('wizard', 'steps', 'screening.ts'),
     ]);
     const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))
       .map((ref) => ref.specifier)

@@ -25,6 +25,31 @@ const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 /** @type {DocsCase[]} */
 export const CASES = [
   {
+    // S1.127 (s1-wizard-e2e): the operator guide states what the first receptionist cannot do yet.
+    name: 'first-receptionist.md carries the required statements',
+    file: 'docs/first-receptionist.md',
+    section: 'Known limits',
+    required: [
+      'quick-tunnel address changes on every start',
+      'trial account limits',
+      'transcript-only voice',
+      'simulated local forward',
+    ],
+  },
+  {
+    // S1.127: the guide names the commands of the path and says the real-provider run is not done.
+    name: 'first-receptionist.md names the path and the state of the acceptance run',
+    file: 'docs/first-receptionist.md',
+    required: [
+      'cardea init',
+      'cardea talk <slug>',
+      'cardea start',
+      'cardea settings wizard <slug> phone',
+      'answers.example.yaml',
+      'Status: not done',
+    ],
+  },
+  {
     // B1.7 (f1-docs-reconcile): the security limits an operator must read before running Cardea.
     name: 'README has the Security notes',
     file: 'README.md',

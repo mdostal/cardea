@@ -38,11 +38,13 @@ export function registerCommands(program: Command): void {
       {
         name: 'capability',
         field: 'capability',
-        description: 'the capability to reconfigure, for example memory; asked when left out',
+        description:
+          'the capability to reconfigure (for example memory), or phone to finish phone setup; asked when left out',
         optional: true,
       },
     ],
     options: [{ flags: '--adapter <id>', field: 'adapter', description: 'the adapter to use, or none' }],
+    exitCode: (output) => ((output as { phone?: string }).phone === 'pending' ? 1 : 0),
   });
 
   const install = settings.command('install').description('Show and change the install-level settings.');

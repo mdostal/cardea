@@ -7,6 +7,12 @@ import { callsRecordingStopOperation } from './ops/calls-recording.js';
 import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
+import {
+  numbersBindOperation,
+  numbersBuyOperation,
+  numbersSearchOperation,
+  tunnelStatusOperation,
+} from './ops/numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import {
   settingsAdapterOperation,
@@ -50,6 +56,10 @@ export const ALL_OPERATIONS = [
   uiSessionsRevokeOperation,
   callsRecordingStopOperation,
   wizardNextOperation,
+  numbersSearchOperation,
+  numbersBuyOperation,
+  numbersBindOperation,
+  tunnelStatusOperation,
   talkStartOperation,
   talkSayOperation,
   talkEndOperation,

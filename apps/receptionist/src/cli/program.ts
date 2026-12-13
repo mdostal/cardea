@@ -9,6 +9,7 @@ import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
 import { registerCommands as registerDoctor } from './commands/doctor.js';
 import { registerCommands as registerInit } from './commands/init.js';
 import { registerCommands as registerMessages } from './commands/messages.js';
+import { registerCommands as registerNumbers } from './commands/numbers.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
 import { registerCommands as registerStart } from './commands/start.js';
@@ -42,6 +43,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerTalk(program);
   registerUi(program);
   registerWizard(program);
+  registerNumbers(program);
   registerDevPhone(program);
   return program;
 }

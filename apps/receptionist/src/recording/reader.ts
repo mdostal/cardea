@@ -21,6 +21,10 @@ export async function readRecordingPolicy(scope: Store): Promise<RecordingPolicy
   });
 }
 
+/** The policy of the receptionist `scope` is the file of, read afresh on every call: what a running host is given. */
+export function recordingPolicyOf(scope: Store): () => Promise<RecordingPolicy> {
+  return () => readRecordingPolicy(scope);
+}
 /**
  * The doctor's recording check for one receptionist: a failure while the question is unanswered
  * and a channel is set up (a call could arrive), nothing while no channel is, and otherwise one

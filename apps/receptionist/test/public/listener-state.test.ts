@@ -62,8 +62,10 @@ describe('S1.76 the public listener and its limits', () => {
       expect(text()).not.toContain('public listener enabled');
       await off.close();
     }
-    // The adapters of this build declare none yet, so `cardea start` opens no public listener.
-    expect(routedAdapters(createAdapterMechanism({ env: {} }).registry)).toEqual([]);
+    // Of the adapters of this build, the phone channel declares routes (s1-wizard-e2e).
+    expect(routedAdapters(createAdapterMechanism({ env: {} }).registry).map((adapter) => adapter.adapterId)).toEqual([
+      'channel.phone-twilio',
+    ]);
 
     // One adapter declares routes: the listener starts, and a bound id reaches its receptionist.
     const { mechanism, created } = mechanismWith([

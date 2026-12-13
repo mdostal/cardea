@@ -208,7 +208,9 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
   it('dev-phone is a documented exclusion', () => {
     const exclusion = COMMAND_EXCLUSIONS.find((entry) => entry.command === 'dev-phone');
     // A development aid with its reason written down; it is hidden from `cardea --help`.
-    expect(exclusion?.reason).toMatch(/^development aid that owns the process: .*before the setup wizard exists/);
+    expect(exclusion?.reason).toMatch(
+      /^development aid that owns the process: .*from a config file, with no instance home/,
+    );
     const program = new Command('cardea');
     registerDevPhone(program);
     const command = program.commands.find((c) => c.name() === 'dev-phone') as Command;

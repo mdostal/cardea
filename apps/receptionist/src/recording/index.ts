@@ -38,6 +38,7 @@ export {
   readRecordingPolicy,
   recordingDoctorFindings,
   recordingFinding,
+  recordingPolicyOf,
 } from './reader.js';
 export { detectStopRequest } from './stop-detector.js';
 export { CallRecorderError, createTwilioRecorder } from './twilio-recorder.js';

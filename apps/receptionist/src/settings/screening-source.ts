@@ -22,7 +22,7 @@ export interface ScreeningSettingsDocument {
 /** The seam on the foundation's per-receptionist settings scope. */
 export interface ScreeningSettingsScope {
   readSettings(): Promise<ScreeningSettingsDocument>;
-  writeSettings(document: ScreeningSettingsDocument): Promise<void>;
+  writeSettings?(document: ScreeningSettingsDocument): Promise<void>;
 }
 
 export interface SettingsConfigSource extends ConfigSource {
@@ -75,6 +75,7 @@ export function settingsConfigSource(scope: ScreeningSettingsScope): SettingsCon
         );
       }
 
+      if (!scope.writeSettings) throw new Error('a running receptionist never writes its settings');
       await scope.writeSettings({
         ...document,
         response_rules: { ...document.response_rules, screening: next },

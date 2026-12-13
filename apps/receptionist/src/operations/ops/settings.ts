@@ -179,21 +179,30 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
   },
 };
 
-// `settings wizard` (B6.8): the setup wizard's steps of one capability, on an existing receptionist.
-// The answers document holds only that capability's questions; `--adapter` is its adapter choice.
+// `settings wizard` (B6.8 + S1.123): the setup wizard's steps of one capability on an existing
+// receptionist, or `phone` to finish/repeat the phone path's staged effects (buy and bind).
 
 const wizardInput = z
   .object({ slug: slugField, capability: capabilityField.optional(), adapter: adapterField.optional() })
   .catchall(answerValue);
 
-const wizardOutput = z.strictObject({
-  receptionist: z.string(),
-  capability: z.string(),
-  adapter: z.string().nullable(),
-  changed: z.boolean(),
-  revision: z.number(),
-  next: z.string(),
-});
+const wizardOutput = z.union([
+  z.strictObject({
+    receptionist: z.string(),
+    capability: z.string(),
+    adapter: z.string().nullable(),
+    changed: z.boolean(),
+    revision: z.number(),
+    next: z.string(),
+  }),
+  z.strictObject({
+    receptionist: z.string(),
+    section: z.literal('phone'),
+    phone: z.enum(['ready', 'pending']),
+    notes: z.array(z.string()),
+    next: z.string(),
+  }),
+]);
 
 /** The answers of a run: `--adapter` becomes the capability's adapter choice; the rest are answers already. */
 function wizardAnswers(input: Readonly<Record<string, unknown>>): Record<string, string | boolean> {
@@ -219,11 +228,11 @@ const wizardSetup: OperationSetup = {
   input: (answers) => wizardAnswers(answers),
 };
 
-/** Reconfigures one capability of one receptionist with that capability's wizard steps. */
+/** Reconfigures one capability of one receptionist with that capability's wizard steps, or finishes phone setup. */
 export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizardOutput> = {
   name: 'settings.wizard',
   description:
-    "Reconfigure one capability of a receptionist with the setup wizard's steps for it: the adapter and its own settings and protected values. Nothing else is asked or changed.",
+    "Reconfigure one capability of a receptionist with the setup wizard's steps for it, or pass `phone` to finish or repeat phone setup (find or buy the number and bind it to the public address).",
   input: wizardInput,
   output: wizardOutput,
   // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
@@ -233,11 +242,35 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
     // Whether an adapter is replaced is only known once the settings are read, so every run is confirmed.
     required: () => true,
     describe: ({ slug, capability }) =>
-      `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
-    scriptable: true,
+      capability === 'phone'
+        ? `Finish the phone setup of ${slug}: this may buy the phone number the setup wizard was asked for, which the carrier charges monthly, and point its calls at this install.`
+        : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
+    // Money and a carrier change: a person at the terminal agrees; --yes, the API and MCP cannot.
+    scriptable: ({ capability }) => capability !== 'phone',
   },
   async handler(ctx, input) {
-    const { slug, capability, ...rest } = wizardAnswers(input);
+    const { slug: _slug, capability, ...rest } = wizardAnswers(input);
+    if (capability === 'phone') {
+      // A hard limit, whatever confirmation a call claims to carry (D41): buying a number and pointing
+      // a number's calls here are done by a person at this machine's terminal, never by a remote client.
+      if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
+        throw new OperationError(
+          `Phone setup may buy a number and change where its calls go, so a person confirms it at the terminal: run cardea settings wizard ${input.slug} phone on the machine. Nothing was changed.`,
+        );
+      }
+      if (ctx.services.finishPhoneSetup === undefined) {
+        throw new OperationError('This build has no phone setup wired; run it from the cardea command on the machine.');
+      }
+      const result = await ctx.services.finishPhoneSetup(ctx.home, input.slug, changedBy(ctx));
+      if (!result.ok) throw new OperationError(result.reason);
+      return {
+        receptionist: result.receptionist,
+        section: 'phone' as const,
+        phone: result.state,
+        notes: [...result.lines],
+        next: result.state === 'ready' ? 'cardea doctor' : `cardea settings wizard ${result.receptionist} phone`,
+      };
+    }
     if (typeof capability !== 'string' || capability === '') {
       throw new OperationError(
         `Name the capability to reconfigure, for example: cardea settings wizard ${input.slug} memory.`,

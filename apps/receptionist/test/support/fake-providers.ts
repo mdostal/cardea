@@ -1,0 +1,256 @@
+// One install over fake providers (s1-wizard-e2e): the real program, operations, wizard, settings,
+// composition root and listeners, with the wire of every provider replaced. The carrier's numbers
+// API is the fake Twilio HTTP client, the public address is a fake tunnel that hands out the fake
+// carrier's address, the model is a scripted one behind the real `llm.openai` descriptor, and the
+// carrier itself is the fake carrier over loopback. No test here reaches a network.
+//
+// Every number is fictional and every credential is a sentinel a scan can look for.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { Socket } from 'node:net';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import type {
+  AdapterDescriptor,
+  LlmAdapter,
+  LlmRequest,
+  LlmResponse,
+  Registry,
+  TurnDecision,
+} from '@cardea/conversation';
+import { vi } from 'vitest';
+import { ADAPTERS, openaiLlm } from '../../src/adapters/index.js';
+import { NUMBERS_TWILIO_ID, numbersTwilioDescriptor } from '../../src/adapters/numbers/twilio/descriptor.js';
+import { scriptedLlm } from '../../src/channels/scripted.js';
+import { createProgram } from '../../src/cli/program.js';
+import { type CliSeams, cliOpenTalk, cliStartService, cliWiring } from '../../src/cli/services.js';
+import type { StartedService } from '../../src/core/main.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { createLogger } from '../../src/log/logger.js';
+import type { CliRuntime } from '../../src/operations/commander.js';
+import { operations } from '../../src/operations/index.js';
+import type { OperationServices } from '../../src/operations/types.js';
+import { phoneStartHook } from '../../src/phone/start-hook.js';
+import { TEST_AUTH_TOKEN, TEST_PUBLIC_URL } from './fake-carrier.js';
+import { fakeProvider } from './fake-tunnel-seams.js';
+import { createFakeTwilioHttp, type FakeTwilioHttp, type FakeTwilioOptions, SENTINEL_SID } from './fake-twilio-http.js';
+
+/** The model key sentinel; it must appear in the secrets file and nowhere else. */
+export const MODEL_KEY = 'SENTINEL-MODEL-KEY-0000000000000000';
+/** The speech key sentinel of the browser voice page; it must appear in the secrets file and nowhere else. */
+export const SPEECH_KEY = 'SENTINEL-SPEECH-KEY-000000000000000';
+/** The carrier token: the one the fake carrier signs with, so a signed call is accepted. */
+export const CARRIER_TOKEN = TEST_AUTH_TOKEN;
+export const CARRIER_SID = SENTINEL_SID;
+/** Where a fit caller is forwarded: the fictional UK drama range. */
+export const FORWARD_NUMBER = '+442079460123';
+export const FORWARD_LABEL = 'Studio desk';
+export const FIT_CRITERIA = 'Has a project starting within three months';
+export const SLUG = 'studio';
+
+export interface CliRun {
+  out: string;
+  err: string;
+  exitCode: number;
+}
+
+export interface FakeInstall {
+  home: HomePath;
+  /** Where the answers file and the key files are written; outside the home. */
+  scratch: string;
+  twilio: FakeTwilioHttp;
+  tunnel: ReturnType<typeof fakeProvider>;
+  seams: CliSeams;
+  services: OperationServices;
+  /** The adapter registry the install's services were built over. */
+  registry: Registry;
+  /** The decisions the scripted model gives the next conversation. */
+  script(decisions: readonly TurnDecision[]): void;
+  /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal. */
+  run(argv: string[], opts?: { confirm?: boolean; collect?: CliRuntime['collect'] }): Promise<CliRun>;
+  /** Everything the runs printed and logged so far. */
+  printed(): string;
+  /** The services `cardea start` started, oldest first. */
+  started: StartedService[];
+  /** Every connection this install tried to open to anything but this machine; always empty. */
+  outbound: string[];
+  /** Writes the answers file of the full setup and returns its path. */
+  answersFile(overrides?: Record<string, string | boolean | undefined>): string;
+  close(): Promise<void>;
+}
+
+/** The answers of the full setup: a model, screening, a forward target, recording, a phone number. */
+export function fullAnswers(scratch: string): Record<string, string | boolean> {
+  const secret = (name: string, value: string): string => {
+    const file = join(scratch, name);
+    writeFileSync(file, `${value}\n`, { mode: 0o600 });
+    return file;
+  };
+  return {
+    slug: SLUG,
+    brand: 'Example Studio',
+    blurb: 'Design consulting.',
+    'adapters.llm': 'llm.openai',
+    'llm.openai.model': 'gpt-5.4-mini',
+    'llm.openai.API_KEY_FILE': secret('model.key', MODEL_KEY),
+    'screening.fit_criteria': FIT_CRITERIA,
+    'forward.number': FORWARD_NUMBER,
+    'forward.label': FORWARD_LABEL,
+    'recording.audio_default': true,
+    'reach.browser_voice': true,
+    'voice_runtime.livekit.stt_provider': 'openai',
+    'voice_runtime.livekit.tts_voice': 'alloy',
+    'voice_runtime.livekit.OPENAI_API_KEY_FILE': secret('speech.key', SPEECH_KEY),
+    'voice_runtime.livekit.fetch_server': true,
+    'reach.phone': true,
+    'numbers.twilio.ACCOUNT_SID_FILE': secret('carrier.sid', CARRIER_SID),
+    'numbers.twilio.AUTH_TOKEN_FILE': secret('carrier.token', CARRIER_TOKEN),
+    'numbers.twilio.number_choice': 'search_and_buy',
+    'numbers.twilio.country': 'US',
+    'numbers.twilio.area_code': '415',
+    'channel.phone-twilio.same_account_as_number': true,
+    'phone.buy': 'first_match',
+    'public_address.provider': 'cloudflared',
+  };
+}
+
+function answersText(answers: Record<string, string | boolean | undefined>): string {
+  return `${Object.entries(answers)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}: ${typeof value === 'string' ? JSON.stringify(value) : value}`)
+    .join('\n')}\n`;
+}
+
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * Refuses every socket to anything but this machine while an install is open, and records the
+ * attempt: a provider call that slipped past its fake fails here instead of reaching the network.
+ */
+function guardNetwork(outbound: string[]): () => void {
+  const real = Socket.prototype.connect;
+  Socket.prototype.connect = function guarded(this: Socket, ...args: unknown[]) {
+    const first = args[0];
+    const host =
+      typeof first === 'object' && first !== null
+        ? ((first as { host?: string; path?: string }).host ??
+          ((first as { path?: string }).path ? 'localhost' : undefined))
+        : typeof args[1] === 'string'
+          ? args[1]
+          : undefined;
+    if (host !== undefined && !LOOPBACK.has(host)) {
+      outbound.push(host);
+      throw new Error(`a test tried to reach ${host}; every provider is a fake here`);
+    }
+    return (real as (...a: unknown[]) => Socket).apply(this, args);
+  } as typeof Socket.prototype.connect;
+  return () => {
+    Socket.prototype.connect = real;
+  };
+}
+
+export function fakeInstall(opts: { twilio?: FakeTwilioOptions } = {}): FakeInstall {
+  const outbound: string[] = [];
+  const unguard = guardNetwork(outbound);
+  const root = process.env.CARDEA_HOME ?? '';
+  const home = join(root, 'instance') as HomePath;
+  const scratch = join(root, 'operator-files');
+  mkdirSync(scratch, { recursive: true, mode: 0o700 });
+  const twilio = createFakeTwilioHttp(opts.twilio);
+  const tunnel = fakeProvider('cloudflared', [TEST_PUBLIC_URL, TEST_PUBLIC_URL]);
+
+  // The real descriptor (its steps, settings and key) with a scripted model behind it.
+  let current: LlmAdapter = scriptedLlm([]);
+  const model: LlmAdapter = {
+    id: 'llm.openai',
+    generate: <T>(request: LlmRequest<T>): Promise<LlmResponse<T>> => current.generate(request),
+  };
+  const adapters: AdapterDescriptor<string>[] = ADAPTERS.map((adapter) => {
+    if (adapter.id === NUMBERS_TWILIO_ID) return numbersTwilioDescriptor({ httpClient: twilio });
+    if (adapter.id === openaiLlm.id) return { ...openaiLlm, create: async () => model };
+    return adapter;
+  });
+
+  const logged: string[] = [];
+  const destination = new PassThrough();
+  destination.on('data', (chunk) => logged.push(String(chunk)));
+  const seams: CliSeams = {
+    adapters,
+    hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
+    listen: { operator: { host: '127.0.0.1', port: 0 }, public: { host: '127.0.0.1', port: 0 } },
+    logger: createLogger({ destination }),
+  };
+  const env: NodeJS.ProcessEnv = { CARDEA_HOME: home, CARDEA_TEST: '1' };
+  const { services, registry } = cliWiring(env, seams);
+  const start = cliStartService(env, seams);
+  const started: StartedService[] = [];
+  const printed: string[] = [];
+
+  return {
+    home,
+    scratch,
+    twilio,
+    tunnel,
+    seams,
+    services,
+    registry,
+    started,
+    outbound,
+    script(decisions) {
+      current = scriptedLlm(decisions);
+    },
+    printed: () => [...printed, ...logged].join(''),
+    answersFile(overrides = {}) {
+      const file = join(scratch, 'answers.yaml');
+      writeFileSync(file, answersText({ ...fullAnswers(scratch), ...overrides }), { mode: 0o600 });
+      return file;
+    },
+    async run(argv, runOpts = {}) {
+      const out: string[] = [];
+      const err: string[] = [];
+      let exitCode = 0;
+      const runtime: CliRuntime = {
+        registry: operations,
+        services,
+        env,
+        openTalk: cliOpenTalk(env, seams),
+        startService: async (at) => {
+          const service = await start(at);
+          started.push(service);
+          return service;
+        },
+        ...(runOpts.confirm === undefined ? {} : { confirm: async () => runOpts.confirm === true }),
+        ...(runOpts.collect === undefined ? {} : { collect: runOpts.collect }),
+        stdout: (text) => out.push(text),
+        stderr: (text) => err.push(text),
+        setExitCode: (code) => {
+          exitCode = code;
+        },
+      };
+      // Anything written past the runtime (a stray console call) is captured too.
+      const stdout = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+        out.push(String(chunk));
+        return true;
+      });
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+        err.push(String(chunk));
+        return true;
+      });
+      try {
+        await createProgram(runtime).parseAsync(argv, { from: 'user' });
+      } finally {
+        stdout.mockRestore();
+        stderr.mockRestore();
+      }
+      printed.push(...out, ...err);
+      return { out: out.join(''), err: err.join(''), exitCode };
+    },
+    async close() {
+      try {
+        for (const service of started.splice(0).reverse()) await service.close();
+      } finally {
+        unguard();
+      }
+      if (outbound.length > 0) throw new Error(`the install tried to reach: ${outbound.join(', ')}`);
+    },
+  };
+}

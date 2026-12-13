@@ -3,11 +3,14 @@
 // as a call. It is an interactive session, not a request/response operation,
 // so it is listed in operations/exclusions.ts and has no API or MCP form.
 //
-// Until the wizard and the settings model are on `dev`, the screening config
-// comes from `--config <file>` and the model from environment variables for
-// this check only (CARDEA_TALK_PROVIDER, CARDEA_TALK_MODEL, CARDEA_TALK_API_KEY,
-// CARDEA_TALK_BASE_URL). No flag ever takes a secret. `--script <file>`
-// replays a conversation fixture instead and needs no model.
+// `cardea talk <slug>` talks to the receptionist as it is stored (s1-wizard-e2e): the model, the
+// screening rules, the memory and the recording choice the setup wizard stored, with the finished
+// conversation written to the receptionist's own file like a call. Nothing is read from a config
+// file or the environment. `--script <file>` replays a conversation fixture in place of the model.
+//
+// `--config <file>` is the development form that needs no instance home: the screening config comes
+// from the file and the model from environment variables (CARDEA_TALK_PROVIDER, CARDEA_TALK_MODEL,
+// CARDEA_TALK_API_KEY, CARDEA_TALK_BASE_URL), and nothing is stored. No flag ever takes a secret.
 import { createInterface } from 'node:readline';
 import { type ConversationLimits, firstNumberLimits, type LlmAdapter, Secret } from '@cardea/conversation';
 import { createAiSdkLlm, type LlmProviderId } from '../../adapters/llm/ai-sdk.js';
@@ -16,10 +19,11 @@ import { printingOutcomeSink } from '../../channels/console/render.js';
 import type { ConsoleTimers } from '../../channels/console/session.js';
 import { createConversationHost, type HostMode } from '../../channels/host.js';
 import { consoleDevSalt, loadConvoScript, scriptedLlm } from '../../channels/scripted.js';
-import type { CallOutcome, ScreeningConfig } from '../../contracts/index.js';
+import type { CallOutcome, ConversationHost, ScreeningConfig } from '../../contracts/index.js';
+import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
-import { parseSlug } from '../../store/slug.js';
+import { parseSlug, type Slug } from '../../store/slug.js';
 
 /** A `talk` failure whose message names the fix. */
 export class TalkError extends Error {
@@ -34,11 +38,29 @@ export interface TalkOptions {
   script?: string;
   /** A JSON screening config file. */
   config?: string;
+  /** The instance home flag, for a stored receptionist. */
+  home?: string;
   mode?: HostMode;
+}
+
+/** A stored receptionist opened for one terminal session; `close` releases its files. */
+export interface StoredTalk {
+  host: ConversationHost;
+  /** The receptionist's contact-id salt. */
+  salt: string;
+  close(): Promise<void>;
 }
 
 export interface TalkIo {
   env: NodeJS.ProcessEnv;
+  /**
+   * Opens the receptionist from its stored settings; the outcome is stored and printed with `write`.
+   * `llm` replaces the stored model (a replayed fixture). Absent where no instance home is wired.
+   */
+  openStored?(
+    home: HomePath,
+    input: { slug: Slug; llm?: LlmAdapter; limits: ConversationLimits; write(line: string): void },
+  ): Promise<StoredTalk>;
   /** The caller's lines; defaults to standard input. */
   lines?: AsyncIterable<string>;
   write(line: string): void;
@@ -119,11 +141,45 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
   }
   const slug = parseSlug(opts.slug);
   if (!slug.ok) throw new TalkError(`cardea talk: ${slug.reason}`);
+  const script = opts.script === undefined ? undefined : await loadConvoScript(opts.script);
+  async function* listed(lines: readonly string[]): AsyncIterable<string> {
+    for (const line of lines) yield line;
+  }
+  const session = (salt: string) =>
+    createConsoleChannel({
+      lines: io.lines ?? (script ? listed(script.caller) : stdinLines(io.signal)),
+      write: io.write,
+      timers: io.timers ?? realTimers,
+      echoCaller: script !== undefined,
+      salt,
+      callerLabel: opts.caller ?? 'console',
+      mode: opts.mode ?? script?.mode ?? 'screen',
+      sessionRef: script ? `script:${script.name}` : `talk:${slug.slug}`,
+    });
+
   if (opts.config === undefined) {
-    throw new TalkError(
-      'cardea talk needs the receptionist screening settings: pass --config <file> with a JSON screening config ' +
-        '(see docs/screening.md)',
-    );
+    // The receptionist as it is stored: its own model, rules, memory and recording choice.
+    if (io.openStored === undefined) {
+      throw new TalkError(
+        'cardea talk needs an instance home with this receptionist (run cardea init), or pass --config <file> ' +
+          'with a JSON screening config (see docs/screening.md)',
+      );
+    }
+    const scripted = script ? scriptedLlm(script.model) : io.llm;
+    const stored = await io.openStored(resolveHome({ flag: opts.home, env: io.env }), {
+      slug: slug.slug,
+      ...(scripted === undefined ? {} : { llm: scripted }),
+      limits: TALK_LIMITS,
+      write: io.write,
+    });
+    try {
+      const channel = session(stored.salt);
+      await channel.run(stored.host, io.signal ?? new AbortController().signal);
+      if (!channel.outcome) throw new TalkError('cardea talk: the session ended without an outcome');
+      return channel.outcome;
+    } finally {
+      await stored.close();
+    }
   }
   let config: ScreeningConfig;
   try {
@@ -132,7 +188,6 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
     throw new TalkError(`cardea talk cannot read --config ${opts.config}: ${(error as Error).message}`);
   }
 
-  const script = opts.script === undefined ? undefined : await loadConvoScript(opts.script);
   const model = script ? { llm: scriptedLlm(script.model), secrets: [], names: [] } : undefined;
   const { llm, secrets, names } =
     model ?? (io.llm ? { llm: io.llm, secrets: [], names: [] } : talkModelFromEnv(io.env));
@@ -159,19 +214,7 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
     limits: TALK_LIMITS,
   });
 
-  async function* listed(lines: readonly string[]): AsyncIterable<string> {
-    for (const line of lines) yield line;
-  }
-  const channel = createConsoleChannel({
-    lines: io.lines ?? (script ? listed(script.caller) : stdinLines(io.signal)),
-    write: io.write,
-    timers: io.timers ?? realTimers,
-    echoCaller: script !== undefined,
-    salt: consoleDevSalt(slug.slug),
-    callerLabel: opts.caller ?? 'console',
-    mode: opts.mode ?? script?.mode ?? 'screen',
-    sessionRef: script ? `script:${script.name}` : `talk:${slug.slug}`,
-  });
+  const channel = session(consoleDevSalt(slug.slug));
   await channel.run(host, io.signal ?? new AbortController().signal);
   const outcome = channel.outcome;
   if (!outcome) throw new TalkError('cardea talk: the session ended without an outcome');

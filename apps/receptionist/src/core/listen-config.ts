@@ -4,12 +4,15 @@
 // Environment (also in the README service section and `.env.example`):
 //   CARDEA_HOST         operator listener address; default 127.0.0.1; may be 0.0.0.0 (in a container)
 //   CARDEA_PORT         operator listener port; default 8752
-//   CARDEA_PUBLIC_PORT  public listener port; unset by default, and the public listener is off while unset
+//   CARDEA_PUBLIC_PORT  public listener port; unset by default. While unset the public listener is off,
+//                       unless a receptionist's settings name a phone channel: it then binds 8753
 //   CARDEA_PUBLIC_HOST  public listener address; default 127.0.0.1; never taken from CARDEA_HOST
 import { isIP } from 'node:net';
 
 export const DEFAULT_HOST = '127.0.0.1';
 export const DEFAULT_PORT = 8752;
+/** Where the public listener binds when a receptionist's settings turn it on and no variable names a port. */
+export const DEFAULT_PUBLIC_PORT = 8753;
 
 export interface ListenAddress {
   host: string;
@@ -86,4 +89,19 @@ export function resolveListenConfig(env: Env): ListenConfig {
     publicPort === undefined ? { operator } : { operator, public: { host: publicHost, port: publicPort } };
   assertSeparateListeners(config);
   return config;
+}
+
+/**
+ * The same listeners with the public one on its default port, for a home whose receptionists use an
+ * adapter that declares routes and whose environment names no public port. It binds loopback unless
+ * `CARDEA_PUBLIC_HOST` says otherwise, like a public listener the environment turned on.
+ */
+export function withDefaultPublicListener(config: ListenConfig, env: Env): ListenConfig {
+  if (config.public !== undefined) return config;
+  const next: ListenConfig = {
+    operator: config.operator,
+    public: { host: readHost(env, 'CARDEA_PUBLIC_HOST'), port: DEFAULT_PUBLIC_PORT },
+  };
+  assertSeparateListeners(next);
+  return next;
 }

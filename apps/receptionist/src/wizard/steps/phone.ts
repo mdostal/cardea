@@ -1,0 +1,166 @@
+// The wizard's number and public-address steps for the phone path (s1-wizard-e2e, D45). They hold
+// the answers the static plan can hold; the live work (checking the account, searching, buying,
+// binding) is staged around apply in wizard/actions.ts.
+//
+// Number. The carrier's own step says whether to buy, use an owned number or skip. This step names
+// the number: at the terminal it may be left empty and is then chosen from a list after the review;
+// a script must name it, or opt in to buying the first match of its search with `phone.buy`.
+// Nothing is ever bought without one of those two.
+//
+// Public address. The carrier must reach this machine over https. `cloudflared` is a quick tunnel
+// Cardea starts with the service (its address changes on every start, and the number is re-bound);
+// `own_url` is an https address of the operator's that already forwards here.
+import type { Answers } from '@cardea/conversation';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { validateOwnUrl } from '../../tunnel/own-url.js';
+import { TUNNEL_PROVIDER_IDS, type TunnelProviderId } from '../../tunnel/port.js';
+import type { CoreWizardStep } from '../plan.js';
+
+export const PHONE_NUMBER_STEP_ID = 'phone_number';
+export const PUBLIC_ADDRESS_STEP_ID = 'public_address';
+
+export const PHONE_NUMBER_KEY = 'phone.number';
+export const PHONE_BUY_KEY = 'phone.buy';
+export const PUBLIC_PROVIDER_KEY = 'public_address.provider';
+export const PUBLIC_URL_KEY = 'public_address.url';
+
+/** `named`: buy or use exactly the number named. `first_match`: a script buys the first number its search finds. */
+export const PHONE_BUY_CHOICES = Object.freeze(['named', 'first_match'] as const);
+export type PhoneBuy = (typeof PHONE_BUY_CHOICES)[number];
+
+/** The field of a numbers adapter's own step that says what to do about a number. */
+export const NUMBER_CHOICE_FIELD = 'number_choice';
+export const NUMBER_CHOICES = Object.freeze(['search_and_buy', 'use_existing', 'skip'] as const);
+export type NumberChoice = (typeof NUMBER_CHOICES)[number];
+
+const text = (value: Answers[string]): string => (typeof value === 'string' ? value.trim() : '');
+
+/** A number in international form, or `undefined` when `value` is not one. */
+export function normalisedNumber(value: string): string | undefined {
+  const parsed = parsePhoneNumberFromString(value.trim());
+  return parsed?.isValid() ? (parsed.number as string) : undefined;
+}
+
+export const PHONE_NUMBER_STEP: CoreWizardStep = {
+  id: PHONE_NUMBER_STEP_ID,
+  title: 'Which number',
+  help: [
+    'The number this receptionist answers, in international form like +15555550100.',
+    'To use a number the account already owns, type it. To buy one, leave this empty: after the',
+    'review Cardea shows the numbers it found with the monthly price the carrier reports, and buys',
+    'the one you pick only after you type it back.',
+    'In a script, name the number, or set phone.buy to first_match to buy the first number found.',
+  ].join('\n'),
+  fields: [
+    { name: PHONE_NUMBER_KEY, label: 'Number (empty: choose from a list)', kind: 'text', required: false },
+    {
+      name: PHONE_BUY_KEY,
+      label: 'How a script buys',
+      kind: 'choice',
+      required: true,
+      choices: PHONE_BUY_CHOICES,
+      default: 'named',
+      silent: true,
+    },
+  ],
+  check(answers) {
+    const number = text(answers[PHONE_NUMBER_KEY]);
+    return number !== '' && normalisedNumber(number) === undefined
+      ? `${PHONE_NUMBER_KEY} is not a phone number in international form, like +15555550100.`
+      : undefined;
+  },
+};
+
+export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
+  id: PUBLIC_ADDRESS_STEP_ID,
+  title: 'Public address',
+  help: [
+    'The phone carrier has to reach Cardea over the internet (https and wss), and this machine has no',
+    'public address of its own. Choose one of:',
+    '  cloudflared  Cardea starts a Cloudflare quick tunnel with the service: no account, nothing to set',
+    '               up. Its address is new each time Cardea starts, so Cardea re-binds your number on',
+    '               every start. Quick tunnels carry no uptime guarantee.',
+    '  own_url      An https address of your own that already forwards to this machine (a reverse proxy).',
+    '               It stays the same across restarts.',
+  ].join('\n'),
+  fields: [
+    {
+      name: PUBLIC_PROVIDER_KEY,
+      label: 'Public address',
+      kind: 'choice',
+      required: true,
+      choices: TUNNEL_PROVIDER_IDS,
+      default: 'cloudflared',
+    },
+    { name: PUBLIC_URL_KEY, label: 'Your https address (own_url only)', kind: 'text', required: false },
+  ],
+  check(answers) {
+    if (answers[PUBLIC_PROVIDER_KEY] !== 'own_url') return undefined;
+    try {
+      validateOwnUrl(text(answers[PUBLIC_URL_KEY]));
+      return undefined;
+    } catch (error) {
+      return `${PUBLIC_URL_KEY}: ${(error as Error).message}`;
+    }
+  },
+};
+
+/** What setup does about the phone path after the receptionist exists. Plain data: it is stored to be retried. */
+export interface PhoneIntent {
+  number: {
+    choice: NumberChoice;
+    /** The number to use or buy, in international form. */
+    e164?: string;
+    buy: PhoneBuy;
+    country?: string;
+    areaCode?: string;
+  };
+  publicAddress: { provider: TunnelProviderId; url?: string };
+}
+
+/**
+ * The phone intent the answers hold for a numbers adapter's own answers (`numberAnswers`, under the
+ * names the adapter gave them), or the reason they cannot be carried out.
+ */
+export function phoneIntentFrom(
+  answers: Answers,
+  numberAnswers: Answers,
+): { ok: true; intent: PhoneIntent } | { ok: false; reason: string } {
+  const choice = NUMBER_CHOICES.find((candidate) => candidate === numberAnswers[NUMBER_CHOICE_FIELD]) ?? 'skip';
+  const typed = text(answers[PHONE_NUMBER_KEY]);
+  const e164 = typed === '' ? undefined : normalisedNumber(typed);
+  const buy: PhoneBuy = answers[PHONE_BUY_KEY] === 'first_match' ? 'first_match' : 'named';
+  if (choice === 'use_existing' && e164 === undefined) {
+    return { ok: false, reason: `${PHONE_NUMBER_KEY} must name the number to use, in international form.` };
+  }
+  if (choice === 'search_and_buy' && e164 === undefined && buy !== 'first_match') {
+    return {
+      ok: false,
+      reason: `${PHONE_NUMBER_KEY} must name the number to buy, or ${PHONE_BUY_KEY} must be first_match; nothing is bought without one of them.`,
+    };
+  }
+  const provider = TUNNEL_PROVIDER_IDS.find((id) => id === answers[PUBLIC_PROVIDER_KEY]) ?? 'cloudflared';
+  let url: string | undefined;
+  if (provider === 'own_url') {
+    try {
+      url = validateOwnUrl(text(answers[PUBLIC_URL_KEY]));
+    } catch (error) {
+      return { ok: false, reason: `${PUBLIC_URL_KEY}: ${(error as Error).message}` };
+    }
+  }
+  const country = text(numberAnswers.country).toUpperCase();
+  const areaCode = text(numberAnswers.area_code);
+  return {
+    ok: true,
+    intent: {
+      number: {
+        choice,
+        buy,
+        ...(e164 === undefined ? {} : { e164 }),
+        ...(country === '' ? {} : { country }),
+        ...(areaCode === '' ? {} : { areaCode }),
+      },
+      publicAddress: { provider, ...(url === undefined ? {} : { url }) },
+    },
+  };
+}

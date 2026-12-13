@@ -1,6 +1,7 @@
 // `cardea talk <slug>` (s1-console-channel): a text conversation with a receptionist in the terminal.
-// An interactive session, not an operation; it is listed in operations/exclusions.ts. No flag takes a
-// secret: a typed session reads its model from the environment (see README, "cardea talk").
+// An interactive session, not an operation; it is listed in operations/exclusions.ts. It talks to the
+// receptionist as it is stored in the instance home; `--config` is the development form that reads a
+// screening file and a model from the environment instead. No flag takes a secret.
 // `--voice` (s1-livekit-runtime) runs the local voice page instead: see operations/interactive/talk-voice.ts.
 //
 // `cardea talk-session …` (ui-talk-page): thin wrappers over the talk operations the talk page calls.
@@ -33,12 +34,12 @@ export function registerCommands(program: Command): void {
     .argument('[slug]', 'the receptionist to talk to')
     .option('--caller <label>', 'who you are playing; memory follows this label (default: console)')
     .option('--script <file>', 'replay a *.convo.yaml conversation fixture instead of typing')
-    .option('--config <file>', 'the JSON screening config to use (see docs/screening.md)')
-    .option('--voice', 'talk by voice in a browser on this machine: starts the local LiveKit server and prints a link')
     .option(
-      '--home <path>',
-      'the instance home, for the pinned livekit-server (default: CARDEA_HOME, then cardea under the XDG data directory)',
+      '--config <file>',
+      'development: use this JSON screening config and a model from the environment in place of the stored receptionist',
     )
+    .option('--voice', 'talk by voice in a browser on this machine: starts the local LiveKit server and prints a link')
+    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .action(async (slug: string | undefined, flags: TalkFlags, self: Command) => {
       const runtime = cliRuntimeOf(self);
       try {
@@ -63,8 +64,12 @@ export function registerCommands(program: Command): void {
         }
         // The session prints its transcript, then the one-line outcome and a taken message's fields.
         await runTalk(
-          { slug, caller: flags.caller, script: flags.script, config: flags.config },
-          { env: runtime.env, write: (line) => runtime.stdout(`${line}\n`) },
+          { slug, caller: flags.caller, script: flags.script, config: flags.config, home: flags.home },
+          {
+            env: runtime.env,
+            write: (line) => runtime.stdout(`${line}\n`),
+            ...(runtime.openTalk === undefined ? {} : { openStored: runtime.openTalk }),
+          },
         );
       } catch (error) {
         runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));

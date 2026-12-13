@@ -19,6 +19,10 @@ export const BRAND_KEY = 'brand';
 export const BLURB_KEY = 'blurb';
 export const TYPE_KEY = 'type';
 
+export const CHANNEL_CAPABILITY = 'channel';
+export const NUMBERS_CAPABILITY = 'numbers';
+export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
+
 /** Whether setup asks about `capability`: protected values always go to the local secrets file. */
 export function isSetupCapability(capability: string): boolean {
   return capability !== 'secrets';
