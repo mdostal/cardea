@@ -2,7 +2,14 @@
 // The personal-data scan: applies the rules of scan-rules.mjs to every tracked
 // file of the repository in the current directory, line by line, and prints
 // "path:line rule" for each hit. Exit 0 when clean, 1 on any hit, 2 on a usage
-// error or a refused denylist. There is no allowlist and no per-file exception.
+// error, a refused denylist or a refused fixture list. There is no allowlist for
+// the line rules and no per-file exception from them.
+//
+// The file rules judge the tracked path itself: a secrets.env, a database file or
+// a file under a Cardea home layout must not be tracked, whatever it holds. They
+// print as "path:0 rule". The one exception is a test fixture listed, one exact
+// path per line, in the tracked scripts/scan-fixtures.txt; every listed path must
+// sit under test/fixtures/, or the scan refuses to run.
 //
 //   node scripts/scan.mjs [--denylist <file>] [--staged]
 //
@@ -18,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { denylistRule, RULES } from './scan-rules.mjs';
+import { denylistRule, FILE_RULES, FIXTURE_ROOT, RULES } from './scan-rules.mjs';
 
 function fail(message) {
   process.stderr.write(`scan: ${message}\n`);
@@ -73,6 +80,34 @@ const listArgs = options.staged
   : ['ls-files', '-z', '--cached'];
 const paths = git(listArgs, { cwd: top, encoding: 'utf8' }).split('\0').filter(Boolean);
 
+const FIXTURE_LIST = 'scripts/scan-fixtures.txt';
+
+/** The fixtures exempt from the file rules, read from the index copy of the list (empty without one). */
+function loadFixtures() {
+  let text;
+  try {
+    text = git(['cat-file', 'blob', `:${FIXTURE_LIST}`], {
+      cwd: top,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return new Set();
+  }
+  const entries = text
+    .split(/\r?\n/)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '' && !entry.startsWith('#'));
+  for (const entry of entries) {
+    if (!entry.startsWith(FIXTURE_ROOT) || entry.split('/').includes('..')) {
+      fail(`${FIXTURE_LIST} lists ${entry}, which is not under ${FIXTURE_ROOT}; refusing to run`);
+    }
+  }
+  return new Set(entries);
+}
+
+const fixtures = loadFixtures();
+
 /** The content to scan, or null for a missing or binary file. */
 function content(path) {
   let bytes;
@@ -90,6 +125,14 @@ function content(path) {
 let found = 0;
 const out = [];
 for (const path of paths) {
+  if (!fixtures.has(path)) {
+    for (const rule of FILE_RULES) {
+      if (rule.test(path)) {
+        out.push(`${path}:0 ${rule.name}\n`);
+        found++;
+      }
+    }
+  }
   const text = content(path);
   if (text === null) continue;
   const lines = text.split(/\r?\n/);
