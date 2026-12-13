@@ -9,8 +9,8 @@
 // path is read from the answers file's directory. A value that looks like a key or token in any
 // other field is refused too. Setup never raises `may_respond`.
 //
-// Nested mappings are a shorthand for dotted keys: `recording: { audio_default: true }` is the field
-// `recording.audio_default`, and `numbers.twilio: { country: US }` is `numbers.twilio.country`.
+// Nested mappings are a shorthand for dotted keys: `adapters: { memory: memory.builtin }` is the field
+// `adapters.memory`, and `numbers.twilio: { country: US }` is `numbers.twilio.country`.
 import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { type Answers, type Registry, Secret } from '@cardea/conversation';
