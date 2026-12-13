@@ -6,7 +6,7 @@
 // No output holds a secret.
 import { z } from 'zod';
 import { type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
-import { OperationError } from '../registry.js';
+import { OperationError, RefusedOperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
 import { answerValue } from './setup.js';
@@ -102,7 +102,12 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));
-    if (!result.ok) throw new OperationError(result.reason);
+    if (!result.ok) {
+      // `channels` is written only by the `channels.*` operations (channels plan 4.2). Its refusal
+      // names no input beyond the fixed key, so every surface, the API included, shows it.
+      if (key === 'channels') throw new RefusedOperationError(result.reason);
+      throw new OperationError(result.reason);
+    }
     const { receptionist, setting, changed, revision } = result;
     return { receptionist, setting, changed, revision, next: `cardea settings show ${receptionist}` };
   },
