@@ -14,7 +14,7 @@ const CONFIRM_TEXT = 'apply the wizard answers to front-desk';
 function renderReview(reply: (body: Record<string, unknown>) => Reply) {
   const { client, seen: all } = clientOver({ 'settings.wizard': reply });
   const apply = (confirm: Confirm) =>
-    client.call('settings.wizard', { slug: 'front-desk', answers: { tone: 'plain' } }, { confirm });
+    client.call('settings.wizard', { slug: 'front-desk', capability: 'llm', tone: 'plain' }, { confirm });
   const rendered = renderScreen(<Review lines={LINES} unavailable={['calendar']} label="Apply" apply={apply} />, {
     services: fakeServices({ client }),
   });
