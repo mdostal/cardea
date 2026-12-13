@@ -96,3 +96,12 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
     },
   };
 }
+
+/**
+ * Asks one line at the terminal and resolves with what was typed; a cancel (Ctrl-C) resolves with
+ * ''. cli/main.ts gives it to commands as `CliRuntime.ask`, e.g. for a typed confirmation sentence.
+ */
+export async function askAtTerminal(question: string, streams: PromptStreams = {}): Promise<string> {
+  const value = await text({ input: streams.input, output: streams.output, message: inert(question.trim()) });
+  return isCancel(value) ? '' : (value ?? '');
+}
