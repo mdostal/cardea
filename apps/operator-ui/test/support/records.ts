@@ -20,6 +20,7 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     outcome,
     message_id: outcome.kind === 'message_taken' ? outcome.messageId : null,
     recording_state: 'on',
+    recording_mode: 'transcript_only',
   };
 }
 
@@ -33,6 +34,7 @@ export function callRecord(row: CallSummary, turns: number): CallRecord {
     rules_hash: '3f9a1c7e5b2d4a60',
     counters: { turns, tool_calls: 1 },
     transcript_stopped_at_turn: null,
+    audio_recording_id: null,
     memory: null,
     sensitive_withheld: false,
     summary: null,

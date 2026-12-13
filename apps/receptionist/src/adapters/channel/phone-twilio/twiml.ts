@@ -21,7 +21,10 @@ export interface ConnectRelayInput {
   actionUrl: string;
   /** Spoken by the carrier as soon as the session opens; omitted when absent. */
   greeting?: string;
-  /** Spoken before the greeting when audio recording is on (s1-recording-minimum supplies it). */
+  /**
+   * Spoken before the greeting when audio recording is on (s1-recording-minimum supplies it). With
+   * it the welcome cannot be talked over, so the caller hears the whole announcement before a turn.
+   */
   recordingAnnouncement?: string;
   /** A BCP 47 tag for both speech directions; the carrier's default applies when absent. */
   language?: string;
@@ -40,6 +43,9 @@ export function connectRelay(input: ConnectRelayInput): string {
   const relay = connect.conversationRelay({
     url: input.relayUrl,
     ...(welcome === '' ? {} : { welcomeGreeting: welcome }),
+    ...(input.recordingAnnouncement === undefined || input.recordingAnnouncement.trim() === ''
+      ? {}
+      : { welcomeGreetingInterruptible: 'none' }),
     ...(input.language === undefined ? {} : { language: input.language }),
     interruptible: input.interruptible ? 'any' : 'none',
     dtmfDetection: true,

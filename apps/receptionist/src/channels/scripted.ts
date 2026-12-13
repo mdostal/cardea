@@ -28,6 +28,7 @@ import { z } from 'zod';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import type { CallOutcome, ConversationHost, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
+import type { HostRecording } from '../recording/host.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { createConsoleChannel } from './console/adapter.js';
 import { printingOutcomeSink } from './console/render.js';
@@ -157,6 +158,8 @@ export interface ScriptedRunOverrides {
   verdictSink?: VerdictSink;
   /** Publishes the session's conversation events, as the composition root would. */
   events?: ScriptedHostEvents;
+  /** The receptionist's recording, as the composition root would wire it (s1-recording-minimum). */
+  recording?: HostRecording;
 }
 
 export interface ScriptedRunResult {
@@ -190,6 +193,7 @@ export type ScriptedHostOptions = Pick<
   | 'memory'
   | 'verdictSink'
   | 'events'
+  | 'recording'
 > & {
   /** Receives the printed outcome lines. */
   write(line: string): void;
@@ -238,6 +242,7 @@ export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOption
       guardFactory: safety.guardFactory,
       monitorFactory: safety.monitorFactory,
       limits,
+      ...(opts.recording ? { recording: opts.recording } : {}),
     });
   const events = opts.events;
   const host = events
