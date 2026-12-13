@@ -7,8 +7,10 @@ import { createTokenReader, secretsPath } from '../home/token.js';
 import { type Listeners, startListeners } from '../http/listeners.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { AdapterServices, ReceptionistStatus } from '../operations/types.js';
+import { createRouteBindings } from '../public/binding.js';
+import { createMount, type RoutedAdapter } from '../public/mount.js';
 import type { HomePath } from '../store/slug.js';
-import { openSystemStore } from '../store/system-store.js';
+import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import {
   type AdapterCoreOptions,
   type ChooseAdapter,
@@ -22,6 +24,7 @@ import {
 import type { AdapterFinding } from './doctor.js';
 import { isInitialised, notInitialised } from './init.js';
 import { type ListenConfig, resolveListenConfig } from './listen-config.js';
+import { runStartHooks, type StartHook, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 
 type Env = Record<string, string | undefined>;
@@ -34,6 +37,10 @@ export interface StartServiceOptions {
   logger?: Logger;
   /** Test seam: listen here instead of where the environment says (port 0 is an ephemeral port). */
   config?: ListenConfig;
+  /** Test seam: the adapter mechanism to read route templates from and resolve handlers with. */
+  mechanism?: AdapterMechanism;
+  /** Test seam: the start hooks to run instead of the static `startHooks` list. */
+  hooks?: readonly StartHook[];
 }
 
 /** The running service: where it listens, what it loaded, and how to stop it. */
@@ -64,43 +71,111 @@ function bindError(error: unknown): unknown {
   );
 }
 
+/** Every registered adapter that declares at least one route, as the public mount reads it. */
+export function routedAdapters(registry: Registry): RoutedAdapter[] {
+  return registry.capabilities.flatMap((capability) =>
+    registry
+      .byCapability(capability)
+      .filter((adapter) => (adapter.routes?.length ?? 0) > 0)
+      .map((adapter) => ({ adapterId: adapter.id, capability, routes: adapter.routes ?? [] })),
+  );
+}
+
 /**
  * The composition root of the service. It refuses a home that holds no instance, loads every
- * receptionist (one that cannot open is reported as blocked and the rest still start), then starts
- * the listeners. Trust rules: the operator listener binds loopback unless `CARDEA_HOST` says
- * otherwise; the public listener is off unless `CARDEA_PUBLIC_PORT` is set, and turning it on is
- * written to `system_audit` before any socket opens; the operator token reaches the listener only
- * through the token reader, which reads the secrets file on demand; the status route gets the
- * receptionists through a function that reads the registry on every request; and this is the only
- * place that hands `mount` to the public server. Nothing is mounted in this version.
+ * receptionist (one that cannot open is reported as blocked and the rest still start), starts the
+ * listeners and then the start hooks. Trust rules: the operator listener binds loopback unless
+ * `CARDEA_HOST` says otherwise; the public listener is off unless `CARDEA_PUBLIC_PORT` is set and
+ * at least one registered adapter declares routes, and turning it on is written to `system_audit`
+ * before any socket opens; the operator token reaches the listener only through the token reader,
+ * which reads the secrets file on demand; the status route gets the receptionists through a
+ * function that reads the registry on every request; and this is the only place that hands `mount`
+ * to the public server. The mount gets the route templates, a binding lookup and a function that
+ * asks the resolver on every request; it never gets the registry, the resolver or a store.
  */
 export async function startService(opts: StartServiceOptions): Promise<StartedService> {
   const { home } = opts;
   if (!isInitialised(home)) throw new Error(notInitialised(home));
-  const config = opts.config ?? resolveListenConfig(opts.env ?? process.env);
+  const env = opts.env ?? process.env;
+  const requested = opts.config ?? resolveListenConfig(env);
   const logger = opts.logger ?? createLogger();
+  const mechanism = opts.mechanism ?? createAdapterMechanism({ env, logger });
+
+  // The public listener serves adapter routes and nothing else, so without one it stays off.
+  const routed = routedAdapters(mechanism.registry);
+  let config = requested;
+  if (requested.public !== undefined && routed.length === 0) {
+    logger.info('public listener not started: no adapter declares routes');
+    config = { operator: requested.operator };
+  } else if (requested.public === undefined && routed.length > 0) {
+    logger.warn('adapters declare public routes but CARDEA_PUBLIC_PORT is not set: the public listener is off');
+  }
 
   const receptionists = await receptionistStatus(home);
+  let runtime: HomeRuntime | undefined;
+  let bindingStore: SystemStore | undefined;
+  const closePublicSide = async (): Promise<void> => {
+    await runtime?.close();
+    await bindingStore?.close();
+  };
+
   let listeners: Listeners;
+  let stopHooks: () => Promise<void>;
+  let closing: Promise<void> | undefined;
   try {
-    listeners = await startListeners({
-      config,
-      readToken: createTokenReader(secretsPath(home)),
-      listReceptionists: () => receptionistStatus(home),
-      audit: async ({ kind }) => {
-        const registry = await openSystemStore(home);
-        try {
-          await registry.recordInstallAudit(kind);
-        } finally {
-          await registry.close();
-        }
-      },
-      log: logger,
-      // The public listener serves nothing in this version; a later epic mounts its routes here.
-      mount: () => {},
-    });
+    let mount: ((app: FastifyInstance) => void) | undefined;
+    if (config.public !== undefined) {
+      const open = mechanism.open(home);
+      runtime = open;
+      bindingStore = await openSystemStore(home);
+      const bindings = createRouteBindings(bindingStore);
+      mount = createMount({
+        adapters: routed,
+        resolveBinding: (routeId) => bindings.resolveBinding(routeId),
+        // Asked on every request and never kept, so a settings revision serves the next request.
+        resolve: (scopeId, capability) => open.resolver.get(scopeId, capability),
+        onFault: ({ stage, adapterId, error }) => logger.warn({ err: error, stage, adapterId }, 'public route failed'),
+      });
+    }
+    try {
+      listeners = await startListeners({
+        config,
+        readToken: createTokenReader(secretsPath(home)),
+        listReceptionists: () => receptionistStatus(home),
+        audit: async ({ kind }) => {
+          const registry = await openSystemStore(home);
+          try {
+            await registry.recordInstallAudit(kind);
+          } finally {
+            await registry.close();
+          }
+        },
+        log: logger,
+        ...(mount === undefined ? {} : { mount }),
+      });
+    } catch (error) {
+      throw bindError(error);
+    }
+    try {
+      stopHooks = await runStartHooks(
+        opts.hooks ?? startHooks,
+        {
+          home,
+          env,
+          log: logger,
+          operatorUrl: urlOf(listeners.operator),
+          ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
+          ...(bindingStore === undefined ? {} : { bindings: createRouteBindings(bindingStore) }),
+        },
+        (name, error) => logger.warn({ err: error, hook: name }, 'start hook failed to stop'),
+      );
+    } catch (error) {
+      await Promise.allSettled([listeners.operator.close(), listeners.public?.close()]);
+      throw error;
+    }
   } catch (error) {
-    throw bindError(error);
+    await closePublicSide().catch(() => undefined);
+    throw error;
   }
 
   return {
@@ -108,8 +183,14 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
     receptionists,
     listeners,
-    async close() {
-      await Promise.all([listeners.operator.close(), listeners.public?.close()]);
+    // Hooks first, newest first, then the listeners, then what the public side held open. A second call waits for the first.
+    close() {
+      closing ??= (async () => {
+        await stopHooks();
+        await Promise.all([listeners.operator.close(), listeners.public?.close()]);
+        await closePublicSide();
+      })();
+      return closing;
     },
   };
 }

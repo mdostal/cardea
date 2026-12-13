@@ -87,10 +87,47 @@ describe('registry rules (B4.1, B4.15, B4.16)', () => {
     }
   });
 
-  it('routes are rejected in this version', () => {
-    for (const routes of [[], [{ kind: 'http', method: 'POST', pathSuffix: '/hook' }], null]) {
-      const adapter = { ...toyAdapter('toy.routes'), routes } as unknown as AdapterDescriptor<string>;
-      expect(build(adapter)).toThrow(/adapter toy\.routes: routes not supported in this version/);
+  it('routes follow the grammar', () => {
+    const withRoutes = (routes: unknown) =>
+      ({ ...toyAdapter('toy.routes'), routes }) as unknown as AdapterDescriptor<string>;
+    const hook = { kind: 'http', method: 'POST', pathSuffix: 'voice', rawBody: true };
+    const nine = Array.from({ length: 9 }, (_, n) => ({ kind: 'http', method: 'GET', pathSuffix: `s${n}` }));
+
+    // Well-formed templates are accepted and kept on the descriptor.
+    const routes = [
+      hook,
+      { kind: 'http', method: 'GET', pathSuffix: 'status-2' },
+      { kind: 'ws', method: 'GET', pathSuffix: 'relay' },
+    ];
+    expect(createRegistry({ capabilities: ['toy'], adapters: [withRoutes(routes)] }).get('toy.routes')?.routes).toEqual(
+      routes,
+    );
+    expect(build(withRoutes([]))).not.toThrow();
+    expect(build(withRoutes(nine.slice(0, 8)))).not.toThrow();
+
+    // Malformed ones are rejected, naming the adapter.
+    const bad: [string, unknown, RegExp][] = [
+      ['a wildcard', [{ ...hook, pathSuffix: '*' }], /pathSuffix/],
+      ['a slash', [{ ...hook, pathSuffix: '/hook' }], /pathSuffix/],
+      ['a parameter', [{ ...hook, pathSuffix: ':id' }], /pathSuffix/],
+      ['an uppercase suffix', [{ ...hook, pathSuffix: 'Voice' }], /pathSuffix/],
+      ['an empty suffix', [{ ...hook, pathSuffix: '' }], /pathSuffix/],
+      ['a 33-character suffix', [{ ...hook, pathSuffix: 'a'.repeat(33) }], /pathSuffix/],
+      ['nine templates', nine, /9 templates; at most 8/],
+      ['rawBody on a GET', [{ kind: 'http', method: 'GET', pathSuffix: 'voice', rawBody: true }], /rawBody/],
+      ['rawBody on a ws template', [{ kind: 'ws', method: 'GET', pathSuffix: 'relay', rawBody: true }], /rawBody/],
+      ['rawBody false', [{ ...hook, rawBody: false }], /rawBody/],
+      ['a ws POST', [{ kind: 'ws', method: 'POST', pathSuffix: 'relay' }], /ws template/],
+      ['an unknown kind', [{ ...hook, kind: 'sse' }], /kind/],
+      ['an unknown method', [{ ...hook, method: 'PUT' }], /method/],
+      ['an extra key', [{ ...hook, handler: 'x' }], /key/],
+      ['a repeated template', [hook, hook], /repeats/],
+      ['null', null, /must be a list/],
+      ['a template that is not an object', ['voice'], /not a route template/],
+    ];
+    for (const [what, value, reason] of bad) {
+      expect(build(withRoutes(value)), what).toThrow(/^adapter toy\.routes: /);
+      expect(build(withRoutes(value)), what).toThrow(reason);
     }
   });
 
