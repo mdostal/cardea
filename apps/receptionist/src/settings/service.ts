@@ -19,6 +19,7 @@ import {
   type AuditActor,
   type AuditRow,
   type AuditSurface,
+  type ConfirmedVia,
   NO_ADAPTER,
   recordsValue,
   SETTINGS_CHANGED,
@@ -133,7 +134,7 @@ export interface SeedChoices {
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
   /** Who chose, for the audit rows of these values. */
-  by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string };
+  by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
 
 export interface SeedInput {
@@ -157,6 +158,7 @@ function withChoices(
     receptionistId,
     ...(choices.by?.surface ? { surface: choices.by.surface } : {}),
     ...(choices.by?.osUser ? { osUser: choices.by.osUser } : {}),
+    ...(choices.by?.confirmedVia ? { confirmedVia: choices.by.confirmedVia } : {}),
   } as const;
   const rows: AuditRow[] = [];
   let document = preset;

@@ -31,6 +31,8 @@ import {
 } from './apply.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
+import { sayableEntries } from './sayable.js';
+import { ANSWERS_SECTION } from './steps/answers.js';
 import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
 
@@ -246,7 +248,12 @@ export async function collectAnswers(opts: {
   // memory only, the person picks it from what the carrier lists. Nothing is bought here.
   try {
     const picked = await pickNumber(opts.registry, opts.prompter, plain, secrets);
-    return { ok: true, answers: picked === undefined ? plain : { ...plain, [PHONE_NUMBER_KEY]: picked }, secrets };
+    return {
+      ok: true,
+      answers: picked === undefined ? plain : { ...plain, [PHONE_NUMBER_KEY]: picked },
+      secrets,
+      confirmed: true,
+    };
   } catch (error) {
     if (error instanceof WizardCancelled) return { ok: false, reason: error.message };
     if (error instanceof NumbersError) return { ok: false, reason: `${error.message} Nothing was created.` };
@@ -344,7 +351,8 @@ async function collectCapability(
       throw error;
     }
   }
-  const scoped = capabilityScope(opts.registry, read.settings.document, capability);
+  const sayable = capability === ANSWERS_SECTION ? await sayableEntries(scope.home, slug.slug) : [];
+  const scoped = capabilityScope(opts.registry, read.settings.document, capability, sayable);
   if (!scoped.ok) return scoped;
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({

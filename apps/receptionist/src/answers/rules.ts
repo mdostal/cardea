@@ -23,11 +23,25 @@ export const NEVER_SAY_MIN_CHARS = 3;
 /** How a phrase is compared: case and runs of white space do not make it a different one. */
 const folded = (phrase: string): string => phrase.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
 
+/** The word that stands for an empty list where a list is typed. */
+export const EMPTY_LIST = 'none';
+
+/** A list as it is, or one typed line split at `separator`; `none` and nothing are the empty list. */
+export const listFrom = (separator: ',' | ';') => (value: unknown) =>
+  typeof value !== 'string'
+    ? value
+    : value.trim() === EMPTY_LIST
+      ? []
+      : value
+          .split(separator)
+          .map((item) => item.trim())
+          .filter((item) => item !== '');
+
 export const neverSayPhrase = z
   .string()
   .trim()
   .max(NEVER_SAY_MAX_CHARS, `a never-say phrase is at most ${NEVER_SAY_MAX_CHARS} characters`)
-  .regex(/^[^\p{Cc}]*$/u, 'a never-say phrase is one line of text')
+  .regex(/^[^\p{Cc};]*$/u, 'a never-say phrase is one line of text with no ";"')
   .refine(
     (phrase) => phrase.replace(/[^\p{L}\p{N}]/gu, '').length >= NEVER_SAY_MIN_CHARS,
     `a never-say phrase has at least ${NEVER_SAY_MIN_CHARS} letters or digits`,

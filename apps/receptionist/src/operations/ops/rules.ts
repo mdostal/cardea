@@ -9,7 +9,9 @@ import {
   ANSWERS_BLOCK,
   type AnswerRulesChange,
   answerSources,
+  EMPTY_LIST,
   entriesPerTurn,
+  listFrom,
   neverSayList,
   neverSayPhrase,
   WHEN_UNKNOWN,
@@ -18,19 +20,6 @@ import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
-
-const NONE = 'none';
-
-/** A list as it is, or one string of the command line split at `separator`; `none` is the empty list. */
-const listFrom = (separator: string) => (value: unknown) =>
-  typeof value !== 'string'
-    ? value
-    : value.trim() === NONE
-      ? []
-      : value
-          .split(separator)
-          .map((item) => item.trim())
-          .filter((item) => item !== '');
 
 const numberFrom = (value: unknown): unknown =>
   typeof value === 'string' && /^\d{1,3}$/.test(value.trim()) ? Number(value) : value;
@@ -114,7 +103,7 @@ const setOutput = z.strictObject({
 
 const changeOf = ({ slug: _slug, block: _block, ...change }: SetInput): AnswerRulesChange => change;
 
-const listed = (items: readonly string[]): string => (items.length === 0 ? NONE : items.join(', '));
+const listed = (items: readonly string[]): string => (items.length === 0 ? EMPTY_LIST : items.join(', '));
 
 /** What the call asks for, from its input alone: the approval and the confirmation show it. */
 function asked(change: AnswerRulesChange): string {

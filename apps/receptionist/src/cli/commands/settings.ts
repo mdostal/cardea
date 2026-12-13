@@ -40,7 +40,7 @@ export function registerCommands(program: Command): void {
         name: 'capability',
         field: 'capability',
         description:
-          'the capability to reconfigure (for example memory), or phone to finish phone setup; asked when left out',
+          'the capability to reconfigure (for example memory), answers for what it answers callers, or phone to finish phone setup; asked when left out',
         optional: true,
       },
     ],

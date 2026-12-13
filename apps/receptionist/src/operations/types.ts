@@ -123,6 +123,13 @@ export type CreateResult = ({ ok: true; slug: Slug; recovered: boolean } & Setup
  * One setup run as an operation hands it over: the answers document (identity, type, recording,
  * adapter choices and the chosen adapters' own fields, keyed like the wizard's plan) and who runs it.
  */
+/** Who runs setup. `confirmedVia` is `prompt` only when a person confirmed the review at the terminal. */
+export interface SetupBy {
+  actor: AuditActor;
+  via: OperationVia;
+  confirmedVia?: ConfirmedVia;
+}
+
 export interface SetupRequest {
   answers: Answers;
   /**
@@ -130,7 +137,7 @@ export interface SetupRequest {
    * of the answers, and an API or MCP call has none.
    */
   secrets?: ReadonlyMap<string, Secret>;
-  by: { actor: AuditActor; via: OperationVia };
+  by: SetupBy;
 }
 
 export interface ReceptionistSummary {

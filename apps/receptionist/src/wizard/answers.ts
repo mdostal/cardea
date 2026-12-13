@@ -25,6 +25,7 @@ import {
   type PlanField,
   SECRET_PROVIDED,
 } from './plan.js';
+import { answersRulesStep, answersStep } from './steps/answers.js';
 import { IDENTITY_STEP, isSetupCapability, presetOf, TYPE_STEP } from './steps/core.js';
 import { PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
@@ -108,6 +109,8 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     TYPE_STEP,
     SCREENING_STEP,
     FORWARD_TARGET_STEP,
+    answersStep(),
+    answersRulesStep(),
     RECORDING_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,

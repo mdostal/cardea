@@ -6,6 +6,12 @@
 // No output holds a secret.
 import { z } from 'zod';
 import { type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import {
+  ANSWERS_NEVER_SAY_KEY,
+  ANSWERS_SECTION,
+  ANSWERS_SOURCES_KEY,
+  answeringEnabled,
+} from '../../wizard/steps/answers.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
@@ -262,6 +268,15 @@ function wizardAnswers(input: Readonly<Record<string, unknown>>): Record<string,
   return answers;
 }
 
+/** What the answering steps of this input ask for, as the confirmation and an approval show it. */
+function answersAsked(input: Readonly<Record<string, unknown>>): string {
+  const answers = wizardAnswers(input);
+  if (!answeringEnabled(answers)) return 'it answers no questions';
+  const named = (key: string, otherwise: string) =>
+    typeof answers[key] === 'string' ? JSON.stringify(answers[key]) : otherwise;
+  return `it answers from ${named(ANSWERS_SOURCES_KEY, 'the kinds it has now, or every kind')}; never-say list: ${named(ANSWERS_NEVER_SAY_KEY, 'as it is now')}`;
+}
+
 const wizardSetup: OperationSetup = {
   wizard: 'capability',
   answers: wizardAnswers,
@@ -272,7 +287,7 @@ const wizardSetup: OperationSetup = {
 export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizardOutput> = {
   name: 'settings.wizard',
   description:
-    "Reconfigure one capability of a receptionist with the setup wizard's steps for it, or pass `phone` to finish or repeat phone setup (find or buy the number and bind it to the public address).",
+    "Reconfigure one capability of a receptionist with the setup wizard's steps for it, pass `answers` for what it answers callers, or pass `phone` to finish or repeat phone setup (find or buy the number and bind it to the public address).",
   input: wizardInput,
   output: wizardOutput,
   // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
@@ -285,10 +300,12 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every run is confirmed.
     required: () => true,
-    describe: ({ slug, capability }) =>
+    describe: ({ slug, capability, ...rest }) =>
       capability === 'phone'
         ? `Finish the phone setup of ${slug}: this may buy the phone number the setup wizard was asked for, which the carrier charges monthly, and point its calls at this install.`
-        : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
+        : capability === ANSWERS_SECTION
+          ? `Change what ${slug} answers callers: ${answersAsked(rest)}.`
+          : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
     // Money and a carrier change: a person at the terminal agrees; --yes, the API and MCP cannot.
     scriptable: ({ capability }) => capability !== 'phone',
   },
@@ -335,7 +352,10 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
       adapter,
       changed,
       revision,
-      next: `cardea settings show ${receptionist}`,
+      next:
+        result.capability === ANSWERS_SECTION
+          ? `cardea settings rules show ${receptionist}`
+          : `cardea settings show ${receptionist}`,
     };
   },
 };
