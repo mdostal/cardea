@@ -1,25 +1,95 @@
 name: cardea-s2-meetings
 title: "Joining meetings: the receptionist handles a calendar invite and joins the meeting by itself, then holds the conversation there"
-status: backlog   # outline only (operator, 2026-12-11; amended 2026-12-12 for D30, D31, D33; D35 added 2026-12-12); run /plugin-hive:plan in full before executing
+status: planned   # grill round 1 found 32 findings, all answered in the revision (docs/grill-record.md)
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls
 version_bump: minor   # proposed
-order_note: "epic 3 of 5; epics 3 and 4 (text channels) may swap; meetings is one of the top two capabilities with phone (D35)"
-decisions: [D17, D21, D22, D24, D27, D29, D30, D31, D33, D35]
-open_for_planning:
-  - "Headline (D35): the receptionist handles a calendar invite and joins the meeting by itself, with no operator step; with phone this is one of the top two capabilities"
-  - "Join order (D33): dial in over the phone path first when the invite carries a number; then a browser-join bot adapter (joinly-style, or Attendee called over HTTP); then a hosted bot service adapter (Recall.ai or similar). Which platforms first"
-  - "How it is invited or told to join (calendar event, link, operator command through the CLI, API or MCP)"
-  - "Consent and announcing itself in a meeting with several people; recording rules from D26 apply"
-  - "Which meeting platform behaviours are unstable: Zoom external-guest joining, Teams anonymous join, Meet dial-in only on some editions; platform terms on automated participants"
-  - "Whether the channel live-kind contract needs the can_join_meeting feature to move into the engine"
-stories:   # outline, not agent-ready
-  - {id: invite-handling-auto-join, status: backlog, depends_on: [meetings-contract], title: "Headline (D35): the receptionist reads a calendar invite and joins the meeting by itself at the start time, using whichever join adapter fits the invite"}
-  - {id: meetings-contract, status: backlog, depends_on: [], title: "Meeting-join contract on the channel capability (live kind, feature can_join_meeting): join, speak, listen, leave"}
-  - {id: meetings-dial-in, status: backlog, depends_on: [meetings-contract], title: "Dial-in adapter first: join through the phone path with the meeting id and passcode sent as DTMF"}
-  - {id: meetings-browser-join, status: backlog, depends_on: [meetings-contract], title: "Browser-join adapter (Chromium with virtual audio, behind an adapter, optional sidecar)"}
-  - {id: meetings-hosted-bot, status: backlog, depends_on: [meetings-contract], title: "Hosted bot service adapter behind the same contract, with a contract suite shared by all three ways to join (D24)"}
-  - {id: meeting-screening, status: backlog, depends_on: [meetings-dial-in], title: "Screening conversation in a meeting with more than one other party; announce and consent"}
-  - {id: join-triggers, status: backlog, depends_on: [meetings-contract], title: "Wizard, settings and operations (CLI, API, MCP) for when a receptionist joins a meeting"}
-  - {id: meeting-acceptance, status: backlog, depends_on: [meeting-screening, join-triggers], title: "Acceptance: a receptionist joins a real meeting by dial-in and screens it; the other two adapters pass their contract suites"}
+order_note: "epic 3 of 5; nothing here needs epic 4 (text channels) or epic 5 (memory rules), so it may run beside them (operator question Q9); meetings is one of the top two capabilities with phone (D35)"
+decisions: [D8, D10, D17, D21, D22, D24, D26, D27, D29, D30, D31, D32, D33, D35, D38, D41, D42, D43, D44, D45, D46, D47]
+done_when: >-
+  A receptionist with a calendar adapter reads an invitation sent to it and, when the organiser is one the operator
+  trusts, joins the meeting at its start with no operator step; any other invitation is held until the operator
+  approves it. It joins by dial-in first, then through a local browser bot, then through a hosted bot service, all three
+  behind one meeting-join contract that is frozen after they pass one conformance suite. On joining it says it is an AI
+  assistant and why it is there, screens as on a call, forwards or takes a message, follows the recording rules, and
+  leaves by fixed rules. Three calendar adapters (feed address, CalDAV, Google) pass one read-only suite; Cardea never
+  writes to a calendar. No invitation text reaches the model, no private calendar event is stored, and no meeting link
+  or dial-in digits are logged. Every operation is on the CLI and the API, and on MCP except the three that could be turned against the operator, and the operator UI shows meetings and
+  can approve, join and leave. The acceptance story is green with scripts/verify ending VERIFY OK. Then dev -> main.
+plan_doc: .pHive/epics/cardea-s2-meetings/docs/meetings-plan.md
+grill_record: .pHive/epics/cardea-s2-meetings/docs/grill-record.md
+tracks:
+  M: {name: "Meeting contract and behaviour", stories: [j3-meeting-join-contract, j3-meeting-screening]}
+  I: {name: "Invitations and policy", stories: [j3-meeting-settings, j3-invite-parser, j3-meetings-store-policy-ops, j3-invite-auto-join]}
+  C: {name: "Calendar (read only)", stories: [j3-calendar-contract-ics, j3-calendar-caldav, j3-calendar-google]}
+  J: {name: "Joiners", stories: [j3-dial-in-join, j3-browser-join, j3-hosted-bot-join]}
+  U: {name: "Operator UI", stories: [j3-meetings-ui]}
+  A: {name: "Acceptance, contract freeze and handoff", stories: [j3-meeting-acceptance]}
+critical_path: [j3-meeting-join-contract, j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meeting-screening, j3-meetings-ui, j3-meeting-acceptance]   # j3-invite-parser and j3-calendar-contract-ics run beside the contract and are equally needed by the headline story
+stories:
+  - {id: j3-meeting-join-contract, action_id: J3-01, track: M, wave: J3-W0, complexity: large, depends_on: [], needs_foundation: [f4-engine-types, f4-conformance-testing, f4-registry-resolver, s1-contracts, s1-recording-minimum, ui-event-model], hard_gates: [], start_now: true}
+  - {id: j3-meeting-settings, action_id: J3-14, track: I, wave: J3-W0, complexity: small, depends_on: [], needs_foundation: [f5-settings-model, f6b-approvals, f6b-confirm-audit], hard_gates: [], start_now: true}
+  - {id: j3-invite-parser, action_id: J3-02, track: I, wave: J3-W0, complexity: medium, depends_on: [], needs_foundation: [s1-numbers-twilio], hard_gates: [], start_now: true}
+  - {id: j3-calendar-contract-ics, action_id: J3-03, track: C, wave: J3-W1, complexity: large, depends_on: [j3-meeting-settings], needs_foundation: [f4-registry-resolver, f4-secrets-local, f4-conformance-testing, f6-wizard-plan-runner, f3-doctor, f5-settings-model, f6b-approvals], hard_gates: [], start_now: false}
+  - {id: j3-meetings-store-policy-ops, action_id: J3-04, track: I, wave: J3-W1, complexity: large, depends_on: [j3-meeting-settings, j3-meeting-join-contract, j3-invite-parser], needs_foundation: [f2-store-migrate, f2-operations-layer, f5-settings-model, f6b-approvals, f6b-api-from-operations, f6b-mcp-server, f6b-confirm-audit, f6b-untrusted-envelope, s1-call-records-ops], hard_gates: [], start_now: false}
+  - {id: j3-dial-in-join, action_id: J3-05, track: J, wave: J3-W1, complexity: large, depends_on: [j3-meeting-settings, j3-meeting-join-contract, j3-invite-parser], needs_foundation: [s1-phone-twilio, s1-numbers-twilio, s1-carrier-speech-runtime, s1-public-endpoint-binding, s1-call-outcomes, s1-recording-minimum], hard_gates: [], start_now: false}
+  - {id: j3-calendar-caldav, action_id: J3-06, track: C, wave: J3-W2, complexity: medium, depends_on: [j3-calendar-contract-ics], needs_foundation: [f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f3-doctor], hard_gates: [], start_now: false}
+  - {id: j3-calendar-google, action_id: J3-07, track: C, wave: J3-W2, complexity: medium, depends_on: [j3-calendar-contract-ics], needs_foundation: [f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f3-doctor], hard_gates: [], start_now: false}
+  - {id: j3-invite-auto-join, action_id: J3-08, track: I, wave: J3-W2, complexity: large, depends_on: [j3-meetings-store-policy-ops, j3-calendar-contract-ics, j3-invite-parser, j3-meeting-join-contract], needs_foundation: [f3-doctor, f2-operations-layer, s1-call-outcomes, ui-event-model], hard_gates: [], start_now: false}
+  - {id: j3-meeting-screening, action_id: J3-09, track: M, wave: J3-W3, complexity: large, depends_on: [j3-invite-auto-join, j3-dial-in-join, j3-meetings-store-policy-ops, j3-meeting-join-contract], needs_foundation: [s1-screening-policy, s1-safety-minimum, s1-call-outcomes, s1-recording-minimum, s1-call-records-ops, ui-takeover-ops], hard_gates: [], start_now: false}
+  - {id: j3-browser-join, action_id: J3-10, track: J, wave: J3-W2, complexity: large, depends_on: [j3-meeting-join-contract, j3-meetings-store-policy-ops], needs_foundation: [f4-registry-resolver, f6-wizard-plan-runner, f3-doctor, f4-conformance-testing, f6b-approvals], hard_gates: [], start_now: false}
+  - {id: j3-hosted-bot-join, action_id: J3-11, track: J, wave: J3-W2, complexity: large, depends_on: [j3-meeting-join-contract, j3-meetings-store-policy-ops], needs_foundation: [s1-public-endpoint-binding, s1-tunnel, f4-secrets-local, f6-wizard-plan-runner, f4-conformance-testing, f6b-listener-isolation, f6b-approvals], hard_gates: [], start_now: false}
+  - {id: j3-meetings-ui, action_id: J3-12, track: U, wave: J3-W4, complexity: medium, depends_on: [j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meeting-screening], needs_foundation: [ui-shell-tokens, ui-auth-session, ui-live-panel, ui-approvals-queue, ui-pwa-icons-notify, ui-calls-messages, ui-takeover-controls], hard_gates: [], start_now: false}
+  - {id: j3-meeting-acceptance, action_id: J3-13, track: A, wave: J3-W5, complexity: medium, depends_on: [j3-meeting-settings, j3-meeting-join-contract, j3-invite-parser, j3-calendar-contract-ics, j3-meetings-store-policy-ops, j3-dial-in-join, j3-calendar-caldav, j3-calendar-google, j3-invite-auto-join, j3-meeting-screening, j3-browser-join, j3-hosted-bot-join, j3-meetings-ui], needs_foundation: [f7-handoff-dod], hard_gates: [], start_now: false}
+outline_coverage:
+  invite-handling-auto-join: [j3-invite-parser, j3-calendar-contract-ics, j3-calendar-caldav, j3-calendar-google, j3-invite-auto-join]
+  meetings-contract: [j3-meeting-join-contract]
+  meetings-dial-in: [j3-dial-in-join]
+  meetings-browser-join: [j3-browser-join]
+  meetings-hosted-bot: [j3-hosted-bot-join]
+  meeting-screening: [j3-meeting-screening]
+  join-triggers: [j3-meeting-settings, j3-meetings-store-policy-ops, j3-invite-auto-join, j3-meetings-ui]
+  meeting-acceptance: [j3-meeting-acceptance]
+  "open item: headline (D35), handles a calendar invite and joins by itself with no operator step": [j3-invite-auto-join, j3-meetings-store-policy-ops]
+  "open item: join order (D33) dial-in, browser bot, hosted bot; which platforms first": [j3-meeting-join-contract, j3-dial-in-join, j3-browser-join, j3-hosted-bot-join, j3-invite-parser]
+  "open item: how it is invited or told to join (calendar event, link, operator command)": [j3-calendar-contract-ics, j3-invite-auto-join, j3-meetings-store-policy-ops]
+  "open item: consent and announcing itself with several people; recording rules from D26": [j3-meeting-join-contract, j3-meeting-screening]
+  "open item: unstable platform behaviours and platform terms on automated participants": [j3-browser-join, j3-hosted-bot-join, j3-dial-in-join]   # plan section 7; each joiner story starts with a build-time check and the wizard states the terms risk
+  "open item: whether can_join_meeting moves into the engine": [j3-meeting-join-contract]   # answered no: it stays a feature of the channel capability in the receptionist; the engine gains nothing (plan section 4.1)
+changes_from_outline:
+  - "j3-meeting-settings is new: one small story owns the whole settings block, because four stories of the next wave read it."
+  - "The second meeting of a series does not remember the first: a meeting contact is only claimed, so nothing private is stored under it."
+  - "invite-handling-auto-join is five stories: Cardea had no way to read a calendar, so the read-only calendar contract with three adapters (feed address, CalDAV, Google) and the invitation parser are stories of their own, and the headline story joins them to the policy and the runner."
+  - "'Joins by itself, with no operator step' holds for organisers the operator has listed. An invitation from anyone else is held until the operator approves it, because the organiser of an invitation is a claim anyone can write (plan section 4.7). The operator is asked to confirm (question Q2) and can widen it to anyone in the terminal."
+  - "join-triggers is spread over three stories: settings, policy, store and operations (j3-meetings-store-policy-ops), the schedule (j3-invite-auto-join) and the operator UI (j3-meetings-ui)."
+  - "meetings-browser-join said 'Chromium with virtual audio'. The story wraps an existing open-source meeting bot run as a local service the operator starts; no browser automation is written here (D29, question Q4)."
+  - "meeting-screening now depends on the store and policy story as well as dial-in, because leaving, the record and the operator hand-over use its operations."
+  - "meeting-acceptance said 'joins a real meeting by dial-in'. A live meeting cannot be a local, repeatable gate (D44): the acceptance story proves every joiner and calendar against fakes and documents a live check for the operator to run; the handoff lists what was never run live."
+  - "j3-meetings-ui is new: held invitations need a place where the operator sees and releases them (D46, D47)."
+uses_from_other_epics:
+  cardea-s0-foundation: "operations layer, approvals, API and MCP from operations, confirmation and audit, untrusted envelope, listener isolation, settings model, wizard plan runner, secrets, registry and resolver, conformance harness, doctor, store migrations"
+  cardea-s1-conversation-calls: "s1-contracts (channel contract), s1-phone-twilio and s1-numbers-twilio (the carrier call for dial-in), s1-carrier-speech-runtime, s1-public-endpoint-binding and s1-tunnel (bound public routes), s1-screening-policy, s1-call-outcomes and s1-call-records-ops (records), s1-recording-minimum, s1-safety-minimum, the operator UI stories (event model, live panel, takeover, approvals queue, notifications, calls and messages)"
+  cardea-s3-channels: "not required. Two shared seams: the public route lookup for adapters that are not the one chosen adapter of a capability (j3-hosted-bot-join) and the one-line-per-item lists. Whichever story merges second adopts the first one's shape."
+  cardea-s3-memory-rules: "not required. Meeting memory uses the memory contract already on dev, keyed on the meeting contact; what the receptionist may say is that epic's response rules, the same in a meeting."
+operator_questions:
+  - {id: Q1, question: "Which calendars first?", recommended: "A secret calendar-feed address, CalDAV and Google. This departs from D33: the feed address is added because it needs no sign-in; Microsoft, Cal.com and invitations that arrive by email come later."}
+  - {id: Q2, question: "'Joins by itself' for whom?", recommended: "Only for organisers you have listed. Every other invitation is held for your approval. You can widen it to anyone, in the terminal."}
+  - {id: Q3, question: "You can release one held meeting in the operator UI, at the terminal or over the API. May an AI client connected over MCP also do it, or place a join? Such a client can supply the confirmation itself.", recommended: "No. The UI is enough for you, and an AI client that read a planted invitation must not be able to release it."}
+  - {id: Q4, question: "Browser joining: an open-source bot (joinly) as a local service you start with one printed command, off by default?", recommended: "Yes, if the build-time check passes. Attendee is the alternative. If neither passes, the story comes back to you."}
+  - {id: Q5, question: "Build the hosted-bot adapter now although the service is paid and hears the meeting?", recommended: "Yes: D24 wants three joiners before the contract is frozen. It is never a default and no test uses a live account."}
+  - {id: Q6, question: "Meeting audio recording off by default, separate from the call default?", recommended: "Yes. Notes are kept unless a participant asks to stop."}
+  - {id: Q7, question: "The announcement on joining cannot be turned off, and the display name always says '(AI assistant)'?", recommended: "Yes."}
+  - {id: Q8, question: "Which meeting platforms are recognised first?", recommended: "Zoom, Google Meet, Microsoft Teams and Webex links; any platform by dial-in."}
+  - {id: Q9, question: "May this epic start before epics 4 and 5 finish?", recommended: "Yes. It shares two seams with epic 4 and each plan says the second to land adopts the first."}
+deferred:
+  - "Replying to an invitation (accept, decline, tentative) and any write to a calendar"
+  - "Microsoft Graph as a calendar adapter; invitations that arrive by email"
+  - "Reading or writing meeting chat, sharing a screen, video, reactions"
+  - "Recognising who is speaking by voice; treating a participant as a known contact"
+  - "A second carrier for dial-in; LiveKit SIP for the outbound leg"
+  - "Joining two meetings at once on one receptionist"
+  - "Joining because someone outside asks by text or voice (the operator's meetings.join exists)"
+  - "A live-meeting check as a merge gate (documented for the operator instead)"
+  - "Pantheon mode (approvals in Consus, people in Rolodex) behind the same interfaces (D9)"
+  - "Accounts, billing and metering of meeting minutes (D8)"
