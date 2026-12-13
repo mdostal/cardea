@@ -1,6 +1,6 @@
 # Project CONTEXT
 
-Cardea is the receptionist in front of an operator's calendar. Visitors talk to her first; she vets them, files networking contacts into Rolodex without spending calendar time, and lets qualified people book through a single-use link. Every meeting that lands gets call openers, a cheatsheet and an internal dossier. She runs standalone (OSS) or inside Pantheon.
+Cardea is the receptionist in front of an operator's calendar. Visitors talk to her first; she vets them, files networking contacts as contacts without spending calendar time, and lets qualified people book through a single-use link. Every meeting that lands gets call openers, a cheatsheet and an internal dossier. She runs standalone first (D9): one self-hosted install runs several receptionists. Pantheon is an optional later tie-in.
 
 ## Terminology
 
@@ -37,7 +37,7 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - **Intent category**: one of eight classifications (`ACTIVE_CLIENT`, `WARM_REFERRAL`, `QUALIFIED_BUYER`, `RECRUITER_OR_ROLE`, `GENUINE_PARTNER`, `VAGUE_INBOUND`, `COLD_VENDOR_PITCH`, `SUSPICIOUS_OR_SPAM`), each with a confidence and cited evidence.
 - **Verdict**: the routing outcome. `APPROVE` / `FAST_TRACK` (mint a booking link), `ROLODEX_ONLY` (file the contact, no slot), `CLARIFY` (ask 1–2 questions), `HOLD_FOR_REVIEW` (operator decides), `DECLINE_OR_REDIRECT` (polite async redirect).
 - **Rolodex-only graduation**: the first-class outcome where Cardea finishes the intro herself and writes the contact to Rolodex and Mnemosyne.
-- **Rollout mode**: per brand, `shadow` (dossiers only, no gating), `hold` (strangers wait for the operator) or `active` (per-rule automation). Order locked in D3.
+- **Rollout mode**: per receptionist, `shadow` (dossiers only, no gating), `hold` (strangers wait for the operator) or `active` (per-rule automation). Order locked in D3.
 - **Retrofit Shield**: slice S1. Listens to Cal.com webhooks and Google Calendar changes so bookings made outside Cardea still get a dossier, and a warning if a cold vendor got through.
 - **Pre-Call Dossier**: the full internal briefing for a meeting (where it came from, who they are, what they want, call prep). Stored in `dossiers`.
 - **Call Openers**: opening line, 30-second bridge and a 5-minute polite exit script.
@@ -67,7 +67,14 @@ Cardea is the receptionist in front of an operator's calendar. Visitors talk to 
 - `.pHive/epics/`: planned epics and stories.
 - `$PANTHEON_ROOT/scratch/cardea/`: agent scratch. Never the home directory or `/tmp`.
 
-No application code exists yet. S0 adds the source paths; list them here when it lands.
+Package layout (npm workspaces, Node 24.15+):
+
+- `packages/conversation/`: `@cardea/conversation`, the extractable conversation engine (D22). No receptionist logic; its boundary check is a lint, not a sandbox.
+- `apps/receptionist/`: `@cardea/receptionist`, the receptionist service and `cardea` CLI: operations, adapters, storage, listeners.
+- `apps/operator-ui/`: the operator live view (D46), served on the operator listener only.
+- `scripts/`: `verify` (the local gate), `scan`, `docs-check`, `gate-summary` and other repo checks.
+- `test/`: repo-level tests (scripts, docs, parity); each package also has its own `test/`.
+- `docs/`: deep dive, `adapters.md`, `contributing.md`.
 
 ## Conventions
 
