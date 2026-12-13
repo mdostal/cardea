@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILD_COMMAND, UI_CSP } from '../../../src/control/ui/static.js';
-import { startService } from '../../../src/core/main.js';
+import { createAdapterMechanism, startService } from '../../../src/core/main.js';
 import { createPublicServer } from '../../../src/http/public.js';
 import { createLogger } from '../../../src/log/logger.js';
 import { track } from '../../http/support.js';
+import { CHANNEL, fakeInstance, routedDescriptor } from '../../public/support.js';
 import { initialised, SAME_ORIGIN, uiServer } from './support.js';
 
 const CSP =
@@ -100,12 +101,22 @@ describe('UI.32 the operator UI shell', () => {
         .statusCode,
     ).toBe(404);
 
-    // The running service, with the public listener on: the UI is on the operator listener only.
+    // The running service, with the public listener on: the UI is on the operator listener only. The
+    // public listener starts only when an adapter declares routes, so one fake channel adapter does.
     const home = await initialised();
+    const adapter = routedDescriptor('channel.fake', (scopeId) => fakeInstance(scopeId));
+    const mechanism = createAdapterMechanism({
+      env: {},
+      capabilities: [CHANNEL],
+      adapters: [adapter],
+      choose: (_scopeId, capability) =>
+        capability === CHANNEL ? { adapterId: adapter.id, settings: {}, revision: 1 } : null,
+    });
     const service = await startService({
       home,
       logger: createLogger({ level: 'silent' }),
       config: { operator: { host: '127.0.0.1', port: 0 }, public: { host: '127.0.0.1', port: 0 } },
+      mechanism,
       uiDist: fakeDist(),
     });
     try {
