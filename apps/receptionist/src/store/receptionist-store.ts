@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { MigrationError, migrate } from './migrate.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
 import { openStore, type Store, StoreOpenError } from './sqlite.js';
-import type { SystemStore } from './system-store.js';
+import { SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
 
 export const RECEPTIONIST_DB = 'cardea.db';
 
@@ -160,6 +160,11 @@ export class ReceptionistStores {
   async loadAll(): Promise<LoadResult> {
     const result: LoadResult = { ready: [], blocked: [] };
     for (const row of await this.registry.listReceptionists()) {
+      // A receptionist whose setup did not finish stays blocked: only setup completes or removes it.
+      if (row.state === 'blocked' && row.lastError === SETUP_INCOMPLETE) {
+        result.blocked.push({ slug: row.slug, lastError: SETUP_INCOMPLETE });
+        continue;
+      }
       try {
         await this.get(row.slug);
         if (row.state !== 'ready') await this.registry.setReceptionistState(row.id, 'ready', null);

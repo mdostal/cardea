@@ -1,0 +1,67 @@
+// What `init` and `receptionist.add` share: their input is the setup answers document (R0.16).
+// The three identity answers are checked by their own field schemas; every other key is an answer
+// of the wizard's plan (the type, the recording choice, an adapter choice, an adapter's own field)
+// and is checked by the plan itself, which refuses a key that is not one of its questions. A
+// protected value is never an answer: the plan refuses one given inline.
+import type { Answers } from '@cardea/conversation';
+import { z } from 'zod';
+import type { CommandOptionSpec } from '../commander.js';
+import type { OperationContext, OperationSetup, SetupNotes, SetupRequest } from '../types.js';
+
+/** The flags every setup command takes, each mapped to its key in the answers document. No flag takes a protected value. */
+export const SETUP_OPTIONS: readonly CommandOptionSpec[] = [
+  { flags: '--brand <name>', field: 'brand', description: 'the name callers hear' },
+  { flags: '--blurb <text>', field: 'blurb', description: 'one line on what the receptionist is for' },
+  { flags: '--type <type>', field: 'type', description: 'the kind of receptionist (default: the first type)' },
+  { flags: '--record-audio', field: 'recording.audio_default', description: 'record call audio; callers are told' },
+  { flags: '--no-record-audio', field: 'recording.audio_default', description: 'do not record call audio' },
+];
+
+/** One answer: text, a choice or true/false. */
+export const answerValue = z.union([z.string().max(2000), z.boolean()]);
+
+/** What a setup run reports besides what it created; left out when no setup ran. */
+export const setupNotes = {
+  unavailable: z.array(z.string()).optional(),
+  problems: z.array(z.string()).optional(),
+};
+
+/** The notes of a result, as output fields. */
+export function notesOf(result: SetupNotes): { unavailable?: string[]; problems?: string[] } {
+  return {
+    ...(result.unavailable ? { unavailable: [...result.unavailable] } : {}),
+    ...(result.problems ? { problems: [...result.problems] } : {}),
+  };
+}
+
+/** The request a setup handler passes to its service: the answers, who runs it and what was typed. */
+export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequest {
+  return {
+    answers,
+    by: { actor: ctx.actor, via: ctx.via },
+    ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
+  };
+}
+
+function answersOnly(input: Readonly<Record<string, unknown>>): Record<string, string | boolean> {
+  const answers: Record<string, string | boolean> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (typeof value === 'string' || typeof value === 'boolean') answers[key] = value;
+  }
+  return answers;
+}
+
+/** An operation whose input keys are the answers keys. */
+export const plainSetup: OperationSetup = { answers: answersOnly, input: (answers) => answersOnly(answers) };
+
+/** An operation that takes one answer under another input name (`init` calls the slug `receptionist`). */
+export function renamedSetup(inputKey: string, answerKey: string): OperationSetup {
+  const rename = (record: Readonly<Record<string, unknown>>, from: string, to: string) => {
+    const { [from]: moved, ...rest } = answersOnly(record);
+    return moved === undefined ? rest : { ...rest, [to]: moved };
+  };
+  return {
+    answers: (input) => rename(input, inputKey, answerKey),
+    input: (answers) => rename(answers, answerKey, inputKey),
+  };
+}

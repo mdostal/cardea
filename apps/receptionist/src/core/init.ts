@@ -6,11 +6,20 @@
 // registry row with its `system_audit` row in one transaction. Until that row exists nothing lists
 // or opens the receptionist. The operator token is never read out, printed or logged here.
 //
-// Recovery (B2.11, B2.16): a crash before the rename leaves a work directory, which the next run
-// removes; a crash after the rename leaves a slug directory with no row, which the next run of that
-// slug adopts when it provably belongs to this instance and refuses otherwise; a failed registry
-// insert removes the renamed directory again. Nothing here deletes a directory it did not verify.
-import { closeSync, constants, lstatSync, renameSync, type Stats } from 'node:fs';
+// Recovery (B2.11, B2.16). A process that dies before the rename leaves a work directory, which the
+// next run removes; one that dies after the rename leaves a slug directory with no row, which the
+// next run of that slug adopts when it provably belongs to this instance and refuses otherwise. A
+// create that fails without the process dying removes the directory it made in the same run, and a
+// failed registry insert removes the renamed directory again. Nothing here deletes a directory it
+// did not make or verify.
+//
+// Setup (f6-apply-rollback). A create whose setup still has protected values to store registers the
+// receptionist as `blocked` with `setup_incomplete` and leaves a `setup.pending` file naming those
+// values (names only); setup then completes it or discards it, and a later run discards what a
+// killed run left half made. A directory with no row that still holds `setup.pending` is never
+// adopted, because its protected values were never stored: when it passes the adoption checks it is
+// removed and built again, and when it does not it is refused and left as it is.
+import { closeSync, constants, lstatSync, readFileSync, renameSync, rmSync, type Stats, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { callRecordsFromStores } from '../calls/sqlite-store.js';
@@ -26,6 +35,8 @@ import type {
   OperationServices,
   ReceptionistSummary,
 } from '../operations/types.js';
+import type { TypeId } from '../settings/schema.js';
+import { type SeedChoices, seedSettings } from '../settings/service.js';
 import {
   createReceptionistDatabase,
   RECEPTIONIST_APPLICATION_ID,
@@ -39,12 +50,19 @@ import {
   leftoverWorkDirs,
   makeReceptionistDirExclusive,
   type ReceptionistDir,
+  receptionistsRootExists,
   receptionistTree,
   removeReceptionistDir,
   type Slug,
 } from '../store/slug.js';
 import { openStore, type Store, StoreOpenError } from '../store/sqlite.js';
-import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
+import {
+  INSTANCE_DB,
+  openSystemStore,
+  type ReceptionistRow,
+  SETUP_INCOMPLETE,
+  type SystemStore,
+} from '../store/system-store.js';
 
 export type { CreateResult, InitResult } from '../operations/types.js';
 
@@ -56,16 +74,37 @@ export interface FaultPoints {
   hit(point: FaultPoint): void | Promise<void>;
 }
 
+/**
+ * A fault that stands for the process dying at that point: nothing after it runs, not even the
+ * removal of what a failed create made. Only tests throw it.
+ */
+export class ProcessKilled extends Error {
+  override name = 'ProcessKilled';
+}
+
 export interface ReceptionistInput {
   slug: Slug;
   brand: string;
   blurb: string;
+  /** The receptionist's type, which names the settings it starts with; the default type when left out. */
+  type?: TypeId;
+  /** What the setup wizard chose on top of the type's settings; stored with them in one transaction. */
+  choices?: SeedChoices;
+  /**
+   * Set when setup stores protected values after this create: the `<adapter id>/<NAME>` of each one
+   * that has no value yet. The receptionist is then registered as not finished (`setup_incomplete`).
+   */
+  pendingSecrets?: readonly string[];
 }
 
 const RECEPTIONIST_SECRETS = 'secrets.env';
 const RECEPTIONIST_ADAPTERS = 'adapters';
+/** Names the protected values an unfinished setup creates, one `<adapter id>/<NAME>` per line. Never a value. */
+const SETUP_PENDING = 'setup.pending';
+const PENDING_ENTRY = /^[a-z]+\.[a-z0-9-]+\/[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
 
-const INIT_COMMAND = '`cardea init --yes --receptionist <slug> --brand <name> --blurb <text>`';
+// Setup asks for what it needs; a script adds --yes and the answers as flags.
+const INIT_COMMAND = '`cardea init`';
 
 function lstatOrUndefined(path: string): Stats | undefined {
   try {
@@ -259,110 +298,364 @@ export async function inspectOrphan(
   return result.ok ? { ok: true, candidate: result.value } : result;
 }
 
+const notAdopted = (dir: ReceptionistDir, why: string): string =>
+  `${dir} already exists but is not in the registry, and Cardea will not adopt it: ${why}. ` +
+  'Move it aside or choose another slug.';
+
 /**
- * Adopts a slug directory that has no registry row, or refuses it naming the path and the fix. The
- * registry row and the `system_audit` row are written in one transaction, with the id, brand and
- * blurb the directory was built with. A refused directory is left exactly as it is.
+ * Settles a slug directory that has no registry row, or refuses it naming the path and the fix.
+ *
+ * A complete one is adopted: the registry row and the `system_audit` row are written in one
+ * transaction, with the id, brand and blurb the directory was built with. One that still holds
+ * `setup.pending` was left by a setup that died before its registry row, so none of its protected
+ * values was stored: it is never registered. It is renamed to a work name, removed and audited, and
+ * the result is `removed`, so the caller builds the receptionist again. Both happen only after
+ * every adoption check passed; a refused directory is left exactly as it is.
  */
-async function adopt(registry: SystemStore, dir: ReceptionistDir, slug: Slug): Promise<CreateResult> {
-  const result = await withAdoptable(registry, dir, {}, (candidate, store) =>
-    registry.adoptReceptionist(store, { ...candidate, slug, actor: 'operator' }),
-  );
-  if (result.ok) return { ok: true, slug, recovered: true };
-  return {
-    ok: false,
-    reason:
-      `${dir} already exists but is not in the registry, and Cardea will not adopt it: ${result.why}. ` +
-      'Move it aside or choose another slug.',
-  };
+async function settleOrphan(
+  registry: SystemStore,
+  home: HomePath,
+  dir: ReceptionistDir,
+  slug: Slug,
+): Promise<CreateResult | 'removed'> {
+  const result = await withAdoptable(registry, dir, {}, async (candidate, store) => {
+    if (lstatOrUndefined(join(dir, SETUP_PENDING)) === undefined) {
+      await registry.adoptReceptionist(store, { ...candidate, slug, actor: 'operator' });
+      return 'adopted' as const;
+    }
+    // Renamed while the checked file is still open, so what is removed is what was checked. A
+    // process that dies after this leaves a work directory, which the next run removes.
+    const work = containedWorkDir(home, slug);
+    if (!work.ok) return work;
+    building.add(work.dir);
+    try {
+      renameSync(dir, work.dir);
+    } catch (error) {
+      building.delete(work.dir);
+      throw error;
+    }
+    return { aside: work.dir };
+  });
+  if (!result.ok) return { ok: false, reason: notAdopted(dir, result.why) };
+  const settled = result.value;
+  if (settled === 'adopted') return { ok: true, slug, recovered: true };
+  if (!('aside' in settled)) return settled;
+  try {
+    const gone = removeReceptionistDir(settled.aside);
+    if (!gone.ok) return gone;
+    if (gone.removed) await registry.recordUnfinishedRemoved();
+    return 'removed';
+  } finally {
+    building.delete(settled.aside);
+  }
 }
 
 /**
- * Undoes a create whose registry insert failed: removes the renamed directory, unless the row was
- * written after all. If the registry cannot say, the directory stays; the next run adopts it.
+ * Undoes a create that failed: removes the directory it made (the work directory, or the renamed
+ * one), unless the registry row was written after all. If the registry cannot say, the directory
+ * stays; the next run removes or adopts it. The removal is audited unless the caller is `quiet`.
  */
-async function rollBack(registry: SystemStore, dir: ReceptionistDir, slug: Slug): Promise<void> {
+async function rollBack(registry: SystemStore, dir: ReceptionistDir, slug: Slug, quiet: boolean): Promise<void> {
   try {
     if ((await registry.getReceptionist(slug)) !== undefined) return;
   } catch {
     return;
   }
-  if (removeReceptionistDir(dir).ok) {
-    // Best effort: the registry has just refused a write, and the failure itself is what is reported.
+  if (removeReceptionistDir(dir).ok && !quiet) {
+    // Best effort: the registry may have just refused a write, and the failure itself is what is reported.
     await registry.recordUnfinishedRemoved().catch(() => undefined);
   }
+}
+
+/** How the create path treats its own failures; setup (wizard/apply.ts) sets these. */
+export interface CreateOptions {
+  /**
+   * Set by a caller that takes back everything of a failed run itself and promises that the
+   * registry is then as it found it: a create that fails still removes the directory it made, but
+   * writes no `system_audit` row about it. Leftovers of an earlier, dead run are audited regardless.
+   */
+  quietRollback?: boolean;
 }
 
 /**
  * Builds one receptionist in the create order and registers it. The registry must already be open;
  * `initInstance` and `createReceptionist` both end here.
+ *
+ * A failure at any point removes what this call made (`rollBack`). A `ProcessKilled` fault stands
+ * for the process dying: nothing is removed, as nothing would be, and the next run recovers.
  */
 async function createIn(
   registry: SystemStore,
   home: HomePath,
   input: ReceptionistInput,
   faults?: FaultPoints,
+  opts: CreateOptions = {},
 ): Promise<CreateResult> {
   if ((await registry.getReceptionist(input.slug)) !== undefined) {
-    return {
-      ok: false,
-      reason: `The receptionist ${input.slug} already exists. Choose another slug; \`cardea receptionist list\` shows the ones in use.`,
-    };
+    return { ok: false, reason: alreadyExists(input.slug) };
   }
   const root = ensureReceptionistsRoot(home);
   if (!root.ok) return root;
   const target = containedReceptionistDir(home, input.slug);
   if (!target.ok) return target;
-  // A directory with no registry row: adopted when it is this instance's own, refused otherwise.
-  if (lstatOrUndefined(target.dir) !== undefined) return adopt(registry, target.dir, input.slug);
+  // A directory with no registry row: adopted when it is this instance's own complete receptionist,
+  // removed and built again when it is this instance's own unfinished setup, refused otherwise.
+  if (lstatOrUndefined(target.dir) !== undefined) {
+    const settled = await settleOrphan(registry, home, target.dir, input.slug);
+    if (settled !== 'removed') return settled;
+  }
 
   // Build: an exclusive work directory, the migrated database, then the rest of the layout.
   const work = containedWorkDir(home, input.slug);
   if (!work.ok) return work;
   const id = newOpaqueId();
+  // The directory this call made, under its current name: removed again when anything below fails.
+  let own: ReceptionistDir | undefined;
   building.add(work.dir);
   try {
     const made = makeReceptionistDirExclusive(work.dir);
     if (!made.ok) return made;
+    own = work.dir;
     const built = await createReceptionistDatabase(work.dir, {
       receptionistId: id,
       instanceId: registry.instanceId,
       brand: input.brand,
       blurb: input.blurb,
     });
-    // Closed before the rename, so the journal files are folded into the database and gone.
-    await built.close();
+    // The settings of its type with setup's choices on top, and one audit row per seeded group
+    // and per choice (B5.1, B5.16), in one transaction.
+    try {
+      await seedSettings(built, {
+        receptionistId: id,
+        ...(input.type ? { type: input.type } : {}),
+        ...(input.choices ? { choices: input.choices } : {}),
+      });
+    } finally {
+      // Closed before the rename, so the journal files are folded into the database and gone.
+      await built.close();
+    }
     mkdirPrivate(join(work.dir, RECEPTIONIST_ADAPTERS));
     closeSync(
       openPrivate(join(work.dir, RECEPTIONIST_SECRETS), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL),
     );
+    if (input.pendingSecrets !== undefined) {
+      const fd = openPrivate(join(work.dir, SETUP_PENDING), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
+      try {
+        writeSync(fd, input.pendingSecrets.map((entry) => `${entry}\n`).join(''));
+      } finally {
+        closeSync(fd);
+      }
+    }
 
-    // A crash here leaves the work directory; the next run removes it.
+    // A process that dies here leaves the work directory; the next run removes it.
     await faults?.hit('before-rename');
     renameSync(work.dir, target.dir);
-  } finally {
-    building.delete(work.dir);
-  }
-  // A crash here leaves a complete directory with no row; the next run of this slug adopts it.
-  await faults?.hit('after-rename');
+    own = target.dir;
+    // One that dies here leaves a directory with no row; the next run of this slug adopts it, or
+    // removes it when it still holds `setup.pending`.
+    await faults?.hit('after-rename');
 
-  // The registry row is the commit point: the `audit_log` row in the receptionist's own file, then
-  // the registry row and the `system_audit` row in one registry transaction. If that fails, the
-  // renamed directory is removed again.
-  try {
+    // The registry row is the commit point: the `audit_log` row in the receptionist's own file, then
+    // the registry row and the `system_audit` row in one registry transaction. If that fails, the
+    // renamed directory is removed again.
     const store = await openStore(join(target.dir, RECEPTIONIST_DB), { applicationId: RECEPTIONIST_APPLICATION_ID });
     try {
       await faults?.hit('at-registry-insert');
-      await registry.registerReceptionist(store, { id, ...input, actor: 'operator' });
+      await registry.registerReceptionist(store, {
+        id,
+        slug: input.slug,
+        brand: input.brand,
+        blurb: input.blurb,
+        actor: 'operator',
+        ...(input.pendingSecrets !== undefined ? { pending: true } : {}),
+      });
     } finally {
       await store.close();
     }
   } catch (error) {
-    await rollBack(registry, target.dir, input.slug);
+    if (own !== undefined && !(error instanceof ProcessKilled)) {
+      await rollBack(registry, own, input.slug, opts.quietRollback === true);
+    }
     throw error;
+  } finally {
+    building.delete(work.dir);
   }
   return { ok: true, slug: input.slug, recovered: false };
 }
+
+const isUnfinished = (row: ReceptionistRow): boolean => row.state === 'blocked' && row.lastError === SETUP_INCOMPLETE;
+
+/** A receptionist whose setup did not finish, with the protected values that setup was creating. */
+export interface UnfinishedSetup {
+  slug: Slug;
+  /** `<adapter id>/<NAME>` of each value the setup had no earlier value for. Names, never values. */
+  secrets: string[];
+}
+
+function pendingSecrets(home: HomePath, slug: Slug): string[] {
+  const dir = containedReceptionistDir(home, slug, { mustExist: true });
+  if (!dir.ok) return [];
+  try {
+    return readFileSync(join(dir.dir, SETUP_PENDING), 'utf8')
+      .split('\n')
+      .filter((entry) => PENDING_ENTRY.test(entry));
+  } catch {
+    return [];
+  }
+}
+
+/** The receptionists a setup left unfinished; empty for a home that was never initialised. */
+export async function unfinishedSetups(home: HomePath): Promise<UnfinishedSetup[]> {
+  if (!isInitialised(home)) return [];
+  const registry = await openSystemStore(home);
+  try {
+    return (await registry.listReceptionists())
+      .filter(isUnfinished)
+      .map((row) => ({ slug: row.slug, secrets: pendingSecrets(home, row.slug) }));
+  } finally {
+    await registry.close();
+  }
+}
+
+/** Marks an unfinished setup as finished: the receptionist becomes `ready`, then its `setup.pending` goes. */
+export async function finishSetup(home: HomePath, slug: Slug): Promise<void> {
+  const registry = await openSystemStore(home);
+  try {
+    const row = await registry.getReceptionist(slug);
+    if (row === undefined || !isUnfinished(row)) return;
+    await registry.setReceptionistState(row.id, 'ready', null);
+    const dir = containedReceptionistDir(home, slug, { mustExist: true });
+    if (dir.ok) rmSync(join(dir.dir, SETUP_PENDING), { force: true });
+  } finally {
+    await registry.close();
+  }
+}
+
+/**
+ * Removes a receptionist whose setup is rolled back: its directory, its registry row and the
+ * `system_audit` rows of its id. Only a receptionist that never finished setup is removed; any other
+ * is left exactly as it is. The directory is first renamed to a work name, so a crash half way
+ * never leaves a directory under the slug without its registry row; a work directory it leaves is
+ * removed by the next run like any other leftover.
+ */
+export async function discardUnfinished(home: HomePath, slug: Slug): Promise<void> {
+  const registry = await openSystemStore(home);
+  try {
+    const row = await registry.getReceptionist(slug);
+    if (row === undefined || !isUnfinished(row)) return;
+    const dir = containedReceptionistDir(home, slug, { mustExist: true });
+    const aside = containedWorkDir(home, slug);
+    let moved: ReceptionistDir | undefined;
+    try {
+      if (dir.ok && aside.ok) {
+        // Not a leftover while this run holds it: the clean-up of leftovers leaves it alone.
+        building.add(aside.dir);
+        renameSync(dir.dir, aside.dir);
+        moved = aside.dir;
+      }
+      await registry.removeReceptionist(row.id);
+      // The contained removal: links inside are unlinked, never followed.
+      if (moved !== undefined) removeReceptionistDir(moved);
+    } finally {
+      if (aside.ok) building.delete(aside.dir);
+    }
+  } finally {
+    await registry.close();
+  }
+}
+
+/**
+ * Whether `init` would create the first receptionist `slug` in `home`: `create` when it would,
+ * `exists` when that receptionist is already there, or the reason it is refused. Reads only. A
+ * receptionist whose setup never finished counts as absent: the next setup removes it. A directory
+ * in the way that Cardea will not adopt is refused here, before setup asks or creates anything.
+ */
+export async function initOutlook(
+  home: HomePath,
+  slug: Slug,
+): Promise<{ ok: true; receptionist: 'create' | 'exists' } | { ok: false; reason: string }> {
+  const problem = homeProblem(home);
+  if (problem !== undefined) return { ok: false, reason: problem };
+  if (!isInitialised(home)) return { ok: true, receptionist: 'create' };
+  try {
+    const registry = await openSystemStore(home);
+    try {
+      const rows = await registry.listReceptionists();
+      const finished = rows.filter((row) => !isUnfinished(row));
+      if (finished.some((row) => row.slug === slug)) return { ok: true, receptionist: 'exists' };
+      if (finished.length > 0) return { ok: false, reason: anotherFirst(finished, slug) };
+      // An unfinished one of this slug is registered: setup removes it, and its directory is no orphan.
+      if (finished.length === rows.length || !rows.some((row) => row.slug === slug)) {
+        const orphan = await orphanProblem(registry, home, slug);
+        if (orphan !== undefined) return { ok: false, reason: orphan };
+      }
+      return { ok: true, receptionist: 'create' };
+    } finally {
+      await registry.close();
+    }
+  } catch (error) {
+    return { ok: false, reason: reasonOf(error) };
+  }
+}
+
+/**
+ * Why the directory of `slug`, which has no registry row, is in the way of creating it: the reason
+ * it is not adopted, or undefined when there is no directory or it passes every adoption check.
+ * Reads only.
+ */
+async function orphanProblem(registry: SystemStore, home: HomePath, slug: Slug): Promise<string | undefined> {
+  // A missing receptionists directory is made by the create path, and then nothing is in the way.
+  if (!receptionistsRootExists(home)) return undefined;
+  const target = containedReceptionistDir(home, slug);
+  if (!target.ok) return target.reason;
+  if (lstatOrUndefined(target.dir) === undefined) return undefined;
+  const orphan = await inspectOrphan(registry, target.dir);
+  return orphan.ok ? undefined : notAdopted(target.dir, orphan.why);
+}
+
+/**
+ * Removes the work directories a crashed run left in `home`, as `init` and `receptionist add` do
+ * before they build anything; setup calls it before it asks or creates. Returns the reason one
+ * cannot be removed, or undefined. A home that was never initialised has none.
+ */
+export async function recoverLeftovers(home: HomePath): Promise<string | undefined> {
+  if (!isInitialised(home)) return undefined;
+  try {
+    const registry = await openSystemStore(home);
+    try {
+      const cleaned = await removeLeftovers(registry, home);
+      return cleaned.ok ? undefined : cleaned.reason;
+    } finally {
+      await registry.close();
+    }
+  } catch (error) {
+    return reasonOf(error);
+  }
+}
+
+/** Why `receptionist add` cannot create `slug` in `home`, or undefined when it can. Reads only. */
+export async function addProblem(home: HomePath, slug: Slug): Promise<string | undefined> {
+  if (!isInitialised(home)) return notInitialised(home);
+  try {
+    const registry = await openSystemStore(home);
+    try {
+      const row = await registry.getReceptionist(slug);
+      if (row !== undefined) return isUnfinished(row) ? undefined : alreadyExists(slug);
+      return await orphanProblem(registry, home, slug);
+    } finally {
+      await registry.close();
+    }
+  } catch (error) {
+    return reasonOf(error);
+  }
+}
+
+const alreadyExists = (slug: Slug): string =>
+  `The receptionist ${slug} already exists. Choose another slug; \`cardea receptionist list\` shows the ones in use.`;
+
+const anotherFirst = (rows: readonly ReceptionistRow[], slug: Slug): string =>
+  `This instance already has a receptionist (${rows.map((row) => row.slug).join(', ')}). ` +
+  `Add another with \`cardea receptionist add ${slug}\`.`;
 
 /**
  * Creates whatever the instance is missing, in this order: the home directory, the registry, the
@@ -375,6 +668,7 @@ export async function initInstance(
   home: HomePath,
   input: ReceptionistInput,
   faults?: FaultPoints,
+  opts: CreateOptions = {},
 ): Promise<InitResult> {
   const problem = homeProblem(home);
   if (problem !== undefined) return { ok: false, reason: problem };
@@ -404,14 +698,9 @@ export async function initInstance(
       if (receptionists.some((row) => row.slug === input.slug)) {
         note('receptionist', true);
       } else if (receptionists.length > 0) {
-        return {
-          ok: false,
-          reason:
-            `This instance already has a receptionist (${receptionists.map((row) => row.slug).join(', ')}). ` +
-            `Add another with \`cardea receptionist add ${input.slug} --yes --brand <name> --blurb <text>\`.`,
-        };
+        return { ok: false, reason: anotherFirst(receptionists, input.slug) };
       } else {
-        const result = await createIn(registry, home, input, faults);
+        const result = await createIn(registry, home, input, faults, opts);
         if (!result.ok) return result;
         if (result.recovered) recovered.push('receptionist');
         else note('receptionist', false);
@@ -430,6 +719,7 @@ export async function createReceptionist(
   home: HomePath,
   input: ReceptionistInput,
   faults?: FaultPoints,
+  opts: CreateOptions = {},
 ): Promise<CreateResult> {
   if (!isInitialised(home)) return { ok: false, reason: notInitialised(home) };
   try {
@@ -437,7 +727,7 @@ export async function createReceptionist(
     try {
       const cleaned = await removeLeftovers(registry, home);
       if (!cleaned.ok) return cleaned;
-      return await createIn(registry, home, input, faults);
+      return await createIn(registry, home, input, faults, opts);
     } finally {
       await registry.close();
     }
@@ -480,13 +770,11 @@ export function createCallRecordsService(): Pick<OperationServices, 'callRecords
   };
 }
 
-/** The instance and receptionist functions of `ctx.services`; cli/main.ts joins them with the adapter services. */
-export const coreServices: Pick<
-  OperationServices,
-  'initInstance' | 'createReceptionist' | 'listReceptionists' | 'callRecords'
-> = {
-  initInstance: (home, input) => initInstance(home, input),
-  createReceptionist: (home, input) => createReceptionist(home, input),
+/**
+ * The registry and call-record functions of `ctx.services`. `initInstance` and `createReceptionist`
+ * reach the operations through the setup wizard (wizard/setup.ts), which ends in the functions above.
+ */
+export const coreServices: Pick<OperationServices, 'listReceptionists' | 'callRecords'> = {
   listReceptionists,
   ...createCallRecordsService(),
 };
