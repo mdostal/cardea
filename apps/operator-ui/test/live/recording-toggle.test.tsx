@@ -3,7 +3,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { push } from '../support/live';
-import { ALL_CONTROLS, CALL, ended, recordingState, renderLiveCall, started, takeoverServer } from '../support/takeover';
+import {
+  ALL_CONTROLS,
+  CALL,
+  ended,
+  recordingState,
+  renderLiveCall,
+  started,
+  takeoverServer,
+} from '../support/takeover';
 
 const WITH_START = [...ALL_CONTROLS, 'start_recording'];
 const region = () => within(screen.getByRole('region', { name: 'Recording' }));
