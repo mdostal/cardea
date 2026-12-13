@@ -298,7 +298,7 @@ describe('R0.8 memory conformance', () => {
   it('the suite fails a broken graph adapter that exposes undeclared methods', async () => {
     const undeclaredMethod: AdapterUnderTest = {
       id: 'memory.undeclared-graph',
-      create: async () => {
+      create: async (): Promise<MemoryFixture> => {
         const inner = builtinWithGraphFixture();
         return {
           open: async (scopeId, session) => {
