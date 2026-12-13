@@ -9,6 +9,7 @@ import type {
   GuardVerdict,
   TurnHandler,
 } from '@cardea/conversation';
+import type { ContactIdKind } from './contact.js';
 import type { CallOutcome } from './outcome.js';
 
 /** Starts one engine conversation for a channel session. */
@@ -94,10 +95,91 @@ export interface ChannelAdapterBase {
   dispose(): Promise<void>;
 }
 
-/** A text channel (kind `message`). */
-export interface MessageChannelAdapter extends ChannelAdapterBase {
+/**
+ * A channel of kind `message` as whatever starts it sees it: a run loop over the host and an
+ * optional `send` for the operator's takeover. The local talk channel (ui-talk-page) is one; a
+ * text platform is a `MessageChannelAdapter`, which adds the parts below.
+ */
+export interface MessageKindChannel extends ChannelAdapterBase {
   readonly traits: ChannelTraits & { kind: 'message' };
   /** Shows a line on a live session now, outside a model turn (ui-takeover-ops). Rejects when the session is not live. */
+  send?(sessionId: string, text: string): Promise<void>;
+}
+
+/** A conversation place on a text platform (a direct message or a thread). Opaque to the runner apart from its id. */
+export interface ThreadRef {
+  readonly id: string;
+}
+
+/**
+ * Who wrote a message. Opaque to the runner apart from its id, the platform's own account id.
+ * `displayName` is the platform's label for the person: untrusted data, never identity, never in the rules.
+ */
+export interface ExternalAuthor {
+  readonly id: string;
+  readonly displayName?: string;
+}
+
+/**
+ * What a text platform reports. `text` is the other party's, untrusted. `direct` is a conversation
+ * with the receptionist alone; outside one, `mention` says the receptionist was addressed.
+ * `attachments` is a count: the contract has no way to fetch a file. `edited` and `deleted` carry
+ * no text; an edit's new text arrives as a `message` with the same `messageRef`, which replaces the
+ * message while it is unanswered and changes nothing once it was answered.
+ */
+export type InboundEvent =
+  | {
+      type: 'message';
+      thread: ThreadRef;
+      author: ExternalAuthor;
+      text: string;
+      messageRef: string;
+      direct: boolean;
+      mention?: boolean;
+      attachments: number;
+    }
+  | { type: 'edited'; thread: ThreadRef; messageRef: string }
+  | { type: 'deleted'; thread: ThreadRef; messageRef: string };
+
+/** Where an adapter hands each inbound event; resolves once the runner has taken it. */
+export type InboundSink = (event: InboundEvent) => Promise<void>;
+
+/**
+ * What platform code writes for a text channel (c4-channel-message-contract, plan section 4.1).
+ * An adapter only translates: it drops its own and automated messages, reports the rest, and
+ * delivers what it is given. It never sees the conversation host; `runTextChannel`
+ * (`src/channels/text/runner.ts`) adds the one `run` and keeps every session rule.
+ *
+ * Unstable until the acceptance story of the channels epic freezes it.
+ */
+export interface MessageChannelParts {
+  /** `text`, and any of `threads`, `edits`, `progress`. */
+  readonly traits: ChannelTraits & { kind: 'message' };
+  /** How the platform identifies an author: constant for the adapter, never read from a message. */
+  readonly identity: {
+    readonly kind: ContactIdKind;
+    readonly assurance: 'claimed' | 'carrier_attested';
+    readonly selfPairing: boolean;
+  };
+  /** The platform's own cap on one message. */
+  readonly limits: { readonly maxTextLength: number };
+  /** Reports inbound events to `sink` until `signal` aborts or the adapter is disposed. */
+  listen(sink: InboundSink, signal: AbortSignal): Promise<void>;
+  /** Posts one message, already past the output guard, to a thread. */
+  deliver(to: ThreadRef, text: string): Promise<{ messageRef: string }>;
+  /** Shows a line on a live session now, outside a model turn (ui-takeover-ops). Rejects when the session is not live. */
+  send?(sessionId: string, text: string): Promise<void>;
+  /** Shows or clears "is writing" on a thread; never any text. Present only with the `progress` feature. */
+  progress?(to: ThreadRef, on: boolean): Promise<void>;
+  /** A notice to the operator's chosen destination (plan section 4.3). */
+  notify?(notice: { text: string }): Promise<void>;
+  /** Stops listening and lets go of the platform. Idempotent. */
+  dispose(): Promise<void>;
+}
+
+/** A text channel (kind `message`): the parts plus the runner's `run`. Platform code never writes `run`. Unstable. */
+export interface MessageChannelAdapter extends MessageChannelParts, MessageKindChannel {
+  readonly traits: ChannelTraits & { kind: 'message' };
   send?(sessionId: string, text: string): Promise<void>;
 }
 

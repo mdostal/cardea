@@ -12,7 +12,7 @@ import {
   type ConversationHost,
   deriveContactId,
   type LiveConversation,
-  type MessageChannelAdapter,
+  type MessageKindChannel,
 } from '../../contracts/index.js';
 import { type ConsoleTimers, runConsoleSession } from '../console/session.js';
 
@@ -69,7 +69,7 @@ export interface LocalChannelOptions {
   maxSessions?: number;
 }
 
-export interface LocalChannel extends MessageChannelAdapter {
+export interface LocalChannel extends MessageKindChannel {
   /** Begins a session on `host`; refused with a fixed message when the receptionist already runs the maximum. */
   start(host: ConversationHost, callerLabel: string): Promise<{ sessionId: string; openingLine?: string }>;
   /** Gives the session one caller line and resolves with the replies of that turn. */

@@ -22,6 +22,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `email` | application | Sending and reading mail. | none |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
+- The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
 - The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
 - The ids are fixed. One is never renamed.
 - Registered is not the same as usable. In this version a receptionist can use only `secrets`, and it is always `secrets.local`: the adapter choice (`chooseAdapter` in `apps/receptionist/src/core/adapters.ts`) returns nothing for the other nine. The other adapters are registered so the registry checks them and `cardea adapters list` and `cardea adapters show` can describe them. Choosing them per receptionist is planned with the receptionist settings document.
