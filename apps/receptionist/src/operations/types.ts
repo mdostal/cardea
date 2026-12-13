@@ -222,6 +222,30 @@ export type SettingsShowResult = ({ ok: true } & SettingsView) | Refused;
 export type SettingsChangeResult =
   { ok: true; receptionist: Slug; setting: string; changed: boolean; revision: number } | Refused;
 
+/** One `settings wizard` run: one capability of one receptionist, its answers and the values typed for it. */
+export interface SettingsWizardRequest {
+  slug: Slug;
+  capability: string;
+  /** The answers of that capability's steps only: its adapter choice and the chosen adapter's own fields. */
+  answers: Answers;
+  /** Protected values handed over beside the answers, keyed like their fields. */
+  secrets?: ReadonlyMap<string, Secret>;
+  /** Who runs it; replacing the adapter in use needs `confirmedVia` (B5.15). */
+  by: ChangeBy;
+}
+
+export type SettingsWizardResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      capability: string;
+      /** The adapter the capability uses now, or null for none. */
+      adapter: string | null;
+      changed: boolean;
+      revision: number;
+    }
+  | Refused;
+
 export type InstallShowResult = { ok: true; public_base_url: string | null } | Refused;
 
 export type InstallSetResult = { ok: true; setting: string; changed: boolean } | Refused;
@@ -294,6 +318,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
   createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
+  /**
+   * Runs the steps of one capability of an existing receptionist on the answers, with no terminal,
+   * and applies them: that capability's adapter choice and settings, and its protected values.
+   */
+  settingsWizard(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
   /** Opens every receptionist and reports each as ready, or blocked with the reason. */
   receptionistStatus(home: HomePath): Promise<ReceptionistStatus[]>;
@@ -362,6 +391,11 @@ export function maySeeSensitive(ctx: OperationContext): boolean {
 export interface OperationSetup {
   answers(input: Readonly<Record<string, unknown>>): Answers;
   input(answers: Answers): Record<string, unknown>;
+  /**
+   * `capability` for an operation that reconfigures one capability of an existing receptionist:
+   * the answers then hold `slug` and `capability` beside that capability's own answers. Absent for setup.
+   */
+  wizard?: 'capability';
 }
 
 /**

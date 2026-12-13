@@ -11,7 +11,7 @@ import { SETUP_OPTIONS } from '../../src/operations/ops/setup.js';
 import { createOperationRegistry } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import type { Slug } from '../../src/store/slug.js';
-import { unusedSettingsServices } from '../support/settings-stubs.js';
+import { unusedSettingsServices, unusedSetupServices } from '../support/settings-stubs.js';
 
 function services(): OperationServices {
   return {
@@ -37,6 +37,7 @@ function services(): OperationServices {
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     ...unusedSettingsServices,
+    settingsWizard: unusedSetupServices.settingsWizard,
     callRecords: vi.fn(async () => {
       throw new Error('callRecords is not used here');
     }),

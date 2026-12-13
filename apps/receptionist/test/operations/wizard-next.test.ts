@@ -61,6 +61,7 @@ function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}
     showSettings: unused,
     setSetting: unused,
     setAdapter: unused,
+    settingsWizard: unused,
     showInstallSettings: unused,
     setInstallSetting: unused,
     wizard: {

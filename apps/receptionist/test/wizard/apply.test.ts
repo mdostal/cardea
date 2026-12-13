@@ -10,6 +10,7 @@ import { createPrompter } from '../../src/cli/prompt.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
 import { ReceptionistStores } from '../../src/store/receptionist-store.js';
+import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { planSetup } from '../../src/wizard/apply.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
@@ -17,7 +18,10 @@ import { envName } from '../support/adapter-home.js';
 import {
   ACCOUNT_KEY,
   alphaAnswers,
+  BY,
   files,
+  MEMORY_KEY,
+  MEMORY_OTHER,
   NUMBERS_ALPHA,
   OS_USER,
   plainAnswers,
@@ -312,5 +316,115 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     const reason = refused.ok ? '' : refused.reason;
     expect(reason).toMatch(/numbers\.alpha\.(ACCOUNT_KEY|plan) is /);
     expect(reason).not.toContain(HANDED);
+  });
+
+  it('single-capability wizard touches only that capability', async () => {
+    // B6.8, R0.15: `settings wizard studio memory` on a receptionist that uses the test numbers adapter.
+    const h = setupHome([MEMORY_OTHER]);
+    const init = await h.services.initInstance(
+      h.home,
+      request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of(HANDED) }),
+    );
+    expect(init.ok).toBe(true);
+    const before = await h.settings('studio');
+    const envBefore = secretsEnv(h.home)
+      .split('\n')
+      .filter((line) => line !== '');
+    const audited = (await h.audit('studio')).length;
+    const memoryOf = (settings: Record<string, unknown>) => (settings.adapters as Record<string, unknown>).memory;
+    /** The document with the memory choice put back as it was: what must be unchanged. */
+    const restMatches = (settings: Record<string, unknown>) =>
+      expect({
+        ...settings,
+        adapters: { ...(settings.adapters as Record<string, unknown>), memory: memoryOf(before) },
+      }).toEqual(before);
+
+    // A person at the terminal: only the memory steps are asked, and the review is the confirmation.
+    const prompter = scriptedPrompter({
+      'adapters.memory': 'memory.other',
+      [MEMORY_KEY]: TYPED,
+      'memory.other.collection': 'notes',
+    });
+    const run = await h.run(['settings', 'wizard', 'studio', 'memory'], (answers, scope) =>
+      collectAnswers({ registry: h.mechanism.registry, prompter, answers, ...(scope ? { scope } : {}) }),
+    );
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    expect(prompter.asked).toEqual(['adapters.memory', MEMORY_KEY, 'memory.other.collection']);
+    expect(prompter.shown).toContain(`${MEMORY_KEY}: set`);
+    expect(prompter.shown.join('\n')).not.toMatch(/numbers|recording|brand/);
+
+    // Only the memory choice changed; the numbers adapter, its settings and the rest stand.
+    const after = await h.settings('studio');
+    expect(memoryOf(after)).toEqual({ id: 'memory.other', settings: { collection: 'notes' } });
+    restMatches(after);
+    // The typed value went to secrets.env under the memory adapter's name; every value there before is as it was.
+    const envAfter = secretsEnv(h.home).split('\n');
+    expect(envAfter).toEqual(expect.arrayContaining(envBefore));
+    expect(envAfter).toContain(`${envName('studio/memory.other/ACCESS_KEY')}=${TYPED}`);
+    expect(holders(h.home, TYPED)).toEqual(['secrets.env']);
+    expect(run.out).not.toContain(TYPED);
+
+    // Audited: one adapter change, who made it, through which surface and how it was confirmed.
+    const rows = async () =>
+      (await h.audit('studio'))
+        .slice(audited)
+        .map((row) => [row.kind, row.setting_key, row.from_value, row.to_value, row.surface, row.confirmed_via]);
+    expect(await rows()).toEqual([
+      ['adapter_changed', 'adapters.memory', 'memory.builtin', 'memory.other', 'cli', 'prompt'],
+    ]);
+
+    // A script: the adapter changes back only with --yes (B5.15), and the change is audited as such.
+    const unconfirmed = await h.run(['settings', 'wizard', 'studio', 'memory', '--adapter', 'memory.builtin']);
+    expect(unconfirmed.code).toBe(1);
+    expect(unconfirmed.err).toContain('--yes');
+    expect(memoryOf(await h.settings('studio'))).toEqual({ id: 'memory.other', settings: { collection: 'notes' } });
+    const scripted = await h.run(['settings', 'wizard', 'studio', 'memory', '--adapter', 'memory.builtin', '--yes']);
+    expect(scripted.err).toBe('');
+    restMatches(await h.settings('studio'));
+    expect((await rows()).at(-1)).toEqual([
+      'adapter_changed',
+      'adapters.memory',
+      'memory.other',
+      'memory.builtin',
+      'cli',
+      'yes-flag',
+    ]);
+
+    // A single-capability run cannot reach another capability's settings or protected values.
+    const ctx = createOperationContext({ home: h.home, via: 'api', services: h.services, confirmedVia: 'yes-flag' });
+    const wizard = (input: Record<string, unknown>) =>
+      operations.invoke(ctx, 'settings.wizard', { slug: 'studio', ...input }, { confirmed: true }).then(
+        () => 'changed',
+        (error: unknown) => (error as Error).message,
+      );
+    const settled = await h.settings('studio');
+    const envSettled = secretsEnv(h.home);
+    const rowsSettled = (await h.audit('studio')).length;
+    expect(await wizard({ capability: 'memory', 'numbers.alpha.plan': 'local' })).toContain(
+      'numbers.alpha.plan is not a question of this wizard',
+    );
+    expect(await wizard({ capability: 'memory', 'adapters.numbers': 'none' })).toContain(
+      'adapters.numbers is not a question of this wizard',
+    );
+    expect(await wizard({ capability: 'memory', [ACCOUNT_KEY]: HANDED })).not.toContain(HANDED);
+    expect(await wizard({ capability: 'secrets' })).toContain('secrets cannot be reconfigured');
+    expect(await wizard({ 'adapters.memory': 'memory.other' })).toContain('Name the capability');
+
+    // A change of an existing adapter without a confirmation is refused, and its protected value is rolled back.
+    const refused = await h.services.settingsWizard(h.home, {
+      slug: 'studio' as Slug,
+      capability: 'memory',
+      answers: { 'adapters.memory': 'memory.other' },
+      secrets: new Map([[MEMORY_KEY, Secret.of(HANDED)]]),
+      by: BY,
+    });
+    expect(refused.ok).toBe(false);
+    expect(refused.ok ? '' : refused.reason).toContain('needs a confirmation');
+    expect(JSON.stringify(refused)).not.toContain(HANDED);
+
+    expect(await h.settings('studio')).toEqual(settled);
+    expect(secretsEnv(h.home)).toBe(envSettled);
+    expect(await h.audit('studio')).toHaveLength(rowsSettled);
   });
 });

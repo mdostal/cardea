@@ -50,8 +50,8 @@ import {
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { InitItem, OperationVia } from '../operations/types.js';
-import { type AdapterChoice, TYPE_IDS, type TypeId } from '../settings/schema.js';
+import type { ChangeBy, InitItem, OperationVia, SettingsServices, SettingsWizardResult } from '../operations/types.js';
+import { type AdapterChoice, type SettingsDocument, TYPE_IDS, type TypeId } from '../settings/schema.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import {
@@ -62,8 +62,8 @@ import {
   type PlanField,
   SECRET_PROVIDED,
 } from './plan.js';
-import type { WizardApplyInput } from './runner.js';
-import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY, TYPE_KEY } from './steps/core.js';
+import type { WizardApplyInput, WizardScope } from './runner.js';
+import { BLURB_KEY, BRAND_KEY, presetOf, SLUG_KEY, TYPE_KEY, TYPE_PRESETS } from './steps/core.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
@@ -354,4 +354,146 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
 /** The answers a caller may not hold a protected value in: only the marker that one is held. */
 export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<string, Secret>): Answers {
   return Object.fromEntries(Object.entries(answers).filter(([key]) => !secrets.has(key)));
+}
+
+// One capability of an existing receptionist (B6.8). The plan holds that capability's steps only, so
+// an answer for another capability is refused as not a question of this wizard; the protected values
+// are written first, then the adapter choice goes through the settings service in one transaction
+// with one audit row, under its confirmation rule (B5.15). When the change is refused or fails, the
+// values this run wrote are put back as they were, and nothing else was touched.
+
+/** What the type of a receptionist lets the wizard reconfigure: the capabilities it asks about that have an adapter. */
+export function reconfigurable(registry: Registry, document: SettingsDocument): string[] {
+  const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
+  return preset.asks.filter((ask) => registry.byCapability(ask.capability).length > 0).map((ask) => ask.capability);
+}
+
+/**
+ * The scope of a run on `capability` of a receptionist with these settings: its type's question for
+ * that capability, with the adapter in use as what Enter keeps. Refused for a capability its type
+ * does not ask about or no adapter serves (the `secrets` one among them).
+ */
+export function capabilityScope(
+  registry: Registry,
+  document: SettingsDocument,
+  capability: string,
+): { ok: true; scope: WizardScope } | { ok: false; reason: string } {
+  const choices = reconfigurable(registry, document);
+  if (!choices.includes(capability)) {
+    const named = /^[a-z][a-z_]{0,31}$/.test(capability) ? capability : 'that';
+    return refused(`${named} cannot be reconfigured by the wizard; choose one of: ${choices.join(', ')}.`);
+  }
+  const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
+  const ask = preset.asks.find((candidate) => candidate.capability === capability);
+  if (ask === undefined) return refused(`${capability} cannot be reconfigured by the wizard.`);
+  const current = document.adapters[capability] ?? null;
+  const keep = current === null ? (ask.required ? ask.default : NO_ADAPTER) : current.id;
+  const { default: _, ...rest } = ask;
+  return {
+    ok: true,
+    scope: { preset: { ...preset, asks: [keep === undefined ? rest : { ...rest, default: keep }] }, capability },
+  };
+}
+
+/** Works out, from complete answers of one capability's steps, the adapter choice and the values to store. Pure. */
+export function planCapability(
+  registry: Registry,
+  scope: WizardScope,
+  slug: Slug,
+  input: WizardApplyInput,
+): { ok: true; choice: AdapterChoice | null; secrets: PlannedSecret[] } | { ok: false; reason: string } {
+  const { answers } = input;
+  const { capability, preset } = scope;
+  const plan = buildWizardPlan(registry, preset, answers, capability);
+  if (plan.next !== null) return refused(`the step ${plan.next.id} is not answered.`);
+  const fields = plan.steps.flatMap((step) => step.fields);
+  const asked = new Set(fields.map((field) => field.name));
+  const stray = Object.keys(answers).find((key) => answers[key] !== undefined && !asked.has(key));
+  if (stray !== undefined) {
+    return refused(`${stray} is not a question of this wizard, which reconfigures ${capability} only; remove it.`);
+  }
+  const chosen = answers[adapterChoiceKey(capability)];
+  const required = preset.asks.find((ask) => ask.capability === capability)?.required ?? true;
+  if (chosen === NO_ADAPTER && !required) return { ok: true, choice: null, secrets: [] };
+  const adapter = registry.byCapability(capability).find((candidate) => candidate.id === chosen);
+  if (adapter === undefined) return refused(`${adapterChoiceKey(capability)} names no adapter of this version.`);
+  const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
+  return adapterSetup(adapter, slug, own, input);
+}
+
+export interface CapabilityApplyContext {
+  home: HomePath;
+  registry: Registry;
+  /** The settings service that stores the choice and its audit row. */
+  settings: Pick<SettingsServices, 'setAdapter'>;
+  /** Who runs it and how they confirmed; replacing the adapter in use needs `confirmedVia`. */
+  by: ChangeBy;
+  faults?: ApplyFaults;
+}
+
+/** Applies a finished single-capability run: its protected values, then its adapter choice. See the comment above. */
+export async function applyCapabilityWizard(
+  ctx: CapabilityApplyContext,
+  scope: WizardScope,
+  slug: Slug,
+  input: WizardApplyInput,
+): Promise<SettingsWizardResult> {
+  const planned = planCapability(ctx.registry, scope, slug, input);
+  if (!planned.ok) return refused(`${planned.reason} Nothing was changed.`);
+  const { home, faults } = ctx;
+  const { capability } = scope;
+  const backend = createLocalSecretBackend({ home, env: {} });
+  const scrub = (message: string): string => {
+    let out = message;
+    for (const { value } of planned.secrets) {
+      const plain = value.reveal();
+      if (plain.length >= SCRUB_MIN_LENGTH) out = out.split(plain).join(REDACTED);
+    }
+    return out;
+  };
+
+  let stage = 'reading secrets.env';
+  const written: { secret: PlannedSecret; before: string | undefined }[] = [];
+  try {
+    const before = new Map<PlannedSecret, string | undefined>();
+    for (const secret of planned.secrets) before.set(secret, await backend.read(secret.key));
+    for (const secret of planned.secrets) {
+      stage = `storing the protected value ${secret.field}`;
+      await faults?.hit('at-secret-write', secret.field);
+      await backend.write(secret.key, secret.value.reveal());
+      written.push({ secret, before: before.get(secret) });
+    }
+    stage = `changing the ${capability} adapter`;
+    const { choice } = planned;
+    const result = await ctx.settings.setAdapter(
+      home,
+      { slug, capability, adapter: choice?.id ?? null, ...(choice ? { settings: choice.settings } : {}) },
+      ctx.by,
+    );
+    if (!result.ok) throw new Error(result.reason);
+    const stored = written.some(({ secret, before }) => before !== secret.value.reveal());
+    return {
+      ok: true,
+      receptionist: slug,
+      capability,
+      adapter: choice?.id ?? null,
+      changed: result.changed || stored,
+      revision: result.revision,
+    };
+  } catch (error) {
+    const left: string[] = [];
+    for (const { secret, before } of written.reverse()) {
+      try {
+        if (before === undefined) await backend.remove(secret.key);
+        else await backend.write(secret.key, before);
+      } catch {
+        left.push(secret.field);
+      }
+    }
+    const outcome =
+      left.length === 0
+        ? 'Nothing was changed: the protected values this run wrote were put back as they were.'
+        : `The rollback could not put back: ${left.join(', ')}. Run the same command again.`;
+    return refused(`${stage} failed (${scrub(text(error))}). ${outcome}`);
+  }
 }

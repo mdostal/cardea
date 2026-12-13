@@ -17,6 +17,8 @@ import {
   type PlanStep,
   SECRET_PROVIDED,
   stepProblems,
+  type TypePreset,
+  type WizardPlan,
 } from './plan.js';
 import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines } from './steps/core.js';
 
@@ -58,8 +60,16 @@ export interface WizardPrompter {
   confirm(message: string): Promise<boolean>;
 }
 
+/** A run that reconfigures one capability of an existing receptionist of type `preset` (B6.8). */
+export interface WizardScope {
+  preset: TypePreset;
+  capability: string;
+}
+
 export interface WizardRunOptions {
   registry: Registry;
+  /** Set to run only one capability's steps; the answers then hold no identity, type or recording. */
+  scope?: WizardScope;
   /** True behind `--yes` and `--answers`: nothing is asked. */
   scripted: boolean;
   /** Answers already given: flags, or an answers document. */
@@ -85,6 +95,19 @@ function mayRespondProblem(answers: Answers): string | undefined {
   return key === undefined
     ? undefined
     : `${key} cannot be set during setup, by a flag, --yes or an answers file. A new receptionist never responds on its own; turn responding on yourself after setup.`;
+}
+
+/** The plan of these answers: the whole setup, or the one capability of the run's scope. */
+function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
+  return opts.scope === undefined
+    ? buildWizardPlan(opts.registry, presetOf(answers), answers)
+    : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability);
+}
+
+function problemsFor(opts: WizardRunOptions, stepId: string, answers: Answers): string[] {
+  return opts.scope === undefined
+    ? stepProblems(opts.registry, presetOf(answers), stepId, answers)
+    : stepProblems(opts.registry, opts.scope.preset, stepId, answers, opts.scope.capability);
 }
 
 function unavailableLines(capabilities: readonly string[]): string[] {
@@ -128,8 +151,7 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
 
   const answers: Record<string, AnswerValue> = { ...given };
   for (;;) {
-    const preset = presetOf(answers);
-    const plan = buildWizardPlan(opts.registry, preset, answers);
+    const plan = planFor(opts, answers);
     // A protected value comes from the `secrets` map only: whatever the document holds for one is refused.
     for (const step of plan.steps) {
       for (const field of step.fields) {
@@ -139,7 +161,7 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
         if (secrets.has(field.name)) answers[field.name] = SECRET_PROVIDED;
       }
     }
-    const step = buildWizardPlan(opts.registry, preset, answers).next;
+    const step = planFor(opts, answers).next;
     if (step === null) {
       say(unavailableLines(plan.unavailable));
       return finish(opts, answers, secrets, plan.steps, say);
@@ -152,7 +174,7 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
       else if (!field.required && field.kind !== 'boolean') answers[field.name] = '';
     }
     // The step was `next` because something was missing; if it still is, the run stops here.
-    const problems = stepProblems(opts.registry, preset, step.id, answers);
+    const problems = problemsFor(opts, step.id, answers);
     if (problems.length > 0) return failure(step.id, problems);
   }
 }
@@ -165,7 +187,7 @@ async function askStep(
   secrets: Map<string, Secret>,
 ): Promise<void> {
   // A step answered in full beforehand (flags) is not shown; one with nothing to ask is only shown.
-  if (step.fields.length > 0 && stepProblems(opts.registry, presetOf(answers), step.id, answers).length === 0) return;
+  if (step.fields.length > 0 && problemsFor(opts, step.id, answers).length === 0) return;
   prompter.step(step.title, step.help);
   for (;;) {
     for (const field of step.fields) {
@@ -186,7 +208,7 @@ async function askStep(
         answers[field.name] = await prompter.ask(field, (value) => fieldProblem(field, value));
       }
     }
-    const problems = stepProblems(opts.registry, presetOf(answers), step.id, answers);
+    const problems = problemsFor(opts, step.id, answers);
     if (problems.length === 0) return;
     prompter.problem(problems);
     // Ask the step again from nothing, so no unusable answer is carried forward.
@@ -203,7 +225,7 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
   const visited = new Set<string>();
   for (;;) {
     // The plan is rebuilt after every step: an answer can add steps (an adapter's) or hide them.
-    const plan = buildWizardPlan(opts.registry, presetOf(answers), answers);
+    const plan = planFor(opts, answers);
     const step = plan.steps.find((candidate) => !visited.has(candidate.id));
     if (step === undefined || step.id === APPLY_STEP_ID) {
       return finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
@@ -212,7 +234,9 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
     if (step.id === REVIEW_STEP_ID) {
       prompter.step(step.title, step.help);
       prompter.say([...reviewLines(plan.steps, answers), ...unavailableLines(plan.unavailable)]);
-      if (!(await prompter.confirm('Create this receptionist?'))) throw new WizardCancelled();
+      const question =
+        opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
+      if (!(await prompter.confirm(question))) throw new WizardCancelled();
       continue;
     }
     // A protected value is typed at the prompt: nothing handed in beforehand stands for one.
