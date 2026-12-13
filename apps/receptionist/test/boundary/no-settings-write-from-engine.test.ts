@@ -155,7 +155,7 @@ describe('R0.15 settings: no write path from the engine (B5.24)', () => {
       'export const save = (s: { writeSettings(d: unknown): void }) => s.writeSettings({});\n',
     ],
     ['src/safety/factories.ts', "export const sql = 'UPDATE settings SET document = ?';\n"],
-    ['src/events/journal.ts', 'export const sql = `insert or replace into settings (document) values (${1})`;\n'],
+    ['src/events/journal.ts', 'export const sql = `insert or replace into settings (document) values (?)`;\n'],
     [
       'src/calls/finish.ts',
       'export const bump = "update meta set value = value + 1 where key = \'settings_revision\'";\n',

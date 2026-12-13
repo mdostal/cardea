@@ -3,13 +3,16 @@
 // application, never in the engine.
 import type { DoctorFinding } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
-import type { CallOutcome } from '../contracts/outcome.js';
+import type { CallRecordsAccess } from '../calls/records.js';
+import type { TalkSessions } from '../channels/local/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
-import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
+
+export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
+export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
 
 /**
  * What a caller may do: `read` looks, `read_sensitive` reads caller records and transcripts,
@@ -38,61 +41,6 @@ export type InitResult =
   | { ok: false; reason: string };
 
 export type CreateResult = { ok: true; slug: Slug; recovered: boolean } | { ok: false; reason: string };
-
-/** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
-export interface StoredMessage {
-  id: string;
-  callId: string | null;
-  contactId: string;
-  callerName: string | null;
-  callbackNumber: string | null;
-  reason: string | null;
-  note: string | null;
-  summary: string;
-  createdAt: string;
-  readAt: string | null;
-}
-
-/** One stored call. `outcome` is the typed `CallOutcome`; `summary` and turn text are untrusted. */
-export interface StoredCall {
-  id: string;
-  contactId: string;
-  startedAt: string;
-  endedAt: string;
-  channelId: string;
-  runtimeId: string;
-  modelId: string;
-  rulesHash: string;
-  outcome: CallOutcome;
-  counters: Record<string, number>;
-  recordingState: 'on' | 'off' | 'stopped';
-  transcriptStoppedAtTurn: number | null;
-  summary: string | null;
-  memory: string | null;
-  messageId: string | null;
-}
-
-export interface StoredTurn {
-  idx: number;
-  role: 'party' | 'assistant' | 'operator';
-  text: string;
-}
-
-/** One receptionist's calls and messages, read from its own database file only (D10). */
-export interface CallRecordsAccess {
-  listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
-  getMessage(id: string): Promise<StoredMessage | undefined>;
-  /** Sets `read_at` once and writes the `message_read` audit row in the same transaction; undefined when no such message. */
-  markMessageRead(
-    id: string,
-    at: string,
-    audit: { actor: AuditActor },
-  ): Promise<{ readAt: string; changed: boolean } | undefined>;
-  listCalls(opts: { limit: number }): Promise<StoredCall[]>;
-  getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
-  /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
-  listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
-}
 
 export interface ReceptionistSummary {
   slug: Slug;
@@ -210,36 +158,6 @@ export interface SettingsServices {
   ): Promise<SettingsChangeResult>;
   showInstallSettings(home: HomePath): Promise<InstallShowResult>;
   setInstallSetting(home: HomePath, input: { key: string; value: string }, by: ChangeBy): Promise<InstallSetResult>;
-}
-
-/** A test conversation's outcome for the talk operations: a forward target by id and label, never a number. */
-export interface TalkOutcome {
-  outcome: CallOutcome;
-  /** The forward target's label from the receptionist's settings, when the outcome is a forward. */
-  targetLabel?: string;
-}
-
-/** What one `talk.say` turn gave back: the receptionist's replies (model text) and, once it ended, the outcome. */
-export interface TalkTurn {
-  replies: string[];
-  ended?: TalkOutcome;
-}
-
-type TalkResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
-
-/**
- * The local text conversations of the talk page (ui-talk-page), held by the long-running operator
- * service. A session is addressed by its id; the slug only picks the receptionist at start.
- */
-export interface TalkSessions {
-  start(
-    home: HomePath,
-    input: { slug: Slug; callerLabel: string },
-  ): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
-  say(home: HomePath, input: { sessionId: string; text: string }): Promise<TalkResult<TalkTurn>>;
-  end(home: HomePath, input: { sessionId: string }): Promise<TalkResult<TalkOutcome>>;
-  /** Whether local voice is set up for the receptionist; never a link or a token. */
-  voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
 }
 
 /**

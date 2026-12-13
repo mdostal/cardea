@@ -111,7 +111,7 @@ describe('R0.15 settings: no operation from the visitor-facing model (B5.27)', (
         join('screening', 'source.ts'),
         join('safety', 'factories.ts'),
         join('http', 'public.ts'),
-        join('adapters', 'llm', 'adapter.ts'),
+        join('adapters', 'llm', 'ai-sdk.ts'),
         'engine session.ts',
         `engine ${join('trust', 'rules-default.ts')}`,
       ]),

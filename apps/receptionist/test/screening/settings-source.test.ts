@@ -1,4 +1,4 @@
-// Runs against the settings seam in src/screening/source.ts; the foundation
+// Runs against the settings seam in src/settings/screening-source.ts; the foundation
 // settings model (f5-settings-model, f5-safety-settings) will satisfy it.
 import { describe, expect, it } from 'vitest';
 import { ConfirmationRequiredError } from '../../src/operations/registry.js';
@@ -6,7 +6,7 @@ import {
   type ScreeningSettingsDocument,
   type ScreeningSettingsScope,
   settingsConfigSource,
-} from '../../src/screening/index.js';
+} from '../../src/settings/screening-source.js';
 import { baseInput, FICTIONAL_E164 } from './fixtures.js';
 
 function memoryScope(initial: ScreeningSettingsDocument): ScreeningSettingsScope & { doc: ScreeningSettingsDocument } {

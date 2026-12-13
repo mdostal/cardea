@@ -5,10 +5,10 @@
 // event decorators, as it does for every channel.
 import type { CallOutcome, ConversationHost } from '../../contracts/index.js';
 import type { HomePath } from '../../home/resolve.js';
-import type { TalkOutcome, TalkSessions } from '../../operations/types.js';
 import type { Slug } from '../../store/slug.js';
 import type { ConsoleTimers } from '../console/session.js';
 import { createLocalChannel, type LocalChannel, LocalTalkError } from './adapter.js';
+import type { TalkOutcome, TalkSessions } from './types.js';
 
 /** What the talk sessions need of one receptionist. */
 export interface LocalReceptionist {
