@@ -1,0 +1,792 @@
+// The request handlers of `channel.phone-twilio` (s1-phone-twilio, D35, D42): plain functions over
+// `PublicRequest` and `PublicSocket`, so they are tested with a fake carrier and no network.
+//
+//   voice        the carrier's "a call comes in" webhook: answers with the relay TwiML, or busy
+//   relay        the carrier's WebSocket: one engine conversation through the carrier-speech runtime
+//   action       posted when the relay session ends: a dial for a forward, otherwise the call ends
+//   whisper      run on the operator's leg before the bridge: "press 1 to accept"
+//   dial-result  posted when the operator's leg ends or never starts: done, or back to the relay
+//                in message-only mode
+//
+// Trust rules.
+// - Every request is authenticated first: the carrier's signature over the URL Cardea gave the
+//   carrier and the posted form. A refusal is `403` with no body, creates nothing and logs nothing.
+//   The relay socket is closed before a single message is read unless its handshake was signed.
+// - Everything a request holds is data. The caller's number becomes an opaque contact id and is not
+//   kept; nothing the caller says reaches a dial; nothing here speaks or logs a number.
+// - The number dialled is resolved from the operator's settings (`ForwardTargetResolver`) by the id
+//   the engine's own outcome holds. The posted handoff data must be valid and agree with that
+//   outcome; it never supplies the target.
+// - A forward that fails, is declined or cannot be judged ends in taking a message.
+//
+// One call is one entry in the table below, from the voice webhook until the carrier's last word on
+// it. The table is this adapter instance's, so the cap is per receptionist. A call the carrier stops
+// reporting on is released by the sweep when its deadline passes.
+import type { Clock, ContactRef } from '@cardea/conversation';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import {
+  type ConversationHost,
+  deriveContactId,
+  type EndHow,
+  type ForwardResult,
+  type ForwardTargetResolver,
+  type LiveChannelAdapter,
+  type LiveConversation,
+  type MessageAfterForward,
+  type PublicRequest,
+  type PublicResponse,
+  type PublicSocket,
+  type ResolvedTarget,
+  type RouteHandlers,
+} from '../../../contracts/index.js';
+import { publicRoutePath } from '../../../public/route-grammar.js';
+import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
+import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
+import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
+import type { PhoneTwilioSettings } from './settings.js';
+import {
+  type FormParams,
+  formValue,
+  parseFormBody,
+  SIGNATURE_HEADER,
+  SIGNATURE_SETTINGS_HEADER,
+  verifyTwilioRequest,
+} from './signature.js';
+import {
+  busyAndHangup,
+  connectRelay,
+  dialOperator,
+  hangup,
+  proceed,
+  type RelayMode,
+  sayAndHangup,
+  whisperPrompt,
+} from './twiml.js';
+
+/** The path suffixes of the five routes; the descriptor's templates are built from the same list. */
+export const PHONE_ROUTES = Object.freeze({
+  voice: 'voice',
+  action: 'action',
+  whisper: 'whisper',
+  dialResult: 'dial-result',
+  relay: 'relay',
+} as const);
+
+/** The key the operator presses to take a forwarded call. */
+export const ACCEPT_DIGIT = '1';
+
+/** What the operator hears before a forwarded call is connected. Fixed: nothing the caller said is in it. */
+export const WHISPER_LINE = 'You have a call from your Cardea receptionist. Press 1 to accept it.';
+
+/** Spoken when the carrier reports that the relay session failed. */
+export const TROUBLE_LINE = 'Sorry, something went wrong on our side. Please call again later. Goodbye.';
+
+/** The attestation value that makes a caller number `carrier_attested`: full attestation that passed. */
+export const VERIFIED_ATTESTATION = 'TN-Validation-Passed-A';
+
+/** How long the operator's phone rings. */
+export const DIAL_TIMEOUT_SECONDS = 25;
+/** How long the operator has to press the key once the whisper plays. */
+export const WHISPER_TIMEOUT_SECONDS = 10;
+
+/** How long the carrier has to take the next step (open the relay, post the handoff) before the call is released. */
+export const STEP_WINDOW_MS = 30_000;
+/** How long a dial may stay unanswered and unreported: ring time, the carrier's own margin and the whisper. */
+export const DIAL_WINDOW_MS = (DIAL_TIMEOUT_SECONDS + 5 + WHISPER_TIMEOUT_SECONDS + 20) * 1000;
+/** The longest a bridged call is held in the table: the carrier's default limit on a call's length. */
+export const BRIDGED_WINDOW_MS = 4 * 60 * 60 * 1000;
+/** How often the table is swept while it holds a call. */
+export const SWEEP_MS = 1000;
+
+const WS_POLICY_VIOLATION = 1008;
+const WS_INTERNAL_ERROR = 1011;
+const WS_TRY_AGAIN_LATER = 1013;
+const MAX_BUFFERED_FRAMES = 32;
+
+// The carrier's call id as this module accepts it: it is used as a key and in a signed query string.
+const CALL_SID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const REFUSED: PublicResponse = Object.freeze({ status: 403 });
+
+const xml = (body: string): PublicResponse => ({
+  status: 200,
+  headers: { 'content-type': 'text/xml; charset=utf-8' },
+  body,
+});
+
+/** A phone channel failure the caller of `forward` can tell apart. */
+export class PhoneChannelError extends Error {
+  override readonly name = 'PhoneChannelError';
+  constructor(
+    readonly kind: 'unsupported' | 'no_call',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The caller as a contact. The id is an HMAC of the normalised number under the receptionist's
+ * salt, so the number is not in it. A withheld or unreadable number gets an id of its own per call:
+ * two anonymous callers are never one contact. `carrier_attested` needs a request whose signature
+ * was checked, a readable number and the carrier's passed full attestation; everything else, the
+ * attestation being absent included, is `claimed`.
+ */
+export function phoneContact(input: {
+  salt: string;
+  from: string | undefined;
+  stirVerstat: string | undefined;
+  signatureValid: boolean;
+  callSid: string;
+}): ContactRef {
+  const parsed = input.from === undefined ? undefined : parsePhoneNumberFromString(input.from.trim());
+  const e164 = parsed?.isPossible() ? (parsed.number as string) : undefined;
+  const attested = input.signatureValid === true && e164 !== undefined && input.stirVerstat === VERIFIED_ATTESTATION;
+  return Object.freeze({
+    contactId: deriveContactId(input.salt, 'phone', e164 ?? `anonymous:${input.callSid}`),
+    assurance: attested ? 'carrier_attested' : 'claimed',
+  });
+}
+
+export interface PhoneCallDeps {
+  settings: PhoneTwilioSettings;
+  /** The carrier account's auth token, read at the moment of each check. */
+  authToken(): Promise<string | undefined>;
+  /** The public https address the carrier reaches Cardea at (the install setting `public_base_url`). */
+  publicBaseUrl(): Promise<string | undefined>;
+  /** The receptionist's contact-id salt. */
+  contactSalt(): Promise<string>;
+  forwardTargets: ForwardTargetResolver;
+  /** The line the carrier speaks as the relay opens; `undefined` for a silent start. */
+  openingLine(mode: RelayMode): Promise<string | undefined>;
+  runtime: CarrierSpeechRuntime;
+  /** The conversation host, once the channel runs. */
+  host(): ConversationHost | undefined;
+  clock: Clock;
+  timers: RelayTimers;
+  /** A BCP 47 tag for the carrier's speech; the carrier's default when absent. */
+  language?: string;
+  interruptible?: boolean;
+  /** Receives failures, never request content. */
+  log?: RelayLog;
+}
+
+type Phase = 'answered' | 'talking' | 'handoff' | 'dialing' | 'bridged' | 'fallback_wait' | 'fallback' | 'ending';
+
+interface PendingForward {
+  target: ResolvedTarget;
+  accepted: boolean;
+  settle(reached: 'yes' | 'no'): void;
+}
+
+interface Call {
+  readonly callSid: string;
+  readonly contact: ContactRef;
+  phase: Phase;
+  /** When the sweep gives up on the carrier's next step; absent while a conversation runs. */
+  deadline?: number;
+  /** The screening conversation; its `finish` records the call's one outcome. */
+  live?: LiveConversation;
+  /** The message-only conversation after a failed forward; its message is folded into `live`'s finish. */
+  fallback?: LiveConversation;
+  /** The runtime session attached to the open relay socket, if any. */
+  sessionId?: string;
+  forward?: PendingForward;
+  /** The answer to the webhook that put the call in its current phase, for a repeated delivery. */
+  replay?: { suffix: string; body: string };
+  finishing?: Promise<void>;
+  readonly done: Promise<void>;
+  release(): void;
+}
+
+export interface PhoneCalls {
+  readonly routeHandlers: RouteHandlers;
+  forward: LiveChannelAdapter['forward'];
+  /** Calls in the table now. */
+  activeCalls(): number;
+  /** Refuses new calls and resolves when every call in the table has ended. */
+  drain(): Promise<void>;
+  /** Ends every call now; for a listener that is going away, when no webhook can arrive any more. */
+  stop(): Promise<void>;
+}
+
+const quiet: RelayLog = { warn: () => {} };
+
+function headerValue(req: PublicRequest, name: string): string | string[] | undefined {
+  return Object.hasOwn(req.headers, name) ? req.headers[name] : undefined;
+}
+
+/** The public base address without a trailing slash, or `undefined` unless it is a plain https address. */
+function httpsBase(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const base = value.trim().replace(/\/+$/, '');
+  return /^https:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(base) ? base : undefined;
+}
+
+function forwardTargetOf(live: LiveConversation | undefined): string | undefined {
+  const action = live?.outcome()?.action;
+  return action?.type === 'forward' ? action.targetId : undefined;
+}
+
+export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
+  const { settings, runtime, clock } = deps;
+  const log = deps.log ?? quiet;
+  const interruptible = deps.interruptible ?? true;
+  const calls = new Map<string, Call>();
+  const waitingSockets = new Set<{ socket: PublicSocket; deadline: number }>();
+  let draining = false;
+  let sweeper: unknown;
+
+  const warn = (error: unknown, msg: string): void => {
+    log.warn({ err: error instanceof Error ? error.message : String(error) }, msg);
+  };
+
+  // --- the table -------------------------------------------------------------
+
+  const tend = (): void => {
+    const busy = calls.size > 0 || waitingSockets.size > 0;
+    if (busy && sweeper === undefined) {
+      sweeper = deps.timers.setInterval(sweep, SWEEP_MS);
+    } else if (!busy && sweeper !== undefined) {
+      deps.timers.clearInterval(sweeper);
+      sweeper = undefined;
+    }
+  };
+
+  const admit = (callSid: string, contact: ContactRef): Call => {
+    let resolveDone: () => void = () => {};
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const call: Call = {
+      callSid,
+      contact,
+      phase: 'answered',
+      deadline: clock.now() + STEP_WINDOW_MS,
+      done,
+      release() {
+        if (calls.get(callSid) === call) calls.delete(callSid);
+        call.deadline = undefined;
+        resolveDone();
+        tend();
+      },
+    };
+    calls.set(callSid, call);
+    tend();
+    return call;
+  };
+
+  /** Records the call's one outcome through the screening conversation. Runs once per call. */
+  const finish = (call: Call, how: EndHow): Promise<void> => {
+    call.finishing ??= (async () => {
+      try {
+        await call.live?.finish(how);
+      } catch (error) {
+        warn(error, 'recording a call outcome failed');
+      }
+    })();
+    return call.finishing;
+  };
+
+  const failedForward = (call: Call, messageAfter?: MessageAfterForward): EndHow => ({
+    by: 'forward_result',
+    result: { targetId: forwardTargetOf(call.live) ?? '', mode: 'cold', reached: 'no' },
+    ...(messageAfter === undefined ? {} : { messageAfter }),
+  });
+
+  const endCall = async (call: Call, how: EndHow): Promise<void> => {
+    call.phase = 'ending';
+    call.deadline = undefined;
+    call.forward?.settle('no');
+    await finish(call, how);
+    call.release();
+  };
+
+  /** The carrier went quiet on a call: record what is known and let it go. */
+  const expire = async (call: Call): Promise<void> => {
+    switch (call.phase) {
+      case 'answered':
+        call.release();
+        return;
+      case 'bridged':
+        call.deadline = undefined;
+        await call.finishing;
+        call.release();
+        return;
+      case 'handoff':
+      case 'dialing':
+      case 'fallback_wait':
+        await endCall(call, failedForward(call));
+        return;
+      default:
+        // A running conversation ends itself through the engine's limits.
+        return;
+    }
+  };
+
+  function sweep(): void {
+    const now = clock.now();
+    for (const waiting of [...waitingSockets]) {
+      if (waiting.deadline > now) continue;
+      waitingSockets.delete(waiting);
+      if (waiting.socket.isOpen()) waiting.socket.close(WS_POLICY_VIOLATION);
+    }
+    for (const call of [...calls.values()]) {
+      if (call.deadline !== undefined && call.deadline <= now) {
+        void expire(call).catch((error) => warn(error, 'releasing a call failed'));
+      }
+    }
+    tend();
+  }
+
+  // --- authentication and addresses ------------------------------------------
+
+  /** The posted form of an authenticated carrier request, or `undefined` for anything else. */
+  const authenticate = async (req: PublicRequest): Promise<{ params: FormParams; base: string } | undefined> => {
+    try {
+      const [token, address] = await Promise.all([deps.authToken(), deps.publicBaseUrl()]);
+      const base = httpsBase(address);
+      if (token === undefined || token === '' || base === undefined) return undefined;
+      if (req.method !== 'POST' || req.rawBody === undefined) return undefined;
+      const type = headerValue(req, 'content-type');
+      if (typeof type !== 'string' || !type.toLowerCase().startsWith('application/x-www-form-urlencoded')) {
+        return undefined;
+      }
+      const params = parseFormBody(req.rawBody);
+      const verified = verifyTwilioRequest({
+        url: `${base}${req.path}${req.query === '' ? '' : `?${req.query}`}`,
+        params,
+        signatureHeader: headerValue(req, SIGNATURE_HEADER),
+        settingsHeader: headerValue(req, SIGNATURE_SETTINGS_HEADER),
+        authToken: token,
+      });
+      return verified ? { params, base } : undefined;
+    } catch (error) {
+      warn(error, 'a carrier request could not be checked');
+      return undefined;
+    }
+  };
+
+  const hookUrl = (base: string, routeId: string, suffix: string): string =>
+    `${base}${publicRoutePath('http', routeId, suffix)}`;
+  const relayUrl = (base: string, routeId: string): string =>
+    `${base.replace(/^https:/, 'wss:')}${publicRoutePath('ws', routeId, PHONE_ROUTES.relay)}`;
+
+  const relayTwiml = async (base: string, routeId: string, mode: RelayMode): Promise<string> => {
+    const greeting = await deps.openingLine(mode);
+    return connectRelay({
+      relayUrl: relayUrl(base, routeId),
+      actionUrl: hookUrl(base, routeId, PHONE_ROUTES.action),
+      ...(greeting === undefined ? {} : { greeting }),
+      ...(deps.language === undefined ? {} : { language: deps.language }),
+      interruptible,
+      parameters: { mode },
+    });
+  };
+
+  const callOf = (params: FormParams): Call | undefined => {
+    const callSid = formValue(params, 'CallSid');
+    return callSid === undefined ? undefined : calls.get(callSid);
+  };
+
+  // --- voice -----------------------------------------------------------------
+
+  const voice = async (req: PublicRequest): Promise<PublicResponse> => {
+    const auth = await authenticate(req);
+    if (auth === undefined) return REFUSED;
+    sweep();
+    const callSid = formValue(auth.params, 'CallSid');
+    if (callSid === undefined || !CALL_SID.test(callSid)) return xml(busyAndHangup());
+
+    const known = calls.get(callSid);
+    // The carrier delivered the same webhook again: the same answer, and still one call.
+    if (known?.phase === 'answered' && known.replay?.suffix === PHONE_ROUTES.voice) return xml(known.replay.body);
+    if (known !== undefined) return xml(busyAndHangup());
+
+    const contact = phoneContact({
+      salt: await deps.contactSalt(),
+      from: formValue(auth.params, 'From'),
+      stirVerstat: formValue(auth.params, 'StirVerstat'),
+      signatureValid: true,
+      callSid,
+    });
+    const body = await relayTwiml(auth.base, req.routeId, 'screen');
+
+    // Checked and taken in one step, after the last wait, so simultaneous calls cannot pass the cap together.
+    if (draining || deps.host() === undefined || calls.has(callSid) || calls.size >= settings.maxConcurrentCalls) {
+      return xml(busyAndHangup());
+    }
+    const call = admit(callSid, contact);
+    call.replay = { suffix: PHONE_ROUTES.voice, body };
+    return xml(body);
+  };
+
+  // --- relay -----------------------------------------------------------------
+
+  const onRelayEnd = async (call: Call, mode: RelayMode, end: RelayEnd): Promise<void> => {
+    call.sessionId = undefined;
+    if (mode === 'message_only') {
+      const action = call.fallback?.outcome()?.action;
+      await endCall(call, failedForward(call, action?.type === 'take_message' ? action.message : undefined));
+      return;
+    }
+    if (end.by === 'caller') {
+      await endCall(call, { by: 'caller_hung_up' });
+      return;
+    }
+    if (end.handoff?.kind === 'forward' && forwardTargetOf(call.live) !== undefined) {
+      // The carrier posts the handoff next; the dial is decided there.
+      call.phase = 'handoff';
+      call.deadline = clock.now() + STEP_WINDOW_MS;
+      return;
+    }
+    await endCall(call, { by: 'engine' });
+  };
+
+  /** Starts the conversation for a relay socket whose first frame was `setupText`. */
+  const startSession = async (
+    socket: PublicSocket,
+    setupText: string,
+    hand: (deliver: (text: string) => void) => void,
+  ): Promise<void> => {
+    const decoded = decodeInbound(setupText);
+    const call = decoded.ok && decoded.message.type === 'setup' ? calls.get(decoded.message.callSid) : undefined;
+    const host = deps.host();
+    if (call === undefined || host === undefined || (call.phase !== 'answered' && call.phase !== 'fallback_wait')) {
+      socket.close(WS_POLICY_VIOLATION);
+      return;
+    }
+    // The mode is the table's, never the socket's: only a failed forward opens a message-only session.
+    const mode: RelayMode = call.phase === 'fallback_wait' ? 'message_only' : 'screen';
+    call.phase = mode === 'screen' ? 'talking' : 'fallback';
+    call.deadline = undefined;
+    call.replay = undefined;
+
+    let conversation: LiveConversation;
+    try {
+      conversation = await host.begin({ channelSessionRef: call.callSid, contact: call.contact, mode });
+    } catch (error) {
+      warn(error, 'a conversation could not be started');
+      if (socket.isOpen()) socket.close(WS_INTERNAL_ERROR);
+      await endCall(call, mode === 'screen' ? { by: 'engine' } : failedForward(call));
+      return;
+    }
+    if (mode === 'screen') call.live = conversation;
+    else call.fallback = conversation;
+
+    if (!socket.isOpen()) {
+      await onRelayEnd(call, mode, { by: 'caller', reasonCode: 'caller_hung_up' });
+      return;
+    }
+    const relaySocket: RelaySocket = {
+      onMessage: (cb) => hand(cb),
+      onClose: (cb) => socket.onClose(cb),
+      send: (text) => socket.send(text),
+      close: (code) => socket.close(code),
+      isOpen: () => socket.isOpen(),
+    };
+    try {
+      runtime.bindSocket(conversation.sessionId, relaySocket);
+      await runtime.attach({
+        sessionId: conversation.sessionId,
+        contact: call.contact,
+        conversation,
+        onEvent: () => {},
+      });
+    } catch (error) {
+      warn(error, 'the relay session could not be attached');
+      if (socket.isOpen()) socket.close(WS_TRY_AGAIN_LATER);
+      await onRelayEnd(call, mode, { by: 'error', reasonCode: 'attach_failed' });
+      return;
+    }
+    call.sessionId = conversation.sessionId;
+    const session = runtime.session(conversation.sessionId);
+    if (session === undefined) {
+      await onRelayEnd(call, mode, { by: 'error', reasonCode: 'no_session' });
+      return;
+    }
+    void session.done.then((end) => onRelayEnd(call, mode, end)).catch((error) => warn(error, 'ending a call failed'));
+  };
+
+  const admitRelay = async (socket: PublicSocket, req: PublicRequest): Promise<void> => {
+    const [token, address] = await Promise.all([deps.authToken(), deps.publicBaseUrl()]);
+    const base = httpsBase(address);
+    const target = `${req.path}${req.query === '' ? '' : `?${req.query}`}`;
+    const signed =
+      base !== undefined &&
+      [base.replace(/^https:/, 'wss:'), base].some((origin) =>
+        verifyTwilioRequest({
+          url: `${origin}${target}`,
+          params: {},
+          signatureHeader: headerValue(req, SIGNATURE_HEADER),
+          settingsHeader: headerValue(req, SIGNATURE_SETTINGS_HEADER),
+          authToken: token,
+        }),
+      );
+    // Unsigned: closed here, before `onMessage` is ever called, so no frame is read.
+    if (!signed) {
+      socket.close(WS_POLICY_VIOLATION);
+      return;
+    }
+    if (draining) {
+      socket.close(WS_TRY_AGAIN_LATER);
+      return;
+    }
+
+    const waiting = { socket, deadline: clock.now() + STEP_WINDOW_MS };
+    waitingSockets.add(waiting);
+    tend();
+    socket.onClose(() => {
+      waitingSockets.delete(waiting);
+      tend();
+    });
+
+    // The first frame names the call; the frames after it wait for the session, which reads them in order.
+    const buffered: string[] = [];
+    let deliver: ((text: string) => void) | undefined;
+    let first = true;
+    socket.onMessage((text) => {
+      if (deliver !== undefined) {
+        deliver(text);
+        return;
+      }
+      if (buffered.length >= MAX_BUFFERED_FRAMES) {
+        socket.close(WS_POLICY_VIOLATION);
+        return;
+      }
+      buffered.push(text);
+      if (!first) return;
+      first = false;
+      waitingSockets.delete(waiting);
+      tend();
+      const hand = (cb: (text: string) => void): void => {
+        deliver = cb;
+        for (const held of buffered.splice(0)) cb(held);
+      };
+      void startSession(socket, text, hand).catch((error) => {
+        warn(error, 'the relay session failed to start');
+        if (socket.isOpen()) socket.close(WS_INTERNAL_ERROR);
+      });
+    });
+  };
+
+  const relay = (socket: PublicSocket, req: PublicRequest): void => {
+    void admitRelay(socket, req).catch((error) => {
+      warn(error, 'the relay handshake could not be checked');
+      if (socket.isOpen()) socket.close(WS_POLICY_VIOLATION);
+    });
+  };
+
+  // --- forward ---------------------------------------------------------------
+
+  const beginForward = (call: Call, target: ResolvedTarget): Promise<ForwardResult> =>
+    new Promise<ForwardResult>((resolve) => {
+      let settled = false;
+      call.forward = {
+        target,
+        accepted: false,
+        settle(reached) {
+          if (settled) return;
+          settled = true;
+          resolve({ targetId: target.id, mode: 'cold', reached });
+        },
+      };
+      call.phase = 'dialing';
+      call.deadline = clock.now() + DIAL_WINDOW_MS;
+    });
+
+  const forward: LiveChannelAdapter['forward'] = async (sessionId, target, mode) => {
+    if (mode !== 'cold') {
+      throw new PhoneChannelError(
+        'unsupported',
+        'channel.phone-twilio forwards cold only; warm transfer is unsupported',
+      );
+    }
+    const call = [...calls.values()].find((candidate) => candidate.live?.sessionId === sessionId);
+    if (call === undefined || call.phase !== 'handoff') {
+      throw new PhoneChannelError(
+        'no_call',
+        'channel.phone-twilio has no call waiting to be forwarded for this session',
+      );
+    }
+    return beginForward(call, target);
+  };
+
+  /** Sends the caller back to the relay to leave a message. */
+  const startFallback = async (call: Call, base: string, routeId: string, suffix: string): Promise<PublicResponse> => {
+    call.forward?.settle('no');
+    call.phase = 'fallback_wait';
+    call.deadline = clock.now() + STEP_WINDOW_MS;
+    const body = await relayTwiml(base, routeId, 'message_only');
+    call.replay = { suffix, body };
+    return xml(body);
+  };
+
+  // --- action ----------------------------------------------------------------
+
+  const action = async (req: PublicRequest): Promise<PublicResponse> => {
+    const auth = await authenticate(req);
+    if (auth === undefined) return REFUSED;
+    sweep();
+    const call = callOf(auth.params);
+    if (call === undefined) return xml(hangup());
+    if (call.replay?.suffix === PHONE_ROUTES.action && (call.phase === 'dialing' || call.phase === 'fallback_wait')) {
+      return xml(call.replay.body);
+    }
+    if (call.phase === 'talking' || call.phase === 'fallback') {
+      // The carrier says the relay is over while the session still runs: the relay failed.
+      if (call.sessionId !== undefined) {
+        void runtime.terminate(call.sessionId, 'carrier_session_ended').catch(() => {});
+      }
+      return xml(sayAndHangup(TROUBLE_LINE));
+    }
+    if (call.phase !== 'handoff') return xml(hangup());
+
+    // The target id is the engine's own outcome; the posted data must be well formed and agree with it.
+    const wanted = forwardTargetOf(call.live);
+    let posted: unknown;
+    try {
+      posted = JSON.parse(formValue(auth.params, 'HandoffData') ?? '');
+    } catch {
+      posted = undefined;
+    }
+    const handoff = HandoffDataSchema.safeParse(posted);
+    const agreed =
+      wanted !== undefined && handoff.success && handoff.data.kind === 'forward' && handoff.data.targetId === wanted;
+    const target = agreed ? await deps.forwardTargets.resolve(wanted).catch(() => undefined) : undefined;
+    if (call.phase !== 'handoff') return xml(hangup());
+    if (target === undefined) return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.action);
+
+    void beginForward(call, target);
+    const body = dialOperator({
+      number: target.e164,
+      ...(settings.numberE164 === undefined ? {} : { callerId: settings.numberE164 }),
+      ...(settings.whisperAccept
+        ? { whisperUrl: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.whisper)}?call=${call.callSid}` }
+        : {}),
+      resultUrl: hookUrl(auth.base, req.routeId, PHONE_ROUTES.dialResult),
+      timeoutSeconds: DIAL_TIMEOUT_SECONDS,
+    });
+    call.replay = { suffix: PHONE_ROUTES.action, body };
+    return xml(body);
+  };
+
+  // --- whisper ---------------------------------------------------------------
+
+  const whisper = async (req: PublicRequest): Promise<PublicResponse> => {
+    const auth = await authenticate(req);
+    if (auth === undefined) return REFUSED;
+    // The call is named by the query string Cardea wrote into the dial; the signature covers it.
+    const callSid = new URLSearchParams(req.query).get('call') ?? '';
+    const call = calls.get(callSid);
+    const digits = formValue(auth.params, 'Digits');
+    // The accept key delivered again after it was taken: the same answer, so the bridge still happens.
+    if (call?.phase === 'bridged' && digits === ACCEPT_DIGIT) return xml(proceed());
+    if (!settings.whisperAccept || call === undefined || call.phase !== 'dialing' || call.forward === undefined) {
+      return xml(hangup());
+    }
+    if (digits === undefined) {
+      return xml(
+        whisperPrompt({
+          actionUrl: `${hookUrl(auth.base, req.routeId, PHONE_ROUTES.whisper)}?call=${call.callSid}`,
+          line: WHISPER_LINE,
+          timeoutSeconds: WHISPER_TIMEOUT_SECONDS,
+        }),
+      );
+    }
+    if (digits !== ACCEPT_DIGIT) return xml(hangup());
+
+    // Accepted: the operator has the call. The outcome is recorded now; the table keeps the call until it ends.
+    call.forward.accepted = true;
+    call.phase = 'bridged';
+    call.deadline = clock.now() + BRIDGED_WINDOW_MS;
+    call.forward.settle('yes');
+    void finish(call, {
+      by: 'forward_result',
+      result: { targetId: call.forward.target.id, mode: 'cold', reached: 'yes' },
+    });
+    return xml(proceed());
+  };
+
+  // --- dial-result -----------------------------------------------------------
+
+  const dialResult = async (req: PublicRequest): Promise<PublicResponse> => {
+    const auth = await authenticate(req);
+    if (auth === undefined) return REFUSED;
+    sweep();
+    const call = callOf(auth.params);
+    if (call === undefined) return xml(hangup());
+    if (call.phase === 'fallback_wait' && call.replay?.suffix === PHONE_ROUTES.dialResult) {
+      return xml(call.replay.body);
+    }
+    if (call.phase === 'bridged') {
+      // The forwarded call is over.
+      call.deadline = undefined;
+      await call.finishing;
+      call.release();
+      return xml(hangup());
+    }
+    if (call.phase !== 'dialing' || call.forward === undefined) return xml(hangup());
+
+    const status = formValue(auth.params, 'DialCallStatus');
+    // Without the whisper the carrier's word is all there is: a bridged, completed dial reached someone.
+    if (!settings.whisperAccept && (status === 'completed' || status === 'answered')) {
+      const { target } = call.forward;
+      call.forward.settle('yes');
+      call.phase = 'ending';
+      call.deadline = undefined;
+      await finish(call, { by: 'forward_result', result: { targetId: target.id, mode: 'cold', reached: 'yes' } });
+      call.release();
+      return xml(hangup());
+    }
+    // No answer, busy, failed, cancelled, a whisper nobody accepted, or a status this version does not know.
+    if (formValue(auth.params, 'CallStatus') === 'completed') {
+      // The caller has gone too: there is nobody to take a message from.
+      await endCall(call, failedForward(call));
+      return xml(hangup());
+    }
+    return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.dialResult);
+  };
+
+  // --- lifecycle -------------------------------------------------------------
+
+  const settled = async (): Promise<void> => {
+    while (calls.size > 0) await Promise.all([...calls.values()].map((call) => call.done));
+  };
+
+  return {
+    routeHandlers: Object.freeze({
+      http: Object.freeze({
+        [PHONE_ROUTES.voice]: voice,
+        [PHONE_ROUTES.action]: action,
+        [PHONE_ROUTES.whisper]: whisper,
+        [PHONE_ROUTES.dialResult]: dialResult,
+      }),
+      ws: Object.freeze({ [PHONE_ROUTES.relay]: relay }),
+    }),
+    forward,
+    activeCalls: () => calls.size,
+    async drain() {
+      draining = true;
+      await settled();
+    },
+    async stop() {
+      draining = true;
+      for (const waiting of [...waitingSockets]) {
+        waitingSockets.delete(waiting);
+        if (waiting.socket.isOpen()) waiting.socket.close(WS_TRY_AGAIN_LATER);
+      }
+      for (const call of [...calls.values()]) {
+        if (call.sessionId !== undefined) {
+          void runtime.terminate(call.sessionId, 'channel_stopped').catch(() => {});
+        } else if (call.phase === 'talking' || call.phase === 'fallback') {
+          // Still starting: its socket is closed by the listener, which ends it as a hang-up.
+          void endCall(call, call.phase === 'talking' ? { by: 'caller_hung_up' } : failedForward(call));
+        } else if (call.phase !== 'ending') {
+          void expire(call).catch((error) => warn(error, 'releasing a call failed'));
+        }
+      }
+      await settled();
+    },
+  };
+}

@@ -13,6 +13,7 @@ import type { OperationServices } from '../../src/operations/types.js';
 import type { HomePath } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome } from '../store/fixtures.js';
+import { unusedSettingsServices } from './settings-stubs.js';
 
 /** A fresh home under TMPDIR with a registry and one registered receptionist per slug. */
 export async function homeWith(...slugs: string[]): Promise<HomePath> {
@@ -72,10 +73,13 @@ export function adapterCli(home: HomePath, opts: AdapterMechanismOptions = {}): 
     createReceptionist: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
     listReceptionists: vi.fn(async () => []),
     receptionistStatus: vi.fn(async () => []),
+    doctor: vi.fn(async () => []),
+    rotateOperatorToken: vi.fn(async () => ({ tokenId: 'sha256:000000000000' })),
     callRecords: vi.fn(async () => {
       throw new Error('callRecords is not used here');
     }),
     ...mechanism.services,
+    ...unusedSettingsServices,
   };
   return {
     mechanism,

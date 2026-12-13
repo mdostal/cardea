@@ -113,6 +113,10 @@ function block(record: Record<string, unknown>, paths: readonly string[], indent
  */
 export function formatOutput(output: unknown, opts: { json: boolean; untrusted?: readonly string[] }): string {
   if (opts.json) return `${JSON.stringify(output, null, 2)}\n`;
+  if (Array.isArray(output)) {
+    if (output.length === 0) return 'none\n';
+    return `${(output.every(isRecord) ? table(output) : [output.map(scalar).join(', ')]).join('\n')}\n`;
+  }
   if (!isRecord(output)) return `${scalar(output)}\n`;
   if (opts.untrusted !== undefined && opts.untrusted.length > 0) {
     const lines = block(output, opts.untrusted, '');

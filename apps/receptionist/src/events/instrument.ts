@@ -118,6 +118,10 @@ function instrumentConversation(
     get signal() {
       return inner.signal;
     },
+    // The host's fixed greeting; a channel says it before the first turn.
+    get openingLine() {
+      return inner.openingLine;
+    },
     handler,
     tick() {
       const verdict: GuardVerdict | undefined = inner.tick();

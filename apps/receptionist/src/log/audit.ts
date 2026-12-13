@@ -1,7 +1,9 @@
 // The audit writer (B2.5). Rows carry typed columns only: kind, actor, timestamp, receptionist id
-// and an opaque row id; an `adapter_selected` row also carries a session id and an adapter id, both
-// checked against an id grammar. There is no free-text column, so a secret, a body or text from
-// outside has nowhere to go; a row with any other field is refused.
+// and an opaque row id; an `adapter_selected` row also carries a session id and an adapter id, and a
+// settings row (B5.4) carries the key that changed, who changed it and, only for the closed keys
+// listed below, the value before and after. Every column is checked against an id grammar or a
+// closed list, so a secret, a body or text from outside has nowhere to go; a row with any other
+// field is refused.
 import { randomUUID } from 'node:crypto';
 import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
@@ -24,16 +26,33 @@ export const UNFINISHED_RECEPTIONIST_REMOVED = 'unfinished_receptionist_removed'
 /** The service started with the public listener on (B3.5). An install-level row: it names no receptionist. */
 export const PUBLIC_LISTENER_ENABLED = 'public_listener_enabled';
 
+/** An install-level setting changed; the only settings kind `system_audit` holds. */
+export const INSTALL_SETTING_CHANGED = 'install_setting_changed';
+
+/** The operator token was rotated (B3.11). An install-level row; it never holds the token or its id. */
+export const TOKEN_ROTATED = 'token_rotated';
+
+/** Install-level kinds: rows that name no receptionist. */
+export const INSTALL_AUDIT_KINDS = [PUBLIC_LISTENER_ENABLED, TOKEN_ROTATED] as const;
+export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
+
 /** Every kind `system_audit` holds. */
 export const SYSTEM_AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
-  PUBLIC_LISTENER_ENABLED,
+  ...INSTALL_AUDIT_KINDS,
+  INSTALL_SETTING_CHANGED,
 ] as const;
 export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
 
 /** The resolver selected an adapter for a session (B4.34). */
 export const ADAPTER_SELECTED = 'adapter_selected';
+
+/** A setting of one receptionist changed, or was seeded when the receptionist was created. */
+export const SETTINGS_CHANGED = 'settings_changed';
+
+/** The adapter of one capability of one receptionist changed, or was seeded. */
+export const ADAPTER_CHANGED = 'adapter_changed';
 
 /** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
 export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
@@ -42,12 +61,26 @@ export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
   ADAPTER_SELECTED,
+  SETTINGS_CHANGED,
+  ADAPTER_CHANGED,
+  INSTALL_SETTING_CHANGED,
   ...RECORD_AUDIT_KINDS,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
 export const AUDIT_ACTORS = ['operator', 'system'] as const;
 export type AuditActor = (typeof AUDIT_ACTORS)[number];
+
+/** The surface a change came through. */
+export const AUDIT_SURFACES = ['cli', 'api', 'mcp'] as const;
+export type AuditSurface = (typeof AUDIT_SURFACES)[number];
+
+/** How a confirmation was given: typed by a person at a prompt, or `--yes`. */
+export const CONFIRMED_VIA = ['prompt', 'yes-flag'] as const;
+export type ConfirmedVia = (typeof CONFIRMED_VIA)[number];
+
+/** What an adapter column holds when a capability has no adapter. */
+export const NO_ADAPTER = 'none';
 
 const opaqueId = z.uuid();
 
@@ -60,36 +93,95 @@ const sessionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
 /** An adapter id, `<capability>.<name>`, under the engine's adapter id grammar. */
 const adapterId = z.string().max(64).refine(isAdapterId);
 
-const auditRow = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.enum(LIFECYCLE_AUDIT_KINDS),
-    actor: z.enum(AUDIT_ACTORS),
-    receptionistId: opaqueId,
-    at: z.iso.datetime().optional(),
-    id: opaqueId.optional(),
-  }),
-  z.strictObject({
-    kind: z.literal(ADAPTER_SELECTED),
-    actor: z.enum(AUDIT_ACTORS),
-    receptionistId: opaqueId,
-    sessionId,
-    adapterId,
-    at: z.iso.datetime().optional(),
-    id: opaqueId.optional(),
-  }),
-  z.strictObject({
-    kind: z.enum(RECORD_AUDIT_KINDS),
-    actor: z.enum(AUDIT_ACTORS),
-    receptionistId: opaqueId,
-    /** The call or message the row is about (migration 0004). */
-    subjectId: typedId,
-    outcomeKind: z.enum(['forwarded', 'message_taken', 'ended']).optional(),
-    runtimeId: typedId.optional(),
-    modelId: typedId.optional(),
-    at: z.iso.datetime().optional(),
-    id: opaqueId.optional(),
-  }),
-]);
+const capabilityId = z.string().regex(/^[a-z][a-z_]{0,31}$/);
+
+/** A settings key: dotted lower-case names, for example `response_rules.may_respond`. */
+const settingKey = z
+  .string()
+  .max(96)
+  .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$/);
+
+/** An OS account name; the service replaces any other character before the row is written. */
+const osUser = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
+
+const BOOLEAN_VALUES = ['true', 'false'] as const;
+
+/**
+ * The only settings whose value may enter the audit (B5.4), each with the closed set its `from` and
+ * `to` are checked against: the type, the level, whether the receptionist may respond, and the
+ * flags of the reserved recording block. A change of any other key is recorded by key alone.
+ */
+const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] = [
+  [/^type$/, z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)],
+  [/^level$/, z.enum(['basic', 'responding'])],
+  [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
+  [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
+];
+
+const auditedValues = (key: string): z.ZodType<string> | undefined =>
+  AUDITED_SETTING_VALUES.find(([pattern]) => pattern.test(key))?.[1];
+
+/** True when a change of `key` records its value before and after; false when it records the key alone. */
+export const recordsValue = (key: string): boolean => auditedValues(key) !== undefined;
+
+const base = {
+  actor: z.enum(AUDIT_ACTORS),
+  receptionistId: opaqueId,
+  at: z.iso.datetime().optional(),
+  id: opaqueId.optional(),
+};
+
+const changedBy = {
+  surface: z.enum(AUDIT_SURFACES).optional(),
+  osUser: osUser.optional(),
+  confirmedVia: z.enum(CONFIRMED_VIA).optional(),
+  /** True for a value written when the receptionist was created, from its type preset. */
+  seeded: z.boolean().optional(),
+};
+
+const adapterOrNone = z.union([adapterId, z.literal(NO_ADAPTER)]);
+
+const auditRow = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.enum(LIFECYCLE_AUDIT_KINDS), ...base }),
+    z.strictObject({ kind: z.literal(ADAPTER_SELECTED), ...base, sessionId, adapterId }),
+    z.strictObject({
+      kind: z.literal(SETTINGS_CHANGED),
+      ...base,
+      ...changedBy,
+      key: settingKey,
+      from: z.string().max(64).optional(),
+      to: z.string().max(64).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal(ADAPTER_CHANGED),
+      ...base,
+      ...changedBy,
+      capability: capabilityId,
+      from: adapterOrNone,
+      to: adapterOrNone,
+    }),
+    z.strictObject({
+      kind: z.enum(RECORD_AUDIT_KINDS),
+      ...base,
+      /** The call or message the row is about (migration 0004). */
+      subjectId: typedId,
+      outcomeKind: z.enum(['forwarded', 'message_taken', 'ended']).optional(),
+      runtimeId: typedId.optional(),
+      modelId: typedId.optional(),
+    }),
+  ])
+  .superRefine((row, ctx) => {
+    if (row.kind !== SETTINGS_CHANGED) return;
+    const allowed = auditedValues(row.key);
+    for (const field of ['from', 'to'] as const) {
+      const value = row[field];
+      if (value === undefined) continue;
+      if (allowed === undefined || !allowed.safeParse(value).success) {
+        ctx.addIssue({ code: 'custom', path: [field], message: 'not a value this key may record' });
+      }
+    }
+  });
 
 /** One `audit_log` row in a receptionist's own file. */
 export type AuditRow = z.infer<typeof auditRow>;
@@ -102,7 +194,15 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     id: opaqueId.optional(),
   }),
   z.strictObject({
-    kind: z.literal(PUBLIC_LISTENER_ENABLED),
+    kind: z.literal(INSTALL_SETTING_CHANGED),
+    key: settingKey,
+    surface: z.enum(AUDIT_SURFACES).optional(),
+    osUser: osUser.optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+  z.strictObject({
+    kind: z.enum(INSTALL_AUDIT_KINDS),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
   }),
@@ -134,6 +234,24 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     );
     return;
   }
+  if (r.kind === SETTINGS_CHANGED || r.kind === ADAPTER_CHANGED) {
+    await store.run(
+      `insert into audit_log
+         (id, kind, actor, at, receptionist_id, setting_key, from_value, to_value, surface, os_user, confirmed_via, seeded)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        ...base,
+        r.kind === ADAPTER_CHANGED ? `adapters.${r.capability}` : r.key,
+        r.from ?? null,
+        r.to ?? null,
+        r.surface ?? null,
+        r.osUser ?? null,
+        r.confirmedVia ?? null,
+        r.seeded === true ? 1 : null,
+      ],
+    );
+    return;
+  }
   if (r.kind === 'call_recorded' || r.kind === 'message_read') {
     // The typed record columns exist from receptionist migration 0004 on.
     await store.run(
@@ -148,11 +266,20 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
 /** Writes a `system_audit` row through the registry Store (or a transaction on it). */
 export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promise<void> {
   const r = parse(systemAuditRow, row);
+  const id = r.id ?? newOpaqueId();
+  const at = r.at ?? new Date().toISOString();
+  if (r.kind === INSTALL_SETTING_CHANGED) {
+    await store.run(
+      'insert into system_audit (id, kind, at, setting_key, surface, os_user) values (?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.key, r.surface ?? null, r.osUser ?? null],
+    );
+    return;
+  }
   await store.run('insert into system_audit (id, kind, at, receptionist_id) values (?, ?, ?, ?)', [
-    r.id ?? newOpaqueId(),
+    id,
     r.kind,
-    r.at ?? new Date().toISOString(),
-    r.kind === PUBLIC_LISTENER_ENABLED ? null : (r.receptionistId ?? null),
+    at,
+    'receptionistId' in r ? (r.receptionistId ?? null) : null,
   ]);
 }
 
