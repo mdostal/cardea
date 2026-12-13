@@ -154,9 +154,24 @@ npm test -w @cardea/receptionist -- safety   # the 21 cases through the console 
 npm run verify                               # everything
 ```
 
+## Memory
+
+The memory contract (R0.6, R0.8) is `MemoryCapability`: `put`, `get`, `entry` (the value with its visibility and provenance) and `public()`. It is marked unstable until the knowledge-graph epic. The root entry exports the contract types, `MemoryRefusedError` and `mayHoldPrivate`. The rules, which the conformance suite `memoryConformance` in the testing entry holds every adapter to:
+
+- memory belongs to one scope, and a record about a person is keyed on the contact; no method takes or stores a channel session id;
+- visibility defaults to `private`, and a stored visibility that is missing or tampered with is read as `private`;
+- a private record about a contact needs `contact.assurance` of `carrier_attested` or better, on write and on read, and no stored value can raise assurance;
+- provenance defaults to `external` and is returned as stored; whatever it is, a value read for a model is an `origin: "memory"` part, never rules;
+- `public()` returns only `PublicEntry` values.
+
+`memory.builtin` (`memoryBuiltin`) keeps JSON records in the `ScopeStorage` its host gives it. A host stores every adapter key as `<adapter-id>/<key>` (`adapterStorageKey`), so an adapter reaches only its own prefix. The testing entry has an in-memory host (`createInMemoryStorage`), a second memory adapter (`memoryTestAdapter`) and `memoryFixture` and `memoryUnderTest` to run the suite.
+
+The marker type `NoToolsMarker` (`src/trust/no-tools.ts`) states the no-tools invariant: a model call that carries untrusted text offers the model no tools.
+
 ## Entries
 
 - `@cardea/conversation`: the engine API.
+- `@cardea/conversation/public`: optional. The public knowledge shape (`PublicEntry`, `PublicEntrySchema`, `PublicKnowledgeReader`) and the built-in memory adapter that serves it (`memoryBuiltin`, `createBuiltinMemory`). The root entry neither exports nor loads these, so a product that wants only the mechanism does not carry them.
 - `@cardea/conversation/testing`: test helpers for engine consumers.
 
 Both point into `dist/` with a `types` condition. Nothing else is exported, and the application may import the engine only through these two entries.
