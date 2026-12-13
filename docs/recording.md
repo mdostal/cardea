@@ -9,8 +9,9 @@ What Cardea records, where it is kept, how a caller stops it, and what the opera
 | Phone (`channel.phone-twilio`) | Recorded through the carrier, when the receptionist's recording default says so | Kept with the call record |
 | Browser voice (LiveKit) | Never | Kept; the call record says transcript only |
 | Terminal | Never | Kept; the call record says transcript only |
+| Text channels ([channels](channels.md)) | Never | Kept; the call record says transcript only |
 
-The setup wizard's "Call recording" step says the same in three lines: "Phone: audio can be recorded through the carrier.", "Browser voice: transcript only.", "Terminal: transcript only."
+The setup wizard's "Call recording" step says the same in four lines: "Phone: audio can be recorded through the carrier.", "Browser voice: transcript only.", "Terminal: transcript only.", "Text channels: transcript only."
 
 - **Audio is the carrier's recording, not Cardea's.** No audio passes through Cardea or is stored by it. When audio is on, Cardea asks the carrier to record the call (both sides, as two channels) under the operator's own carrier account, and keeps only the carrier's recording id with the call record (`calls.show` returns it with `read_sensitive`). Listening to, downloading and deleting the audio is done in the carrier's console.
 - **The transcript stays on this machine**, in the receptionist's own file, written once at the end of the call. Each call record carries `recording_mode` (`audio` or `transcript_only`) and `recording_state` (`on`, `off` or `stopped`).

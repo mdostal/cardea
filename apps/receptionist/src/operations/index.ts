@@ -13,9 +13,9 @@ import {
 } from './ops/calls-live.js';
 import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
-import { doctorRunOperation } from './ops/doctor.js';
+import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
-import { KNOWLEDGE_OPERATIONS } from './ops/knowledge.js';
+import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
 import {
   receptionistBackupOperation,
   receptionistReleaseOperation,
@@ -64,6 +64,7 @@ export const ALL_OPERATIONS = [
   settingsInstallSetOperation,
   statusGetOperation,
   doctorRunOperation,
+  doctorFixOperation,
   tokenRotateOperation,
   approvalsListOperation,
   messagesListOperation,
@@ -82,6 +83,7 @@ export const ALL_OPERATIONS = [
   callsLiveReleaseOperation,
   callsLiveForwardOperation,
   callsLiveEndOperation,
+  knowledgePublicOperation,
   wizardNextOperation,
   numbersSearchOperation,
   numbersBuyOperation,

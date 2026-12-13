@@ -307,10 +307,11 @@ export async function removeReceptionist(
     if (input.hooks?.stopAdapters) {
       await input.hooks.stopAdapters(slug);
     }
-    // The calls that just ended wrote their records; count them, and name any that did not.
+    // The calls that just ended wrote their records; count them, and name any that did not. Counted even
+    // when no session is named: a call can end before the service was first asked what is live.
     const sessions = drained?.sessions ?? [];
     const callsNotKept = await sessionsWithoutRecord(dirCheck.dir, sessions);
-    if (sessions.length > 0) ({ counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir));
+    ({ counts, providerRecordings } = await readCountsIfPresent(dirCheck.dir));
 
     // 4. Delete `<home>/receptionists/<slug>/` (contained, no symlinks).
     await input.hooks?.onBeforeDeleteDir?.(dirCheck.dir);

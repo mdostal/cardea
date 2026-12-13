@@ -2,7 +2,8 @@
 // identity is keyed on the contact, never on a channel session.
 
 export type ChannelKind = 'message' | 'live';
-export type ChannelFeature = 'text' | 'audio' | 'dtmf' | 'threads' | 'can_join_meeting';
+/** `edits` and `progress` (c4-channel-message-contract): a text channel reports edits, or shows that a reply is being written. */
+export type ChannelFeature = 'text' | 'audio' | 'dtmf' | 'threads' | 'can_join_meeting' | 'edits' | 'progress';
 
 /** What a `channel` adapter can do; the application adds it to that adapter's descriptor. */
 export interface ChannelTraits {

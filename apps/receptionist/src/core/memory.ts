@@ -44,7 +44,9 @@ export function createLiveMemory(resolver: Resolver) {
       }),
       features: () => Object.freeze({ graph: false, search: false, erase: false, export: false }),
     };
-    const reader = guardedPublicReader(async () => live);
+    // The live memory declares no search, so its reader offers none.
+    const { list, get } = guardedPublicReader(async () => live);
+    const reader = Object.freeze({ list, get });
     return Object.freeze({ ...live, public: () => reader });
   }
   return {

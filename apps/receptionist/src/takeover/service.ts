@@ -16,7 +16,7 @@ import type { Clock } from '@cardea/conversation';
 import {
   type ForwardResult,
   type LiveChannelAdapter,
-  type MessageChannelAdapter,
+  type MessageKindChannel,
   OPERATOR_ENDED,
   type VoiceRuntimeAdapter,
 } from '../contracts/index.js';
@@ -62,7 +62,7 @@ export function callOutput(
 }
 
 /** The output of a text channel: lines are sent, an end is the closing line, and a forward is simulated. */
-export function messageOutput(channel: MessageChannelAdapter): OperatorOutput {
+export function messageOutput(channel: Pick<MessageKindChannel, 'send'>): OperatorOutput {
   return {
     operatorSpeech: channel.send !== undefined,
     async speak(sessionId, text) {

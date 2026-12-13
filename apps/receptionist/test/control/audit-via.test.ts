@@ -40,7 +40,7 @@ const CONTACT = {
 };
 
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
-const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> }> = {
+const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
     input: { receptionist: 'studio', brand: 'Example Studio', blurb: 'Test receptionist' },
     output: { home: '/tmp/home', receptionist: 'studio', created: ['home'], existed: [], next: 'cardea start' },
@@ -83,6 +83,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'settings.install.set': {
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
     output: { setting: 'public_base_url', changed: true, next: 'cardea settings install show' },
+  },
+  'doctor.fix': {
+    input: {},
+    output: [{ level: 'ok', message: 'studio: the public knowledge was up to date (0 entries).' }],
   },
   'token.rotate': {
     input: { confirm: 'rotate', scope: 'read' },

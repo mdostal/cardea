@@ -6,6 +6,7 @@ import {
   knowledgeAddOperation,
   knowledgeImportOperation,
   knowledgeListOperation,
+  knowledgePublicOperation,
   knowledgeRemoveOperation,
   knowledgeSearchOperation,
   knowledgeShowOperation,
@@ -62,6 +63,7 @@ export function registerCommands(program: Command): void {
       { flags: '--public', field: 'public', description: 'only public entries' },
     ],
   });
+  registerOperationCommand(knowledge, knowledgePublicOperation, { name: 'public', arguments: [slugArg] });
   registerOperationCommand(knowledge, knowledgeShowOperation, { name: 'show', arguments: [slugArg, idArg] });
   registerOperationCommand(knowledge, knowledgeSearchOperation, {
     name: 'search',
