@@ -33,6 +33,10 @@ describe('audit (B2.5)', () => {
       // Set only on adapter_selected rows (0002_adapter_selected.sql); both are checked ids.
       ['session_id', 'TEXT'],
       ['adapter_id', 'TEXT'],
+      ['subject_id', 'TEXT'],
+      ['outcome_kind', 'TEXT'],
+      ['runtime_id', 'TEXT'],
+      ['model_id', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -45,6 +49,10 @@ describe('audit (B2.5)', () => {
         receptionist_id: a.id,
         session_id: null,
         adapter_id: null,
+        subject_id: null,
+        outcome_kind: null,
+        runtime_id: null,
+        model_id: null,
       },
     ]);
 

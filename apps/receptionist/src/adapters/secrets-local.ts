@@ -5,6 +5,17 @@
 // `secrets.env`. Every file it reads must be mode 0600 or tighter (no group or other bits); a looser
 // file is refused with a message naming the fix. `set` and `delete` change only `secrets.env` lines and
 // keep every other line, the operator token included. Values never appear in a message.
+//
+// A value is any single line (PANT-2344). `secrets.env` holds it in one of two forms:
+//   NAME=value        plain: everything after the first `=`, with the line's outer whitespace trimmed.
+//                     This is the only form earlier versions wrote, and it is still written whenever
+//                     the value reads back unchanged from it (`=`, `/`, `+`, `#`, quotes and inner
+//                     spaces all do).
+//   NAME=="escaped"   quoted: `=` and a JSON string literal. Written when the plain form would change
+//                     the value: outer whitespace, a control character, an unpaired surrogate, or a
+//                     value that itself starts with `="`.
+// Earlier versions refused `=` in a value, so no line they wrote starts its value with `="`, and every
+// file they wrote reads as before. A line that starts with `="` but is not a JSON string is read as plain.
 import { randomBytes } from 'node:crypto';
 import {
   closeSync,
@@ -76,7 +87,58 @@ function readPrivateFile(path: string, opts: { noFollow?: boolean } = {}): strin
   }
 }
 
-/** One `NAME=value` line, or undefined for a blank line, a comment or a line with no `=`. */
+const QUOTED_PREFIX = '="';
+
+/** True for a C0 or C1 control character, DEL and the Unicode line and paragraph separators. */
+function isControl(code: number): boolean {
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+}
+
+/** True when the value holds a control character or a surrogate with no partner (which UTF-8 cannot keep). */
+function hasUnsafeCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (isControl(code)) return true;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+      i++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) return true;
+  }
+  return false;
+}
+
+/** True when the plain `NAME=value` form would not read back as exactly `value`. */
+function needsQuoting(value: string): boolean {
+  return value !== value.trim() || value.startsWith(QUOTED_PREFIX) || hasUnsafeCharacter(value);
+}
+
+/** The text after `NAME=` for a value: the value itself, or `=` and a JSON string literal on one line. */
+function encodeValue(value: string): string {
+  if (!needsQuoting(value)) return value;
+  // JSON.stringify escapes `"`, `\\`, the C0 controls and unpaired surrogates; the rest are escaped here.
+  let literal = '';
+  for (const ch of JSON.stringify(value)) {
+    const code = ch.charCodeAt(0);
+    literal += ch.length === 1 && isControl(code) ? `\\u${code.toString(16).padStart(4, '0')}` : ch;
+  }
+  return `=${literal}`;
+}
+
+/** The value held by the text after `NAME=`. Never throws: text that is not a quoted value is plain. */
+function decodeValue(raw: string): string {
+  if (raw.startsWith(QUOTED_PREFIX) && raw.endsWith('"')) {
+    try {
+      const parsed: unknown = JSON.parse(raw.slice(1));
+      if (typeof parsed === 'string') return parsed;
+    } catch {
+      // Not a quoted value. The parser's message may quote the text, so it is dropped.
+    }
+  }
+  return raw;
+}
+
+/** The name and raw text of one `NAME=...` line, or undefined for a blank line, a comment or a line with no `=`. */
 function lineEntry(line: string): [string, string] | undefined {
   const trimmed = line.trim();
   if (trimmed === '' || trimmed.startsWith('#')) return undefined;
@@ -88,7 +150,7 @@ function lookupLine(text: string, name: string): string | undefined {
   let found: string | undefined;
   for (const line of text.split('\n')) {
     const entry = lineEntry(line);
-    if (entry !== undefined && entry[0] === name) found = entry[1];
+    if (entry !== undefined && entry[0] === name) found = decodeValue(entry[1]);
   }
   return found;
 }
@@ -152,7 +214,7 @@ export function createLocalSecretBackend(opts: LocalSecretBackendOptions): Secre
       assertSecretValue(value);
       rewrite((lines) => {
         const kept = lines.filter((line) => lineEntry(line)?.[0] !== name);
-        return [...kept, `${name}=${value}`];
+        return [...kept, `${name}=${encodeValue(value)}`];
       });
     },
 

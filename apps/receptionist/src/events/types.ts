@@ -109,6 +109,17 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ turn: count(), by }),
     untrusted: untrusted({ text: z.union([untrustedSchema('assistant'), untrustedSchema('operator')]) }),
   },
+  'reply.translated': {
+    // What was actually spoken when reply translation is on (ui-translation): the translation, or the
+    // original guarded reply (`reply.spoken`) with the reason it was used instead.
+    data: z.strictObject({
+      turn: count(),
+      language: eventId(),
+      spoken: z.enum(['translation', 'original']),
+      fallback: z.enum(['guard_refused', 'unsupported_language', 'translation_failed']).optional(),
+    }),
+    untrusted: untrusted({ text: untrustedSchema('translation') }),
+  },
   'action.decided': {
     data: z.strictObject({
       action: z.enum(['forward', 'take_message', 'end']),

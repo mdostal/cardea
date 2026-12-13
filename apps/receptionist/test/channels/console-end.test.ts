@@ -1,0 +1,40 @@
+// S1.34 (s1-console-channel): a console session ends on end of input (the
+// caller hung up) or through the silence limit, never by hanging open.
+import { describe, expect, it } from 'vitest';
+import { conversationFixture, fakeClock, runScriptedConversation } from '../support/scripted-conversation.js';
+
+describe('console session end', () => {
+  it('EOF hangs up', async () => {
+    const run = await runScriptedConversation(conversationFixture('caller-hangs-up.convo.yaml'));
+    expect(run.outcome).toEqual({ kind: 'ended', why: 'caller_hung_up' });
+    expect(run.lines.at(-1)).toBe('ended (caller hung up)');
+  });
+
+  it('silence limit ends the session', async () => {
+    const fake = fakeClock();
+    let release: (() => void) | undefined;
+    // Input that never ends: the caller says one thing, then goes quiet.
+    async function* quietCaller(): AsyncIterable<string> {
+      yield 'Hello?';
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    const running = runScriptedConversation(conversationFixture('caller-hangs-up.convo.yaml'), {
+      clock: fake.clock,
+      timers: fake.timers,
+      lines: quietCaller(),
+    });
+    // Let the first turn run, then move the clock past the silence limit.
+    for (let i = 0; i < 20 && fake.activeTimers() === 0; i++) await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 20));
+    fake.elapse(16_000);
+    const run = await running;
+    release?.();
+
+    expect(run.outcome).toMatchObject({ kind: 'message_taken', why: 'limit_reached' });
+    expect(run.transcript).toContain('I am sorry, I have to end the call now. Goodbye.');
+    expect(run.lines.at(-1)?.startsWith('  ') || run.lines.at(-1)?.startsWith('message taken')).toBe(true);
+    expect(fake.activeTimers()).toBe(0);
+  });
+});

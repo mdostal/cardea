@@ -1,0 +1,30 @@
+// `cardea calls …`: thin wrappers over the calls operations (s1-call-records-ops).
+import type { Command } from 'commander';
+import { registerOperationCommand } from '../../operations/commander.js';
+import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';
+import { callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
+
+const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
+
+export function registerCommands(program: Command): void {
+  const calls = program.command('calls').description("Read a receptionist's call records, live calls and call events.");
+  registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
+  registerOperationCommand(calls, callsShowOperation, {
+    name: 'show',
+    arguments: [slugArg, { name: 'id', field: 'id', description: 'the call id, from cardea calls list' }],
+  });
+  registerOperationCommand(calls, callsLiveListOperation, { name: 'live', arguments: [slugArg] });
+  registerOperationCommand(calls, callsEventsOperation, {
+    name: 'events',
+    arguments: [
+      slugArg,
+      { name: 'id', field: 'session_id', description: 'the live session or call id, from cardea calls live or list' },
+    ],
+    options: [
+      { flags: '--after-seq <n>', field: 'after_seq', description: 'only events after this sequence number' },
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many events (1-500, default 50)' },
+      { flags: '--wait-ms <ms>', field: 'wait_ms', description: 'wait up to this long for a new event (max 20000)' },
+    ],
+    follow: { flags: '--follow', description: 'keep reading new events until the call ends', ...callsEventsFollow },
+  });
+}
