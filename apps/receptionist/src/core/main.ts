@@ -11,6 +11,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import type { ConnectedChannelView } from '../channels/connected.js';
+import { createNoticeDispatcher } from '../channels/notices.js';
 import { createChannelsServices } from '../channels/services.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
@@ -384,6 +385,27 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         }),
   };
   const records = createCallRecordsService();
+  // One notice per taken message, or per conversation that needs the operator, to every running
+  // operator-only channel (channels plan 4.3). The caller's text only with `notices.include_summary`.
+  let operatorUrl: string | undefined;
+  const notices =
+    connected === undefined
+      ? undefined
+      : createNoticeDispatcher({
+          bus,
+          channelsOf: (slug) => connected.get(slug),
+          async includeSummary(slug) {
+            const stored = await receptionistSettings(home, slug as Slug);
+            return stored.ok && stored.settings.document.notices?.include_summary === true;
+          },
+          async summary(slug, messageId) {
+            const parsed = parseSlug(slug);
+            if (!parsed.ok) return undefined;
+            return (await (await records.callRecords(home, parsed.slug)).getMessage(messageId))?.summary;
+          },
+          operatorUrl: () => operatorUrl,
+          warn: (fields, message) => logger.warn(fields, message),
+        });
   const streams = createEventStream({
     bus,
     journal,
@@ -490,6 +512,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   } catch (error) {
     streams.dispose();
     await talk?.dispose().catch(() => undefined);
+    notices?.close();
     await connected?.close().catch(() => undefined);
     live.close();
     journal.close();
@@ -497,8 +520,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     throw error;
   }
 
+  operatorUrl = urlOf(listeners.operator);
   return {
-    operatorUrl: urlOf(listeners.operator),
+    operatorUrl,
     ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
     receptionists,
     // Without the public listener nothing can reach a routed adapter.
@@ -515,7 +539,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
         await talk?.dispose();
-        // Each connected channel's signal is aborted once; its open sessions finish and are recorded.
+        // Each connected channel's signal is aborted once; its open sessions finish and are recorded,
+        // and the notices of their outcomes are sent before the channels go.
+        await notices?.settled();
+        notices?.close();
         await connected?.close();
         await closePublicSide();
         journal.close();

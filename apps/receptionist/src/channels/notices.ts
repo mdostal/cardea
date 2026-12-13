@@ -1,0 +1,128 @@
+// Notices to the operator's own channels (channels plan 4.3). A dispatcher subscribed to the
+// conversation outcomes of the process sends one notice per taken message, or per conversation that
+// needs attention, on any channel, to every running `operator_only` channel whose adapter has
+// `notify`. A notice holds the outcome kind, the time, the channel and a link to the operator UI;
+// the caller's text only when the receptionist's `notices.include_summary` is on (a protected key,
+// default off), as plain text capped at 500 characters. One notice per outcome, never per turn.
+//
+// A notice is sent after the outcome is stored and never awaited by the conversation: a `notify` that
+// throws is logged without any text and changes nothing. Text written back to a notice is never a
+// command; nothing here reads it.
+import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
+import type { ConnectedChannels } from './connected.js';
+
+/** The longest summary a notice carries, in characters (code points). */
+export const NOTICE_SUMMARY_MAX = 500;
+
+/** Why a conversation that ended without a message still needs the operator. */
+const ATTENTION = new Set(['forward_failed', 'operator_unavailable', 'limit_reached']);
+
+export interface NoticeDeps {
+  bus: Pick<ConversationEventBus, 'subscribeAll'>;
+  /** The running connected channels of a receptionist. */
+  channelsOf(slug: string): Pick<ConnectedChannels, 'running'> | undefined;
+  /** Whether the receptionist's `notices.include_summary` is on as stored now. */
+  includeSummary(slug: string): Promise<boolean>;
+  /** The stored summary of a taken message; read only when the summary is on. */
+  summary?(slug: string, messageId: string): Promise<string | undefined>;
+  /** The operator UI's address, for the link. */
+  operatorUrl?(): string | undefined;
+  /** Receives failures; never given anything a party wrote. */
+  warn(fields: { receptionist: string; channel: string; error?: unknown }, message: string): void;
+}
+
+export interface NoticeDispatcher {
+  /** Resolves once every notice begun so far has been sent or has failed (tests, drain). */
+  settled(): Promise<void>;
+  close(): void;
+}
+
+/** What a notice is about, from one `session.ended` event; undefined when it needs no notice. */
+export function noticeKind(event: ConversationEvent): 'message_taken' | 'needs_attention' | undefined {
+  if (event.type !== 'session.ended') return undefined;
+  if (event.data.outcome === 'message_taken') return 'message_taken';
+  const why = event.data.why;
+  if (why !== undefined && (ATTENTION.has(why) || why.startsWith('limit_') || why.startsWith('guard_')))
+    return 'needs_attention';
+  return undefined;
+}
+
+/** A summary as a notice carries it: one plain line, no control characters, capped. */
+export function plainSummary(text: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
+  const flat = text.replace(/[\u0000-\u001F\u007F-\u009F؜‎‏‪-‮⁦-⁩]+/g, ' ').trim();
+  const chars = Array.from(flat);
+  return chars.length <= NOTICE_SUMMARY_MAX ? flat : `${chars.slice(0, NOTICE_SUMMARY_MAX - 1).join('')}…`;
+}
+
+export function noticeText(
+  kind: 'message_taken' | 'needs_attention',
+  event: ConversationEvent,
+  link: string | undefined,
+  summary: string | undefined,
+): string {
+  const what = kind === 'message_taken' ? 'A message was taken' : 'A conversation needs your attention';
+  const lines = [`${what} on ${event.channel.id} at ${event.at}.`];
+  if (link !== undefined) lines.push(link);
+  if (summary !== undefined && summary !== '') lines.push(`Summary: ${plainSummary(summary)}`);
+  return lines.join('\n');
+}
+
+export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
+  const pending = new Set<Promise<void>>();
+
+  const send = async (event: ConversationEvent, kind: 'message_taken' | 'needs_attention'): Promise<void> => {
+    const slug = event.scopeId;
+    const targets = (deps.channelsOf(slug)?.running('operator_only') ?? []).filter(
+      ({ instance }) => typeof instance.notify === 'function',
+    );
+    if (targets.length === 0) return;
+    let summary: string | undefined;
+    const messageId = event.type === 'session.ended' ? event.data.messageId : undefined;
+    try {
+      if (messageId !== undefined && deps.summary !== undefined && (await deps.includeSummary(slug))) {
+        summary = await deps.summary(slug, messageId);
+      }
+    } catch (error) {
+      deps.warn({ receptionist: slug, channel: event.channel.id, error }, 'notice summary could not be read');
+    }
+    const base = deps.operatorUrl?.();
+    // The operator UI's own pages: the messages list, or the call when it was stored.
+    const callId = event.type === 'session.ended' ? event.data.callId : undefined;
+    const link =
+      base === undefined
+        ? undefined
+        : `${base.replace(/\/$/, '')}/ui/${
+            kind === 'message_taken' || callId === undefined ? 'messages' : `calls/${encodeURIComponent(callId)}`
+          }`;
+    const text = noticeText(kind, event, link, summary);
+    await Promise.all(
+      targets.map(async ({ id, instance }) => {
+        try {
+          await instance.notify?.({ text });
+        } catch (error) {
+          // The adapter's error, never the notice: the notice may hold the summary.
+          deps.warn(
+            { receptionist: slug, channel: id, error: error instanceof Error ? error.name : 'error' },
+            'notice not sent',
+          );
+        }
+      }),
+    );
+  };
+
+  const unsubscribe = deps.bus.subscribeAll((event) => {
+    const kind = noticeKind(event);
+    if (kind === undefined) return;
+    const job = send(event, kind).catch(() => undefined);
+    pending.add(job);
+    void job.finally(() => pending.delete(job));
+  });
+
+  return {
+    async settled() {
+      while (pending.size > 0) await Promise.all([...pending]);
+    },
+    close: unsubscribe,
+  };
+}
