@@ -28,6 +28,7 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
     'Stop recording a live call: the audio recording stops and no more of the conversation is kept. It cannot be started again.',
   input: stopInput,
   output: stopOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   confirm: {
     required: () => true,

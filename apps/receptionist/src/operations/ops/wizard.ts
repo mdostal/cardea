@@ -167,6 +167,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     'Show the next setup wizard step for the answers so far, with progress and which protected values are held. Never takes a protected value.',
   input: nextInput,
   output: nextOutput,
+  surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
   async handler(ctx, input): Promise<NextOutput> {
     const { registry, secretPresent } = wizardServices(ctx);

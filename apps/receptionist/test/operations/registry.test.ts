@@ -61,6 +61,7 @@ function op(overrides: Partial<AnyOperation>): AnyOperation {
     description: 'An example operation.',
     input: z.strictObject({}),
     output: z.strictObject({}),
+    surfaces: { cli: true, api: true, mcp: true },
     scopes: ['read'],
     handler: async () => ({}),
     ...overrides,

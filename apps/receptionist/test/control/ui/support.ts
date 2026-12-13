@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { expect } from 'vitest';
 import { cliServices } from '../../../src/cli/services.js';
+import { createApiPlugin } from '../../../src/control/api/plugin.js';
 import { createOperatorUi } from '../../../src/control/ui/mount.js';
 import { recordUiAudit } from '../../../src/core/main.js';
 import type { HomePath } from '../../../src/home/resolve.js';
@@ -83,12 +84,11 @@ export function uiServer(
       port: 0,
       logger: opts.log ?? captureLogger().log,
       api: { readToken: createTokenReader(secretsPath(home)), listReceptionists: async () => [] },
+      control: createApiPlugin(operations, { home, services: cliServices() }),
       ui: createOperatorUi({
         home,
         env: opts.env ?? {},
         bindHost: '127.0.0.1',
-        registry: operations,
-        services: cliServices(),
         audit: (kind) => recordUiAudit(home, kind),
         ...(opts.dist === undefined ? {} : { dist: opts.dist }),
         ...(opts.clock === undefined ? {} : { clock: opts.clock }),
