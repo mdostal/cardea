@@ -33,7 +33,7 @@ The bus validates every event against its schema before it numbers it; an event 
 | `forward.attempted` | `targetId`, `mode` (`cold` or `warm`), `by` | none |
 | `forward.result` | `targetId`, `mode`, `reached` (`yes`, `no`, `unknown`), `failed` (the channel threw) | none |
 | `message.taken` | `messageId`, `why` | `callerName`, `callbackNumber`, `reason`, `note`, `summary` |
-| `recording.state` | `from`, `to` (`recording`, `transcript_only` or `stopped`), `reason` (`caller_request`, `operator`, `carrier_failed`, or after a stop `carrier_unconfirmed` and `carrier_confirmed`) | none |
+| `recording.state` | `from`, `to` (`recording`, `transcript_only` or `stopped`), `reason` (`caller_request`, `operator`, `carrier_failed`, or after a stop `carrier_unconfirmed`, `carrier_confirmed` and `carrier_never_confirmed`) | none |
 | `takeover.state` | `mode`, `action`, `operatorSessionId` | none |
 | `translation.ready` | `ofSeq` (the event translated), `language` | `text`: the translation |
 | `channel.note` | `note` (`reply_cut`, `inbound_cut`, `edit_replaced`, `edited_after_answer`, `deleted_after_answer`), optional `parts` | none: a text channel cut a reply or a message, or an edit or deletion arrived ([channels](channels.md)) |

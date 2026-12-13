@@ -25,6 +25,7 @@ export const REASONS: Record<string, string> = {
   carrier_failed: 'the carrier did not record',
   carrier_unconfirmed: 'the carrier did not confirm',
   carrier_confirmed: 'the carrier confirmed',
+  carrier_never_confirmed: 'the carrier never confirmed',
   limit_reached: 'limit reached',
   caller_chose: 'caller chose',
   operator: 'operator',
@@ -96,6 +97,8 @@ export function eventLineText(line: EventLine): string {
       if (line.code === 'carrier_unconfirmed') return 'the carrier has not confirmed that the recording stopped';
       if (line.code === 'caller_final') return 'the caller asked not to be recorded';
       if (line.code === 'carrier_confirmed') return 'the carrier confirmed that the recording stopped';
+      if (line.code === 'carrier_never_confirmed')
+        return 'the carrier never confirmed that the audio recording stopped';
       return line.code === 'transcript_only' ? 'the carrier did not start the recording' : 'recording on';
     case 'takeover':
       if (line.code === 'take') return 'operator took over';
