@@ -3,7 +3,7 @@
 # Build and run (README, "Container"):
 #   docker build -t cardea:dev .
 #   docker volume create cardea-data
-#   docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+#   docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --no-record-audio
 #   docker run -d --name cardea --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v cardea-data:/data cardea:dev
 #
 # No port is published by default and this file has no EXPOSE. If a port must be published, publish

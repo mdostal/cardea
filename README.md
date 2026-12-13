@@ -212,7 +212,7 @@ The same service runs from a container built from this repository (`Dockerfile`)
 ```sh
 docker build -t cardea:dev .
 docker volume create cardea-data
-docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --no-record-audio
 docker run -d --name cardea --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v cardea-data:/data cardea:dev
 docker exec cardea cardea status                 # studio: ready
 docker exec cardea cardea token show --header-file /tmp/auth.hdr   # once the token commands land (PANT-2214)
@@ -226,6 +226,12 @@ docker stop cardea                               # SIGTERM stops the service
 - The health check runs the container's own `node` against `/health`; the image has no curl or wget.
 
 If a port must be published, publish it only to the host's loopback, as `-p 127.0.0.1:8752:8752`, never to every address.
+
+### Container check
+
+`npm run container:check` (`scripts/container-check`) builds the image and runs it the way shown above, against a fresh named volume, then checks from inside the container: the health check command succeeds when run through `exec`, `/api/v1/status` answers 401 without the operator token and 200 with it, the service runs as uid `10001` with every capability dropped, no privilege gain, a read-only root and no published port, `/data` belongs to `10001` with `0700` directories and `0600` files, `.env*`, `.git` and `.pHive` are absent from the image, and the operator token created by `init` appears in no image layer, history entry or image config. It never prints the token. The container, the volume and the test image are removed afterwards, also when a check fails. The last line reports the build and run time in seconds.
+
+`scripts/verify` runs it after the smoke steps. It uses `CARDEA_CONTAINER_ENGINE` when set, otherwise `docker`, otherwise `podman`. When no engine is installed, or the one found does not answer (`docker info` fails, for example because the daemon is not running), it prints `container-check: skipped: no container engine (...)` and passes; nothing turns that skip into a failure, so check the `verify` output for the notice. `CARDEA_CONTAINER_ENGINE=none` forces the skip.
 
 ## Security notes
 
