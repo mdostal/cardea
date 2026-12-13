@@ -28,8 +28,11 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'identity',
       'type',
       'adapters.memory',
-      'adapters.numbers',
+      'screening',
+      'forward_target',
       'recording',
+      'reach',
+      'adapters.numbers',
       'review',
       'apply',
       'verify',
@@ -37,39 +40,48 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(first.next?.id).toBe('identity');
     expect(first.next?.fields.map((f) => f.name)).toEqual(['slug', 'brand', 'blurb']);
 
-    // Identity, type, adapter choices, the chosen adapters' steps, recording, review, apply, verify.
+    // Identity, type, the adapter choices that are not about reaching it and their steps, screening,
+    // the forward target, recording, how people reach it, those adapters' choices and steps, review,
+    // apply, verify.
     const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
     expect(ids(full.steps)).toEqual([
       'identity',
       'type',
       'adapters.memory',
-      'adapters.numbers',
       'memory.builtin.info',
+      'screening',
+      'forward_target',
+      'recording',
+      'reach',
+      'adapters.numbers',
       'numbers.alpha.account',
       'numbers.alpha.region',
-      'recording',
       'review',
       'apply',
       'verify',
     ]);
     // An adapter's fields sit under the adapter's id in the answers document.
-    expect(full.steps[5]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
+    expect(full.steps[9]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
 
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
     expect(walk(IDENTITY)).toBe('type');
     expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('adapters.memory');
-    expect(walk({ ...IDENTITY, type: 'incoming-calls', 'adapters.memory': 'memory.builtin' })).toBe('adapters.numbers');
-    expect(walk(CHOSEN)).toBe('numbers.alpha.account');
-    const account = { ...CHOSEN, 'numbers.alpha.ACCOUNT_KEY': '[provided]', 'numbers.alpha.plan': 'local' };
+    const memory = { ...IDENTITY, type: 'incoming-calls', 'adapters.memory': 'memory.builtin' };
+    expect(walk(memory)).toBe('screening');
+    const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '' };
+    expect(walk(screened)).toBe('forward_target');
+    const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
+    expect(walk(forwarded)).toBe('recording');
+    const recorded = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
+    expect(walk(recorded)).toBe('reach');
+    const reached = { ...recorded, 'reach.phone': false };
+    expect(walk(reached)).toBe('adapters.numbers');
+    const chosen = { ...reached, 'adapters.numbers': 'numbers.alpha' };
+    expect(walk(chosen)).toBe('numbers.alpha.account');
+    const account = { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[provided]', 'numbers.alpha.plan': 'local' };
     expect(walk(account)).toBe('numbers.alpha.region');
-    expect(walk({ ...account, 'numbers.alpha.region': 'ny' })).toBe('recording');
-    const done = {
-      ...account,
-      'numbers.alpha.region': 'ny',
-      'recording.audio_default': true,
-      'recording.announce': true,
-    };
+    const done = { ...account, 'numbers.alpha.region': 'ny' };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.

@@ -2,6 +2,7 @@ import { type AddressInfo, connect } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import { ADAPTERS } from '../../src/adapters/index.js';
 import { type ListenConfig, ListenConfigError, resolveListenConfig } from '../../src/core/listen-config.js';
 import { createAdapterMechanism, startService } from '../../src/core/main.js';
 import { createOperatorToken } from '../../src/home/token.js';
@@ -264,8 +265,13 @@ describe('R0.7 listeners and trust boundary', () => {
     expect(off.publicUrl).toBeUndefined();
     expect(await audit()).toEqual([]);
 
-    // A public port alone does not open the listener: no adapter of this build declares routes.
-    const unused = await startService({ home, logger: log, config: BOTH });
+    // A public port alone does not open the listener: here no adapter declares routes.
+    const unused = await startService({
+      home,
+      logger: log,
+      config: BOTH,
+      mechanism: createAdapterMechanism({ env: {}, adapters: ADAPTERS.filter((adapter) => !adapter.routes?.length) }),
+    });
     track(unused.listeners.operator);
     expect(unused.publicUrl).toBeUndefined();
     expect(await audit()).toEqual([]);

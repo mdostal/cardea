@@ -25,7 +25,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
         'receptionist: studio',
         'created: home, registry, operator token, receptionist',
         'existed: none',
-        'unavailable: stt, tts, channel, calendar, email',
+        'unavailable: stt, tts, calendar, email',
         'problems: none',
         'Next: cardea receptionist list',
         '',
@@ -39,10 +39,18 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'type',
       'adapters.memory',
       'adapters.llm',
+      'adapters.translation',
+      'screening.fit_criteria',
+      'screening.greeting',
+      'forward.number',
+      'forward.label',
+      'recording.audio_default',
+      // "No" here: the phone channel is not asked about. The numbers adapter is, only because this
+      // home's registry holds a second, test-only one; the voice runtime is, because the build has
+      // one for voice in a browser too.
+      'reach.phone',
       'adapters.numbers',
       'adapters.voice_runtime',
-      'adapters.translation',
-      'recording.audio_default',
     ]);
     expect(prompter.problems).toEqual([]);
     expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');

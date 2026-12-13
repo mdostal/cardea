@@ -105,6 +105,8 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     ).toEqual([
       ['settings_changed', 'recording.audio_default', 'not_chosen', 'true', 'cli', OS_USER],
       ['adapter_changed', 'adapters.numbers', 'none', 'numbers.alpha', 'cli', OS_USER],
+      // The screening rules are audited by their key alone.
+      ['settings_changed', 'response_rules.screening', null, null, 'cli', OS_USER],
     ]);
 
     // The values are where the adapter reads them: its own names in the home's secrets.env, mode 0600.
@@ -305,6 +307,11 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'adapters.numbers': 'numbers.alpha',
         'numbers.alpha.ACCOUNT_KEY': '[provided]',
         'numbers.alpha.plan': 'national',
+        'screening.fit_criteria': '',
+        'screening.greeting': '',
+        'forward.number': '',
+        'forward.label': 'the owner',
+        'reach.phone': false,
       },
       secrets: new Map([['numbers.alpha.ACCOUNT_KEY', Secret.of(HANDED)]]),
     });
