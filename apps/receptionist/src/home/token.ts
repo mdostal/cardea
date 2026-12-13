@@ -435,6 +435,94 @@ function writeSecretValue(home: HomePath, key: string, token: string): void {
   }
 }
 
+function removeSecretValue(home: HomePath, key: string): boolean {
+  const target = secretsPath(home);
+  if (!existsSync(target)) return false;
+  const existing = readFileSync(target, 'utf8');
+  if (!parseEnv(existing).has(key)) return false;
+  const kept = existing
+    .split('\n')
+    .filter((line, i, all) => !(i === all.length - 1 && line === '') && !isEntryOf(line, key));
+  const text = kept.length === 0 ? '' : `${kept.join('\n')}\n`;
+  const temp = join(home, `.${SECRETS_FILE}.${randomBytes(8).toString('hex')}.tmp`);
+  const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
+  try {
+    try {
+      if (text !== '') writeSync(fd, text);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, target);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+  return true;
+}
+
+export type TokenScopeName = 'operator' | 'read' | 'mcp';
+
+/**
+ * Reads the secret for a named token record (such as `read` or `mcp`) from `<home>/secrets.env`
+ * after confirming its metadata exists in `<home>/tokens.json`. Throws, naming the command to
+ * create it, when the record is missing.
+ */
+export function readTokenRecord(home: HomePath, name: string): Secret {
+  const records = parseTokenRecords(readPrivateFile(home, TOKENS_FILE));
+  if (!records.some((t) => t.name === name)) {
+    throw new Error(`No ${name} token in ${home}. Run \`cardea token rotate --scope ${name}\` to create one.`);
+  }
+  const target = secretsPath(home);
+  const key = tokenSecretKey(name);
+  const value = existsSync(target) ? parseEnv(readFileSync(target, 'utf8')).get(key) : undefined;
+  if (value === undefined || value === '') {
+    throw new Error(`No ${name} token in ${target}. Run \`cardea token rotate --scope ${name}\` to create one.`);
+  }
+  return Secret.of(value);
+}
+
+/**
+ * Revokes a named token record (such as `mcp` or `read`) by removing its metadata from
+ * `<home>/tokens.json` and its secret from `<home>/secrets.env`. Other records are untouched.
+ * Returns true when a record was removed.
+ */
+export function revokeTokenRecord(home: HomePath, name: string): boolean {
+  const key = tokenSecretKey(name);
+  return withHomeLock(home, TOKENS_FILE, () => {
+    const records = parseTokenRecords(readPrivateFile(home, TOKENS_FILE));
+    const kept = records.filter((t) => t.name !== name);
+    const removedMeta = kept.length !== records.length;
+    if (removedMeta) {
+      writePrivateFile(home, TOKENS_FILE, `${JSON.stringify({ version: 1, tokens: kept }, null, 2)}\n`);
+    }
+    const removedSecret = removeSecretValue(home, key);
+    return removedMeta || removedSecret;
+  });
+}
+
+/**
+ * Creates or replaces the token for `scope`: `operator` rotates `CARDEA_OPERATOR_TOKEN`; `read`
+ * creates/replaces the read-only token record (`scopes: ['read']`); `mcp` creates/replaces the
+ * separate `mcp` token record (default `scopes: ['read']`). Rotating one never changes another.
+ */
+export function rotateScopedToken(
+  home: HomePath,
+  scope: TokenScopeName = 'operator',
+  opts?: { scopes?: readonly OperationScope[]; receptionists?: 'all' | readonly string[] },
+): { tokenId: string } {
+  if (scope === 'operator') {
+    return rotateToken(home, OPERATOR_TOKEN_KEY);
+  }
+  const scopes: readonly OperationScope[] = scope === 'read' ? ['read'] : (opts?.scopes ?? ['read']);
+  const { record } = createTokenRecord(home, {
+    name: scope,
+    scopes,
+    receptionists: opts?.receptionists ?? 'all',
+  });
+  return { tokenId: record.id };
+}
+
 /**
  * Creates or replaces a named token record (such as `read`): writes its metadata (no secret value)
  * to `<home>/tokens.json` (0600) and stores its 256-bit secret in `<home>/secrets.env` under a
