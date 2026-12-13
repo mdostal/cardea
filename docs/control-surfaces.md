@@ -29,6 +29,16 @@ Later F6b stories import only from `apps/receptionist/src/control/mcp/sdk.ts`:
   - `close(): Promise<void>`
 - Types: `McpToolDefinition`, `McpToolResult`, `McpStdioHandle`
 
+## Operator API guards
+
+Every route on the operator listener (including `/health`, `/api/v1/*` and `/mcp`) passes through shared guards registered on the root instance (`apps/receptionist/src/control/guards.ts`, with `skip-override` so encapsulation cannot bypass them):
+
+- **Bearer authentication (B6b.3).** Tokens are accepted only from the `Authorization: Bearer <token>` header. Missing, wrong, non-Bearer, query-string or cookie tokens return `401` (`unauthorized`) and are never logged.
+- **Host validation (B6b.4).** Runs before route logic and auth (DNS rebinding protection). Accepted hosts are loopback names (`127.0.0.1`, `localhost`, `[::1]`), the bound address and any comma-separated entries in `CARDEA_ALLOWED_HOSTS` (or `CARDEA_UI_HOSTS`). Any other `Host` returns `403` (`forbidden`).
+- **Scopes (B6b.6).** `operationsForScopes(registry, scopes, surface)` filters operations to those allowed by the token's scopes. A read-only token calling a `write` or `admin` operation gets `403` (`forbidden`). Registry construction refuses empty or unknown scopes and any operation with `mutates: true` that lacks `write` or `admin`.
+- **Rate limiting (B6b.12).** An in-process token bucket limits each token to `CARDEA_API_RATE_LIMIT` requests per minute (default `120`), and limits repeated failed authentication per remote address separately. Excess requests get `429` (`rate_limited`) with a `Retry-After` header and are logged without the token.
+- **HTTP hardening (B6b.24).** `POST` requests require `Content-Type: application/json` (`415` `invalid_input` otherwise, refusing form posts and `text/plain`). No response ever carries a CORS header. Requests with `Sec-Fetch-Site: cross-site` or an `Origin` not in `CARDEA_ALLOWED_ORIGINS` (empty by default, except same-origin UI requests) are refused with `403` (`forbidden`).
+
 ## Scopes
 
 Every operation declares the scopes a caller needs:

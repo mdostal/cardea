@@ -31,6 +31,7 @@ export const initOperation: Operation<typeof input, typeof output> = {
   output,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   setup,
   async handler(ctx, answers) {
     const result = await ctx.services.initInstance(ctx.home, setupRequest(ctx, setup.answers(answers)));

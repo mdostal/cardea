@@ -30,6 +30,7 @@ export const uiSessionsListOperation: Operation<typeof listInput, typeof listOut
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     return {
       sessions: listUiSessions(ctx.home).map((s) => ({
@@ -63,6 +64,7 @@ export const uiSessionsRevokeOperation: Operation<typeof revokeInput, typeof rev
   output: revokeOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   confirm: {
     required: (input) => input.confirm !== revokeSentence(input.id),
     describe: (input) => revokeSentence(input.id),

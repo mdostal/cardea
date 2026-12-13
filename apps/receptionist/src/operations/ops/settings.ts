@@ -35,6 +35,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug }) {
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
@@ -84,6 +85,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
+  mutates: true,
   confirm: {
     required: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
     describe: ({ slug, key }) =>
@@ -126,6 +128,7 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every choice is confirmed.
     required: () => true,
@@ -157,6 +160,7 @@ export const settingsInstallShowOperation: Operation<typeof installShowInput, ty
   output: installShowOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx) {
     const result = await ctx.services.showInstallSettings(ctx.home);
     if (!result.ok) throw new OperationError(result.reason);
@@ -177,6 +181,7 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
   output: installSetOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));
     if (!result.ok) throw new OperationError(result.reason);
@@ -243,6 +248,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['admin'],
+  mutates: true,
   setup: wizardSetup,
   confirm: {
     // Whether an adapter is replaced is only known once the settings are read, so every run is confirmed.

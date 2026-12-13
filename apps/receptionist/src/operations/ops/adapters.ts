@@ -34,6 +34,7 @@ export const adaptersListOperation: Operation<typeof listInput, typeof listOutpu
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { capability: filter }) {
     const listing = await ctx.services.listAdapters(ctx.home);
     if (filter !== undefined && !listing.capabilities.includes(filter))
@@ -84,6 +85,7 @@ export const adaptersShowOperation: Operation<typeof showInput, typeof showOutpu
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { adapter }) {
     const details = await ctx.services.showAdapter(ctx.home, adapter);
     if (details === undefined) {
@@ -122,6 +124,7 @@ export const adaptersCheckOperation: Operation<typeof checkInput, typeof checkOu
   output: checkOutput,
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['read'],
+  mutates: false,
   async handler(ctx, { slug, capability }) {
     const result = await ctx.services.checkAdapter(ctx.home, { slug, capability });
     if (!result.ok) throw new OperationError(result.reason);
