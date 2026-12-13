@@ -103,4 +103,25 @@ const wired = composeEvents({
 
 Each decorator passes the call through unchanged and publishes with `emitSafely`, so a failing publish never breaks a call. Channel, runtime, recording and message events are only emitted for sessions the bus saw start.
 
+## Kept with the call
+
+Events are not written while a call is live; the live journal holds them in memory. With `record` instead of `outcomeSink`, `composeEvents` writes the call at its end:
+
+```ts
+const wired = composeEvents({
+  bus,
+  meta,
+  host,
+  record: { store, journal, facts: (sessionId) => factsOf(sessionId), now },
+  channel: liveChannel,
+  recording,
+});
+```
+
+When the host finishes the session, the recorder takes the session's events out of the journal (`journal.drain`) and writes them with `EventStore.writeAll` (`src/events/sqlite-event-store.ts`) inside the one end-of-call transaction of `recordCall`, with the call row, its turns and the message. The call and its events are written together or not at all; the table is `call_events` (receptionist migration 0005). `data` goes to `data_json`, the untrusted text to `untrusted_json`.
+
+After a `recording.state` stop, `markStored` decides what is kept: text events (`turn.heard`, `reply.spoken`, `reply.translated`, `translation.ready`) are not written at all, other events are written without their text, and the stop, `message.taken` and `session.ended` are kept whole. Live readers see the same events with `stored: false` on the ones that will not be kept.
+
+The operations `calls.live.list` and `calls.events` read the journal and the store; see [control-surfaces.md](control-surfaces.md#live-calls-and-call-events) for the commands, scopes and the quoted-text rule. Streaming (SSE), retention and incremental writes during a call are not built yet. `cardea talk` and the scripted channel still use a printing outcome sink, not `record`, so they keep no call record or events yet.
+
 The public listener must not import `src/events`; `test/boundary/public-imports.test.ts` enforces it.

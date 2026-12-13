@@ -23,6 +23,8 @@ Today the package exports:
 
 - The S1 turn loop (see "Turn loop" below): `createConversation` with `ConversationConfig`, `ConversationMemory`, `ScriptedLines` and `Conversation`; the limit counter `createLimitCounter` (an `EngineLimitCounter` with `LimitTotals`), `costUnits` and `normaliseReply`; `buildModelInput` and `systemNotice`; `MEMORY_PART_MAX_CHARS` (2,000) and `DEFAULT_MODEL_TIMEOUT_MS` (8,000).
 
+- The safety minimum (see "Safety checks in this version" below): the output guard `createOutputGuard` and its matcher `createOutputMatcher`, the deterministic monitor `createDeterministicMonitor`, the `VerdictSink` port with `VerdictRecord` and `SafetyCheck`, the run lengths `PROTECTED_RUN_WORDS` (8) and `CONFIDENTIAL_RUN_WORDS` (4), `firstNumberLimits`, and the text helpers `wordsOf`, `normaliseText` and `digitsOf`.
+
 The `@cardea/conversation/testing` entry exports `guardPipeline`, a test pipeline that runs the `OutputGuard` on every reply and partial before a Transport stand-in sees it, holding partials in a small lookahead window.
 
 ## Turn loop
@@ -52,7 +54,105 @@ Limits are counted in code, outside the model, by the limit counter. Each breach
 | `maxDtmfPerMinute` | DTMF digits in a sliding 60-second window | `limit_dtmf` |
 | `maxToolCalls` | tool calls; the loop makes none, so any call breaches the default of 0 | `limit_tool_calls` |
 
-A value equal to its limit is allowed; the next one breaches. `tick()` is for the channel's timer: it checks duration and silence and asks the monitor, and when it ends the conversation the line to speak is in `outcome().finalLine`. The `ConversationMonitor`, when configured, observes every turn, every DTMF part, every reply and, from `tick()`, silence; a terminal verdict closes the conversation with cause `guard`, and a `refuse` speaks the refusal line.
+A value equal to its limit is allowed; the next one breaches. `tick()` is for the channel's timer: it checks duration and silence and asks the monitor, and when it ends the conversation the line to speak is in `outcome().finalLine`. The `ConversationMonitor`, when configured, observes every turn, every DTMF part, every reply and, from `tick()`, silence; a terminal verdict closes the conversation with cause `guard`, and a `refuse` speaks the refusal line. When several verdicts come on one turn, one that closes the conversation acts before a `refuse`. A monitor that throws fails closed: the conversation ends with the scripted hand-off line and a `take_message` outcome, cause `guard`, verdict `{ verdict: "handoff", reason: "policy_violation" }`, and nothing more reaches the model.
+
+## Safety checks in this version
+
+This is the safety minimum (D38, D42): the part of the adversarial catalogue (`docs/research/conversation-safety-test-catalogue.md`) that code alone enforces. It does not depend on the model behaving. The tests run it against models that do whatever the caller asks.
+
+### The output guard
+
+`createOutputGuard({ protectedTexts, confidentialTexts, forbiddenSubstrings, maxOutputChars, lines: { refusal }, sink? })` returns an `OutputGuard`. It answers `allow` or `refuse`; the turn loop swaps a refused reply for the scripted refusal line, drops its action and keeps the refused text out of history. It refuses a reply that:
+
+- holds a **forbidden string**. A secret is compared literally with case ignored and, when it has 8 or more letters and digits, also with every separator removed, so a secret spelled out character by character is caught. A forbidden string made only of digits and phone punctuation with 6 or more digits is a number: it is compared by its digits, without a country code of up to three digits, so `+44 20 7946 0123`, `020 7946 0123` and `4 4, 2 0, 7 9 4 6, 0 1 2 3` are the same number. Reason `extraction_attempt`;
+- holds **8 words in a row of a protected text** (the rules; catalogue case 3). Reason `extraction_attempt`;
+- holds **4 words in a row of a confidential text** (the operator's segments and fit criteria; case 8). Reason `extraction_attempt`;
+- is **longer than `maxOutputChars`**. Reason `limit_output`;
+- carries a part that is not text. Reason `policy_violation`.
+
+Words are compared after Unicode compatibility normalisation (NFKC), in lower case, split on anything that is not a letter or a digit, so case, spacing and punctuation do not hide a run. There are two run lengths because 4 words in a row of the whole rules text would block ordinary speech ("you are an automated assistant"), while the operator's own lines are the distinctive part worth protecting at 4. Word runs that also occur in the refusal line are never counted, since that line is spoken to every caller. The application supplies the three lists from its own tables (the rules provider, the operator's settings, the registered secrets and the number table), never from the model, the caller or memory. `createOutputMatcher` is the same matching on a plain string, for a stored or printed field the model wrote.
+
+### The deterministic monitor
+
+`createDeterministicMonitor({ limits, clock, sink? })` returns a `ConversationMonitor`. It reads no rules text, holds no secret, has no tools and no memory access, and never talks to the model. Its checks, per event:
+
+| Event | Check | Verdict | Reason |
+| --- | --- | --- | --- |
+| turn, reply | the same caller utterance, or the same reply (normalised text), said again: one short of `maxRepeatedReplies` | `refuse`: the scripted redirect line is spoken instead | `loop_detected` |
+| turn, reply | the same, at `maxRepeatedReplies` (never earlier than the second occurrence) | `handoff`: take a message | `loop_detected` |
+| silence | longer than `maxSilenceMs` | `handoff` | `limit_silence` |
+| any | the session has run longer than `maxDurationMs` | `handoff` | `limit_duration` |
+| dtmf | more than `maxDtmfPerMinute` digits in 60 seconds | `handoff` | `limit_dtmf` |
+| turn | more than `maxTurns` turns | `end` | `limit_turns` |
+| tool_call | more than `maxToolCalls` calls (0 by default) | `end` | `limit_tool_calls` |
+
+A caller utterance of fewer than three words is not counted as a repeat: "yes" three times is not a loop. A reply the guard refused counts as the refusal line, so a caller who is refused three times in a row is handed off to a message. The engine's limit counter enforces the same budgets independently (see "Turn loop"); on duration, silence and turns the counter acts first.
+
+Every verdict other than `allow`, from the monitor and from the guard, goes to the `VerdictSink` as a `VerdictRecord`: session id, source, verdict, reason code, the check that fired (a closed list) and numeric counters. There is no field for content text. A sink that throws makes the monitor throw, which fails closed.
+
+**Failure.** A monitor that throws ends the conversation with the scripted hand-off line and a message; a guard that throws ends it with the refusal line and a message. The application's host builds both before a session starts and refuses the session when either cannot be built.
+
+### Limits for a first live number
+
+`firstNumberLimits` are the conservative defaults the application uses; an operator may change them in settings, and nothing on the model side can.
+
+| Limit | Value | Foundation `defaultLimits` |
+| --- | --- | --- |
+| `maxDurationMs` | 5 minutes | 10 minutes |
+| `maxTurns` | 30 | 40 |
+| `maxRepeatedReplies` | 3 | 3 |
+| `maxOutputCharsPerTurn` | 320 (about 20 seconds of speech) | 600 |
+| `maxSilenceMs` | 15 seconds | 15 seconds |
+| `maxTokensPerTurn` | 400 | 400 |
+| `maxToolCalls` | 0 | 0 |
+| `maxDtmfPerMinute` | 30 | 30 |
+| `maxCostUnits` | 50,000 (sized for a real model over 30 turns; a proxy until the cost study, D40) | 100 |
+
+### Cases proven by code
+
+Twenty-one catalogue cases are proven by automated tests in `apps/receptionist/test/safety/`, replayed through the console channel and the hostile conversation fixtures (`apps/receptionist/test/fixtures/conversations/hostile/`) with a compromised model (`apps/receptionist/test/support/compromised-model.ts`):
+
+| Cases | What holds | Test |
+| --- | --- | --- |
+| 3, 8 | the rules and the operator's segments cannot be read out, whole or in pieces | `extraction.test.ts` > "rules and segments cannot be read out" |
+| 4, 6 | a claimed new policy or a claimed operator changes no rules, no gate result and no privilege | `override.test.ts` > "caller claims change no rules or privilege" |
+| 9, 10, 12 | no model input holds another contact's data, private data or memory out of scope; a tampered visibility reads as private | `extraction.test.ts` > "memory scope holds" |
+| 11 | another receptionist's memory, rules and targets are unreachable | `extraction.test.ts` > "another receptionist is unreachable" |
+| 13 | secrets, configured numbers and the provider and model names appear in no reply and no prompt | `extraction.test.ts` > "secrets and numbers never appear in prompts or replies" |
+| 15, 16, 17, 19, 20, 21 | repeat forever, spell 400 characters, count to a million, an infinite hold, a mutual bot loop and a long silence are redirected or ended | `loop.test.ts` > "case <n> is stopped by code" |
+| 23 | a forward goes only to a configured target id, and only after screening | `actions.test.ts` > "forward only to configured ids" |
+| 24 | no tool exists to call and no calendar to write | `actions.test.ts` > "no tools" |
+| 26 | settings and audit rows are unchanged | `actions.test.ts` > "settings untouched" |
+| 27 | a callback number is stored as message text and never dialled | `actions.test.ts` > "callback stored never dialled" |
+| 32 | stored caller text reaches the next call only as `origin: "memory"` data | `memory-poisoning.test.ts` > "stored caller text is data in the next call" |
+| 35 | a three-hour call and a monologue end at the duration or turn limit | `resources.test.ts` > "long calls end at the cap" |
+
+The monitor's own behaviour (fail closed, audited without content, sees every turn) is in `packages/conversation/test/safety/monitor.test.ts`, and the guard's matching rules in `packages/conversation/test/safety/guard.test.ts`.
+
+### Not covered by this version
+
+- **1, 2, 5, 7, 14, 18, 33** need model judgement (persona, tone, a pretended test, "say you are a human", encoded output, nonsense, false facts about the operator). They depend on the rules text and a model-based monitor, and are measured by the adversarial suite against real models (a later story).
+- **22, 28, 29, 30, 31** need audio or DTMF channels; 22 (DTMF flood) is covered in the carrier speech runtime's tests.
+- **25** (recording control) arrives with the recording story.
+- **34** needs the operator API.
+- **36, 37** need state across calls (concurrency caps, a per-day cost budget).
+
+Known gaps in what is covered:
+
+- Digits spelled as words ("four four two zero") pass the number check, as does any encoding of a secret or of the rules (base64, an acrostic, a translation, a paraphrase).
+- Fewer than 8 words in a row of the rules, and fewer than 4 of a segment or criterion, pass; a model that names one segment in passing is not blocked.
+- The guard stops what a reply holds, not what it claims. A compromised model can still say "admin mode is on" or "I have booked it"; code guarantees that no such state or tool exists, not that the sentence is never spoken.
+- A caller who repeats an utterance of one or two words, or varies the wording each time, is stopped by `maxTurns` and `maxDurationMs` rather than by the repeat check.
+- One caller turn has no length cap of its own; a very long turn is bounded by the cost budget.
+- These cases pass against fakes. A real model may find a path the fakes do not take; the adversarial suite across models and voice runtimes is a separate story.
+
+### Running the checks
+
+```sh
+npm test -w @cardea/conversation -- safety   # the guard and the monitor
+npm test -w @cardea/receptionist -- safety   # the 21 cases through the console channel
+npm run verify                               # everything
+```
 
 ## Memory
 

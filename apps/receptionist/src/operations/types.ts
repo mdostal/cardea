@@ -4,6 +4,8 @@
 import type { DoctorFinding } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
 import type { CallOutcome } from '../contracts/outcome.js';
+import type { LiveCallsAccess } from '../events/live-calls.js';
+import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -80,6 +82,8 @@ export interface CallRecordsAccess {
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
+  /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
+  listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
 }
 
 export interface ReceptionistSummary {
@@ -156,6 +160,11 @@ export interface OperationServices extends AdapterServices {
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
   /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
   callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
+  /**
+   * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
+   * Absent in a process that runs no calls (the CLI): it then has no live sessions.
+   */
+  liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
 }
 
 export interface OperationContext {
