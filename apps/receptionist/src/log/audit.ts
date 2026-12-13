@@ -51,12 +51,20 @@ export const INSTALL_AUDIT_KINDS = [
 ] as const;
 export type InstallAuditKind = (typeof INSTALL_AUDIT_KINDS)[number];
 
+/** Approval lifecycle (F6b, D41): typed fields only (operation, approval_id, requesting_surface, approver). */
+export const APPROVAL_REQUESTED = 'approval_requested';
+export const APPROVAL_APPLIED = 'approval_applied';
+export const APPROVAL_REFUSED = 'approval_refused';
+export const APPROVAL_AUDIT_KINDS = [APPROVAL_REQUESTED, APPROVAL_APPLIED, APPROVAL_REFUSED] as const;
+export type ApprovalAuditKind = (typeof APPROVAL_AUDIT_KINDS)[number];
+
 /** Every kind `system_audit` holds. */
 export const SYSTEM_AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
   ...INSTALL_AUDIT_KINDS,
   INSTALL_SETTING_CHANGED,
+  ...APPROVAL_AUDIT_KINDS,
 ] as const;
 export type SystemAuditKind = (typeof SYSTEM_AUDIT_KINDS)[number];
 
@@ -86,6 +94,7 @@ export const AUDIT_KINDS = [
   SETTINGS_CHANGED,
   ADAPTER_CHANGED,
   INSTALL_SETTING_CHANGED,
+  ...APPROVAL_AUDIT_KINDS,
   ...RECORD_AUDIT_KINDS,
   RECORDING_STATE_CHANGED,
 ] as const;
@@ -144,6 +153,12 @@ const settingKey = z
 
 /** An OS account name; the service replaces any other character before the row is written. */
 const osUser = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
+
+/** A dotted operation name, e.g. `settings.adapter` or `token.rotate`. */
+const operationName = z.string().regex(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/);
+
+/** A 128-bit base64url approval id. */
+const approvalId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
 
 const BOOLEAN_VALUES = ['true', 'false'] as const;
 
@@ -256,6 +271,15 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     id: opaqueId.optional(),
   }),
   z.strictObject({
+    kind: z.enum(APPROVAL_AUDIT_KINDS),
+    operation: operationName,
+    approvalId,
+    requestingSurface: z.enum(AUDIT_SURFACES),
+    approver: osUser.optional(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+  }),
+  z.strictObject({
     kind: z.enum(INSTALL_AUDIT_KINDS),
     at: z.iso.datetime().optional(),
     id: opaqueId.optional(),
@@ -334,6 +358,13 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     await store.run(
       'insert into system_audit (id, kind, at, setting_key, surface, os_user) values (?, ?, ?, ?, ?, ?)',
       [id, r.kind, at, r.key, r.surface ?? null, r.osUser ?? null],
+    );
+    return;
+  }
+  if (r.kind === APPROVAL_REQUESTED || r.kind === APPROVAL_APPLIED || r.kind === APPROVAL_REFUSED) {
+    await store.run(
+      'insert into system_audit (id, kind, at, operation, approval_id, requesting_surface, approver) values (?, ?, ?, ?, ?, ?, ?)',
+      [id, r.kind, at, r.operation, r.approvalId, r.requestingSurface, r.approver ?? null],
     );
     return;
   }

@@ -4,6 +4,7 @@ import { Command } from 'commander';
 import { version } from '../core/version.js';
 import { bindCliRuntime, type CliRuntime } from '../operations/commander.js';
 import { registerCommands as registerAdapters } from './commands/adapters.js';
+import { registerCommands as registerApprovals } from './commands/approvals.js';
 import { registerCommands as registerCalls } from './commands/calls.js';
 import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
 import { registerCommands as registerDoctor } from './commands/doctor.js';
@@ -34,6 +35,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerInit(program);
   registerReceptionist(program);
   registerAdapters(program);
+  registerApprovals(program);
   registerSettings(program);
   registerStart(program);
   registerMcp(program);
