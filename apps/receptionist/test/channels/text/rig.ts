@@ -32,7 +32,8 @@ import { createSafetyFactories } from '../../../src/safety/factories.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { withTakeover } from '../../../src/takeover/host-wrapper.js';
 import { createTakeoverService, messageOutput } from '../../../src/takeover/service.js';
-import { context, homeWith, invoke } from '../../calls-store/fixtures.js';
+import { operations } from '../../../src/operations/index.js';
+import { context, homeWith } from '../../calls-store/fixtures.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
 
@@ -65,7 +66,12 @@ export async function textRig(opts: TextRigOptions = {}) {
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock: time.clock });
   const side = createLiveSide({ bus, journal });
   const events: ConversationEvent[] = [];
-  bus.subscribeAll((event) => events.push(event));
+  /** Events and what the adapter was asked to do, in one order. */
+  const timeline: string[] = [];
+  bus.subscribeAll((event) => {
+    events.push(event);
+    timeline.push(event.type === 'guard.verdict' ? `guard.${event.data.verdict}` : event.type);
+  });
   const notes: TextRunnerNote[] = [];
   const errors: unknown[] = [];
   const now = () => new Date(time.clock.now()).toISOString();
@@ -165,7 +171,22 @@ export async function textRig(opts: TextRigOptions = {}) {
   });
   side.join(slug, { recording: createOperatorRecordingStop({ sessions, audit }) as never, takeover: service });
 
-  channel = runTextChannel(scripted.parts, {
+  const watched: typeof scripted.parts = {
+    ...scripted.parts,
+    async deliver(to, text) {
+      timeline.push('deliver');
+      return scripted.parts.deliver(to, text);
+    },
+    ...(scripted.parts.progress === undefined
+      ? {}
+      : {
+          async progress(to, on) {
+            timeline.push(on ? 'progress.on' : 'progress.off');
+            return scripted.parts.progress?.(to, on);
+          },
+        }),
+  };
+  channel = runTextChannel(watched, {
     salt: TEXT_SALT,
     audience: () => audience.now,
     clock: time.clock,
@@ -182,7 +203,8 @@ export async function textRig(opts: TextRigOptions = {}) {
   const services = { ...f.services, ...side.services } as OperationServices;
   const ctx = context({ ...f, services });
   // biome-ignore lint/suspicious/noExplicitAny: each test reads the fields of the operation it called.
-  const call = (name: string, input: Record<string, unknown>): Promise<any> => invoke(ctx, name, input);
+  const call = (name: string, input: Record<string, unknown>, confirmed = false): Promise<any> =>
+    operations.invoke(ctx, name, input, { confirmed });
   const text = channel;
 
   return {
@@ -190,6 +212,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     time,
     model,
     events,
+    timeline,
     notes,
     errors,
     recorderStarts,
@@ -217,7 +240,7 @@ export async function textRig(opts: TextRigOptions = {}) {
       scripted.platform.delivered.filter((d) => threadId === undefined || d.threadId === threadId).map((d) => d.text),
     ofType: <T extends ConversationEvent['type']>(type: T) =>
       events.filter((e): e is Extract<ConversationEvent, { type: T }> => e.type === type),
-    /** An operation, as the operator API and the CLI reach it. */
+    /** An operation, as the operator API and the CLI reach it; `confirmed` is the operator's yes. */
     call,
     async calls() {
       return (await call('calls.list', { slug })).calls as Record<string, unknown>[];
