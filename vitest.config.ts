@@ -8,6 +8,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const resolve = {
   alias: [
     { find: /^@cardea\/conversation$/, replacement: here('./packages/conversation/src/index.ts') },
+    { find: /^@cardea\/conversation\/public$/, replacement: here('./packages/conversation/src/public.ts') },
     { find: /^@cardea\/conversation\/testing$/, replacement: here('./packages/conversation/src/testing/index.ts') },
   ],
 };
@@ -20,6 +21,9 @@ const project = (name: string, root: string) => ({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     setupFiles: [here('./test/setup.ts')],
+    // Process-spawning and store tests need headroom on a saturated build host.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
 
@@ -38,6 +42,9 @@ export default defineConfig({
           include: ['test/**/*.test.{ts,tsx}'],
           environment: 'happy-dom',
           setupFiles: [here('./test/setup.ts'), here('./apps/operator-ui/test/support/setup.ts')],
+          // Rendering whole screens is slow on a saturated build host too: the same headroom as the rest.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
     ],

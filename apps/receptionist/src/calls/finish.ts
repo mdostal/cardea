@@ -1,0 +1,139 @@
+// Finishing a call (s1-call-outcomes, D35): how the conversation ended, and
+// what the channel saw, become exactly one `CallOutcome`. Then, once and
+// after the call (never in the audio path): the summary, the message record
+// when one was taken, the contact's memory, and one write to the outcome sink.
+//
+// Mapping:
+// - engine `forward` with a forward result reached `yes` or `unknown` (a cold
+//   transfer cannot know) is `forwarded`; one reached `no`, or no forward
+//   result at all, is `message_taken` why `forward_failed` when the channel
+//   then took a message, otherwise `ended`;
+// - engine `take_message` is `message_taken` why `no_fit`, `limit_reached`
+//   when a limit, the monitor or the guard caused it, `operator_unavailable`
+//   when the model failed;
+// - engine `end` is `ended`, why the guard reason when there is one;
+// - no engine outcome: `ended` why `caller_hung_up` or `completed`.
+import type { ContactRef, ConversationOutcome, HistoryMessage } from '@cardea/conversation';
+import type { CallMemoryNote, CallOutcome, EndHow, MessageRecord, OutcomeSink } from '../contracts/index.js';
+import type { MemoryCapability } from './memory-seam.js';
+import { rememberCall } from './memory-writer.js';
+import { buildMessageRecord, type MessageFields } from './message.js';
+import { type SummaryDeps, summarise } from './summary.js';
+
+export interface FinishDeps {
+  summary: SummaryDeps;
+  sink: OutcomeSink;
+  /** The receptionist's memory; when absent nothing is remembered. */
+  memory?: MemoryCapability;
+  newMessageId: () => string;
+  /** ISO 8601 time. */
+  now: () => string;
+}
+
+/** What `finishCall` needs from a conversation. The engine's `Conversation` has all of it but `contact`. */
+export interface FinishingConversation {
+  readonly sessionId: string;
+  readonly contact: ContactRef;
+  outcome(): ConversationOutcome | undefined;
+  state(): { readonly history: readonly HistoryMessage[] };
+  /** A message the channel took after a forward failed; undefined when it took none. */
+  messageAfterForward?(): MessageFields | undefined;
+}
+
+const PENDING_ID = '';
+
+function takeMessageWhy(cause: ConversationOutcome['cause']): Extract<CallOutcome, { kind: 'message_taken' }>['why'] {
+  switch (cause) {
+    case 'limit':
+    case 'guard': // The monitor or the guard handed off (a loop, a limit, or a failure of either): not the caller's fit.
+      return 'limit_reached';
+    case 'model_failure':
+      return 'operator_unavailable';
+    default:
+      return 'no_fit';
+  }
+}
+
+/** The pure mapping; a `message_taken` outcome carries an empty `messageId` until the record exists. */
+export function mapCallOutcome(
+  engine: ConversationOutcome | undefined,
+  how: EndHow,
+  messageAfterForward: MessageFields | undefined,
+): { outcome: CallOutcome; message?: MessageFields } {
+  const endedWhy = how.by === 'caller_hung_up' ? 'caller_hung_up' : 'completed';
+  const action = engine?.action;
+  if (action?.type === 'forward' || (!engine && how.by === 'forward_result')) {
+    if (how.by === 'forward_result' && how.result.reached !== 'no') {
+      const { targetId, mode, reached } = how.result;
+      return { outcome: { kind: 'forwarded', targetId, mode, reached } };
+    }
+    if (messageAfterForward) {
+      return {
+        outcome: { kind: 'message_taken', messageId: PENDING_ID, why: 'forward_failed' },
+        message: messageAfterForward,
+      };
+    }
+    return { outcome: { kind: 'ended', why: endedWhy } };
+  }
+  if (engine && action?.type === 'take_message') {
+    return {
+      outcome: { kind: 'message_taken', messageId: PENDING_ID, why: takeMessageWhy(engine.cause) },
+      message: action.message,
+    };
+  }
+  if (engine && action?.type === 'end') {
+    const why = engine.verdict?.reason ?? (engine.cause === 'caller_ended' ? 'caller_hung_up' : 'completed');
+    return { outcome: { kind: 'ended', why } };
+  }
+  return { outcome: { kind: 'ended', why: endedWhy } };
+}
+
+/**
+ * Maps the end to one `CallOutcome`, then writes once: the summary, the
+ * message record when one was taken, the contact's memory, and one
+ * `OutcomeSink.record`. Returns the outcome.
+ */
+export async function finishCall(
+  deps: FinishDeps,
+  conversation: FinishingConversation,
+  how: EndHow,
+): Promise<CallOutcome> {
+  const mapped = mapCallOutcome(conversation.outcome(), how, conversation.messageAfterForward?.());
+  const endedAt = deps.now();
+  const summary = await summarise(deps.summary, {
+    history: conversation.state().history,
+    message: mapped.message,
+  });
+
+  let outcome = mapped.outcome;
+  let message: MessageRecord | undefined;
+  if (outcome.kind === 'message_taken') {
+    message = buildMessageRecord({
+      id: deps.newMessageId(),
+      contactId: conversation.contact.contactId,
+      fields: mapped.message,
+      summary,
+      createdAt: endedAt,
+    });
+    outcome = { ...outcome, messageId: message.id };
+  }
+
+  const memory: CallMemoryNote | undefined = deps.memory
+    ? await rememberCall(deps.memory, conversation.contact, {
+        callId: conversation.sessionId,
+        endedAt,
+        outcome: outcome.kind,
+        summary,
+      })
+    : undefined;
+
+  await deps.sink.record({
+    sessionId: conversation.sessionId,
+    contactId: conversation.contact.contactId,
+    outcome,
+    ...(message ? { message } : {}),
+    summary,
+    ...(memory ? { memory } : {}),
+  });
+  return outcome;
+}

@@ -2,9 +2,13 @@ import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { pino } from 'pino';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startOperatorService } from '../../src/core/main.js';
+import { type ListenConfig, resolveListenConfig } from '../../src/core/listen-config.js';
+import { startService } from '../../src/core/main.js';
 import { version } from '../../src/core/version.js';
+import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorServer } from '../../src/http/operator.js';
+import { openSystemStore } from '../../src/store/system-store.js';
+import { makeHome } from '../store/fixtures.js';
 
 const logger = pino({ level: 'silent' });
 const manifest = (await import('../../package.json', { with: { type: 'json' } })).default as { version: string };
@@ -35,33 +39,46 @@ describe('GET /health', () => {
 });
 
 describe('operator service startup', () => {
+  /** An initialised home with no receptionist: the registry and nothing else. */
+  async function emptyHome(): Promise<HomePath> {
+    const home = makeHome();
+    await (await openSystemStore(home)).close();
+    return home;
+  }
+
+  async function start(opts: { env?: Record<string, string>; config?: ListenConfig } = {}) {
+    const service = await startService({ home: await emptyHome(), logger, ...opts });
+    open.push(service.listeners.operator);
+    return service;
+  }
+
   it('binds loopback by default', async () => {
-    const server = await startOperatorService({ env: { CARDEA_PORT: '0' }, logger });
-    open.push(server);
-    const address = server.server.address() as AddressInfo;
+    expect(resolveListenConfig({})).toEqual({ operator: { host: '127.0.0.1', port: 8752 } });
+    const service = await start({ config: { operator: { ...resolveListenConfig({}).operator, port: 0 } } });
+    const address = service.listeners.operator.server.address() as AddressInfo;
     expect(address.address).toBe('127.0.0.1');
     expect(address.port).toBeGreaterThan(0);
-    const response = await fetch(`http://127.0.0.1:${address.port}/health`);
+    expect(service.operatorUrl).toBe(`http://127.0.0.1:${address.port}`);
+    expect(service.publicUrl).toBeUndefined();
+    const response = await fetch(`${service.operatorUrl}/health`);
     expect(await response.json()).toEqual({ status: 'ok', service: 'cardea', version: manifest.version });
   });
 
   it('uses CARDEA_PORT when it is set', async () => {
-    const probe = await startOperatorService({ env: { CARDEA_PORT: '0' }, logger });
-    const free = (probe.server.address() as AddressInfo).port;
+    const probe = await start({ config: { operator: { host: '127.0.0.1', port: 0 } } });
+    const free = (probe.listeners.operator.server.address() as AddressInfo).port;
     await probe.close();
-    const server = await startOperatorService({ env: { CARDEA_PORT: String(free) }, logger });
-    open.push(server);
-    expect((server.server.address() as AddressInfo).port).toBe(free);
+    const service = await start({ env: { CARDEA_PORT: String(free) } });
+    expect((service.listeners.operator.server.address() as AddressInfo).port).toBe(free);
   });
 
-  it('defaults to port 8752 and host 127.0.0.1', async () => {
-    const { operatorConfig } = await import('../../src/core/main.js');
-    expect(operatorConfig({})).toEqual({ host: '127.0.0.1', port: 8752 });
-    expect(operatorConfig({ CARDEA_HOST: '0.0.0.0', CARDEA_PORT: '9000' })).toEqual({ host: '0.0.0.0', port: 9000 });
+  it('accepts CARDEA_HOST=0.0.0.0', async () => {
+    expect(resolveListenConfig({ CARDEA_HOST: '0.0.0.0', CARDEA_PORT: '9000' })).toEqual({
+      operator: { host: '0.0.0.0', port: 9000 },
+    });
   });
 
-  it.each(['abc', '-1', '65536', '1.5', ' 80'])('rejects CARDEA_PORT=%j', async (port) => {
-    const { operatorConfig } = await import('../../src/core/main.js');
-    expect(() => operatorConfig({ CARDEA_PORT: port })).toThrow(/CARDEA_PORT/);
+  it.each(['abc', '-1', '65536', '1.5', ' 80'])('rejects CARDEA_PORT=%j before anything listens', async (port) => {
+    await expect(start({ env: { CARDEA_PORT: port } })).rejects.toThrow(/CARDEA_PORT/);
   });
 });

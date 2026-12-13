@@ -8,8 +8,33 @@ export {
   type ResolverChoice,
   type ResolverOptions,
 } from './capabilities/resolver.js';
-export { createDoctorContext, createScope, type Scope, type ScopeStorage } from './capabilities/scope.js';
-export type { ScopedSecrets } from './capabilities/secrets.js';
+export {
+  adapterStorageKey,
+  createDoctorContext,
+  createScope,
+  type Scope,
+  type ScopeStorage,
+} from './capabilities/scope.js';
+export {
+  ADAPTER_ID_GRAMMAR,
+  assertSecretValue,
+  decodeSecretKey,
+  encodeSecretKey,
+  INSTALL_SCOPE,
+  isAdapterId,
+  isSecretName,
+  isSecretScope,
+  parseSecretKey,
+  SECRET_ENV_PREFIX,
+  type SecretKey,
+  secretKey,
+} from './capabilities/secret-keys.js';
+export {
+  createScopedSecrets,
+  type ScopedSecrets,
+  type ScopedSecretsOptions,
+  type SecretBackend,
+} from './capabilities/secrets.js';
 export type { DoctorContext, DoctorFinding } from './doctor-types.js';
 export {
   type HistoryMessage,
@@ -26,6 +51,23 @@ export {
   type TurnDecision,
   TurnDecisionSchema,
 } from './loop/actions.js';
+export {
+  type Conversation,
+  type ConversationConfig,
+  type ConversationMemory,
+  createConversation,
+  DEFAULT_MODEL_TIMEOUT_MS,
+  MEMORY_PART_MAX_CHARS,
+  type ScriptedLines,
+} from './loop/conversation.js';
+export {
+  costUnits,
+  createLimitCounter,
+  type EngineLimitCounter,
+  type LimitTotals,
+  normaliseReply,
+} from './loop/limit-counter.js';
+export { buildModelInput, type SystemNoticePart, systemNotice } from './loop/model-input.js';
 export type {
   ActionGate,
   Clock,
@@ -34,8 +76,35 @@ export type {
   ConversationState,
   TargetRef,
 } from './loop/types.js';
+export {
+  type MemoryCapability,
+  type MemoryEntry,
+  type MemoryGetOptions,
+  type MemoryProvenance,
+  type MemoryPutOptions,
+  MemoryRefusedError,
+  type MemoryVisibility,
+  mayHoldPrivate,
+} from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
+export {
+  MAX_ROUTE_TEMPLATES,
+  ROUTE_SUFFIX_GRAMMAR,
+  type RouteTemplateShape,
+  routesViolation,
+} from './route-grammar.js';
 export { createRulesProvider, type RulesProvider, type RulesSource, rulesHash, type TrustedRules } from './rules.js';
+export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from './safety/defaults.js';
+export {
+  createOutputGuard,
+  createOutputMatcher,
+  type GuardFinding,
+  type OutputGuardOptions,
+  type OutputMatcher,
+} from './safety/guard.js';
+export { createDeterministicMonitor, type DeterministicMonitorOptions } from './safety/monitor.js';
+export { digitsOf, normaliseText, wordsOf } from './safety/normalise.js';
+export type { SafetyCheck, VerdictRecord, VerdictSink } from './safety/sink.js';
 export {
   type Action,
   type ContactSessionRate,
@@ -57,11 +126,12 @@ export {
   type RecordingControl,
   validateLimits,
 } from './safety-types.js';
-export type { NoToolsMarker } from './seam/foundation-types.js';
 export { Secret } from './secret.js';
 export { type AdapterSelector, defaultSelector, type SelectorContext } from './selector.js';
 export { runTurnWithSession, type SessionContext } from './session.js';
 export type { Transport } from './transport.js';
+export type { NoToolsMarker } from './trust/no-tools.js';
+export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
 export type {
   ChannelFeature,
   ChannelKind,

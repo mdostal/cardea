@@ -37,6 +37,8 @@ export interface ResolverOptions {
   selector?: AdapterSelector<string>;
   /** Called once for every selection, that is every `get` that names a session. */
   onSelect?(scopeId: string, capability: string, sessionId: string, adapterId: string): void;
+  /** For short-lived operations serialized by the host, await retirement before replacement. */
+  drainBeforeReplace?(capability: string): boolean;
   /** Called when a replaced instance's `dispose()` fails; the failure is otherwise dropped. */
   onDisposeError?(adapterId: string, error: unknown): void;
 }
@@ -74,7 +76,7 @@ function has(record: Readonly<Record<string, unknown>> | undefined, key: string)
  *   revision; concurrent `get` calls share one `create`.
  * - **Revision change.** When `choose` reports a new revision, the old
  *   instances are dropped and their `dispose()` is called without being
- *   awaited, and new work goes to a new instance.
+ *   awaited unless the host requests drainBeforeReplace for that capability.
  * - **Drain rule.** One singleton instance per scope owns its sessions; its
  *   `dispose()` stops new work and resolves only after its last open session
  *   closes. The resolver relies on that and never cuts a live session.
@@ -156,27 +158,40 @@ export function createResolver(opts: ResolverOptions): Resolver {
   return Object.freeze({
     async get(scopeId: string, capability: string, getOpts?: { sessionId?: string }): Promise<ResolveResult> {
       if (closed) return { ok: false, reason: `${capability} unavailable in ${scopeId}: the resolver is closed` };
+      const key = JSON.stringify([scopeId, capability]);
+      const drain = opts.drainBeforeReplace?.(capability);
+      const drop = async () => {
+        const entry = entries.get(key);
+        if (!entry) return;
+        entries.delete(key);
+        await Promise.all(retire(entry));
+      };
       let choice: ResolverChoice | null;
       try {
         choice = await opts.choose(scopeId, capability);
       } catch (error) {
+        if (drain) await drop();
         return {
           ok: false,
           reason: `${capability} unavailable in ${scopeId}: configuration unreadable: ${message(error)}`,
         };
       }
-      if (choice === null)
+      if (choice === null) {
+        if (drain) await drop();
         return { ok: false, reason: `${capability} unavailable in ${scopeId}: no adapter configured` };
+      }
       if (closed) return { ok: false, reason: `${capability} unavailable in ${scopeId}: the resolver is closed` };
 
       const sessionId = getOpts?.sessionId;
       const adapterId = sessionId === undefined ? choice.adapterId : select(scopeId, capability, sessionId, choice);
       const settings = adapterId === choice.adapterId ? choice.settings : choice.sideBySide?.[adapterId];
 
-      const key = JSON.stringify([scopeId, capability]);
       let entry = entries.get(key);
       if (entry === undefined || entry.revision !== choice.revision) {
-        if (entry !== undefined) void retire(entry);
+        if (entry !== undefined) {
+          if (drain) await drop();
+          else void retire(entry);
+        }
         entry = { revision: choice.revision, instances: new Map() };
         entries.set(key, entry);
       }

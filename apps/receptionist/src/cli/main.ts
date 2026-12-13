@@ -9,29 +9,58 @@ if (!check.ok) {
   process.exit(1);
 }
 
-const { Command } = await import('commander');
-const { version } = await import('../core/version.js');
+const { setPrivateUmask } = await import('../home/guards.js');
+const { startMcpStdio } = await import('../control/mcp/stdio.js');
+const { cliWiring, cliStartService, cliOpenTalk } = await import('./services.js');
+const { operations } = await import('../operations/index.js');
+const { createProgram } = await import('./program.js');
+const { askAtTerminal } = await import('./prompt.js');
 
-const program = new Command('cardea').description('Cardea, the AI receptionist.');
+// Before anything is created: every file and directory Cardea makes is private.
+setPrivateUmask();
 
-program
-  .command('version')
-  .description('Print the Cardea version.')
-  .action(() => {
-    process.stdout.write(`${version}\n`);
-  });
+const start = cliStartService(process.env);
+const { services, collect } = cliWiring(process.env);
 
-program
-  .command('start')
-  .description('Start the operator service (GET /health on CARDEA_HOST:CARDEA_PORT, default 127.0.0.1:8752).')
-  .action(async () => {
-    const { startOperatorService } = await import('../core/main.js');
-    const server = await startOperatorService();
+const program = createProgram({
+  registry: operations,
+  services,
+  collect,
+  // `start` owns the process: the service runs until SIGINT or SIGTERM, then closes and exits.
+  startService: async (home) => {
+    const service = await start(home);
     const stop = () => {
-      void server.close().then(() => process.exit(0));
+      void service.close().finally(() => process.exit(0));
     };
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
-  });
+    return service;
+  },
+  startMcp: async (home, scope) => {
+    const result = await startMcpStdio({
+      home,
+      ops: operations,
+      services,
+      scope,
+      stderr: (text) => void process.stderr.write(text),
+    });
+    if (!result.ok) return result.exitCode;
+    const stop = () => {
+      void result.close().finally(() => process.exit(0));
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    return 0;
+  },
+  openTalk: cliOpenTalk(process.env),
+  env: process.env,
+  isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
+  ask: askAtTerminal,
+  stdout: (text) => void process.stdout.write(text),
+  stderr: (text) => void process.stderr.write(text),
+  setExitCode: (code) => {
+    process.exitCode = code;
+  },
+});
 
 await program.parseAsync(process.argv);

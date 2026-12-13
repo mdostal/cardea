@@ -1,4 +1,4 @@
-// Fetches the pinned cloudflared release into the instance home. The asset is hashed in memory and
+// Fetches a pinned release (cloudflared by default) into the instance home. The asset is hashed in memory and
 // compared with the pin before a single byte reaches the disk; only a verified binary is written, and it
 // is made executable only after it is fully written. No shell is involved: the macOS archives are
 // unpacked here with zlib and a minimal tar reader.
@@ -41,9 +41,12 @@ export interface InstalledBinary {
   downloaded: boolean;
 }
 
-/** `<home>/tools/cloudflared/<version>/cloudflared`. */
+const nameOf = (pins: CloudflaredPins): string => pins.binaryName ?? BINARY_NAME;
+const alternativeOf = (pins: CloudflaredPins): string => pins.alternative ?? OWN_ADDRESS_ALTERNATIVE;
+
+/** `<home>/tools/<name>/<version>/<name>`, `<name>` being `cloudflared` unless the pins name another tool. */
 export function binaryPath(home: string, pins: CloudflaredPins = CLOUDFLARED_PINS): string {
-  return join(home, 'tools', BINARY_NAME, pins.version, BINARY_NAME);
+  return join(home, 'tools', nameOf(pins), pins.version, nameOf(pins));
 }
 
 /** The pin for a platform, or a TunnelError (`unsupported_platform`) naming the own-address alternative. */
@@ -52,14 +55,14 @@ export function pinFor(platform: string, arch: string, pins: CloudflaredPins = C
   if (pin === undefined) {
     throw new TunnelError(
       'unsupported_platform',
-      `cloudflared ${pins.version} has no pinned release asset for ${platform}-${arch}, so Cardea cannot start a quick tunnel here. ${OWN_ADDRESS_ALTERNATIVE}`,
+      `${nameOf(pins)} ${pins.version} has no pinned release asset for ${platform}-${arch}, so Cardea cannot ${pins.purpose ?? 'start a quick tunnel'} here. ${alternativeOf(pins)}`,
     );
   }
   return pin;
 }
 
 /**
- * Makes sure the pinned cloudflared is installed under `<home>/tools/cloudflared/<version>/` (directories
+ * Makes sure the pinned tool is installed under `<home>/tools/<name>/<version>/` (directories
  * 0700, the binary 0755) and returns its path. An installed binary whose hash matches the pin is reused;
  * one that does not match is deleted and fetched again.
  */
@@ -84,17 +87,17 @@ export async function ensureBinary(options: EnsureBinaryOptions): Promise<Instal
   } catch (error) {
     throw new TunnelError(
       'download_failed',
-      `Downloading ${pin.asset} (cloudflared ${pins.version}) failed: ${(error as Error).message}. ${OWN_ADDRESS_ALTERNATIVE}`,
+      `Downloading ${pin.asset} (${nameOf(pins)} ${pins.version}) failed: ${(error as Error).message}. ${alternativeOf(pins)}`,
     );
   }
 
-  if (sha256(asset) !== pin.assetSha256) throw mismatch(pin.asset, pins.version);
-  const binary = pin.format === 'tgz' ? extractFromTgz(asset, BINARY_NAME) : asset;
-  if (binary === undefined || sha256(binary) !== pin.binarySha256) throw mismatch(pin.asset, pins.version);
+  if (sha256(asset) !== pin.assetSha256) throw mismatch(pin.asset, pins);
+  const binary = pin.format === 'tgz' ? extractFromTgz(asset, nameOf(pins)) : asset;
+  if (binary === undefined || sha256(binary) !== pin.binarySha256) throw mismatch(pin.asset, pins);
 
-  const dir = join(options.home, 'tools', BINARY_NAME, pins.version);
+  const dir = join(options.home, 'tools', nameOf(pins), pins.version);
   mkdirPrivate(dir);
-  const temp = join(dir, `.${BINARY_NAME}.${randomBytes(8).toString('hex')}.tmp`);
+  const temp = join(dir, `.${nameOf(pins)}.${randomBytes(8).toString('hex')}.tmp`);
   try {
     const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
     try {
@@ -127,10 +130,10 @@ export function installedBinaryMatches(
   return sha256(readFileSync(target)) === pin.binarySha256 ? 'ok' : 'mismatch';
 }
 
-function mismatch(asset: string, version: string): TunnelError {
+function mismatch(asset: string, pins: CloudflaredPins): TunnelError {
   return new TunnelError(
     'checksum_mismatch',
-    `The downloaded ${asset} (cloudflared ${version}) does not match its pinned SHA-256, so nothing was installed. ${OWN_ADDRESS_ALTERNATIVE}`,
+    `The downloaded ${asset} (${nameOf(pins)} ${pins.version}) does not match its pinned SHA-256, so nothing was installed. ${alternativeOf(pins)}`,
   );
 }
 

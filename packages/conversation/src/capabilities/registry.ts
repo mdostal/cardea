@@ -1,10 +1,13 @@
 // The capability registry: the build rules every adapter descriptor must pass
 // (R0.14, B4.1, B4.15, B4.16 part). Adapters never see the registry; only the
 // composition root builds it and hands it to the resolver.
+import { routesViolation } from '../route-grammar.js';
 import type { AdapterDescriptor } from './descriptor.js';
 
-/** The reserved name of the operator token. No adapter may declare a secret with this name. */
-export const RESERVED_OPERATOR_TOKEN_NAME = 'OPERATOR_TOKEN';
+import { RESERVED_OPERATOR_TOKEN_NAME } from './secret-keys.js';
+
+// Defined with the secret key grammar; re-exported here where the registry rule uses it.
+export { RESERVED_OPERATOR_TOKEN_NAME };
 
 export interface Registry {
   /** The declared capability ids, in the order given. */
@@ -36,7 +39,10 @@ function violation(descriptor: AdapterDescriptor<string>, capabilities: readonly
   if (typeof d.id !== 'string' || !d.id.startsWith(`${d.capability}.`) || d.id.length <= d.capability.length + 1) {
     return `id must start with "${d.capability}." followed by a name`;
   }
-  if (d.routes !== undefined) return 'routes not supported in this version';
+  if (d.routes !== undefined) {
+    const reason = routesViolation(d.routes);
+    if (reason !== undefined) return reason;
+  }
   if (d.capability === 'secrets' && d.firstParty !== true) return 'a secrets adapter must be first-party';
   if (d.needsStorage === true && d.firstParty !== true) return 'needsStorage is allowed only on a first-party adapter';
   if (!isStrictObject(d.settingsSchema)) return 'settingsSchema must be a strict Zod object';
@@ -61,7 +67,9 @@ function violation(descriptor: AdapterDescriptor<string>, capabilities: readonly
  * - `descriptorVersion` is not 1;
  * - its capability is not one of `capabilities`;
  * - its id does not start with `<capability>.`, or repeats an earlier id;
- * - `routes` is anything but `undefined` ("routes not supported in this version");
+ * - `routes` is given and breaks the route grammar (`routesViolation`): more than eight templates,
+ *   a suffix outside `[a-z0-9-]{1,32}`, `rawBody` on anything but an http POST, a ws template that
+ *   is not GET, an unknown key or a repeated template;
  * - it is a `secrets.*` adapter that is not first-party;
  * - it sets `needsStorage` but is not first-party;
  * - its `settingsSchema` is not a strict Zod object;

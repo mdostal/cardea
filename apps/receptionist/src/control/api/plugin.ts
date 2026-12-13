@@ -1,0 +1,117 @@
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { callerOf } from '../../http/auth.js';
+import { registerStatusAlias } from '../../http/routes/status.js';
+import { createOperationContext } from '../../operations/context.js';
+import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { gateApprovalRequired } from '../approvals/gate.js';
+import type { ApprovalsPort } from '../approvals/port.js';
+import { createTerminalApprovals } from '../approvals/terminal.js';
+import { EXCLUSIONS } from '../exclusions.js';
+import { operationsForScopes } from '../guards.js';
+import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
+import { apiError } from './errors.js';
+import { registerOpenApi } from './openapi.js';
+
+type ApiDeps = Pick<OperationContext, 'home' | 'services'> & { approvals?: ApprovalsPort };
+
+/** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
+export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyPluginAsync {
+  const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
+  return async (server) => {
+    await server.register(
+      async (app) => {
+        app.setValidatorCompiler(validatorCompiler);
+        app.setSerializerCompiler(serializerCompiler);
+        app.setNotFoundHandler((_request, reply) => apiError(reply, 'unsupported_surface'));
+        app.setErrorHandler((_error, _request, reply) => apiError(reply, 'invalid_input'));
+        await registerOpenApi(app);
+
+        for (const op of ops.operations) {
+          if (!op.surfaces.api || EXCLUSIONS.some((e) => e.name === op.name && !e.api)) continue;
+          if (op.name === 'status.get') {
+            registerStatusAlias(app, op.output, async () =>
+              op.handler(createOperationContext({ ...deps, via: 'api' }), op.input.parse({})),
+            );
+          }
+          app.post(
+            `/operations/${op.name}`,
+            {
+              bodyLimit: 64 * 1024,
+              schema: {
+                operationId: op.name,
+                description: op.description,
+                body: op.input,
+                response: { 200: envelopeResponseSchema },
+              },
+              preValidation: checkCaller(ops, op),
+            },
+            async (request, reply) => {
+              const caller = callerOf(request);
+              if (!caller) return apiError(reply, 'unauthorized');
+              const ctx = createOperationContext({
+                ...deps,
+                via: 'api',
+                actor: 'operator',
+                ...(caller.kind === 'ui' || caller.kind === 'token'
+                  ? { scopes: caller.scopes as readonly OperationScope[] }
+                  : {}),
+              });
+              const gated = await gateApprovalRequired({
+                op,
+                input: request.body,
+                surface: 'api',
+                approvals,
+              });
+              if (gated.gated) {
+                return (reply as FastifyReply).code(202).send(gated.payload);
+              }
+              // Keep the existing registry confirmation invariant without parsing transformed input twice.
+              if (op.confirm?.required(request.body)) {
+                if (caller.kind === 'ui') return browserConfirmation(reply, op.confirm.describe(request.body));
+                return apiError(reply, 'confirm_required');
+              }
+              const parsed = op.output.parse(await op.handler(ctx, request.body));
+              return buildUntrustedEnvelope(op.output, parsed, {
+                ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
+              });
+            },
+          );
+        }
+      },
+      { prefix: '/api/v1' },
+    );
+  };
+}
+
+// A browser session retains its two session operations and its existing approval prompt;
+// a scoped token is checked against `operationsForScopes`.
+function checkCaller(ops: OperationRegistry, op: AnyOperation) {
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header('cache-control', 'no-store');
+    const caller = callerOf(request);
+    if (!caller) return apiError(reply, 'unauthorized');
+    if (caller.kind === 'operator') return;
+    if (caller.kind === 'token') {
+      if (!operationsForScopes(ops, caller.scopes, 'api').some((allowed) => allowed.name === op.name)) {
+        return apiError(reply, 'forbidden');
+      }
+      return;
+    }
+    if (op.scopes.includes('admin')) {
+      return reply.code(403).send({
+        error: { code: 'approval_required', message: 'This needs the operator to approve it at the terminal.' },
+      });
+    }
+    if (
+      !['ui.sessions.list', 'ui.sessions.revoke'].includes(op.name) ||
+      !op.scopes.every((scope) => caller.scopes.includes(scope))
+    ) {
+      return apiError(reply, 'forbidden');
+    }
+  };
+}
+
+function browserConfirmation(reply: FastifyReply, confirm: string) {
+  return reply.code(409).send({ error: { code: 'confirm_required', message: 'Confirmation required', confirm } });
+}

@@ -1,0 +1,233 @@
+// UI.74, UI.75: wizard.next serves the terminal wizard's own plan to the browser, and a protected
+// value sent to it is refused, naming the field, on every surface, and written nowhere.
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Answers } from '@cardea/conversation';
+import { afterAll, describe, expect, it } from 'vitest';
+import type { HomePath } from '../../src/home/resolve.js';
+import { createOperationContext } from '../../src/operations/context.js';
+import { operations } from '../../src/operations/index.js';
+import type { OperationServices, ReceptionistSummary } from '../../src/operations/types.js';
+import type { Slug } from '../../src/store/slug.js';
+import { buildWizardPlan } from '../../src/wizard/plan.js';
+import { runWizard } from '../../src/wizard/runner.js';
+import { presetOf } from '../../src/wizard/steps/core.js';
+import { apiClient, mcpClient } from '../support/control-clients.js';
+import { applySpy, IDENTITY, scriptedPrompter, testRegistry } from '../wizard/support.js';
+
+const scratch: string[] = [];
+afterAll(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+});
+
+function scratchHome(): HomePath {
+  const dir = mkdtempSync(join(tmpdir(), 'cardea-wizard-next-'));
+  scratch.push(dir);
+  return dir as HomePath;
+}
+
+interface Recorded {
+  calls: unknown[];
+}
+
+/** Services with the test registry; every call is recorded so a test can look for a leaked value. */
+function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}): OperationServices & Recorded {
+  const calls: unknown[] = [];
+  const rows: ReceptionistSummary[] = (opts.receptionists ?? []).map((slug) => ({
+    slug: slug as Slug,
+    brand: 'Example Studio',
+    state: 'ready',
+  }));
+  const unused = async (...args: unknown[]): Promise<never> => {
+    calls.push(args);
+    throw new Error('not used by wizard.next');
+  };
+  return {
+    calls,
+    initInstance: unused,
+    createReceptionist: unused,
+    listReceptionists: async (...args) => {
+      calls.push(args);
+      return rows;
+    },
+    receptionistStatus: unused,
+    callRecords: unused,
+    listAdapters: unused,
+    showAdapter: unused,
+    checkAdapter: unused,
+    rotateOperatorToken: unused,
+    doctor: unused,
+    showSettings: unused,
+    setSetting: unused,
+    setAdapter: unused,
+    settingsWizard: unused,
+    showInstallSettings: unused,
+    setInstallSetting: unused,
+    wizard: {
+      registry: testRegistry(),
+      secretPresent: async (...args) => {
+        calls.push(args);
+        return (opts.held ?? []).includes(`${args[1].adapterId}.${args[1].name}`);
+      },
+    },
+  };
+}
+
+const REPLIES = {
+  'adapters.numbers': 'numbers.alpha',
+  'numbers.alpha.ACCOUNT_KEY': 'placeholder-account-key',
+  'numbers.alpha.plan': 'local',
+  'numbers.alpha.region': 'ny',
+  'recording.audio_default': true,
+  ...IDENTITY,
+} as const;
+
+interface NextReply {
+  next: {
+    id: string;
+    fields: {
+      name: string;
+      kind: string;
+      default?: string | boolean;
+      suggested?: string | boolean;
+      silent?: boolean;
+    }[];
+  } | null;
+  steps: { id: string; title: string }[];
+  progress: { index: number; total: number };
+  problems: { field: string | null; message: string }[];
+  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  unavailable: string[];
+  review: string[];
+}
+
+describe('wizard.next (UI.74, UI.75)', () => {
+  it('same plan as the terminal wizard', async () => {
+    // The terminal wizard, answered at the prompt.
+    const prompter = scriptedPrompter(REPLIES);
+    const spy = applySpy();
+    const terminal = await runWizard({ registry: testRegistry(), scripted: false, prompter, apply: spy.apply });
+    expect(terminal.ok).toBe(true);
+    const terminalAnswers = spy.calls[0]?.answers as Answers;
+    const terminalPlan = buildWizardPlan(testRegistry(), presetOf(terminalAnswers), terminalAnswers);
+
+    // The browser wizard: wizard.next, answered the way the form fills a step (Enter's value unless typed).
+    const services = wizardServices();
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
+    const answers: Record<string, string | boolean> = {};
+    const asked: string[] = [];
+    let reply: NextReply | undefined;
+    for (let turn = 0; turn < 40; turn += 1) {
+      reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+      if (reply.next === null) break;
+      expect(reply.progress.index).toBe(reply.steps.findIndex((step) => step.id === reply?.next?.id));
+      for (const field of reply.next.fields) {
+        if (field.silent === true) {
+          if (field.default !== undefined) answers[field.name] = field.default;
+          continue;
+        }
+        asked.push(field.name);
+        // The secret is typed at a terminal; the browser sends nothing for it.
+        if (field.kind === 'secret') continue;
+        const typed = (REPLIES as Record<string, string | boolean>)[field.name];
+        answers[field.name] = typed ?? field.default ?? field.suggested ?? '';
+      }
+    }
+    expect(reply?.next).toBeNull();
+    // The metric: steps that differ between the terminal and the browser wizard. Target 0.
+    const differing =
+      Math.max(terminalPlan.steps.length, reply?.steps.length ?? 0) -
+      terminalPlan.steps.filter((step, i) => reply?.steps[i]?.id === step.id && reply.steps[i]?.title === step.title)
+        .length;
+    expect(differing).toBe(0);
+    expect(asked).toEqual(prompter.asked);
+    expect(reply?.progress).toEqual({ index: terminalPlan.steps.length, total: terminalPlan.steps.length });
+    expect(reply?.unavailable).toEqual(terminalPlan.unavailable);
+    // Not set up yet: the key is typed at a terminal once the receptionist exists.
+    expect(reply?.protected_values).toEqual([
+      {
+        field: 'numbers.alpha.ACCOUNT_KEY',
+        present: false,
+        after_apply: true,
+        command: 'cardea settings wizard studio numbers',
+      },
+    ]);
+    expect(reply?.review).toContain('numbers.alpha.ACCOUNT_KEY: not set');
+    expect(reply?.review).toContain('numbers.alpha.region: ny');
+
+    // A check message comes back beside its field, as the prompt shows it.
+    const bad = (await operations.invoke(ctx, 'wizard.next', {
+      answers: { ...answers, 'numbers.alpha.region': 'new york' },
+    })) as NextReply;
+    expect(bad.next?.id).toBe('numbers.alpha.region');
+    expect(bad.problems).toEqual([{ field: 'numbers.alpha.region', message: 'region is two letters, like "ny".' }]);
+  });
+
+  it('reconfiguring one capability walks only its steps and waits for the secret', async () => {
+    const services = wizardServices({ receptionists: ['studio'] });
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
+    const input = {
+      slug: 'studio',
+      capability: 'numbers',
+      answers: { 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'national' },
+    };
+    const waiting = (await operations.invoke(ctx, 'wizard.next', input)) as NextReply;
+    expect(waiting.steps.map((s) => s.id)).toEqual([
+      'adapters.numbers',
+      'numbers.alpha.account',
+      'review',
+      'apply',
+      'verify',
+    ]);
+    expect(waiting.next?.id).toBe('numbers.alpha.account');
+    expect(waiting.protected_values).toEqual([
+      {
+        field: 'numbers.alpha.ACCOUNT_KEY',
+        present: false,
+        after_apply: false,
+        command: 'cardea settings wizard studio numbers',
+      },
+    ]);
+
+    const held = wizardServices({ receptionists: ['studio'], held: ['numbers.alpha.ACCOUNT_KEY'] });
+    const ready = (await operations.invoke(
+      createOperationContext({ home: scratchHome(), via: 'api', services: held }),
+      'wizard.next',
+      input,
+    )) as NextReply;
+    expect(ready.next).toBeNull();
+    expect(ready.protected_values[0]?.present).toBe(true);
+    expect(ready.review).toContain('numbers.alpha.ACCOUNT_KEY: set');
+  });
+
+  it('a secret value is refused and not echoed', async () => {
+    const value = 'placeholder-secret-7f3a9c';
+    const home = scratchHome();
+    const services = wizardServices({ receptionists: ['studio'] });
+    const deps = { home, services };
+    const answers = { ...IDENTITY, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.ACCOUNT_KEY': value };
+    const results = [
+      await apiClient(deps, { scopes: ['read'] }).post('wizard.next', { answers }),
+      await mcpClient(deps, { scopes: ['read'] }).callTool('wizard.next', { answers }),
+      await apiClient(deps, { scopes: ['read'] }).post('wizard.next', {
+        answers: { ...IDENTITY, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.ACCOUNT_KEY_FILE': value },
+      }),
+    ];
+    for (const result of results) {
+      expect(result.status).toBe(400);
+      expect(result.data).toBeUndefined();
+      expect(result.error).toMatch(/^numbers\.alpha\.ACCOUNT_KEY(_FILE)? is a protected value/);
+      expect(result.error).toContain('cardea settings wizard studio numbers');
+      expect(result.error).not.toContain(value);
+    }
+    // Nothing reached a service, and nothing was written under the home.
+    expect(JSON.stringify(services.calls)).not.toContain(value);
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        return statSync(path).isDirectory() ? files(path) : [path];
+      });
+    for (const file of files(home)) expect(readFileSync(file, 'utf8')).not.toContain(value);
+  });
+});

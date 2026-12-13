@@ -1,6 +1,219 @@
 # Adapters
 
-Every external capability in Cardea (phone numbers, channels, speech, the LLM, memory, the calendar) sits behind an adapter written against the types in `packages/conversation` (R0.14). The other sections of this document come with the rest of phase F4.
+Every external capability in Cardea (phone numbers, channels, speech, the LLM, memory, the calendar) sits behind an adapter written against the types in `packages/conversation` (R0.14). This document states the contract an adapter author writes against, and its limits.
+
+The first part is the mechanism: the capabilities, the descriptor, the scope and its secrets, the lifetime rule, side-by-side adapters, where adapters live, the limits, the conformance harness, the conversation-safety contract, contact assurance and the no-tools invariant. The second part is one section per adapter or adapter family. Everything here describes the code as it is. What is not built is marked "planned" or "not in this version".
+
+## Capabilities
+
+A capability is one kind of outside service. There are ten capability ids. The engine (`packages/conversation/src/capabilities/ids.ts`) declares five and the application (`apps/receptionist/src/capabilities.ts`) reserves five more.
+
+| Id | Declared by | What it is | Adapters in this build |
+| --- | --- | --- | --- |
+| `secrets` | engine | Where adapter secrets are kept. | `secrets.local` |
+| `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin` |
+| `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
+| `stt` | engine | Speech to text. | none |
+| `tts` | engine | Text to speech. | none |
+| `channel` | application | How a conversation reaches the other party. | none (one on paper, below) |
+| `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
+| `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech` |
+| `calendar` | application | Reading and writing a calendar. | none |
+| `email` | application | Sending and reading mail. | none |
+
+- `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
+- The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
+- The ids are fixed. One is never renamed.
+- Registered is not the same as usable. In this version a receptionist can use only `secrets`, and it is always `secrets.local`: the adapter choice (`chooseAdapter` in `apps/receptionist/src/core/adapters.ts`) returns nothing for the other nine. The other adapters are registered so the registry checks them and `cardea adapters list` and `cardea adapters show` can describe them. Choosing them per receptionist is planned with the receptionist settings document.
+
+## The descriptor
+
+An adapter is one `AdapterDescriptor` object (`packages/conversation/src/capabilities/descriptor.ts`).
+
+| Field | Meaning |
+| --- | --- |
+| `descriptorVersion` | Always `1`. |
+| `id` | `<capability>.<name>`, unique in the build. |
+| `capability` | One of the ten ids. |
+| `title`, `summary` | Shown by `cardea adapters list` and `cardea adapters show`. |
+| `firstParty` | A `secrets` adapter must be first-party. So must an adapter that sets `needsStorage`. |
+| `needsStorage` | Optional. Asks for key-value storage on the scope. No storage is wired in this version: the application refuses to start an adapter that sets it. |
+| `routes` | Optional list of `RouteTemplate` (`kind` `http` or `ws`, `method`, `pathSuffix`, `rawBody`). Types only, see below. |
+| `settingsVersion` | A number that rises when the settings shape changes. |
+| `settingsSchema` | A strict Zod object. The resolver parses the settings with it before `create`. |
+| `secrets` | The secrets the adapter uses, each with `name`, `purpose`, `required` and an optional `receptionistOnly`. |
+| `wizardSteps` | At least one step. An adapter with nothing to ask still has one informational step. |
+| `doctor(ctx)` | Returns findings (`ok`, `note`, `warn`, `fail`). It gets a read-only `DoctorContext`: it can ask whether a declared secret is set, never read its value. It must not use the network. |
+| `create(scope, settings)` | Returns the adapter's instance for one receptionist. |
+
+The registry (`createRegistry` in `packages/conversation/src/capabilities/registry.ts`) checks every descriptor when the composition root builds it and throws, naming the adapter, when one breaks a rule:
+
+- `descriptorVersion` is not `1`;
+- the capability is not one of the declared ids;
+- the id does not start with `<capability>.`, or repeats an earlier id;
+- `routes` is set;
+- a `secrets` adapter, or one that sets `needsStorage`, is not first-party;
+- `settingsSchema` is not a strict Zod object;
+- a secret is named `OPERATOR_TOKEN`;
+- there is no wizard step, no `doctor` or no `create`.
+
+**Route templates are types only.** A `RouteTemplate` says what an adapter would ask the core to mount. The registry rejects any descriptor that sets `routes`, with "routes not supported in this version". No adapter in the build sets it, and nothing mounts a route for an adapter. The rule for the version that does: core mounts adapter routes; the public module never sees adapters. An adapter will get its requests from the core and will never register a route itself. Mounting is planned for the public endpoint work (see the gap list of the paper adapter).
+
+**Two things the descriptor does not carry.** It has no field for `ChannelTraits`, and `create` returns `unknown`, so the shape of an instance is not in the engine's types. The application's own contracts fill this in for its capabilities (`apps/receptionist/src/contracts/`: `ChannelAdapterBase` with `traits`, `NumbersAdapter`, `VoiceRuntimeAdapter`); the model port `LlmAdapter` is in the engine.
+
+## Scope, secrets and the key grammar
+
+**The scope.** `create` gets a `Scope` (`packages/conversation/src/capabilities/scope.ts`): the handle of one adapter in one receptionist.
+
+- `id` is the receptionist's slug and `displayName` its brand.
+- `dir` is the adapter's own directory, `<home>/receptionists/<slug>/adapters/<adapter-id>`. It is created with mode 0700, and a symlink anywhere on the way is refused.
+- `secrets` is a `ScopedSecrets` handle with `get`, `set` and `delete`.
+- `storage` exists only for an adapter that sets `needsStorage`, which the application does not support in this version.
+
+The scope, its `secrets` and the doctor context are frozen objects without a prototype, made of closures. They offer no list method, no registry, no resolver and no other receptionist. This keeps honest code from reaching another receptionist by accident. It does not confine hostile code (see Limits).
+
+**Declared names only.** An adapter reaches only the secret names in its own descriptor. A call with any other name is refused before the backend is touched, and the refusal names the adapter and the rule, never a value. The name `OPERATOR_TOKEN` is reserved: no adapter may declare, read, set or delete it. Values travel as `Secret`, which prints as `[redacted]`; `reveal()` is the only way to read one. `set` refuses a value that holds a line break, a NUL, `=` or `/`.
+
+**The key grammar.** A secret key is `<scope>/<adapter-id>/<NAME>` (`packages/conversation/src/capabilities/secret-keys.ts`).
+
+- The scope is a receptionist slug (`[a-z0-9-]`, 1 to 32 characters, no leading hyphen) or the reserved `_install`. A slug holds no underscore, so `_install` cannot be a slug.
+- The adapter id matches `[a-z]+\.[a-z0-9-]+`.
+- The name matches `[A-Z][A-Z0-9]*(_[A-Z0-9]+)*`: upper case, single underscores, none at the end.
+
+**The encoding.** The environment variable name, which is also the line name in `secrets.env`, is `CARDEA_SECRET__<scope>__<adapter>__<NAME>`. In the scope and the adapter id, `-` is written `_H`, `.` is written `_P`, `_install` is written `_X`, and every other character is upper-cased. The name is kept as it is. Two different keys never give the same variable name, and only the one canonical name decodes back to a key.
+
+| Key | Variable name |
+| --- | --- |
+| `studio/llm.openai/API_KEY` | `CARDEA_SECRET__STUDIO__LLM_POPENAI__API_KEY` |
+| `front-desk/numbers.twilio/AUTH_TOKEN` | `CARDEA_SECRET__FRONT_HDESK__NUMBERS_PTWILIO__AUTH_TOKEN` |
+| `_install/llm.openai/API_KEY` | `CARDEA_SECRET___X__LLM_POPENAI__API_KEY` |
+
+**The install default and `receptionistOnly`.** `get` reads the receptionist's own key first. When there is none, it reads the same name under the `_install` scope, the install default, so one key can serve every receptionist. A declaration with `receptionistOnly: true` never falls back: that secret must be set for the receptionist itself. `set` and `delete` act on the receptionist's own key only. The adapter doctor lists each use of an install default as a note, per adapter and name. `cardea adapters check` prints it; the `cardea doctor` command that will print it for every receptionist is planned, and its adapter part is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`.
+
+**Where values come from.** `secrets.local` (`apps/receptionist/src/adapters/secrets-local.ts`) is the only `secrets` adapter, and no command or setting changes that. It reads a key from, in order: the environment variable with the encoded name; the file named by the same variable with the suffix `_FILE`; the line of that name in `secrets.env` directly under the instance home. A file it reads must be mode 0600 or tighter; a looser file is refused with a message that names the fix. `set` and `delete` change only lines of `secrets.env`, through a 0600 temporary file and a rename. A value given through the environment or a `_FILE` variable hides the line in `secrets.env` and is not changed by `set` or `delete`.
+
+**A known gap.** `voice_runtime.carrier_speech` does not match the adapter-id grammar, which allows no underscore. The registry accepts it, and it declares no secret. It cannot be given a scope, a scope directory or a secret key until the grammar or the id changes.
+
+## Lifetime: one instance per receptionist and revision
+
+The resolver (`createResolver` in `packages/conversation/src/capabilities/resolver.ts`) turns "this receptionist needs this capability" into an instance.
+
+- **One singleton instance.** `create` is called once per receptionist, adapter and settings revision. The result is reused for every later request, and concurrent requests share one `create`. Two receptionists never share an instance.
+- **A new revision.** When the configuration reports a new revision, new work goes to a new instance. The old one is dropped and its `dispose()` is called, without waiting for it.
+- **`dispose()` must drain.** The instance owns its live sessions. `dispose()` stops taking new work and resolves only after the last open session has ended. The resolver relies on this and never cuts a live session. The resolver's own `dispose()`, called when an instance home is closed, waits for every instance. A `dispose()` that fails is reported to the logger and breaks nothing else.
+- **Unavailable is a result, not a throw.** No configuration, an unregistered adapter, settings that fail the schema, or a `create` that throws all give `{ ok: false, reason }`. A failure is not cached: the next request tries again.
+
+The drain rule is a rule for the adapter author, not a type: an instance without a `dispose()` is accepted. The conformance harness disposes every instance it creates, and `drainingAdapter` in `@cardea/conversation/testing` shows an instance that drains.
+
+In this version the only resolved capability is `secrets`, with a fixed revision.
+
+## Side-by-side adapters and the selection hook
+
+Several adapters of one capability can be registered at once; the build has four for `llm`. Which one a receptionist uses is its configured adapter.
+
+The resolver also takes the adapters a receptionist has configured side by side with the active one (`sideBySide` in `ResolverChoice`) and a selection hook, `AdapterSelector` (D34). The hook is called for a request that names a session. It sees ids only (the receptionist, the capability, the session), never anything the other party said, so a caller cannot steer it. It may pick the configured adapter or one configured side by side. Anything else, or a hook that throws, falls back to the configured adapter. An adapter that is not selected is never created and never gets a scope or its secrets.
+
+The hook is reserved. The application passes no selector, and this version's adapter choice sets no side-by-side adapters, so the configured adapter is always used. Each selection for a session is still written to that receptionist's `audit_log` as an `adapter_selected` row with the session id and the adapter id.
+
+## Where adapters live
+
+- An adapter lives in this repository, under `apps/receptionist/src/adapters/`.
+- The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`. To add an adapter, import its descriptor there and name it in the list.
+- `apps/receptionist/src/core/main.ts` is the composition root. It builds the registry from `ADAPTERS` and the ten capability ids, and one resolver per opened instance home. No other module builds either.
+- An adapter does not import the core, the HTTP layer, the CLI, the home or the store, and it never sees the registry or the resolver. The one written exception is `secrets.local`, which opens its temporary file with the private mode from `home/guards`.
+- The test-only adapters (`toyAdapter`, `secretBearingAdapter`, `failingAdapter`, `drainingAdapter`) are in `@cardea/conversation/testing`. The application registers none of them.
+- Wrap an existing framework behind an adapter before building one. `.pHive/epics/cardea-s0-foundation/docs/reuse-brief.md` records what is reused and what was rejected.
+
+## Limits
+
+These are the limits of the mechanism. They are stated plainly so that nobody relies on more than is there, and docs-check (`scripts/docs-check.mjs`) fails if the wording of one is edited out.
+
+- **Adapters are trusted in-process code.** An adapter runs in the Cardea process with the full rights of that process. It can read any file the process can, the whole environment and the network. The scoped handle limits what an adapter is given, not what it can take.
+- **There are no adapters outside this repository.** There is no plugin package, no plugin directory and no adapter from a third party. An adapter is reviewed and merged like any other code here. `firstParty` is a field of the descriptor (`numbers.twilio` sets it to `false`, the others to `true`). It gates the `secrets` capability and `needsStorage`. It does not mean the code comes from anywhere else.
+- **There is no dynamic loading.** Adapters are imported statically and named in `ADAPTERS`. Nothing under `apps/receptionist/src` finds adapters by listing a directory, loads a module by a computed path or reads an adapter location from the environment. The only `import(` calls are in the CLI entry, which checks the Node version first; their paths are string literals and none is an adapter.
+- **The boundary tests are lint, not a sandbox.** `apps/receptionist/test/boundary/adapter-imports.test.ts` and `no-dynamic-loading.test.ts`, and `packages/conversation/test/boundary.test.ts` for the engine, read the source with the TypeScript compiler API. They catch an honest mistake at review time. They do not run at run time and they do not stop code that sets out to get around them: a dependency or a prototype trick can still reach the host.
+- **Core mounts adapter routes; the public module never sees adapters.** This is the rule for adapter routes. Today it holds because no route is mounted at all: the registry rejects `routes`, and the application has no public listener module (`src/public/` or `src/http/public*`) yet.
+- **Deleting a secret is not secure erase.** `delete` removes the line from `secrets.env` by writing a new file and renaming it over the old one. The old bytes are not overwritten. They can remain on the disk, in a file-system snapshot, in a backup, and in the memory of a running process. A value that also comes from the environment or a `_FILE` variable is still read after the delete. An adapter's directory is not removed either. If a secret may have leaked, rotate it at the provider.
+- **Secrets are unencrypted at rest.** Mode 0600 on `secrets.env` and on a `_FILE` file protects against other local users only. It does not protect against root, against anyone who can run code as the same user, or against a copy of the disk. A secret passed as an environment variable can be read from `/proc/<pid>/environ` by the same user and by root, and it is shown by `docker inspect` when it is set on a container.
+
+## Worked example: an adapter with a wizard step
+
+`secretBearingAdapter` in `@cardea/conversation/testing` (`packages/conversation/src/testing/test-adapters.ts`) is the engine's test adapter for a toy capability (`toy`). It shows every field an adapter provides so the setup wizard and `cardea settings wizard <slug> <capability>` can configure it without any capability-specific code in the wizard:
+
+```ts
+import { toyAdapter, type SecretBearingInstance } from '@cardea/conversation/testing';
+import { z } from 'zod';
+
+export const exampleToyAdapter = toyAdapter('toy.secret', {
+  needsStorage: true,
+  settingsVersion: 2,
+  settingsSchema: z.object({ greeting: z.string() }).strict(),
+  secrets: [{ name: 'API_KEY', purpose: 'Signs requests to the toy service.', required: true }],
+  wizardSteps: [
+    {
+      id: 'toy-secret',
+      title: 'Toy service',
+      fields: [
+        { name: 'greeting', label: 'Greeting', kind: 'text', required: true },
+        { name: 'API_KEY', label: 'API key', kind: 'secret', required: true },
+      ],
+    },
+  ],
+  doctor: async (ctx) =>
+    (await ctx.hasSecret('API_KEY'))
+      ? [{ level: 'ok', message: 'API_KEY is set' }]
+      : [{ level: 'fail', message: 'API_KEY is not set', fix: `cardea settings wizard ${ctx.scopeId} toy` }],
+  create: async (scope, settings): Promise<SecretBearingInstance> => {
+    const key = await scope.secrets.get('API_KEY');
+    return { scopeId: scope.id, greeting: (settings as { greeting: string }).greeting, hasKey: key !== undefined };
+  },
+});
+```
+
+When an adapter like this is registered in `ADAPTERS`, the wizard automatically adds a step to choose the adapter for its capability and then renders each step in `wizardSteps`. Plain fields (`kind: 'text'`, `'choice'`, `'boolean'`) are validated against `settingsSchema` and written to the receptionist's settings; `kind: 'secret'` fields are prompted without echo (or read from a `*_FILE` reference in an answers file) and stored only in `secrets.env` (mode `0600`).
+
+## Conformance suites
+
+Every adapter of one capability must pass the same suite. `defineConformance` in `@cardea/conversation/testing` (`packages/conversation/src/testing/conformance.ts`) builds one. It imports no test framework: the caller passes `describe`, `it` and `expect` in, so the `vitest` module works as it is.
+
+```ts
+// test/conformance/greeter.suite.ts: the one suite every adapter of the capability passes.
+import { defineConformance, type Harness } from '@cardea/conversation/testing';
+import type { expect } from 'vitest';
+
+export const greeterConformance = defineConformance('greeter', (adapter, h: Harness<typeof expect>) => {
+  h.it('greets by name', async () => {
+    const greeter = (await adapter()) as Greeter;     // a fresh instance, disposed when the test ends
+    h.expect(await greeter.greet('Ada')).toContain('Ada');
+  });
+});
+
+// test/adapters/greeters.test.ts: run it against each adapter.
+import * as vitest from 'vitest';
+for (const greeter of [plainGreeter, politeGreeter]) {
+  greeterConformance({ id: greeter.id, create: () => greeter.create(scope, {}) }, vitest);
+}
+```
+
+(`greeter` is a made-up capability for the example, not one of the ten.)
+
+- The runner opens one `describe` per adapter, named `<capability> conformance: <adapter id>`, so a failing adapter fails only its own tests.
+- Call `adapter()` inside a test, never in the `describe` body. Each call creates a fresh instance. When the test ends, pass or fail, every instance it created that has a `dispose()` is disposed, which exercises the drain rule.
+- A last test, `disposes cleanly`, calls the optional `dispose` of the adapter under test once.
+- Do not run the tests of a suite concurrently: instances are tracked against the running test.
+- Write the suite against the capability's contract, not against one provider. Run it against a fake as well as the real adapter, so the suite is proven before a second provider exists.
+
+The suites today: `numbers` and `voice_runtime` in `apps/receptionist/test/conformance/`, `llm` in `apps/receptionist/test/support/mock-model.ts`, and `memory` (`memoryConformance`) in the engine's testing entry. They run from `apps/receptionist/test/adapters/*/conformance.test.ts`. `testScope` and `spySecrets` in the testing entry give a suite a scope without a home.
+
+## Conversation safety
+
+The receptionist takes no overrides from the other party, leaks nothing beyond its own receptionist's memory and knowledge, and cannot be looped (D38). The contract has three layers. Its types are in `packages/conversation/src/safety-types.ts` and `rules.ts`.
+
+1. **Fixed rules the other party cannot change.** Rules reach the model only as `TrustedRules`, which only a `RulesProvider` can make, from shipped code and operator settings. Everything else (what the other party says, memory, tool results) is a content part tagged with its origin, and no origin is a rule.
+2. **Hard limits in code, outside the model.** `ConversationLimits` are required and finite, and tool access is off by default (`maxToolCalls` is 0). An `OutputGuard` sees a reply before it leaves the engine. A forward goes only to a target id the operator configured, never to a number the model supplies. `terminate` is the kill path: idempotent, and complete within 500 ms.
+3. **A monitor.** `ConversationMonitor` watches a live conversation from outside the model and may end it, hand it off or restart it.
+
+What is built: the types, and the engine's turn loop, which counts the limits, runs the guard and consults a monitor when one is configured (`packages/conversation/README.md`, "Turn loop"). What is not built: no monitor implementation ships, only the port. The adversarial catalogue of 37 cases is a document (`docs/research/conversation-safety-test-catalogue.md`), not a test suite. A monitor, and that catalogue run as a standing suite against every voice runtime and model combination, are planned as acceptance conditions of the conversation epic. An adapter must not weaken any of the three layers: it never writes rules, never raises contact assurance from content (next section), and a `voice_runtime` adapter must provide `terminate`.
 
 ## Contact assurance
 
@@ -13,6 +226,68 @@ A `ContactRef` names the other party in a conversation and carries `assurance`: 
 The rule: only the channel adapter sets `assurance`, never the model. It is set once, when the adapter builds the `ContactRef` from what the channel itself reports, and it is read-only after that. Nothing the other party says, no memory entry and no tool result can raise it: those arrive as origin-tagged content parts (`party`, `memory`, `tool`), and the engine exports no function that turns content into a `ContactRef` or changes its assurance.
 
 Anything private, such as a contact's own records or a forward to a personal number, needs at least `carrier_attested`. A `claimed` contact gets only what the receptionist would tell anyone.
+
+## No-tools invariant
+
+A model call that carries untrusted text offers the model no tools. Untrusted text is anything Cardea did not write itself or get from the operator's settings: what the other party said, a transcript, a call summary, a memory value, a tool result, a scraped page.
+
+- The engine exports the marker type `NoToolsMarker` (`{ readonly __noTools: true }`, defined in `packages/conversation/src/trust/no-tools.ts`). `LlmRequest.noTools` is a required field of that type, so a call site cannot leave it out, and an `llm` adapter that receives it must send the provider no tool and no tool choice.
+- The turn loop sets the marker on every model call, and `ConversationLimits.maxToolCalls` defaults to 0.
+- What comes out of memory is data. Every value read for a conversation reaches the model as an `origin: "memory"` context part, whatever its provenance (`operator`, `transcript`, `summary` or `external`), and never as part of the fixed rules. A stored sentence that reads like an instruction is still only text the model was shown.
+- The model cannot write memory. The turn loop holds a read-only view (`ConversationMemory`, which has `get` and nothing else); only post-call code and the operator hold a handle with `put`.
+
+An adapter that needs the model to act (to book, to forward, to look something up) does not get a tool. The model returns a decision as structured output, and code outside the model checks it and carries it out.
+
+## Settings
+
+Each receptionist owns one settings document in its own SQLite database (`apps/receptionist/src/settings/schema.ts`, stored in `cardea.db`): its `type`, `level` (`basic` or `responding`), `response_rules` (including `may_respond`), the reserved `recording` and `safety` blocks, and the chosen adapter and adapter settings for each capability (`adapters`).
+
+- **Presets and seeding.** A new receptionist is seeded from its type preset (`incoming-calls`, `full` or `internal-call-centre` in `apps/receptionist/src/settings/presets.ts`). Whatever the type, `may_respond` starts as `false`. `memory` defaults to `memory.builtin` (except `internal-call-centre`, which leaves it unset until chosen) and every other capability starts as `null`. Seeded groups are audited as `seeded`.
+- **Protected `recording` and `safety` blocks.** The `recording` block (`audio_default`, `per_call_override`, `announce`) has no silent default for `audio_default` (`null` until chosen), and `announce` cannot be `false` while `audio_default` is `true`. The `safety` block (`rules_version`, `operator_segments`) pairs a shipped version of `FIXED_RULES` (`packages/conversation/src/trust/rules-default.ts`) with operator segments; `composeRules` computes the SHA-256 `rules_hash` audited before and after any change, never the rule text. Changing either block is a protected, audited change that requires typed confirmation at the CLI.
+- **No write path from the engine.** Only the application's settings module writes settings. Boundary tests (`no-settings-write-from-engine.test.ts`, `no-operations-from-model.test.ts`) verify that neither the engine (`packages/conversation`) nor any visitor-facing model path can import `settings/`, `operations/` or `control/`.
+- **Revision tracking.** Every settings change increments `meta.settings_revision` in that receptionist's `cardea.db` and writes one typed row to `audit_log` with no setting values or secrets. A running service reads the settings and `settings_revision` on each request, so CLI changes take effect without a restart.
+
+## The memory contract
+
+The `memory` capability contract (`MemoryCapability` in `packages/conversation/src/memory/contract.ts`) and the built-in adapter (`memory.builtin`) live in the engine (`packages/conversation`), while the SQLite-backed `ScopeStorage` over `adapter_kv` lives in the application (`apps/receptionist/src/store/storage.ts`).
+
+- **Keyed on contact and receptionist, never on a channel session id (D32).** Every record is scoped to one receptionist and, when about a person, keyed on `ContactRef`. No method on `MemoryCapability` accepts or stores a channel session id, so the same contact reached across different channels or sessions shares one memory.
+- **Private by default and assurance-gated.** `visibility` defaults to `private`, and any missing or tampered visibility is treated as `private`. Private records about a contact require `contact.assurance` of at least `carrier_attested` (`carrier_attested` or `verified`); a `claimed` contact is refused (`MemoryRefusedError` on `put`, `undefined` on `get`).
+- **Provenance and namespacing.** `provenance` defaults to `external` (`operator`, `transcript`, `summary`, `external`); transcript and summary entries always reach the model as `origin: "memory"` data and never as `TrustedRules`. `ScopeStorage` namespaces every key as `<adapter-id>/<key>`, so two adapters sharing a receptionist's database cannot read or overwrite each other's keys.
+
+## The swap rule
+
+A receptionist can switch from one adapter to another for a capability (such as `memory`) on a running service via `cardea settings adapter <slug> <capability> <adapter-id|none> [--yes]`.
+
+- **Data stays at rest; new adapter receives writes.** Changing an adapter explicitly states what happens: the old adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on. No automatic migration or cross-adapter read occurs.
+- **Confirmation and audit.** Changing an adapter always requires confirmation. Interactive confirmation records `confirmed_via: prompt` in the `adapter_changed` audit row; passing `--yes` skips the prompt and records `confirmed_via: yes-flag` in the audit row.
+- **In-flight draining.** Changing the adapter bumps `settings_revision`. The resolver creates a fresh instance of the new adapter for subsequent requests and calls `dispose()` on the old instance so in-flight calls drain cleanly without interruption.
+
+## Install-level `public_base_url`
+
+The install-level setting `public_base_url` is stored in the registry database (`instance.db`, table `install_settings`) and managed with `cardea settings install show` and `cardea settings install set public_base_url <url>`.
+
+- **Validation.** The value must be a valid `https` URL with no credentials (user name or password), no query string and no fragment. Invalid values are refused naming the violated rule, and valid changes are audited in `system_audit`.
+- **Fallback and doctor.** When the public listener is enabled, `cardea doctor` checks the stored `public_base_url`. The environment variable `CARDEA_PUBLIC_BASE_URL` remains as a fallback when no value is stored in the registry.
+
+## The guarded reader
+
+Every consumer that reads public knowledge from a memory adapter goes through `guardedPublicReader(getMemory)` (`packages/conversation/src/memory/public-reader.ts`), exported only from the optional `@cardea/conversation/public` subpath (never from the root `@cardea/conversation` entry).
+
+- **Per-request resolution.** `guardedPublicReader` calls `getMemory()` on every `list()` or `get(id)` call rather than caching an adapter from startup, so a swapped or disposed adapter is never read again.
+- **Strict parse and field stripping.** Each returned item is copied field by field for only the five `PublicEntry` fields (`id`, `kind`, `title`, `body`, `updated_at`), strict-parsed against the closed `PublicEntry` schema, and returned as a fresh frozen object. Extra fields from a hostile adapter are stripped, and a malformed entry is dropped individually without failing the rest of the read.
+- **Fail closed.** If no memory adapter is configured, if the adapter throws, or if it does not respond within `PUBLIC_READER_TIMEOUT_MS` (2000 ms), the reader fails closed and returns an empty list (`[]`) or `undefined`—never stale data from a previous adapter.
+
+## Memory: `memory.builtin`
+
+The `memory` contract (`MemoryCapability`: `put`, `get`, `entry`, `public()`) is in the engine and is marked unstable until the knowledge-graph epic. `memory.builtin` is the adapter that ships with it (`@cardea/conversation/public`); it has no settings and no secrets, and keeps its records in the receptionist's own file. Every memory adapter passes the conformance suite `memoryConformance` from `@cardea/conversation/testing`, which holds these rules:
+
+- **One receptionist, one memory.** An instance reads and writes only the receptionist it was created for. Its storage is a `ScopeStorage` whose keys are stored as `<adapter-id>/<key>` in that receptionist's file, so an adapter addresses only its own prefix and has no way to list keys.
+- **Keyed on the contact, never on a session.** A record about a person is stored under the contact. No method takes or stores a channel session id: the same contact reached first on a call and later by message has one memory.
+- **Private by default.** `visibility` is `private` unless a write says `public`. A stored visibility that is missing or is not exactly `public` is read as `private`, and a record about a contact is always private.
+- **Private records need assurance.** A private record about a contact can be written and read only when `contact.assurance` is `carrier_attested` or `verified`. A refused `put` throws `MemoryRefusedError` and stores nothing; a refused read returns nothing. Only a channel adapter sets assurance; no stored value can raise it.
+- **Provenance is kept.** `provenance` defaults to `external` and comes back as it was stored; a transcript never turns into the operator's word.
+- **The public reader returns only `PublicEntry`.** `public()` lists the scope-wide records that were put as `public` and pass the closed `PublicEntry` schema (`id`, `kind`, `title`, `body`, `updated_at`); anything with an extra field, a wrong type or a contact is left out.
 
 ## Paper adapter: phone channel (Twilio-shaped)
 
@@ -70,3 +345,94 @@ Each gap names the story of the next epic that owns it.
 - **Contact assurance** (carrier attestation): this adapter sets `assurance` to `carrier_attested` only from the carrier's verified caller-id result, never from the model. Owner: phone-channel-adapters-x3.
 - **Channel traits on the descriptor**: `AdapterDescriptor` has no field for `ChannelTraits`, so the application must attach them. Owner: phone-channel-adapters-x3.
 - **No instance type**: `create` returns `unknown`, so `dispose()` and the drain rule are not in the types. Owner: call-transport-and-state.
+
+The first four gaps (route mounting, the binding lookup, raw-body access and the WebSocket upgrade) are closed by the next section. The sketch above predates the route grammar: a real template names a suffix such as `voice` or `relay`, with no slash, and `rawBody` is allowed only on an `http` `POST`.
+
+## Public routes: mounting, binding and limits
+
+The core mounts adapter routes; the public module never sees adapters. An adapter declares static route templates on its descriptor and exposes handlers on its instance. The composition root (`apps/receptionist/src/core/main.ts`) reads the templates from the registry and hands the public listener a `mount` function built by `apps/receptionist/src/public/mount.ts`. The files under `src/public/` and `src/http/public.ts` import no store, registry, resolver, capability or adapter module; `test/boundary/public-imports.test.ts` holds that.
+
+**Templates.** `routes` on the descriptor is a list of at most eight templates: `{ kind: "http" | "ws", method: "GET" | "POST", pathSuffix, rawBody? }`. `pathSuffix` is 1 to 32 of `a-z`, `0-9` and `-`: no slash, no wildcard, no parameter. A `ws` template is always `GET`. `rawBody: true` is allowed only on an `http` `POST`. The registry refuses anything else when it is built and names the adapter.
+
+**Paths.** An adapter never chooses a path. The core mounts:
+
+- `POST` or `GET` `/hooks/<routeId>/<pathSuffix>` for `http` templates;
+- `GET /ws/<routeId>/<pathSuffix>`, a WebSocket upgrade, for `ws` templates;
+- `GET /_cardea/ping`, the only generic route, which answers the fixed body `{"ok":true}` so a tunnel or `doctor` can check that the address is reachable. It names no receptionist.
+
+`publicRoutePath(kind, routeId, pathSuffix)` in `src/public/route-grammar.ts` builds the path to append to `public_base_url`.
+
+**Binding.** A route id is 128 random bits written as 26 lowercase base32 characters (`src/public/route-id.ts`). It is the only thing in a public path that selects a receptionist. `bindRoute({ receptionistId }, adapterId)` creates one id per receptionist and adapter and returns the same id afterwards; `resolveBinding(routeId)` returns that receptionist's scope or nothing. The rows are in the registry table `route_bindings`. A slug, a receptionist id, an uppercase or shortened id, an unknown id, a suffix or method the adapter did not declare, an adapter that is unavailable, and an id bound to an adapter the receptionist no longer runs all get the same fixed 404 as an unknown path, so none can be told apart. One id never reaches a second receptionist.
+
+**Handlers.** The instance returned by `create` exposes `routeHandlers: { http?: Record<pathSuffix, (req) => Promise<PublicResponse>>, ws?: Record<pathSuffix, (socket, req) => void> }` (types in `apps/receptionist/src/contracts/public-routes.ts`). The core asks the resolver for the receptionist's instance on every request and never keeps a handler, so a settings revision serves the very next request. `req` carries the method, the route id, the suffix, the path, the raw query string and the headers. When the template declares `rawBody`, `req.rawBody` is a `Buffer` with the exact bytes sent, for the carrier's signature check; the core parses no body, and a template without `rawBody` receives none. A `PublicSocket` carries text frames only, delivers the messages that arrived before the handler began reading, in order, and has `send`, `close(code)`, `onClose` and `isOpen`.
+
+Everything a handler receives comes from a stranger. It is data, never instructions, and it is not authenticated until the adapter has checked the carrier's signature itself. The core checks no signature and terminates no TLS.
+
+**Limits.** These are the outermost hard limits in code (D38):
+
+- a body over 64 kB is refused before any handler runs, and so is a WebSocket frame over 64 kB;
+- headers must arrive within 10 seconds and the whole request within 15; an idle connection is closed after 60 seconds;
+- each bound route (route id, method and suffix) takes 300 requests a minute, upgrade requests included, and answers 429 past that; unknown ids are never counted;
+- only the declared method reaches a handler;
+- a binary WebSocket frame closes the socket, and so does a handler that throws.
+
+**When the public listener runs.** Only when `CARDEA_PUBLIC_PORT` is set and at least one registered adapter declares routes. With no such adapter it stays off. Each start with it on is written to `system_audit` first.
+
+**Start hooks.** `apps/receptionist/src/core/start-hooks.ts` holds a static list of `StartHook { name, start(ctx), stop() }`. The service starts them in order once both listeners are up and stops them in reverse order before the listeners close. A hook that fails to start stops the ones already started and the error names it. `ctx` carries the home, the environment, the logger, the operator address, the public listener's local address and the route bindings.
+
+**Doctor.** `publicEndpointFindings` (`src/core/doctor-public.ts`) warns when an adapter declares routes and `public_base_url` is missing or is not an https address, and names the fix: run the setup wizard and choose a public address.
+
+## Voice runtime: carrier speech
+
+`voice_runtime.carrier_speech` (`apps/receptionist/src/adapters/voice-runtime/carrier-speech/`) is the simplest voice runtime. The carrier runs speech to text and text to speech, and Cardea answers each turn with text over the carrier's text-turn WebSocket (Twilio ConversationRelay message shapes, checked on 2026-12-12 against https://www.twilio.com/docs/voice/conversationrelay/websocket-messages). It needs no key, no local model and no secret; its wizard step has two settings, `greetingMode` (`welcome` or `silent`) and `interruptible`.
+
+**The runtime owns:**
+
+- Decoding the inbound messages (`setup`, `prompt`, `dtmf`, `interrupt`, `error`, `info`). Frames over 4 kB, malformed JSON and messages that do not match the documented shape are dropped without throwing; an unknown type is dropped and only its type is logged.
+- Turning each final `prompt` and each key press into one engine turn whose parts are `origin: "party"`, whatever the caller says.
+- Sending the reply as `text` tokens, the last one marked `last: true`.
+- Barge-in: `interrupt` aborts the turn in flight (nothing more is sent for it), and the engine is told what the caller actually heard, so the next model call's history keeps only that.
+- The key-press limit (`maxDtmfPerMinute`, default 30 in any 60 seconds). Past it, the session speaks one line and ends.
+- Polling the engine's monitor once a second and ending the call on an `end` or `handoff` verdict.
+- Ending the call: the closing line goes out first, then `end` with handoff data `{ v: 1, kind: "forward" | "message" | "end", targetId? }`. The handoff data carries an operator target id, never a phone number; a target that is not an id becomes `message`.
+- The kill path, `terminate`. It is idempotent, never waits on the model, and resolves within 500 ms.
+- The drain rule. `dispose()` refuses new sockets with close code 1013, lets live sessions run, and resolves when the last one ends.
+
+**The carrier (and the phone channel in front of it) owns:**
+
+- Audio, speech recognition, voices and turn-taking.
+- Answering the call and opening the WebSocket.
+- The greeting, if `greetingMode` is `welcome`.
+- Acting on `end`: the carrier posts the handoff data to the channel's action URL, where the core resolves `targetId` to a number from the operator's settings and dials it.
+- Signature checks on the carrier's requests.
+
+The channel binds each socket with `bindSocket(sessionId, socket)` and then calls `attach` with the same id.
+
+**Limits:**
+
+- No audio passes through Cardea, so there is no voice choice beyond the carrier's. Audio can be recorded only by the carrier's own call recording, which is why the runtime reports `audioRecording: true` (`docs/recording.md`).
+- Transfers are cold only (`warmTransfer: false`): the call leaves the runtime at `end`, and no whisper or consult leg is possible.
+- Turn latency includes the carrier's own speech pipeline, which Cardea cannot tune.
+- The codec is proven only against the documented message shapes and a fake carrier client (`apps/receptionist/test/support/fake-relay.ts`), not yet against a live carrier.
+
+## LLM adapters
+
+Four `llm` adapters ship in the application, all through the Vercel AI SDK behind the engine's `LlmAdapter` (D29, D33): `llm.openai`, `llm.anthropic`, `llm.google` and `llm.openai-compatible` (a local model server or any endpoint that speaks the OpenAI chat completions API). `apps/receptionist/src/adapters/llm/ai-sdk.ts` is the only file that imports `ai` or an `@ai-sdk/*` package; a boundary test holds that.
+
+- Setup. The wizard asks for the model (a short suggested list, default first, or "other" to type any name) and the API key, which is stored in the receptionist's secrets and never in settings. The compatible adapter first asks for the endpoint address: `https`, or plain `http` only on a loopback host (`localhost`, `127.0.0.1`, `::1`), with no user name or password in it. Its key is optional.
+- Structured output, no tools. Every call asks for the engine's decision schema as a JSON-schema response format; no provider is offered a tool or a tool choice (D38). The answer is parsed against the schema before it is returned.
+- What the model sees. The fixed rules are the system message and nothing else is. What the other party said, memory, tool results and notices go into user messages as labelled, JSON-encoded data blocks.
+- Failures. Every failure is an `LlmError`: `auth` (no key, 401 or 403), `rate_limit` (429), `unavailable` (5xx or no connection), `timeout` (no answer in time, or the call was cancelled) and `invalid_output` (an answer that does not match the schema). Messages never carry the key, the request or the provider's own text.
+- Doctor. It checks only that the key is set, with no network call, and says how to fix a missing one.
+
+## Numbers: `numbers.twilio`
+
+The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` Node SDK in one file, `apps/receptionist/src/adapters/numbers/twilio/client.ts`, behind Cardea's `NumbersAdapter` contract. Nothing is arranged beforehand (D45): the setup wizard asks for everything.
+
+- **Account step.** Asks for the Account SID and Auth Token, both prompted without echo and kept as secrets of this receptionist only (`ACCOUNT_SID`, `AUTH_TOKEN`). The help line prints where to sign up when there is no account yet and where the credentials are shown. `connect` fetches the account and reports whether it is on trial.
+- **What a trial limits.** A trial account calls only verified numbers, callers first hear a trial notice, and it may own a single number. The wizard warns and offers to use an existing number or to skip the phone path; upgrading the account removes the limits.
+- **Number step.** `search_and_buy`, `use_existing` or `skip`, with a country and an optional area code. A search returns at most 10 local numbers with voice; the monthly price is shown when Twilio's pricing resource reports one, otherwise the price is shown by the carrier at purchase. A purchase spends money, so `buy` refuses, before any call to Twilio, unless the operator types the offer's number back exactly.
+- **Bind.** Points the number's voice webhook (POST) and status callback at Cardea's public address; binding the same addresses again changes nothing.
+- **Errors.** Every Twilio failure becomes a `NumbersError` of kind `auth`, `not_found`, `quota` or `unavailable` with a message Cardea writes itself; the carrier's message, which can echo the account SID, is never copied, and no credential reaches a message or a log line.
+- **Doctor.** Offline: it reports missing credentials as a failure naming the wizard step that sets them, and makes no network call.
+- **Contract suite.** `apps/receptionist/test/conformance/numbers.suite.ts` runs against this adapter (over a fake HTTP client) and an in-memory fake; later carriers run it unchanged (D24, D25).

@@ -1,19 +1,155 @@
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyPluginAsync,
+  type FastifyReply,
+  LogController,
+} from 'fastify';
 import type { Logger } from 'pino';
+import {
+  type EventStreams,
+  operatorTokenAuthorizer,
+  registerEventsStreamRoute,
+  type StreamAuthorize,
+} from '../control/events-stream/index.js';
+import { type BearerAuthOptions, registerBearerAuth } from './auth.js';
 import { registerHealthRoute } from './routes/health.js';
+import { registerStatusRoute, type StatusRouteDeps } from './routes/status.js';
 
 export interface OperatorServerOptions {
   version: string;
   host: string;
   port: number;
   logger: Logger;
+  /**
+   * The routes behind the operator token. With it the listener serves `GET /api/v1/status` and
+   * checks the bearer token on every route but `/health`; without it the listener serves `/health` only.
+   */
+  api?: StatusRouteDeps & {
+    readToken(): Promise<string>;
+    resolveBearer?: BearerAuthOptions['resolveBearer'];
+  };
+  control?: FastifyPluginAsync;
+  /**
+   * The operator UI (ui-auth-session), built by the composition root: its routes, the ones of them
+   * that need no token, and the `ui` token resolver. Only with `api`; the public server has no such option.
+   */
+  ui?: OperatorUiMount;
+  /**
+   * The conversation event stream (`GET /api/v1/events/stream`), mounted only together with `api`.
+   * `authorize` defaults to the operator token, which holds every scope and every receptionist.
+   */
+  events?: { streams: EventStreams; authorize?: StreamAuthorize };
 }
 
-/** Builds the operator listener; the caller listens on `host` and `port`. */
+/** A route that needs no bearer token, and why. */
+export interface OpenRoute {
+  url: string;
+  reason: string;
+}
+
+export interface OperatorUiMount {
+  openRoutes: readonly OpenRoute[];
+  resolveUiToken: NonNullable<BearerAuthOptions['resolveUiToken']>;
+  register(app: FastifyInstance): void;
+}
+
+/** The route that needs no token on every operator listener. */
+const OPEN_ROUTES: readonly OpenRoute[] = [
+  { url: '/health', reason: 'the liveness probe: answers {"status":"ok"} and the version, nothing else' },
+];
+
+const openLists = new WeakMap<FastifyInstance, readonly OpenRoute[]>();
+
+/** The routes of `server` that need no bearer token, with their reasons; the route inventory test reads it. */
+export function openOperatorRoutes(server: FastifyInstance): OpenRoute[] {
+  return [...(openLists.get(server) ?? [])];
+}
+
+export interface RouteEntry {
+  method: string;
+  url: string;
+}
+
+const inventories = new WeakMap<FastifyInstance, RouteEntry[]>();
+
+/** Every route the operator listener serves, sorted; the route snapshot test compares it. */
+export function operatorRoutes(server: FastifyInstance): RouteEntry[] {
+  return [...(inventories.get(server) ?? [])].sort(
+    (a, b) => a.url.localeCompare(b.url) || a.method.localeCompare(b.method),
+  );
+}
+
+function notFound(reply: FastifyReply): FastifyReply {
+  return reply.code(404).send({ error: 'not_found' });
+}
+
+/**
+ * Builds the operator listener; the caller listens on `host` and `port`. Trust rule: this instance
+ * serves operator routes only, and anything else, `/public/*` and `/webhooks/*` included,
+ * is a 404 that does not repeat the request. Fastify's own request log is off because it writes the
+ * whole URL, and a token put in a query string must not reach a log; the line written here holds
+ * the method, the matched route and the status.
+ */
 export function createOperatorServer(opts: OperatorServerOptions): FastifyInstance {
   // Widened so the instance carries Fastify's default logger type and matches the FastifyInstance return type.
   const loggerInstance: FastifyBaseLogger = opts.logger;
-  const server = Fastify({ loggerInstance });
+  const server = Fastify({
+    loggerInstance,
+    logController: new LogController({ disableRequestLogging: true }),
+    exposeHeadRoutes: false,
+    frameworkErrors: (_error, _request, reply) => notFound(reply),
+  });
+
+  const inventory: RouteEntry[] = [];
+  inventories.set(server, inventory);
+  server.addHook('onRoute', (route) => {
+    for (const method of [route.method].flat()) inventory.push({ method, url: route.url });
+  });
+
+  server.setNotFoundHandler((_request, reply) => notFound(reply));
+  server.setErrorHandler((error, request, reply) => {
+    const status = (error as { statusCode?: number }).statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      return reply.code(status).send({ error: 'bad_request' });
+    }
+    request.log.error({ err: error, route: request.routeOptions.url }, 'operator request failed');
+    return reply.code(500).send({ error: 'internal_error' });
+  });
+  server.addHook('onResponse', async (request, reply) => {
+    request.log.info(
+      { method: request.method, route: request.routeOptions.url ?? null, statusCode: reply.statusCode },
+      'request completed',
+    );
+  });
+
+  const ui = opts.api === undefined ? undefined : opts.ui;
+  const open = [...OPEN_ROUTES, ...(ui?.openRoutes ?? [])];
+  openLists.set(server, open);
   registerHealthRoute(server, opts.version);
+  if (opts.api !== undefined) {
+    if (opts.control) server.register(opts.control);
+    else registerStatusRoute(server, opts.api);
+    const apiOpts = opts.api;
+    const authPlugin = Object.assign(
+      async (app: FastifyInstance) => {
+        registerBearerAuth(app, {
+          readToken: apiOpts.readToken,
+          ...(apiOpts.resolveBearer === undefined ? {} : { resolveBearer: apiOpts.resolveBearer }),
+          open: open.map((route) => route.url),
+          ...(ui === undefined ? {} : { resolveUiToken: ui.resolveUiToken }),
+        });
+      },
+      { [Symbol.for('skip-override')]: true },
+    );
+    server.register(authPlugin);
+  }
+  if (opts.api !== undefined && opts.events !== undefined) {
+    registerEventsStreamRoute(server, {
+      streams: opts.events.streams,
+      authorize: opts.events.authorize ?? operatorTokenAuthorizer(opts.api.readToken),
+    });
+  }
+  ui?.register(server);
   return server;
 }

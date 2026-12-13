@@ -1,5 +1,9 @@
 # Cardea, the pre-booking receptionist god
 
+Cardea is an open-source AI receptionist that you pull down and run yourself. It joins phone calls and meetings, screens the other party in a back-and-forth conversation, then forwards the call, books a time or takes a message. It runs standalone, with no other services (D9): one install holds several receptionists, each with its own settings, secrets, memory and store (D10), and every outside capability (phone numbers, models, speech, memory, calendar) sits behind interchangeable adapters chosen in a setup wizard (D16, D17). There are no customer accounts, billing or metering here; hosting many customers is a separate wrapper product (D8). Pantheon, the operator's agent platform, is an optional later tie-in, not a requirement.
+
+The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
+
 In Pantheon, **Cardea** is the front desk that takes the first call 100% of the time. She conducts the initial conversation with inbound visitors, vets who they are and what they actually want, files pure networking/partner/vendor contacts cleanly into **Rolodex** with zero calendar time burned, and only graduates verified VIPs, active pipeline contacts, or genuinely qualified buyers onto your calendar — complete with instant **Call Openers**, a **1-screen Cheatsheet**, and an internal-only **Pre-Call Dossier** copied straight into your linked calendar description or inbox.
 
 ## Why Cardea (Mythology & History)
@@ -24,7 +28,7 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 
 ## What Cardea does
 
-1. **Takes the first call 100% (chat-first front desk; voice via Echo later).** Public visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
+1. **Takes the first call 100% (phone calls first, then meetings; text channels later, D21 and D32).** Callers and visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
 2. **Resolves provenance & trust in seconds.** Cross-checks **Rolodex** (contacts/clients/VIPs), **Suada** (sales/lead pipeline), **GigRadar** (job/recruiter pipeline), **Mnemosyne** (prior memory), and allow/blocklists. Known clients, warm referrals, and active pipeline contacts fast-track immediately.
 3. **Runs automated OSINT & fit vetting on strangers.** Inspects domain registration age (RDAP), DNS/MX alignment, live company site footprint, claimed vs. actual business model, and cold-pitch / reseller / mismatch red flags.
 4. **Enforces a 5-way routing policy.**
@@ -38,9 +42,11 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
    - **1-Screen Cheatsheet** (provenance, company reality check, red flags, 3 sharp questions)
    - **Direct link to full notes & pre-work**
    - Automatically copies that compact block + notes link into your **linked private/companion calendar event description** (never guest-visible) and/or **emails it to your linked inbox** before the call.
-6. **Feeds outcomes back into Pantheon.** One-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
+6. **Feeds outcomes back.** In Pantheon mode, one-click post-call dispositions update Rolodex, Mnemosyne, Suada/GigRadar, and Cardea's domain reputation ledger.
 
 ## Where she sits in Pantheon
+
+Pantheon mode is an optional, later tie-in behind the same adapter interfaces (D9); standalone Cardea needs none of these services. The table is the planned mapping for that mode.
 
 | Sibling god | Relationship |
 |---|---|
@@ -56,55 +62,260 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 | **Argus** (`:4327/4328`) | Observability — OTEL traces for intake latency, vetting accuracy, Rolodex conversions, and calendar hours saved. |
 | **Vesta** / **Vulcan** | Config registry & repo/service provisioning when Cardea is tacked into `pantheon-v2`. |
 
-## L2 Service Contract (proposed)
+## Service contract
 
-- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`)
-- **Proposed port**: `CARDEA_PORT` (default `8752`, loopback/internal compose network; public intake routes exposed exclusively through `pantheon-v2` edge allowlist or marketing-site server proxy)
+- **Service ID**: `cardea` (`type: "service"`, `transport: "http"`, `api_version: "v1"`); in Pantheon mode it registers as an L2 service under the same id.
+- **Port**: `CARDEA_PORT` (default `8752`) on `CARDEA_HOST` (default `127.0.0.1`, loopback only). Public routes, when a later epic adds them, live on a separate public listener; the operator API and MCP never do.
 - **Health endpoint**: `GET /health` → `{"status":"ok","service":"cardea","version":"..."}`
-- **Multi-brand native**: every intake surface, policy set, calendar connection, and sender identity is scoped by `brand_id`.
+- **Several receptionists per install**: every record, setting, secret, adapter choice and memory entry is scoped by receptionist (`receptionists/<slug>/`). A brand is a label on a receptionist; two receptionists may share a brand and stay separate.
 
 ## State
 
-**Preface & deep-dive complete (pre-code).** Queued to tack into `pantheon-v2` and enter Minerva / `plugin-hive` planning as soon as Ariadne finishes.
+**The standalone foundation epic (S0) is in progress**, followed by the conversation engine and phone calls. See `KICKOFF.md` for the epic order and `.pHive/epics/` for the stories.
 
-- [`KICKOFF.md`](KICKOFF.md) — scope, vertical slices (S0–S6), hard lines, and Pantheon tack-on checklist
+- [`KICKOFF.md`](KICKOFF.md) — scope, epic order, vertical slices (S0–S6), hard lines, and the deferred Pantheon tack-on checklist
 - [`docs/deep-dive/00-preface.md`](docs/deep-dive/00-preface.md) — problem anatomy, first-call chat + Rolodex-only model, 6-stage pipeline, openers/cheatsheet/dossier contract
 - [`docs/deep-dive/01-architecture-and-contracts.md`](docs/deep-dive/01-architecture-and-contracts.md) — system boundaries, threat model, API/MCP/webhook contracts, Cal.com/Google Calendar/Email adapters, data schema, and Pantheon manifest
-- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions D1–D8
+- [`docs/deep-dive/02-decisions-and-open-questions.md`](docs/deep-dive/02-decisions-and-open-questions.md) — locked founder decisions
 - [`docs/deep-dive/03-oss-voice-telephony-and-cost-model.md`](docs/deep-dive/03-oss-voice-telephony-and-cost-model.md) — OSS true voice AI receptionist, phone number provisioning, unit cost model, no-show circle-back, and standalone vs. Pantheon mode
 
 ## Quickstart
 
-Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with `node_modules/.bin` on your `PATH` (`export PATH="$PWD/node_modules/.bin:$PATH"`; `npm ci` links the `cardea` CLI there):
+Requires Node 24.15 or later (`.npmrc` sets `engine-strict=true`, so `npm ci` fails at once on an older Node). From a clean clone, with a `cardea` shell function that runs the workspace CLI (`npm ci` does not link `cardea` into `node_modules/.bin`):
 
 ```sh
 npm ci && npm run build
+cardea() { npm run -s cardea -- "$@"; }
 cardea version                                   # 0.1.0-dev.0
-cardea start &                                   # 127.0.0.1:8752
-curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
 npm test -w @cardea/conversation -- boundary     # passes
 npm test -- no-workflows gate-summary            # passes
-npm run verify          # VERIFY OK <commit>
+npm run verify          # VERIFY OK <commit> <date>
 scripts/gate-summary
 ```
 
-Without the `PATH` change, `npm run -s cardea -- <command>` runs the same CLI.
+`npm run -s cardea -- <command>` is the same CLI without the function. `scripts/smoke` runs the "First run" commands below this way from a fresh clone of `HEAD`, as a step of `scripts/verify`; it needs `TMPDIR` (or `CARDEA_SMOKE_SCRATCH`) pointing at a scratch directory outside the repository.
 
-`CARDEA_HOST` (default `127.0.0.1`, loopback only) and `CARDEA_PORT` (default `8752`) set where the operator service listens. On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". In this slice `start` uses no instance home; that arrives in F3a.
+On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs Node 24.15 or newer; found …". Create an instance (First run) before starting the service (Service).
+
+## First run
+
+[`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits.
+
+`cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
+
+```sh
+export CARDEA_HOME="$(mktemp -d)"
+cardea init                                      # asks: slug, brand, blurb, then Enter through the rest
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
+cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio   # exists, changes nothing
+cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
+cardea receptionist list                         # studio, personal: slug, brand, state
+cardea settings show studio                      # type, level, recording choice, the adapter of each capability
+cardea settings wizard studio memory             # reconfigure one capability through its adapter's wizard steps
+cardea doctor                                    # offline check of the home, modes, ports and adapters
+cardea start                                     # start the service (Ctrl-C to stop; see Service below)
+ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"    # 0700 dirs, 0600 files
+CARDEA_HOME=./inside-checkout cardea init --yes --receptionist x --brand B --blurb b --record-audio   # refused
+```
+
+> **Shell history note:** Never pass a secret on a command line or pipe one into a command (such as `echo "$KEY" | cardea ...`), because your shell saves the command line in plain text history. Enter secrets at the wizard's masked prompt, or point `--answers <file>` at a `*_FILE` reference with mode `0600` (see [`docs/contributing.md`](docs/contributing.md#secrets-and-shell-history)).
+
+The wizard asks, in order: the identity, the type of receptionist, the adapters that are not about reaching the receptionist (the memory, the model, translation) and whatever the chosen ones need, the screening rules (who is put through), the forward target (the number a fit caller is put through to), whether to record call audio, and how people reach it. Answering yes to a phone number adds the carrier account, the number and the public address; the phone channel, its numbers and the carrier's speech are then chosen for you. It then shows a review and creates nothing before you confirm. When a number is to be bought and none was named, the wizard lists the carrier's offers with the price the carrier reports and buys the one you pick only after you type it back. A capability with no adapter yet is listed as "not available in this version" and skipped. Setup never turns responding on: a new receptionist does not answer on its own until you turn that on yourself afterwards.
+
+Two ways to run it without typing at a terminal:
+
+- `--yes` asks nothing. The flags are the answers (`--receptionist` or the `<slug>` argument, `--brand`, `--blurb`, `--type`, and `--record-audio` or `--no-record-audio`); every other question takes its default. The recording question has no default, so a script must pass one of the two flags; without it the run stops, names the field and creates nothing.
+- `--answers <file>` asks nothing and takes every answer from a file, one `key: value` per line ([`answers.example.yaml`](answers.example.yaml) lists the keys). A key or token is named by a `<field>_FILE` key that points at a file holding it; one written inline is refused. A flag given beside the file wins over it.
+- Answers piped in, one per line, are read as if typed, and an empty line is Enter: `{ printf 'studio\nExample Studio\nDesign consulting.\n'; yes ''; } | cardea init`. If the input ends before the last question, setup is cancelled and nothing is created.
+
+A protected value (a provider key, for example) is typed at the wizard's masked prompt in a terminal and stored only in `secrets.env` in the home (mode 0600): never in settings, the audit, a log or any output. No flag takes one, an answer may not hold one, and one is never read from piped input. If anything fails while a receptionist is being created, nothing of that run remains: the receptionist is removed and so are the protected values that run stored, while values that were there before are left as they were; the message names the step that failed. If the process is killed after the receptionist is registered but before its last protected value is stored, the half-made receptionist shows as `blocked` (`setup_incomplete`), never `ready`; the next `cardea init`, or `cardea receptionist add` with the same slug, removes it before creating anything. A receptionist whose adapter requires a protected value that is missing is reported by the adapter check as a failure ("required secret missing") with the fix.
+
+`init` prints the resolved home, what it created, what already existed, the capabilities that have no adapter yet, anything the check after setup found wrong, and one next command; it never prints the operator token. Without `CARDEA_HOME` or `--home` the home is `cardea` under the XDG data directory. A second `init` leaves everything as it is and says what exists. Each receptionist gets its own directory `receptionists/<slug>/` with its own `cardea.db`, `secrets.env` and `adapters/`; two receptionists may share a brand and stay separate. A home inside a git work tree is refused, and every error names the fix.
+
+**Setup wizard: terminal or browser.** The setup wizard walks one plan with two front ends: the terminal one (the interactive prompt, or `--answers <file>` for a scripted run) and the browser one in the operator UI, under Settings, "Set up another receptionist" (`/ui/settings/setup`), or "Reconfigure" next to a capability. Both read the same steps, fields and checks; `cardea wizard next --answers <file>` prints the next step for a set of answers, the call the browser makes. Secrets are typed at a terminal, never in a browser: where a step needs one, the browser shows the exact command and a tick once the value is set. Approval-required settings changed in the browser wait for approval at a terminal. Details in `docs/operator-ui.md`, "Setup wizard and settings".
+
+If `init` or `receptionist add` is interrupted, run the same command again; that is the recovery path. A half-built work directory (`receptionists/.tmp-<slug>-<random>`) left by the interrupted run is removed, and the removal is recorded in the install audit. If the run got as far as the receptionist's own directory but not its registry entry, the next run of that slug adopts the directory instead of building a new one and says so: `recovered: receptionist` from `init`, `recovered: true` from `receptionist add`. "Recovered" means the receptionist keeps the id, brand and blurb it was built with; nothing is created twice and the answers of the second run are not applied. One kind of directory is never adopted: one left by a run that still had protected values to store. It holds a `setup.pending` file and none of its values was stored, so the next run removes it, records the removal in the install audit and builds the receptionist again from its own answers. A directory is adopted, or removed in that way, only when it provably belongs to this instance: its database carries this instance's id and a receptionist id no other receptionist uses, everything in it is owned by the current user, directories are `0700` and files `0600`, and it holds no symlink. Any other directory in the way, including a receptionist directory copied from another instance, is refused with its path and the reason, and is never deleted or changed: move it aside or choose another slug.
+
+## Service
+
+`cardea start` runs the service on an initialised home. It needs nothing else configured: every receptionist's model, channel, number and keys come from what the setup wizard stored. With no receptionist that answers a phone number it uses no network. Run it after First run:
+
+```sh
+cardea start &                                   # the URL and one line per receptionist
+curl -s http://127.0.0.1:8752/health             # {"status":"ok","service":"cardea","version":"0.1.0-dev.0"}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8752/api/v1/status       # 401
+cardea status                                    # studio, personal: ready
+cardea start                                     # refuses: port 8752 is already in use
+CARDEA_PUBLIC_PORT=8752 cardea start             # refuses: one port for both listeners
+kill %1                                          # stops the service
+```
+
+`start` prints the address of the operator listener, one line per receptionist (`slug`, brand, then `ready` or `blocked: <reason>`) and a last line: `Answering phone calls for: <slugs>` when receptionists have a phone number, or "Not connected to any channel yet: no receptionist answers a phone number" when none has. For a receptionist with a phone number, `start` also opens the public listener, starts the public address the wizard chose (a quick tunnel is downloaded once, checked against its pinned hash, and gets a new address on every start) and points the number's voice webhook at it; a number that cannot be bound is logged with the command that retries it and does not stop the service. On a home that was never initialised `start` refuses and names `cardea init`; when the port is taken it refuses with the bind error and names `CARDEA_PORT`. `SIGINT` (Ctrl-C) or `SIGTERM` stops it.
+
+A receptionist that cannot open (a damaged or foreign database file, a failed migration) is reported as `blocked` with a short reason and never stops the service: the others start and stay `ready`.
+
+The operator listener serves `/health`, `/api/v1/status`, `/api/v1/events/stream`, the operator UI under `/ui/` and its sign-in route (see "Operator UI" below). `/health` needs no token. `/api/v1/status` needs the operator token as `Authorization: Bearer <token>` and answers `{"receptionists":[{"slug","brand","state","reason"?}]}`, read from the registry on every request; without the token, or with a wrong one, it answers 401. `cardea status` (the `status.get` operation) prints the same answer without the service running. `/api/v1/events/stream` streams conversation events as Server-Sent Events: see [docs/control-surfaces.md](docs/control-surfaces.md#event-stream-server-sent-events). The token is `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; no command prints it unless asked as below.
+
+### Operator token
+
+```sh
+header=<a new file outside any git repository>
+cardea token show --header-file "$header"         # writes "Authorization: Bearer <token>", mode 0600
+curl -s -H @"$header" http://127.0.0.1:8752/api/v1/status   # 200
+cardea token rotate                                # asks you to type "rotate the operator token"
+cardea token rotate --confirm "rotate the operator token"
+```
+
+`cardea token show --header-file <path>` writes the token as the single line `Authorization: Bearer <token>` to a new file with mode `0600`, for `curl -H @<path>`; the token never appears on the command line or in the shell history. It refuses a symlink, a path inside a git work tree, and a file that is already there unless it is a header file it wrote before. Without `--header-file`, `token show` prints the token only at a terminal and only after you type "show the operator token"; when standard output is a pipe or a file it refuses and names `--header-file`. `token show` is not an operation and has no API or MCP form.
+
+`cardea token rotate` (the `token.rotate` operation, scope `admin`) replaces the token with 32 new random bytes: `<home>/secrets.env` is rewritten through a temp file in the same directory and a rename, mode `0600`, and the install audit records `token_rotated`. It prints an id of the new token (`sha256:` and 12 hex digits), never the token. A running service refuses the old token from its next request on, without a restart; write the header file again after a rotation.
+
+Where the service listens:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CARDEA_HOST` | `127.0.0.1` | Address of the operator listener. |
+| `CARDEA_PORT` | `8752` | Port of the operator listener. |
+| `CARDEA_PUBLIC_PORT` | unset | Port of the public listener. While it is unset the public listener is off. |
+| `CARDEA_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener. It never follows `CARDEA_HOST`. |
+| `CARDEA_PUBLIC_BASE_URL` | unset | The public address callers and carriers reach Cardea at. Reserved for the providers; in this version only `cardea doctor` reads it. |
+| `CARDEA_UI_HOSTS` | unset | Extra host names the operator UI may be reached by, comma-separated (an https name of your own in front of the operator listener). Loopback names and the listener's own address are always accepted. |
+
+Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
+
+The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel): then it starts by itself on `127.0.0.1:8753`, or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+
+## Doctor
+
+`cardea doctor` (the `doctor.run` operation) checks the instance and prints every finding with its level, what is wrong and the fix. It changes nothing and uses no network. `--json` prints the findings as a JSON array of `{level, message, fix?}`.
+
+```sh
+cardea doctor                                    # every check, ok or not
+cardea doctor --json                             # the same as a JSON array; exit 1 when any is a fail
+```
+
+| Level | Meaning |
+| --- | --- |
+| `fail` | Something is broken or unsafe; fix it before you rely on Cardea. `doctor` exits non-zero when any finding is a `fail`. |
+| `warn` | Cardea runs, but something needs your attention (for example SQLite without FTS5, or a receptionist directory with no registry entry). |
+| `note` | Information, or an optional piece that is absent; nothing to fix. |
+| `ok` | The check passed. |
+
+What it checks: the Node version; that this Node's SQLite has FTS5 (a `warn` without it) and enforces foreign keys; that the home exists, is initialised, is writable and is outside any git work tree; the modes of every `.db`, `.db-wal`, `.db-shm` and `secrets.env` in the home and in each receptionist directory; that the operator port (and the public port, when the public listener is on) is free; that every registry entry has its directory and every receptionist directory has its registry entry; the listener settings; whether the repository hooks are installed when Cardea runs from a checkout; and each receptionist's adapter checks.
+
+Loose modes block: a database, journal or `secrets.env` that group or other can read (anything other than `0600`) is a `fail`, never a `warn`, and the fix is the `chmod 600` command for that file. A port in use is a `fail` naming `CARDEA_PORT` or `CARDEA_PUBLIC_PORT`. `CARDEA_HOST=0.0.0.0` outside a container (without `CARDEA_IN_CONTAINER=1`) is a `warn`; any other non-loopback bind is a `note` that the port must never be published to the internet. When the public listener is on, `CARDEA_PUBLIC_BASE_URL` must be a plain `https` URL: unset is a `warn`, and a value that is not `https` or holds a user name, password, query or fragment is a `fail`. `doctor` never prints that value, a secret or the operator token. Each check runs on its own, so one failure never hides another; a check that cannot run is a `fail` naming it.
+
+## Container
+
+The same service runs from a container built from this repository (`Dockerfile`). The image runs `cardea` as its entry point with `start` as the default command, as the numeric user `10001`, with the instance home at `/data` (`CARDEA_HOME=/data`, a volume). Inside the container it listens on every address of the container's own network (`CARDEA_HOST=0.0.0.0`, `CARDEA_IN_CONTAINER=1`); the code default outside a container stays `127.0.0.1`. No port is published:
+
+```sh
+docker build -t cardea:dev .
+docker volume create cardea-data
+docker run --rm -v cardea-data:/data cardea:dev init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+docker run -d --name cardea --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -v cardea-data:/data cardea:dev
+docker exec cardea cardea status                 # studio: ready
+docker exec cardea cardea token show --header-file /tmp/auth.hdr   # once the token commands land (PANT-2214)
+docker stop cardea                               # SIGTERM stops the service
+```
+
+- `init` (and every other one-off command) runs as a separate `docker run --rm` against the same volume; `docker exec cardea cardea <command>` runs one in the running container.
+- Run it with a read-only root, a tmpfs `/tmp`, all capabilities dropped and no privilege gain, as above. The image has no secret in any layer or build argument: the operator token and every key live in `secrets.env` on the volume.
+- Use a named volume: the image creates `/data` owned by `10001`, and a named volume used for the first time takes that owner. A bind mount keeps the host directory's owner, so `chown 10001:10001` the directory first.
+- One container per volume. The guard that refuses a second `cardea start` on a home works within one network namespace only; two containers on the same volume each have their own and both would start. That risk is accepted, so start one long-running container per volume.
+- The health check runs the container's own `node` against `/health`; the image has no curl or wget.
+
+If a port must be published, publish it only to the host's loopback, as `-p 127.0.0.1:8752:8752`, never to every address.
+
+## Security notes
+
+Read these before you put real calls or secrets into Cardea.
+
+- **File modes protect against other local users only.** The instance home is created with directories at mode 0700 and files at 0600. That keeps other accounts on the machine out; it does not protect against root or anything that runs as your own user.
+- **Everything is unencrypted at rest.** The stores (`instance.db`, each `cardea.db`), `secrets.env` and the operator token are plain files. Nothing is encrypted at rest; use full-disk encryption if the machine needs it.
+- **Deleting is not secure erase.** Removing a secret, a message, a call record or a receptionist deletes it through SQLite or the file system; the bytes may stay on disk, in SQLite free pages and in backups until they are overwritten.
+- **Adapters are trusted in-process code.** An adapter runs in the Cardea process with its full rights; the boundary tests are a lint, not a sandbox. There is no dynamic loading: the adapters of a build are the static `ADAPTERS` list in `apps/receptionist/src/adapters/index.ts`, nothing is loaded from a path, a directory listing or the environment, and a new adapter means a code change that goes through review.
+- **Secrets in environment variables are visible.** A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`; prefer the interactive prompt or a `_FILE` file.
+
+## Talk to a receptionist (`cardea talk`)
+
+`cardea talk <slug>` holds one text conversation with a receptionist in the terminal: you type as the caller, the receptionist answers, and the conversation goes through the same host, engine, forwarding gate, output guard and monitor as a phone call. It never dials: a forward ends as `would forward to <label>`. Ctrl-D or Ctrl-C hangs up. When the conversation ends it prints one outcome line (`message taken (no fit)`, `would forward to Studio desk`, `ended (caller hung up)`) and, for a taken message, the stored fields. A reply that would read out the fixed rules, the operator's segments and fit criteria, a target's number or the model key is replaced by a fixed refusal line, and a stored field that holds any of them prints as `(withheld)`. A caller who repeats themselves, or gets the same reply three times, is handed off to a message.
+
+```sh
+cardea talk studio                                                  # type as the caller
+cardea talk studio --caller "Riley"                                 # memory follows the caller label
+cardea talk studio --script ./my-call.convo.yaml                    # replay a conversation in place of the model
+cardea talk studio --config ./screening.json \
+  --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml   # development: no instance home
+```
+
+`cardea talk <slug>` talks to the receptionist as the setup wizard stored it: its model and key, its screening rules and forward target, its memory and its recording choice. The finished conversation is stored like a call (`cardea calls list <slug>`, `cardea messages list <slug>`).
+
+- `--config <file>`: a development form that needs no instance home. The screening settings come from the JSON file (fields in `docs/screening.md`, "What the operator sets"), the model from the environment variables below, and nothing is stored.
+- `--caller <label>`: who you are playing (default `console`). The contact is a claim, so it is never remembered.
+- `--script <file>`: replays a conversation fixture (format in `docs/screening.md`) instead of reading the terminal, and needs no model.
+
+No flag takes a secret. With `--config`, a typed session reads the model from the environment: `CARDEA_TALK_PROVIDER` (`openai`, `anthropic`, `google` or `openai-compatible`), `CARDEA_TALK_MODEL`, `CARDEA_TALK_API_KEY` and, for `openai-compatible`, `CARDEA_TALK_BASE_URL`. A session runs under the engine's limits for a first live number (5 minutes, 30 turns, replies of at most 320 characters; see `packages/conversation/README.md`, "Safety checks in this version"), except that a terminal session allows 60 seconds of silence before the silence limit takes a message. `talk` is an interactive session, not an operation, so it is listed in `src/operations/exclusions.ts` and has no API or MCP form.
+
+### Talk to it in the browser
+
+The operator UI's Talk page (`/talk`) holds the same kind of typed test conversation from the browser: you are the caller, "Start" opens a conversation with the selected receptionist, each line you type is one caller turn, and "End" hangs up. It runs on the local channel (`channel.local`) of the operator service, on the same host as every other channel, so the engine, forwarding gate, output guard and monitor are the ones a call gets. A forward is simulated and shows as `would forward to <label> (simulated)`; a taken message shows as `message taken`. The transcript is drawn from the event stream. What you type is caller text with no extra trust, and the replies come back only as marked untrusted data. A receptionist holds at most two of these conversations at once, and one left idle for 5 minutes ends through the silence limit (a message is taken).
+
+The page calls four operations, also on the CLI as `cardea talk-session start <slug> [--caller <label>]`, `say <session> <text>`, `end <session>` and `voice <slug>`: `talk.start`, `talk.say` and `talk.end` need `write`, and `talk.voice` (`read`) says only whether local voice is set up, never a link or token. The sessions live in the running operator service, so a one-shot `cardea talk-session start` with no service running fails and says to run `cardea start`. When local voice is set up, the page says that the voice page is opened from the link `cardea start` prints on this computer. A typed `cardea talk` session is unchanged.
+
+### Talk to it by voice
+
+`cardea talk <slug> --voice --config ./screening.json` lets you speak to a receptionist in a browser on this machine (the LiveKit voice runtime, `voice_runtime.livekit`). It starts a LiveKit server in development mode and a LiveKit agent worker, both supervised by Cardea and stopped with it, then prints a link to the talk page. The link works once and only from this machine: the server, the worker's link to Cardea and the page all listen on loopback (`127.0.0.1`), on ports 7880 (signalling), 7881 (media over TCP) and 7882 (media over UDP). Every turn you speak is turned into text and answered by the receptionist's own engine, through the same host, forwarding gate, output guard and monitor as a phone call. Ctrl-C stops the server, the worker and the page.
+
+- **Transcript only, no audio.** The receptionist keeps the transcript and the outcome of each conversation; no audio is recorded or stored.
+- **A forward is simulated.** The receptionist says whom it would connect you to and dials no one; the outcome reads `would forward to <label>`.
+- **Speech provider.** OpenAI turns your speech into text and speaks the replies, so your voice is sent to it. The setup wizard offers the provider, the voice and the key (the "Speech provider" and "OpenAI API key for speech" steps); until the wizard stores them per receptionist, `cardea talk --voice` reads the key from `OPENAI_API_KEY` in the environment and the model from the same `CARDEA_TALK_*` variables as a typed session. A pause of 500 ms ends your turn: plain voice-activity endpointing, no turn-detector model.
+- **The server binary.** Cardea pins `livekit-server` 1.14.0 for Linux (x64 and arm64) with its SHA-256 and looks for it at `<home>/tools/livekit-server/1.14.0/livekit-server`. The wizard's "Local voice server" step offers the pinned download or the path of an installed server (`serverBinary`), but in this version nothing downloads it yet: install `livekit-server` yourself and set `CARDEA_LIVEKIT_SERVER` to its absolute path. LiveKit publishes no macOS release, so on macOS that is the only way. `cardea doctor` checks the binary and the key.
+
+`cardea start` does not open the voice page yet: the start hook (`src/channels/local/voice-start-hook.ts`) is built, and joins once `cardea start` opens receptionists with their conversation hosts.
+
+## Phone calls
+
+[`docs/phone.md`](docs/phone.md) describes how a receptionist takes a phone call: the signed carrier webhook, the conversation, the forward with a whisper the operator accepts by pressing 1, the message taken when the operator is not reached, and the busy line. The setup wizard sets it up (the carrier account, the number, the public address) and `cardea start` serves it; [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it. The phone path is tested end to end against a fake carrier; a call against a real carrier is the acceptance run on that page, which has not been done yet. The hidden development command `cardea dev-phone` (same page) still serves the channel from a config file with no instance home.
+
+## Operator UI
+
+The operator UI (`apps/operator-ui`, details in `docs/operator-ui.md`) is a static app served by the operator listener under `/ui/` (`http://127.0.0.1:8752/ui/` by default), never on the public listener. Build it first with `npm run build --workspace @cardea/operator-ui`; until then `/ui/` shows a plain page naming that command.
+
+**Sign in.** A browser signs in with a one-time pairing code from the terminal of the machine running Cardea:
+
+```sh
+cardea ui pair                                     # every receptionist
+cardea ui pair --receptionist studio --name Phone  # one receptionist, a device label
+```
+
+`ui pair` prints the UI address and an eight-character code such as `ABCD-EFGH`, once. Type it on the sign-in screen. The code works once, for five minutes; a new `ui pair` replaces an unused one; five wrong codes in a minute lock pairing for that minute and leave a `ui_pairing_locked` row in `system_audit`. Only a hash of the code is stored. `ui pair` runs at a terminal only and has no API or MCP form. The browser gets its own token with the scopes `read`, `read_sensitive` and `write` (never `admin`) for the receptionists named at pairing; it is kept in the tab's `sessionStorage` and lasts 12 hours.
+
+**Stay signed in.** Tick "stay signed in on this device" on the sign-in screen and the token is kept in `localStorage` and lasts 30 days. Leave it off on a shared device.
+
+**Revoke a device.** "Sign out" in the top bar revokes this browser's token. The "Devices" page lists every signed-in browser and signs any of them out; at the terminal, `cardea ui sessions list` and `cardea ui sessions revoke <id>` do the same (the `ui.sessions.list` and `ui.sessions.revoke` operations). A revoked token is refused on its next request, without a restart. `cardea token rotate` does not sign browsers out; revoke them here.
+
+**A phone on the network.** The operator listener is loopback by default, so a phone cannot reach it. To use the UI from a phone, put an https address of your own (a private tunnel or a reverse proxy on your network) in front of the operator listener and list its host name in `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. With `CARDEA_HOST=0.0.0.0` the listener also accepts its own network address, but that is plain http: the browser then neither installs the app nor shows notifications, and the token crosses the network unencrypted. Requests from any other origin, or with a Host header the listener does not answer to, are refused.
+
+**Install it.** The UI installs as an app: on a computer, open it at the loopback address (`http://127.0.0.1:8752/ui/`) in Chrome or Edge and use the install icon in the address bar, or the "Install" link in the top bar; on Android use the browser menu, "Install app"; on an iPhone or iPad use Safari's Share button, "Add to Home Screen". Browsers install apps and show notifications only on a secure address. Loopback counts; a phone reaching your computer over the network does not, so a phone needs an https address of your own in front of the operator listener. Over plain http the UI still works as a page.
+
+**Call alerts.** When a call starts on the selected receptionist, a banner shows above every screen and the tab title changes; this needs no permission and works everywhere. If you turn on call notifications (the button on the "Install" page; the browser asks only then, never on load), a notification "Cardea: a call has started" names the receptionist and never the caller; clicking it opens the live panel. An optional short tone can be turned on on the same page. Alerts work while the UI is open or in the background, not when it is closed.
 
 ## Development
 
 The code lives in two npm workspaces: the engine `packages/conversation` (`@cardea/conversation`) and the application `apps/receptionist` (`@cardea/receptionist`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`. On success its last line is `VERIFY OK <commit>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check) and `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service). On success its last line is `VERIFY OK <commit> <date>`.
 
 `scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 
-`npm run scan` (`node scripts/scan.mjs`) is the personal-data scan. It reads every tracked file (`git ls-files`), prints `path:line rule` for each personal address, private URL host, calendar URL, credential prefix, host path or absolute path, and exits 1 on any hit. There is no allowlist; only the placeholders `example.com`, `example.org` and `.test` hosts (and the other reserved names such as `.invalid`) pass. `--staged` scans the staged content instead. Private names you never want committed go in a denylist file, one per line, named by `CARDEA_SCAN_DENYLIST` or `--denylist <file>`. The file must live outside the repository (the scan refuses one inside the work tree) and its entries are never printed: a hit shows only `path:line denylist`. The rules are in `scripts/scan-rules.mjs`.
+`npm run scan` (`node scripts/scan.mjs`) is the personal-data scan. It reads every tracked file (`git ls-files`), prints `path:line rule` for each personal address, private URL host, calendar URL, credential prefix, host path or absolute path, and exits 1 on any hit. There is no allowlist; only the placeholders `example.com`, `example.org` and `.test` hosts (and the other reserved names such as `.invalid`) pass. `--staged` scans the staged content instead. Private names you never want committed go in a denylist file, one per line, named by `CARDEA_SCAN_DENYLIST` or `--denylist <file>`. The file must live outside the repository (the scan refuses one inside the work tree) and its entries are never printed: a hit shows only `path:line denylist`. The rules are in `scripts/scan-rules.mjs`. It also fails a `CARDEA_OPERATOR_TOKEN` line whose value is not an obvious placeholder (`operator-token`), and judges each tracked path on its own: a `secrets.env` (`secrets-file`), a database file such as `instance.db` (`db-file`) or any file under a Cardea home layout, `instance/` or `receptionists/<slug>/` (`instance-home`), fails as `path:0 rule` whatever it holds. The only exemption from these file rules is a test fixture whose exact path is listed in `scripts/scan-fixtures.txt`; every entry must sit under `test/fixtures/`, and the line rules still apply to it. `.gitignore` ignores `secrets.env` and instance homes created inside the checkout.
 
 `npm run scrub:host-paths` (`node scripts/scrub-host-paths.mjs`) rewrites known host roots to placeholders in every tracked file, the same way every time; a second run changes nothing. The prefix table at the top of the script is the one source: the scan's `host-path` rule reads it too. `npm run scrub:host-paths -- --check` rewrites nothing, lists the offending files one per line and exits 1 when there are any; file arguments limit either mode to those files. The scrub never writes outside the repository and skips symlinks.
 
 `npm run hooks:install` sets `core.hooksPath` to `scripts/hooks`. Its pre-commit hook runs `scan --staged` and the scrub `--check` on the staged files and refuses the commit when either fails. The hook is a convenience, not a control: `git commit --no-verify` skips it, and a clone without `hooks:install` never runs it. The scan in `scripts/verify` is the check that counts.
+
+`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, and the `docs/adapters.md` cases) or when a stale string from an earlier plan is back in the docs a newcomer reads. The lists are at the top of the script.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
@@ -120,17 +331,91 @@ The instance home is resolved in this order: the `--home` flag, `CARDEA_HOME`, t
 
 Private-mode rule: Cardea sets `umask 077` before it creates any file, creates directories with mode 0700 and files with mode 0600 at open (`mkdirPrivate` and `openPrivate` in `apps/receptionist/src/home/guards.ts`), and never fixes a mode afterwards with a chmod. The operator token is 32 bytes from `crypto.randomBytes`, written with `O_EXCL` to a temp file in the home and renamed to `CARDEA_OPERATOR_TOKEN` in `<home>/secrets.env`; it is never printed or logged.
 
+Secret values: a secret is any single line, so a provider key with `=`, `/` or `+` is stored as it is typed; only a line break or a NUL is refused. `secrets.env` holds one `NAME=value` line per secret, where the value is everything after the first `=`. When that form would change the value (a space or tab at either end, a control character), Cardea writes `NAME=="..."` instead: a second `=` and the value as a JSON string. Files written by earlier versions read as before.
+
 ### Store and migrations
 
-The store layout: `<home>/instance.db` is the registry (receptionists, their `ready` or `blocked` state, the instance id, `system_audit`), and each receptionist has its own `<home>/receptionists/<slug>/cardea.db` (`profile`, `audit_log`, `meta`). Only `apps/receptionist/src/store/sqlite.ts` imports `node:sqlite`; everything else uses its Promise-returning `Store`, which refuses `ATTACH`, so a receptionist's handle reaches only its own file. A receptionist file opens only if its `application_id`, receptionist id and instance id match. Migrations are forward-only: `src/store/migrations/{registry,receptionist}/NNNN_name.sql`, applied in order, each in a transaction, recorded in `schema_migrations`. Never edit a shipped migration; add the next number. A receptionist whose migration fails is set to `blocked` and the others still open. `npm run build` copies the `.sql` files into `dist/` (`scripts/copy-assets.mjs`).
+The store layout: `<home>/instance.db` is the registry (receptionists, their `ready` or `blocked` state, the instance id, `system_audit`), and each receptionist has its own `<home>/receptionists/<slug>/cardea.db` (`profile`, `audit_log`, `meta`, `settings`, `adapter_kv`). Only `apps/receptionist/src/store/sqlite.ts` imports `node:sqlite`; everything else uses its Promise-returning `Store`, which refuses `ATTACH`, so a receptionist's handle reaches only its own file. A receptionist file opens only if its `application_id`, receptionist id and instance id match. Migrations are forward-only: `src/store/migrations/{registry,receptionist}/NNNN_name.sql`, applied in order, each in a transaction, recorded in `schema_migrations`. Never edit a shipped migration; add the next number. A receptionist whose migration fails is set to `blocked` and the others still open. `npm run build` copies the `.sql` files into `dist/` (`scripts/copy-assets.mjs`).
 
 ### Operations
 
-Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). An operation (`src/operations/types.ts`) has a dotted unique name, a static description written as a string literal, Zod input and output schemas, a non-empty scope list (`read`; `write` or `admin` for anything that changes state), an optional confirmation and a handler. Handlers reach core code only through `ctx.services`. The output schema never has a field that can carry a secret; `registry.invoke` parses the input and the output, so a handler cannot return anything undeclared. An optional `next` field in the output is printed as the `Next:` line.
+Every operator action is one operation in the registry `apps/receptionist/src/operations/index.ts` (D27). An operation (`src/operations/types.ts`) has a dotted unique name, a static description written as a string literal, Zod input and output schemas, a non-empty scope list (`read`; `read_sensitive` for caller text such as messages and transcripts; `write` or `admin` for anything that changes state), an optional confirmation and a handler. Handlers reach core code only through `ctx.services`. The output schema never has a field that can carry a secret; `registry.invoke` parses the input and the output, so a handler cannot return anything undeclared. An optional `next` field in the output is printed as the `Next:` line.
 
 To add an operation: define it under `src/operations/ops/`, list it in `ALL_OPERATIONS` in `src/operations/index.ts`, then expose it on the CLI from a command module in `src/cli/commands/` that exports `registerCommands(program)` and calls `registerOperationCommand(parent, operation, { name, arguments, options })` (`src/operations/commander.ts`). The helper maps arguments and flags to the input, adds `--home`, `--json` and `--yes`, asks for confirmation where the operation needs it (`--yes` only satisfies a confirmation marked `scriptable`), calls the handler through the registry and prints the result with `src/cli/output.ts`.
 
 Never put logic in a command. A command module may import only `commander`, `src/operations/`, `src/cli/output` and `src/cli/prompt`. `test/operations/thin-wrappers.test.ts` fails on any other import, and on any command that wraps no registered operation unless it is listed with a reason in `src/operations/exclusions.ts`.
+
+### Settings
+
+Each receptionist has one settings document, stored in its own file: a type, a level (`basic` or `responding`), `response_rules` (with `may_respond`), the reserved `recording` and `safety` blocks, and the adapter of each capability. A new receptionist gets the settings of its type (`incoming-calls`, `full` or `internal-call-centre`; `apps/receptionist/src/settings/presets.ts`). Whatever the type, `may_respond` starts as `false`: a person turns responding on. Memory starts as `memory.builtin` and every other capability has no adapter, except that `internal-call-centre` starts without a memory adapter because its setup asks which one to use.
+
+```sh
+cardea settings show studio                                   # every setting and the adapter of every capability
+cardea settings set studio level responding --yes             # raising the level needs a confirmation
+cardea settings set studio response_rules.may_respond true --yes
+cardea settings set studio recording.audio_default false      # true, false or unset
+cardea settings adapter studio memory none --yes              # <slug> <capability> <adapter-id|none>
+cardea settings wizard studio memory                          # the setup wizard's steps for one capability
+cardea settings wizard studio memory --adapter memory.builtin --yes
+cardea settings install show
+cardea settings install set public_base_url https://cardea.example.com
+```
+
+- `settings set` takes `type`, `level`, `response_rules.may_respond`, `recording.audio_default`, `recording.per_call_override` and `recording.announce`. Any other key, a value the key does not allow, or a document the schema rejects fails naming the problem, and nothing changes. Setting `type` changes the label only; it does not apply the type's other values again.
+- Raising `level` to `responding` and setting `may_respond` to `true` need a confirmation: a person at the prompt, or `--yes`. Lowering either needs none.
+- `settings adapter` always asks for a confirmation, because it states what a change of adapter means: the data of the adapter in use until now stays at rest where it is and is not read, and the new adapter receives all writes from now on. The adapter must be registered for that capability and its own settings schema must accept its settings; an adapter with required settings is set up by the setup wizard. `secrets` is always `secrets.local`.
+- `settings wizard <slug> [capability]` runs the setup wizard's steps for one capability of an existing receptionist: the adapter choice (Enter keeps the one in use), then the chosen adapter's own questions and protected values, then a review. Without `[capability]` it asks which one; only the capabilities the receptionist's type asks about during setup can be chosen, never `secrets`. Nothing outside that capability is asked or changed: an answer for another capability is refused by name. Confirming at the review counts as the confirmation `settings adapter` needs; with `--yes` nothing is asked, `--adapter <id|none>` gives the choice, and an adapter question with a declared default takes it. A protected value is typed at the masked prompt only and goes to `secrets.env`; if the change is refused or fails, the protected values this run wrote are put back as they were. When the stored choice changes (the adapter or its settings) it writes one `adapter_changed` audit row, as `settings adapter` does; a run that only replaces a protected value writes none.
+- The `recording` block decides what is recorded ([`docs/recording.md`](docs/recording.md)). `audio_default` is "not chosen" until someone chooses, and a receptionist whose choice is not made takes no call; there is no silent default for audio. `announce` cannot be `false` while `audio_default` is `true`. The `safety` block is shown and cannot be set here.
+- `settings show` prints no secret. A rule block inside `response_rules` that belongs to another feature is shown by name and version only, and an adapter settings field whose name says it holds a credential is shown as `[redacted]`.
+- Every change writes one row to the receptionist's `audit_log`: the key, the surface (`cli`) and the OS user, how the confirmation was given (`prompt` or `yes-flag`), and the value before and after only for `type`, `level`, `may_respond`, the recording flags and adapter ids. No other setting value and no secret is written. The values seeded at creation are audited too, marked `seeded`.
+- Every change bumps `meta.settings_revision` in the receptionist's file. A running service reads the settings and the revision on each request, so it sees a change made by the CLI on the next one.
+- The install-level setting `public_base_url` is stored in the registry file. It must be an `https` URL with no credentials, query or fragment. When the public listener is on, `doctor` checks the stored value; the environment variable `CARDEA_PUBLIC_BASE_URL` is used only while none is stored.
+
+The migrations behind this are `src/store/migrations/receptionist/0003_settings.sql` and `src/store/migrations/registry/0002_install_settings.sql`. A home made by an earlier version is upgraded in place the next time it is opened, and a receptionist that predates settings reads as the default type until its first change stores them. The settings operations are `settings.show`, `settings.set`, `settings.adapter`, `settings.wizard`, `settings.install.show` and `settings.install.set`. Not wired yet: the resolver still uses this version's fixed adapter choice, the start check that blocks a receptionist whose stored settings name an unknown adapter is a function (`checkStoredSettings`), and the `doctor` finding for the stored `public_base_url` is a function (`installDoctorFindings`) that `cardea doctor` does not call yet: `cardea doctor` checks the environment variable only.
+
+### Adapters
+
+Every outside capability sits behind an adapter. There are ten capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar` and `email` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
+
+[`docs/adapters.md`](docs/adapters.md) is the contract for adapter authors: the capabilities, the descriptor, the scope and its secrets, the key grammar, the lifetime rule, the conformance harness and the limits. Adapters are trusted in-process code, and there are no adapters outside this repository.
+
+Three limits an operator must know about adapter secrets (`secrets.local`):
+
+- Mode 0600 on `secrets.env` and on a `_FILE` file protects against other local users only, not against root or anything that runs as the same user.
+- Nothing is encrypted at rest. Deleting a secret is not secure erase.
+- A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`.
+
+```sh
+cardea adapters list                   # the ten capabilities, each with its adapters
+cardea adapters show secrets.local     # settings fields, declared names, wizard steps, doctor
+cardea adapters check studio secrets   # <slug> <capability>: the doctor findings and a probe round trip
+cardea doctor                          # includes the adapter findings and each install-default use
+```
+
+- `adapters list` prints one row per adapter under its capability. `active` is the adapter in use, `alternative` is one registered beside it, and "not available in this version" means no receptionist can use that capability yet: either the build has no adapter for it, or its adapters are registered but cannot be chosen until receptionist settings exist. In this version only `secrets` is available, and it is always `secrets.local`; no command or setting changes that.
+- `adapters show <adapter>` prints what the adapter declares: its settings fields, the names and purposes of the secrets it uses, its wizard steps and its doctor check. It never prints a value.
+- `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability with no adapter is reported as "not available in this version" and is not an error; a failing finding exits non-zero and names the fix.
+- Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.
+
+The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`; `cardea doctor` prints its findings after the instance checks of `runDoctor` (`apps/receptionist/src/core/doctor.ts`), each prefixed with the receptionist's slug.
+
+Each time the resolver selects an adapter for a session it writes an `adapter_selected` row to that receptionist's `audit_log`, with the session id and the adapter id.
+
+Two tests keep the mechanism static and isolated (`apps/receptionist/test/boundary/`): no file under `src/adapters/` imports from `core/`, `http/`, `cli/`, `home/` or `store/` or names the registry or the resolver (the one written exception is `secrets.local`, which opens its file with the private mode from `home/guards`), no module but `core/main.ts` calls `createRegistry` or `createResolver`, and nothing under `src/` loads a module with `import(` or `require(`, finds adapters by listing a directory or reads an adapter path from the environment. The CLI entry's own `import(` calls, which wait for the Node version check, are the one exception: literal paths, none of them an adapter. To add an adapter, import its descriptor in `src/adapters/index.ts` and name it in `ADAPTERS`.
+
+### Messages and call records
+
+Each receptionist keeps its calls, their turns and the messages taken in its own `cardea.db` (migration `0004_calls_messages.sql`); nothing reads across receptionists. A call is written once, in one transaction at call end, by `recordCall` in `apps/receptionist/src/calls/sqlite-store.ts` (the outcome sink of the call host): the call row, its turns (none when recording was off, only those before the stop when it was stopped), the message and a `call_recorded` audit row holding ids, the outcome kind and the runtime and model ids, never text. Nothing is written during the call.
+
+```sh
+cardea messages list <slug> [--unread]   # newest first, with ids
+cardea messages show <slug> <id>
+cardea messages read <slug> <id>   # marks it read; audited as message_read
+cardea calls list <slug>
+cardea calls show <slug> <id>   # summary and transcript need read_sensitive
+```
+
+Every command takes `--home` and `--json`. What a caller said (caller name, callback number, reason, note, summary, transcript text) is untrusted data: the operations mark those fields, plain-text output prints them quoted and escaped under a `Quoted caller text:` header after the other fields, and the API and MCP return them in a separate `untrusted` field (see `docs/control-surfaces.md`). Retention and deletion of these records come in E5; until then they are kept.
 
 Before opening a PR:
 

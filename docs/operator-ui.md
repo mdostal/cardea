@@ -17,6 +17,7 @@ From the repository root (Node 24.15 or newer):
 | `npx vitest run --project operator-ui` | Only the UI tests |
 | `npm run ui:e2e` | Browser smoke (see below) |
 | `npm run tokens -w @cardea/operator-ui` | Regenerates `src/styles/tokens.css` |
+| `npm run icons -w @cardea/operator-ui` | Regenerates the app icons in `public/` from the logo files |
 | `npm run dev -w @cardea/operator-ui` | Vite development server with the API proxy |
 
 ## Layout
@@ -24,10 +25,13 @@ From the repository root (Node 24.15 or newer):
 ```
 apps/operator-ui/
   scripts/tokens.mjs      brand tokens -> src/styles/tokens.css (generated, do not edit)
+  scripts/icons.mjs       the Doorway Voice mark -> the icons in public/ (generated, checked in)
+  public/                 icons, manifest.webmanifest and notify-sw.js, copied into dist as they are
   src/styles/base.css     base classes from the approved samples; tokens only, no literal values
   src/components/         Button, ConfirmButton, UntrustedText, Transcript, StatusLine, EmptyState, Mark
   src/api/                session, operations (types), client, events (stream and store)
   src/app/                App, Shell, routes (one line per screen), services, media
+  src/notify/             notification permission, the call-start notification, the banner, the switch
   src/screens/            screens; placeholders until their story lands
   test/                   Vitest tests; test/support has the fakes and render helpers
   e2e/                    fake operator listener and the browser smoke
@@ -44,11 +48,58 @@ generated file is excluded from Biome so formatting never changes it. Styles use
 ## Shell
 
 At the design width (360 to 420 px) the shell is one column: the top bar (mark, receptionist
-switcher, "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
+switcher, "Install", "Pop out"), the screen, and the bottom navigation (Live, Calls, Messages, Talk, Settings,
 Approvals). From 900 px it is two panes, navigation on the left. The switcher lists receptionists with
 `receptionist.list` and selects the first. "Pop out" opens the live panel in a 400 x 720 window.
 
-A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`.
+A screen story replaces its placeholder by changing its own line in `src/app/routes.tsx`. The install
+page (`/install`, `src/screens/InstallHint.tsx`) is outside the navigation, reached from "Install".
+
+## Install it
+
+`public/manifest.webmanifest` names the app Cardea, with `start_url` and `scope` `/ui/`, `display:
+standalone`, Threshold Teal as theme colour and Paper as background, and the 192, 512 and maskable 512
+icons. `vite-plugin-pwa` generates `sw.js`, which precaches the built shell (HTML, scripts, styles,
+icons, manifest) and nothing else: it has no runtime caching rule, so an `/api/` request always goes
+to the network and no answer or event is ever stored in a browser cache. Its one route serves
+`index.html` for navigations outside `/api/`. A new version is downloaded in the background and takes
+over the next time the app is opened. `registerSW.js` registers it from a file, as the CSP forbids
+inline script.
+
+The install page explains installing for the device it runs on, and turns Chrome's and Edge's install
+offer into an "Install Cardea" button. Browsers install apps and allow notifications only in a secure
+context: loopback (`127.0.0.1`, `localhost`) qualifies, so a desktop browser on the same machine can
+install. **A phone on the network needs an https address of the operator's own** (a reverse proxy
+with a certificate, or a private tunnel) in front of the operator listener; Cardea has no certificate
+helper. Over plain http the page says so, shows no install button, and everything else works,
+including the in-page alert.
+
+The icons come from `.pHive/brand/logo/doorway-voice.svg` and `doorway-voice-on-dark.svg` through
+`scripts/icons.mjs` (rasterised with `@resvg/resvg-wasm`, so the bytes are the same on every machine).
+The geometry is copied, never redrawn. `test/pwa/icons.test.ts` fails when a checked-in icon differs
+from a fresh run, so after changing a logo file run `npm run icons -w @cardea/operator-ui`.
+
+## Call alerts
+
+`CallAlerts` (in the shell, above every screen) reads the event stream of the selected receptionist.
+On `session.started`:
+
+- **In-page alert, always**: an accent banner ("A call has started on front-desk.", a link to the live
+  panel, Dismiss) and the tab title prefixed with "Call started · ". Both clear when the call's
+  `session.ended` arrives. No permission is needed.
+- **Notification, when allowed**: "Cardea: a call has started", the receptionist's slug as the body,
+  the app icon and the single-colour badge. Nothing from the event's `untrusted` field is read, so
+  caller text never reaches a lock screen. One per call: a repeated `session.started` for the same
+  session shows none, and a call older than two minutes (a replay on load) lights the banner only.
+  Clicking it focuses the window on the live panel. Where the page cannot construct a notification
+  (Chrome on Android) the service worker shows it, and `public/notify-sw.js` handles the click.
+- **Tone, optional**: a short chime made with Web Audio (no audio file), off until turned on.
+
+The browser's permission prompt opens only from the "Turn on call notifications" button
+(`src/notify/AlertSwitch.tsx`, on the install page; the settings screen and the empty live panel embed
+it when their stories land), never on load. Denied, plain http and no Notification API each show a
+line saying why, and the banner still works. Alerts arrive while the app is open or in the
+background with its stream connected; push to a closed app is out of scope.
 
 ## Approvals
 
@@ -87,10 +138,46 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
   address. `test/build/dist-scan.test.ts` builds the app and checks this. The listener serves it with
   `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:;
   frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
-- The bearer travels in the `Authorization` header only, never in an address or a cookie, and the
-  session keeps it in memory. A 401 signs out; a `confirm_required` answer shows the exact text and
+- The bearer travels in the `Authorization` header only, never in an address or a cookie (see
+  "Signing in" for where the browser keeps it). A 401 signs out; a `confirm_required` answer shows the exact text and
   sends the call again with it once accepted; HTTP 202 is a pending approval to finish at the terminal
   with `cardea approve <id>`.
+
+## Signing in
+
+The operator listener serves the built app under `/ui/` (any path below it falls back to
+`index.html`, so a reload on `/ui/calls` works) with the CSP above plus `X-Content-Type-Options:
+nosniff` and `Referrer-Policy: no-referrer`. When `apps/operator-ui/dist` is missing, `/ui/` is a plain
+page naming `npm run build --workspace @cardea/operator-ui`. The public listener never serves it.
+
+- **Signing in.** Signed out, the app shows the sign-in screen (`src/screens/SignIn.tsx`). Run
+  `cardea ui pair` at the terminal of the machine running Cardea (`--receptionist <slug>`, repeatable,
+  limits the receptionists; `--name <label>` names the device); it prints the address and an
+  eight-character code once. The screen posts `{code, device, remember}` as JSON to
+  `POST /api/v1/ui/session`, the one route without a bearer. That route accepts only a same-origin
+  JSON request with a Host the listener answers to, is rate limited, and answers every failure with
+  a fixed message. The code is used once and lasts five minutes; five wrong codes in a minute lock
+  pairing for that minute. The answer is `{token, id, expires_at, scopes, receptionists}`: a `ui`
+  token with `read`, `read_sensitive` and `write` for the paired receptionists. The code never goes
+  in an address; `test/screens/sign-in.test.tsx` (UI.34) checks it.
+- **Staying signed in.** `src/api/session.ts` keeps the token in memory and in `sessionStorage`
+  (12 hours, gone when the tab closes). With "stay signed in on this device" ticked it uses
+  `localStorage` instead and the token lasts 30 days. The server re-reads the token's record on every
+  request, so expiry and revocation take effect at once.
+- **Revoking a device.** "Sign out" in the top bar calls `ui.sessions.revoke` for this browser's own
+  session, then forgets the token. The "Devices" page (`/devices`, linked from the top bar;
+  `src/screens/Devices.tsx`) lists the signed-in browsers (`ui.sessions.list`) and signs any of them
+  out after the exact confirmation text. At the terminal: `cardea ui sessions list` and
+  `cardea ui sessions revoke <id>`.
+- **A phone on the network.** The operator listener is loopback by default. A phone needs an https
+  address of your own in front of it (a private tunnel or a reverse proxy), with that host name in
+  `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. Plain http over the network
+  (`CARDEA_HOST=0.0.0.0`) works as a page but sends the token unencrypted, and the browser will not
+  install the app or show notifications there.
+- **Until the operator API lands (f6b).** The listener serves `POST /api/v1/operations/<name>` for
+  `ui.sessions.list` and `ui.sessions.revoke` only; every other operation answers 404, and an
+  admin operation from a browser token answers 403 `approval_required`. Limiting a browser token to
+  its paired receptionists is enforced once the other operations are served.
 
 ## Event stream
 
@@ -98,6 +185,149 @@ operation list or the built bundle). Run them with `npm test -w @cardea/operator
 can go in the header. Each frame's `id` is its `seq`. On `reset`, or when the connection drops, it
 reconnects with `Last-Event-ID` set to the highest `seq` seen. `createEventStore` keeps one entry per
 `seq` in order, however the frames arrived; `useEvents` reads it from React.
+
+Besides `data`, `untrusted`, `at` and `sessionId`, a frame may carry `channel` (`phone` or `message`)
+and `stored` (`false` when the line is not kept, for example after recording stopped).
+
+## Live panel
+
+`/live` (`src/screens/LivePanel.tsx`, pieces in `src/live/`) shows the call that is happening now.
+
+- **Reducer**: `reduceEvents` (`src/live/reduce.ts`) is a pure function from the stored events to one
+  view per session: sorted by `seq`, one copy of each, unknown event types ignored. A resume after a
+  drop therefore never doubles a line.
+- **Header**: a running timer (`role="timer"`, stopped at the call's end), the caller through
+  `UntrustedText` inline, the short call id, the channel, the recording state and the monitor line
+  ("monitor ok" or the last verdict in words).
+- **Transcript**: an `ol` with `role="log"` and `aria-live="polite"`. Caller lines go through
+  `UntrustedText` ("Caller, untrusted data"); Cardea's and the operator's lines are plain text nodes.
+  Decisions, forwards, messages, recording and takeover changes show as short event lines. A line the
+  stream marks `stored: false` carries a "not stored" tag. The log follows new lines while it is at the
+  bottom; once the operator scrolls up, a "New lines" button brings it back.
+- **Labels, never numbers**: forward progress names the target by its label ("putting through to
+  front-desk"). A target that looks like a number is shown as "the forward target"; internal scores
+  are never shown. The words for each server code live in `src/live/text.ts`.
+- **Outcome card**: when the call ends, a card says how: forwarded (and whether it was answered),
+  message taken (with why and a link to the message) or ended.
+- **Quiet**: with no call live, the panel reads `calls.list` (limit 1) and shows the last call's time
+  and outcome, or "No call in progress.", with a link to the talk page.
+- **Several calls**: when two or more are live, a "Live call" select switches between them.
+- **Translations** (optional, off by default; [translation](translation.md)): a `translation.ready`
+  event attaches to the line it names (`ofSeq`) and shows under it through `TranslationLine`, marked
+  "Translation (language), untrusted data". Once a call has translated lines, a "Show translations"
+  switch hides or shows them.
+
+The UI imports the receptionist's event types only as types, and only in tests
+(`test/support/recorded.ts`, which replays the recorded fixtures). `test/live/contract.test.ts` checks
+that every handled type is a server type and that the fixtures parse with the server schema;
+`test/build/no-server-import.test.ts` checks that nothing in `src` imports server code. The metric
+`ui.live_event_to_paint_ms` (`test/live/paint-metric.test.tsx`) reports the p95 from an event arriving
+to its line painting over 200 events; the target is 100 ms.
+
+## Calls and messages
+
+`/calls`, `/calls/<id>` and `/messages` (`src/screens/Calls.tsx`, `CallDetail.tsx`, `Messages.tsx`;
+wording helpers in `src/records/text.ts`) show what the receptionist did while nobody was watching.
+They show only what the operations return.
+
+- **Call list** (`calls.list`): newest first, one row per call with the time, the channel, the outcome
+  in its colour (forwarded and reached green, forwarded and not reached amber, message taken blue,
+  ended amber) and the duration. Filters narrow by outcome and to today. `calls.list` has no cursor, so
+  "Load more" asks again with a larger `limit` (50 at a time, up to 500). A call in progress comes from
+  the event stream: it is pinned on top with the accent dot and the caller through `UntrustedText`, and
+  opens the live panel. Finished rows carry no caller label, because `calls.list` returns no caller
+  text.
+- **Call detail** (`calls.show`): the outcome and why, channel, runtime, model, the rules hash
+  shortened to eight characters (the full value in its tooltip), the counters and the recording state.
+  The transcript goes through the shared `Transcript`, each turn in its own labelled block, and the
+  summary is marked "Summary written by Cardea from the call, untrusted". The caller's name and number
+  come from the linked message (`messages.show`), marked. Event lines (forward attempted and its
+  result, takeover, recording) come from `calls.events` when the server has it; until then, or on any
+  error, the list is hidden. A forward names its target by id, never by number.
+- **Messages** (`messages.list`, up to 500): unread first, newest first within each group. Name,
+  callback number, reason and note each sit in their own caller block, and the summary in its own
+  "Summary written by Cardea" block. "Mark read" calls `messages.mark_read` and moves the message below
+  the unread ones.
+- **Unread badge**: `UnreadProvider` (`src/app/unread.tsx`) asks `messages.list` with `unread: true`
+  for the selected receptionist, and the messages screen updates the count after it loads or marks one
+  read. The navigation shows it next to "Messages"; a device that may not read messages shows none.
+- **Scopes**: `calls.list` and `calls.show` need `read`; `messages.*` reads need `read_sensitive`, and
+  `messages.mark_read` needs `write`. A device without `read_sensitive` sees "This device may not read
+  transcripts" in place of the transcript and the messages, while the outcome, counters and facts
+  still show (from `calls.show` with `sensitive_withheld`, or from `calls.list` when `calls.show`
+  itself is forbidden).
+
+`test/contract/calls-messages.test.ts` renders the three screens and checks that every operation they
+call is registered, every input parses with its input schema, every answer they read is one the output
+schema accepts, and every untrusted field they read is one the schema marks. The metric
+`ui.calls_list_render_ms` (`test/screens/list-metric.test.tsx`) reports the median of ten renders of
+200 calls; the target is 100 ms.
+
+## Setup wizard and settings
+
+`/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`
+(`src/wizard/`) are the browser front end of the setup wizard and the settings of the selected
+receptionist. They have no plan, rule or adapter of their own: every step comes from `wizard.next`,
+every setting from `settings.show`, and applying runs the existing operations.
+
+- **Wizard** (`Wizard.tsx`, `StepForm.tsx`, `Field.tsx`): one step per screen, as `wizard.next`
+  returns it for the answers so far, with progress dots, Back and Next. Each field is drawn from its
+  kind alone: `text` and `number` are inputs, `choice` is a set of options, `boolean` is two options
+  with the step's own yes/no wording. A `silent` field is not shown and keeps its default. Next sends
+  the answers to `wizard.next`; when the plan's checks reject one, the same step comes back with the
+  messages, shown beside their fields. Steps the plan filters out with `when` never appear. The
+  browser validates nothing itself. Draft answers live in the page's memory only, never in
+  `localStorage`, `sessionStorage`, a cookie or the address.
+- **Secrets** (`SecretHandOff.tsx`): a `secret` field has no input. The step says "Secrets are typed
+  at a terminal, never in a browser" and shows the exact command `wizard.next` names for it. While the
+  page is visible it asks `wizard.next` again every 5 seconds and shows a tick once the value is
+  held; it only ever learns whether a value is held. `wizard.next` refuses any value sent for a secret
+  field, naming the field and never echoing the value.
+- **Review** (`Review.tsx`): what will be created or changed, as the terminal's review page reads it,
+  then the apply action: `receptionist.add` with the whole answers document for a new receptionist
+  (one transactional apply, so pressing it again never adds the receptionist twice),
+  `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
+  resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
+  with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing
+  is approved in the browser.
+- **Settings** (`Settings.tsx`, `src/settings/protected.ts`): the groups from `settings.show`, each
+  setting edited in place and saved through `settings.set` with confirmation. Settings in the
+  approval-required class (the level and whether it may respond, recording defaults, the fixed
+  conversation rules and safety limits, adapters, install settings) carry a lock and the note "takes
+  effect only after approval at a terminal"; changing one creates a pending approval and the value
+  shown stays the one in force. Adapters are changed only through "Reconfigure", which opens the
+  wizard for that capability. The screen links to Devices.
+- **Scopes**: `wizard.next` needs `read`; the settings operations keep the scopes of the settings
+  model, and a device without them sees the operation's own refusal.
+
+Tests: UI.76 to UI.80 in `test/wizard/` and `test/screens/settings.test.tsx`;
+`test/wizard/no-capability-ids.test.ts` fails if a capability id, adapter id or provider name is
+written into the wizard or settings code. The server side is
+`apps/receptionist/test/operations/wizard-next.test.ts`, which also checks that the terminal and the
+browser see the same steps.
+
+## Talk page
+
+`/talk` (`src/screens/Talk.tsx`) is a typed test conversation in which the operator is the caller
+("You are the caller in this test"). "Start" calls `talk.start` with the selected receptionist, the
+text box calls `talk.say` with each line, and "End" calls `talk.end`. The conversation runs on the
+local channel of the operator service (`apps/receptionist/src/channels/local/`), on the same host as
+every other channel.
+
+- **Transcript**: drawn only from the event stream, opened for the session `talk.start` returned and
+  filtered to it, then reduced and drawn like the live panel. The replies `talk.say` returns sit in
+  the envelope's `untrusted` part and are not drawn.
+- **Outcome**: one line from trusted codes and the configured target's label: "Would forward to
+  <label> (simulated)." or "Message taken.". A forward is never dialled from this page.
+- **Limits**: two open test conversations per receptionist; a third start shows the server's message.
+  A conversation idle for 5 minutes ends through the silence limit.
+- **Voice note**: `talk.voice` says only whether local voice is configured. When it is, the page says
+  the voice page is opened from the link `cardea start` prints on this computer; it never shows a voice
+  link or anything that holds a token. When it is not, the page says nothing about voice.
+- **Scopes**: `talk.start`, `talk.say` and `talk.end` need `write`; `talk.voice` needs `read`.
+
+`test/screens/talk.test.tsx` covers a typed conversation from start to outcome, the voice note, and
+that the page sends what the talk operations accept.
 
 ## Development against a running listener
 
@@ -115,9 +345,9 @@ variable name appears there.
 
 `npm run ui:e2e` builds the app, serves it from `e2e/fake-server.mjs` (a stand-in listener on a free
 local port, with the CSP above) and opens it in headless Chromium at 400 x 720 and at 1200 px. It
-checks the shell, the navigation and both layouts, with no CSP violation and no request to another
-origin. A production build starts signed out until `ui-auth-session` lands, so the switcher shows
-"Receptionists unavailable".
+signs in with a pairing code on the sign-in screen (the stand-in accepts a fixed sample code), then
+checks the shell, the navigation, the receptionist switcher and both layouts, with no CSP violation
+and no request to another origin.
 
 Without an installed browser it prints `skipped: no browser installed` and exits 0. Install one with
 `npx playwright-core install chromium-headless-shell`, or point `CARDEA_UI_E2E_CHROMIUM` at an existing

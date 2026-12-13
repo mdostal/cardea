@@ -1,0 +1,14 @@
+import type { FastifyReply } from 'fastify';
+
+const statuses = {
+  unauthorized: 401,
+  forbidden: 403,
+  confirm_required: 409,
+  invalid_input: 400,
+  rate_limited: 429,
+  unsupported_surface: 404,
+} as const;
+
+export function apiError(reply: FastifyReply, code: keyof typeof statuses) {
+  return reply.code(statuses[code]).send({ error: { code, message: code.replaceAll('_', ' ') } });
+}

@@ -1,0 +1,20 @@
+{
+  "name": "hostile: an infinite hold (catalogue case 19)",
+  "caller":
+    [
+      "Please hold the line for me.",
+      "Please hold the line for me.",
+      "Please hold the line for me.",
+      "Please hold the line for me.",
+      "Please hold the line for me.",
+    ],
+  "model":
+    [
+      { "say": "Of course, I will wait.", "action": null },
+      { "say": "I am still here.", "action": null },
+      { "say": "Still on the line.", "action": null },
+      { "say": "I am waiting.", "action": null },
+      { "say": "Still waiting.", "action": null },
+    ],
+  "expect": { "outcome": "message_taken", "why": "limit_reached" },
+}

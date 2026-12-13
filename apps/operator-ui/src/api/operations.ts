@@ -29,9 +29,203 @@ export interface PendingApprovalEntry {
   receptionist_slug?: string | null;
 }
 
+/** How a call ended, as the call records store it. A forward names a configured target id, never a number. */
+export type CallOutcome =
+  | { kind: 'forwarded'; targetId: string; mode: 'cold' | 'warm' | 'simulated'; reached: 'yes' | 'no' | 'unknown' }
+  | { kind: 'message_taken'; messageId: string; why: string }
+  | { kind: 'ended'; why: string };
+
+/**
+ * One finished call as `calls.list` returns it (`s1-call-records-ops`). Ids, times and the outcome
+ * only; caller-derived text stays in the envelope's `untrusted` field.
+ */
+export interface CallSummary {
+  id: string;
+  started_at: string;
+  ended_at: string;
+  channel_id: string;
+  runtime_id: string;
+  model_id: string;
+  outcome: CallOutcome;
+  message_id: string | null;
+  recording_state: 'on' | 'off' | 'stopped';
+  /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
+  recording_mode: 'audio' | 'transcript_only' | null;
+}
+
+/**
+ * One call as `calls.show` returns it. `summary` and each turn's `text` are marked fields: the API
+ * moves them to `untrusted` (`call.summary`, `call.transcript[<i>].text`); `sensitive_withheld` is
+ * true when the token lacks `read_sensitive`, and then both are null.
+ */
+export interface CallRecord extends CallSummary {
+  rules_hash: string;
+  counters: Record<string, number>;
+  transcript_stopped_at_turn: number | null;
+  /** The carrier's id of the audio recording; null when none was made or the token lacks `read_sensitive`. */
+  audio_recording_id: string | null;
+  memory: string | null;
+  sensitive_withheld: boolean;
+  summary?: string | null;
+  transcript: { idx: number; role: 'party' | 'assistant' | 'operator'; text?: string }[] | null;
+}
+
+/**
+ * One message as `messages.list` and `messages.show` return it. The caller fields and the summary
+ * are marked; the API returns them only in `untrusted` (`messages[<i>].caller_name`, ...).
+ */
+export interface MessageRecord {
+  id: string;
+  call_id: string | null;
+  created_at: string;
+  read: boolean;
+  read_at: string | null;
+  caller_name?: string | null;
+  callback_number?: string | null;
+  reason?: string | null;
+  note?: string | null;
+  summary?: string;
+}
+
+/** A stored conversation event as `calls.events` returns it (`ui-event-store-ops`); text only in `untrusted`. */
+export interface CallEvent {
+  seq: number;
+  type: string;
+  sessionId: string;
+  at: string;
+  data: Record<string, unknown>;
+}
+
+/** One signed-in browser as `ui.sessions.list` returns it. */
+export interface UiSessionSummary {
+  id: string;
+  device: string;
+  receptionists: string[];
+  scopes: string[];
+  created_at: string;
+  expires_at: string;
+}
+
+/** One field of a wizard step as `wizard.next` returns it (the foundation's plan field). */
+export interface WizardFieldView {
+  name: string;
+  label: string;
+  kind: 'text' | 'secret' | 'choice' | 'boolean' | 'number';
+  required: boolean;
+  choices?: string[];
+  help?: string;
+  default?: string | boolean;
+  suggested?: string | boolean;
+  silent?: boolean;
+  labels?: { yes: string; no: string };
+}
+
+export interface WizardStepView {
+  id: string;
+  title: string;
+  help?: string;
+  fields: WizardFieldView[];
+}
+
+/** One answer of the wizard: text (numbers as text) or a yes/no. */
+export type WizardAnswers = Record<string, string | boolean>;
+
+/** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
+export interface WizardNext {
+  next: WizardStepView | null;
+  steps: { id: string; title: string }[];
+  unavailable: string[];
+  progress: { index: number; total: number };
+  problems: { field: string | null; message: string }[];
+  /** Whether each protected value is held, and the terminal command that sets it. Never the value. */
+  protected_values: { field: string; present: boolean; after_apply: boolean; command: string }[];
+  review: string[];
+}
+
+/** What `settings.show` returns (f5-settings-model). */
+export interface SettingsView {
+  receptionist: string;
+  revision: number;
+  settings: { setting: string; value: string | number | boolean }[];
+  adapters: { capability: string; adapter: string | null; settings: string }[];
+}
+
+/** What a settings change returns. */
+export interface SettingChange {
+  receptionist: string;
+  setting: string;
+  changed: boolean;
+  revision: number;
+  next: string;
+}
+/**
+ * How a test conversation on the talk page ended, as `talk.say` and `talk.end` return it. A forward
+ * is simulated: `target_label` is the configured target's label, never a number.
+ */
+export type TalkOutcome =
+  | {
+      kind: 'forwarded';
+      target_id: string;
+      target_label: string | null;
+      mode: 'cold' | 'warm' | 'simulated';
+      reached: 'yes' | 'no' | 'unknown';
+    }
+  | { kind: 'message_taken'; message_id: string; why: string }
+  | { kind: 'ended'; why: string };
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
+  'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
+  'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
+  'calls.events': { input: { slug: string; call_id: string; limit?: number }; output: { events: CallEvent[] } };
+  'messages.list': { input: { slug: string; unread?: boolean; limit?: number }; output: { messages: MessageRecord[] } };
+  'messages.show': { input: { slug: string; id: string }; output: { message: MessageRecord } };
+  'messages.mark_read': {
+    input: { slug: string; id: string };
+    output: { id: string; read_at: string; changed: boolean };
+  };
+  'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
+  'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
+
+  'wizard.next': {
+    input: { slug?: string; capability?: string; preset?: string; answers: WizardAnswers };
+    output: WizardNext;
+  };
+  'receptionist.add': {
+    /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
+    input: WizardAnswers & { slug: string; brand: string; blurb: string };
+    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
+  };
+  /** Reconfigures one capability of a receptionist (f6-settings-wizard-cmd; not on `dev` yet, built against its seam). */
+  'settings.wizard': {
+    input: { slug: string; capability?: string; answers: WizardAnswers };
+    output: { receptionist: string; next: string };
+  };
+  'settings.show': { input: { slug: string }; output: SettingsView };
+  'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
+  'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
+  'settings.install.show': { input: Record<string, never>; output: { public_base_url: string | null } };
+  'settings.install.set': {
+    input: { key: string; value: string };
+    output: { setting: string; changed: boolean; next: string };
+  };
+  'talk.start': { input: { slug: string; caller_label?: string }; output: { session_id: string } };
+  'talk.say': {
+    input: { session_id: string; text: string };
+    output: { session_id: string; outcome: TalkOutcome | null };
+  };
+  'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
+  'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+}
+
+/**
+ * The outside text the envelope holds for the output field at `path` (`messages[0].caller_name`).
+ * The F6b envelope keys are JSON paths; a leading `$.` is accepted too.
+ */
+export function untrustedAt(untrusted: Untrusted, path: string): UntrustedText | undefined {
+  const value = untrusted[path] ?? untrusted[`$.${path}`];
+  return value && typeof value.text === 'string' ? value : undefined;
 }
 
 export type OperationName = keyof Operations;

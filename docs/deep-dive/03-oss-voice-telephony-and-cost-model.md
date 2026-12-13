@@ -5,8 +5,8 @@
 Cardea is designed from Day 1 as a **genuinely open-source (MIT/Apache-2.0) end-to-end AI receptionist** that anyone can:
 1. **Run 100% locally for free** (browser WebRTC softphone + local STT/TTS + local or BYO LLM) for zero-cost development, testing, and personal privacy.
 2. **Self-host with a real phone number** by plugging in a BYO SIP/PSTN carrier key (Telnyx, Twilio, Plivo) + standard OAuth/API connections to Google Calendar, Cal.com, Gmail/SMTP, or a local SQLite Rolodex.
-3. **Use via an optional hosted multi-tenant deployment** with **1-click phone number signup** (auto-provisioned local or toll-free DID) and scale-to-zero voice workers — giving solo founders, consultants, trades, and small businesses a real AI receptionist as a free/low-cost community wedge.
-4. **Optionally connect to Pantheon** for zero-secret-in-LLM vaulting (**Portunus** `:7802`), local GPU voice (**Echo** `:8750`), multi-lane LLM routing (**Heimdall** `:4870`), unified contact/memory (**Rolodex** + **Mnemosyne**), and human-in-the-loop sign-off (**Consus** / **Janus**).
+3. **Use it through a hosted service run by a separate wrapper product** (D8, updated 2026-12-12): hosting many customers' receptionists, with accounts, billing, usage metering and secret injection, lives in its own repository that wraps Cardea; none of it is built in this repository. Such a hosted deployment could offer **1-click phone number signup** (auto-provisioned local or toll-free DID) and scale-to-zero voice workers — giving solo founders, consultants, trades, and small businesses a real AI receptionist as a free/low-cost community wedge.
+4. **Optionally connect to Pantheon later** (an optional tie-in, not a requirement; D9) for zero-secret-in-LLM vaulting (**Portunus** `:7802`), local GPU voice (**Echo** `:8750`), multi-lane LLM routing (**Heimdall** `:4870`), unified contact/memory (**Rolodex** + **Mnemosyne**), and human-in-the-loop sign-off (**Consus** / **Janus**).
 
 ---
 
@@ -62,8 +62,8 @@ flowchart LR
 | Deployment Mode | How the User Gets a Phone Number |
 |---|---|
 | **Local Dev / Testing (`docker compose up`)** | Zero carrier required: built-in **Browser WebRTC Softphone** (`http://localhost:8752/test-call`) lets you speak directly to Cardea locally using mic/speakers with full transcript, latency breakdown, and simulated caller IDs. |
-| **Self-Hosted OSS (BYO Carrier)** | Paste a Telnyx or Twilio API key + SIP trunk credentials into `.env` (or Portunus). Cardea auto-configures the webhook/SIP ingress and lets you pick or bind an existing DID. |
-| **Hosted Multi-Tenant OSS (1-Click Signup)** | User signs up → picks area code → Cardea calls Telnyx/Twilio Number Provisioning API to purchase a dedicated DID (`~$1.00/mo`), binds it to the tenant's voice pipeline, and guides a 2-minute OAuth connect for Calendar + Email. |
+| **Self-Hosted OSS (BYO Carrier)** | The setup wizard connects the carrier account and asks for its key when it is needed (D45); the key is stored by the receptionist's `secrets` adapter (Portunus in Pantheon mode). Cardea auto-configures the webhook/SIP ingress and lets you pick or bind an existing DID. |
+| **Hosted, through the wrapper product (D8; not built in this repository)** | User signs up with the wrapper → picks area code → Cardea calls Telnyx/Twilio Number Provisioning API to purchase a dedicated DID (`~$1.00/mo`), binds it to the tenant's voice pipeline, and guides a 2-minute OAuth connect for Calendar + Email. |
 
 ---
 
@@ -86,7 +86,10 @@ flowchart LR
 *(For comparison, commercial AI receptionist SaaS wrappers typically charge `\$0.15–\$0.50/min` or `\$49–\$299/mo` flat — Tier 1/2 OSS runs **3x–10x cheaper** while staying 100% transparent and self-hostable.)*
 
 ### C. Hosted Control Plane & Free-Tier Economics
-- **Control Plane (Cardea API + Web UI + Postgres/SQLite + LiveKit Cloud free/starter or self-hosted LiveKit):** `\$15–\$40 / month` on Hetzner / Fly.io / Railway handles hundreds of low-volume solo operators because idle voice sessions consume near-zero CPU.
+
+> These are the economics of the separate wrapper product that would host many customers (D8). Cardea itself has no accounts, billing, metering or free tier; it is what each hosted receptionist runs.
+
+- **Control Plane (wrapper control plane + Cardea instances with their SQLite stores + LiveKit Cloud free/starter or self-hosted LiveKit):** `\$15–\$40 / month` on Hetzner / Fly.io / Railway handles hundreds of low-volume solo operators because idle voice sessions consume near-zero CPU.
 - **Abuse & Cost Guardrails for Public Free Tier:**
   - Hard call duration cap (default **5 minutes** for unverified inbound callers; graceful wrap-up at 4:30).
   - Per-caller-ID rate limit (e.g., max 2 calls/day per number; automatic spam/robocall drop).
@@ -100,7 +103,7 @@ Cardea must never require Pantheon to be useful — Pantheon is an **optional po
 
 | Capability | Standalone OSS Mode (Default) | Pantheon-Connected Mode (Optional) |
 |---|---|---|
-| **Secrets & OAuth Tokens** | Local encrypted `.env` / SQLite vault + standard OAuth 2.0 flows | **Portunus** (`:7802`) — zero-secret-in-LLM vaulting |
+| **Secrets & OAuth Tokens** | Per-receptionist `secrets.env` (mode 0600, unencrypted at rest) through the `secrets.local` adapter + standard OAuth 2.0 flows | **Portunus** (`:7802`) — zero-secret-in-LLM vaulting |
 | **Email & Calendar** | Direct OAuth 2.0 / REST adapters (Google Calendar, Cal.com, Gmail, Resend/SMTP) | Same adapters with credentials brokered via Portunus |
 | **Contacts / Rolodex** | Built-in local SQLite contacts table + CSV/webhook export (HubSpot/Pipedrive webhooks) | **Rolodex** + **Mnemosyne** (`:8477`) |
 | **Voice STT / TTS** | Pluggable providers (Deepgram / Cartesia / OpenAI / local Kokoro / Whisper) | **Echo** (`:8750`) local GPU pipeline |

@@ -1,0 +1,305 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Secret } from '@cardea/conversation';
+import { describe, expect, it } from 'vitest';
+import { AnswersFileError, loadAnswersFile } from '../../src/wizard/answers.js';
+import { runWizard } from '../../src/wizard/runner.js';
+import { applySpy, forbiddenPrompter, IDENTITY, scriptedPrompter, testRegistry } from './support.js';
+
+/** A stand-in for a protected value; it is not a real key of anything. */
+const FAKE_VALUE = 'placeholder-account-value-0001';
+
+const RECORD = { 'recording.audio_default': true };
+
+describe('R0.16 wizard runner (B6.2)', () => {
+  it('scripted run asks nothing', async () => {
+    const spy = applySpy();
+    const prompter = forbiddenPrompter();
+    const said: string[] = [];
+    const result = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD },
+      prompter,
+      say: (line) => void said.push(line),
+      apply: spy.apply,
+      verify: async () => ({ ok: true, lines: ['doctor: ok'] }),
+    });
+
+    expect(prompter.calls).toBe(0);
+    expect(result).toMatchObject({ ok: true, verified: true });
+    // Three answers and the recording choice; every other answer is the declared default.
+    expect(spy.calls).toHaveLength(1);
+    expect(spy.calls[0]?.answers).toEqual({
+      ...IDENTITY,
+      type: 'incoming-calls',
+      'adapters.memory': 'memory.builtin',
+      'adapters.numbers': 'none',
+      'recording.audio_default': true,
+      'recording.announce': true,
+      // No fit criteria and no forward target: every caller leaves a message. Terminal only.
+      'screening.fit_criteria': '',
+      'screening.greeting': '',
+      'forward.number': '',
+      'forward.label': 'the owner',
+      'reach.browser_voice': false,
+      'reach.phone': false,
+    });
+    expect(spy.calls[0]?.secrets.size).toBe(0);
+    // A capability with no adapter is one line; then the lines of apply and verify.
+    expect(said).toContain('llm: not available in this version');
+    expect(said.slice(-2)).toEqual(['created', 'doctor: ok']);
+  });
+
+  it('a scripted run without a required answer fails naming the field and applies nothing', async () => {
+    const spy = applySpy();
+    const result = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { slug: 'studio', ...RECORD },
+      apply: spy.apply,
+    });
+    expect(result).toEqual({
+      ok: false,
+      reason: 'Setup stopped at identity: brand has no answer (Brand). Nothing was created.',
+    });
+    expect(spy.calls).toEqual([]);
+
+    // A type whose memory has no default cannot be entered through.
+    const centre = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, type: 'internal-call-centre' },
+      apply: spy.apply,
+    });
+    expect(centre).toMatchObject({ ok: false });
+    expect(centre.ok ? '' : centre.reason).toContain('adapters.memory has no answer');
+    expect(spy.calls).toEqual([]);
+  });
+
+  it('the same validation applies to a scripted and an interactive run', async () => {
+    const cases: [Record<string, string>, string][] = [
+      [{ slug: 'Not A Slug' }, 'identity: slug: '],
+      [{ type: 'call-center' }, 'type must be one of: incoming-calls, full, internal-call-centre.'],
+      [
+        { 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'local', 'numbers.alpha.region': 'New York' },
+        'numbers.alpha.region: region is two letters, like "ny".',
+      ],
+    ];
+    for (const [bad, message] of cases) {
+      const spy = applySpy();
+      const secrets = new Map([['numbers.alpha.ACCOUNT_KEY', Secret.of(FAKE_VALUE)]]);
+      const scripted = await runWizard({
+        registry: testRegistry(),
+        scripted: true,
+        answers: { ...IDENTITY, ...RECORD, ...bad },
+        secrets,
+        apply: spy.apply,
+      });
+      expect(scripted.ok ? '' : scripted.reason).toContain(message);
+      expect(spy.calls).toEqual([]);
+
+      // At the prompt the same answer is refused with the same words, and the step is asked again.
+      const good: Record<string, string> = { slug: 'studio', type: 'full', 'numbers.alpha.region': 'ny' };
+      const replies = Object.fromEntries(
+        Object.entries(bad).map(([key, value]) => [key, good[key] === undefined ? value : [value, good[key]]]),
+      );
+      const prompter = scriptedPrompter({
+        ...IDENTITY,
+        ...RECORD,
+        'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
+        ...replies,
+      });
+      const failed = await runWizard({ registry: testRegistry(), scripted: false, prompter, apply: spy.apply }).catch(
+        (error: Error) => error.message,
+      );
+      const seen = [...prompter.problems, typeof failed === 'string' ? failed : ''].join('\n');
+      expect(seen).toContain(message);
+    }
+  });
+
+  it('a protected value is never an answer: inline is refused, a held one reaches apply only', async () => {
+    const chosen = { ...IDENTITY, ...RECORD, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'national' };
+
+    const spy = applySpy();
+    const inline = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...chosen, 'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE },
+      apply: spy.apply,
+    });
+    expect(inline.ok ? '' : inline.reason).toContain('numbers.alpha.ACCOUNT_KEY is a protected value');
+    expect(inline.ok ? '' : inline.reason).toContain('numbers.alpha.ACCOUNT_KEY_FILE');
+    expect(JSON.stringify(inline)).not.toContain(FAKE_VALUE);
+    expect(spy.calls).toEqual([]);
+
+    // Missing altogether: refused naming the field.
+    const missing = await runWizard({ registry: testRegistry(), scripted: true, answers: chosen, apply: spy.apply });
+    expect(missing.ok ? '' : missing.reason).toContain('numbers.alpha.ACCOUNT_KEY has no answer');
+
+    // Held beside the answers (as the answers loader hands it over): apply receives the Secret.
+    const held = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: chosen,
+      secrets: new Map([
+        ['numbers.alpha.ACCOUNT_KEY', Secret.of(FAKE_VALUE)],
+        ['memory.other.UNASKED', Secret.of('placeholder-unasked-value')],
+      ]),
+      apply: spy.apply,
+    });
+    expect(held.ok).toBe(true);
+    expect(spy.calls).toHaveLength(1);
+    expect([...(spy.calls[0]?.secrets.keys() ?? [])]).toEqual(['numbers.alpha.ACCOUNT_KEY']);
+    expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
+    expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[provided]');
+    expect(JSON.stringify(held)).not.toContain(FAKE_VALUE);
+    expect(JSON.stringify(spy.calls[0])).not.toContain(FAKE_VALUE);
+  });
+
+  it('an interactive run: three answers, Enter through the rest, a protected value typed unseen', async () => {
+    const spy = applySpy();
+    const prompter = scriptedPrompter({
+      ...IDENTITY,
+      'adapters.numbers': 'numbers.alpha',
+      'numbers.alpha.ACCOUNT_KEY': FAKE_VALUE,
+      'numbers.alpha.plan': 'national',
+    });
+    const result = await runWizard({
+      registry: testRegistry(),
+      scripted: false,
+      // Handed in beforehand: the brand stands and is not asked again; a protected value does not stand.
+      answers: { brand: 'Example Studio', 'numbers.alpha.ACCOUNT_KEY': 'handed-in-beforehand' },
+      prompter,
+      apply: spy.apply,
+    });
+    expect(result.ok).toBe(true);
+    expect(prompter.asked).toEqual([
+      'slug',
+      'blurb',
+      'type',
+      'adapters.memory',
+      'screening.fit_criteria',
+      'screening.greeting',
+      'forward.number',
+      'forward.label',
+      'recording.audio_default',
+      'reach.browser_voice',
+      'reach.phone',
+      'adapters.numbers',
+      'numbers.alpha.ACCOUNT_KEY',
+      'numbers.alpha.plan',
+    ]);
+    expect(spy.calls).toHaveLength(1);
+    expect(spy.calls[0]?.answers).toMatchObject({
+      type: 'incoming-calls',
+      'adapters.memory': 'memory.builtin',
+      'numbers.alpha.ACCOUNT_KEY': '[provided]',
+      'recording.audio_default': true,
+      'recording.announce': true,
+    });
+    expect(spy.calls[0]?.secrets.get('numbers.alpha.ACCOUNT_KEY')?.reveal()).toBe(FAKE_VALUE);
+    // The review page lists what was answered and says only that the protected value is set.
+    expect(prompter.shown).toContain('brand: Example Studio');
+    expect(prompter.shown).toContain('numbers.alpha.ACCOUNT_KEY: set');
+    expect(prompter.shown).toContain('llm: not available in this version');
+    expect(prompter.shown.join('\n')).not.toContain(FAKE_VALUE);
+    expect(prompter.shown.join('\n')).not.toContain('handed-in-beforehand');
+    // An adapter step with nothing to ask is still shown.
+    expect(prompter.shown).toContain('Built-in memory');
+  });
+
+  it('apply runs once after the review is confirmed; declining or a failing apply is reported', async () => {
+    const declined = applySpy();
+    const no = await runWizard({
+      registry: testRegistry(),
+      scripted: false,
+      prompter: scriptedPrompter(IDENTITY, { confirm: false }),
+      apply: declined.apply,
+    });
+    expect(no).toEqual({ ok: false, cancelled: true, reason: 'Setup was cancelled. Nothing was created.' });
+    expect(declined.calls).toEqual([]);
+
+    const failing = applySpy({ ok: false, reason: 'the registry row could not be written; nothing remains.' });
+    let verified = 0;
+    const failed = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD },
+      apply: failing.apply,
+      verify: async () => {
+        verified += 1;
+        return { ok: true, lines: [] };
+      },
+    });
+    expect(failed).toEqual({
+      ok: false,
+      reason: 'Setup failed at apply: the registry row could not be written; nothing remains.',
+    });
+    expect(failing.calls).toHaveLength(1);
+    expect(verified).toBe(0);
+  });
+
+  it('setup never sets may_respond', async () => {
+    for (const key of ['may_respond', 'response_rules.may_respond']) {
+      for (const scripted of [true, false]) {
+        const spy = applySpy();
+        const result = await runWizard({
+          registry: testRegistry(),
+          scripted,
+          answers: { ...IDENTITY, ...RECORD, [key]: true },
+          prompter: forbiddenPrompter(),
+          apply: spy.apply,
+        });
+        expect(result.ok ? '' : result.reason).toContain(`${key} cannot be set during setup`);
+        expect(spy.calls).toEqual([]);
+      }
+    }
+  });
+
+  it('scripted runs can never set may_respond true', async () => {
+    // Given an answers file that sets it, flat or nested, when loaded, then it is refused naming the field.
+    const dir = mkdtempSync(join(tmpdir(), 'answers-'));
+    const recording = ['recording:', '  audio_default: true'];
+    for (const [key, lines] of [
+      ['may_respond', ['may_respond: true']],
+      ['response_rules.may_respond', ['response_rules:', '  may_respond: true']],
+    ] as const) {
+      const path = join(dir, 'answers.yaml');
+      writeFileSync(path, `${['slug: studio', 'brand: Example Studio', ...recording, ...lines].join('\n')}\n`);
+      let refused: unknown;
+      try {
+        loadAnswersFile(path, testRegistry());
+      } catch (error) {
+        refused = error;
+      }
+      expect(refused).toBeInstanceOf(AnswersFileError);
+      expect((refused as AnswersFileError).field).toBe(key);
+      expect((refused as AnswersFileError).message).toContain(`${key} cannot be set by an answers file or --yes`);
+    }
+
+    // Given --yes with it among the answers, when run, then the wizard refuses and applies nothing.
+    const spy = applySpy();
+    const refused = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, may_respond: true },
+      apply: spy.apply,
+    });
+    expect(refused.ok).toBe(false);
+    expect(spy.calls).toEqual([]);
+
+    // A scripted run from a file without it creates a receptionist that keeps may_respond false.
+    const path = join(dir, 'answers.yaml');
+    writeFileSync(
+      path,
+      `${['slug: studio', 'brand: Example Studio', ...recording, 'may_respond: false'].join('\n')}\n`,
+    );
+    const loaded = loadAnswersFile(path, testRegistry());
+    const created = await runWizard({ registry: testRegistry(), scripted: true, ...loaded, apply: spy.apply });
+    expect(created.ok).toBe(true);
+    expect(spy.calls).toHaveLength(1);
+    expect(Object.entries(spy.calls[0]?.answers ?? {}).filter(([key]) => key.endsWith('may_respond'))).toEqual([]);
+  });
+});

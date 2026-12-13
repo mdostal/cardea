@@ -1,0 +1,84 @@
+// Shared approval gate for the operator API and MCP tool call paths (F6b, D41).
+// Any operation in the `approval_required` class (or matching `approvalRequiredWhen`) never runs
+// directly over API or MCP: it stores or reuses a pending approval and returns the 202 payload.
+import type { AnyOperation, OperationVia } from '../../operations/types.js';
+import type { ApprovalsPort } from './port.js';
+
+export interface PendingApprovalPayload {
+  data: {
+    pending_approval: {
+      id: string;
+      summary: string;
+      expires_at: string;
+    };
+  };
+  untrusted: Record<string, never>;
+}
+
+export type ApprovalGateResult = { gated: false } | { gated: true; payload: PendingApprovalPayload };
+
+/** True when `op` requires human terminal approval for `input`. */
+export function isApprovalRequired(op: AnyOperation, input: unknown): boolean {
+  if (op.class === 'approval_required') return true;
+  if (op.approvalRequiredWhen !== undefined) return op.approvalRequiredWhen(input);
+  return false;
+}
+
+/**
+ * Builds the approval summary from `op.confirm.describe(input)` or a fixed string from the
+ * operation name and typed fields (never outside text).
+ */
+export function buildApprovalSummary(op: AnyOperation, input: unknown): string {
+  if (op.confirm !== undefined) return op.confirm.describe(input);
+  if (input !== null && typeof input === 'object') {
+    const obj = input as Record<string, unknown>;
+    const slug = typeof obj.slug === 'string' ? obj.slug : undefined;
+    const key = typeof obj.key === 'string' ? obj.key : undefined;
+    if (slug && key) return `Run ${op.name} on ${slug} (${key}).`;
+    if (slug) return `Run ${op.name} on ${slug}.`;
+    if (key) return `Run ${op.name} (${key}).`;
+  }
+  return `Run ${op.name}.`;
+}
+
+function receptionistSlugOf(input: unknown): string | null {
+  if (input !== null && typeof input === 'object') {
+    const slug = (input as Record<string, unknown>).slug;
+    if (typeof slug === 'string' && slug !== '') return slug;
+  }
+  return null;
+}
+
+/**
+ * Gates an API or MCP call to `op`. If the call is in the `approval_required` class, creates or
+ * reuses a pending approval and returns `{ gated: true, payload }`; otherwise `{ gated: false }`.
+ */
+export async function gateApprovalRequired(opts: {
+  op: AnyOperation;
+  input: unknown;
+  surface: OperationVia;
+  approvals: ApprovalsPort;
+}): Promise<ApprovalGateResult> {
+  if (!isApprovalRequired(opts.op, opts.input)) return { gated: false };
+  const summary = buildApprovalSummary(opts.op, opts.input);
+  const pending = await opts.approvals.request({
+    operation: opts.op.name,
+    receptionistSlug: receptionistSlugOf(opts.input),
+    input: opts.input,
+    summary,
+    surface: opts.surface,
+  });
+  return {
+    gated: true,
+    payload: {
+      data: {
+        pending_approval: {
+          id: pending.id,
+          summary: pending.summary,
+          expires_at: new Date(pending.expiresAt).toISOString(),
+        },
+      },
+      untrusted: {},
+    },
+  };
+}

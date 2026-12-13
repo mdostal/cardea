@@ -11,6 +11,17 @@ export {
 } from './conformance.js';
 export { type GuardPipelineOptions, guardPipeline } from './guard-pipeline.js';
 export {
+  type MemoryExpect,
+  type MemoryFixture,
+  type MemoryMatchers,
+  type MemorySession,
+  memoryConformance,
+  memoryFixture,
+  memoryUnderTest,
+} from './memory-conformance.js';
+export { createTestMemory, memoryTestAdapter } from './memory-test-adapter.js';
+export { createInMemoryStorage, type InMemoryStorage } from './storage.js';
+export {
   type DrainingInstance,
   type DrainingSession,
   drainingAdapter,

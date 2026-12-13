@@ -12,7 +12,7 @@ This page describes how a change gets from a branch into `dev` (decisions D11, D
 ## Before you open the pull request
 
 1. Run `scripts/verify` (or `npm run verify`) from the repository root. It runs install, lint, typecheck, build and tests and stops at the first failure. It needs Node 24.15 or newer; if your default Node is older, set `CARDEA_NODE_BIN` to a directory holding a newer `node`.
-2. Paste the tail of its output, ending in `VERIFY OK <commit>`, into the pull request description.
+2. Paste the tail of its output, ending in `VERIFY OK <commit> <date>`, into the pull request description.
 3. Name the ticket in the pull request body as `PANT-<n>`.
 4. Run `scripts/gate-summary`. It merges `origin/dev` into your branch, runs `scripts/verify` and prints the gate block for the pull request body:
 
@@ -55,6 +55,16 @@ The hooks are bypassable. They are not installed on a fresh clone, `git push --n
 ## Secrets and shell history
 
 Never pipe answers that contain a secret into a command (for example `echo "$TOKEN" | cardea ...` or `printf 'key\n' | ...`). The command line is saved in your shell history, where the secret stays in plain text. Enter secrets at the interactive prompt, or point the command at a file (`*_FILE` options) with permissions only you can read.
+
+## Timed read-through
+
+Before a milestone or README rewrite lands, someone who did **not** write the README runs a timed read-through on a fresh clone:
+
+1. Start from a fresh clone of the branch on a machine with Node 24.15 or newer, with no prior `CARDEA_HOME`.
+2. Start a stopwatch before running `git clone`.
+3. Follow the README's Quickstart and First run sections as written until `cardea receptionist list` shows the new receptionist and `cardea start` reaches a running receptionist.
+4. Stop the stopwatch when the receptionist is listed (target: under 10 minutes / 600 seconds from clone to a listed receptionist).
+5. Record the elapsed time (in seconds) and every stumble, unclear step, or friction point in the pull request description.
 
 ## Manual checks
 

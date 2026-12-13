@@ -1,14 +1,16 @@
 import { z } from 'zod';
+import { denyListedUnmarkedFields, untrustedPaths as extractUntrustedPaths } from '../control/untrusted.js';
 import {
   type AnyOperation,
   type InvokeOptions,
   OPERATION_SCOPES,
+  type OperationConfirm,
   type OperationContext,
   type OperationRegistry,
 } from './types.js';
 
-/** Lower-case segments of a-z, 0-9 and "-", joined by dots: `init`, `receptionist.add`. */
-const OPERATION_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+/** Lower-case segments of a-z, 0-9, "-" and "_", joined by dots: `init`, `receptionist.add`, `messages.mark_read`. */
+const OPERATION_NAME = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/;
 
 /** A failure the caller can fix; the message names the fix and never holds a secret. */
 export class OperationError extends Error {
@@ -27,6 +29,11 @@ export class ConfirmationRequiredError extends OperationError {
   }
 }
 
+/** Whether a script (`--yes`, an API or MCP call) may give the confirmation `confirm` asks for this input. */
+export function isScriptable<I>(confirm: OperationConfirm<I>, input: I): boolean {
+  return typeof confirm.scriptable === 'function' ? confirm.scriptable(input) : confirm.scriptable;
+}
+
 function invalid(op: { name?: unknown }, problem: string): Error {
   const name = typeof op.name === 'string' ? JSON.stringify(op.name) : '<unnamed>';
   return new Error(`Operation ${name} ${problem}`);
@@ -43,14 +50,40 @@ function check(op: AnyOperation): void {
     throw invalid(op, 'needs Zod input and output schemas');
   }
   if (!Array.isArray(op.scopes) || op.scopes.length === 0) {
-    throw invalid(op, 'has an empty scope list; declare read, write or admin');
+    throw invalid(op, 'has an empty scope list; declare read, read_sensitive, write or admin');
   }
   for (const scope of op.scopes) {
     if (!(OPERATION_SCOPES as readonly string[]).includes(scope)) {
-      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, write or admin`);
+      throw invalid(op, `has an unknown scope ${JSON.stringify(scope)}; use read, read_sensitive, write or admin`);
     }
   }
+  if (typeof op.mutates !== 'boolean') {
+    throw invalid(op, 'needs an explicit boolean mutates flag');
+  }
+  if (op.mutates && !op.scopes.includes('write') && !op.scopes.includes('admin')) {
+    throw invalid(op, 'mutates state and must declare write or admin scope');
+  }
+  if (!op.surfaces.cli && !op.surfaces.api && !op.surfaces.mcp) {
+    throw invalid(op, 'has no surface enabled; set at least one of cli, api or mcp to true');
+  }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
+  const unmarked = denyListedUnmarkedFields(op.output);
+  if (unmarked.length > 0) {
+    throw invalid(op, `has unmarked deny-listed output field(s): ${unmarked.join(', ')}; mark with untrusted(...)`);
+  }
+}
+
+/** Returns every operation in the `approval_required` class (whole or conditional), sorted by name. */
+export function approvalRequiredList(registry: OperationRegistry): Array<{ operation: string; when: string }> {
+  const entries: Array<{ operation: string; when: string }> = [];
+  for (const op of registry.operations) {
+    if (op.class === 'approval_required') {
+      entries.push({ operation: op.name, when: 'always' });
+    } else if (op.approvalRequiredWhen !== undefined) {
+      entries.push({ operation: op.name, when: op.approvalRequiredWhenLabel ?? 'conditional' });
+    }
+  }
+  return entries.sort((a, b) => a.operation.localeCompare(b.operation));
 }
 
 /** Builds the one registry. Throws, naming the operation, on a duplicate name, an empty scope list or a malformed entry. */
@@ -66,12 +99,16 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
   return {
     operations,
     get: (name) => byName.get(name),
+    untrustedPaths: (operationName) => {
+      const op = byName.get(operationName);
+      return op ? extractUntrustedPaths(op.output) : [];
+    },
     async invoke(ctx: OperationContext, name: string, raw: unknown, opts: InvokeOptions = {}) {
       const op = byName.get(name);
       if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
       const input = op.input.parse(raw);
       if (op.confirm?.required(input) && opts.confirmed !== true) {
-        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), op.confirm.scriptable);
+        throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }
       return op.output.parse(await op.handler(ctx, input));
     },

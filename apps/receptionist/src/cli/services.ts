@@ -1,0 +1,161 @@
+// What the CLI hands the operations layer and the `start` command: the instance and receptionist
+// functions joined with the setup wizard's `init` and `receptionist add`, the adapter services and the
+// settings services (all built by the composition root over one adapter registry), the terminal front
+// end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
+import type { AdapterDescriptor, Registry } from '@cardea/conversation';
+import { printingOutcomeSink } from '../channels/console/render.js';
+import { isInitialised } from '../core/init.js';
+import type { ListenConfig } from '../core/listen-config.js';
+import { createAdapterMechanism, instanceServices, type StartedService, startService } from '../core/main.js';
+import {
+  openReceptionistRuntime,
+  type ReceptionistRuntime,
+  type StoredSettingsAccess,
+} from '../core/receptionist-runtime.js';
+import type { StartHook } from '../core/start-hooks.js';
+import type { HomePath } from '../home/resolve.js';
+import { createLogger, type Logger } from '../log/logger.js';
+import type { CliRuntime } from '../operations/commander.js';
+import type { OperationServices } from '../operations/types.js';
+import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
+import { createSettingsChooser, readSettings } from '../settings/service.js';
+import { collectAnswers } from '../wizard/setup.js';
+import { createPrompter } from './prompt.js';
+
+/**
+ * Stored settings as the composition root reads them: each receptionist's adapter choice and its
+ * settings document, from its own file. This is the one place core is given the settings model.
+ */
+export const storedSettings: StoredSettingsAccess = {
+  chooser(home) {
+    const chooser = createSettingsChooser(home);
+    return { choose: (scopeId, capability) => chooser.choose(scopeId, capability), close: () => chooser.close() };
+  },
+  document: async (store) => (await readSettings(store)).document as unknown as ScreeningSettingsDocument,
+};
+
+/** Test seams of the wiring; production passes none. */
+export interface CliSeams {
+  /** The adapter list to build the registry from, in place of this build's. */
+  adapters?: readonly AdapterDescriptor<string>[];
+  /** The start hooks to run, in place of this build's. */
+  hooks?: readonly StartHook[];
+  /** Where to listen, in place of what the environment says. */
+  listen?: ListenConfig;
+  logger?: Logger;
+}
+
+const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
+  createAdapterMechanism({
+    env,
+    stored: storedSettings,
+    ...(seams.adapters ? { adapters: seams.adapters } : {}),
+    ...(logger ? { logger } : {}),
+  });
+
+export interface CliWiring {
+  services: OperationServices;
+  /** The adapter registry the services were built over. */
+  registry: Registry;
+  /** Asks a person, on the process's terminal, for the setup answers the flags left out. */
+  collect: NonNullable<CliRuntime['collect']>;
+}
+
+/** The services the CLI runs on and the setup front end; `env` is what `doctor` checks the listener settings against. */
+export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams = {}): CliWiring {
+  const mechanism = mechanismFor(env, seams);
+  return {
+    services: instanceServices(env, mechanism),
+    registry: mechanism.registry,
+    collect: (answers, scope) =>
+      collectAnswers({
+        registry: mechanism.registry,
+        prompter: createPrompter(),
+        answers,
+        ...(scope ? { scope } : {}),
+      }),
+  };
+}
+
+/** The services alone, for callers with no terminal. */
+export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServices {
+  return cliWiring(env).services;
+}
+
+/**
+ * Starts the service on the listeners the environment names, with every receptionist's adapters
+ * taken from its stored settings; the caller stops it with `close()`.
+ */
+export function cliStartService(
+  env: NodeJS.ProcessEnv,
+  seams: CliSeams = {},
+): (home: HomePath) => Promise<StartedService> {
+  return (home) => {
+    const logger = seams.logger ?? createLogger();
+    return startService({
+      home,
+      env,
+      logger,
+      mechanism: mechanismFor(env, seams, logger),
+      ...(seams.hooks ? { hooks: seams.hooks } : {}),
+      ...(seams.listen ? { config: seams.listen } : {}),
+    });
+  };
+}
+
+/** The channel and runtime a terminal conversation is recorded under. */
+const CONSOLE_PATH = { channelId: 'channel.console', runtimeId: 'console', runtimeAudioRecording: false } as const;
+
+/**
+ * Opens one stored receptionist for `cardea talk`: its model, rules, memory and recording choice
+ * from its settings, its finished conversation stored in its own file and printed to the terminal.
+ */
+export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNullable<CliRuntime['openTalk']> {
+  return async (home, { slug, llm, limits, write }) => {
+    if (!isInitialised(home)) {
+      throw new Error(`There is no Cardea instance at ${home}; run cardea init, or pass --config <file>.`);
+    }
+    const mechanism = mechanismFor(env, seams);
+    const runtime = mechanism.open(home);
+    try {
+      const row = await runtime.access.receptionist(slug);
+      if (row === undefined) throw new Error(`No receptionist ${slug}; run cardea receptionist list.`);
+      if (row.state !== 'ready') throw new Error(`${slug} is ${row.state}; run cardea doctor.`);
+      const labels = new Map<string, string>();
+      let opened: ReceptionistRuntime | undefined;
+      opened = await openReceptionistRuntime({
+        home,
+        slug,
+        runtime,
+        registry: mechanism.registry,
+        settings: storedSettings,
+        path: CONSOLE_PATH,
+        limits,
+        ...(llm === undefined ? {} : { llm }),
+        alsoRecord: printingOutcomeSink(
+          write,
+          (id) => labels.get(id),
+          (text) => opened?.withholds(text) ?? false,
+        ),
+      });
+      const receptionist = opened;
+      try {
+        for (const target of (await receptionist.screening()).forwardTargets) labels.set(target.id, target.label);
+      } catch (error) {
+        await receptionist.close();
+        throw error;
+      }
+      return {
+        host: receptionist.host,
+        salt: receptionist.salt,
+        async close() {
+          await receptionist.close();
+          await runtime.close();
+        },
+      };
+    } catch (error) {
+      await runtime.close().catch(() => undefined);
+      throw error;
+    }
+  };
+}

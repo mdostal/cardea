@@ -10,9 +10,16 @@ import { ALL_OPERATIONS, operations } from '../../src/operations/index.js';
 import { ConfirmationRequiredError, createOperationRegistry, OperationError } from '../../src/operations/registry.js';
 import type { AnyOperation, OperationServices } from '../../src/operations/types.js';
 import type { Slug } from '../../src/store/slug.js';
+import { unusedSettingsServices } from '../support/settings-stubs.js';
 
 const opsDir = fileURLToPath(new URL('../../src/operations/ops', import.meta.url));
 const SECRET_NAME = /token|secret|key|pass|credential/i;
+/**
+ * Output fields whose name matches SECRET_NAME but which carry no secret, each with its reason.
+ * `token.rotate`'s `tokenId` is a short SHA-256 fingerprint of the new token (f3-token-cmds names
+ * the field); the token itself is never in the output.
+ */
+const NOT_SECRET: Record<string, readonly string[]> = { 'token.rotate': ['tokenId'] };
 const home = '/nonexistent/cardea-home' as HomePath;
 
 function stubServices(overrides: Partial<OperationServices> = {}): OperationServices {
@@ -20,15 +27,30 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
     initInstance: vi.fn(async (h, input) => ({
       ok: true as const,
       home: h,
-      slug: input.slug,
+      slug: input.answers.slug as Slug,
       created: ['home', 'registry', 'operator token', 'receptionist'] as const,
       existed: [],
     })),
-    createReceptionist: vi.fn(async (_h, input) => ({ ok: true as const, slug: input.slug, recovered: false })),
+    createReceptionist: vi.fn(async (_h, input) => ({
+      ok: true as const,
+      slug: input.answers.slug as Slug,
+      recovered: false,
+    })),
     listReceptionists: vi.fn(async () => [
       { slug: 'studio' as Slug, brand: 'Example Studio', state: 'ready' as const },
       { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
     ]),
+    receptionistStatus: vi.fn(async () => [{ slug: 'studio', brand: 'Example Studio', state: 'ready' as const }]),
+    doctor: vi.fn(async () => [{ level: 'ok' as const, message: 'all good' }]),
+    rotateOperatorToken: vi.fn(async () => ({ tokenId: 'sha256:000000000000' })),
+    listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
+    showAdapter: vi.fn(async () => undefined),
+    checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
+    ...unusedSettingsServices,
+    settingsWizard: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
+    callRecords: vi.fn(async () => {
+      throw new Error('callRecords is not used here');
+    }),
     ...overrides,
   };
 }
@@ -39,7 +61,9 @@ function op(overrides: Partial<AnyOperation>): AnyOperation {
     description: 'An example operation.',
     input: z.strictObject({}),
     output: z.strictObject({}),
+    surfaces: { cli: true, api: true, mcp: true },
     scopes: ['read'],
+    mutates: false,
     handler: async () => ({}),
     ...overrides,
   };
@@ -87,7 +111,7 @@ describe('operations registry (B2.17)', () => {
     expect(names).toEqual(expect.arrayContaining(['init', 'receptionist.add', 'receptionist.list']));
     expect(new Set(names).size).toBe(names.length);
     for (const o of operations.operations) {
-      expect(o.name).toMatch(/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/);
+      expect(o.name).toMatch(/^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*$/);
       expect(o.description.trim()).not.toBe('');
       expect(o.input).toBeInstanceOf(z.ZodType);
       expect(o.output).toBeInstanceOf(z.ZodType);
@@ -108,7 +132,7 @@ describe('operations registry (B2.17)', () => {
       const names = propertyNames(o.output);
       expect(names.length, o.name).toBeGreaterThan(0);
       expect(
-        names.filter((n) => SECRET_NAME.test(n)),
+        names.filter((n) => SECRET_NAME.test(n) && !(NOT_SECRET[o.name] ?? []).includes(n)),
         o.name,
       ).toEqual([]);
     }
@@ -147,10 +171,10 @@ describe('invoking an operation through the registry', () => {
       brand: '  Example Studio ',
       blurb: 'Personal calendar.',
     });
+    // The service gets the answers document and who runs setup; nothing else.
     expect(services.createReceptionist).toHaveBeenCalledWith(home, {
-      slug: 'personal',
-      brand: 'Example Studio',
-      blurb: 'Personal calendar.',
+      answers: { slug: 'personal', brand: 'Example Studio', blurb: 'Personal calendar.' },
+      by: { actor: 'operator', via: 'cli' },
     });
     expect(out).toEqual({ slug: 'personal', recovered: false, next: 'cardea receptionist list' });
   });

@@ -1,0 +1,128 @@
+// What `cardea start` does for the phone path once the listeners are up (s1-wizard-e2e, D45). For
+// every ready receptionist whose settings name the phone channel it makes sure the number's voice
+// webhook points at this install's public address. When the install uses a quick tunnel, it starts
+// the tunnel to the public listener first, stores the address it was given as `public_base_url`
+// and binds again whenever the tunnel reports a new one.
+//
+// A receptionist whose number cannot be bound does not stop the service: the failure is logged with
+// the command that retries it, and the other receptionists still start. No number, address or
+// credential is logged.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
+import type { NumbersAdapter } from '../contracts/numbers.js';
+import type { StartHook, StartHookContext } from '../core/start-hooks.js';
+import type { HomePath } from '../home/resolve.js';
+import type { ReceptionistRow } from '../store/system-store.js';
+import { ensureBinary } from '../tunnel/binary.js';
+import { cloudflaredProvider } from '../tunnel/cloudflared.js';
+import type { TunnelHandle, TunnelProvider } from '../tunnel/port.js';
+import { bindPhoneNumber } from './bind.js';
+import { PUBLIC_BASE_URL_KEY } from './stored.js';
+
+/** The install setting that names how this install gets its public address. */
+export const TUNNEL_PROVIDER_KEY = 'tunnel.provider';
+
+export interface PhoneStartHookDeps {
+  /** The quick-tunnel provider for a home, its pinned binary in place. Test seam; production downloads and checks it. */
+  cloudflared?(home: HomePath): Promise<TunnelProvider>;
+}
+
+async function pinnedCloudflared(home: HomePath): Promise<TunnelProvider> {
+  const binary = await ensureBinary({ platform: process.platform, arch: process.arch, home });
+  const workDir = join(home, 'tools', 'cloudflared', 'run');
+  mkdirSync(workDir, { recursive: true, mode: 0o700 });
+  return cloudflaredProvider({ binary: binary.path, workDir });
+}
+
+/** The command that finishes or repeats a receptionist's phone setup. */
+export function phoneSetupCommand(slug: string): string {
+  return `cardea settings wizard ${slug} phone`;
+}
+
+export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
+  let tunnel: TunnelHandle | undefined;
+  return {
+    name: 'phone',
+    async start(ctx: StartHookContext) {
+      const { runtime, bindings, install, log } = ctx;
+      if (runtime === undefined || bindings === undefined || install === undefined || ctx.publicUrl === undefined) {
+        return;
+      }
+      const phones: ReceptionistRow[] = [];
+      for (const row of await runtime.access.receptionists()) {
+        if (row.state !== 'ready') continue;
+        const channel = await runtime.choose(row.slug, 'channel');
+        if (channel?.adapterId === PHONE_TWILIO_ID) phones.push(row);
+      }
+      if (phones.length === 0) return;
+
+      const bindAll = async (publicBaseUrl: string): Promise<void> => {
+        for (const row of phones) {
+          try {
+            const settings = ((await runtime.choose(row.slug, 'numbers'))?.settings ?? {}) as { numberId?: unknown };
+            const numbers = await runtime.resolver.get(row.slug, 'numbers');
+            if (typeof settings.numberId !== 'string' || !numbers.ok) {
+              log.warn(
+                { receptionist: row.slug },
+                `no phone number is set up, so no call can arrive; run ${phoneSetupCommand(row.slug)}`,
+              );
+              continue;
+            }
+            await bindPhoneNumber(
+              { bindings, numbers: numbers.instance as NumbersAdapter },
+              { receptionistId: row.id, numberId: settings.numberId, publicBaseUrl },
+            );
+            log.info({ receptionist: row.slug }, 'the phone number is bound to the public address');
+          } catch (error) {
+            log.warn(
+              { err: error, receptionist: row.slug },
+              `the phone number could not be bound to the public address; run ${phoneSetupCommand(row.slug)}`,
+            );
+          }
+        }
+      };
+
+      const stored = await install.read();
+      let publicBaseUrl = stored[PUBLIC_BASE_URL_KEY];
+      if (stored[TUNNEL_PROVIDER_KEY] === 'cloudflared') {
+        const local = new URL(ctx.publicUrl);
+        let handle: TunnelHandle;
+        try {
+          const provider = await (deps.cloudflared ?? pinnedCloudflared)(ctx.home);
+          handle = await provider.start({ host: local.hostname.replace(/^\[|\]$/g, ''), port: Number(local.port) });
+        } catch (error) {
+          // Without a public address no call can arrive, but the operator's side still runs.
+          log.warn(
+            { err: error },
+            'the quick tunnel did not start, so no phone call can arrive; start Cardea again, or use an https address of your own (the setup wizard’s public address step)',
+          );
+          return;
+        }
+        tunnel = handle;
+        const adopt = async (address: string): Promise<void> => {
+          await install.set(PUBLIC_BASE_URL_KEY, address);
+          await bindAll(address);
+        };
+        handle.onUrlChange((address) => {
+          if (tunnel !== handle) return;
+          void adopt(address).catch((error) => log.warn({ err: error }, 'a new public address was not adopted'));
+        });
+        publicBaseUrl = handle.publicUrl;
+        await install.set(PUBLIC_BASE_URL_KEY, publicBaseUrl);
+      }
+      if (publicBaseUrl === undefined || publicBaseUrl === '') {
+        log.warn(
+          'no public address is set, so the carrier cannot reach this machine; run the setup wizard’s public address step',
+        );
+        return;
+      }
+      await bindAll(publicBaseUrl);
+    },
+    async stop() {
+      const running = tunnel;
+      tunnel = undefined;
+      await running?.stop();
+    },
+  };
+}

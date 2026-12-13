@@ -1,0 +1,5 @@
+[
+  { "method": "GET", "url": "/api/v1/events/stream" },
+  { "method": "GET", "url": "/api/v1/status" },
+  { "method": "GET", "url": "/health" }
+]

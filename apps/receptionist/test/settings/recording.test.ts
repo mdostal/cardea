@@ -1,0 +1,189 @@
+import { dirname, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
+import { settingsDocument } from '../../src/settings/schema.js';
+import { mentionsRecordingField } from '../support/recording-fields.js';
+import { OS_USER, settingsHome, snapshot } from './helpers.js';
+
+const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
+
+type Recording = { audio_default: boolean | null; per_call_override: boolean; announce: boolean };
+
+/** Every recording change needs a person at the prompt (B5.27); this one says yes. */
+const PERSON = { confirm: async () => true };
+
+const recording = async (h: Awaited<ReturnType<typeof settingsHome>>, name = 'studio') =>
+  ((await h.stored(name)).document as { recording: Recording }).recording;
+
+describe('R0.15 settings: the recording block (B5.22)', () => {
+  it('recording block has no silent audio default and validation', async () => {
+    const h = await settingsHome();
+    await h.add('everything', 'full');
+    await h.add('team', 'internal-call-centre');
+    // Whatever the type: audio is not chosen (null, not false), the other two are true.
+    for (const name of ['studio', 'everything', 'team']) {
+      expect(await recording(h, name), name).toEqual({ audio_default: null, per_call_override: true, announce: true });
+    }
+    const shown = await h.run(['settings', 'show', 'studio']);
+    expect(shown.out).toMatch(/^recording\.audio_default\s+not chosen$/m);
+    expect(shown.out).toMatch(/^recording\.per_call_override\s+true$/m);
+    expect(shown.out).toMatch(/^recording\.announce\s+true$/m);
+
+    // An unknown key or a wrong type is rejected naming the key, and nothing changes, even when a person confirms.
+    const before = await snapshot(h);
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
+    expect((await set('recording.video_default', 'true')).err).toMatch(
+      /^error: recording\.video_default is not a setting that can be set/,
+    );
+    expect((await set('recording.audio_default', 'sometimes')).err).toBe(
+      'error: recording.audio_default must be true, false or unset (not chosen)\n',
+    );
+    // Only audio_default takes "not chosen"; the other two take a boolean and nothing else.
+    expect((await set('recording.per_call_override', 'unset')).err).toBe(
+      'error: recording.per_call_override must be true or false\n',
+    );
+    expect((await set('recording.announce', '1')).err).toBe('error: recording.announce must be true or false\n');
+    expect(await snapshot(h)).toEqual(before);
+
+    // The same rules in the document schema, for a document that reaches it another way.
+    const { document } = await h.stored('studio');
+    const withRecording = (block: unknown) => settingsDocument.safeParse({ ...(document as object), recording: block });
+    const valid = { audio_default: null, per_call_override: true, announce: true };
+    expect(withRecording(valid).success).toBe(true);
+    expect(withRecording({ ...valid, audio_default: false }).success).toBe(true);
+    const messages = (block: unknown) => withRecording(block).error?.issues.map((issue) => issue.message) ?? [];
+    expect(messages({ ...valid, audio_default: 'yes' })).toEqual([
+      'recording.audio_default must be true, false or not chosen',
+    ]);
+    expect(messages({ ...valid, per_call_override: null })).toEqual([
+      'recording.per_call_override must be true or false',
+    ]);
+    expect(messages({ ...valid, announce: 'no' })).toEqual(['recording.announce must be true or false']);
+    expect(withRecording({ ...valid, video_default: true }).error?.issues[0]).toMatchObject({
+      code: 'unrecognized_keys',
+      keys: ['video_default'],
+    });
+    expect(withRecording({ per_call_override: true, announce: true }).success).toBe(false);
+
+    // An explicit choice is recorded, and can be taken back to "not chosen".
+    expect((await set('recording.audio_default', 'false')).code).toBe(0);
+    expect((await recording(h)).audio_default).toBe(false);
+    expect((await h.run(['settings', 'show', 'studio'])).out).toMatch(/^recording\.audio_default\s+false$/m);
+    expect((await set('recording.audio_default', 'unset')).code).toBe(0);
+    expect((await recording(h)).audio_default).toBeNull();
+  });
+
+  it('announce stays true when audio is on', async () => {
+    const h = await settingsHome();
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
+    const rule =
+      'error: the settings are not valid: recording.announce cannot be false while recording.audio_default is true: ' +
+      'callers are told when audio is recorded\n';
+
+    // Audio on first: announce cannot then be turned off.
+    expect((await set('recording.audio_default', 'true')).code).toBe(0);
+    let before = await snapshot(h);
+    const refused = await set('recording.announce', 'false');
+    expect(refused.code).toBe(1);
+    expect(refused.err).toBe(rule);
+    expect(await snapshot(h)).toEqual(before);
+
+    // Announce off first (audio off): audio cannot then be turned on.
+    expect((await set('recording.audio_default', 'false')).code).toBe(0);
+    expect((await set('recording.announce', 'false')).code).toBe(0);
+    before = await snapshot(h);
+    expect((await set('recording.audio_default', 'true')).err).toBe(rule);
+    expect(await snapshot(h)).toEqual(before);
+    expect(await recording(h)).toEqual({ audio_default: false, per_call_override: true, announce: false });
+  });
+
+  it('recording is audited', async () => {
+    const h = await settingsHome();
+    const set = (key: string, value: string) => h.run(['settings', 'set', 'studio', key, value], PERSON);
+    await set('recording.audio_default', 'true');
+    await set('recording.per_call_override', 'false');
+    await set('recording.audio_default', 'unset');
+    await set('recording.announce', 'false');
+
+    // Like any settings change: one row each, with the key, from and to, and confirmed by a person (B5.27).
+    const row = (setting_key: string, from_value: string, to_value: string) => ({
+      kind: 'settings_changed',
+      actor: 'operator',
+      setting_key,
+      from_value,
+      to_value,
+      surface: 'cli',
+      os_user: OS_USER,
+      confirmed_via: 'prompt',
+      seeded: null,
+    });
+    expect((await h.audit('studio')).filter((entry) => entry.seeded === null)).toEqual([
+      row('recording.audio_default', 'not_chosen', 'true'),
+      row('recording.per_call_override', 'true', 'false'),
+      row('recording.audio_default', 'true', 'not_chosen'),
+      row('recording.announce', 'true', 'false'),
+    ]);
+  });
+
+  // s1-recording-minimum: the block now takes effect, through exactly one reader outside
+  // src/settings, `recording/reader.ts`. (This test was "nothing reads the recording block yet".)
+  it('one module outside settings reads the recording block', () => {
+    const settingsDir = resolve(appSrc, 'settings');
+    const inSettings = (path: string) => path === settingsDir || path.startsWith(`${settingsDir}${sep}`);
+    const outside = listSourceFiles(appSrc).filter((file) => !inSettings(file));
+    expect(outside.length).toBeGreaterThan(50);
+
+    // Grep: no module outside src/settings names a field of the block or reaches into it, except
+    // the one reader and setup's writers below.
+    // The wizard asks the recording question (D26, B6.19): its step names the fields as answer keys
+    // and turns its own answers into the choice to store, the plan notes the answer keys and setup
+    // maps a flag to the answer and hands it to the seed. They write the block; none reads it.
+    const WRITERS = [
+      join('operations', 'ops', 'setup.ts'),
+      join('wizard', 'plan.ts'),
+      join('wizard', 'steps', 'recording.ts'),
+    ];
+    const READER = join('recording', 'reader.ts');
+    const mentions = outside
+      .filter(mentionsRecordingField)
+      .map((file) => relative(appSrc, file))
+      .filter((file) => !WRITERS.includes(file));
+    expect(mentions).toEqual([READER]);
+    // The pattern does find the block where it lives.
+    expect(listSourceFiles(settingsDir).some(mentionsRecordingField)).toBe(true);
+
+    // Imports: the settings modules are reached from the composition root (to build the operation
+    // services for the CLI and the running service), the create path (to seed a new receptionist) and
+    // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
+    // receptionist it made; settings.set imports only the protected keys. The one reader is the recording reader.
+    const importers = outside
+      .filter((file) =>
+        collectModuleReferences(parseFile(file)).some(
+          (ref) => ref.specifier.startsWith('.') && inSettings(resolve(dirname(file), ref.specifier)),
+        ),
+      )
+      .map((file) => relative(appSrc, file))
+      .sort();
+    expect(importers).toEqual([
+      join('cli', 'services.ts'),
+      join('core', 'init.ts'),
+      join('core', 'main.ts'),
+      join('core', 'receptionist-runtime.ts'),
+      join('operations', 'ops', 'settings.ts'),
+      READER,
+      join('wizard', 'apply.ts'),
+      join('wizard', 'setup.ts'),
+      join('wizard', 'steps', 'core.ts'),
+      join('wizard', 'steps', 'screening.ts'),
+    ]);
+    const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))
+      .map((ref) => ref.specifier)
+      .filter((specifier) => specifier.includes('settings/'));
+    expect(opImports).toEqual(['../../settings/protected.js']);
+  });
+});
+
+function join(...parts: string[]): string {
+  return parts.join(sep);
+}

@@ -1,0 +1,184 @@
+import type { Answers } from '@cardea/conversation';
+import { describe, expect, it } from 'vitest';
+import { NOT_AVAILABLE } from '../../src/capabilities.js';
+import { buildWizardPlan, NO_ADAPTER, type PlanStep, stepProblems, type TypePreset } from '../../src/wizard/plan.js';
+import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
+import { IDENTITY, testRegistry } from './support.js';
+
+const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
+const preset = (id: string): TypePreset => presetOf({ type: id });
+const field = (steps: readonly PlanStep[], name: string) =>
+  steps.flatMap((step) => step.fields).find((candidate) => candidate.name === name);
+
+const CHOSEN = {
+  ...IDENTITY,
+  type: 'incoming-calls',
+  'adapters.memory': 'memory.builtin',
+  'adapters.numbers': 'numbers.alpha',
+};
+
+describe('R0.16 wizard plan (B6.1, B6.7)', () => {
+  it('step order', () => {
+    const registry = testRegistry();
+    const incoming = preset('incoming-calls');
+
+    // Before anything is answered: the fixed steps and one adapter choice per served capability.
+    const first = buildWizardPlan(registry, incoming, {});
+    expect(ids(first.steps)).toEqual([
+      'identity',
+      'type',
+      'adapters.memory',
+      'screening',
+      'forward_target',
+      'recording',
+      'reach',
+      'adapters.numbers',
+      'review',
+      'apply',
+      'verify',
+    ]);
+    expect(first.next?.id).toBe('identity');
+    expect(first.next?.fields.map((f) => f.name)).toEqual(['slug', 'brand', 'blurb']);
+
+    // Identity, type, the adapter choices that are not about reaching it and their steps, screening,
+    // the forward target, recording, how people reach it, those adapters' choices and steps, review,
+    // apply, verify.
+    const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
+    expect(ids(full.steps)).toEqual([
+      'identity',
+      'type',
+      'adapters.memory',
+      'memory.builtin.info',
+      'screening',
+      'forward_target',
+      'recording',
+      'reach',
+      'adapters.numbers',
+      'numbers.alpha.account',
+      'numbers.alpha.region',
+      'review',
+      'apply',
+      'verify',
+    ]);
+    // An adapter's fields sit under the adapter's id in the answers document.
+    expect(full.steps[9]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
+
+    // `next` walks that order as answers arrive, and is null once nothing is left to answer.
+    const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
+    expect(walk(IDENTITY)).toBe('type');
+    expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('adapters.memory');
+    const memory = { ...IDENTITY, type: 'incoming-calls', 'adapters.memory': 'memory.builtin' };
+    expect(walk(memory)).toBe('screening');
+    const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '' };
+    expect(walk(screened)).toBe('forward_target');
+    const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
+    expect(walk(forwarded)).toBe('recording');
+    const recorded = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
+    expect(walk(recorded)).toBe('reach');
+    const reached = { ...recorded, 'reach.browser_voice': false, 'reach.phone': false };
+    expect(walk(reached)).toBe('adapters.numbers');
+    const chosen = { ...reached, 'adapters.numbers': 'numbers.alpha' };
+    expect(walk(chosen)).toBe('numbers.alpha.account');
+    const account = { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[provided]', 'numbers.alpha.plan': 'local' };
+    expect(walk(account)).toBe('numbers.alpha.region');
+    const done = { ...account, 'numbers.alpha.region': 'ny' };
+    expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
+
+    // A capability left without an adapter contributes no steps.
+    const none = buildWizardPlan(registry, incoming, { ...CHOSEN, 'adapters.numbers': NO_ADAPTER });
+    expect(ids(none.steps)).not.toContain('numbers.alpha.account');
+  });
+
+  it('unavailable capability is skipped', () => {
+    const plan = buildWizardPlan(testRegistry(), preset('incoming-calls'), CHOSEN);
+    // The type asks about every capability but secrets; only memory and numbers have an adapter here.
+    expect(plan.unavailable).toEqual([
+      'llm',
+      'stt',
+      'tts',
+      'channel',
+      'voice_runtime',
+      'calendar',
+      'email',
+      'translation',
+    ]);
+    for (const capability of plan.unavailable) {
+      expect(ids(plan.steps)).not.toContain(`adapters.${capability}`);
+      expect(field(plan.steps, `adapters.${capability}`)).toBeUndefined();
+    }
+    expect(NOT_AVAILABLE).toBe('not available in this version');
+    // Nothing unavailable stands in the way: the plan still completes.
+    expect(ids(plan.steps).slice(-3)).toEqual(['review', 'apply', 'verify']);
+  });
+
+  it('when filters', () => {
+    const registry = testRegistry();
+    const incoming = preset('incoming-calls');
+    const local = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
+    const national = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'national' });
+    expect(ids(local.steps)).toContain('numbers.alpha.region');
+    expect(ids(national.steps)).not.toContain('numbers.alpha.region');
+    // `when` saw the adapter's own field name (`plan`), not the key in the answers document; so does `check`.
+    const answered = { ...CHOSEN, 'numbers.alpha.plan': 'local', 'numbers.alpha.region': 'New York' };
+    expect(stepProblems(registry, incoming, 'numbers.alpha.region', answered)).toEqual([
+      'numbers.alpha.region: region is two letters, like "ny".',
+    ]);
+    // Another adapter's answer with the same field name does not show the step.
+    expect(ids(buildWizardPlan(registry, incoming, { ...CHOSEN, 'memory.builtin.plan': 'local' }).steps)).not.toContain(
+      'numbers.alpha.region',
+    );
+  });
+
+  it('plan is serialisable', () => {
+    for (const type of TYPE_PRESETS) {
+      for (const answers of [{}, CHOSEN, { ...CHOSEN, 'numbers.alpha.plan': 'local' }]) {
+        const plan = buildWizardPlan(testRegistry(), type, answers);
+        expect(JSON.parse(JSON.stringify(plan))).toEqual(plan);
+        // Data only: no step carries its `when` or `check`.
+        for (const step of plan.steps) {
+          expect(Object.values(step).some((value) => typeof value === 'function')).toBe(false);
+        }
+      }
+    }
+    // Pure: the same input gives an equal plan and the answers are not changed.
+    const answers = Object.freeze({ ...CHOSEN });
+    const incoming = preset('incoming-calls');
+    expect(buildWizardPlan(testRegistry(), incoming, answers)).toEqual(
+      buildWizardPlan(testRegistry(), incoming, answers),
+    );
+  });
+
+  it('internal-call-centre asks for memory with no default', () => {
+    const registry = testRegistry();
+    expect(TYPE_PRESETS.map((type) => [type.id, type.level])).toEqual([
+      ['incoming-calls', 'basic'],
+      ['full', 'responding'],
+      ['internal-call-centre', 'responding'],
+    ]);
+
+    const centre = buildWizardPlan(registry, preset('internal-call-centre'), {
+      ...IDENTITY,
+      type: 'internal-call-centre',
+    });
+    const memory = field(centre.steps, 'adapters.memory');
+    expect(memory).toMatchObject({ kind: 'choice', required: true, choices: ['memory.builtin', 'memory.other'] });
+    expect(memory).not.toHaveProperty('default');
+    expect(memory).not.toHaveProperty('suggested');
+    // It is the next thing to answer, and "none" is not an answer.
+    expect(centre.next?.id).toBe('adapters.memory');
+    expect(
+      stepProblems(registry, preset('internal-call-centre'), 'adapters.memory', {
+        ...IDENTITY,
+        type: 'internal-call-centre',
+        'adapters.memory': NO_ADAPTER,
+      }),
+    ).toEqual(['adapters.memory must be one of: memory.builtin, memory.other.']);
+
+    // The other types default memory to the built-in adapter.
+    for (const type of ['incoming-calls', 'full']) {
+      expect(field(buildWizardPlan(registry, preset(type), {}).steps, 'adapters.memory')?.default).toBe(
+        'memory.builtin',
+      );
+    }
+  });
+});

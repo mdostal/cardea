@@ -1,0 +1,517 @@
+// What the composition root (core/main.ts) wires around the registry and the resolver: the adapter
+// choice of this version, the per-home access to scopes, secrets and the audit, and the functions
+// behind `adapters list`, `adapters show`, `adapters check` and the adapter part of `doctor`.
+// This module is handed the registry and the resolver; only core/main.ts builds them (B4.12).
+import { randomUUID } from 'node:crypto';
+import { lstatSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  type AdapterDescriptor,
+  createScope,
+  createScopedSecrets,
+  INSTALL_SCOPE,
+  type MemoryCapability,
+  type Registry,
+  type Resolver,
+  type ResolverChoice,
+  type Scope,
+  type ScopedSecrets,
+  type ScopeStorage,
+  Secret,
+  type SecretBackend,
+  secretKey,
+} from '@cardea/conversation';
+import { z } from 'zod';
+import { MEMORY_BUILTIN_ID } from '../adapters/memory-builtin.js';
+import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { writeAudit } from '../log/audit.js';
+import type { Logger } from '../log/logger.js';
+import type {
+  AdapterCheckFinding,
+  AdapterCheckResult,
+  AdapterDetails,
+  AdapterListEntry,
+  AdapterServices,
+} from '../operations/types.js';
+import { ReceptionistStores } from '../store/receptionist-store.js';
+import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
+import { createSqliteScopeStorage, hasAdapterStorage } from '../store/storage.js';
+import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
+import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
+import { memorySelfTest } from './memory.js';
+import { scopeFor as scopeDir } from './scopes.js';
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** The capability whose adapter no command, setting or caller can change (B4.16). */
+export const SECRETS_CAPABILITY = 'secrets';
+
+/** The name `adapters check` sets, reads back and deletes; an adapter opts in by declaring it. */
+export const PROBE_SECRET = 'PROBE';
+
+/** What one scope has configured for one capability, or null. */
+export type ChooseAdapter = (
+  scopeId: string,
+  capability: string,
+) => ResolverChoice | null | Promise<ResolverChoice | null>;
+
+const FIXED_SECRETS_CHOICE: ResolverChoice = Object.freeze({
+  adapterId: SECRETS_LOCAL_ID,
+  settings: Object.freeze({}),
+  revision: 1,
+});
+
+// The install listing shows defaults. Each receptionist uses its own stored settings.
+export const chooseAdapter: ChooseAdapter = (scopeId, capability) => {
+  if (capability === SECRETS_CAPABILITY) return FIXED_SECRETS_CHOICE;
+  if (scopeId === INSTALL_SCOPE && capability === 'memory')
+    return { adapterId: MEMORY_BUILTIN_ID, settings: {}, revision: 1 };
+  return null;
+};
+
+/** Wraps a choice so `secrets` is always `secrets.local`, whatever the inner choice says. */
+export function withFixedSecrets(inner: ChooseAdapter): ChooseAdapter {
+  return (scopeId, capability) =>
+    capability === SECRETS_CAPABILITY ? FIXED_SECRETS_CHOICE : inner(scopeId, capability);
+}
+
+function text(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** One instance home as the adapters see it: scopes, secrets, receptionists and the audit. */
+export interface HomeAccess {
+  readonly home: HomePath;
+  /** The registered receptionist, or undefined. Throws, naming the fix, when the home has no instance. */
+  receptionist(slug: string): Promise<ReceptionistRow | undefined>;
+  receptionists(): Promise<ReceptionistRow[]>;
+  /** The handle the resolver creates one adapter with in one receptionist. */
+  scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Promise<Scope>;
+  /** One adapter's secrets in one receptionist: declared names only. */
+  secretsFor(
+    scopeId: string,
+    adapter: AdapterDescriptor<string>,
+    onInstallDefaultUse?: (name: string) => void,
+  ): ScopedSecrets;
+  /** What the adapter's doctor check needs. Creates the adapter's own directory when missing. */
+  doctorTarget(row: ReceptionistRow, adapter: AdapterDescriptor<string>): AdapterDoctorTarget;
+  /** The resolver's selection hook: writes one `adapter_selected` audit row, without blocking the caller. */
+  onSelect(scopeId: string, capability: string, sessionId: string, adapterId: string): void;
+  /** Resolves when every audit row started so far is written or has failed. */
+  settled(): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** Opens nothing until it is needed; the registry and the receptionist files open on first use. */
+export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger }): HomeAccess {
+  const { home, env, logger } = opts;
+  const backend: SecretBackend = createLocalSecretBackend({ home, env });
+  const pending = new Set<Promise<void>>();
+  let registry: Promise<SystemStore> | undefined;
+  let stores: Promise<ReceptionistStores> | undefined;
+
+  const openRegistry = (): Promise<SystemStore> => {
+    if (registry === undefined) {
+      const opening = (async () => {
+        try {
+          lstatSync(join(home, INSTANCE_DB));
+        } catch {
+          // Opening would create the registry: a check must not initialise a home.
+          throw new Error(`${home} holds no Cardea instance; run cardea init`);
+        }
+        return openSystemStore(home);
+      })();
+      opening.catch(() => {
+        if (registry === opening) registry = undefined;
+      });
+      registry = opening;
+    }
+    return registry;
+  };
+
+  const openStores = (): Promise<ReceptionistStores> => {
+    stores ??= openRegistry().then((system) => new ReceptionistStores(home, system));
+    return stores;
+  };
+
+  const receptionist = async (slug: string): Promise<ReceptionistRow | undefined> => {
+    const parsed = parseSlug(slug);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    return (await openRegistry()).getReceptionist(parsed.slug);
+  };
+
+  const secretsFor: HomeAccess['secretsFor'] = (scopeId, adapter, onInstallDefaultUse) =>
+    createScopedSecrets({
+      scopeId,
+      adapterId: adapter.id,
+      specs: adapter.secrets,
+      backend,
+      ...(onInstallDefaultUse ? { onInstallDefaultUse } : {}),
+    });
+
+  const selected = async (scopeId: string, sessionId: string, adapterId: string): Promise<void> => {
+    const parsed = parseSlug(scopeId);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const store = await (await openStores()).get(parsed.slug);
+    await writeAudit(store, {
+      kind: 'adapter_selected',
+      actor: 'system',
+      receptionistId: store.receptionistId,
+      sessionId,
+      adapterId,
+    });
+  };
+
+  const access: HomeAccess = {
+    home,
+    receptionist,
+    receptionists: async () => (await openRegistry()).listReceptionists(),
+
+    async scopeFor(scopeId: string, adapter: AdapterDescriptor<string>): Promise<Scope> {
+      const row = await receptionist(scopeId);
+      if (row === undefined) throw new Error(`no receptionist ${scopeId}; check cardea receptionist list`);
+      // Storage is the adapter's own key prefix in this receptionist's own file, and nothing else.
+      let storage: ScopeStorage | undefined;
+      if (adapter.needsStorage === true) {
+        const store = await (await openStores()).get(row.slug);
+        if (!(await hasAdapterStorage(store))) {
+          throw new Error(
+            `${adapter.id} needs adapter storage, which the file of ${row.slug} does not have yet (its table comes with the settings migration)`,
+          );
+        }
+        storage = createSqliteScopeStorage(store, adapter.id);
+      }
+      return createScope({
+        id: row.slug,
+        displayName: row.brand,
+        dir: scopeDir(home, row.slug, adapter.id),
+        secrets: secretsFor(row.slug, adapter),
+        ...(storage === undefined ? {} : { storage }),
+      });
+    },
+
+    secretsFor,
+
+    doctorTarget: (row, adapter) => ({
+      receptionist: row.slug,
+      displayName: row.brand,
+      adapter,
+      dir: scopeDir(home, row.slug, adapter.id),
+      backend,
+      env: (name) => env[name],
+    }),
+
+    onSelect(scopeId, _capability, sessionId, adapterId) {
+      const write = selected(scopeId, sessionId, adapterId).catch((error: unknown) => {
+        // The row is refused when the session id is not an id; the selection itself still stands.
+        logger?.warn({ err: error, adapterId }, 'adapter_selected audit row was not written');
+      });
+      pending.add(write);
+      void write.finally(() => pending.delete(write));
+    },
+
+    async settled(): Promise<void> {
+      while (pending.size > 0) await Promise.all([...pending]);
+    },
+
+    async close(): Promise<void> {
+      while (pending.size > 0) await Promise.all([...pending]);
+      const openedStores = stores;
+      const openedRegistry = registry;
+      stores = undefined;
+      registry = undefined;
+      if (openedStores !== undefined) await openedStores.then((s) => s.closeAll()).catch(() => undefined);
+      if (openedRegistry !== undefined) await openedRegistry.then((s) => s.close()).catch(() => undefined);
+    },
+  };
+  return Object.freeze(access);
+}
+
+/** One open home with its resolver; `close` drains the resolver, then closes the home's files. */
+export interface HomeRuntime {
+  readonly access: HomeAccess;
+  readonly resolver: Resolver;
+  memory(slug: string): MemoryCapability;
+  /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
+  readonly choose: ChooseAdapter;
+  close(): Promise<void>;
+}
+
+export interface AdapterCoreOptions {
+  registry: Registry;
+  choose: ChooseAdapter;
+  /** Opens a home with its resolver; supplied by the composition root. */
+  open(home: HomePath): HomeRuntime;
+}
+
+async function chosen(choose: ChooseAdapter, scopeId: string, capability: string): Promise<ResolverChoice | null> {
+  try {
+    return await choose(scopeId, capability);
+  } catch {
+    return null;
+  }
+}
+
+/** The adapter findings of every receptionist in a home: each capability's configured adapter, checked offline. */
+export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePath): Promise<AdapterFinding[]> {
+  const runtime = core.open(home);
+  try {
+    const targets: AdapterDoctorTarget[] = [];
+    const findings: AdapterFinding[] = [];
+    for (const row of await runtime.access.receptionists()) {
+      for (const capability of core.registry.capabilities) {
+        const choice = await chosen(runtime.choose, row.slug, capability);
+        if (choice === null) continue;
+        const adapter = core.registry.get(choice.adapterId);
+        if (adapter === undefined || adapter.capability !== capability) {
+          findings.push({
+            receptionist: row.slug,
+            adapter: choice.adapterId,
+            level: 'warn',
+            message: `${capability}: the configured adapter ${choice.adapterId} is not in this version`,
+            fix: 'Run cardea adapters list and choose a listed adapter.',
+          });
+          continue;
+        }
+        try {
+          targets.push(runtime.access.doctorTarget(row, adapter));
+        } catch (error) {
+          findings.push({
+            receptionist: row.slug,
+            adapter: adapter.id,
+            level: 'warn',
+            message: `${adapter.id}: the adapter directory cannot be used: ${text(error)}`,
+          });
+        }
+      }
+    }
+    return [...findings, ...(await allAdapterFindings(targets))];
+  } finally {
+    await runtime.close();
+  }
+}
+
+/** A settings field's JSON type, or "value" when the schema has no plain JSON form. */
+function fieldType(field: unknown): string {
+  try {
+    const json = z.toJSONSchema(field as z.ZodType, { io: 'input', unrepresentable: 'any' }) as {
+      type?: unknown;
+      enum?: unknown;
+    };
+    if (Array.isArray(json.enum)) return json.enum.map(String).join(' | ');
+    return typeof json.type === 'string' ? json.type : 'value';
+  } catch {
+    return 'value';
+  }
+}
+
+function details(adapter: AdapterDescriptor<string>): AdapterDetails {
+  const shape = adapter.settingsSchema.shape as Record<string, z.ZodType>;
+  return {
+    adapter: adapter.id,
+    capability: adapter.capability,
+    title: adapter.title,
+    summary: adapter.summary,
+    firstParty: adapter.firstParty,
+    settingsVersion: adapter.settingsVersion,
+    settings: Object.entries(shape).map(([field, schema]) => ({
+      field,
+      type: fieldType(schema),
+      required: !schema.safeParse(undefined).success,
+    })),
+    declared: adapter.secrets.map((spec) => ({
+      name: spec.name,
+      purpose: spec.purpose,
+      required: spec.required,
+      receptionistOnly: spec.receptionistOnly === true,
+    })),
+    wizardSteps: adapter.wizardSteps.map((step) => ({
+      step: step.id,
+      title: step.title,
+      fields: step.fields.map((field) => field.name),
+    })),
+  };
+}
+
+/**
+ * Sets, reads back and deletes the probe name through the receptionist's own secrets handle. A value
+ * the receptionist had in `secrets.env` is put back; an install default is never touched.
+ */
+async function probeRoundTrip(secrets: ScopedSecrets, usedInstallDefault: () => boolean): Promise<boolean> {
+  const before = await secrets.get(PROBE_SECRET);
+  const own = before !== undefined && !usedInstallDefault();
+  const value = `probe-${randomUUID()}`;
+  let readBack = false;
+  await secrets.set(PROBE_SECRET, Secret.of(value));
+  try {
+    readBack = (await secrets.get(PROBE_SECRET))?.reveal() === value;
+  } finally {
+    await secrets.delete(PROBE_SECRET);
+  }
+  // Only a value that was in secrets.env was overwritten; one from the environment still stands.
+  if (own && readBack && before !== undefined) await secrets.set(PROBE_SECRET, before);
+  return readBack;
+}
+
+/**
+ * True when `home` holds a value for one adapter field of one receptionist, its own or the install
+ * default. Only presence leaves this function, never the value (ui-wizard-settings).
+ */
+export async function secretHeld(
+  home: HomePath,
+  env: Env,
+  key: { slug: Slug; adapterId: string; name: string },
+): Promise<boolean> {
+  const backend = createLocalSecretBackend({ home, env });
+  if ((await backend.read(secretKey(key.slug, key.adapterId, key.name))) !== undefined) return true;
+  return (await backend.read(secretKey(INSTALL_SCOPE, key.adapterId, key.name))) !== undefined;
+}
+
+/** The functions behind the `adapters` operations. */
+export function createAdapterServices(core: AdapterCoreOptions): AdapterServices {
+  const { registry, choose } = core;
+
+  return {
+    async listAdapters() {
+      const adapters: AdapterListEntry[] = [];
+      for (const capability of registry.capabilities) {
+        const registered = registry.byCapability(capability);
+        const choice = await chosen(choose, INSTALL_SCOPE, capability);
+        const active = registered.find((adapter) => adapter.id === choice?.adapterId)?.id;
+        if (registered.length === 0) adapters.push({ capability, adapter: null, title: null, state: 'unavailable' });
+        for (const adapter of registered) {
+          adapters.push({
+            capability,
+            adapter: adapter.id,
+            title: adapter.title,
+            state: active === undefined ? 'unavailable' : adapter.id === active ? 'active' : 'alternative',
+          });
+        }
+      }
+      return { capabilities: [...registry.capabilities], adapters };
+    },
+
+    async showAdapter(_home, adapterId) {
+      const adapter = registry.get(adapterId);
+      return adapter === undefined ? undefined : details(adapter);
+    },
+
+    async checkAdapter(home, { slug, capability }): Promise<AdapterCheckResult> {
+      if (!registry.capabilities.includes(capability)) {
+        return {
+          ok: false,
+          reason: `${JSON.stringify(capability)} is not a capability; choose one of: ${registry.capabilities.join(', ')}`,
+        };
+      }
+      const runtime = core.open(home);
+      try {
+        let row: ReceptionistRow | undefined;
+        try {
+          row = await runtime.access.receptionist(slug);
+        } catch (error) {
+          return { ok: false, reason: text(error) };
+        }
+        if (row === undefined) return { ok: false, reason: `no receptionist ${slug}; check cardea receptionist list` };
+        const receptionist: Slug = row.slug;
+
+        const choice = await chosen(runtime.choose, receptionist, capability);
+        if (choice === null) {
+          return { ok: true, receptionist, capability, adapter: null, probe: 'skipped', findings: [] };
+        }
+        const adapter = registry.get(choice.adapterId);
+        if (adapter === undefined || adapter.capability !== capability) {
+          return {
+            ok: true,
+            receptionist,
+            capability,
+            adapter: null,
+            probe: 'skipped',
+            findings: [
+              {
+                level: 'fail',
+                message: `${capability}: the configured adapter ${choice.adapterId} is not in this version`,
+                fix: 'Run cardea adapters list and choose a listed adapter.',
+              },
+            ],
+          };
+        }
+
+        // Resolve: the adapter starts for this receptionist exactly as it would for a call.
+        const resolved = await runtime.resolver.get(receptionist, capability);
+        let target: AdapterDoctorTarget;
+        try {
+          target = runtime.access.doctorTarget(row, adapter);
+        } catch (error) {
+          const message = resolved.ok
+            ? `${adapter.id}: the adapter directory cannot be used: ${text(error)}`
+            : resolved.reason;
+          return {
+            ok: true,
+            receptionist,
+            capability,
+            adapter: adapter.id,
+            probe: 'skipped',
+            findings: [{ level: 'fail', message }],
+          };
+        }
+        const inspection = await inspectAdapter(target);
+        const findings: AdapterCheckFinding[] = inspection.findings.map(({ level, message, fix }) => ({
+          level,
+          message,
+          ...(fix === undefined ? {} : { fix }),
+        }));
+        if (!resolved.ok) {
+          findings.unshift({ level: 'fail', message: inspection.scrub(resolved.reason) });
+          return { ok: true, receptionist, capability, adapter: adapter.id, probe: 'skipped', findings };
+        }
+
+        let probe: 'ok' | 'failed' | 'skipped' = 'skipped';
+        if (capability === 'memory' && !findings.some((f) => f.level === 'fail')) {
+          try {
+            // A read-scoped check must never publish a test entry into a live public index.
+            const scope = await runtime.access.scopeFor(receptionist, adapter);
+            if (resolved.adapterId !== adapter.id || !adapter.needsStorage) throw new Error('No isolated probe');
+            await memorySelfTest(adapter, scope, choice.settings);
+            probe = 'ok';
+            findings.push({ level: 'ok', message: `${adapter.id}: doctor ok, put/get/public self-test ok` });
+          } catch {
+            probe = 'failed';
+            findings.push({
+              level: 'fail',
+              message: `${adapter.id}: isolated put/get/public self-test failed`,
+              fix: 'Check the memory adapter settings and storage.',
+            });
+          }
+        }
+        if (adapter.secrets.some((spec) => spec.name === PROBE_SECRET)) {
+          let usedInstallDefault = false;
+          const secrets = runtime.access.secretsFor(receptionist, adapter, () => {
+            usedInstallDefault = true;
+          });
+          try {
+            const readBack = await probeRoundTrip(secrets, () => usedInstallDefault);
+            probe = readBack ? 'ok' : 'failed';
+            findings.push(
+              readBack
+                ? { level: 'ok', message: `${adapter.id}: ${PROBE_SECRET} was set, read back and deleted` }
+                : {
+                    level: 'fail',
+                    message: `${adapter.id}: the value written to ${PROBE_SECRET} was not the value read back`,
+                    fix: `A ${PROBE_SECRET} value in the environment or a _FILE variable hides secrets.env; unset it and run the check again.`,
+                  },
+            );
+          } catch (error) {
+            probe = 'failed';
+            findings.push({
+              level: 'fail',
+              message: inspection.scrub(`${adapter.id}: the ${PROBE_SECRET} round trip failed: ${text(error)}`),
+            });
+          }
+        }
+        return { ok: true, receptionist, capability, adapter: adapter.id, probe, findings };
+      } finally {
+        await runtime.close();
+      }
+    },
+  };
+}

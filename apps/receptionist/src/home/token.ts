@@ -1,11 +1,25 @@
 // The operator token (R0.5): 256 bits from the CSPRNG, kept in the install secrets.env and never
-// printed or logged. Showing and rotating it are operations of their own (F3a).
+// printed or logged. `cardea token show` and `cardea token rotate` (F3a) use the functions below.
 
-import { randomBytes } from 'node:crypto';
-import { closeSync, constants, existsSync, fsyncSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fsyncSync,
+  lstatSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  type Stats,
+  writeSync,
+} from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { Secret } from '@cardea/conversation';
-import { openPrivate } from './guards.js';
+import { OPERATION_SCOPES, type OperationScope } from '../operations/scopes.js';
+import { gitWorkTreeOf, openPrivate } from './guards.js';
+import { readPrivateFile, withHomeLock, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
 
 export const OPERATOR_TOKEN_KEY = 'CARDEA_OPERATOR_TOKEN';
@@ -21,21 +35,50 @@ export function secretsPath(home: HomePath): string {
  * Other entries already in secrets.env are kept. Throws, without writing, when a token already exists.
  */
 export function createOperatorToken(home: HomePath): void {
+  storeToken(home, OPERATOR_TOKEN_KEY, 'create');
+}
+
+/**
+ * Replaces the token record `key` (the operator token unless named) in `<home>/secrets.env` with a
+ * fresh 256-bit token, through the same create-then-rename write as `createOperatorToken`, and
+ * returns its id: `sha256:` and the first 12 hex digits of the token's digest, enough to tell two
+ * tokens apart and nothing to rebuild one from. Every token record goes through this one function,
+ * and the reader (`createTokenReader`) sees the new file on the next request, so a running service
+ * refuses the old token without a restart. Throws, naming the fix, when there is no token to rotate.
+ */
+export function rotateToken(home: HomePath, key: string = OPERATOR_TOKEN_KEY): { tokenId: string } {
+  return { tokenId: tokenIdOf(storeToken(home, key, 'replace')) };
+}
+
+/** The id of a token as `rotateToken` returns it; never the token itself. */
+export function tokenIdOf(token: string): string {
+  return `sha256:${createHash('sha256').update(token, 'utf8').digest('hex').slice(0, 12)}`;
+}
+
+/** Writes a new token for `key` and returns it; `create` refuses an existing record, `replace` a missing one. */
+function storeToken(home: HomePath, key: string, mode: 'create' | 'replace'): string {
   const target = secretsPath(home);
   const existing = existsSync(target) ? readFileSync(target, 'utf8') : '';
-  if (parseEnv(existing).has(OPERATOR_TOKEN_KEY)) {
+  const has = parseEnv(existing).has(key);
+  if (mode === 'create' && has) {
     throw new Error(
       `An operator token already exists in ${target}; it was left unchanged. Rotate it instead of creating a new one.`,
     );
   }
+  if (mode === 'replace' && !has) {
+    throw new Error(`No token ${key} in ${target} to rotate. Run \`cardea init\` to create one.`);
+  }
 
   const token = randomBytes(32).toString('base64url');
-  const prefix = existing === '' || existing.endsWith('\n') ? existing : `${existing}\n`;
+  const kept = existing
+    .split('\n')
+    .filter((line, i, all) => !(i === all.length - 1 && line === '') && !isEntryOf(line, key));
+  const text = [...kept, `${key}=${token}`].join('\n');
   const temp = join(home, `.${SECRETS_FILE}.${randomBytes(8).toString('hex')}.tmp`);
   const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
   try {
     try {
-      writeSync(fd, `${prefix}${OPERATOR_TOKEN_KEY}=${token}\n`);
+      writeSync(fd, `${text}\n`);
       fsyncSync(fd);
     } finally {
       closeSync(fd);
@@ -45,6 +88,86 @@ export function createOperatorToken(home: HomePath): void {
     rmSync(temp, { force: true });
     throw error;
   }
+  return token;
+}
+
+function isEntryOf(line: string, key: string): boolean {
+  const trimmed = line.trim();
+  return !trimmed.startsWith('#') && trimmed.indexOf('=') > 0 && trimmed.slice(0, trimmed.indexOf('=')) === key;
+}
+
+const HEADER_LINE = /^Authorization: Bearer [A-Za-z0-9_-]+\n$/;
+
+/**
+ * Writes `Authorization: Bearer <token>` as the one line of the file at `path`, mode 0600, for
+ * `curl -H @<path>`. Trust rule: the token never lands where it could be committed or redirected,
+ * so this refuses a path that is a symlink, a path whose real location is inside a git work tree,
+ * and an existing file that is not a header file Cardea wrote (a private, one-line Authorization
+ * header owned by this user). A new file is created with O_EXCL and O_NOFOLLOW; an earlier header
+ * file is replaced by a private temp file renamed over it. Messages name the path, never the token.
+ */
+export function writeHeaderFile(path: string, token: Secret): void {
+  const target = resolve(path);
+  const info = lstatOrUndefined(target);
+  if (info?.isSymbolicLink()) {
+    throw new Error(`Refusing ${path}: it is a symlink. Name a plain file outside any git repository.`);
+  }
+  const workTree = gitWorkTreeOf(target);
+  if (workTree !== undefined) {
+    throw new Error(
+      `Refusing ${path}: it is inside the git work tree ${workTree}, where it could be committed. ` +
+        'Name a file outside any git repository, for example under your home directory.',
+    );
+  }
+  if (info !== undefined && !isOwnHeaderFile(target, info)) {
+    throw new Error(
+      `Refusing ${path}: a file Cardea did not write is already there; it was left unchanged. ` +
+        'Name a new file, or remove this one first.',
+    );
+  }
+
+  const line = `Authorization: Bearer ${token.reveal()}\n`;
+  if (info === undefined) {
+    const fd = openPrivate(target, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW);
+    try {
+      writeSync(fd, line);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    return;
+  }
+  const temp = join(dirname(target), `.${basename(target)}.${randomBytes(8).toString('hex')}.tmp`);
+  const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
+  try {
+    try {
+      writeSync(fd, line);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, target);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+function lstatOrUndefined(path: string): Stats | undefined {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+/** A regular file, mode 0600, owned by this user, holding exactly one Authorization header line. */
+function isOwnHeaderFile(path: string, info: Stats): boolean {
+  if (!info.isFile() || (info.mode & 0o777) !== 0o600) return false;
+  if (typeof process.getuid === 'function' && info.uid !== process.getuid()) return false;
+  if (info.size > 4096) return false;
+  return HEADER_LINE.test(readFileSync(path, 'utf8'));
 }
 
 /** The operator token from `<home>/secrets.env`. Throws, naming the file, when there is none. */
@@ -57,6 +180,38 @@ export function readOperatorToken(home: HomePath): Secret {
   return Secret.of(value);
 }
 
+/**
+ * A reader of the operator token in the secrets file at `tokenFilePath`, for the bearer check.
+ * Trust rule: the token is never cached for the life of the process. Every call looks at the file,
+ * and the file is read again whenever its modification time (or its size or inode, which a
+ * replace-by-rename changes) differs from the last read, so a rotated token is the one the next
+ * request is checked against and the old one stops working. A missing file or token throws, and
+ * the failure is not remembered. The message names the file and never the token.
+ */
+export function createTokenReader(tokenFilePath: string, key: string = OPERATOR_TOKEN_KEY): () => Promise<string> {
+  let last: { stamp: string; token: string } | undefined;
+  return async () => {
+    let stamp: string;
+    let text: string;
+    try {
+      const info = await stat(tokenFilePath, { bigint: true });
+      stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (last?.stamp === stamp) return last.token;
+      text = await readFile(tokenFilePath, 'utf8');
+    } catch {
+      last = undefined;
+      throw new Error(`The operator token file ${tokenFilePath} could not be read. Run \`cardea init\` to create one.`);
+    }
+    const token = parseEnv(text).get(key);
+    if (token === undefined || token === '') {
+      last = undefined;
+      throw new Error(`No operator token in ${tokenFilePath}. Run \`cardea init\` to create one.`);
+    }
+    last = { stamp, token };
+    return token;
+  };
+}
+
 function parseEnv(text: string): Map<string, string> {
   const entries = new Map<string, string>();
   for (const line of text.split('\n')) {
@@ -66,4 +221,305 @@ function parseEnv(text: string): Map<string, string> {
     if (eq > 0) entries.set(trimmed.slice(0, eq), trimmed.slice(eq + 1));
   }
   return entries;
+}
+
+// ---------------------------------------------------------------------------------------------
+// `ui` token records (ui-auth-session). A browser signed in with a pairing code holds one: its own
+// id, scopes exactly `read`, `read_sensitive` and `write` (never `admin`), the receptionists chosen
+// at pairing, a device label and an expiry. Only the token's SHA-256 digest is stored, in
+// `<home>/ui-sessions.json` (mode 0600); the token itself is returned once, to the browser.
+
+export const UI_SESSIONS_FILE = 'ui-sessions.json';
+
+/** The scopes of every `ui` token. `admin` is never among them: approvals stay at the terminal (D41). */
+export const UI_SCOPES = ['read', 'read_sensitive', 'write'] as const;
+export type UiScope = (typeof UI_SCOPES)[number];
+
+/** How long a `ui` token lasts: 12 hours, or 30 days when the browser asked to stay signed in. */
+export const UI_SESSION_MS = 12 * 60 * 60 * 1000;
+export const UI_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A device label: printable, short, never a secret. */
+export const UI_DEVICE_LABEL = /^[\x20-\x7e]{1,64}$/;
+
+export interface UiSession {
+  id: string;
+  scopes: readonly UiScope[];
+  receptionists: readonly string[];
+  device: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+interface UiSessionRecord extends UiSession {
+  tokenHash: string;
+}
+
+const UI_SESSION_ID = /^ui_[0-9a-f]{16}$/;
+
+function digest(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest();
+}
+
+function parseUiSessions(text: string | undefined): UiSessionRecord[] {
+  if (text === undefined || text.trim() === '') return [];
+  const data = JSON.parse(text) as { sessions?: unknown };
+  if (!Array.isArray(data.sessions)) throw new Error(`${UI_SESSIONS_FILE} is not a session list.`);
+  return data.sessions.filter(
+    (s): s is UiSessionRecord =>
+      typeof s === 'object' &&
+      s !== null &&
+      typeof (s as UiSessionRecord).id === 'string' &&
+      UI_SESSION_ID.test((s as UiSessionRecord).id) &&
+      typeof (s as UiSessionRecord).tokenHash === 'string' &&
+      typeof (s as UiSessionRecord).expiresAt === 'string',
+  );
+}
+
+function storeUiSessions(home: HomePath, sessions: readonly UiSessionRecord[]): void {
+  writePrivateFile(home, UI_SESSIONS_FILE, `${JSON.stringify({ version: 1, sessions }, null, 2)}\n`);
+}
+
+function isLive(session: UiSession, now: Date): boolean {
+  return Date.parse(session.expiresAt) > now.getTime();
+}
+
+function publicView({ tokenHash: _hash, ...session }: UiSessionRecord): UiSession {
+  return { ...session, scopes: [...UI_SCOPES] };
+}
+
+/**
+ * Creates a `ui` token record and returns the token, once, with the record. Expired records are
+ * dropped in the same write. The scopes are fixed here and are not an input.
+ */
+export function createUiSession(
+  home: HomePath,
+  input: { receptionists: readonly string[]; device: string; remember: boolean },
+  now: Date = new Date(),
+): { token: string; session: UiSession } {
+  if (!UI_DEVICE_LABEL.test(input.device)) throw new Error('The device label must be 1 to 64 printable characters.');
+  const token = randomBytes(32).toString('base64url');
+  const record: UiSessionRecord = {
+    id: `ui_${randomBytes(8).toString('hex')}`,
+    tokenHash: digest(token).toString('hex'),
+    scopes: [...UI_SCOPES],
+    receptionists: [...input.receptionists],
+    device: input.device,
+    createdAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + (input.remember ? UI_REMEMBER_MS : UI_SESSION_MS)).toISOString(),
+  };
+  withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const kept = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE)).filter((s) => isLive(s, now));
+    storeUiSessions(home, [...kept, record]);
+  });
+  return { token, session: publicView(record) };
+}
+
+/** The signed-in browsers that have not expired, oldest first; never a token or its digest. */
+export function listUiSessions(home: HomePath, now: Date = new Date()): UiSession[] {
+  return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
+    .filter((s) => isLive(s, now))
+    .map(publicView);
+}
+
+/** Removes the record `id`; true when there was one. A running service refuses its token on the next request. */
+export function revokeUiSession(home: HomePath, id: string): boolean {
+  return withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const kept = sessions.filter((s) => s.id !== id);
+    if (kept.length === sessions.length) return false;
+    storeUiSessions(home, kept);
+    return true;
+  });
+}
+
+/**
+ * A resolver of presented `ui` tokens for the bearer check. Trust rule, as for the operator token:
+ * nothing is cached past a change of the file. Every call looks at the file and reads it again when
+ * its modification time, size or inode changed, so a revoke or a new session counts on the next
+ * request without a restart. Digests are compared in constant time; an expired record never matches.
+ */
+export function createUiSessionReader(
+  home: HomePath,
+  clock: () => Date = () => new Date(),
+): (presented: string) => Promise<UiSession | undefined> {
+  const path = join(home, UI_SESSIONS_FILE);
+  let last: { stamp: string; sessions: UiSessionRecord[] } | undefined;
+  return async (presented) => {
+    let sessions: UiSessionRecord[];
+    try {
+      const info = await stat(path, { bigint: true });
+      const stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (last?.stamp !== stamp) last = { stamp, sessions: parseUiSessions(await readFile(path, 'utf8')) };
+      sessions = last.sessions;
+    } catch {
+      last = undefined;
+      return undefined;
+    }
+    const wanted = digest(presented);
+    const now = clock();
+    let found: UiSessionRecord | undefined;
+    for (const session of sessions) {
+      const stored = Buffer.from(session.tokenHash, 'hex');
+      if (stored.length === wanted.length && timingSafeEqual(stored, wanted) && isLive(session, now)) found = session;
+    }
+    return found === undefined ? undefined : publicView(found);
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Token records (f6b-api-guards). Metadata lives in `<home>/tokens.json` (0600, no secret values);
+// secret values live in `<home>/secrets.env` under reserved names (`CARDEA_TOKEN_<NAME>`).
+
+export const TOKENS_FILE = 'tokens.json';
+
+export interface TokenRecord {
+  id: string;
+  scopes: readonly OperationScope[];
+  receptionists: 'all' | readonly string[];
+}
+
+export interface StoredTokenMetadata extends TokenRecord {
+  name: string;
+  created_at: string;
+}
+
+/** Reserved `secrets.env` key for a named extra token record (never the operator token). */
+export function tokenSecretKey(name: string): string {
+  const normalized = name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_');
+  if (normalized === '' || normalized === 'OPERATOR') {
+    throw new Error(`Invalid token record name ${JSON.stringify(name)}.`);
+  }
+  return `CARDEA_TOKEN_${normalized}`;
+}
+
+function parseTokenRecords(text: string | undefined): StoredTokenMetadata[] {
+  if (text === undefined || text.trim() === '') return [];
+  const data = JSON.parse(text) as { tokens?: unknown };
+  if (!Array.isArray(data.tokens)) return [];
+  return data.tokens.filter(
+    (t): t is StoredTokenMetadata =>
+      typeof t === 'object' &&
+      t !== null &&
+      typeof (t as StoredTokenMetadata).id === 'string' &&
+      typeof (t as StoredTokenMetadata).name === 'string' &&
+      Array.isArray((t as StoredTokenMetadata).scopes) &&
+      ((t as StoredTokenMetadata).receptionists === 'all' || Array.isArray((t as StoredTokenMetadata).receptionists)) &&
+      typeof (t as StoredTokenMetadata).created_at === 'string',
+  );
+}
+
+function writeSecretValue(home: HomePath, key: string, token: string): void {
+  const target = secretsPath(home);
+  const existing = existsSync(target) ? readFileSync(target, 'utf8') : '';
+  const kept = existing
+    .split('\n')
+    .filter((line, i, all) => !(i === all.length - 1 && line === '') && !isEntryOf(line, key));
+  const text = [...kept, `${key}=${token}`].join('\n');
+  const temp = join(home, `.${SECRETS_FILE}.${randomBytes(8).toString('hex')}.tmp`);
+  const fd = openPrivate(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL);
+  try {
+    try {
+      writeSync(fd, `${text}\n`);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, target);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+/**
+ * Creates or replaces a named token record (such as `read`): writes its metadata (no secret value)
+ * to `<home>/tokens.json` (0600) and stores its 256-bit secret in `<home>/secrets.env` under a
+ * reserved key.
+ */
+export function createTokenRecord(
+  home: HomePath,
+  input: { name: string; scopes: readonly OperationScope[]; receptionists?: 'all' | readonly string[] },
+  now: Date = new Date(),
+): { token: Secret; record: TokenRecord } {
+  const key = tokenSecretKey(input.name);
+  const raw = randomBytes(32).toString('base64url');
+  const id = tokenIdOf(raw);
+  const receptionists = input.receptionists ?? 'all';
+  const entry: StoredTokenMetadata = {
+    id,
+    name: input.name,
+    scopes: [...input.scopes],
+    receptionists: receptionists === 'all' ? 'all' : [...receptionists],
+    created_at: now.toISOString(),
+  };
+  withHomeLock(home, TOKENS_FILE, () => {
+    writeSecretValue(home, key, raw);
+    const kept = parseTokenRecords(readPrivateFile(home, TOKENS_FILE)).filter((t) => t.name !== input.name);
+    writePrivateFile(home, TOKENS_FILE, `${JSON.stringify({ version: 1, tokens: [...kept, entry] }, null, 2)}\n`);
+  });
+  return {
+    token: Secret.of(raw),
+    record: { id: entry.id, scopes: entry.scopes, receptionists: entry.receptionists },
+  };
+}
+
+/**
+ * Resolves a presented bearer token against the operator token and any records in `<home>/tokens.json`.
+ * Both `secrets.env` and `tokens.json` are re-read whenever their mtime, size or inode changes (B3.22).
+ */
+export function createTokenResolver(home: HomePath): (bearer: string) => Promise<TokenRecord | undefined> {
+  const envFile = secretsPath(home);
+  const metaFile = join(home, TOKENS_FILE);
+  let lastEnv: { stamp: string; entries: Map<string, string> } | undefined;
+  let lastMeta: { stamp: string; records: StoredTokenMetadata[] } | undefined;
+
+  async function readEnvEntries(): Promise<Map<string, string>> {
+    try {
+      const info = await stat(envFile, { bigint: true });
+      const stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (lastEnv?.stamp !== stamp) {
+        lastEnv = { stamp, entries: parseEnv(await readFile(envFile, 'utf8')) };
+      }
+      return lastEnv.entries;
+    } catch {
+      lastEnv = undefined;
+      return new Map();
+    }
+  }
+
+  async function readRecords(): Promise<StoredTokenMetadata[]> {
+    try {
+      const info = await stat(metaFile, { bigint: true });
+      const stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (lastMeta?.stamp !== stamp) {
+        lastMeta = { stamp, records: parseTokenRecords(await readFile(metaFile, 'utf8')) };
+      }
+      return lastMeta.records;
+    } catch {
+      lastMeta = undefined;
+      return [];
+    }
+  }
+
+  return async (bearer: string) => {
+    const entries = await readEnvEntries();
+    const wanted = digest(bearer);
+    const opToken = entries.get(OPERATOR_TOKEN_KEY);
+    if (opToken !== undefined && opToken !== '' && timingSafeEqual(digest(opToken), wanted)) {
+      return { id: tokenIdOf(opToken), scopes: [...OPERATION_SCOPES], receptionists: 'all' };
+    }
+    const records = await readRecords();
+    let matched: TokenRecord | undefined;
+    for (const rec of records) {
+      const secret = entries.get(tokenSecretKey(rec.name));
+      if (secret !== undefined && secret !== '' && timingSafeEqual(digest(secret), wanted)) {
+        matched = { id: rec.id, scopes: rec.scopes, receptionists: rec.receptionists };
+      }
+    }
+    return matched;
+  };
 }

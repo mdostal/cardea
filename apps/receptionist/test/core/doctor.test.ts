@@ -1,0 +1,398 @@
+// `cardea doctor` (B3.10, B3.19): one test per broken thing it must report, each on its own broken
+// home under the per-test scratch directory, never the default data directory. A loose mode is a
+// `fail`, never a `warn`; every `fail` and `warn` carries a fix; no finding holds the token.
+
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:net';
+import { join } from 'node:path';
+import type { AdapterDescriptor, DoctorFinding } from '@cardea/conversation';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  type AdapterDoctorTarget,
+  adapterFindings,
+  type DoctorProbes,
+  publicBaseUrlProblem,
+  runDoctor,
+} from '../../src/core/doctor.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { cardea } from '../cli/helpers.js';
+import { memoryBackend } from '../support/adapter-home.js';
+import { NUMBERS_ALPHA } from '../wizard/setup-support.js';
+
+let savedUmask: number;
+const servers: Server[] = [];
+
+beforeEach(() => {
+  // The loose default of a shell, so a file written by a test gets 0644 unless it says otherwise.
+  savedUmask = process.umask(0o022);
+});
+
+afterEach(async () => {
+  process.umask(savedUmask);
+  await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
+});
+
+/** Holds a loopback port for the rest of the test and returns it. */
+async function holdPort(): Promise<number> {
+  const server = createServer();
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen({ host: '127.0.0.1', port: 0 }, resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('no port');
+  return address.port;
+}
+
+/** A loopback port nothing listens on. */
+async function freePort(): Promise<number> {
+  const port = await holdPort();
+  const server = servers.pop();
+  await new Promise((resolve) => server?.close(resolve));
+  return port;
+}
+
+/** A home that does not exist yet, inside the per-test scratch directory. */
+function scratchHome(name = 'instance'): HomePath {
+  return join(process.env.CARDEA_HOME ?? '', name) as HomePath;
+}
+
+/** A healthy instance with the receptionist `studio`. */
+async function initialisedHome(name = 'instance'): Promise<HomePath> {
+  const home = scratchHome(name);
+  const run = await cardea(
+    { CARDEA_HOME: home },
+    'init',
+    '--yes',
+    '--receptionist',
+    'studio',
+    '--brand',
+    'Example Studio',
+    '--blurb',
+    'Design consulting.',
+    // `init` is the setup wizard: a scripted run gives the recording choice outright.
+    '--no-record-audio',
+  );
+  expect(run.exitCode, run.err).toBe(0);
+  return home;
+}
+
+const HEALTHY: DoctorProbes = {
+  nodeVersion: '24.18.1',
+  sqlite: async () => ({ hasFts5: true, foreignKeys: true }),
+  hooksInstalled: () => undefined,
+};
+
+async function doctor(
+  home: HomePath,
+  env: NodeJS.ProcessEnv = {},
+  probes: DoctorProbes = {},
+): Promise<DoctorFinding[]> {
+  const port = env.CARDEA_PORT ?? String(await freePort());
+  return runDoctor({ home, env: { CARDEA_PORT: port, ...env }, probes: { ...HEALTHY, ...probes } });
+}
+
+const at = (findings: DoctorFinding[], level: DoctorFinding['level']) => findings.filter((f) => f.level === level);
+
+/** The one finding at `level` whose message matches `pattern`; it must carry a fix when it is a problem. */
+function finding(findings: DoctorFinding[], level: DoctorFinding['level'], pattern: RegExp): DoctorFinding {
+  const matches = at(findings, level).filter((f) => pattern.test(f.message));
+  expect(matches, JSON.stringify(findings, null, 2)).toHaveLength(1);
+  const [found] = matches as [DoctorFinding];
+  if (level === 'fail' || level === 'warn') expect(found.fix ?? '').not.toBe('');
+  return found;
+}
+
+describe('runDoctor', () => {
+  it('finds no fail or warn on a fresh instance with a free port', async () => {
+    const findings = await doctor(await initialisedHome());
+    expect(at(findings, 'fail')).toEqual([]);
+    expect(at(findings, 'warn')).toEqual([]);
+    expect(at(findings, 'ok').length).toBeGreaterThan(0);
+  });
+
+  it('fails a Node older than the minimum', async () => {
+    const findings = await doctor(await initialisedHome(), {}, { nodeVersion: '22.11.0' });
+    expect(finding(findings, 'fail', /22\.11\.0/).fix).toMatch(/Node 24\.15/);
+  });
+
+  it('warns when SQLite has no FTS5', async () => {
+    const findings = await doctor(
+      await initialisedHome(),
+      {},
+      { sqlite: async () => ({ hasFts5: false, foreignKeys: true }) },
+    );
+    finding(findings, 'warn', /FTS5/);
+    expect(at(findings, 'fail')).toEqual([]);
+  });
+
+  it('fails when SQLite does not enforce foreign keys', async () => {
+    const findings = await doctor(
+      await initialisedHome(),
+      {},
+      { sqlite: async () => ({ hasFts5: true, foreignKeys: false }) },
+    );
+    finding(findings, 'fail', /foreign keys/);
+  });
+
+  it('fails a home inside a git checkout', async () => {
+    const home = await initialisedHome();
+    mkdirSync(join(process.env.CARDEA_HOME ?? '', '.git'));
+    const findings = await doctor(home);
+    expect(finding(findings, 'fail', /git work tree/).fix).toMatch(/outside any git repository/);
+  });
+
+  it('fails a home that is not initialised and names cardea init', async () => {
+    const home = scratchHome();
+    mkdirSync(home, { mode: 0o700 });
+    const findings = await doctor(home);
+    expect(finding(findings, 'fail', /cardea init/).fix).toMatch(/cardea init/);
+  });
+
+  const LOOSE = [
+    ['the instance database', 'instance.db'],
+    ['the instance WAL', 'instance.db-wal'],
+    ['the instance shared memory file', 'instance.db-shm'],
+    ['the instance secrets.env', 'secrets.env'],
+    ['a receptionist database', 'receptionists/studio/cardea.db'],
+    ['a receptionist WAL', 'receptionists/studio/cardea.db-wal'],
+    ['a receptionist shared memory file', 'receptionists/studio/cardea.db-shm'],
+    ['a receptionist secrets.env', 'receptionists/studio/secrets.env'],
+  ] as const;
+
+  it.each(LOOSE)('fails a loose mode on %s, never only warns', async (_kind, relative) => {
+    const home = await initialisedHome();
+    const path = join(home, relative);
+    // A journal file may be gone after a clean close; write one the way a loose umask would leave it.
+    try {
+      chmodSync(path, 0o644);
+    } catch {
+      writeFileSync(path, '', { mode: 0o644 });
+    }
+    const findings = await doctor(home);
+    const loose = finding(findings, 'fail', /mode 0644/);
+    expect(loose.message).toContain(path);
+    expect(loose.fix).toBe(`Run chmod 600 ${path}`);
+    expect(at(findings, 'warn').filter((f) => f.message.includes(path))).toEqual([]);
+  });
+
+  it('fails a group-readable mode as well as a world-readable one', async () => {
+    const home = await initialisedHome();
+    chmodSync(join(home, 'secrets.env'), 0o640);
+    finding(await doctor(home), 'fail', /mode 0640/);
+  });
+
+  it('fails when the operator port is in use', async () => {
+    const port = await holdPort();
+    const findings = await doctor(await initialisedHome(), { CARDEA_PORT: String(port) });
+    expect(finding(findings, 'fail', new RegExp(`:${port} is in use`)).fix).toMatch(/CARDEA_PORT/);
+  });
+
+  it('fails when the public port is in use', async () => {
+    const port = await holdPort();
+    const findings = await doctor(await initialisedHome(), {
+      CARDEA_PUBLIC_PORT: String(port),
+      CARDEA_PUBLIC_BASE_URL: 'https://cardea.example.com',
+    });
+    expect(finding(findings, 'fail', /public port .* is in use/).fix).toMatch(/CARDEA_PUBLIC_PORT/);
+  });
+
+  it('fails a listener setting resolveListenConfig refuses', async () => {
+    const findings = await doctor(await initialisedHome(), { CARDEA_PORT: 'eighty' });
+    finding(findings, 'fail', /CARDEA_PORT/);
+  });
+
+  it('fails a registry row whose receptionist directory is missing', async () => {
+    const home = await initialisedHome();
+    rmSync(join(home, 'receptionists', 'studio'), { recursive: true });
+    const findings = await doctor(home);
+    expect(finding(findings, 'fail', /studio is in the registry/).fix).toMatch(/backup/);
+  });
+
+  it('warns about a receptionist directory with no registry row', async () => {
+    const home = await initialisedHome();
+    mkdirSync(join(home, 'receptionists', 'stray'), { mode: 0o700 });
+    const findings = await doctor(home);
+    finding(findings, 'warn', /stray is not in the registry/);
+  });
+
+  it('notes a work directory left by an unfinished create', async () => {
+    const home = await initialisedHome();
+    mkdirSync(join(home, 'receptionists', '.tmp-stray-0123456789abcdef'), { mode: 0o700 });
+    const findings = await doctor(home);
+    finding(findings, 'note', /unfinished create/);
+    expect(at(findings, 'warn')).toEqual([]);
+  });
+
+  it('warns when CARDEA_HOST is 0.0.0.0 outside a container', async () => {
+    const findings = await doctor(await initialisedHome(), { CARDEA_HOST: '0.0.0.0' });
+    expect(finding(findings, 'warn', /0\.0\.0\.0/).fix).toMatch(/CARDEA_IN_CONTAINER/);
+  });
+
+  it('only notes a non-loopback bind inside a container, saying the port must not be published', async () => {
+    const findings = await doctor(await initialisedHome(), { CARDEA_HOST: '0.0.0.0', CARDEA_IN_CONTAINER: '1' });
+    finding(findings, 'note', /must never be published to the internet/);
+    expect(at(findings, 'warn')).toEqual([]);
+  });
+
+  it('public base url is checked when the public listener is on', async () => {
+    const home = await initialisedHome();
+    const withPublic = async (url?: string) =>
+      doctor(home, {
+        CARDEA_PUBLIC_PORT: String(await freePort()),
+        ...(url === undefined ? {} : { CARDEA_PUBLIC_BASE_URL: url }),
+      });
+
+    expect(finding(await withPublic(), 'warn', /CARDEA_PUBLIC_BASE_URL is not set/).fix).toMatch(/https:/);
+    expect(at(await withPublic('https://cardea.example.com'), 'fail')).toEqual([]);
+
+    const refused = [
+      ['http://cardea.example.com', /not an https URL/],
+      ['https://user:hunter2-secret@cardea.example.com', /holds credentials/],
+      ['https://cardea.example.com/?token=abc123secret', /holds a query/],
+      ['https://cardea.example.com/#frag-secret', /holds a fragment/],
+      ['not a url', /is not a URL/],
+    ] as const;
+    for (const [url, why] of refused) {
+      const findings = await withPublic(url);
+      finding(findings, 'fail', why);
+      // The value may hold a credential, so no finding repeats it.
+      expect(JSON.stringify(findings)).not.toContain(url);
+    }
+
+    // With the public listener off the variable is only noted.
+    const off = await doctor(home, { CARDEA_PUBLIC_BASE_URL: 'http://cardea.example.com' });
+    expect(at(off, 'fail')).toEqual([]);
+    finding(off, 'note', /public listener is off/);
+  });
+
+  it('notes that the repository hooks are not installed', async () => {
+    const findings = await doctor(await initialisedHome(), {}, { hooksInstalled: () => false });
+    expect(finding(findings, 'note', /hooks/).fix).toBe('Run npm run hooks:install.');
+    expect(at(await doctor(await initialisedHome('other'), {}, { hooksInstalled: () => true }), 'note')).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/hooks/) })]),
+    );
+  });
+
+  it('reports a check that throws as a fail naming it, and still runs the others', async () => {
+    const findings = await doctor(
+      await initialisedHome(),
+      {},
+      {
+        sqlite: async () => {
+          throw new Error('probe exploded');
+        },
+        nodeVersion: '22.0.0',
+      },
+    );
+    expect(finding(findings, 'fail', /The SQLite check could not run: probe exploded/).fix).toBeDefined();
+    finding(findings, 'fail', /22\.0\.0/);
+    expect(findings.some((f) => /operator port/.test(f.message))).toBe(true);
+  });
+
+  it('reports every problem at once', async () => {
+    const home = await initialisedHome();
+    chmodSync(join(home, 'secrets.env'), 0o644);
+    rmSync(join(home, 'receptionists', 'studio'), { recursive: true });
+    const findings = await doctor(home, { CARDEA_PORT: String(await holdPort()) }, { nodeVersion: '20.0.0' });
+    expect(at(findings, 'fail').length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('never puts the operator token in a finding', async () => {
+    const home = await initialisedHome();
+    const token = /CARDEA_OPERATOR_TOKEN=(\S+)/.exec(readFileSync(join(home, 'secrets.env'), 'utf8'))?.[1];
+    expect(token).toBeDefined();
+    chmodSync(join(home, 'secrets.env'), 0o644);
+    const findings = await doctor(home, { CARDEA_PUBLIC_PORT: String(await freePort()) });
+    expect(JSON.stringify(findings)).not.toContain(token);
+  });
+});
+
+describe('publicBaseUrlProblem', () => {
+  it('accepts a plain https URL with a path', () => {
+    expect(publicBaseUrlProblem('https://cardea.example.com/base')).toBeUndefined();
+  });
+
+  it('refuses an empty query or fragment marker', () => {
+    expect(publicBaseUrlProblem('https://cardea.example.com/?')).toBe('holds a query');
+    expect(publicBaseUrlProblem('https://cardea.example.com/#')).toBe('holds a fragment');
+  });
+});
+
+describe('cardea doctor', () => {
+  it('prints a JSON array with --json and exits non-zero on a fail', async () => {
+    const home = scratchHome();
+    const run = await cardea({ CARDEA_HOME: home, CARDEA_PORT: String(await freePort()) }, 'doctor', '--json');
+    expect(run.exitCode).toBe(1);
+    const findings = JSON.parse(run.out) as DoctorFinding[];
+    expect(Array.isArray(findings)).toBe(true);
+    expect(findings.some((f) => f.level === 'fail' && /cardea init/.test(f.fix ?? ''))).toBe(true);
+  });
+
+  it('exits 0 on a healthy instance and includes the adapter findings', async () => {
+    const home = await initialisedHome();
+    const run = await cardea({ CARDEA_HOME: home, CARDEA_PORT: String(await freePort()) }, 'doctor', '--json');
+    const findings = JSON.parse(run.out) as DoctorFinding[];
+    expect(at(findings, 'fail'), run.out).toEqual([]);
+    expect(run.exitCode).toBe(0);
+    expect(findings.some((f) => f.message.startsWith('studio '))).toBe(true);
+  });
+
+  it('prints one table row per finding without --json', async () => {
+    const run = await cardea({ CARDEA_HOME: scratchHome(), CARDEA_PORT: String(await freePort()) }, 'doctor');
+    expect(run.exitCode).toBe(1);
+    expect(run.out.split('\n')[0]).toMatch(/^level\s+message/);
+    expect(run.out).toMatch(/^fail\s+/m);
+  });
+});
+
+// B6.17: a receptionist whose adapter requires a protected value that is missing is never reported
+// ready. The adapter check itself reports it, whatever the adapter's own doctor says.
+// Not shaped like any provider's key, so the repository scan stays clean.
+const VALUE = 'placeholder-account-value-0007';
+
+function target(adapter: AdapterDescriptor<string>, values: Record<string, string> = {}): AdapterDoctorTarget {
+  return {
+    receptionist: 'studio',
+    displayName: 'Example Studio',
+    adapter,
+    dir: `receptionists/studio/adapters/${adapter.id}`,
+    backend: memoryBackend(values),
+    env: () => undefined,
+  };
+}
+
+const missing = {
+  receptionist: 'studio',
+  adapter: 'numbers.alpha',
+  level: 'fail',
+  message: 'numbers.alpha: required secret missing: ACCOUNT_KEY',
+  fix: 'Run the setup wizard for studio and enter ACCOUNT_KEY at the numbers.alpha step; it is kept in secrets.env in the Cardea home.',
+};
+
+describe('R0.5 doctor: required secrets (B6.17)', () => {
+  it('required secret missing is a fail', async () => {
+    // The adapter's own doctor says it is ready; the missing required value is still a fail, with the fix.
+    const findings = await adapterFindings(target(NUMBERS_ALPHA));
+    expect(findings).toEqual([missing, expect.objectContaining({ level: 'ok', message: 'numbers.alpha is ready' })]);
+
+    // An empty value is no value.
+    expect(await adapterFindings(target(NUMBERS_ALPHA, { 'studio/numbers.alpha/ACCOUNT_KEY': '' }))).toContainEqual(
+      missing,
+    );
+    // Another receptionist's value, and an install default the adapter may not use, do not count.
+    const elsewhere = await adapterFindings(
+      target(NUMBERS_ALPHA, {
+        'personal/numbers.alpha/ACCOUNT_KEY': VALUE,
+        '_install/numbers.alpha/ACCOUNT_KEY': VALUE,
+      }),
+    );
+    expect(elsewhere).toContainEqual(missing);
+    expect(JSON.stringify(elsewhere)).not.toContain(VALUE);
+  });
+
+  it('a required secret that is set, and an optional one that is not, are no finding', async () => {
+    // SIGNING_KEY is optional and unset; ACCOUNT_KEY is set.
+    const findings = await adapterFindings(target(NUMBERS_ALPHA, { 'studio/numbers.alpha/ACCOUNT_KEY': VALUE }));
+    expect(findings).toEqual([expect.objectContaining({ level: 'ok', message: 'numbers.alpha is ready' })]);
+    expect(JSON.stringify(findings)).not.toContain(VALUE);
+  });
+});

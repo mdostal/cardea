@@ -18,6 +18,15 @@ export interface CloudflaredAssetPin {
 
 export interface CloudflaredPins {
   version: string;
+  /**
+   * The executable's name in the archive and on disk; defaults to `cloudflared`. Another pinned tool
+   * (the LiveKit dev server) reuses this fetch with its own name, purpose and alternative.
+   */
+  binaryName?: string;
+  /** What the tool is for, in "Cardea cannot <purpose> here"; defaults to the quick tunnel. */
+  purpose?: string;
+  /** The way round a failed fetch, appended to every error; defaults to the own-address alternative. */
+  alternative?: string;
   /** The download URL of an asset of this version. */
   url(asset: string): string;
   /** Keyed `<process.platform>-<process.arch>`. A missing key means the platform has no asset. */

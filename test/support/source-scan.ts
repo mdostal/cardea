@@ -49,7 +49,11 @@ export const ENGINE_BANNED_GLOBALS: readonly string[] = [
 ];
 
 /** The only entries through which the application may reach the engine. */
-export const ENGINE_ENTRIES: readonly string[] = ['@cardea/conversation', '@cardea/conversation/testing'];
+export const ENGINE_ENTRIES: readonly string[] = [
+  '@cardea/conversation',
+  '@cardea/conversation/public',
+  '@cardea/conversation/testing',
+];
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']);
 
@@ -311,14 +315,14 @@ export function engineDependencyFindings(manifest: Json, lockfile: Json): string
   return findings;
 }
 
-/** B0.14: both exports carry a types condition first, pointing into dist, and the engine has no engines field. */
+/** B0.14, B5.20: all three exports carry a types condition first, pointing into dist, and the engine has no engines field. */
 export function engineManifestShapeFindings(manifest: Json): string[] {
   const findings: string[] = [];
   const exportsField = (manifest.exports ?? {}) as Record<string, Record<string, unknown>>;
   const keys = Object.keys(exportsField);
-  if (keys.join(',') !== '.,./testing')
-    findings.push(`exports keys are ${JSON.stringify(keys)}, not [".","./testing"]`);
-  for (const key of ['.', './testing']) {
+  if (keys.join(',') !== '.,./public,./testing')
+    findings.push(`exports keys are ${JSON.stringify(keys)}, not [".","./public","./testing"]`);
+  for (const key of ['.', './public', './testing']) {
     const conditions = exportsField[key];
     if (!conditions || typeof conditions !== 'object') {
       findings.push(`exports["${key}"] is missing`);

@@ -1,0 +1,53 @@
+// Builds the `cardea` program: `version`, which wraps no operation, and every command module in
+// cli/commands/. cli/main.ts runs it on the process; tests build it with their own runtime.
+import { Command } from 'commander';
+import { version } from '../core/version.js';
+import { bindCliRuntime, type CliRuntime } from '../operations/commander.js';
+import { registerCommands as registerAdapters } from './commands/adapters.js';
+import { registerCommands as registerApprovals } from './commands/approvals.js';
+import { registerCommands as registerCalls } from './commands/calls.js';
+import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
+import { registerCommands as registerDoctor } from './commands/doctor.js';
+import { registerCommands as registerInit } from './commands/init.js';
+import { registerCommands as registerMcp } from './commands/mcp.js';
+import { registerCommands as registerMessages } from './commands/messages.js';
+import { registerCommands as registerNumbers } from './commands/numbers.js';
+import { registerCommands as registerReceptionist } from './commands/receptionist.js';
+import { registerCommands as registerSettings } from './commands/settings.js';
+import { registerCommands as registerStart } from './commands/start.js';
+import { registerCommands as registerStatus } from './commands/status.js';
+import { registerCommands as registerTalk } from './commands/talk.js';
+import { registerCommands as registerToken } from './commands/token.js';
+import { registerCommands as registerUi } from './commands/ui.js';
+import { registerCommands as registerWizard } from './commands/wizard.js';
+
+export function createProgram(runtime: CliRuntime): Command {
+  const program = new Command('cardea').description('Cardea, the AI receptionist.');
+  bindCliRuntime(program, runtime);
+
+  program
+    .command('version')
+    .description('Print the Cardea version.')
+    .action(() => {
+      runtime.stdout(`${version}\n`);
+    });
+
+  registerInit(program);
+  registerReceptionist(program);
+  registerAdapters(program);
+  registerApprovals(program);
+  registerSettings(program);
+  registerStart(program);
+  registerMcp(program);
+  registerStatus(program);
+  registerDoctor(program);
+  registerToken(program);
+  registerMessages(program);
+  registerCalls(program);
+  registerTalk(program);
+  registerUi(program);
+  registerWizard(program);
+  registerNumbers(program);
+  registerDevPhone(program);
+  return program;
+}

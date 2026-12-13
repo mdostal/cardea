@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { settingsDocument } from '../../src/settings/schema.js';
+import { slug } from '../store/fixtures.js';
+import { CLI, settingsHome, snapshot } from './helpers.js';
+
+const YES: typeof CLI = { ...CLI, confirmedVia: 'yes-flag' };
+
+describe('R0.15 settings: validation (B5.2)', () => {
+  it('an unknown key fails naming the problem and nothing changes', async () => {
+    const h = await settingsHome();
+    const before = await snapshot(h);
+
+    const unknown = await h.run(['settings', 'set', 'studio', 'colour', 'blue']);
+    expect(unknown.code).toBe(1);
+    expect(unknown.err).toBe(
+      'error: colour is not a setting that can be set; choose one of: type, level, response_rules.may_respond, ' +
+        'recording.audio_default, recording.per_call_override, recording.announce, safety.rules_version, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove\n',
+    );
+    // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
+    expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(
+      /^error: safety\.rules_hash is not a setting that can be set/,
+    );
+    const odd = await h.run(['settings', 'set', 'studio', 'Not A Key 0000', 'x']);
+    expect(odd.err).toMatch(/^error: that is not a setting that can be set/);
+    expect(odd.err).not.toContain('0000');
+    expect((await h.run(['settings', 'set', 'nobody', 'level', 'basic'])).err).toMatch(
+      /^error: no receptionist nobody/,
+    );
+
+    expect(await snapshot(h)).toEqual(before);
+  });
+
+  it('an adapter not in that capability fails naming the problem and nothing changes', async () => {
+    const h = await settingsHome();
+    const before = await snapshot(h);
+    const adapter = (...args: string[]) => h.run(['settings', 'adapter', 'studio', ...args, '--yes']);
+
+    // Registered, but for another capability.
+    const wrong = await adapter('llm', 'memory.other');
+    expect(wrong.code).toBe(1);
+    expect(wrong.err).toBe('error: memory.other is not a llm adapter; run cardea adapters list\n');
+    // Not registered at all.
+    expect((await adapter('memory', 'memory.gone')).err).toBe(
+      'error: memory.gone is not a memory adapter; run cardea adapters list\n',
+    );
+    // Not a capability, and not an adapter id.
+    expect((await adapter('telepathy', 'memory.other')).err).toMatch(
+      /^error: that is not a capability; choose one of: /,
+    );
+    expect((await adapter('memory', 'Memory Other')).err).toMatch(/^error: <adapter>: an adapter id looks like/);
+    // The secrets adapter is fixed: no setting changes it (B4.16).
+    expect((await adapter('secrets', 'secrets.local')).err).toBe(
+      'error: secrets is always secrets.local; no setting changes it\n',
+    );
+    expect((await adapter('secrets', 'none')).code).toBe(1);
+
+    expect(await snapshot(h)).toEqual(before);
+  });
+
+  it('settings the schema rejects fail naming the problem and nothing changes', async () => {
+    const h = await settingsHome();
+    const before = await snapshot(h);
+
+    // A value the settings schema does not allow: the allowed values are named, the value is not echoed.
+    const level = await h.run(['settings', 'set', 'studio', 'level', 'nonsense-0000']);
+    expect(level.code).toBe(1);
+    expect(level.err).toBe('error: level must be basic or responding\n');
+    expect((await h.run(['settings', 'set', 'studio', 'type', 'nonsense'])).err).toBe(
+      'error: type must be incoming-calls, full, internal-call-centre\n',
+    );
+    expect((await h.run(['settings', 'set', 'studio', 'response_rules.may_respond', 'maybe'])).err).toBe(
+      'error: response_rules.may_respond must be true or false\n',
+    );
+
+    // Adapter settings the adapter's own schema rejects: the fields are named, no value is.
+    const missing = await h.run(['settings', 'adapter', 'studio', 'llm', 'llm.openai', '--yes']);
+    expect(missing.err).toMatch(/^error: llm\.openai does not accept these settings; missing or not valid: model\./);
+    const extra = await h.service.setAdapter(
+      h.home,
+      { slug: slug('studio'), capability: 'memory', adapter: 'memory.other', settings: { surprise: 'value-0000' } },
+      YES,
+    );
+    expect(extra).toEqual({
+      ok: false,
+      reason: expect.stringMatching(/^memory\.other does not accept these settings; missing or not valid: /),
+    });
+    expect(JSON.stringify(extra)).not.toContain('value-0000');
+
+    // A rule block without its own version is rejected by the document schema.
+    const block = await h.service.setRuleBlock(h.home, { slug: slug('studio'), name: 'screening', block: {} }, CLI);
+    expect(block).toEqual({ ok: false, reason: expect.stringContaining('response_rules.screening') });
+
+    expect(await snapshot(h)).toEqual(before);
+
+    // The schema is closed: an unknown top-level key or block key is rejected.
+    const { document } = await h.stored('studio');
+    expect(settingsDocument.safeParse(document).success).toBe(true);
+    expect(settingsDocument.safeParse({ ...(document as object), extra: 1 }).success).toBe(false);
+    expect(settingsDocument.safeParse({ ...(document as object), level: 'full' }).success).toBe(false);
+  });
+});

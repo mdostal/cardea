@@ -1,0 +1,152 @@
+// The talk operations (ui-talk-page): a local text conversation with a receptionist, held by the
+// operator service on the same host as every channel. The operator plays the caller, so what they
+// type is a party turn with no extra trust, and the replies are model text: they are published as
+// events and returned only as marked untrusted data (D41). A forward is simulated, as on the console.
+// `talk.voice` says only whether local voice is set up; the voice page's link carries a one-time
+// token, so no operation ever returns it.
+import { z } from 'zod';
+import { untrusted } from '../../control/untrusted.js';
+import { OperationError } from '../registry.js';
+import type { Operation, OperationContext, TalkOutcome, TalkSessions } from '../types.js';
+import { slugField } from './fields.js';
+
+const sessionIdField = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/, 'session_id is not a talk session id; use the one talk.start returned');
+
+const callerLabelField = z.string().trim().max(80).optional();
+
+/** The longest line the caller may type at once. */
+export const TALK_TEXT_MAX = 2000;
+
+const textField = z
+  .string()
+  .trim()
+  .min(1, 'text is empty; type what the caller says')
+  .max(TALK_TEXT_MAX, `text is longer than ${TALK_TEXT_MAX} characters; say it in shorter lines`);
+
+const outcomeOutput = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('forwarded'),
+    target_id: z.string(),
+    /** The target's label from the receptionist's settings; null when the target is no longer set up. */
+    target_label: z.string().nullable(),
+    mode: z.enum(['cold', 'warm', 'simulated']),
+    reached: z.enum(['yes', 'no', 'unknown']),
+  }),
+  z.strictObject({ kind: z.literal('message_taken'), message_id: z.string(), why: z.string() }),
+  z.strictObject({ kind: z.literal('ended'), why: z.string() }),
+]);
+
+function outcomeOf({ outcome, targetLabel }: TalkOutcome): z.infer<typeof outcomeOutput> {
+  switch (outcome.kind) {
+    case 'forwarded':
+      return {
+        kind: 'forwarded',
+        target_id: outcome.targetId,
+        target_label: targetLabel ?? null,
+        mode: outcome.mode,
+        reached: outcome.reached,
+      };
+    case 'message_taken':
+      return { kind: 'message_taken', message_id: outcome.messageId, why: outcome.why };
+    case 'ended':
+      return { kind: 'ended', why: outcome.why };
+  }
+}
+
+function sessions(ctx: OperationContext): TalkSessions {
+  const talk = ctx.services.talk;
+  if (talk === undefined) {
+    throw new OperationError(
+      'Talk sessions run in the operator service; start it with `cardea start` and use the talk page, ' +
+        'or talk in the terminal with `cardea talk <slug>`.',
+    );
+  }
+  return talk;
+}
+
+const startInput = z.strictObject({ slug: slugField, caller_label: callerLabelField });
+const startOutput = z.strictObject({
+  session_id: z.string(),
+  /** The receptionist's greeting, said before the first turn. */
+  opening_line: untrusted(z.string(), { source: 'assistant' }).nullable(),
+});
+
+export const talkStartOperation: Operation<typeof startInput, typeof startOutput> = {
+  name: 'talk.start',
+  description:
+    'Start a local text conversation with a receptionist, playing the caller; at most two run per receptionist.',
+  input: startInput,
+  output: startOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, caller_label }) {
+    const result = await sessions(ctx).start(ctx.home, { slug, callerLabel: caller_label || 'local' });
+    if (!result.ok) throw new OperationError(result.reason);
+    return { session_id: result.sessionId, opening_line: result.openingLine ?? null };
+  },
+};
+
+const sayInput = z.strictObject({ session_id: sessionIdField, text: textField });
+const sayOutput = z.strictObject({
+  session_id: z.string(),
+  /** What the receptionist said in reply; model text. */
+  replies: untrusted(z.array(z.string()), { source: 'assistant' }),
+  /** Null while the conversation goes on. */
+  outcome: outcomeOutput.nullable(),
+});
+
+export const talkSayOperation: Operation<typeof sayInput, typeof sayOutput> = {
+  name: 'talk.say',
+  description: 'Say one line as the caller in a local text conversation and get the receptionist reply.',
+  input: sayInput,
+  output: sayOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { session_id, text }) {
+    const result = await sessions(ctx).say(ctx.home, { sessionId: session_id, text });
+    if (!result.ok) throw new OperationError(result.reason);
+    return { session_id, replies: result.replies, outcome: result.ended ? outcomeOf(result.ended) : null };
+  },
+};
+
+const endInput = z.strictObject({ session_id: sessionIdField });
+const endOutput = z.strictObject({ session_id: z.string(), outcome: outcomeOutput });
+
+export const talkEndOperation: Operation<typeof endInput, typeof endOutput> = {
+  name: 'talk.end',
+  description: 'Hang up a local text conversation, or read how it ended.',
+  input: endInput,
+  output: endOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { session_id }) {
+    const result = await sessions(ctx).end(ctx.home, { sessionId: session_id });
+    if (!result.ok) throw new OperationError(result.reason);
+    return { session_id, outcome: outcomeOf(result) };
+  },
+};
+
+const voiceInput = z.strictObject({ slug: slugField });
+const voiceOutput = z.strictObject({
+  /** True when local voice is set up; its page opens from the link `cardea start` prints on this computer. */
+  configured: z.boolean(),
+});
+
+export const talkVoiceOperation: Operation<typeof voiceInput, typeof voiceOutput> = {
+  name: 'talk.voice',
+  description: 'Say whether local voice is set up for a receptionist; never returns a link or a token.',
+  input: voiceInput,
+  output: voiceOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug }) {
+    const talk = ctx.services.talk;
+    return { configured: talk === undefined ? false : await talk.voiceConfigured(ctx.home, slug) };
+  },
+};

@@ -3,8 +3,7 @@ description: Builds Cardea's service, intake pipeline, provider adapters, chat f
 lead: team-lead
 methodology: bdd   # from hive.config.yaml → execution.default_methodology
 
-# Source paths below are provisional: no application code exists yet. S0 fixes the
-# layout; update these domains when it lands.
+# Source paths follow the S0 package layout (npm workspaces: packages/* and apps/*).
 members:
   - agent: architect
     role: Service layout, connector interfaces (standalone first), receptionist model and knowledge graph, threat model upkeep
@@ -12,16 +11,16 @@ members:
   - agent: backend-developer
     role: HTTP service, SQLite store, receptionist model and knowledge graph, setup CLI, intake pipeline, policy engine, Cal.com / Google Calendar / email adapters, OSINT fetcher, MCP tools
     domain:
-      - { path: "src/**", read: true, write: true, delete: false }
-      - { path: "config/**", read: true, write: true, delete: false }
-      - { path: "migrations/**", read: true, write: true, delete: false }
+      - { path: "apps/receptionist/src/**", read: true, write: true, delete: false }
+      - { path: "packages/conversation/src/**", read: true, write: true, delete: false }
+      - { path: "scripts/**", read: true, write: true, delete: false }
       - { path: "package.json", read: true, write: true, delete: false }
 
   - agent: frontend-developer
     role: Chat front-desk UI (S2), operator inbox and test-call page, following the Pantheon sibling UI pattern
     tool_access: [frame0]
     domain:
-      - { path: "ui/**", read: true, write: true, delete: false }
+      - { path: "apps/operator-ui/src/**", read: true, write: true, delete: false }
 
   - agent: ui-designer
     role: Guest chat flow, response-template wording, operator decision card and dossier layout
@@ -31,10 +30,13 @@ members:
     role: Unit and integration tests, BDD specs, prompt-injection and guest-leak regression tests
     domain:
       - { path: "test/**", read: true, write: true, delete: false }
-      - { path: "ui/e2e/**", read: true, write: true, delete: false }
+      - { path: "apps/receptionist/test/**", read: true, write: true, delete: false }
+      - { path: "packages/conversation/test/**", read: true, write: true, delete: false }
+      - { path: "apps/operator-ui/test/**", read: true, write: true, delete: false }
+      - { path: "apps/operator-ui/e2e/**", read: true, write: true, delete: false }
 
   - agent: technical-writer
-    role: Keep README, KICKOFF, docs/deep-dive and .env.example current
+    role: Keep README, KICKOFF, docs/ and the package READMEs current (npm run docs-check)
     domain:
       - { path: "docs/**", read: true, write: true, delete: false }
       - { path: "README.md", read: true, write: true, delete: false }
@@ -47,15 +49,22 @@ context:
   tech_stack:
     language: typescript
     service: L2 HTTP service on port 8752 (internal), api v1
-    storage: SQLite v1, Postgres-ready
-    ui_planned: web app following the Pantheon sibling pattern (see portunus/ui)
-  lint_commands: []      # none configured; S0 adds typecheck and a linter
-  test_commands: []      # none configured; S0 adds the test command (run with TMPDIR=$PANTHEON_ROOT/scratch/tmp)
+    storage: SQLite (node:sqlite), one database per receptionist plus an instance database
+    ui: apps/operator-ui (React + Vite), served on the operator listener only
+  # Run every command with TMPDIR outside the repo, e.g. TMPDIR=$PANTHEON_ROOT/scratch/tmp.
+  build_commands:
+    - npm run build
+  lint_commands:
+    - npm run lint
+    - npm run typecheck
+  test_commands:
+    - npm test
+    - npm run verify
   commit_granularity: medium
   pr_style: single-commit
   review_depth: standard
   notes: |
-    Generated at kickoff 2026-12-11. The repo has no application code yet.
+    Generated at kickoff 2026-12-11; refreshed 2026-12-12 for the S0 layout and commands.
     Read CLAUDE.md, KICKOFF.md and docs/deep-dive/00-preface.md before any work.
     Every story is checked against .pHive/cross-cutting-concerns.yaml: trust boundary,
     guest-leak prevention, identity isolation, generic core, hold by default, receptionist

@@ -1,25 +1,73 @@
 #!/usr/bin/env node
-// docs-check: required statements must be present in the docs that carry them.
+// docs-check: required statements must be present in the docs that carry them,
+// and stale strings must be absent from the docs a newcomer reads.
 // Each case names a file, an optional section heading the statements must sit
-// under, and the phrases that must appear (case-insensitive). Prints
-// "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss.
-// Exit 0 when every case passes, 1 otherwise.
+// under, the phrases that must appear and the phrases that must not
+// (case-insensitive). Prints
+// "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss,
+// "docs-check: <case>: <file>: forbidden \"<phrase>\"" for every forbidden hit and
+// "docs-check: stale string: <file>: \"<phrase>\"" for every stale string found.
+// Exit 0 when every case passes and no stale string remains, 1 otherwise.
 //
 //   node scripts/docs-check.mjs [repository-root]
 //
 // F1b (f1-docs-reconcile) adds the required security statements and the stale
-// strings; F4 stories add the docs/adapters.md cases.
+// strings; F4 and F5 stories add the docs/adapters.md cases.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-/** @typedef {{ name: string, file: string, section?: string, required: string[] }} DocsCase */
+/** @typedef {{ name: string, file: string, section?: string, required: string[], forbidden?: string[] }} DocsCase */
 
 /** @type {DocsCase[]} */
 export const CASES = [
+  {
+    // S1.127 (s1-wizard-e2e): the operator guide states what the first receptionist cannot do yet.
+    name: 'first-receptionist.md carries the required statements',
+    file: 'docs/first-receptionist.md',
+    section: 'Known limits',
+    required: [
+      'quick-tunnel address changes on every start',
+      'trial account limits',
+      'transcript-only voice',
+      'simulated local forward',
+    ],
+  },
+  {
+    // S1.127: the guide names the commands of the path and says the real-provider run is not done.
+    name: 'first-receptionist.md names the path and the state of the acceptance run',
+    file: 'docs/first-receptionist.md',
+    required: [
+      'cardea init',
+      'cardea talk <slug>',
+      'cardea start',
+      'cardea settings wizard <slug> phone',
+      'answers.example.yaml',
+      'Status: not done',
+    ],
+  },
+  {
+    // B1.7 (f1-docs-reconcile): the security limits an operator must read before running Cardea.
+    name: 'README has the Security notes',
+    file: 'README.md',
+    section: 'Security notes',
+    required: ['not secure erase', 'unencrypted at rest', 'trusted in-process code', 'no dynamic loading'],
+  },
+  {
+    // B1.7: the engine boundary test is a lint, and the engine README says so.
+    name: 'engine README states the boundary check is a lint',
+    file: 'packages/conversation/README.md',
+    required: ['lint, not a sandbox'],
+  },
+  {
+    // B1.7: the local hooks are a convenience, and the contributing guide says so.
+    name: 'contributing guide states the hooks are bypassable',
+    file: 'docs/contributing.md',
+    required: ['bypassable'],
+  },
   {
     // B4.23 (f4-paper-calls-adapter): the paper adapter and its gap list.
     name: 'adapters.md has the paper phone-channel adapter and its gap list',
@@ -62,7 +110,182 @@ export const CASES = [
       'carrier attestation',
     ],
   },
+  {
+    // B4.24, B4.14, B4.35 (f4-adapters-doc): the limits of the adapter mechanism, as exact phrases,
+    // and the rule that only the channel adapter sets contact assurance.
+    name: 'adapters.md carries the required statements',
+    file: 'docs/adapters.md',
+    required: [
+      'core mounts adapter routes; the public module never sees adapters',
+      'no dynamic loading',
+      'lint, not a sandbox',
+      'not secure erase',
+      'trusted in-process code',
+      'no adapters outside this repository',
+      'unencrypted at rest',
+      'only the channel adapter sets `assurance`, never the model',
+    ],
+  },
+  {
+    // f4-adapters-doc: the ten capability ids, and the two kinds of `channel`.
+    name: 'adapters.md names the ten capability ids',
+    file: 'docs/adapters.md',
+    section: 'Capabilities',
+    required: [
+      '`secrets`',
+      '`memory`',
+      '`llm`',
+      '`stt`',
+      '`tts`',
+      '`channel`',
+      '`numbers`',
+      '`voice_runtime`',
+      '`calendar`',
+      '`email`',
+      '`message`',
+      '`live`',
+      '`calls` and `meetings` do not exist',
+    ],
+  },
+  {
+    // f4-adapters-doc: `calls` and `meetings` are never a capability id or the prefix of an adapter id.
+    name: 'adapters.md never uses calls or meetings as a capability id',
+    file: 'docs/adapters.md',
+    required: [],
+    forbidden: [
+      'capability: "calls"',
+      'capability: "meetings"',
+      "capability: 'calls'",
+      "capability: 'meetings'",
+      '`calls.',
+      '`meetings.',
+      '"calls.',
+      '"meetings.',
+    ],
+  },
+  {
+    // f4-adapters-doc: the README section and the three limits an operator must know.
+    name: 'README has the Adapters section with the operator limits',
+    file: 'README.md',
+    section: 'Adapters',
+    required: ['docs/adapters.md', 'other local users only', 'nothing is encrypted at rest', '/proc', 'docker inspect'],
+  },
+  {
+    // B5.13 (f5-memory-contract-builtin): the no-tools invariant.
+    name: 'adapters.md states the no-tools invariant',
+    file: 'docs/adapters.md',
+    section: 'No-tools invariant',
+    required: [
+      'offers the model no tools',
+      '`NoToolsMarker`',
+      '__noTools: true',
+      '`LlmRequest.noTools`',
+      'no tool and no tool choice',
+      'origin: "memory"',
+      'never as part of the fixed rules',
+      'The model cannot write memory',
+    ],
+  },
+  {
+    // B5.23 (f5-memory-contract-builtin): memory is keyed on contact and receptionist.
+    name: 'adapters.md states how memory is keyed and guarded',
+    file: 'docs/adapters.md',
+    section: 'Memory: `memory.builtin`',
+    required: [
+      'Keyed on the contact, never on a session',
+      'No method takes or stores a channel session id',
+      'Private by default',
+      '`carrier_attested`',
+      '<adapter-id>/<key>',
+      'only `PublicEntry`',
+    ],
+  },
+  {
+    // B5.21 (f5-adapters-doc): docs/adapters.md covers settings, the memory contract,
+    // the swap rule, the install-level public_base_url and the guarded reader.
+    name: 'adapters.md is complete: Settings',
+    file: 'docs/adapters.md',
+    section: 'Settings',
+    required: ['recording', 'safety', 'settings_revision'],
+  },
+  {
+    name: 'adapters.md is complete: The memory contract',
+    file: 'docs/adapters.md',
+    section: 'The memory contract',
+    required: ['contact and receptionist', 'channel session id', '`carrier_attested`'],
+  },
+  {
+    name: 'adapters.md is complete: The swap rule',
+    file: 'docs/adapters.md',
+    section: 'The swap rule',
+    required: ['stays at rest', 'not read', 'receives all writes', 'confirmed_via: yes-flag'],
+  },
+  {
+    name: 'adapters.md is complete: Install-level `public_base_url`',
+    file: 'docs/adapters.md',
+    section: 'Install-level `public_base_url`',
+    required: ['https', 'CARDEA_PUBLIC_BASE_URL'],
+  },
+  {
+    name: 'adapters.md is complete: The guarded reader',
+    file: 'docs/adapters.md',
+    section: 'The guarded reader',
+    required: ['guardedPublicReader', '@cardea/conversation/public', 'fail closed', 'PublicEntry'],
+  },
+  {
+    // B6b.23 (f6b-mcp-server): control-surfaces.md carries the stdio MCP authority warning.
+    name: 'control-surfaces.md carries the stdio warning',
+    file: 'docs/control-surfaces.md',
+    required: ["a stdio mcp client acts with the operator's own authority; it is the operator"],
+  },
 ];
+
+/** B1.7: strings that described an earlier plan and must not come back. */
+export const STALE_STRINGS = ['Postgres-ready', 'queued to tack into'];
+
+/**
+ * The docs a newcomer reads, where stale strings are checked. Planning documents
+ * under `.pHive/epics/` and `.pHive/planning/` are history and are not checked.
+ */
+export const STALE_FILES = [
+  'README.md',
+  'KICKOFF.md',
+  'CLAUDE.md',
+  'docs/deep-dive/*.md',
+  '.pHive/CONTEXT.md',
+  '.pHive/project-profile.yaml',
+];
+
+/** Expands STALE_FILES under `root`: a `dir/*.md` entry lists that directory; missing files are skipped. */
+export function staleFiles(root, patterns = STALE_FILES) {
+  const files = [];
+  for (const pattern of patterns) {
+    const star = pattern.indexOf('/*');
+    if (star === -1) {
+      if (existsSync(join(root, pattern))) files.push(pattern);
+      continue;
+    }
+    const dir = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 2);
+    if (!existsSync(join(root, dir))) continue;
+    for (const name of readdirSync(join(root, dir)).sort()) {
+      if (name.endsWith(suffix)) files.push(`${dir}/${name}`);
+    }
+  }
+  return files;
+}
+
+/** Returns one problem per stale string found in a checked file (case-insensitive). */
+export function checkStale(root = defaultRoot, strings = STALE_STRINGS, patterns = STALE_FILES) {
+  const problems = [];
+  for (const file of staleFiles(root, patterns)) {
+    const haystack = readFileSync(join(root, file), 'utf8').toLowerCase();
+    for (const phrase of strings) {
+      if (haystack.includes(phrase.toLowerCase())) problems.push(`stale string: ${file}: "${phrase}"`);
+    }
+  }
+  return problems;
+}
 
 /**
  * Returns the text of the section that starts at `heading` (any level) and
@@ -108,14 +331,19 @@ export function check(root = defaultRoot, cases = CASES) {
         problems.push(`${docsCase.name}: ${docsCase.file}: missing "${phrase}"`);
       }
     }
+    for (const phrase of docsCase.forbidden ?? []) {
+      if (haystack.includes(phrase.toLowerCase())) {
+        problems.push(`${docsCase.name}: ${docsCase.file}: forbidden "${phrase}"`);
+      }
+    }
   }
   return problems;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? resolve(process.argv[2]) : defaultRoot;
-  const problems = check(root);
+  const problems = [...check(root), ...checkStale(root)];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
-  process.stdout.write(`docs-check: ${CASES.length} case(s) ok\n`);
+  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings\n`);
 }

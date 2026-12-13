@@ -1,0 +1,168 @@
+// The conversation host (s1-console-channel, D34): the one place a channel
+// session becomes an engine conversation. Every channel and voice runtime
+// calls it, so the console, phone and local voice paths share one set of
+// limits, one gate and one guard. It holds no channel code: a channel reads
+// and writes its own medium and hands the host turns and an `EndHow`.
+//
+// It builds each session's engine configuration (screening policy, mode,
+// guard, monitor, fixed lines; the guard and the monitor are s1-safety-minimum's,
+// from src/safety/factories.ts) and runs it through s1-call-outcomes'
+// `createCallHost`, which owns finishing: the one `CallOutcome`, the summary,
+// the message record, memory and the outcome sink.
+import {
+  type Clock,
+  type ContactRef,
+  type ConversationLimits,
+  type ConversationMonitor,
+  type LlmAdapter,
+  LlmError,
+  type OutputGuard,
+  type ScriptedLines,
+} from '@cardea/conversation';
+import { createCallHost } from '../calls/host.js';
+import type { MemoryCapability } from '../calls/memory-seam.js';
+import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import type { HostRecording } from '../recording/host.js';
+import { createScreeningPolicy, type ScreeningPolicyHandle } from '../screening/index.js';
+
+export type HostMode = 'screen' | 'message_only';
+
+/** What a guard or monitor factory knows about the session it serves. */
+export interface HostSessionInfo {
+  sessionId: string;
+  contact: ContactRef;
+  mode: HostMode;
+  /** The session's rules text, which no reply may repeat. */
+  rulesText: string;
+  /** The receptionist's screening config as loaded for this session, targets included whatever the mode. */
+  config: ScreeningConfig;
+}
+
+/** Everything the host needs; each session reads the config and builds its policy afresh. */
+export interface ConversationHostDeps {
+  /** The receptionist's screening config: target ids and labels only. */
+  loadConfig(): Promise<ScreeningConfig>;
+  llm(): Promise<LlmAdapter>;
+  /** The model for the post-call summary; defaults to none, which gives the template summary. */
+  summaryLlm?(): Promise<LlmAdapter>;
+  /** Builds the screening policy from a config; defaults to `createScreeningPolicy`. */
+  policy?: (config: ScreeningConfig) => ScreeningPolicyHandle;
+  /** The receptionist's memory; the engine reads it, only `finish` writes. */
+  memory?: MemoryCapability;
+  clock: Clock;
+  newId(): string;
+  outcomeSink: OutcomeSink;
+  /** The output guard for a session; `createSafetyFactories` (src/safety/factories.ts) builds the real one. */
+  guardFactory(info: HostSessionInfo): OutputGuard;
+  /**
+   * The monitor for a session. Required: no conversation runs unwatched, and
+   * a factory that throws refuses the session before it starts.
+   */
+  monitorFactory(info: HostSessionInfo): ConversationMonitor;
+  limits: ConversationLimits;
+  /**
+   * The receptionist's recording (s1-recording-minimum): the default decides how each session is
+   * recorded, a caller's request to stop is detected on every party turn before the model sees it,
+   * and a receptionist whose recording question is unanswered gets no session. Absent, nothing is
+   * recorded or kept by this host.
+   */
+  recording?: HostRecording;
+}
+
+/** A `LiveConversation` as the host builds it: the contact, the mode and the opening line are always set. */
+export interface HostedConversation extends LiveConversation {
+  readonly contact: ContactRef;
+  readonly mode: HostMode;
+  readonly openingLine: string;
+}
+
+export interface HostedConversationHost extends ConversationHost {
+  begin(init: { channelSessionRef: string; contact: ContactRef; mode?: HostMode }): Promise<HostedConversation>;
+}
+
+/** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
+export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
+  return Object.freeze({
+    apology: 'Sorry, I did not catch that. Could you say it again?',
+    limit: config.closingLines.limit,
+    refusal: 'I cannot help with that, but I can take a message.',
+    handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
+  });
+}
+
+/** A summary model that always fails, so the summary is the deterministic template. */
+const noSummaryModel: LlmAdapter = Object.freeze({
+  id: 'llm.none',
+  async generate(): Promise<never> {
+    throw new LlmError('unavailable', false, 'no summary model');
+  },
+});
+
+export function createConversationHost(deps: ConversationHostDeps): HostedConversationHost {
+  const makePolicy = deps.policy ?? createScreeningPolicy;
+
+  return {
+    async begin({ channelSessionRef, contact, mode = 'screen' }) {
+      if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
+      const config = await deps.loadConfig();
+      // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
+      const effective: ScreeningConfig =
+        mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
+      const policy = makePolicy(effective);
+      const rules = policy.rules();
+      const sessionId = deps.newId();
+      // First: an unanswered recording question refuses the session before anything is built.
+      const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
+      const llm = await deps.llm();
+      const info: HostSessionInfo = Object.freeze({ sessionId, contact, mode, rulesText: rules.text, config });
+      // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
+      const monitor = deps.monitorFactory(info);
+      const guard = deps.guardFactory(info);
+
+      const calls = createCallHost({
+        engine: {
+          rules,
+          limits: deps.limits,
+          llm: recording ? recording.llm(llm) : llm,
+          guard,
+          clock: deps.clock,
+          allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
+          gate: policy.gate,
+          monitor,
+          scriptedLines: hostScriptedLines(config),
+          protectedTexts: [rules.text],
+        },
+        ...(deps.memory ? { memory: deps.memory } : {}),
+        finish: {
+          summary: { llm: deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel },
+          sink: deps.outcomeSink,
+          newMessageId: deps.newId,
+          now: () => new Date(deps.clock.now()).toISOString(),
+        },
+        newSessionId: () => sessionId,
+      });
+      const live = await calls.begin({ channelSessionRef, contact, mode });
+
+      const openingLine = policy.openingLine(mode);
+      return Object.freeze({
+        sessionId: live.sessionId,
+        handler: recording ? recording.handler(live.handler) : live.handler,
+        signal: live.signal,
+        tick: () => live.tick(),
+        outcome: () => live.outcome(),
+        finish: recording
+          ? async (how: EndHow) => {
+              try {
+                return await live.finish(how);
+              } finally {
+                await recording.finish();
+              }
+            }
+          : live.finish,
+        contact,
+        mode,
+        openingLine: recording ? recording.openingLine(openingLine) : openingLine,
+      });
+    },
+  };
+}

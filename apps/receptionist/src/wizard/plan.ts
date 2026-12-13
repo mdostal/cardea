@@ -1,0 +1,381 @@
+// The wizard's plan builder (R0.16, B6.1). It is pure: given the adapter registry, a type preset and
+// the answers so far, it says which steps apply, in order, and which one still needs an answer. The
+// result is plain data, so the runner, the operations and a later graphical front end work from the
+// same plan; nothing here reads a terminal, a file or the store.
+//
+// Answers are one flat document. Core fields use their own names (`slug`, `recording.audio_default`),
+// an adapter choice is `adapters.<capability>` and an adapter's own field is `<adapter id>.<field>`;
+// the adapter's `when` and `check` still see their fields under the names the adapter gave them.
+
+import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { ADAPTER_FIELD_DEFAULTS } from './adapter-defaults.js';
+import {
+  APPLY_STEP,
+  CHANNEL_CAPABILITY,
+  IDENTITY_STEP,
+  NUMBERS_CAPABILITY,
+  REVIEW_STEP,
+  TYPE_STEP,
+  VERIFY_STEP,
+  VOICE_RUNTIME_CAPABILITY,
+} from './steps/core.js';
+import { NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import {
+  LOCAL_VOICE_ADAPTER,
+  PHONE_PATH_ADAPTERS,
+  REACH_CAPABILITIES,
+  REACH_STEP,
+  reachesByBrowserVoice,
+  reachesByPhone,
+} from './steps/reach.js';
+import { RECORDING_STEP } from './steps/recording.js';
+import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+
+/** One value of an answers document. */
+export type AnswerValue = Answers[string];
+
+/**
+ * A field as the application's wizard asks it: the engine's field plus what only the application's
+ * own steps use. An adapter's field carries none of the extras.
+ */
+export interface PlanField extends WizardField {
+  help?: string;
+  /** Taken when nothing else is given: Enter at the prompt, or a scripted run that leaves the field out. */
+  default?: string | boolean;
+  /** Preselected at the prompt only. A scripted run never takes it: the field must be answered. */
+  suggested?: string | boolean;
+  /** Never asked at the prompt; it takes its default unless an answers document sets it. */
+  silent?: boolean;
+  /** How the two answers of a `boolean` field read at the prompt. */
+  labels?: { yes: string; no: string };
+}
+
+/** A step the application defines itself (identity, type, recording, review, apply, verify). */
+export interface CoreWizardStep extends Omit<WizardStep, 'fields'> {
+  fields: readonly PlanField[];
+}
+
+/** One step of a built plan: data only, with every field under its key in the answers document. */
+export interface PlanStep {
+  id: string;
+  title: string;
+  help?: string;
+  fields: PlanField[];
+}
+
+/** One capability a receptionist type asks about during setup. */
+export interface CapabilityAsk {
+  capability: string;
+  /** The adapter taken when the operator presses Enter. Ignored when it is not registered. */
+  default?: string;
+  /** A required capability has no "none" choice. */
+  required: boolean;
+}
+
+/**
+ * What the plan needs to know of a receptionist type. The settings model (f5-settings-model) owns
+ * the full preset; this is the part setup reads.
+ */
+export interface TypePreset {
+  id: string;
+  title: string;
+  level: 'basic' | 'responding';
+  /** The capabilities asked about, in the order they are asked. */
+  asks: readonly CapabilityAsk[];
+  /** A type that takes calls records them or not by an explicit choice (B6.19). */
+  records: boolean;
+}
+
+export interface WizardPlan {
+  /** Every step that applies to these answers, in order. */
+  steps: PlanStep[];
+  /** The first step that still needs an answer, or `null` when the answers are complete. */
+  next: PlanStep | null;
+  /** The capabilities the type asks about that no adapter serves; each is one line and skipped. */
+  unavailable: string[];
+}
+
+/** The adapter choice that means "no adapter for this capability". */
+export const NO_ADAPTER = 'none';
+
+/**
+ * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
+ * prompt, or read by the answers loader from a file. The value itself is never an answer.
+ */
+export const SECRET_PROVIDED = '[provided]';
+
+/** The key of the adapter choice of one capability. */
+export function adapterChoiceKey(capability: string): string {
+  return `adapters.${capability}`;
+}
+
+/** The key of one adapter field in the answers document. */
+export function adapterFieldKey(adapterId: string, field: string): string {
+  return `${adapterId}.${field}`;
+}
+
+interface ResolvedStep {
+  view: PlanStep;
+  check?: (answers: Answers) => string | undefined;
+}
+
+function coreStep(step: CoreWizardStep): ResolvedStep {
+  const view: PlanStep = { id: step.id, title: step.title, fields: step.fields.map((field) => ({ ...field })) };
+  if (step.help !== undefined) view.help = step.help;
+  return step.check === undefined ? { view } : { view, check: (answers) => step.check?.(answers) };
+}
+
+/** The answers one adapter sees: its own fields, under the names it gave them. */
+function adapterAnswers(adapterId: string, answers: Answers): Answers {
+  const prefix = `${adapterId}.`;
+  const own: Record<string, AnswerValue> = {};
+  for (const [key, value] of Object.entries(answers)) {
+    if (key.startsWith(prefix)) own[key.slice(prefix.length)] = value;
+  }
+  return own;
+}
+
+function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): ResolvedStep {
+  const view: PlanStep = {
+    id: adapterFieldKey(adapter.id, step.id),
+    title: step.title,
+    fields: step.fields.map((field) => {
+      const copy: PlanField = {
+        name: adapterFieldKey(adapter.id, field.name),
+        label: field.label,
+        kind: field.kind,
+        required: field.required,
+      };
+      if (field.choices !== undefined) copy.choices = [...field.choices];
+      const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
+      if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
+      return copy;
+    }),
+  };
+  if (step.help !== undefined) view.help = step.help;
+  if (step.check === undefined) return { view };
+  return { view, check: (answers) => step.check?.(adapterAnswers(adapter.id, answers)) };
+}
+
+function choiceStep(
+  ask: CapabilityAsk,
+  adapters: readonly AdapterDescriptor<string>[],
+  /**
+   * The adapter of this capability that belongs to the phone path, and whether the phone path was
+   * chosen. Where the build has that adapter, the "how people reach it" answer decides the choice:
+   * it is not asked again, and a script may still set it.
+   */
+  reach?: { adapter: string; chosen: boolean },
+): ResolvedStep {
+  const ids: string[] = adapters.map((adapter) => adapter.id);
+  const field: PlanField = {
+    name: adapterChoiceKey(ask.capability),
+    label: `Adapter for ${ask.capability}`,
+    kind: 'choice',
+    required: true,
+    choices: ask.required ? ids : [...ids, NO_ADAPTER],
+  };
+  const decided = reach !== undefined && ids.includes(reach.adapter);
+  if (decided && reach.chosen) field.default = reach.adapter;
+  else if (ask.default !== undefined && ids.includes(ask.default)) field.default = ask.default;
+  else if (!ask.required) field.default = NO_ADAPTER;
+  // Not asked when the phone path was chosen, or when the phone path's adapter is all there is to
+  // choose from: the answer to "how people reach it" already said it.
+  if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
+  return {
+    view: {
+      id: adapterChoiceKey(ask.capability),
+      title: `Choose the ${ask.capability} adapter`,
+      help: adapters.map((adapter) => `${adapter.id}: ${adapter.title}. ${adapter.summary}`).join('\n'),
+      fields: [field],
+    },
+  };
+}
+
+interface StepGroup {
+  choices: ResolvedStep[];
+  adapterSteps: ResolvedStep[];
+}
+
+/**
+ * The order the phone path's own steps are asked in, whatever order the type lists the capabilities:
+ * the voice runtime, then the carrier account and the number, then the channel, whose step refers
+ * to the account already entered.
+ */
+const REACH_STEP_ORDER: readonly string[] = [VOICE_RUNTIME_CAPABILITY, NUMBERS_CAPABILITY, CHANNEL_CAPABILITY];
+
+/**
+ * The local voice adapter whose own steps the "browser voice" answer adds, or `undefined` when browser
+ * voice was not chosen, this build has no such adapter, or it is already the chosen voice runtime (its
+ * steps are then asked as that choice's own, once).
+ */
+export function localVoiceAdapter(registry: Registry, answers: Answers): AdapterDescriptor<string> | undefined {
+  if (!reachesByBrowserVoice(answers)) return undefined;
+  if (answers[adapterChoiceKey(VOICE_RUNTIME_CAPABILITY)] === LOCAL_VOICE_ADAPTER) return undefined;
+  return registry.byCapability(VOICE_RUNTIME_CAPABILITY).find((adapter) => adapter.id === LOCAL_VOICE_ADAPTER);
+}
+
+function resolve(
+  registry: Registry,
+  preset: TypePreset,
+  answers: Answers,
+  only?: string,
+): { steps: ResolvedStep[]; unavailable: string[] } {
+  // Two groups: the capabilities asked before the conversation steps (the model among them), and
+  // the ones that follow from how people reach the receptionist (channel, numbers, voice runtime).
+  const before: StepGroup = { choices: [], adapterSteps: [] };
+  const reach: StepGroup = { choices: [], adapterSteps: [] };
+  const reachSteps = new Map<string, ResolvedStep[]>();
+  const unavailable: string[] = [];
+  const byPhone = reachesByPhone(answers);
+  /** The phone path's own steps apply once its adapters are chosen. */
+  let stagesNumber = false;
+  let needsPublicAddress = false;
+  for (const ask of preset.asks) {
+    if (only !== undefined && ask.capability !== only) continue;
+    const adapters = registry.byCapability(ask.capability);
+    if (adapters.length === 0) {
+      unavailable.push(ask.capability);
+      continue;
+    }
+    const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
+    const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
+    group.choices.push(
+      choiceStep(ask, adapters, phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone }),
+    );
+    const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
+    if (chosen === undefined) continue;
+    const own = adapterAnswers(chosen.id, answers);
+    const steps = chosen.wizardSteps
+      .filter((step) => step.when === undefined || step.when(own))
+      .map((step) => adapterStep(chosen, step));
+    if (group === reach) reachSteps.set(ask.capability, steps);
+    else group.adapterSteps.push(...steps);
+    if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
+    if (
+      ask.capability === NUMBERS_CAPABILITY &&
+      chosen.wizardSteps.some((step) => step.fields.some((field) => field.name === NUMBER_CHOICE_FIELD)) &&
+      own[NUMBER_CHOICE_FIELD] !== undefined &&
+      own[NUMBER_CHOICE_FIELD] !== 'skip'
+    ) {
+      stagesNumber = true;
+    }
+  }
+  for (const capability of [
+    ...REACH_STEP_ORDER,
+    ...[...reachSteps.keys()].filter((c) => !REACH_STEP_ORDER.includes(c)),
+  ]) {
+    reach.adapterSteps.push(...(reachSteps.get(capability) ?? []));
+  }
+  // One capability reconfigured on its own: its choice and its adapter's steps, then review and apply.
+  if (only !== undefined) {
+    return {
+      steps: [
+        ...before.choices,
+        ...reach.choices,
+        ...before.adapterSteps,
+        ...reach.adapterSteps,
+        coreStep(REVIEW_STEP),
+        coreStep(APPLY_STEP),
+      ],
+      unavailable,
+    };
+  }
+  const browserVoice = localVoiceAdapter(registry, answers);
+  const browserVoiceSteps =
+    browserVoice === undefined
+      ? []
+      : browserVoice.wizardSteps
+          .filter((step) => step.when === undefined || step.when(adapterAnswers(browserVoice.id, answers)))
+          .map((step) => adapterStep(browserVoice, step));
+  return {
+    steps: [
+      coreStep(IDENTITY_STEP),
+      coreStep(TYPE_STEP),
+      ...before.choices,
+      ...before.adapterSteps,
+      coreStep(SCREENING_STEP),
+      coreStep(FORWARD_TARGET_STEP),
+      ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
+      coreStep(REACH_STEP),
+      ...browserVoiceSteps,
+      ...reach.choices,
+      ...reach.adapterSteps,
+      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
+      ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
+      coreStep(REVIEW_STEP),
+      coreStep(APPLY_STEP),
+      coreStep(VERIFY_STEP),
+    ],
+    unavailable,
+  };
+}
+
+/**
+ * Why `value` is not a usable answer to `field`, naming the field, or `undefined` when it is. The
+ * prompt, a scripted run and an answers document are all held to this one rule.
+ */
+export function fieldProblem(field: PlanField, value: AnswerValue): string | undefined {
+  if (value === undefined) return `${field.name} has no answer (${field.label}).`;
+  const empty = typeof value === 'string' && value.trim() === '';
+  if (empty && field.kind !== 'boolean') {
+    return field.required ? `${field.name} is required (${field.label}).` : undefined;
+  }
+  switch (field.kind) {
+    case 'secret':
+      return value === SECRET_PROVIDED
+        ? undefined
+        : `${field.name} is a protected value: type it at the prompt or name a file holding it as ${field.name}_FILE in an answers file. It is never given inline.`;
+    case 'boolean':
+      return typeof value === 'boolean' ? undefined : `${field.name} must be true or false.`;
+    case 'choice': {
+      const choices = field.choices ?? [];
+      return typeof value === 'string' && choices.includes(value)
+        ? undefined
+        : `${field.name} must be one of: ${choices.join(', ')}.`;
+    }
+    default:
+      return typeof value === 'string' ? undefined : `${field.name} must be text.`;
+  }
+}
+
+function problemsOf(step: ResolvedStep, answers: Answers): string[] {
+  const problems = step.view.fields.flatMap((field) => fieldProblem(field, answers[field.name]) ?? []);
+  if (problems.length > 0) return problems;
+  const failed = step.check?.(answers);
+  return failed === undefined ? [] : [`${step.view.id}: ${failed}`];
+}
+
+/**
+ * Builds the plan for these answers. The order is: identity, type; the adapter choice of every
+ * capability the type asks about that is not part of how people reach the receptionist, then those
+ * adapters' own steps (the model's among them); screening; the forward target; recording, for a
+ * type that records; how people reach it; the browser voice steps when that was chosen; the choices
+ * and steps of the channel, numbers and voice runtime adapters; the number and the public address
+ * when the phone path was chosen; review, apply, verify. A path not chosen adds no step. A step
+ * with nothing to answer is never `next`: review, apply and verify are carried out by the runner
+ * once `next` is `null`.
+ *
+ * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
+ * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
+ */
+export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers, only?: string): WizardPlan {
+  const { steps, unavailable } = resolve(registry, preset, answers, only);
+  const next = steps.find((step) => problemsOf(step, answers).length > 0);
+  return { steps: steps.map((step) => step.view), next: next?.view ?? null, unavailable };
+}
+
+/**
+ * Why one step of the plan cannot be taken as answered: one line per field without a usable answer,
+ * or the step's own check when every field has one. Empty when the step is complete or not in the plan.
+ */
+export function stepProblems(
+  registry: Registry,
+  preset: TypePreset,
+  stepId: string,
+  answers: Answers,
+  only?: string,
+): string[] {
+  const step = resolve(registry, preset, answers, only).steps.find((candidate) => candidate.view.id === stepId);
+  return step === undefined ? [] : problemsOf(step, answers);
+}

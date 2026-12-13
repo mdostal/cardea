@@ -1,15 +1,22 @@
 // The operations layer (D27, R0.18). Every operator action is one `Operation` in one registry; the CLI,
 // the operator API and the MCP server (F6b) are thin surfaces over it. Operations live in the
 // application, never in the engine.
+import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { ZodTypeAny, z } from 'zod';
+import type { CallRecordsAccess } from '../calls/records.js';
+import type { TalkSessions } from '../channels/local/types.js';
+import type { LiveCallsAccess } from '../events/live-calls.js';
+import type { UntrustedSource } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
-import type { AuditActor } from '../log/audit.js';
+import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 
-/** What a caller may do: `read` looks, `write` changes a receptionist or the instance, `admin` changes access. */
-export const OPERATION_SCOPES = ['read', 'write', 'admin'] as const;
-export type OperationScope = (typeof OPERATION_SCOPES)[number];
+import type { OperationScope } from './scopes.js';
+
+export type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from '../calls/records.js';
+export type { TalkOutcome, TalkSessions, TalkTurn } from '../channels/local/types.js';
+export { OPERATION_SCOPES, type OperationScope } from './scopes.js';
 
 /** The surface a call came through. */
 export type OperationVia = 'cli' | 'api' | 'mcp';
@@ -17,11 +24,90 @@ export type OperationVia = 'cli' | 'api' | 'mcp';
 /** Something the instance home holds; `init` says which ones it created and which already existed. */
 export type InitItem = 'home' | 'registry' | 'operator token' | 'receptionist';
 
-export type InitResult =
-  | { ok: true; home: HomePath; slug: Slug; created: readonly InitItem[]; existed: readonly InitItem[] }
+/** What a setup run reports besides what it created. Absent when no setup ran (the receptionist existed). */
+export interface SetupNotes {
+  /** The capabilities the receptionist's type asks about that no adapter serves in this version. */
+  unavailable?: readonly string[];
+  /** What the check after setup found wrong, one line each; empty when the receptionist is in order. */
+  problems?: readonly string[];
+  /**
+   * Where the phone path stands, when the answers asked for one: `ready`, or `pending` when the
+   * number could not be found, bought or bound. A pending phone path keeps the receptionist.
+   */
+  phone?: PhoneSetupNote;
+}
+
+/** What phone setup did, in Cardea's own words; no number, address or credential. */
+export interface PhoneSetupNote {
+  state: 'ready' | 'pending';
+  lines: readonly string[];
+}
+
+/** A number on offer, with the monthly price exactly as the carrier reported it, when it did. */
+export interface NumberOfferView {
+  e164: string;
+  locality?: string;
+  monthlyPrice?: { amount: string; currency: string };
+}
+
+/**
+ * One receptionist's carrier numbers, for the `numbers.*` operations. Each call fails with an Error
+ * whose message Cardea wrote (never the carrier's own text, never a credential).
+ */
+export interface PhoneNumberServices {
+  search(
+    home: HomePath,
+    slug: Slug,
+    query: { country: string; areaCode?: string; contains?: string; limit: number },
+  ): Promise<NumberOfferView[]>;
+  /** At most one purchase per receptionist: a number it has or the account owns is used, not bought. */
+  buy(
+    home: HomePath,
+    slug: Slug,
+    wanted: { e164: string; country: string },
+    by: ChangeBy,
+  ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
+  bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+}
+
+/** How callers reach this install: the configured provider and whether an address is stored. */
+export interface TunnelStatus {
+  provider?: string;
+  publicBaseUrl?: string;
+  findings: readonly { id: string; level: 'ok' | 'warn' | 'fail'; message: string }[];
+}
+
+export type PhoneSetupResult =
+  | { ok: true; receptionist: Slug; state: 'ready' | 'pending'; lines: readonly string[] }
   | { ok: false; reason: string };
 
-export type CreateResult = { ok: true; slug: Slug; recovered: boolean } | { ok: false; reason: string };
+/** `recovered` is present only when `init` adopted something a crashed run left behind. */
+export type InitResult =
+  | ({
+      ok: true;
+      home: HomePath;
+      slug: Slug;
+      created: readonly InitItem[];
+      existed: readonly InitItem[];
+      recovered?: readonly InitItem[];
+    } & SetupNotes)
+  | { ok: false; reason: string };
+
+export type CreateResult = ({ ok: true; slug: Slug; recovered: boolean } & SetupNotes) | { ok: false; reason: string };
+
+/**
+ * One setup run as an operation hands it over: the answers document (identity, type, recording,
+ * adapter choices and the chosen adapters' own fields, keyed like the wizard's plan) and who runs it.
+ */
+export interface SetupRequest {
+  answers: Answers;
+  /**
+   * Protected values a person typed at the terminal, keyed like their fields. They are never part
+   * of the answers, and an API or MCP call has none.
+   */
+  secrets?: ReadonlyMap<string, Secret>;
+  by: { actor: AuditActor; via: OperationVia };
+}
 
 export interface ReceptionistSummary {
   slug: Slug;
@@ -29,33 +115,271 @@ export interface ReceptionistSummary {
   state: ReceptionistState;
 }
 
+/** One receptionist as `status.get` and `GET /api/v1/status` show it. */
+export interface ReceptionistStatus {
+  slug: string;
+  brand: string;
+  state: ReceptionistState;
+  /** Why a blocked receptionist cannot be used: a short code, never a path or a secret. */
+  reason?: string;
+}
+
+/** One row of `adapters list`: an adapter under its capability, or a capability that has none. */
+export interface AdapterListEntry {
+  capability: string;
+  /** Null for a capability with no adapter in this build. */
+  adapter: string | null;
+  title: string | null;
+  /** `active` is the one in use, `alternative` is registered beside it, `unavailable` cannot be used yet. */
+  state: 'active' | 'alternative' | 'unavailable';
+}
+
+export interface AdapterListing {
+  /** Every capability id, the engine's first. */
+  capabilities: readonly string[];
+  adapters: AdapterListEntry[];
+}
+
+/** What `adapters show` prints of one adapter: names and descriptions only, never a value. */
+export interface AdapterDetails {
+  adapter: string;
+  capability: string;
+  title: string;
+  summary: string;
+  firstParty: boolean;
+  settingsVersion: number;
+  settings: { field: string; type: string; required: boolean }[];
+  /** The names the adapter declared for its protected values, with their purpose. */
+  declared: { name: string; purpose: string; required: boolean; receptionistOnly: boolean }[];
+  wizardSteps: { step: string; title: string; fields: string[] }[];
+}
+
+export interface AdapterCheckFinding {
+  level: DoctorFinding['level'];
+  message: string;
+  fix?: string;
+}
+
+export type AdapterCheckResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      capability: string;
+      /** The adapter in use, or null when the capability has none for this receptionist. */
+      adapter: string | null;
+      /** `skipped` when the adapter declares no probe name or the capability has no adapter. */
+      probe: 'ok' | 'failed' | 'skipped';
+      findings: AdapterCheckFinding[];
+    }
+  | { ok: false; reason: string };
+
+/** The adapter functions of the core (f4-adapters-cli-doctor), built by the composition root. */
+export interface AdapterServices {
+  listAdapters(home: HomePath): Promise<AdapterListing>;
+  showAdapter(home: HomePath, adapterId: string): Promise<AdapterDetails | undefined>;
+  /** Runs the adapter's doctor and, where it declares the probe name, a set, read and delete of it. */
+  checkAdapter(home: HomePath, input: { slug: Slug; capability: string }): Promise<AdapterCheckResult>;
+}
+
+/** What `wizard.next` reads of this build and this home (ui-wizard-settings). */
+export interface WizardServices {
+  /** The adapter registry the terminal wizard builds its plan from. */
+  readonly registry: Registry;
+  /**
+   * True when the receptionist's own key, or the install default, holds a value for this adapter
+   * field. Says only whether one is held; the value never leaves the secret store.
+   */
+  secretPresent(home: HomePath, key: { slug: Slug; adapterId: string; name: string }): Promise<boolean>;
+}
+
+/** Who makes a settings change, for its audit row. `confirmedVia` is absent when nothing was confirmed. */
+export interface ChangeBy {
+  actor: AuditActor;
+  via: OperationVia;
+  confirmedVia?: ConfirmedVia;
+}
+
+/** What `settings show` prints: one row per setting, then the adapter of every capability. No secret. */
+export interface SettingsView {
+  receptionist: Slug;
+  /** Bumped by every change; 0 when the receptionist has no stored settings yet. */
+  revision: number;
+  settings: { setting: string; value: string | number | boolean }[];
+  adapters: { capability: string; adapter: string | null; settings: string }[];
+}
+
+type Refused = { ok: false; reason: string };
+
+export type SettingsShowResult = ({ ok: true } & SettingsView) | Refused;
+
+export type SettingsChangeResult =
+  { ok: true; receptionist: Slug; setting: string; changed: boolean; revision: number } | Refused;
+
+/** One `settings wizard` run: one capability of one receptionist, its answers and the values typed for it. */
+export interface SettingsWizardRequest {
+  slug: Slug;
+  capability: string;
+  /** The answers of that capability's steps only: its adapter choice and the chosen adapter's own fields. */
+  answers: Answers;
+  /** Protected values handed over beside the answers, keyed like their fields. */
+  secrets?: ReadonlyMap<string, Secret>;
+  /** Who runs it; replacing the adapter in use needs `confirmedVia` (B5.15). */
+  by: ChangeBy;
+}
+
+export type SettingsWizardResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      capability: string;
+      /** The adapter the capability uses now, or null for none. */
+      adapter: string | null;
+      changed: boolean;
+      revision: number;
+    }
+  | Refused;
+
+export type InstallShowResult = { ok: true; public_base_url: string | null } | Refused;
+
+export type InstallSetResult = { ok: true; setting: string; changed: boolean } | Refused;
+
+/** The settings functions of the core (f5-settings-model), built in cli/services.ts over the adapter registry. */
+export interface SettingsServices {
+  showSettings(home: HomePath, slug: Slug): Promise<SettingsShowResult>;
+  /** Sets one setting from its text form. Raising `level` or `may_respond` needs `by.confirmedVia`. */
+  setSetting(
+    home: HomePath,
+    input: { slug: Slug; key: string; value: string },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  /** Sets or clears (`adapter: null`) the adapter of a capability. Replacing one needs `by.confirmedVia`. */
+  setAdapter(
+    home: HomePath,
+    input: { slug: Slug; capability: string; adapter: string | null; settings?: Record<string, unknown> },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  showInstallSettings(home: HomePath): Promise<InstallShowResult>;
+  setInstallSetting(home: HomePath, input: { key: string; value: string }, by: ChangeBy): Promise<InstallSetResult>;
+}
+
+/**
+ * The recording of one receptionist's live calls, from the process that runs them
+ * (s1-recording-minimum). Stop only: nothing starts a recording mid-call.
+ */
+export interface RecordingStopAccess {
+  /** `not_live` for a session this receptionist does not have live (a finished call, or another receptionist's). */
+  stop(sessionId: string, by: { via: OperationVia }): Promise<'stopped' | 'already_stopped' | 'not_live'>;
+}
+
 /**
  * The core functions operation handlers call. Declared here and supplied by `core/` (f2-init-commands),
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
-export interface OperationServices {
-  initInstance(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<InitResult>;
-  createReceptionist(home: HomePath, input: { slug: Slug; brand: string; blurb: string }): Promise<CreateResult>;
+export interface OperationServices extends AdapterServices, SettingsServices {
+  /** Runs the setup wizard on the answers, with no terminal, and creates what the instance is missing. */
+  initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
+  /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
+  createReceptionist(home: HomePath, request: SetupRequest): Promise<CreateResult>;
+  /**
+   * Runs the steps of one capability of an existing receptionist on the answers, with no terminal,
+   * and applies them: that capability's adapter choice and settings, and its protected values.
+   */
+  settingsWizard(home: HomePath, request: SettingsWizardRequest): Promise<SettingsWizardResult>;
   listReceptionists(home: HomePath): Promise<ReceptionistSummary[]>;
+  /** Opens every receptionist and reports each as ready, or blocked with the reason. */
+  receptionistStatus(home: HomePath): Promise<ReceptionistStatus[]>;
+  /** Replaces the operator token and writes the `token_rotated` audit row; returns the new token's id, never the token. */
+  rotateOperatorToken(home: HomePath): Promise<{ tokenId: string }>;
+  /** The calls and messages of one registered receptionist; fails with a fix when it cannot open. */
+  callRecords(home: HomePath, slug: Slug): Promise<CallRecordsAccess>;
+  /**
+   * The local talk sessions; only the long-running operator service holds them. Absent in a one-shot
+   * CLI process, where the talk operations fail naming the fix.
+   */
+  talk?: TalkSessions;
+  /**
+   * The live calls of one receptionist, from the process that runs them (ui-event-store-ops).
+   * Absent in a process that runs no calls (the CLI): it then has no live sessions.
+   */
+  liveCalls?(home: HomePath, slug: Slug): Promise<LiveCallsAccess>;
+  /**
+   * The recording stop of one receptionist's live calls (s1-recording-minimum). Absent in a process
+   * that runs no calls (the CLI), where `calls.recording.stop` fails naming why.
+   */
+  recording?(home: HomePath, slug: Slug): Promise<RecordingStopAccess>;
+  /**
+   * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
+   * the number (at most once) and binds it. Absent where the build has no phone path wired.
+   */
+  finishPhoneSetup?(home: HomePath, slug: Slug, by: ChangeBy): Promise<PhoneSetupResult>;
+  /** The carrier numbers of a receptionist; absent where the build has no phone path wired. */
+  phoneNumbers?: PhoneNumberServices;
+  /** How callers reach this install, from the stored install settings; offline. */
+  tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
+  /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
+  wizard?: WizardServices;
+  /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
+  doctor(home: HomePath): Promise<DoctorFinding[]>;
+  /**
+   * Writes an install-level `system_audit` row about browser sessions (ui-auth-session). Absent in a
+   * stub: the session change is then made without the row.
+   */
+  recordUiAudit?(home: HomePath, kind: UiAuditKind): Promise<void>;
 }
+
+/** The `system_audit` kinds about browser sessions. */
+export type UiAuditKind = 'ui_pairing_locked' | 'ui_session_created' | 'ui_session_revoked';
 
 export interface OperationContext {
   readonly home: HomePath;
   readonly actor: AuditActor;
   readonly via: OperationVia;
+  /** How the caller confirmed this call, when it did; a handler passes it on to the audit row. */
+  readonly confirmedVia?: ConfirmedVia;
+  /**
+   * Protected values a person typed at the terminal for this call, keyed like the setup fields
+   * they answer. Only the CLI sets it; they are never part of an operation's input or output.
+   */
+  readonly secrets?: ReadonlyMap<string, Secret>;
   readonly services: OperationServices;
+  /**
+   * The scopes the caller's token holds. Absent for the CLI run by the operator, who holds every
+   * scope. A handler uses it to withhold sensitive fields from an operation a `read` token may call.
+   */
+  readonly scopes?: readonly OperationScope[];
+}
+
+/** True when the caller may read sensitive fields (transcripts, caller records). */
+export function maySeeSensitive(ctx: OperationContext): boolean {
+  return ctx.scopes === undefined || ctx.scopes.includes('read_sensitive');
+}
+
+/**
+ * Marks an operation whose input is a setup answers document. The CLI may then ask a person for
+ * the answers the flags left out before it calls the operation; `answers` and `input` translate
+ * between the operation's input fields and the keys of the answers document.
+ */
+export interface OperationSetup {
+  answers(input: Readonly<Record<string, unknown>>): Answers;
+  input(answers: Answers): Record<string, unknown>;
+  /**
+   * `capability` for an operation that reconfigures one capability of an existing receptionist:
+   * the answers then hold `slug` and `capability` beside that capability's own answers. Absent for setup.
+   */
+  wizard?: 'capability';
 }
 
 /**
  * An operation needing confirmation. `required` decides from the input whether this call needs it,
  * `describe` says what will happen (static wording plus validated input, never secret), and
  * `scriptable: false` means a script (`--yes`, an API or MCP call) cannot give it: a person must.
+ * It may be decided from the input, where one operation changes both kinds of setting.
  */
 export interface OperationConfirm<I> {
   required(input: I): boolean;
   describe(input: I): string;
-  scriptable: boolean;
+  scriptable: boolean | ((input: I) => boolean);
 }
 
 export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
@@ -66,9 +390,21 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   input: I;
   /** Never holds a secret value. An optional `next` string is the next command to run. */
   output: O;
+  surfaces: Record<OperationVia, boolean>;
+  slugArg?: string;
+  class?: 'approval_required';
+  /** Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys. */
+  approvalRequiredWhen?: (input: z.infer<I>) => boolean;
+  /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
+  approvalRequiredWhenLabel?: string;
+  /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
+  outputByteCap?: number;
   /** Never empty. Mutating operations need `write` or `admin`. */
   scopes: readonly OperationScope[];
+  /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */
+  mutates: boolean;
   confirm?: OperationConfirm<z.infer<I>>;
+  setup?: OperationSetup;
   handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;
 }
 
@@ -83,6 +419,8 @@ export interface InvokeOptions {
 export interface OperationRegistry {
   readonly operations: readonly AnyOperation[];
   get(name: string): AnyOperation | undefined;
+  /** Returns the marked untrusted JSON paths and sources for `operationName` (B6b.16). */
+  untrustedPaths(operationName: string): { path: string; source: UntrustedSource }[];
   /**
    * Parses `input` with the operation's schema, enforces its confirmation, runs the handler and
    * parses the result with the output schema, so nothing outside the declared output leaves.

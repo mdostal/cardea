@@ -1,9 +1,69 @@
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
+import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
+import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
+import { callsListOperation, callsShowOperation } from './ops/calls.js';
+import { callsRecordingStopOperation } from './ops/calls-recording.js';
+import { doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
+import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
+import {
+  numbersBindOperation,
+  numbersBuyOperation,
+  numbersSearchOperation,
+  tunnelStatusOperation,
+} from './ops/numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import {
+  settingsAdapterOperation,
+  settingsInstallSetOperation,
+  settingsInstallShowOperation,
+  settingsSetOperation,
+  settingsShowOperation,
+  settingsWizardOperation,
+} from './ops/settings.js';
+import { statusGetOperation } from './ops/status.js';
+import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
+import { tokenRotateOperation } from './ops/token.js';
+import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
+import { wizardNextOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
 
-export const ALL_OPERATIONS = [initOperation, receptionistAddOperation, receptionistListOperation] as const;
+export const ALL_OPERATIONS = [
+  initOperation,
+  receptionistAddOperation,
+  receptionistListOperation,
+  adaptersListOperation,
+  adaptersShowOperation,
+  adaptersCheckOperation,
+  settingsShowOperation,
+  settingsSetOperation,
+  settingsAdapterOperation,
+  settingsWizardOperation,
+  settingsInstallShowOperation,
+  settingsInstallSetOperation,
+  statusGetOperation,
+  doctorRunOperation,
+  tokenRotateOperation,
+  messagesListOperation,
+  messagesShowOperation,
+  messagesMarkReadOperation,
+  callsListOperation,
+  callsShowOperation,
+  callsLiveListOperation,
+  callsEventsOperation,
+  uiSessionsListOperation,
+  uiSessionsRevokeOperation,
+  callsRecordingStopOperation,
+  wizardNextOperation,
+  numbersSearchOperation,
+  numbersBuyOperation,
+  numbersBindOperation,
+  tunnelStatusOperation,
+  talkStartOperation,
+  talkSayOperation,
+  talkEndOperation,
+  talkVoiceOperation,
+] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

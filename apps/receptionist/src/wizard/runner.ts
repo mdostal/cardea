@@ -1,0 +1,270 @@
+// The wizard runner (R0.16, B6.2): walks the plan and hands the finished answers to `apply`. It has
+// two front ends over one plan and one set of rules. The interactive one asks through a prompter (the
+// terminal one is cli/prompt.ts); the scripted one, behind `--yes` and `--answers <file>`, asks nothing
+// and fails naming the field that has no usable answer. `apply` and `verify` are passed in, so the
+// runner knows nothing of the store.
+//
+// A protected value is never an answer. At the prompt it arrives as a `Secret` and is kept beside the
+// answers; a scripted run takes it from the `secrets` map its caller read from files. Either way the
+// answers document holds only the marker that the value is held.
+import type { Answers, Registry, Secret } from '@cardea/conversation';
+import { NOT_AVAILABLE } from '../capabilities.js';
+import {
+  type AnswerValue,
+  buildWizardPlan,
+  fieldProblem,
+  type PlanField,
+  type PlanStep,
+  SECRET_PROVIDED,
+  stepProblems,
+  type TypePreset,
+  type WizardPlan,
+} from './plan.js';
+import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines } from './steps/core.js';
+
+/** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
+export interface WizardApplyInput {
+  answers: Answers;
+  secrets: ReadonlyMap<string, Secret>;
+}
+
+/** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
+export type WizardApplyOutcome = { ok: true; lines?: readonly string[] } | { ok: false; reason: string };
+
+/** Creates what the answers describe. f6-apply-rollback supplies it. */
+export type ApplyWizard = (input: WizardApplyInput) => Promise<WizardApplyOutcome>;
+
+/** Checks the result after apply (the receptionist's `doctor`). Optional until apply exists. */
+export type VerifyWizard = (answers: Answers) => Promise<{ ok: boolean; lines: readonly string[] }>;
+
+/** Thrown by a prompter when the operator leaves the wizard (Ctrl-C, Esc). */
+export class WizardCancelled extends Error {
+  constructor() {
+    super('Setup was cancelled. Nothing was created.');
+    this.name = 'WizardCancelled';
+  }
+}
+
+/** What the interactive front end needs from a terminal. cli/prompt.ts is the implementation. */
+export interface WizardPrompter {
+  /** Shows a step's title and help before its questions. */
+  step(title: string, help?: string): void;
+  /** Shows plain lines: a notice, the review page, a result. */
+  say(lines: readonly string[]): void;
+  /** Shows why the last answers were not taken. */
+  problem(lines: readonly string[]): void;
+  /** Asks one `text`, `choice` or `boolean` field. `validate` returns why a value is not usable. */
+  ask(field: PlanField, validate: (value: string | boolean) => string | undefined): Promise<string | boolean>;
+  /** Asks one `secret` field without showing it. `undefined` means it was left empty. */
+  askSecret(field: PlanField): Promise<Secret | undefined>;
+  confirm(message: string): Promise<boolean>;
+}
+
+/** A run that reconfigures one capability of an existing receptionist of type `preset` (B6.8). */
+export interface WizardScope {
+  preset: TypePreset;
+  capability: string;
+}
+
+export interface WizardRunOptions {
+  registry: Registry;
+  /** Set to run only one capability's steps; the answers then hold no identity, type or recording. */
+  scope?: WizardScope;
+  /** True behind `--yes` and `--answers`: nothing is asked. */
+  scripted: boolean;
+  /** Answers already given: flags, or an answers document. */
+  answers?: Answers;
+  /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
+  secrets?: ReadonlyMap<string, Secret>;
+  /** Required unless `scripted`. */
+  prompter?: WizardPrompter;
+  /** Where a scripted run reports its lines. */
+  say?(line: string): void;
+  apply: ApplyWizard;
+  verify?: VerifyWizard;
+}
+
+export type WizardRunResult =
+  { ok: true; answers: Answers; verified: boolean; lines: string[] } | { ok: false; reason: string; cancelled?: true };
+
+/** The one setting setup never raises (conservative automation): responding is turned on by a person, afterwards. */
+const MAY_RESPOND = /(^|\.)may_respond$/;
+
+function mayRespondProblem(answers: Answers): string | undefined {
+  const key = Object.keys(answers).find((name) => MAY_RESPOND.test(name) && answers[name] !== false);
+  return key === undefined
+    ? undefined
+    : `${key} cannot be set during setup, by a flag, --yes or an answers file. A new receptionist never responds on its own; turn responding on yourself after setup.`;
+}
+
+/** The plan of these answers: the whole setup, or the one capability of the run's scope. */
+function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
+  return opts.scope === undefined
+    ? buildWizardPlan(opts.registry, presetOf(answers), answers)
+    : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability);
+}
+
+function problemsFor(opts: WizardRunOptions, stepId: string, answers: Answers): string[] {
+  return opts.scope === undefined
+    ? stepProblems(opts.registry, presetOf(answers), stepId, answers)
+    : stepProblems(opts.registry, opts.scope.preset, stepId, answers, opts.scope.capability);
+}
+
+function unavailableLines(capabilities: readonly string[]): string[] {
+  return capabilities.map((capability) => `${capability}: ${NOT_AVAILABLE}`);
+}
+
+function failure(step: string, problems: readonly string[]): WizardRunResult {
+  return { ok: false, reason: `Setup stopped at ${step}: ${problems.join(' ')} Nothing was created.` };
+}
+
+async function finish(
+  opts: WizardRunOptions,
+  answers: Answers,
+  secrets: ReadonlyMap<string, Secret>,
+  steps: readonly PlanStep[],
+  say: (lines: readonly string[]) => void,
+): Promise<WizardRunResult> {
+  // Only the protected values of fields in the final plan reach apply.
+  const fields = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
+  const held = new Map([...secrets].filter(([key]) => fields.has(key) && answers[key] === SECRET_PROVIDED));
+  const lines: string[] = [];
+  const applied = await opts.apply({ answers, secrets: held });
+  if (!applied.ok) return { ok: false, reason: `Setup failed at ${APPLY_STEP_ID}: ${applied.reason}` };
+  lines.push(...(applied.lines ?? []));
+  let verified = true;
+  if (opts.verify !== undefined) {
+    const result = await opts.verify(answers);
+    verified = result.ok;
+    lines.push(...result.lines);
+  }
+  if (lines.length > 0) say(lines);
+  return { ok: true, answers, verified, lines };
+}
+
+async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
+  const given = opts.answers ?? {};
+  const secrets = opts.secrets ?? new Map<string, Secret>();
+  const say = (lines: readonly string[]) => {
+    for (const line of lines) opts.say?.(line);
+  };
+
+  const answers: Record<string, AnswerValue> = { ...given };
+  for (;;) {
+    const plan = planFor(opts, answers);
+    // A protected value comes from the `secrets` map only: whatever the document holds for one is refused.
+    for (const step of plan.steps) {
+      for (const field of step.fields) {
+        if (field.kind !== 'secret') continue;
+        const inline = given[field.name];
+        if (inline !== undefined && inline !== '') return failure(step.id, [fieldProblem(field, 'inline') ?? '']);
+        if (secrets.has(field.name)) answers[field.name] = SECRET_PROVIDED;
+      }
+    }
+    const step = planFor(opts, answers).next;
+    if (step === null) {
+      say(unavailableLines(plan.unavailable));
+      return finish(opts, answers, secrets, plan.steps, say);
+    }
+    // Fill what the run may fill on its own: a declared default, or "left empty" for an optional field.
+    // A `suggested` value is never taken: such a field has to be answered.
+    for (const field of step.fields) {
+      if (answers[field.name] !== undefined) continue;
+      if (field.default !== undefined) answers[field.name] = field.default;
+      else if (!field.required && field.kind !== 'boolean') answers[field.name] = '';
+    }
+    // The step was `next` because something was missing; if it still is, the run stops here.
+    const problems = problemsFor(opts, step.id, answers);
+    if (problems.length > 0) return failure(step.id, problems);
+  }
+}
+
+async function askStep(
+  opts: WizardRunOptions,
+  prompter: WizardPrompter,
+  step: PlanStep,
+  answers: Record<string, AnswerValue>,
+  secrets: Map<string, Secret>,
+): Promise<void> {
+  // A step answered in full beforehand (flags) is not shown; one with nothing to ask is only shown.
+  if (step.fields.length > 0 && problemsFor(opts, step.id, answers).length === 0) return;
+  // A step whose every question is answered silently (an adapter the earlier answers already chose)
+  // is not shown either: there is nothing for the person to read or decide.
+  const silentOnly = step.fields.length > 0 && step.fields.every((f) => f.silent === true && f.default !== undefined);
+  if (!silentOnly) prompter.step(step.title, step.help);
+  for (;;) {
+    for (const field of step.fields) {
+      // An answer given beforehand (a flag) stands when it is usable; a silent field is never asked.
+      if (answers[field.name] !== undefined && fieldProblem(field, answers[field.name]) === undefined) continue;
+      if (field.silent === true) {
+        if (field.default !== undefined) answers[field.name] = field.default;
+      } else if (field.kind === 'secret') {
+        const secret = await prompter.askSecret(field);
+        if (secret === undefined) {
+          secrets.delete(field.name);
+          answers[field.name] = '';
+        } else {
+          secrets.set(field.name, secret);
+          answers[field.name] = SECRET_PROVIDED;
+        }
+      } else {
+        answers[field.name] = await prompter.ask(field, (value) => fieldProblem(field, value));
+      }
+    }
+    const problems = problemsFor(opts, step.id, answers);
+    if (problems.length === 0) return;
+    prompter.problem(problems);
+    // Ask the step again from nothing, so no unusable answer is carried forward.
+    for (const field of step.fields) {
+      delete answers[field.name];
+      secrets.delete(field.name);
+    }
+  }
+}
+
+async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter): Promise<WizardRunResult> {
+  const answers: Record<string, AnswerValue> = { ...opts.answers };
+  const secrets = new Map<string, Secret>();
+  const visited = new Set<string>();
+  for (;;) {
+    // The plan is rebuilt after every step: an answer can add steps (an adapter's) or hide them.
+    const plan = planFor(opts, answers);
+    const step = plan.steps.find((candidate) => !visited.has(candidate.id));
+    if (step === undefined || step.id === APPLY_STEP_ID) {
+      return finish(opts, answers, secrets, plan.steps, (lines) => prompter.say(lines));
+    }
+    visited.add(step.id);
+    if (step.id === REVIEW_STEP_ID) {
+      prompter.step(step.title, step.help);
+      prompter.say([...reviewLines(plan.steps, answers), ...unavailableLines(plan.unavailable)]);
+      const question =
+        opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
+      if (!(await prompter.confirm(question))) throw new WizardCancelled();
+      continue;
+    }
+    // A protected value is typed at the prompt: nothing handed in beforehand stands for one.
+    for (const field of step.fields) {
+      if (field.kind === 'secret' && !secrets.has(field.name)) delete answers[field.name];
+    }
+    await askStep(opts, prompter, step, answers, secrets);
+  }
+}
+
+/**
+ * Runs the wizard to the end: every step answered, then apply, then verify. A scripted run asks
+ * nothing; it takes declared defaults, refuses a missing or unusable answer naming the field, and can
+ * neither skip the recording question nor set `may_respond`. Apply runs once, and only when every
+ * step is answered; on any refusal or cancellation nothing was created.
+ */
+export async function runWizard(opts: WizardRunOptions): Promise<WizardRunResult> {
+  const refused = mayRespondProblem(opts.answers ?? {});
+  if (refused !== undefined) return { ok: false, reason: `${refused} Nothing was created.` };
+  if (opts.scripted) return runScripted(opts);
+  if (opts.prompter === undefined) throw new Error('runWizard: an interactive run needs a prompter');
+  try {
+    return await runInteractive(opts, opts.prompter);
+  } catch (error) {
+    if (error instanceof WizardCancelled) return { ok: false, reason: error.message, cancelled: true };
+    throw error;
+  }
+}
