@@ -23,7 +23,11 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
 
         for (const op of ops.operations) {
           if (!op.surfaces.api || EXCLUSIONS.some((e) => e.name === op.name && !e.api)) continue;
-          if (op.name === 'status.get') registerStatusAlias(app, op, deps);
+          if (op.name === 'status.get') {
+            registerStatusAlias(app, op.output, async () =>
+              op.handler(createOperationContext({ ...deps, via: 'api' }), op.input.parse({})),
+            );
+          }
           app.post(
             `/operations/${op.name}`,
             {
