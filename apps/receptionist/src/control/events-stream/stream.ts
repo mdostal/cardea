@@ -113,8 +113,7 @@ export function createEventStream(deps: EventStreamDeps): EventStreams {
   const open = new Set<{ tokenId: string; scopeId: string; close(): void }>();
   let disposed = false;
 
-  const countWhere = (pred: (s: { tokenId: string; scopeId: string }) => boolean) =>
-    [...open].filter(pred).length;
+  const countWhere = (pred: (s: { tokenId: string; scopeId: string }) => boolean) => [...open].filter(pred).length;
 
   /** What the journal, then the store, holds after `afterSeq`, oldest first. */
   async function replay(req: OpenStreamRequest, afterSeq: number): Promise<FrameEvent[]> {

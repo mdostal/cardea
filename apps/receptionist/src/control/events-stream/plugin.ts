@@ -12,7 +12,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { EVENT_ID_PATTERN } from '../../events/types.js';
 import { bearerToken, tokensMatch } from '../../http/auth.js';
-import { OPERATION_SCOPES, type OperationScope } from '../../operations/types.js';
+import { OPERATION_SCOPES, type OperationScope } from '../../operations/scopes.js';
 import { parseSlug } from '../../store/slug.js';
 import { parseLastEventId } from './frames.js';
 import type { EventStreams, StreamSink } from './stream.js';

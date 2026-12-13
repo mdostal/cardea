@@ -56,8 +56,8 @@ function publicEventImports(src: string): string[] {
   return findings;
 }
 
-/** Directories of the application the public listener must not reach (B3.5). */
-const FORBIDDEN_DIRS = ['store', 'adapters', 'capabilities'];
+/** Directories of the application the public listener must not reach (B3.5), and the operator event stream (ui-sse-stream). */
+const FORBIDDEN_DIRS = ['store', 'adapters', 'capabilities', join('control', 'events-stream')];
 
 /** Single modules it must not reach: the capability list, and the composition root that builds the registry and the resolver. */
 const FORBIDDEN_MODULES = ['capabilities', join('core', 'main'), join('core', 'adapters')];
@@ -200,6 +200,7 @@ function plantedTree(files: Record<string, string>): string {
     'core/main.ts': "import { ADAPTERS } from '../adapters/index.js';\nexport const mechanism = ADAPTERS;\n",
     'core/listen-config.ts': 'export const DEFAULT_PORT = 8752;\n',
     'http/helper.ts': 'export const helper = 1;\n',
+    'control/events-stream/index.ts': 'export const registerEventsStreamRoute = 1;\n',
     ...files,
   };
   for (const [path, contents] of Object.entries(all)) {
@@ -231,6 +232,16 @@ describe('R0.7 listeners and trust boundary', () => {
       'an adapter, from a route file',
       'public/routes/hook.ts',
       "import type { A } from '../../adapters/numbers/twilio/adapter.js';\nexport type B = A;\n",
+    ],
+    [
+      'the operator event stream',
+      'http/public.ts',
+      "import { registerEventsStreamRoute } from '../control/events-stream/index.js';\nexport { registerEventsStreamRoute };\n",
+    ],
+    [
+      'the operator event stream, through a route file',
+      'public/routes/hook.ts',
+      "import type { EventStreams } from '../../control/events-stream/stream.js';\nexport type E = EventStreams;\n",
     ],
     [
       'a path outside the application',

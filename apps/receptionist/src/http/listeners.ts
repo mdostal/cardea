@@ -1,8 +1,8 @@
 // The startup sequence of the two listeners (R0.7). Everything it needs from outside `http/` is
 // injected by the composition root, so no file here imports a store.
 import type { FastifyInstance } from 'fastify';
-import type { EventStreams } from '../control/events-stream/index.js';
 import type { Logger } from 'pino';
+import type { EventStreams } from '../control/events-stream/index.js';
 import { assertSeparateListeners, type ListenConfig } from '../core/listen-config.js';
 import { version } from '../core/version.js';
 import { PUBLIC_LISTENER_ENABLED } from '../log/audit.js';

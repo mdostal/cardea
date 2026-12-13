@@ -4,6 +4,8 @@ import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { pino } from 'pino';
 import { afterEach } from 'vitest';
+import { createEventStream, type EventStreams } from '../../src/control/events-stream/index.js';
+import { createEventBus, createLiveJournal, LIVE_JOURNAL_DEFAULTS } from '../../src/events/index.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import type { StatusEntry } from '../../src/http/routes/status.js';
 import { createLogger, type Logger } from '../../src/log/logger.js';
@@ -60,22 +62,38 @@ export function captureRawLogger(): { log: Logger; lines: string[]; text(): stri
   return { log, lines, text: () => lines.join('') };
 }
 
-/** An operator listener with the status route, checked against `TOKEN` unless told otherwise. */
+/** A stream registry over its own bus and journal, as `main.ts` builds one. */
+export function eventStreams(): EventStreams & { close(): void } {
+  const bus = createEventBus({ clock: { now: () => Date.now() } });
+  const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock: { now: () => Date.now() } });
+  const streams = createEventStream({ bus, journal });
+  return {
+    ...streams,
+    close() {
+      streams.dispose();
+      journal.close();
+    },
+  };
+}
+
+/** An operator listener with the status and event stream routes, checked against `TOKEN` unless told otherwise. */
 export function operatorServer(
   opts: { log?: Logger; readToken?: () => Promise<string>; listReceptionists?: () => Promise<StatusEntry[]> } = {},
 ): FastifyInstance {
-  return track(
-    createOperatorServer({
-      version: '9.9.9-test',
-      host: '127.0.0.1',
-      port: 0,
-      logger: opts.log ?? captureLogger().log,
-      api: {
-        readToken: opts.readToken ?? (async () => TOKEN),
-        listReceptionists: opts.listReceptionists ?? (async () => RECEPTIONISTS),
-      },
-    }),
-  );
+  const streams = eventStreams();
+  const server = createOperatorServer({
+    version: '9.9.9-test',
+    host: '127.0.0.1',
+    port: 0,
+    logger: opts.log ?? captureLogger().log,
+    api: {
+      readToken: opts.readToken ?? (async () => TOKEN),
+      listReceptionists: opts.listReceptionists ?? (async () => RECEPTIONISTS),
+    },
+    events: { streams },
+  });
+  server.addHook('onClose', async () => streams.close());
+  return track(server);
 }
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
