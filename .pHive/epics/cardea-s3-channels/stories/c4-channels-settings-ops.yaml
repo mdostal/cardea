@@ -1,0 +1,186 @@
+id: c4-channels-settings-ops
+epic: cardea-s3-channels
+title: 'Several channels on one receptionist: settings, channel operations, audiences and notices'
+status: pending
+complexity: large
+methodology: bdd
+depends_on: []
+needs_foundation:
+- f5-settings-model
+- f2-operations-layer
+- f6b-approvals
+- f6b-api-from-operations
+- f4-registry-resolver
+- f6-wizard-plan-runner
+- f4-secrets-local
+hard_gates: []
+wave: C4-W0
+action_id: C4-02
+description: |
+  Track M (message contract, runner and several channels). Plan: `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`.
+
+  WHAT. A receptionist can hold its phone channel and up to eight text channels at once; each text channel is connected, listed, disconnected and given an audience through operations, and an operator-only channel carries notices of what happened on any channel (plan sections 4.2, 4.3 and 4.9). WHY. Settings hold one adapter per capability today (`apps/receptionist/src/settings/schema.ts`), so a second channel cannot be chosen at all; and the outline asks which channels answer guests and which only reach the operator.
+
+  IN SCOPE.
+  - Settings: optional top-level keys `channels` (list of `{ id, settings, audience }`, at most 8, adapter ids unique, each id an adapter of the `channel` capability whose traits kind is `message`), `text` (`idle_minutes`, the flood limits, each with the defaults and hard upper bounds of plan section 4.1) and `notices` (`include_summary`, default false). A stored document without them parses unchanged; the settings version is not bumped. `adapters.channel` stays the live phone channel.
+  - `channels`, `notices.include_summary` are protected keys (`settings/protected.ts`): `settings set` refuses them and names the operation to use, so no path changes them without the approval of plan section 4.9.
+  - Composition root: every entry of `channels` is started next to the phone channel through the existing `run(host, signal)`, each under its own abort signal, and handed its context (`audience()` read live from settings, the `text` limits) through the adapter wiring the composition root already passes. One entry that fails to start is reported and the others run. The context's audience type is the literal union `'operator_only' | 'guests'`, the same the runner of `c4-channel-message-contract` takes; neither story imports the other.
+  - Operations in `apps/receptionist/src/operations/ops/channels.ts`, on every surface: `channels.list`, `channels.connect` (approval-required; runs the adapter's wizard step for settings and secrets; the entry starts as `operator_only`), `channels.disconnect` (confirmed; finishes open sessions, removes the entry, its secrets and its route binding), `channels.audience` (approval-required when set to `guests`, confirmed when narrowed) (plan section 4.2).
+  - Over the API and MCP, `channels.connect` and `channels.audience ... guests` only create a pending approval; secrets are asked for in the terminal when a person approves, never carried in an API or MCP payload.
+  - Notices (`apps/receptionist/src/channels/notices.ts`): a dispatcher subscribed to conversation outcomes sends one notice per taken message, or per conversation that needs attention, to every running `operator_only` channel whose adapter has `notify(notice: { text: string })`. A notice holds the outcome kind, the time, the channel and a link to the operator UI on the operator listener. Caller text is included only when `notices.include_summary` is on; turning it on is approval-required. A failed notice is logged without text and never changes the conversation's outcome. Text written back to a notice is never a command.
+  - `status` and `doctor` list each channel with its state (running, failed, not started) and the offline doctor check of its adapter.
+  - `docs/channels.md`: connecting a channel, audiences, notices and what leaves the machine. `docs/control-surfaces.md`: the four operations and their classes.
+  - Tests use two message adapters registered only in tests; no platform adapter is needed.
+
+  OUT OF SCOPE. Any platform adapter and its wizard step, the message contract and the runner (`c4-channel-message-contract`), contact links, A2A peers, commands typed in a chat channel, several connections of one adapter on one receptionist, changing how the phone channel is chosen.
+
+  SHARED RULES (plan section 10). New operations are registered in this story's own file under `apps/receptionist/src/operations/ops/`, so stories of one wave do not edit the same lines. Migrations take the next free number at build time (receptionist database: 0009 or later; registry: 0007 or later). An adapter never calls the conversation host; only the text session runner does. Only `apps/receptionist/src/adapters/channel/chat-sdk/` imports the Chat SDK and only `apps/receptionist/src/adapters/channel/a2a/` imports the A2A SDK; the engine imports nothing new. Text from outside (messages, display names, peer text, labels) is data: a `party` part to the model, an `untrusted` field to API and MCP clients, text and never HTML in the operator UI. Widening operations are approval-required (plan section 4.9): over the API or MCP they only create a pending approval, and a typed confirmation is never used in place of an approval. Any package named here is checked at build time (name, exact version, licence, installs under `npm ci --ignore-scripts`) and the evidence goes in the pull request. New adversarial cases are added to `docs/research/conversation-safety-test-catalogue.md` with their ids.
+
+  LOCAL COMMANDS. `npm test -w @cardea/receptionist -- settings/channels operations/channels channels/notices`; `scripts/verify`.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-c4-channels-settings-ops` from `dev`, pushed before the first edit; one pull request to `dev` titled "Several channels on one receptionist: settings, channel operations, audiences and notices". The PR body names this story's ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`); the review closer merges after the Pantheon gate and an approved reviewer verdict. There is no GitHub Actions workflow and no CI: the local run is the gate. Run tests with `CARDEA_TEST=1` and with TMPDIR and CARDEA_HOME set to a scratch directory outside the repository; tests use no network and no live platform, only the fake harness in the repository. No release, no tag, no direct commit to `dev` or `main`. Fixtures use placeholder names, example domains, invented workspace and user ids and the fictional number range; no real token. Providers (D45): the operator never arranges an account, app or key beforehand; where this story needs one it ships the wizard step that obtains it.
+acceptance_criteria:
+- 'C4.16 — Given a stored settings document from `dev` without the new keys and documents with 9 channels, a repeated adapter
+  id, a live-kind adapter id, an unknown key in an entry and `idle_minutes` 241, When each is parsed, Then the first parses
+  unchanged and each of the others is refused naming the fault. Test: `apps/receptionist/test/settings/channels.test.ts`
+  > "channels key is optional and strict"'
+- 'C4.17 — Given `settings set` aimed at `channels` and at `notices.include_summary`, on the CLI, the API and MCP, When
+  it runs, Then it is refused naming `channels.connect`, `channels.audience` or the notices operation, and the stored document
+  is unchanged. Test: `apps/receptionist/test/settings/channels-protected.test.ts` > "no path around the approval"'
+- 'C4.18 — Given a receptionist with a phone channel and two test text channels, one of which throws on start, When the
+  service starts, Then the phone channel and the healthy text channel run, `status` and `doctor` report the failed one with
+  its reason, and stopping the service aborts each channel''s signal once. Test: `apps/receptionist/test/channels/compose.test.ts`
+  > "channels start side by side"'
+- 'C4.19 — Given `channels.connect` in an interactive terminal, When the adapter''s wizard step completes, Then the entry
+  exists with audience `operator_only`, its secret is stored in the receptionist''s namespace and the channel is running;
+  and given the same call over the API and over MCP, Then a pending approval exists, settings are unchanged and no secret
+  field is accepted in the payload. Test: `apps/receptionist/test/operations/channels-connect.test.ts` > "connect is approval-required"'
+- 'C4.20 — Given a connected channel, When `channels.audience <slug> <id> guests` is called over the API, Then only a pending
+  approval exists and the audience function still returns `operator_only`; when a person approves it in the terminal, Then
+  it returns `guests` without a restart; and when it is set back to `operator_only`, Then it takes effect after a confirmation
+  with no approval. Test: `apps/receptionist/test/operations/channels-audience.test.ts` > "widening waits for a person,
+  narrowing does not"'
+- 'C4.21 — Given a channel with two open sessions, a stored secret and a route binding, When `channels.disconnect` runs,
+  Then both sessions are finished and recorded first, the entry, the secret and the binding are gone, and the other channels
+  keep running. Test: `apps/receptionist/test/operations/channels-disconnect.test.ts` > "disconnect finishes, then removes"'
+- 'C4.22 — Given three channels in different states, When `channels.list` runs on the CLI, the API and MCP, Then each returns
+  adapter id, kind, audience, state and today''s session count, and any platform-supplied label is in the `untrusted` field.
+  Test: `apps/receptionist/test/operations/channels-list.test.ts` > "list on every surface"'
+- 'C4.23 — Given two `operator_only` channels with `notify` and one `guests` channel, When a message is taken on the phone
+  channel, Then each operator-only channel gets exactly one notice with the outcome kind, time, channel and a link, the
+  guests channel gets none, and the notice holds no caller text. Test: `apps/receptionist/test/channels/notices.test.ts`
+  > "one notice per operator channel, no caller text"'
+- 'C4.24 — Given `notices.include_summary`, When it is turned on over the API, Then only a pending approval exists; after
+  approval a notice carries the summary as plain text capped at 500 characters; and given a `notify` that throws, Then the
+  conversation''s outcome and record are unchanged and the log line holds no text. Test: `apps/receptionist/test/channels/notices-summary.test.ts`
+  > "summaries are opt-in and failures are harmless"'
+- 'C4.25 — Given the operation registry, When the parity test and the scope test run, Then the four `channels.*` operations
+  and the notices setting operation exist on the CLI, the API and MCP with the classes of plan section 4.9, and nothing
+  is listed in `operations/exclusions.ts` for them. Test: `apps/receptionist/test/operations/parity.test.ts` > "channels
+  operations on every surface"'
+metric:
+  name: acceptance tests passing
+  target: 10 of 10, with scripts/verify ending VERIFY OK
+steps:
+- id: s1
+  description: Write the failing settings, composition, operation and notice tests with two test-only message adapters.
+  agent: tester
+- id: s2
+  description: Fix the settings shape, the protected keys, the context handed to an adapter and the approval classes; check
+    whether epic 3 has already changed how `channel` adapters are held and adopt its shape if so.
+  agent: architect
+  depends_on:
+  - s1
+- id: s3
+  description: Implement the settings keys, the composition changes, the operations and the notice dispatcher.
+  agent: backend-developer
+  depends_on:
+  - s2
+- id: s4
+  description: Write the channel sections of `docs/channels.md` and `docs/control-surfaces.md`.
+  agent: technical-writer
+  depends_on:
+  - s3
+- id: s5
+  description: Review that no surface can widen an audience, add a channel or send caller text out without a person in the
+    terminal.
+  agent: reviewer
+  depends_on:
+  - s4
+context:
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/phone/start-hook.ts
+  - apps/receptionist/src/operations/ops/adapters.ts
+  - apps/receptionist/src/operations/types.ts
+  - apps/receptionist/src/control/approvals/
+  - apps/receptionist/src/contracts/public-routes.ts
+  - docs/control-surfaces.md
+  tech_stack:
+  - TypeScript
+  - Node 24.15+
+  - vitest
+  - zod 4
+  - Fastify 5
+  - node:sqlite
+  - commander 15
+  - '@clack/prompts'
+design_decisions:
+- A separate `channels` list instead of changing `adapters.channel`, so stored documents and the phone path are untouched.
+- One connection per adapter id per receptionist, matching the unique route binding and the per-adapter secret namespace.
+- 'Every new channel starts operator-only: draft and hold by default, applied to channels.'
+- Notices carry no caller text unless a person turned that on, because the text leaves the machine for the chat provider.
+risks:
+- 'Epic 3 may change the same settings shape: whichever lands second adopts the first one''s shape (plan section 4.2).'
+- 'A noisy channel fills the operator''s chat: one notice per outcome, never per turn.'
+references:
+- .pHive/epics/cardea-s0-foundation/docs/reuse-brief.md
+- .pHive/epics/cardea-s3-channels/docs/channels-plan.md
+cross_cutting:
+- concern: documentation
+  applies: true
+  note: '`docs/channels.md` and `docs/control-surfaces.md`.'
+- concern: trust-boundary
+  applies: true
+  note: Platform labels are untrusted fields; text written back to a notice is never a command.
+- concern: guest-leak-prevention
+  applies: true
+  note: Notices go only to operator-only channels and hold no caller text by default.
+- concern: identity-isolation
+  applies: true
+  note: A guest audience is never the default; operator notices and guest conversations are separate channels by setting.
+- concern: generic-core
+  applies: true
+  note: Fixtures use placeholder names, example domains, invented ids and the fictional number range; the personal-data
+    scan in scripts/verify covers the new files.
+- concern: conservative-automation
+  applies: true
+  note: Operator-only by default; connect and widening are approval-required; narrowing is immediate.
+- concern: receptionist-scoping
+  applies: true
+  note: Channels, secrets and route bindings belong to one receptionist.
+- concern: easy-standalone-setup
+  applies: true
+  note: One command connects a channel and runs its wizard step.
+- concern: pr-and-release-process
+  applies: true
+  note: Branch to dev by pull request; scripts/verify tail in the PR body; no workflow file (D44).
+- concern: standalone-and-pantheon-modes
+  applies: true
+  note: Standalone only; nothing here needs a Pantheon service. Pantheon-mode identity (Rolodex) stays behind the same interfaces,
+    later.
+- concern: engine-boundary
+  applies: true
+  note: All of this is application code; the engine gains nothing with receptionist meaning.
+- concern: operation-parity
+  applies: true
+  note: Four `channels.*` operations and the notices setting on every surface.
+- concern: reuse-before-build
+  applies: true
+  note: Reuses the settings model, approvals, wizard steps, secrets and route bindings.
+- concern: conversation-safety
+  applies: true
+  note: No model call for anyone on an operator-only channel; widening needs a person.
+parallel_allowed: true
+parallel_rationale: bounded-slice
