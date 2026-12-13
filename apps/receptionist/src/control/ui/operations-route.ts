@@ -37,17 +37,17 @@ export function registerOperationsRoute(app: FastifyInstance, deps: OperationsRo
     const caller = deps.callerOf(request);
     if (caller === undefined) return fail(reply, 401, 'unauthorized', 'Sign in again.');
     const { name } = request.params as { name: string };
-    const op = served.has(name) ? deps.registry.get(name) : undefined;
-    if (op === undefined) return fail(reply, 404, 'not_found', 'There is no such operation here.');
+    const op = deps.registry.get(name);
     const held: readonly OperationScope[] | undefined =
       caller.kind === 'operator' ? undefined : (caller.scopes as readonly OperationScope[]);
-    if (held !== undefined) {
-      if (op.scopes.includes('admin')) {
-        return fail(reply, 403, 'approval_required', 'This needs the operator to approve it at the terminal.');
-      }
-      if (!op.scopes.every((scope) => held.includes(scope))) {
-        return fail(reply, 403, 'forbidden', 'This session may not do that.');
-      }
+    // Checked before whether this route serves it, so a `ui` token never learns more about an
+    // approval-required operation than that it needs the terminal.
+    if (held !== undefined && op?.scopes.includes('admin')) {
+      return fail(reply, 403, 'approval_required', 'This needs the operator to approve it at the terminal.');
+    }
+    if (op === undefined || !served.has(name)) return fail(reply, 404, 'not_found', 'There is no such operation here.');
+    if (held !== undefined && !op.scopes.every((scope) => held.includes(scope))) {
+      return fail(reply, 403, 'forbidden', 'This session may not do that.');
     }
     const input = (request.body ?? {}) as Record<string, unknown>;
     const ctx = createOperationContext({
