@@ -1,29 +1,15 @@
-// Terminal-only approval commands (F6b, D41): `cardea approvals list` and `cardea approve <id>`.
-// Thin wrapper: all logic lives in operations/interactive/approvals.ts (B2.18).
+// The approval commands (F6b, D41). `cardea approvals list` wraps `approvals.list`; `cardea approve <id>`
+// is terminal only, and its logic lives in operations/interactive/approvals.ts (B2.18).
 import type { Command } from 'commander';
-import { cliRuntimeOf } from '../../operations/commander.js';
-import { runApprovalsList, runApprove } from '../../operations/interactive/approvals.js';
+import { cliRuntimeOf, registerOperationCommand } from '../../operations/commander.js';
+import { runApprove } from '../../operations/interactive/approvals.js';
+import { approvalsListOperation } from '../../operations/ops/approvals.js';
 import { formatError, formatOutput } from '../output.js';
 
 export function registerCommands(program: Command): void {
   const approvalsCmd = program.command('approvals').description('Inspect pending approvals awaiting human review.');
 
-  approvalsCmd
-    .command('list')
-    .description('List pending approvals with their full described change, expiry and requesting surface.')
-    .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
-    .option('--json', 'print the result as JSON')
-    .action(async function (this: Command) {
-      const runtime = cliRuntimeOf(this);
-      const opts = this.opts<{ home?: string; json?: boolean }>();
-      try {
-        const result = await runApprovalsList(opts, runtime);
-        runtime.stdout(formatOutput(result, { json: opts.json === true }));
-      } catch (error) {
-        runtime.stderr(formatError(error instanceof Error ? error.message : String(error)));
-        runtime.setExitCode(1);
-      }
-    });
+  registerOperationCommand(approvalsCmd, approvalsListOperation, { name: 'list' });
 
   program
     .command('approve')

@@ -61,6 +61,7 @@ export const callsListOperation: Operation<typeof listInput, typeof listOutput> 
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, limit }) {
@@ -101,6 +102,7 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, id }) {

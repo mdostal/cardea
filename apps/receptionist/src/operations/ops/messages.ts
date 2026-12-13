@@ -53,6 +53,7 @@ export const messagesListOperation: Operation<typeof listInput, typeof listOutpu
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read_sensitive'],
   mutates: false,
   async handler(ctx, { slug, unread, limit }) {
@@ -72,6 +73,7 @@ export const messagesShowOperation: Operation<typeof showInput, typeof showOutpu
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read_sensitive'],
   mutates: false,
   async handler(ctx, { slug, id }) {
@@ -92,6 +94,7 @@ export const messagesMarkReadOperation: Operation<typeof readInput, typeof readO
   input: readInput,
   output: readOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   async handler(ctx, { slug, id }) {

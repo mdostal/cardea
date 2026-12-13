@@ -174,10 +174,11 @@ page naming `npm run build --workspace @cardea/operator-ui`. The public listener
   `CARDEA_UI_HOSTS`; never publish the operator listener to the internet. Plain http over the network
   (`CARDEA_HOST=0.0.0.0`) works as a page but sends the token unencrypted, and the browser will not
   install the app or show notifications there.
-- **Until the operator API lands (f6b).** The listener serves `POST /api/v1/operations/<name>` for
-  `ui.sessions.list` and `ui.sessions.revoke` only; every other operation answers 404, and an
-  admin operation from a browser token answers 403 `approval_required`. Limiting a browser token to
-  its paired receptionists is enforced once the other operations are served.
+- **What a signed-in browser may call.** The operations these screens use and nothing else, for the
+  paired receptionists only; the list is `apps/receptionist/src/control/ui/browser-operations.ts` and
+  [control-surfaces.md](control-surfaces.md#browser-sessions) explains it. A screen that needs another
+  operation adds it there. A browser never approves a change, never sends or receives a secret and
+  never handles a token.
 
 ## Event stream
 

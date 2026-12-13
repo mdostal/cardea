@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { statusEntry } from '../../operations/status-schema.js';
 
@@ -8,7 +8,11 @@ export interface StatusRouteDeps {
 }
 
 /** The authenticated compatibility alias is omitted from the canonical operation inventory. */
-export function registerStatusAlias(app: FastifyInstance, output: z.ZodType, getStatus: () => Promise<unknown>) {
+export function registerStatusAlias(
+  app: FastifyInstance,
+  output: z.ZodType,
+  getStatus: (request: FastifyRequest) => Promise<unknown>,
+) {
   app.get('/status', { schema: { hide: true, response: { 200: output } } }, getStatus);
 }
 

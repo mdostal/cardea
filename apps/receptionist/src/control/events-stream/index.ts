@@ -9,10 +9,11 @@ export {
   resetFrame,
 } from './frames.js';
 export {
+  bearerAuthorizer,
   EVENTS_STREAM_ROUTE,
   type EventsStreamRouteDeps,
-  operatorTokenAuthorizer,
   registerEventsStreamRoute,
+  STREAM_RECHECK_MS,
   type StreamAuthorize,
   type StreamPrincipal,
 } from './plugin.js';

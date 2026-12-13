@@ -101,6 +101,7 @@ export const numbersSearchOperation: Operation<typeof searchInput, typeof search
   input: searchInput,
   output: searchOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug, country, area_code, contains, limit }) {
@@ -143,6 +144,7 @@ export const numbersBuyOperation: Operation<typeof buyInput, typeof buyOutput> =
   input: buyInput,
   output: buyOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
   confirm: {
@@ -185,6 +187,7 @@ export const numbersBindOperation: Operation<typeof bindInput, typeof bindOutput
   input: bindInput,
   output: bindOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
   confirm: {

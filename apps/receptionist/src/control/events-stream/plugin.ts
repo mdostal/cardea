@@ -7,11 +7,12 @@
 // - The bearer comes from the `Authorization` header only (the shared hook and `authorize` both
 //   read it there); a token in the query string or a cookie is never looked at, so it is a 401.
 // - The caller needs `read_sensitive`, the scope of `calls.events`, and a token limited to named
-//   receptionists may stream only those; both are checked before a byte of the stream is sent.
+//   receptionists may stream only those; both are checked before a byte of the stream is sent, and
+//   again every few seconds, so a stream ends soon after its token is revoked or expires.
 // - The response carries no CORS header, is never cached and asks proxies not to buffer it.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { EVENT_ID_PATTERN } from '../../events/types.js';
-import { bearerToken, tokensMatch } from '../../http/auth.js';
+import { type BearerResolvers, bearerToken, resolveCaller } from '../../http/auth.js';
 import { OPERATION_SCOPES, type OperationScope } from '../../operations/scopes.js';
 import { parseSlug } from '../../store/slug.js';
 import { parseLastEventId } from './frames.js';
@@ -34,21 +35,38 @@ export type StreamAuthorize = (request: FastifyRequest) => Promise<StreamPrincip
 export interface EventsStreamRouteDeps {
   streams: EventStreams;
   authorize: StreamAuthorize;
+  /** `STREAM_RECHECK_MS` unless a test shortens it. */
+  recheckMs?: number;
 }
 
 /**
- * The authoriser for the one operator token this version has: it holds every scope and every
- * receptionist. Replaced by the token records of `f6b-scopes-tokens` (`resolveBearer`) when they land.
+ * The authoriser of the operator listener: the same tokens, looked up the same way, as the bearer
+ * check in front of every route. The operator token holds every scope and receptionist; a token
+ * record and a browser session hold what their record says. Nothing is kept between calls.
  */
-export function operatorTokenAuthorizer(readToken: () => Promise<string>): StreamAuthorize {
+export function bearerAuthorizer(tokens: BearerResolvers): StreamAuthorize {
   return async (request) => {
     const presented = bearerToken(request.headers.authorization);
     if (presented === undefined) return undefined;
-    const expected = await readToken().catch(() => '');
-    if (expected === '' || !tokensMatch(presented, expected)) return undefined;
-    return { tokenId: 'operator', scopes: OPERATION_SCOPES, receptionists: 'all' };
+    const found = await resolveCaller(tokens, presented);
+    if (!('caller' in found)) return undefined;
+    const { caller } = found;
+    return caller.kind === 'operator'
+      ? { tokenId: caller.id ?? 'operator', scopes: OPERATION_SCOPES, receptionists: 'all' }
+      : {
+          tokenId: caller.id,
+          scopes: OPERATION_SCOPES.filter((scope) => (caller.scopes as readonly string[]).includes(scope)),
+          receptionists: caller.receptionists,
+        };
   };
 }
+
+/** How often the token of an open stream is looked up again; a revoked browser stops seeing the call within it. */
+export const STREAM_RECHECK_MS = 5_000;
+
+const mayStream = (principal: StreamPrincipal, slug: string): boolean =>
+  principal.scopes.includes('read_sensitive') &&
+  (principal.receptionists === 'all' || principal.receptionists.includes(slug));
 
 const STREAM_HEADERS = {
   'content-type': 'text/event-stream; charset=utf-8',
@@ -111,6 +129,15 @@ export function registerEventsStreamRoute(app: FastifyInstance, deps: EventsStre
     reply.hijack();
     raw.writeHead(200, STREAM_HEADERS);
     raw.flushHeaders();
-    raw.on('close', () => opened.stream.close());
+    // A stream outlives the request that opened it, so the token is checked again while it is open.
+    const recheck = setInterval(async () => {
+      const current = await deps.authorize(request).catch(() => undefined);
+      if (current === undefined || !mayStream(current, slug.slug)) opened.stream.close();
+    }, deps.recheckMs ?? STREAM_RECHECK_MS);
+    recheck.unref();
+    raw.on('close', () => {
+      clearInterval(recheck);
+      opened.stream.close();
+    });
   });
 }

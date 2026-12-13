@@ -36,6 +36,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug }) {
@@ -86,6 +87,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
   approvalRequiredWhen: ({ key, value }) => RAISES[key]?.value === value || protectedChange(key) !== undefined,
@@ -133,6 +135,7 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
   class: 'approval_required',
+  slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
   confirm: {
@@ -255,6 +258,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
   // The same scope as settings.adapter: this run can replace an adapter and store its protected values.
   surfaces: { cli: true, api: true, mcp: true },
   class: 'approval_required',
+  slugArg: 'slug',
   scopes: ['admin'],
   mutates: true,
   setup: wizardSetup,

@@ -1,0 +1,78 @@
+// What a browser signed in with a pairing code may call (PANT-2312). It is a list, not a scope check:
+// an operation that is not named here is refused, so a new operation never reaches a browser by
+// accident. It holds what the screens of the operator UI call and nothing more; adding a line needs a
+// screen that calls it (apps/operator-ui/test/contract/browser-access.test.ts).
+//
+// The list only opens the door. Everything else still applies to each call: the operator listener
+// alone serves it; the Host, Origin and JSON guards run first (control/guards.ts); the token's record
+// is read again on every request; the operation's scopes must be in the session's `read`,
+// `read_sensitive` and `write`; and only the paired receptionists are reached.
+import type { Registry } from '@cardea/conversation';
+import type { AnyOperation } from '../../operations/types.js';
+import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
+
+/**
+ * `run`: the operation runs, with its confirmation. `request`: a change that needs approval at the
+ * terminal (D41); the browser can only ask for it, which stores a pending approval and changes
+ * nothing. A session has no `admin` scope and no way to approve, so it can never carry one out.
+ */
+export type BrowserAccess = 'run' | 'request';
+
+export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
+  // The shell: the receptionist switcher, the approvals badge and screen, and the devices page.
+  'receptionist.list': 'run',
+  'approvals.list': 'run',
+  'ui.sessions.list': 'run',
+  'ui.sessions.revoke': 'run',
+  // The live panel and its controls.
+  'calls.live.list': 'run',
+  'calls.live.say': 'run',
+  'calls.live.take': 'run',
+  'calls.live.release': 'run',
+  'calls.live.forward': 'run',
+  'calls.live.end': 'run',
+  // Calls and messages. `calls.events` is also the event stream, which checks the same session.
+  'calls.list': 'run',
+  'calls.show': 'run',
+  'calls.events': 'run',
+  'messages.list': 'run',
+  'messages.show': 'run',
+  'messages.mark_read': 'run',
+  // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.
+  'settings.show': 'run',
+  'settings.set': 'run',
+  'settings.install.show': 'run',
+  'settings.install.set': 'request',
+  'settings.wizard': 'request',
+  'wizard.next': 'run',
+  'receptionist.add': 'run',
+  // The talk page.
+  'talk.start': 'run',
+  'talk.say': 'run',
+  'talk.end': 'run',
+  'talk.voice': 'run',
+};
+
+/** True when a browser session with `scopes` may send `op` at all. */
+export function browserMayCall(op: AnyOperation, scopes: readonly string[]): boolean {
+  if (!Object.hasOwn(BROWSER_OPERATIONS, op.name)) return false;
+  // Only an operation that always waits for approval may be asked for without its own scope.
+  if (BROWSER_OPERATIONS[op.name] === 'request') return op.class === 'approval_required' && scopes.includes('write');
+  return op.scopes.every((scope) => scopes.includes(scope));
+}
+
+/** The fixed refusal of a protected value; it never repeats the value or the key. */
+export const NO_SECRETS_FROM_A_BROWSER =
+  'A protected value is never sent from a browser. Type it at a terminal on the machine that runs Cardea.';
+
+/**
+ * True when a setup answers document holds a protected value, inline or as the path of a file that
+ * holds one. Checked before the answers are used, stored with a pending approval or written anywhere.
+ */
+export function holdsProtectedValue(op: AnyOperation, input: unknown, registry: Registry | undefined): boolean {
+  if (op.setup === undefined || input === null || typeof input !== 'object') return false;
+  // Without the adapters there is no way to tell which answers are protected, so none is accepted.
+  if (registry === undefined) return true;
+  const fields = secretFields(registry);
+  return Object.keys(input).some((key) => secretFieldOf(fields, key) !== undefined);
+}

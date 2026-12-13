@@ -31,6 +31,8 @@ export interface TalkSessions {
   ): Promise<TalkResult<{ sessionId: string; openingLine?: string }>>;
   say(home: HomePath, input: { sessionId: string; text: string }): Promise<TalkResult<TalkTurn>>;
   end(home: HomePath, input: { sessionId: string }): Promise<TalkResult<TalkOutcome>>;
+  /** The receptionist a held session talks to; undefined for an unknown id. */
+  slugOf(sessionId: string): string | undefined;
   /** Whether local voice is set up for the receptionist; never a link or a token. */
   voiceConfigured(home: HomePath, slug: Slug): Promise<boolean>;
 }

@@ -128,13 +128,28 @@ export function assertSlugArgWrapped(registry: OperationRegistry): void {
 }
 
 /**
+ * Throws `ForbiddenOperationError` when `raw` names a receptionist the token is not limited to. The
+ * bound registry does this before the handler; a surface that stores a pending approval does it first.
+ */
+export function assertReceptionistAllowed(
+  op: AnyOperation,
+  raw: unknown,
+  token: Omit<TokenBinding, 'id' | 'scopes'>,
+): void {
+  if (op.slugArg === undefined || token.receptionists === 'all') return;
+  const slug = (op.input.parse(raw) as Record<string, unknown>)[op.slugArg];
+  if (typeof slug !== 'string' || !token.receptionists.includes(slug)) {
+    throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);
+  }
+}
+
+/**
  * Wraps `registry` for a specific token record (B6b.26): enforces the token's scopes and
  * `receptionists` restriction for every operation that declares `slugArg` before the handler runs.
  */
 export function bindOperations(registry: OperationRegistry, token: TokenBinding): OperationRegistry {
   assertSlugArgWrapped(registry);
   const heldScopes = new Set<OperationScope>(token.scopes);
-  const allowedReceptionists = token.receptionists === 'all' ? undefined : new Set<string>(token.receptionists);
 
   const bound: OperationRegistry = {
     operations: registry.operations,
@@ -148,14 +163,17 @@ export function bindOperations(registry: OperationRegistry, token: TokenBinding)
       if (!op.scopes.every((s) => heldScopes.has(s))) {
         throw new ForbiddenOperationError(op.name);
       }
-      if (op.slugArg !== undefined && allowedReceptionists !== undefined) {
-        const parsed = op.input.parse(raw) as Record<string, unknown>;
-        const slug = parsed[op.slugArg];
-        if (typeof slug !== 'string' || !allowedReceptionists.has(slug)) {
-          throw new ForbiddenOperationError(op.name, typeof slug === 'string' ? slug : undefined);
-        }
-      }
-      return registry.invoke({ ...ctx, scopes: token.scopes }, name, raw, opts);
+      assertReceptionistAllowed(op, raw, token);
+      return registry.invoke(
+        {
+          ...ctx,
+          scopes: token.scopes,
+          ...(token.receptionists === 'all' ? {} : { receptionists: token.receptionists }),
+        },
+        name,
+        raw,
+        opts,
+      );
     },
   };
   Object.defineProperty(bound, REGISTRY_WRAPPED, { value: true });

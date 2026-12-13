@@ -47,6 +47,7 @@ export const callsLiveListOperation: Operation<typeof liveInput, typeof liveOutp
   input: liveInput,
   output: liveOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read'],
   mutates: false,
   async handler(ctx, { slug }) {
@@ -173,6 +174,7 @@ export const callsEventsOperation: Operation<typeof eventsInput, typeof eventsOu
   input: eventsInput,
   output: eventsOutput,
   surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
   scopes: ['read_sensitive'],
   mutates: false,
   async handler(ctx, input) {

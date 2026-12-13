@@ -5,6 +5,7 @@ import { registerStatusAlias } from '../../http/routes/status.js';
 import { createDeniedAuditLimiter, type DeniedAuditLimiter } from '../../log/audit.js';
 import { createOperationContext } from '../../operations/context.js';
 import {
+  assertReceptionistAllowed,
   assertSlugArgWrapped,
   bindOperations,
   ConfirmationRequiredError,
@@ -26,6 +27,7 @@ import { recordDeniedAudit } from '../audit.js';
 import { checkSurfaceConfirm, extendInputWithConfirm } from '../confirm.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
+import { browserMayCall, holdsProtectedValue, NO_SECRETS_FROM_A_BROWSER } from '../ui/browser-operations.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
@@ -74,9 +76,13 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
         for (const op of ops.operations) {
           if (!op.surfaces.api || EXCLUSIONS.some((e) => e.name === op.name && !e.api)) continue;
           if (op.name === 'status.get') {
-            registerStatusAlias(app, op.output, async () =>
-              op.handler(createOperationContext({ ...deps, via: 'api' }), op.input.parse({})),
-            );
+            registerStatusAlias(app, op.output, async (request) => {
+              const caller = callerOf(request);
+              const ctx = createOperationContext({ ...deps, via: 'api' });
+              return caller === undefined
+                ? op.handler(ctx, op.input.parse({}))
+                : bindOperations(ops, tokenBindingFor(caller)).invoke(ctx, op.name, {});
+            });
           }
           app.post(
             `/operations/${op.name}`,
@@ -123,6 +129,25 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                       return rest;
                     })()
                   : rawBody;
+              // Before anything is stored, also as a pending approval: a token limited to some
+              // receptionists names one of them, and a browser sends no protected value.
+              try {
+                assertReceptionistAllowed(op, bodyWithoutConfirm, binding);
+              } catch (error) {
+                if (!(error instanceof ForbiddenOperationError)) throw error;
+                await recordDeniedAudit(deniedLimiter, {
+                  home: deps.home,
+                  bucketKey: binding.id,
+                  via: 'api',
+                  deniedCode: 'forbidden',
+                  operation: op.name,
+                  tokenId: binding.id,
+                });
+                return apiError(reply, 'forbidden');
+              }
+              if (caller.kind === 'ui' && holdsProtectedValue(op, bodyWithoutConfirm, deps.services.wizard?.registry)) {
+                return apiError(reply, 'invalid_input', NO_SECRETS_FROM_A_BROWSER);
+              }
               const gated = await gateApprovalRequired({
                 op,
                 input: bodyWithoutConfirm,
@@ -188,8 +213,8 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
   };
 }
 
-// A browser session retains its two session operations and its existing approval prompt;
-// a scoped token is checked against `operationsForScopes`.
+// A browser session may call what `BROWSER_OPERATIONS` names; of the rest, an `admin` operation answers
+// that it needs the terminal. A scoped token is checked against `operationsForScopes`.
 function checkCaller(
   ops: OperationRegistry,
   op: AnyOperation,
@@ -224,6 +249,7 @@ function checkCaller(
       }
       return;
     }
+    if (browserMayCall(op, caller.scopes)) return;
     if (op.scopes.includes('admin')) {
       await recordDeniedAudit(deniedLimiter, {
         home,
@@ -237,20 +263,15 @@ function checkCaller(
         error: { code: 'approval_required', message: 'This needs the operator to approve it at the terminal.' },
       });
     }
-    if (
-      !['ui.sessions.list', 'ui.sessions.revoke'].includes(op.name) ||
-      !op.scopes.every((scope) => caller.scopes.includes(scope))
-    ) {
-      await recordDeniedAudit(deniedLimiter, {
-        home,
-        bucketKey: caller.id,
-        via: 'api',
-        deniedCode: 'forbidden',
-        operation: op.name,
-        tokenId: caller.id,
-      });
-      return apiError(reply, 'forbidden');
-    }
+    await recordDeniedAudit(deniedLimiter, {
+      home,
+      bucketKey: caller.id,
+      via: 'api',
+      deniedCode: 'forbidden',
+      operation: op.name,
+      tokenId: caller.id,
+    });
+    return apiError(reply, 'forbidden');
   };
 }
 

@@ -8,13 +8,13 @@ import { parseSlug } from '../../store/slug.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
-  adapterFieldKey,
   buildWizardPlan,
   type PlanField,
   type PlanStep,
   SECRET_PROVIDED,
   stepProblems,
 } from '../../wizard/plan.js';
+import { secretFieldOf, secretFields } from '../../wizard/secret-fields.js';
 import {
   APPLY_STEP_ID,
   presetOf,
@@ -24,8 +24,8 @@ import {
   TYPE_PRESETS,
   VERIFY_STEP_ID,
 } from '../../wizard/steps/core.js';
-import { OperationError } from '../registry.js';
-import type { Operation, OperationContext, WizardServices } from '../types.js';
+import { ForbiddenOperationError, OperationError } from '../registry.js';
+import { mayReach, type Operation, type OperationContext, type WizardServices } from '../types.js';
 import { slugField } from './fields.js';
 
 const answerValue = z.union([z.string().max(2000), z.boolean()]);
@@ -86,22 +86,6 @@ function wizardServices(ctx: OperationContext): WizardServices {
   const wizard = ctx.services.wizard;
   if (wizard === undefined) throw new OperationError('The setup wizard is not available in this process.');
   return wizard;
-}
-
-/** Every `secret` field any registered adapter asks, keyed as in the answers, with its adapter. */
-function secretFields(registry: Registry): Map<string, { adapterId: string; capability: string; name: string }> {
-  const keys = new Map<string, { adapterId: string; capability: string; name: string }>();
-  for (const capability of registry.capabilities) {
-    for (const adapter of registry.byCapability(capability)) {
-      for (const step of adapter.wizardSteps) {
-        for (const field of step.fields) {
-          if (field.kind !== 'secret') continue;
-          keys.set(adapterFieldKey(adapter.id, field.name), { adapterId: adapter.id, capability, name: field.name });
-        }
-      }
-    }
-  }
-  return keys;
 }
 
 /** The terminal command that sets the protected values of one capability. */
@@ -178,7 +162,7 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const commandSlug = input.slug ?? (answeredSlug?.ok === true ? answeredSlug.slug : undefined);
     // A protected value is typed at a terminal, never sent here: refuse it, naming only the field.
     for (const key of Object.keys(input.answers)) {
-      const secret = secrets.get(key) ?? secrets.get(key.replace(/_FILE$/, ''));
+      const secret = secretFieldOf(secrets, key);
       if (secret !== undefined) {
         throw new OperationError(
           `${key} is a protected value; it is never sent from a browser. Type it at a terminal: ${secretCommand(commandSlug, secret.capability)}`,
@@ -205,6 +189,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const slug = typeof answers.slug === 'string' && answers.slug !== '' ? answers.slug : undefined;
     const row =
       slug === undefined ? undefined : (await ctx.services.listReceptionists(ctx.home)).find((r) => r.slug === slug);
+    // The slug may be an answer, so the registry cannot check it: a limited caller learns nothing of
+    // another receptionist here, not even which of its protected values are held.
+    if (row !== undefined && !mayReach(ctx, row.slug)) throw new ForbiddenOperationError('wizard.next', row.slug);
     const registered = row !== undefined;
 
     // Which protected values the plan asks for and whether each is held. The plan only grows as
