@@ -9,6 +9,14 @@
 // bidirectional characters and capped (D41). `dataSchemaFindings` enforces
 // the rule on every schema below and a test runs it at build time.
 import { z } from 'zod';
+import {
+  type JoinFailure,
+  JoinFailureSchema,
+  type JoinRefusal,
+  JoinRefusalSchema,
+  type LeaveReason,
+  LeaveReasonSchema,
+} from '../contracts/meeting.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;
@@ -339,3 +347,64 @@ export function dataSchemaFindings(schema: z.ZodType, path = 'data'): string[] {
       return [`${path}: ${def.type} is not allowed in data`];
   }
 }
+
+// --- Meeting state (j3-meeting-join-contract, plan section 4.2) ---------------------------------
+// `meeting.state` is not a conversation event: most of it happens when no conversation exists, so
+// its envelope carries the meeting id where a conversation event carries a session id. The bus
+// sends it to the operator's stream only, never to the live-call journal or the live list, so a held
+// or missed meeting is never shown as a call that never ends. `data` holds the state, the joiner's
+// adapter id and a reason enum: never a title, an organiser, a link or dial-in digits.
+
+/** The states a meeting run reports. `waiting` and `operator_asked` are events only, never stored. */
+export const MEETING_STATES = [
+  'held',
+  'scheduled',
+  'missed',
+  'cancelled',
+  'joining',
+  'waiting',
+  'in_meeting',
+  'operator_asked',
+  'left',
+  'failed',
+] as const;
+export type MeetingState = (typeof MEETING_STATES)[number];
+
+/** Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1. */
+export const MEETING_STATE_REASONS = [
+  ...new Set([...JoinRefusalSchema.options, ...JoinFailureSchema.options, ...LeaveReasonSchema.options]),
+] as [string, ...string[]];
+
+export const MEETING_STATE_SCHEMAS = {
+  data: z.strictObject({
+    state: z.enum(MEETING_STATES),
+    joinerId: eventId().optional(),
+    reason: z.enum(MEETING_STATE_REASONS).optional(),
+  }),
+  untrusted: untrusted({}),
+};
+
+export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
+  reason?: JoinRefusal | JoinFailure | LeaveReason;
+};
+
+/** A meeting state before the bus numbers and stamps it. */
+export interface NewMeetingStateEvent {
+  scopeId: string;
+  meetingId: string;
+  type: 'meeting.state';
+  data: MeetingStateData;
+}
+
+/** A published meeting state. `seq` shares the receptionist's sequence with its conversation events. */
+export type MeetingStateEvent = NewMeetingStateEvent & { seq: number; at: string };
+
+export const MeetingStateEventSchema = z.strictObject({
+  seq: z.number().int().positive(),
+  scopeId: eventId(),
+  meetingId: eventId(),
+  at: z.iso.datetime(),
+  type: z.literal('meeting.state'),
+  data: MEETING_STATE_SCHEMAS.data,
+  untrusted: MEETING_STATE_SCHEMAS.untrusted.optional(),
+});

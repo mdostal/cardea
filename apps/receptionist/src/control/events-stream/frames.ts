@@ -1,5 +1,6 @@
 // The Server-Sent Events frame encoder (ui-sse-stream). Pure: no I/O, no clock. A frame is
-// `id: <seq>`, `event: <type>` and ONE `data:` line of JSON `{ data, untrusted, at, sessionId }`,
+// `id: <seq>`, `event: <type>` and ONE `data:` line of JSON `{ data, untrusted, at, sessionId }`
+// (`meetingId` in place of `sessionId` on a `meeting.state`),
 // with the session's `channel` ids when known and `stored: false` on text the call record will not
 // keep, then a blank line. Trust rule: `data` carries ids, enums, numbers and booleans only (the event
 // model enforces it); every piece of outside text stays under `untrusted` exactly as the event
@@ -12,7 +13,10 @@ export interface FrameEvent {
   seq: number;
   type: string;
   at: string;
-  sessionId: string;
+  /** Absent on a `meeting.state`, which carries `meetingId` instead. */
+  sessionId?: string;
+  /** The meeting of a `meeting.state` (j3-meeting-join-contract). */
+  meetingId?: string;
   data: unknown;
   untrusted?: unknown;
   channel?: { id: string; kind: string };
@@ -29,7 +33,8 @@ export function formatFrame(event: FrameEvent): string {
     data: event.data,
     untrusted: event.untrusted ?? {},
     at: event.at,
-    sessionId: event.sessionId,
+    ...(event.sessionId === undefined ? {} : { sessionId: event.sessionId }),
+    ...(event.meetingId === undefined ? {} : { meetingId: event.meetingId }),
     ...(event.channel === undefined ? {} : { channel: { id: event.channel.id, kind: event.channel.kind } }),
     ...(event.stored === false ? { stored: false } : {}),
   });
