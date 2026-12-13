@@ -120,7 +120,7 @@ A call is written once, at call end, in one transaction: the call row, its turns
 
 | Operation | CLI | Scopes | Returns |
 | --- | --- | --- | --- |
-| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts and its last event `seq`; with `read_sensitive`, also the caller label |
+| `calls.live.list` | `cardea calls live <slug>` | `read` (`read_sensitive` for the caller label) | The receptionist's calls in progress: session id, start time, channel, runtime id, takeover mode, recording state, the controls the session accepts, where a put-through would go (`forward_target`: the id and label of the first configured target, or null; never a number) and its last event `seq`; with `read_sensitive`, also the caller label |
 | `calls.events` | `cardea calls events <slug> <id> [--after-seq n] [--limit n] [--wait-ms ms] [--follow]` | `read_sensitive` | The events of one call after `after_seq`, oldest first (default limit 50, at most 500), with `source` (`live` or `store`), `ended`, `last_seq` and any `gap` |
 
 | `calls.live.say` | `cardea calls say <slug> <id> "<line>"` | `write` | Speaks one line to the caller, word for word: `spoken` and who answers now (`mode`) |

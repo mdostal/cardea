@@ -45,6 +45,31 @@ describe('forward now (UI.45)', () => {
     expect((await rig.api('calls.live.forward', confirmed())).body.error.message).toContain('not_live');
   });
 
+  it('the live list names where it would go, by id and label', async () => {
+    const rig = takeoverRig();
+    const call = await rig.begin();
+    const message = await rig.begin('message_only');
+    const listed = async () => {
+      const { sessions } = (await rig.api('calls.live.list', { slug: 'studio' })).body.data;
+      return Object.fromEntries(
+        sessions.map((s: { session_id: string; forward_target: unknown }) => [s.session_id, s.forward_target]),
+      );
+    };
+    const [target] = rig.config.forwardTargets;
+    const before = await listed();
+    expect(before).toEqual({
+      [call.sessionId]: { id: 'studio-desk', label: target?.label },
+      // A forward already failed there, so it can go nowhere.
+      [message.sessionId]: null,
+    });
+    expect(JSON.stringify(before)).not.toMatch(/\+\d|555/);
+    // With no target configured there is nothing to name.
+    const bare = takeoverRig({ config: { ...rig.config, forwardTargets: [] } });
+    await bare.begin();
+    const { sessions } = (await bare.api('calls.live.list', { slug: 'studio' })).body.data;
+    expect(sessions[0].forward_target).toBeNull();
+  });
+
   it('is simulated on the console, where nothing is dialed', async () => {
     const printed: string[] = [];
     let leave: () => void = () => {};
