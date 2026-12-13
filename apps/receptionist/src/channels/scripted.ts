@@ -25,6 +25,7 @@ import {
   type VerdictSink,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import type { AnswersProvider } from '../answers/provider.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import type { CallOutcome, ConversationHost, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
@@ -154,6 +155,8 @@ export interface ScriptedRunOverrides {
   llm?: LlmAdapter;
   /** The receptionist's memory; without it nothing is read or remembered. */
   memory?: MemoryCapability;
+  /** Answers from public knowledge, as the composition root would wire them. */
+  answers?: AnswersProvider;
   /** Receives every guard and monitor verdict. */
   verdictSink?: VerdictSink;
   /** Publishes the session's conversation events, as the composition root would. */
@@ -191,6 +194,7 @@ export type ScriptedHostOptions = Pick<
   | 'internalNames'
   | 'llm'
   | 'memory'
+  | 'answers'
   | 'verdictSink'
   | 'events'
   | 'recording'
@@ -236,6 +240,7 @@ export function createScriptedHost(script: ConvoScript, opts: ScriptedHostOption
       loadConfig: async () => opts.config,
       llm: async () => opts.llm ?? scriptedLlm(script.model),
       ...(opts.memory ? { memory: opts.memory } : {}),
+      ...(opts.answers ? { answers: opts.answers } : {}),
       clock,
       newId: () => `scripted-${String(++nextId).padStart(4, '0')}`,
       outcomeSink,

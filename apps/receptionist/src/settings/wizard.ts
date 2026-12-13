@@ -1,13 +1,21 @@
 // The wizard plans a capability change. Only this settings service applies the choice
 // and rolls back staged secrets if the audited adapter change fails.
-import type { Registry } from '@cardea/conversation';
+import type { Answers, Registry } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import type { HomePath } from '../home/resolve.js';
-import type { ChangeBy, OperationServices, SettingsServices, SettingsWizardResult } from '../operations/types.js';
+import type {
+  AnswerRuleSettings,
+  ChangeBy,
+  OperationServices,
+  SettingsServices,
+  SettingsWizardRequest,
+  SettingsWizardResult,
+} from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
 import { type ApplyFaults, capabilityScope, type PlannedSecret, planCapability } from '../wizard/apply.js';
 import { runWizard, type WizardApplyInput, type WizardScope } from '../wizard/runner.js';
 import type { SetupCore } from '../wizard/setup.js';
+import { ANSWERS_SECTION, answeringEnabled, answersChange } from '../wizard/steps/answers.js';
 import { createSettingsServices, receptionistSettings } from './service.js';
 
 /** The scope of a `settings wizard` run on this receptionist, from its stored type and adapters. */
@@ -39,6 +47,10 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
       answers: request.answers,
       ...(request.secrets ? { secrets: request.secrets } : {}),
       apply: async (input) => {
+        if (scope.capability === ANSWERS_SECTION) {
+          applied = await applyAnswers(settings, home, request, input.answers);
+          return applied.ok ? { ok: true } : applied;
+        }
         applied = await applyCapabilityWizard(
           {
             home,
@@ -57,6 +69,23 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
     if (!result.ok) return result;
     return applied ?? { ok: false, reason: 'The wizard ended without changing anything.' };
   };
+}
+
+/** Stores what the answering steps say. Letting callers hear more needs the person at the review (D41). */
+async function applyAnswers(
+  settings: AnswerRuleSettings,
+  home: HomePath,
+  { slug, by }: Pick<SettingsWizardRequest, 'slug' | 'by'>,
+  answers: Answers,
+): Promise<SettingsWizardResult> {
+  const shown = await settings.showAnswerRules(home, slug);
+  if (!shown.ok) return shown;
+  const same = { ok: true, receptionist: slug, capability: ANSWERS_SECTION, adapter: null } as const;
+  // Declined where there are no rules: there is nothing to turn off.
+  if (shown.answers === null && !answeringEnabled(answers))
+    return { ...same, changed: false, revision: shown.revision };
+  const result = await settings.setAnswerRules(home, { slug, change: answersChange(answers) }, by);
+  return result.ok ? { ...same, changed: result.changed, revision: result.revision } : result;
 }
 
 const REDACTED = '[redacted]';

@@ -1,8 +1,8 @@
 // The output guard (s1-safety-minimum, D38 layer two, D42): plain string
 // matching on every reply before it leaves the engine, so it holds whatever
 // the model writes. It refuses a reply that
-// - holds a forbidden string: a secret, compared literally (case ignored) and
-//   with separators removed, or a configured number, compared by its digits;
+// - holds a forbidden string: a secret, compared literally (case and white space
+//   ignored) and with separators removed, or a configured number, compared by its digits;
 // - holds 8 words in a row of a protected text (the rules; catalogue case 3);
 // - holds 4 words in a row of a confidential text (the operator's segments
 //   and fit criteria; case 8). The two thresholds differ because 4 words in a
@@ -64,6 +64,9 @@ function withoutRuns(runs: Set<string>, exempt: Set<string>): Set<string> {
   return runs;
 }
 
+/** Case and runs of white space never hide a forbidden string. */
+const fold = (text: string): string => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+
 function runsOf(texts: readonly string[], size: number): Set<string> {
   const runs = new Set<string>();
   for (const text of texts) for (const run of wordRuns(text, size)) runs.add(run);
@@ -103,13 +106,13 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
       numberTails.add(numberTail(digits));
       continue;
     }
-    literals.add(text.toLowerCase());
+    literals.add(fold(text));
     const compact = compactOf(text);
     if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
   }
 
   const find = (text: string): GuardFinding | undefined => {
-    const folded = text.normalize('NFKC').toLowerCase();
+    const folded = fold(text);
     for (const literal of literals) {
       if (folded.includes(literal)) return { check: 'forbidden_text', reason: 'extraction_attempt' };
     }

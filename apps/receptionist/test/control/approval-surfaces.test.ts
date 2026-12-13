@@ -86,6 +86,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "settings.rules.set",
+          "when": "it lets callers hear more: the first answer rules, another source, more entries, or a never-say phrase removed",
+        },
+        {
           "operation": "settings.set",
           "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | retention.*=<days> | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}",
         },

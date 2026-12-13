@@ -153,6 +153,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 input: bodyWithoutConfirm,
                 surface: 'api',
                 approvals,
+                check: { home: deps.home, services: deps.services },
               });
               if (gated.gated) {
                 return (reply as FastifyReply).code(202).send(gated.payload);

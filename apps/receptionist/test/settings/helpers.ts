@@ -54,6 +54,8 @@ export interface SettingsHome {
   /** The stored settings row and revision of one receptionist. */
   stored(name: string): Promise<{ document: unknown; revision: string | undefined }>;
   audit(name: string): Promise<Record<string, unknown>[]>;
+  /** Puts a rule block in the stored document as a later feature, or setup, would have: past the operations. */
+  storeRuleBlock(name: string, block: string, value: unknown): Promise<void>;
 }
 
 export interface SettingsHomeOptions {
@@ -143,6 +145,13 @@ export async function settingsHome(options: SettingsHomeOptions = {}): Promise<S
            from audit_log where kind in ('settings_changed', 'adapter_changed') order by rowid`,
         ),
       ),
+    storeRuleBlock: (name, block, value) =>
+      withStore(name, async (store) => {
+        await store.run('update settings set document = json_set(document, ?, json(?)) where singleton = 1', [
+          `$.response_rules.${block}`,
+          JSON.stringify(value),
+        ]);
+      }),
   };
 }
 

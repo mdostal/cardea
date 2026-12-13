@@ -147,6 +147,17 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | `knowledge.public` | `cardea knowledge public <slug>` | `read_sensitive` | Exactly what a caller could hear from the receptionist: id, kind (`faq`, `offer`, `info`), title, body and date of each public entry. It reads through the same door as a conversation (`docs/memory.md`). Only operator-written text is public, so the fields are plain |
 | `doctor.fix` | `cardea doctor --fix` | `write` | Rebuilds each receptionist's public knowledge from its entries and says what changed, as `doctor` findings. It makes nothing public that was not |
 
+## Answer rules
+
+What a receptionist may answer callers, and what it must never say; the rules and the switches beside them are in [response-rules.md](response-rules.md). The phrases of the never-say list are returned under `untrusted` with source `operator`.
+
+| Operation | CLI | Scopes | Returns |
+| --- | --- | --- | --- |
+| `settings.rules.show` | `cardea settings rules show <slug>` | `read_sensitive` | The level, `may_respond`, the rules (or null) and whether it is `answering` |
+| `settings.rules.set` | `cardea settings rules set <slug> answers [--sources] [--max-entries-per-turn] [--when-unknown] [--never-say] [--never-say-add] [--never-say-remove]` | `write`; approval-required when callers could hear more, otherwise with a confirmation | Whether the rules `changed` |
+
+Whether a call to `settings.rules.set` needs approval depends on the rules stored, so the gate reads them first; when they cannot be read, approval is required.
+
 ## Live calls and call events
 
 | Operation | CLI | Scopes | Returns |
@@ -305,7 +316,7 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
 
 ## Approval-required operations and `cardea approve`
 
-Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, putting the caller's words in notices (`notices.include_summary`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).

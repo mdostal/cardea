@@ -202,6 +202,8 @@ describe('a browser signed in with a pairing code', () => {
       'receptionist.restore',
       'retention.run',
       'settings.adapter',
+      'settings.rules.set',
+      'settings.rules.show',
       'status.get',
       'token.rotate',
       'tunnel.status',

@@ -32,6 +32,7 @@ describe('contact assurance (B4.35)', () => {
       'ADAPTER_ID_GRAMMAR',
       'ActionSchema',
       'CONFIDENTIAL_RUN_WORDS',
+      'CONTEXT_HOOK_MAX_CHARS',
       'DECISION_CAPS',
       'DEFAULT_MODEL_TIMEOUT_MS',
       'ENGINE_CAPABILITY_IDS',
