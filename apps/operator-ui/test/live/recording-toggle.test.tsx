@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { push } from '../support/live';
-import { ALL_CONTROLS, CALL, recordingState, renderLiveCall, started, takeoverServer } from '../support/takeover';
+import { ALL_CONTROLS, CALL, ended, recordingState, renderLiveCall, started, takeoverServer } from '../support/takeover';
 
 const WITH_START = [...ALL_CONTROLS, 'start_recording'];
 const region = () => within(screen.getByRole('region', { name: 'Recording' }));
@@ -112,7 +112,7 @@ describe('UI.60 the recording toggle', () => {
       recordingState('recording', 'stopped', 'caller_request'),
       recordingState('stopped', 'stopped', 'carrier_unconfirmed'),
       recordingState('stopped', 'stopped', 'carrier_never_confirmed'),
-      { type: 'session.ended', data: { outcome: 'ended', endedBy: 'caller_hung_up', durationMs: 5000, turns: 1 } },
+      ended(),
     ]);
     expect(document.querySelector('[data-recording-carrier="never_confirmed"]')?.textContent).toContain(
       'the carrier never confirmed that the audio recording stopped',
@@ -123,7 +123,7 @@ describe('UI.60 the recording toggle', () => {
       recordingState('recording', 'stopped', 'caller_request'),
       recordingState('stopped', 'stopped', 'carrier_unconfirmed'),
       recordingState('stopped', 'stopped', 'carrier_confirmed'),
-      { type: 'session.ended', data: { outcome: 'ended', endedBy: 'caller_hung_up', durationMs: 5000, turns: 1 } },
+      ended(),
     ]);
     expect(confirmed.container.querySelector('[data-recording-carrier="never_confirmed"]')).toBeNull();
   });
