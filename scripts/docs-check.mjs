@@ -200,6 +200,38 @@ export const CASES = [
       'only `PublicEntry`',
     ],
   },
+  {
+    // B5.21 (f5-adapters-doc): docs/adapters.md covers settings, the memory contract,
+    // the swap rule, the install-level public_base_url and the guarded reader.
+    name: 'adapters.md is complete: Settings',
+    file: 'docs/adapters.md',
+    section: 'Settings',
+    required: ['recording', 'safety', 'settings_revision'],
+  },
+  {
+    name: 'adapters.md is complete: The memory contract',
+    file: 'docs/adapters.md',
+    section: 'The memory contract',
+    required: ['contact and receptionist', 'channel session id', '`carrier_attested`'],
+  },
+  {
+    name: 'adapters.md is complete: The swap rule',
+    file: 'docs/adapters.md',
+    section: 'The swap rule',
+    required: ['stays at rest', 'not read', 'receives all writes', 'confirmed_via: yes-flag'],
+  },
+  {
+    name: 'adapters.md is complete: Install-level `public_base_url`',
+    file: 'docs/adapters.md',
+    section: 'Install-level `public_base_url`',
+    required: ['https', 'CARDEA_PUBLIC_BASE_URL'],
+  },
+  {
+    name: 'adapters.md is complete: The guarded reader',
+    file: 'docs/adapters.md',
+    section: 'The guarded reader',
+    required: ['guardedPublicReader', '@cardea/conversation/public', 'fail closed', 'PublicEntry'],
+  },
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */
