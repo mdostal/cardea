@@ -22,7 +22,7 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
-import { MEMORY_BUILTIN_ID } from '../adapters/memory-builtin.js';
+import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { writeAudit } from '../log/audit.js';
 import type { Logger } from '../log/logger.js';

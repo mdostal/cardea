@@ -79,6 +79,10 @@ export interface GraphStorage {
   edgesFrom(from: string, rel?: string): Promise<readonly StoredEdgeRow[]>;
   deleteEdgesForNode(nodeId: string): Promise<number>;
   allEdges(): Promise<readonly StoredEdgeRow[]>;
+  neighbours?(
+    id: string,
+    opts?: { rel?: string; depth?: 1 | 2 | 3; at?: string },
+  ): Promise<readonly StoredNodeRow[]>;
 
   indexText(index: TextIndexName, id: string, title: string, body: string): Promise<void>;
   removeText(index: TextIndexName, id: string): Promise<void>;

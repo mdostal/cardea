@@ -34,6 +34,16 @@ export function openSqlite(path: string): SqliteHandle {
   }
 }
 
+/** True when this Node build's SQLite was compiled with ENABLE_FTS5. */
+export function hasSqliteFts5(): boolean {
+  const probe = openSqlite(':memory:');
+  try {
+    return probe.hasFts5;
+  } finally {
+    probe.close();
+  }
+}
+
 /**
  * One SQLite file behind a Promise API. The driver is synchronous and runs inline, so a later move
  * to a worker thread does not change callers. Calls on a Store are serialised: while a transaction

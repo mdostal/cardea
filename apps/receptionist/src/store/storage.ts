@@ -16,6 +16,13 @@ export async function hasAdapterStorage(store: Store): Promise<boolean> {
   return table !== undefined;
 }
 
+const STORE_BY_STORAGE = new WeakMap<ScopeStorage, Store>();
+
+/** Returns the underlying receptionist `Store` for a `ScopeStorage` created by `createSqliteScopeStorage`. */
+export function storeForScopeStorage(storage: ScopeStorage): Store | undefined {
+  return STORE_BY_STORAGE.get(storage);
+}
+
 /** One adapter's storage in one receptionist's file. `store` is that receptionist's own Store. */
 export function createSqliteScopeStorage(store: Store, adapterId: string): ScopeStorage {
   // Checked once, here, so a bad adapter id fails before any read or write.
@@ -38,5 +45,7 @@ export function createSqliteScopeStorage(store: Store, adapterId: string): Scope
       await store.run('delete from adapter_kv where key = ?', [adapterStorageKey(adapterId, key)]);
     },
   };
-  return Object.freeze(storage);
+  const frozen = Object.freeze(storage);
+  STORE_BY_STORAGE.set(frozen, store);
+  return frozen;
 }
