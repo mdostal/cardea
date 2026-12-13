@@ -40,6 +40,7 @@ describe('receptionist.remove drain (M5.81)', () => {
           // Simulate a live session finishing during the drain window.
           await new Promise((r) => setTimeout(r, 20));
           events.push('drain_done');
+          return undefined;
         },
         async onBeforeDeleteDir() {
           events.push('delete_dir');
