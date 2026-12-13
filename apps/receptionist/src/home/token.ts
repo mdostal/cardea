@@ -1,7 +1,7 @@
 // The operator token (R0.5): 256 bits from the CSPRNG, kept in the install secrets.env and never
 // printed or logged. `cardea token show` and `cardea token rotate` (F3a) use the functions below.
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   closeSync,
   constants,
@@ -18,6 +18,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Secret } from '@cardea/conversation';
 import { gitWorkTreeOf, openPrivate } from './guards.js';
+import { readPrivateFile, withHomeLock, writePrivateFile } from './private-file.js';
 import type { HomePath } from './resolve.js';
 
 export const OPERATOR_TOKEN_KEY = 'CARDEA_OPERATOR_TOKEN';
@@ -219,4 +220,148 @@ function parseEnv(text: string): Map<string, string> {
     if (eq > 0) entries.set(trimmed.slice(0, eq), trimmed.slice(eq + 1));
   }
   return entries;
+}
+
+// ---------------------------------------------------------------------------------------------
+// `ui` token records (ui-auth-session). A browser signed in with a pairing code holds one: its own
+// id, scopes exactly `read`, `read_sensitive` and `write` (never `admin`), the receptionists chosen
+// at pairing, a device label and an expiry. Only the token's SHA-256 digest is stored, in
+// `<home>/ui-sessions.json` (mode 0600); the token itself is returned once, to the browser.
+
+export const UI_SESSIONS_FILE = 'ui-sessions.json';
+
+/** The scopes of every `ui` token. `admin` is never among them: approvals stay at the terminal (D41). */
+export const UI_SCOPES = ['read', 'read_sensitive', 'write'] as const;
+export type UiScope = (typeof UI_SCOPES)[number];
+
+/** How long a `ui` token lasts: 12 hours, or 30 days when the browser asked to stay signed in. */
+export const UI_SESSION_MS = 12 * 60 * 60 * 1000;
+export const UI_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A device label: printable, short, never a secret. */
+export const UI_DEVICE_LABEL = /^[\x20-\x7e]{1,64}$/;
+
+export interface UiSession {
+  id: string;
+  scopes: readonly UiScope[];
+  receptionists: readonly string[];
+  device: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+interface UiSessionRecord extends UiSession {
+  tokenHash: string;
+}
+
+const UI_SESSION_ID = /^ui_[0-9a-f]{16}$/;
+
+function digest(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest();
+}
+
+function parseUiSessions(text: string | undefined): UiSessionRecord[] {
+  if (text === undefined || text.trim() === '') return [];
+  const data = JSON.parse(text) as { sessions?: unknown };
+  if (!Array.isArray(data.sessions)) throw new Error(`${UI_SESSIONS_FILE} is not a session list.`);
+  return data.sessions.filter(
+    (s): s is UiSessionRecord =>
+      typeof s === 'object' &&
+      s !== null &&
+      typeof (s as UiSessionRecord).id === 'string' &&
+      UI_SESSION_ID.test((s as UiSessionRecord).id) &&
+      typeof (s as UiSessionRecord).tokenHash === 'string' &&
+      typeof (s as UiSessionRecord).expiresAt === 'string',
+  );
+}
+
+function storeUiSessions(home: HomePath, sessions: readonly UiSessionRecord[]): void {
+  writePrivateFile(home, UI_SESSIONS_FILE, `${JSON.stringify({ version: 1, sessions }, null, 2)}\n`);
+}
+
+function isLive(session: UiSession, now: Date): boolean {
+  return Date.parse(session.expiresAt) > now.getTime();
+}
+
+function publicView({ tokenHash: _hash, ...session }: UiSessionRecord): UiSession {
+  return { ...session, scopes: [...UI_SCOPES] };
+}
+
+/**
+ * Creates a `ui` token record and returns the token, once, with the record. Expired records are
+ * dropped in the same write. The scopes are fixed here and are not an input.
+ */
+export function createUiSession(
+  home: HomePath,
+  input: { receptionists: readonly string[]; device: string; remember: boolean },
+  now: Date = new Date(),
+): { token: string; session: UiSession } {
+  if (!UI_DEVICE_LABEL.test(input.device)) throw new Error('The device label must be 1 to 64 printable characters.');
+  const token = randomBytes(32).toString('base64url');
+  const record: UiSessionRecord = {
+    id: `ui_${randomBytes(8).toString('hex')}`,
+    tokenHash: digest(token).toString('hex'),
+    scopes: [...UI_SCOPES],
+    receptionists: [...input.receptionists],
+    device: input.device,
+    createdAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + (input.remember ? UI_REMEMBER_MS : UI_SESSION_MS)).toISOString(),
+  };
+  withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const kept = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE)).filter((s) => isLive(s, now));
+    storeUiSessions(home, [...kept, record]);
+  });
+  return { token, session: publicView(record) };
+}
+
+/** The signed-in browsers that have not expired, oldest first; never a token or its digest. */
+export function listUiSessions(home: HomePath, now: Date = new Date()): UiSession[] {
+  return parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE))
+    .filter((s) => isLive(s, now))
+    .map(publicView);
+}
+
+/** Removes the record `id`; true when there was one. A running service refuses its token on the next request. */
+export function revokeUiSession(home: HomePath, id: string): boolean {
+  return withHomeLock(home, UI_SESSIONS_FILE, () => {
+    const sessions = parseUiSessions(readPrivateFile(home, UI_SESSIONS_FILE));
+    const kept = sessions.filter((s) => s.id !== id);
+    if (kept.length === sessions.length) return false;
+    storeUiSessions(home, kept);
+    return true;
+  });
+}
+
+/**
+ * A resolver of presented `ui` tokens for the bearer check. Trust rule, as for the operator token:
+ * nothing is cached past a change of the file. Every call looks at the file and reads it again when
+ * its modification time, size or inode changed, so a revoke or a new session counts on the next
+ * request without a restart. Digests are compared in constant time; an expired record never matches.
+ */
+export function createUiSessionReader(
+  home: HomePath,
+  clock: () => Date = () => new Date(),
+): (presented: string) => Promise<UiSession | undefined> {
+  const path = join(home, UI_SESSIONS_FILE);
+  let last: { stamp: string; sessions: UiSessionRecord[] } | undefined;
+  return async (presented) => {
+    let sessions: UiSessionRecord[];
+    try {
+      const info = await stat(path, { bigint: true });
+      const stamp = `${info.mtimeNs}:${info.size}:${info.ino}`;
+      if (last?.stamp !== stamp) last = { stamp, sessions: parseUiSessions(await readFile(path, 'utf8')) };
+      sessions = last.sessions;
+    } catch {
+      last = undefined;
+      return undefined;
+    }
+    const wanted = digest(presented);
+    const now = clock();
+    let found: UiSessionRecord | undefined;
+    for (const session of sessions) {
+      const stored = Buffer.from(session.tokenHash, 'hex');
+      if (stored.length === wanted.length && timingSafeEqual(stored, wanted) && isLive(session, now)) found = session;
+    }
+    return found === undefined ? undefined : publicView(found);
+  };
 }
