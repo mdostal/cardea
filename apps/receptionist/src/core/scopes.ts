@@ -3,7 +3,7 @@
 // receptionist root or a sibling adapter's directory, and any symlink on the way is refused.
 import { lstatSync, mkdirSync, realpathSync, type Stats } from 'node:fs';
 import { join, relative } from 'node:path';
-import { isAdapterId } from '@cardea/conversation';
+import { ADAPTER_ID_GRAMMAR, isAdapterId } from '@cardea/conversation';
 import { containedReceptionistDir, type HomePath, isStrictlyInside, parseSlug } from '../store/slug.js';
 
 /** The directory under a receptionist that holds one directory per adapter. */
@@ -44,7 +44,7 @@ export function scopeFor(home: HomePath, slug: string, adapterId: string): strin
   const parsed = parseSlug(slug);
   if (!parsed.ok) throw new Error(parsed.reason);
   if (!isAdapterId(adapterId)) {
-    throw new Error(`adapter id ${JSON.stringify(String(adapterId).slice(0, 64))} must match [a-z]+.[a-z0-9-]+`);
+    throw new Error(`adapter id ${JSON.stringify(String(adapterId).slice(0, 64))} must match ${ADAPTER_ID_GRAMMAR}`);
   }
   const receptionist = containedReceptionistDir(home, parsed.slug, { mustExist: true });
   if (!receptionist.ok) throw new Error(receptionist.reason);

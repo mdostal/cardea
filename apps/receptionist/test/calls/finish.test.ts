@@ -29,6 +29,16 @@ describe('finishCall', () => {
       { kind: 'message_taken', why: 'limit_reached' },
     ],
     [
+      'take_message (monitor or guard hand-off)',
+      {
+        action: { type: 'take_message', message: {} },
+        cause: 'guard',
+        verdict: { verdict: 'handoff', reason: 'loop_detected' },
+      },
+      { by: 'engine' },
+      { kind: 'message_taken', why: 'limit_reached' },
+    ],
+    [
       'take_message (model_failure)',
       { action: { type: 'take_message', message: {} }, cause: 'model_failure' },
       { by: 'engine' },
