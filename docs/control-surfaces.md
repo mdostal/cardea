@@ -186,3 +186,18 @@ Migrations `registry/0003_audit_via.sql` and `receptionist/0007_audit_via.sql` a
 - Approval audit rows (`approval_requested`, `approval_applied`, `approval_refused`) copy `requesting_surface` into `via`.
 - Denied calls (`401` `unauthorized`, `403` `forbidden`, `409` `confirm_required`, `404` `unsupported_surface`) are audited as `denied` with a rate limit of 60 rows per minute per token or address; excess rows are dropped and counted in one summary row per minute so a flood cannot fill the audit log.
 
+## Listeners and route inventory
+
+Cardea keeps two separate Fastify instances so untrusted guest traffic never reaches control code (R0.7, R0.18, B6b.5):
+
+- **Public listener (`apps/receptionist/src/http/public.ts`):** has zero routes of its own and cannot import anything from `operations/`, `control/`, the API plugin or `control/mcp/` (enforced by static import-graph tests in `apps/receptionist/test/boundary/public-imports.test.ts`). Only the composition root (`src/core/main.ts`) mounts routed adapters on it.
+- **Operator listener (`apps/receptionist/src/http/operator.ts`):** serves an explicit route inventory pinned by `apps/receptionist/test/http/operator-routes.snapshot.json`:
+  - `GET /health` (unauthenticated liveness probe)
+  - `GET /api/v1/status` (bearer-protected status alias)
+  - `GET /api/v1/openapi.json` (bearer-protected OpenAPI document)
+  - `GET /api/v1/events/stream` (bearer-protected SSE event stream)
+  - `POST /api/v1/operations/<name>` for every API-surface operation in the registry
+  - `/mcp` only when `CARDEA_MCP_HTTP=1` (off by default)
+- **No A2A routes:** neither listener serves `/.well-known/agent-card.json` or any A2A path (404 on both; A2A is deferred to the channels epic, D30).
+
+

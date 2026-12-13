@@ -179,4 +179,49 @@ describe('R0.18 MCP over Streamable HTTP (B6b.14)', () => {
       await service.close();
     }
   });
+
+  it('no a2a route on either listener', async () => {
+    const { home, token } = await setupHome();
+    const service = await startService({
+      home,
+      env: { ...process.env, CARDEA_MCP_HTTP: '1' },
+      config: {
+        operator: { host: '127.0.0.1', port: 0 },
+        public: { host: '127.0.0.1', port: 0 },
+      },
+    });
+    const a2aPaths = ['/.well-known/agent-card.json', '/.well-known/agent.json', '/a2a', '/a2a/v1', '/api/v1/a2a'];
+    try {
+      for (const path of a2aPaths) {
+        const opGet = await fetch(`${service.operatorUrl}${path}`, {
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(opGet.status, `operator GET ${path}`).toBe(404);
+
+        const opPost = await fetch(`${service.operatorUrl}${path}`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({}),
+        });
+        expect(opPost.status, `operator POST ${path}`).toBe(404);
+
+        if (service.publicUrl) {
+          const pubGet = await fetch(`${service.publicUrl}${path}`);
+          expect(pubGet.status, `public GET ${path}`).toBe(404);
+
+          const pubPost = await fetch(`${service.publicUrl}${path}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({}),
+          });
+          expect(pubPost.status, `public POST ${path}`).toBe(404);
+        }
+      }
+    } finally {
+      await service.close();
+    }
+  });
 });

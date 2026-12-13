@@ -56,8 +56,8 @@ function publicEventImports(src: string): string[] {
   return findings;
 }
 
-/** Directories of the application the public listener must not reach (B3.5), and the operator event stream (ui-sse-stream). */
-const FORBIDDEN_DIRS = ['store', 'adapters', 'capabilities', join('control', 'events-stream')];
+/** Directories of the application the public listener must not reach (B3.5, B6b.5), and the operator event stream (ui-sse-stream). */
+const FORBIDDEN_DIRS = ['store', 'adapters', 'capabilities', 'operations', 'control', join('control', 'events-stream')];
 
 /** Single modules it must not reach: the capability list, and the composition root that builds the registry and the resolver. */
 const FORBIDDEN_MODULES = ['capabilities', join('core', 'main'), join('core', 'adapters')];
@@ -144,7 +144,9 @@ function publicForbiddenImports(src: string, banned: readonly string[] = engineC
       }
     } else if (ENGINE_ENTRIES.includes(spec) || spec.startsWith(`${ENGINE_MAIN_ENTRY}/`)) {
       findings.push(`${where} imports an engine path other than the main entry`);
-    } else if (/(^|\/)(packages\/conversation|src\/(store|adapters|capabilities))(\/|\.|$)/.test(spec)) {
+    } else if (
+      /(^|\/)(packages\/conversation|src\/(store|adapters|capabilities|operations|control))(\/|\.|$)/.test(spec)
+    ) {
       findings.push(`${where} names a forbidden path`);
     }
   }
@@ -200,6 +202,11 @@ function plantedTree(files: Record<string, string>): string {
     'core/main.ts': "import { ADAPTERS } from '../adapters/index.js';\nexport const mechanism = ADAPTERS;\n",
     'core/listen-config.ts': 'export const DEFAULT_PORT = 8752;\n',
     'http/helper.ts': 'export const helper = 1;\n',
+    'operations/index.ts': 'export const operations = [];\n',
+    'control/guards.ts': 'export const registerGuards = 1;\n',
+    'control/api/plugin.ts': 'export const createApiPlugin = 1;\n',
+    'control/mcp/server.ts': 'export const createMcpServer = 1;\n',
+    'control/mcp/http.ts': 'export const createMcpHttpPlugin = 1;\n',
     'control/events-stream/index.ts': 'export const registerEventsStreamRoute = 1;\n',
     ...files,
   };
@@ -248,16 +255,77 @@ describe('R0.7 listeners and trust boundary', () => {
     );
     expect(builders.map((file) => relative(appSrc, file))).toEqual([join('core', 'main.ts')]);
 
-    // Nothing of the mount is on the operator listener: its routes are the operator's own (the event
-    // stream of ui-sse-stream, status and health) and nothing else.
+    // Nothing of the mount is on the operator listener: every route in the operator snapshot
+    // belongs to the operator API, event stream or health probe, never /public/*, /_cardea/* or /webhooks/*.
     const snapshot = JSON.parse(
       readFileSync(new URL('../http/operator-routes.snapshot.json', import.meta.url), 'utf8'),
-    ) as unknown;
-    expect(snapshot).toEqual([
-      { method: 'GET', url: '/api/v1/events/stream' },
-      { method: 'GET', url: '/api/v1/status' },
-      { method: 'GET', url: '/health' },
-    ]);
+    ) as { method: string; url: string }[];
+    expect(snapshot.length).toBeGreaterThan(0);
+    expect(snapshot.filter((r) => /^\/(public|_cardea|webhooks)(\/|$)/.test(r.url))).toEqual([]);
+  });
+
+  it('public module cannot import operations, control or mcp', () => {
+    expect(publicForbiddenImports(appSrc)).toEqual([]);
+    expect(publicFiles(appSrc).map((file) => relative(appSrc, file))).toContain(join('http', 'public.ts'));
+
+    const cases: [string, Record<string, string>, string][] = [
+      [
+        'operations registry',
+        { 'http/public.ts': "import { operations } from '../operations/index.js';\nexport { operations };\n" },
+        'http/public.ts',
+      ],
+      [
+        'control guards',
+        { 'http/public.ts': "import { registerGuards } from '../control/guards.js';\nexport { registerGuards };\n" },
+        'http/public.ts',
+      ],
+      [
+        'API plugin',
+        {
+          'http/public.ts':
+            "import { createApiPlugin } from '../control/api/plugin.js';\nexport { createApiPlugin };\n",
+        },
+        'http/public.ts',
+      ],
+      [
+        'MCP server',
+        {
+          'http/public.ts':
+            "import { createMcpServer } from '../control/mcp/server.js';\nexport { createMcpServer };\n",
+        },
+        'http/public.ts',
+      ],
+      [
+        'MCP HTTP plugin',
+        {
+          'http/public.ts':
+            "import { createMcpHttpPlugin } from '../control/mcp/http.js';\nexport { createMcpHttpPlugin };\n",
+        },
+        'http/public.ts',
+      ],
+      [
+        'transitive operations import',
+        {
+          'http/public.ts': "import { helper } from './helper.js';\nexport { helper };\n",
+          'http/helper.ts': "import { operations } from '../operations/index.js';\nexport const helper = operations;\n",
+        },
+        'http/public.ts',
+      ],
+      [
+        'transitive MCP import',
+        {
+          'http/public.ts': "import { helper } from './helper.js';\nexport { helper };\n",
+          'http/helper.ts':
+            "import { createMcpServer } from '../control/mcp/server.js';\nexport const helper = createMcpServer;\n",
+        },
+        'http/public.ts',
+      ],
+    ];
+    for (const [label, files, expectedInFinding] of cases) {
+      const findings = publicForbiddenImports(plantedTree(files));
+      expect(findings.length, label).toBeGreaterThan(0);
+      expect(findings.join('\n'), label).toContain(expectedInFinding);
+    }
   });
 
   it.each([

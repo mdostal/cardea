@@ -1,35 +1,79 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { type StartedService, startService } from '../../src/core/main.js';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { allowedHostsFrom, registerGuards } from '../../src/control/guards.js';
+import { createMcpHttpPlugin } from '../../src/control/mcp/http.js';
+import { instanceServices, type StartedService, startService } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorToken, OPERATOR_TOKEN_KEY, secretsPath } from '../../src/home/token.js';
 import { createOperatorServer, operatorRoutes } from '../../src/http/operator.js';
+import { createPublicServer } from '../../src/http/public.js';
 import type { StatusEntry } from '../../src/http/routes/status.js';
+import { operations } from '../../src/operations/index.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome, receptionistDbPath } from '../store/fixtures.js';
-import { bearer, captureLogger, operatorServer, RECEPTIONISTS, TOKEN, track } from './support.js';
+import { bearer, captureLogger, eventStreams, operatorServer, RECEPTIONISTS, TOKEN, track } from './support.js';
 
 const snapshot = JSON.parse(readFileSync(new URL('./operator-routes.snapshot.json', import.meta.url), 'utf8'));
 
 describe('R0.7 listeners and trust boundary', () => {
-  it('operator route inventory matches the snapshot', async () => {
-    const server = operatorServer();
-    await server.ready();
-    expect(operatorRoutes(server)).toEqual(snapshot);
-    expect(snapshot).toEqual([
-      { method: 'GET', url: '/api/v1/events/stream' },
-      { method: 'GET', url: '/api/v1/status' },
-      { method: 'GET', url: '/health' },
-    ]);
+  it('operator route inventory matches the F6b snapshot', async () => {
+    const home = makeHome();
+    const services = instanceServices({});
+    const buildOperator = (mcpHttp: boolean) => {
+      const env: Record<string, string | undefined> = mcpHttp ? { CARDEA_MCP_HTTP: '1' } : {};
+      const streams = eventStreams();
+      const control = Object.assign(
+        async (app: FastifyInstance) => {
+          registerGuards(app, { bindHost: '127.0.0.1', env });
+          await app.register(createApiPlugin(operations, { home, services }));
+          if (env.CARDEA_MCP_HTTP === '1') {
+            await app.register(
+              createMcpHttpPlugin(
+                operations,
+                { home, services },
+                { policy: { bindHost: '127.0.0.1', allowedHosts: allowedHostsFrom(env) } },
+              ),
+            );
+          }
+        },
+        { [Symbol.for('skip-override')]: true },
+      );
+      const server = createOperatorServer({
+        version: '9.9.9-test',
+        host: '127.0.0.1',
+        port: 0,
+        logger: captureLogger().log,
+        api: {
+          readToken: async () => TOKEN,
+          listReceptionists: async () => RECEPTIONISTS,
+        },
+        control,
+        events: { streams },
+      });
+      server.addHook('onClose', async () => streams.close());
+      return track(server);
+    };
 
-    // GET only: no other method reaches either route, with or without the token.
-    for (const { url } of operatorRoutes(server)) {
-      for (const method of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const) {
-        const response = await server.inject({ method, url, headers: bearer(TOKEN) });
-        expect(response.statusCode, `${method} ${url}`).toBe(404);
-      }
-    }
+    const withoutMcp = buildOperator(false);
+    await withoutMcp.ready();
+    const routesWithoutMcp = operatorRoutes(withoutMcp);
+    expect(routesWithoutMcp).toEqual(snapshot);
+    expect(routesWithoutMcp.some((r) => r.url === '/mcp')).toBe(false);
+
+    const withMcp = buildOperator(true);
+    await withMcp.ready();
+    const routesWithMcp = operatorRoutes(withMcp);
+    const mcpRoutes = routesWithMcp.filter((r) => r.url === '/mcp');
+    expect(mcpRoutes.length).toBeGreaterThan(0);
+    expect(routesWithMcp.filter((r) => r.url !== '/mcp')).toEqual(snapshot);
+
+    // Public Fastify instance still has zero routes.
+    const publicServer = track(createPublicServer());
+    await publicServer.ready();
+    expect(publicServer.printRoutes()).toBe('(empty tree)');
   });
 
   it('without the token-protected routes the operator listener serves /health only', async () => {
