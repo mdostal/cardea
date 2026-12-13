@@ -24,13 +24,22 @@ export const answerValue = z.union([z.string().max(2000), z.boolean()]);
 export const setupNotes = {
   unavailable: z.array(z.string()).optional(),
   problems: z.array(z.string()).optional(),
+  // The phone path, when the answers asked for one: ready, or pending with the command that retries it.
+  phone: z.enum(['ready', 'pending']).optional(),
+  phone_notes: z.array(z.string()).optional(),
 };
 
 /** The notes of a result, as output fields. */
-export function notesOf(result: SetupNotes): { unavailable?: string[]; problems?: string[] } {
+export function notesOf(result: SetupNotes): {
+  unavailable?: string[];
+  problems?: string[];
+  phone?: 'ready' | 'pending';
+  phone_notes?: string[];
+} {
   return {
     ...(result.unavailable ? { unavailable: [...result.unavailable] } : {}),
     ...(result.problems ? { problems: [...result.problems] } : {}),
+    ...(result.phone ? { phone: result.phone.state, phone_notes: [...result.phone.lines] } : {}),
   };
 }
 

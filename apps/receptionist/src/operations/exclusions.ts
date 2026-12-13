@@ -18,10 +18,11 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
-  // s1-phone-twilio: hidden; it goes away, or stays hidden, when s1-wizard-e2e sets a call up through the wizard.
+  // s1-phone-twilio: hidden. Since s1-wizard-e2e a call is set up by the wizard and served by `start`;
+  // this stays as a development aid that needs no instance home.
   {
     command: 'dev-phone',
     reason:
-      'development aid that owns the process: it serves the phone channel for a first live call before the setup wizard exists, so there is nothing for the API or MCP to call',
+      'development aid that owns the process: it serves the phone channel from a config file, with no instance home, so there is nothing for the API or MCP to call',
   },
 ];

@@ -8,6 +8,7 @@ import {
   settingsInstallShowOperation,
   settingsSetOperation,
   settingsShowOperation,
+  settingsWizardOperation,
 } from '../../operations/ops/settings.js';
 
 export function registerCommands(program: Command): void {
@@ -29,6 +30,11 @@ export function registerCommands(program: Command): void {
       { name: 'capability', field: 'capability', description: 'the capability, for example memory' },
       { name: 'adapter', field: 'adapter', description: 'the adapter id, or none' },
     ],
+  });
+  registerOperationCommand(settings, settingsWizardOperation, {
+    name: 'wizard',
+    arguments: [slug, { name: 'section', field: 'section', description: 'the part of setup to finish: phone' }],
+    exitCode: (output) => ((output as { phone?: string }).phone === 'pending' ? 1 : 0),
   });
 
   const install = settings.command('install').description('Show and change the install-level settings.');

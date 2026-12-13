@@ -2,13 +2,16 @@
 // operation's input, gets confirmation where the operation asks for it, calls the handler through
 // the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
 // this; they hold no logic of their own (B2.18).
-import type { Answers, Secret } from '@cardea/conversation';
+import type { Answers, ConversationLimits, LlmAdapter, Secret } from '@cardea/conversation';
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
 import { formatError, formatOutput } from '../cli/output.js';
+import type { ConversationHost } from '../contracts/index.js';
 import { untrustedPaths } from '../control/untrusted.js';
 import { type HomePath, resolveHome } from '../home/resolve.js';
 import type { ConfirmedVia } from '../log/audit.js';
+import type { Slug } from '../store/slug.js';
+import { loadAnswersFile } from '../wizard/answers-file.js';
 import { createOperationContext } from './context.js';
 import { OperationError } from './registry.js';
 import type { AnyOperation, OperationRegistry, OperationServices, ReceptionistStatus } from './types.js';
@@ -18,6 +21,8 @@ export interface RunningService {
   operatorUrl: string;
   publicUrl?: string;
   receptionists: readonly ReceptionistStatus[];
+  /** The slugs of the receptionists that answer phone calls. */
+  answering?: readonly string[];
 }
 
 /** What the CLI needs at run time; cli/main.ts binds it to the program once. */
@@ -44,6 +49,14 @@ export interface CliRuntime {
    * `--yes`, a setup command asks nothing and takes its answers from the flags alone.
    */
   collect?(answers: Answers): Promise<CollectedSetup>;
+  /**
+   * Opens a stored receptionist for a terminal conversation (`cardea talk <slug>`); cli/main.ts
+   * supplies it from the composition root. Absent, `talk` needs `--config`.
+   */
+  openTalk?(
+    home: HomePath,
+    input: { slug: Slug; llm?: LlmAdapter; limits: ConversationLimits; write(line: string): void },
+  ): Promise<{ host: ConversationHost; salt: string; close(): Promise<void> }>;
   /** True when stdout and stdin are a terminal; absent counts as not a terminal. */
   isTerminal?: boolean;
   /** Asks `question` at the terminal and resolves with the typed line; cli/main.ts supplies it from cli/prompt. */
@@ -144,6 +157,12 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     .option('--home <path>', 'the instance home (default: CARDEA_HOME, then cardea under the XDG data directory)')
     .option('--json', 'print the result as JSON')
     .option('-y, --yes', 'confirm without asking, where the operation allows a script to confirm');
+  if (operation.setup !== undefined) {
+    command.option(
+      '--answers <file>',
+      'take the setup answers from a file and ask nothing; a protected value is named by a <field>_FILE key, never written in it',
+    );
+  }
   const follow = spec.follow ? new Option(spec.follow.flags, spec.follow.description) : undefined;
   if (follow) command.addOption(follow);
   operationNames.set(command, operation.name);
@@ -154,7 +173,7 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
     const runtime = runtimes.get(root(self));
     if (runtime === undefined)
       throw new Error('registerOperationCommand: bindCliRuntime was not called on the program');
-    const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean }>();
+    const opts = self.opts<{ home?: string; json?: boolean; yes?: boolean; answers?: string }>();
     let input: Record<string, unknown> = {};
     (spec.arguments ?? []).forEach((arg, i) => {
       input[arg.field] = args[i];
@@ -171,7 +190,13 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
       // A setup command without --yes asks a person for what the flags left out; the operation
       // then checks and applies those answers exactly as it does a script's.
       let secrets: ReadonlyMap<string, Secret> | undefined;
-      if (operation.setup !== undefined && runtime.collect !== undefined && opts.yes !== true) {
+      if (operation.setup !== undefined && opts.answers !== undefined) {
+        // An answers file is a script: nothing is asked. A flag given beside it wins over the file.
+        const loaded = loadAnswersFile(opts.answers);
+        if (!loaded.ok) throw new OperationError(loaded.reason);
+        input = { ...operation.setup.input(loaded.answers), ...input };
+        secrets = loaded.secrets;
+      } else if (operation.setup !== undefined && runtime.collect !== undefined && opts.yes !== true) {
         const collected = await runtime.collect(operation.setup.answers(input));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);

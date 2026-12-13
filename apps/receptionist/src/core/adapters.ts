@@ -226,6 +226,8 @@ export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger
 export interface HomeRuntime {
   readonly access: HomeAccess;
   readonly resolver: Resolver;
+  /** What each receptionist of this home has configured: its stored settings, where the build reads them. */
+  readonly choose: ChooseAdapter;
   close(): Promise<void>;
 }
 
@@ -252,7 +254,7 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
     const findings: AdapterFinding[] = [];
     for (const row of await runtime.access.receptionists()) {
       for (const capability of core.registry.capabilities) {
-        const choice = await chosen(core.choose, row.slug, capability);
+        const choice = await chosen(runtime.choose, row.slug, capability);
         if (choice === null) continue;
         const adapter = core.registry.get(choice.adapterId);
         if (adapter === undefined || adapter.capability !== capability) {
@@ -393,7 +395,7 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
         if (row === undefined) return { ok: false, reason: `no receptionist ${slug}; check cardea receptionist list` };
         const receptionist: Slug = row.slug;
 
-        const choice = await chosen(choose, receptionist, capability);
+        const choice = await chosen(runtime.choose, receptionist, capability);
         if (choice === null) {
           return { ok: true, receptionist, capability, adapter: null, probe: 'skipped', findings: [] };
         }

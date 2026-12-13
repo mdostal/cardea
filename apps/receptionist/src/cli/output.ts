@@ -146,18 +146,25 @@ export function formatError(message: string): string {
     .join('\n')}\n`;
 }
 
-/** The line `start` ends with: no channel adapter exists yet, so nothing can answer a call. */
-export const NO_CHANNEL_LINE = 'Not connected to any channel yet: this version cannot take calls';
+/** The line `start` ends with when no ready receptionist has a channel: nothing can answer a call. */
+export const NO_CHANNEL_LINE = 'Not connected to any channel yet: no receptionist answers a phone number';
+
+/** The line `start` ends with when receptionists answer calls: which ones. */
+export function answeringLine(slugs: readonly string[]): string {
+  return `Answering phone calls for: ${slugs.map((slug) => inert(slug)).join(', ')}`;
+}
 
 /**
  * What `start` prints once the service listens: the operator URL, the public URL when that listener
- * is on, one line per receptionist (`slug`, brand, `ready` or `blocked: <reason>`) and the line
- * saying that calls are not available yet.
+ * is on, one line per receptionist (`slug`, brand, `ready` or `blocked: <reason>`) and a last line
+ * naming the receptionists that answer phone calls, or saying that none does.
  */
 export function formatStarted(service: {
   operatorUrl: string;
   publicUrl?: string;
   receptionists: readonly { slug: string; brand: string; state: string; reason?: string }[];
+  /** The slugs of the receptionists that answer phone calls. */
+  answering?: readonly string[];
 }): string {
   const lines = [`Cardea is running at ${inert(service.operatorUrl)}`];
   if (service.publicUrl !== undefined) lines.push(`Public listener at ${inert(service.publicUrl)}`);
@@ -172,6 +179,6 @@ export function formatStarted(service: {
     const widths = [0, 1].map((i) => Math.max(...rows.map((row) => (row[i] ?? '').length)));
     for (const row of rows) lines.push(row.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join('  '));
   }
-  lines.push(NO_CHANNEL_LINE);
+  lines.push(service.answering?.length ? answeringLine(service.answering) : NO_CHANNEL_LINE);
   return `${lines.join('\n')}\n`;
 }

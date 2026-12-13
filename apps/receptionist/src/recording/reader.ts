@@ -33,6 +33,11 @@ export async function readRecordingPolicy(scope: Store): Promise<RecordingPolicy
   });
 }
 
+/** The policy of the receptionist `scope` is the file of, read afresh on every call: what a running host is given. */
+export function recordingPolicyOf(scope: Store): () => Promise<RecordingPolicy> {
+  return () => readRecordingPolicy(scope);
+}
+
 /** Why a receptionist whose recording question is unanswered takes no call, and how to answer it. */
 export function recordingNotChosen(receptionist: string): { message: string; fix: string } {
   return {

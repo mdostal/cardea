@@ -2,8 +2,10 @@
 // one line to `startHooks`; nothing is discovered or loaded by name (B4.14). Hooks start in list
 // order and stop in reverse order.
 import type { Logger } from '../log/logger.js';
+import { phoneStartHook } from '../phone/start-hook.js';
 import type { RouteBindings } from '../public/binding.js';
 import type { HomePath } from '../store/slug.js';
+import type { HomeRuntime } from './adapters.js';
 
 /** What the composition root hands every hook when it starts. */
 export interface StartHookContext {
@@ -16,6 +18,13 @@ export interface StartHookContext {
   publicUrl?: string;
   /** Route bindings of this home; absent while the public listener is off. */
   bindings?: RouteBindings;
+  /** The open home the public routes resolve their adapters with; absent while the public listener is off. */
+  runtime?: HomeRuntime;
+  /** The install-level settings; a write is audited by its key, never its value. Absent while the public listener is off. */
+  install?: {
+    read(): Promise<Record<string, string>>;
+    set(key: string, value: string): Promise<void>;
+  };
 }
 
 export interface StartHook {
@@ -26,12 +35,11 @@ export interface StartHook {
 }
 
 /**
- * The hooks of this build, in start order. The public-address hook (`tunnel/start-hook.ts`), the
- * phone channel and LiveKit each add one line here in their own story. Local voice
- * (`channels/local/voice-start-hook.ts`) joins once the composition root opens receptionists with
- * their hosts; `cardea talk --voice` runs it meanwhile.
+ * The hooks of this build, in start order: the phone path (`phone/start-hook.ts`), which starts the
+ * quick tunnel when the install uses one and binds each receptionist's number to the public
+ * address. Local voice (`channels/local/voice-start-hook.ts`) is still run by `cardea talk --voice`.
  */
-export const startHooks: readonly StartHook[] = Object.freeze([]);
+export const startHooks: readonly StartHook[] = Object.freeze([phoneStartHook()]);
 
 /**
  * Starts `hooks` in order and returns the function that stops them in reverse order. When one fails

@@ -31,7 +31,22 @@ export interface SetupNotes {
   unavailable?: readonly string[];
   /** What the check after setup found wrong, one line each; empty when the receptionist is in order. */
   problems?: readonly string[];
+  /**
+   * Where the phone path stands, when the answers asked for one: `ready`, or `pending` when the
+   * number could not be found, bought or bound. A pending phone path keeps the receptionist.
+   */
+  phone?: PhoneSetupNote;
 }
+
+/** What phone setup did, in Cardea's own words; no number, address or credential. */
+export interface PhoneSetupNote {
+  state: 'ready' | 'pending';
+  lines: readonly string[];
+}
+
+export type PhoneSetupResult =
+  | { ok: true; receptionist: Slug; state: 'ready' | 'pending'; lines: readonly string[] }
+  | { ok: false; reason: string };
 
 /** `recovered` is present only when `init` adopted something a crashed run left behind. */
 export type InitResult =
@@ -309,6 +324,11 @@ export interface OperationServices extends AdapterServices, SettingsServices {
    * that runs no calls (the CLI), where `calls.recording.stop` fails naming why.
    */
   recording?(home: HomePath, slug: Slug): Promise<RecordingStopAccess>;
+  /**
+   * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
+   * the number (at most once) and binds it. Absent where the build has no phone path wired.
+   */
+  finishPhoneSetup?(home: HomePath, slug: Slug, by: ChangeBy): Promise<PhoneSetupResult>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
   doctor(home: HomePath): Promise<DoctorFinding[]>;
 }

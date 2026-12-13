@@ -166,7 +166,10 @@ async function askStep(
 ): Promise<void> {
   // A step answered in full beforehand (flags) is not shown; one with nothing to ask is only shown.
   if (step.fields.length > 0 && stepProblems(opts.registry, presetOf(answers), step.id, answers).length === 0) return;
-  prompter.step(step.title, step.help);
+  // A step whose every question is answered silently (an adapter the earlier answers already chose)
+  // is not shown either: there is nothing for the person to read or decide.
+  const silentOnly = step.fields.length > 0 && step.fields.every((f) => f.silent === true && f.default !== undefined);
+  if (!silentOnly) prompter.step(step.title, step.help);
   for (;;) {
     for (const field of step.fields) {
       // An answer given beforehand (a flag) stands when it is usable; a silent field is never asked.

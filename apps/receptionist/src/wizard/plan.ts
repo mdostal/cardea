@@ -6,9 +6,14 @@
 // Answers are one flat document. Core fields use their own names (`slug`, `recording.audio_default`),
 // an adapter choice is `adapters.<capability>` and an adapter's own field is `<adapter id>.<field>`;
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
+
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { ADAPTER_FIELD_DEFAULTS } from './adapter-defaults.js';
 import { APPLY_STEP, IDENTITY_STEP, REVIEW_STEP, TYPE_STEP, VERIFY_STEP } from './steps/core.js';
+import { NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { PHONE_PATH_ADAPTERS, REACH_CAPABILITIES, REACH_STEP, reachesByPhone } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
+import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -126,6 +131,8 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
         required: field.required,
       };
       if (field.choices !== undefined) copy.choices = [...field.choices];
+      const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
+      if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       return copy;
     }),
   };
@@ -134,7 +141,16 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   return { view, check: (answers) => step.check?.(adapterAnswers(adapter.id, answers)) };
 }
 
-function choiceStep(ask: CapabilityAsk, adapters: readonly AdapterDescriptor<string>[]): ResolvedStep {
+function choiceStep(
+  ask: CapabilityAsk,
+  adapters: readonly AdapterDescriptor<string>[],
+  /**
+   * The adapter of this capability that belongs to the phone path, and whether the phone path was
+   * chosen. Where the build has that adapter, the "how people reach it" answer decides the choice:
+   * it is not asked again, and a script may still set it.
+   */
+  reach?: { adapter: string; chosen: boolean },
+): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const field: PlanField = {
     name: adapterChoiceKey(ask.capability),
@@ -143,8 +159,13 @@ function choiceStep(ask: CapabilityAsk, adapters: readonly AdapterDescriptor<str
     required: true,
     choices: ask.required ? ids : [...ids, NO_ADAPTER],
   };
-  if (ask.default !== undefined && ids.includes(ask.default)) field.default = ask.default;
+  const decided = reach !== undefined && ids.includes(reach.adapter);
+  if (decided && reach.chosen) field.default = reach.adapter;
+  else if (ask.default !== undefined && ids.includes(ask.default)) field.default = ask.default;
   else if (!ask.required) field.default = NO_ADAPTER;
+  // Not asked when the phone path was chosen, or when the phone path's adapter is all there is to
+  // choose from: the answer to "how people reach it" already said it.
+  if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
   return {
     view: {
       id: adapterChoiceKey(ask.capability),
@@ -155,35 +176,82 @@ function choiceStep(ask: CapabilityAsk, adapters: readonly AdapterDescriptor<str
   };
 }
 
+interface StepGroup {
+  choices: ResolvedStep[];
+  adapterSteps: ResolvedStep[];
+}
+
+/**
+ * The order the phone path's own steps are asked in, whatever order the type lists the capabilities:
+ * the voice runtime, then the carrier account and the number, then the channel, whose step refers
+ * to the account already entered.
+ */
+const REACH_STEP_ORDER: readonly string[] = ['voice_runtime', 'numbers', 'channel'];
+
 function resolve(
   registry: Registry,
   preset: TypePreset,
   answers: Answers,
 ): { steps: ResolvedStep[]; unavailable: string[] } {
-  const choices: ResolvedStep[] = [];
-  const adapterSteps: ResolvedStep[] = [];
+  // Two groups: the capabilities asked before the conversation steps (the model among them), and
+  // the ones that follow from how people reach the receptionist (channel, numbers, voice runtime).
+  const before: StepGroup = { choices: [], adapterSteps: [] };
+  const reach: StepGroup = { choices: [], adapterSteps: [] };
+  const reachSteps = new Map<string, ResolvedStep[]>();
   const unavailable: string[] = [];
+  const byPhone = reachesByPhone(answers);
+  /** The phone path's own steps apply once its adapters are chosen. */
+  let stagesNumber = false;
+  let needsPublicAddress = false;
   for (const ask of preset.asks) {
     const adapters = registry.byCapability(ask.capability);
     if (adapters.length === 0) {
       unavailable.push(ask.capability);
       continue;
     }
-    choices.push(choiceStep(ask, adapters));
+    const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
+    const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
+    group.choices.push(
+      choiceStep(ask, adapters, phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone }),
+    );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
     if (chosen === undefined) continue;
     const own = adapterAnswers(chosen.id, answers);
-    for (const step of chosen.wizardSteps) {
-      if (step.when === undefined || step.when(own)) adapterSteps.push(adapterStep(chosen, step));
+    const steps = chosen.wizardSteps
+      .filter((step) => step.when === undefined || step.when(own))
+      .map((step) => adapterStep(chosen, step));
+    if (group === reach) reachSteps.set(ask.capability, steps);
+    else group.adapterSteps.push(...steps);
+    if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
+    if (
+      ask.capability === 'numbers' &&
+      chosen.wizardSteps.some((step) => step.fields.some((field) => field.name === NUMBER_CHOICE_FIELD)) &&
+      own[NUMBER_CHOICE_FIELD] !== undefined &&
+      own[NUMBER_CHOICE_FIELD] !== 'skip'
+    ) {
+      stagesNumber = true;
     }
+  }
+  for (const capability of [
+    ...REACH_STEP_ORDER,
+    ...[...reachSteps.keys()].filter((c) => !REACH_STEP_ORDER.includes(c)),
+  ]) {
+    reach.adapterSteps.push(...(reachSteps.get(capability) ?? []));
   }
   return {
     steps: [
       coreStep(IDENTITY_STEP),
       coreStep(TYPE_STEP),
-      ...choices,
-      ...adapterSteps,
+      ...before.choices,
+      ...before.adapterSteps,
+      coreStep(SCREENING_STEP),
+      coreStep(FORWARD_TARGET_STEP),
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
+      coreStep(REACH_STEP),
+      ...reach.choices,
+      ...reach.adapterSteps,
+      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
+      ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),
       coreStep(VERIFY_STEP),
@@ -228,10 +296,13 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
 }
 
 /**
- * Builds the plan for these answers. The order is identity, type, one adapter choice per capability
- * the type asks about that has an adapter, the chosen adapters' steps (those their `when` keeps),
- * recording for a type that records, review, apply, verify. A step with nothing to answer is never
- * `next`: review, apply and verify are carried out by the runner once `next` is `null`.
+ * Builds the plan for these answers. The order is: identity, type; the adapter choice of every
+ * capability the type asks about that is not part of how people reach the receptionist, then those
+ * adapters' own steps (the model's among them); screening; the forward target; recording, for a
+ * type that records; how people reach it; the choices and steps of the channel, numbers and voice
+ * runtime adapters; the number and the public address when the phone path was chosen; review,
+ * apply, verify. A path not chosen adds no step. A step with nothing to answer is never `next`:
+ * review, apply and verify are carried out by the runner once `next` is `null`.
  */
 export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers): WizardPlan {
   const { steps, unavailable } = resolve(registry, preset, answers);

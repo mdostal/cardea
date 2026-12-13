@@ -1,0 +1,280 @@
+// One receptionist as a running conversation host, built from what is stored (s1-wizard-e2e, D16,
+// D45): the model and the memory its settings name, through the resolver; its screening rules and
+// forward targets from its settings document; its recording choice through the recording reader;
+// and its finished calls written to its own file. `cardea start` (the phone channel), `cardea talk`
+// and the operator's talk sessions all get their host here, so every path runs the same host, gate,
+// guard and limits (D34, D38) and reads nothing from a config file or the environment.
+//
+// One receptionist only: every read goes to the receptionist's own file, its own secrets and the
+// adapters its own settings name (D10).
+import { createHash } from 'node:crypto';
+import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/conversation';
+import type { MemoryCapability } from '../calls/memory-seam.js';
+import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
+import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
+import type { OutcomeSink } from '../contracts/index.js';
+import type { HomePath } from '../home/resolve.js';
+import { writeAudit } from '../log/audit.js';
+import type { RecordingStopAccess } from '../operations/types.js';
+import {
+  type CallRecorder,
+  createHostRecording,
+  createOperatorRecordingStop,
+  createRecordingControl,
+  createRecordingSessions,
+  type HostRecording,
+  type RecordingChange,
+  recordingPolicyOf,
+} from '../recording/index.js';
+import { createSafetyFactories } from '../safety/factories.js';
+import { type ScreeningSettingsDocument, type ScreeningSetup, settingsConfigSource } from '../screening/index.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
+import { ReceptionistStores } from '../store/receptionist-store.js';
+import type { Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
+import { openSystemStore } from '../store/system-store.js';
+import type { ChooseAdapter, HomeRuntime } from './adapters.js';
+
+/**
+ * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings
+ * model, so nothing in core imports the settings modules.
+ */
+export interface StoredSettingsAccess {
+  /** The adapter choice of every receptionist of a home, read from its settings on each call. */
+  chooser(home: HomePath): { choose: ChooseAdapter; close(): Promise<void> };
+  /** The settings document of the receptionist `store` is the file of, validated. */
+  document(store: Store): Promise<ScreeningSettingsDocument>;
+}
+
+/** A receptionist that cannot take a conversation yet; the message names the fix. */
+export class ReceptionistNotReadyError extends Error {
+  override readonly name = 'ReceptionistNotReadyError';
+}
+
+export interface ReceptionistRuntimeDeps {
+  home: HomePath;
+  slug: Slug;
+  /** The open home: its resolver and the receptionist's secrets. */
+  runtime: HomeRuntime;
+  registry: Registry;
+  settings: Pick<StoredSettingsAccess, 'document'>;
+  /** The path the conversations arrive on, for the recording decision and the call record. */
+  path: { channelId: string; runtimeId: string; runtimeAudioRecording: boolean };
+  /** The carrier's call recording, on a path that has one. */
+  recorder?: CallRecorder;
+  limits: ConversationLimits;
+  clock?: Clock;
+  /** Replaces the stored model (a replayed conversation fixture). */
+  llm?: LlmAdapter;
+  /** Also told of every outcome, after it is stored (the terminal prints it). */
+  alsoRecord?: OutcomeSink;
+  /** Receives failures, never anything that was said. */
+  warn?(error: unknown, message: string): void;
+}
+
+export interface ReceptionistRuntime {
+  readonly host: HostedConversationHost;
+  /** The receptionist's contact-id salt. */
+  readonly salt: string;
+  /** The screening setup as stored now: greeting, questions and the forward targets with their numbers. */
+  screening(): Promise<ScreeningSetup>;
+  readonly recording: HostRecording;
+  /** The operator's stop of a live session's recording. */
+  readonly stopRecording: RecordingStopAccess;
+  /** Whether a model-written text holds anything the guard protects, for a printed field. */
+  withholds(text: string): boolean;
+  close(): Promise<void>;
+}
+
+const CAPABILITIES_WITH_NAMES = ['llm'] as const;
+
+/** Opens one receptionist for conversations. The caller closes it. */
+export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Promise<ReceptionistRuntime> {
+  const { home, slug, runtime, registry } = deps;
+  const clock = deps.clock ?? { now: () => Date.now() };
+  const warn = deps.warn ?? (() => {});
+  const system = await openSystemStore(home);
+  const stores = new ReceptionistStores(home, system);
+  const close = async (): Promise<void> => {
+    await stores.closeAll();
+    await system.close();
+  };
+  try {
+    const store = await stores.get(slug);
+    const salt = await ensureContactSalt(store);
+    const source = settingsConfigSource({
+      readSettings: () => deps.settings.document(store),
+      writeSettings: async () => {
+        throw new Error('a running receptionist never writes its settings');
+      },
+    });
+    const screening = async (): Promise<ScreeningSetup> => {
+      try {
+        return await source.load();
+      } catch (error) {
+        throw new ReceptionistNotReadyError(
+          `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,
+        );
+      }
+    };
+
+    // What no reply may carry: every protected value of the adapters this receptionist uses, and
+    // the names of its model. Read again as each session starts, so a rotated key is covered.
+    let secrets: string[] = [];
+    let names: string[] = [];
+    const refreshForbidden = async (): Promise<void> => {
+      const held: string[] = [];
+      const internal: string[] = [];
+      for (const capability of registry.capabilities) {
+        const choice = await runtime.choose(slug, capability);
+        const adapter = choice === null ? undefined : registry.get(choice.adapterId);
+        if (choice === null || adapter === undefined) continue;
+        const scoped = runtime.access.secretsFor(slug, adapter);
+        for (const spec of adapter.secrets) {
+          const value = (await scoped.get(spec.name))?.reveal();
+          if (value !== undefined && value !== '') held.push(value);
+        }
+        if ((CAPABILITIES_WITH_NAMES as readonly string[]).includes(capability)) {
+          const settings = (choice.settings ?? {}) as Record<string, unknown>;
+          for (const key of ['model', 'baseUrl']) {
+            const value = settings[key];
+            if (typeof value === 'string' && value !== '') internal.push(value);
+          }
+        }
+      }
+      secrets = held;
+      names = internal;
+    };
+
+    const safety = createSafetyFactories({
+      limits: deps.limits,
+      clock,
+      secrets: () => secrets,
+      internalNames: () => names,
+    });
+
+    const storedModel = async (): Promise<LlmAdapter> => {
+      if (deps.llm !== undefined) return deps.llm;
+      const resolved = await runtime.resolver.get(slug, 'llm');
+      if (!resolved.ok) {
+        throw new ReceptionistNotReadyError(
+          `${slug} has no usable model (${resolved.reason}); run the setup wizard for it, or cardea settings adapter ${slug} llm <adapter>.`,
+        );
+      }
+      return resolved.instance as LlmAdapter;
+    };
+    const memory = await runtime.resolver.get(slug, 'memory');
+
+    const sessions = createRecordingSessions({ warn });
+    const audit = async (change: RecordingChange): Promise<void> => {
+      await writeAudit(store, {
+        kind: 'recording_state_changed',
+        actor: change.reason === 'operator' ? 'operator' : 'system',
+        receptionistId: store.receptionistId,
+        at: change.at,
+        sessionId: change.sessionId,
+        from: change.from,
+        to: change.to,
+        reason: change.reason,
+        ...(change.surface === undefined ? {} : { surface: change.surface }),
+      });
+    };
+    const recording = createHostRecording({
+      receptionist: slug,
+      policy: recordingPolicyOf(store),
+      channelId: deps.path.channelId,
+      runtimeAudioRecording: deps.path.runtimeAudioRecording,
+      sessions,
+      callerStop: createRecordingControl({ sessions, reason: 'caller_request', audit }),
+      ...(deps.recorder === undefined ? {} : { recorder: deps.recorder }),
+      warn,
+    });
+
+    // What the call record keeps besides the outcome, gathered as each session starts.
+    const started = new Map<string, { startedAt: string; rulesHash: string; modelId: string }>();
+    let modelId = 'unknown';
+    const facts = (sessionId: string): CallFacts => {
+      const begun = started.get(sessionId);
+      started.delete(sessionId);
+      const kept = sessions.facts(sessionId);
+      sessions.forget(sessionId);
+      return {
+        ...UNKNOWN_CALL_FACTS,
+        startedAt: begun?.startedAt ?? new Date(clock.now()).toISOString(),
+        channelId: deps.path.channelId,
+        runtimeId: deps.path.runtimeId,
+        modelId: begun?.modelId ?? modelId,
+        rulesHash: begun?.rulesHash ?? 'unknown',
+        ...(kept === undefined
+          ? { recordingState: 'off' as const }
+          : {
+              recordingState: kept.recordingState,
+              recordingMode: kept.recordingMode,
+              turns: kept.turns,
+              ...(kept.transcriptStoppedAtTurn === undefined
+                ? {}
+                : { transcriptStoppedAtTurn: kept.transcriptStoppedAtTurn }),
+              ...(kept.audioRecordingId === undefined ? {} : { audioRecordingId: kept.audioRecordingId }),
+            }),
+      };
+    };
+    const stored = createSqliteOutcomeSink(store, { facts, now: () => new Date(clock.now()).toISOString() });
+
+    let nextId = 0;
+    const host = createConversationHost({
+      recording,
+      async loadConfig() {
+        await refreshForbidden();
+        return screening();
+      },
+      async llm() {
+        const model = await storedModel();
+        modelId = model.id;
+        return model;
+      },
+      summaryLlm: storedModel,
+      ...(memory.ok ? { memory: memory.instance as MemoryCapability } : {}),
+      clock,
+      newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
+      outcomeSink: {
+        async record(entry) {
+          await stored.record(entry);
+          await deps.alsoRecord?.record(entry);
+        },
+      },
+      guardFactory(info) {
+        started.set(info.sessionId, {
+          startedAt: new Date(clock.now()).toISOString(),
+          rulesHash: createHash('sha256').update(info.rulesText, 'utf8').digest('hex'),
+          modelId,
+        });
+        return safety.guardFactory(info);
+      },
+      monitorFactory: safety.monitorFactory,
+      limits: deps.limits,
+    });
+
+    let lastConfig: ScreeningSetup | undefined;
+    return {
+      host,
+      salt,
+      async screening() {
+        lastConfig = await screening();
+        return lastConfig;
+      },
+      recording,
+      stopRecording: createOperatorRecordingStop({ sessions, audit }),
+      withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
+      close,
+    };
+  } catch (error) {
+    await close().catch(() => undefined);
+    throw error;
+  }
+}
+
+function randomSuffix(): string {
+  return Math.floor(Math.random() * 36 ** 4)
+    .toString(36)
+    .padStart(4, '0');
+}

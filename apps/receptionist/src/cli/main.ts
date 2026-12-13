@@ -10,7 +10,7 @@ if (!check.ok) {
 }
 
 const { setPrivateUmask } = await import('../home/guards.js');
-const { cliWiring, cliStartService } = await import('./services.js');
+const { cliWiring, cliStartService, cliOpenTalk } = await import('./services.js');
 const { operations } = await import('../operations/index.js');
 const { createProgram } = await import('./program.js');
 const { askAtTerminal } = await import('./prompt.js');
@@ -35,6 +35,7 @@ const program = createProgram({
     process.once('SIGTERM', stop);
     return service;
   },
+  openTalk: cliOpenTalk(process.env),
   env: process.env,
   isTerminal: process.stdout.isTTY === true && process.stdin.isTTY === true,
   ask: askAtTerminal,

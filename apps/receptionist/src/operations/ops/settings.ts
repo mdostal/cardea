@@ -160,3 +160,51 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
     return { setting: result.setting, changed: result.changed, next: 'cardea settings install show' };
   },
 };
+
+const wizardInput = z.strictObject({ slug: slugField, section: z.literal('phone') });
+
+const wizardOutput = z.strictObject({
+  receptionist: z.string(),
+  section: z.string(),
+  phone: z.enum(['ready', 'pending']),
+  notes: z.array(z.string()),
+  next: z.string(),
+});
+
+/** Finishes or repeats one section of a receptionist's setup. The only section in this version is `phone`. */
+export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizardOutput> = {
+  name: 'settings.wizard',
+  description:
+    'Finish or repeat one section of a receptionist’s setup. Section phone: find or buy the number the setup wizard was asked for (a number is bought at most once) and bind it to the public address.',
+  input: wizardInput,
+  output: wizardOutput,
+  scopes: ['admin'],
+  confirm: {
+    required: () => true,
+    describe: ({ slug }) =>
+      `Finish the phone setup of ${slug}: this may buy the phone number the setup wizard was asked for, which the carrier charges monthly, and point its calls at this install.`,
+    // Money and a carrier change: a person at the terminal agrees; --yes, the API and MCP cannot.
+    scriptable: false,
+  },
+  async handler(ctx, { slug, section }) {
+    // A hard limit, whatever confirmation a call claims to carry (D41): buying a number and pointing
+    // a number's calls here are done by a person at this machine's terminal, never by a remote client.
+    if (ctx.via !== 'cli' || ctx.confirmedVia !== 'prompt') {
+      throw new OperationError(
+        `Phone setup may buy a number and change where its calls go, so a person confirms it at the terminal: run cardea settings wizard ${slug} phone on the machine. Nothing was changed.`,
+      );
+    }
+    if (ctx.services.finishPhoneSetup === undefined) {
+      throw new OperationError('This build has no phone setup wired; run it from the cardea command on the machine.');
+    }
+    const result = await ctx.services.finishPhoneSetup(ctx.home, slug, changedBy(ctx));
+    if (!result.ok) throw new OperationError(result.reason);
+    return {
+      receptionist: result.receptionist,
+      section,
+      phone: result.state,
+      notes: [...result.lines],
+      next: result.state === 'ready' ? 'cardea doctor' : `cardea settings wizard ${result.receptionist} phone`,
+    };
+  },
+};

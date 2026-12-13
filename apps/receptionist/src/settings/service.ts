@@ -98,6 +98,11 @@ export interface SeedChoices {
   recording?: { audio_default: boolean; announce: boolean };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
+  /**
+   * Rule blocks stored under `response_rules`, by name (for example `screening`). Each carries its
+   * own `version`. The audit row names the block and holds none of it.
+   */
+  rules?: Readonly<Record<string, Record<string, unknown>>>;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string };
 }
@@ -153,6 +158,11 @@ function withChoices(
       from: before?.id ?? NO_ADAPTER,
       to: choice?.id ?? NO_ADAPTER,
     });
+  }
+  for (const [name, block] of Object.entries(choices.rules ?? {})) {
+    if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
+    document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
+    rows.push({ kind: SETTINGS_CHANGED, ...by, key: `response_rules.${name}` });
   }
   return { document, rows };
 }

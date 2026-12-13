@@ -3,7 +3,7 @@
 // instance home below TMPDIR and a free loopback port, with no network:
 //
 //   version, init, receptionist add, start (the URL, one line per receptionist
-//   and the "cannot take calls" line), GET /health -> 200, GET /api/v1/status
+//   and the "no receptionist answers a phone number" line), GET /health -> 200, GET /api/v1/status
 //   -> 401 without the token and 200 with it, a second start on the same port
 //   refuses, then SIGTERM stops the service.
 //
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const cli = join(root, 'apps/receptionist/dist/cli/main.js');
 const HOST = '127.0.0.1';
-const NO_CHANNEL = 'Not connected to any channel yet: this version cannot take calls';
+const NO_CHANNEL = 'Not connected to any channel yet: no receptionist answers a phone number';
 const START_TIMEOUT_MS = 30_000;
 
 class SmokeError extends Error {}
@@ -133,7 +133,7 @@ async function main() {
     check(out.includes(`Cardea is running at ${base}`), 'start did not print the operator URL');
     check(/^studio\s+Example Studio\s+ready$/m.test(out), 'start did not print the line for studio');
     check(/^personal\s+Example Studio\s+ready$/m.test(out), 'start did not print the line for personal');
-    check(out.includes(NO_CHANNEL), 'start did not say that this version cannot take calls');
+    check(out.includes(NO_CHANNEL), 'start did not say that no receptionist answers a phone number');
 
     const closed = await get(`${base}/api/v1/status`);
     check(closed.status === 401, `status without the token answered ${closed.status}, expected 401`);
