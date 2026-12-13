@@ -19,6 +19,26 @@ const MUTATING_OPS: readonly AnyOperation[] = operations.operations.filter(
   (op) => op.mutates && op.name !== 'init' && op.name !== 'receptionist.add',
 );
 
+const KNOWLEDGE_ENTRY = {
+  id: 'opening-hours',
+  kind: 'faq',
+  title: 'Opening hours',
+  body: 'Weekdays, nine to five.',
+  tags: [],
+  public: false,
+  provenance: 'operator',
+  import_file: null,
+  updated_at: '2026-01-01T00:00:00.000Z',
+};
+const CONTACT = {
+  kind: 'person',
+  name: 'Sam Example',
+  email: 'sam@example.com',
+  phone: null,
+  domain: null,
+  relations: [],
+};
+
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
@@ -206,6 +226,30 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'receptionist.release': {
     input: { slug: 'studio', step: 'finish' },
     output: { slug: 'studio', step: 'finish', live: 0, sessions: [] },
+  },
+  'knowledge.add': {
+    input: { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays, nine to five.' },
+    output: { entry: KNOWLEDGE_ENTRY },
+  },
+  'knowledge.update': {
+    input: { slug: 'studio', id: 'opening-hours', body: 'Weekdays, nine to five.' },
+    output: { entry: KNOWLEDGE_ENTRY },
+  },
+  'knowledge.remove': {
+    input: { slug: 'studio', id: 'opening-hours' },
+    output: { id: 'opening-hours', removed: true },
+  },
+  'knowledge.import': {
+    input: { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, dry_run: true },
+    output: { file: 'faq.yaml', dry_run: true, added: [], updated: [], unchanged: [], removed: [], made_public: [] },
+  },
+  'contacts.add': {
+    input: { slug: 'studio', name: 'Sam Example', email: 'sam@example.com' },
+    output: { contact: CONTACT, created: true, adapter: 'memory.builtin' },
+  },
+  'contacts.link': {
+    input: { slug: 'studio', email: 'sam@example.com', rel: 'relates_to_operator', value: 'client' },
+    output: { contact: CONTACT },
   },
 };
 

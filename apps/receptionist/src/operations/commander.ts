@@ -2,7 +2,8 @@
 // operation's input, gets confirmation where the operation asks for it, calls the handler through
 // the registry and prints the result with cli/output. Command modules (src/cli/commands/) call only
 // this; they hold no logic of their own (B2.18).
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
 import type { Answers, ConversationLimits, LlmAdapter, Secret } from '@cardea/conversation';
 import { type Command, Option } from 'commander';
 import { ZodError } from 'zod';
@@ -94,6 +95,11 @@ export interface CommandArgumentSpec {
   field: string;
   description: string;
   optional?: boolean;
+  /**
+   * `text-file`: the argument names a UTF-8 file; the field becomes `{ name, text }` (the file's base
+   * name and its content), so the operation never opens a path on the machine that runs it.
+   */
+  read?: 'text-file';
 }
 
 /** An input field read from an option, e.g. `--brand <name>`. */
@@ -216,10 +222,10 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       .filter((p) => p.source !== 'operator')
       .map((p) => p.path);
     let input: Record<string, unknown> = {};
-    (spec.arguments ?? []).forEach((arg, i) => {
-      if (args[i] !== undefined) input[arg.field] = args[i];
-    });
     try {
+      (spec.arguments ?? []).forEach((arg, i) => {
+        if (args[i] !== undefined) input[arg.field] = arg.read === 'text-file' ? textFile(arg.name, args[i]) : args[i];
+      });
       for (const { option, field, read } of options) {
         const value = opts[option.attributeName() as keyof typeof opts];
         if (value !== undefined) input[field] = read === 'json-file' ? jsonFile(option, value) : value;
@@ -317,6 +323,25 @@ export function registerProcessCommand(
     }
   });
   return command;
+}
+
+/** The largest file a `text-file` argument reads, in bytes. */
+const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024;
+
+/** The base name and UTF-8 content of the file an argument names; a failure names the argument, never the content. */
+function textFile(name: string, path: unknown): { name: string; text: string } {
+  const file = String(path);
+  let text: string;
+  try {
+    if (statSync(file).size > TEXT_FILE_MAX_BYTES) {
+      throw new OperationError(`<${name}>: ${file} is larger than ${TEXT_FILE_MAX_BYTES} bytes`);
+    }
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if (error instanceof OperationError) throw error;
+    throw new OperationError(`<${name}>: cannot read ${file}`);
+  }
+  return { name: basename(file), text };
 }
 
 /** The JSON object in the file an option names; a failure names the option, never the content. */

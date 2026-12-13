@@ -313,6 +313,25 @@ export const CASES = [
       'plain words',
     ],
   },
+  {
+    // M5-K (m5-knowledge-ops): docs/knowledge.md describes the file format, the two statement types and what public means.
+    name: 'knowledge.md describes operator knowledge, statements and what public means',
+    file: 'docs/knowledge.md',
+    required: [
+      'version: 1',
+      'experience',
+      'network',
+      'a policy can never be public',
+      'a public entry is text a caller can hear',
+      'cardea approve <id>',
+      'the whole file is checked before anything is written',
+      'it is idempotent by id',
+      '--dry-run',
+      '--prune',
+      'not supported by <adapter id>',
+      'never names a person',
+    ],
+  },
 ];
 
 /** B1.7: strings that described an earlier plan and must not come back. */

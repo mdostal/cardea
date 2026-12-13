@@ -10,6 +10,7 @@ import Fastify from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
+import { registerCommands as registerContacts } from '../../src/cli/commands/contacts.js';
 import { registerCommands as registerDataHandling } from '../../src/cli/commands/data-handling.js';
 import { registerCommands as registerDevPhone } from '../../src/cli/commands/dev-phone.js';
 import { registerCommands as registerDoctor } from '../../src/cli/commands/doctor.js';
@@ -169,6 +170,34 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(programFindings(program, [])).toEqual([]);
   });
 
+  it('every knowledge and contacts command is an operation with a scope, none excluded (M5.30)', () => {
+    const program = new Command('cardea');
+    registerKnowledge(program);
+    registerContacts(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({
+      'knowledge add': 'knowledge.add',
+      'knowledge update': 'knowledge.update',
+      'knowledge list': 'knowledge.list',
+      'knowledge public': 'knowledge.public',
+      'knowledge show': 'knowledge.show',
+      'knowledge search': 'knowledge.search',
+      'knowledge remove': 'knowledge.remove',
+      'knowledge import': 'knowledge.import',
+      'contacts add': 'contacts.add',
+      'contacts show': 'contacts.show',
+      'contacts find': 'contacts.find',
+      'contacts link': 'contacts.link',
+    });
+    expect(programFindings(program, [])).toEqual([]);
+    expect(COMMAND_EXCLUSIONS.filter((e) => /^(knowledge|contacts)\b/.test(e.command))).toEqual([]);
+    for (const name of Object.values(wrapped)) {
+      const operation = operations.get(name as string);
+      expect(operation?.scopes.length, name).toBeGreaterThan(0);
+      expect(operation?.surfaces, name).toEqual({ cli: true, api: true, mcp: true });
+    }
+  });
+
   it('calls live and events wrap operations', async () => {
     const program = new Command('cardea');
     registerCalls(program);
@@ -213,8 +242,9 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
   it('knowledge public wraps a sensitive read on every surface (M5.23)', () => {
     const program = new Command('cardea');
     registerKnowledge(program);
-    expect(leaves(program).map(({ path, command }) => [path, operationOf(command)])).toEqual([
-      ['knowledge public', 'knowledge.public'],
+    expect(leaves(program).map(({ path, command }) => [path, operationOf(command)])).toContainEqual([
+      'knowledge public',
+      'knowledge.public',
     ]);
     const operation = operations.get('knowledge.public');
     expect(operation).toMatchObject({
