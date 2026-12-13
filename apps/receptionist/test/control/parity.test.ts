@@ -11,7 +11,7 @@ import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorServer } from '../../src/http/operator.js';
-import { operationOf } from '../../src/operations/commander.js';
+import { operationOf, operationsOf } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
 import { captureLogger } from '../http/support.js';
@@ -82,11 +82,7 @@ function isExcludedFrom(
 describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
   it('every operation is on cli, api and mcp or excluded', async () => {
     const program = buildStubProgram();
-    const cliOpNames = new Set(
-      collectCliLeaves(program)
-        .map(({ command }) => operationOf(command))
-        .filter((name): name is string => name !== undefined),
-    );
+    const cliOpNames = new Set(collectCliLeaves(program).flatMap(({ command }) => operationsOf(command)));
 
     const stubHome = join(tmpdir(), 'cardea-parity-stub') as HomePath;
     const apiOpNames = new Set<string>();

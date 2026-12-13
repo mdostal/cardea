@@ -10,9 +10,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
 import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
 import { registerCommands as registerDevPhone } from '../../src/cli/commands/dev-phone.js';
+import { registerCommands as registerDoctor } from '../../src/cli/commands/doctor.js';
+import { registerCommands as registerKnowledge } from '../../src/cli/commands/knowledge.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
 import { QUOTED_HEADER } from '../../src/cli/output.js';
-import { bindCliRuntime, operationOf, registerOperationCommand } from '../../src/operations/commander.js';
+import { bindCliRuntime, operationOf, operationsOf, registerOperationCommand } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS, type CommandExclusion } from '../../src/operations/exclusions.js';
 import { operations } from '../../src/operations/index.js';
 import { initOperation } from '../../src/operations/ops/init.js';
@@ -202,6 +204,32 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(text).toContain(QUOTED_HEADER);
     expect(text).toContain(noFit.turns[0]);
     expect(text.indexOf(QUOTED_HEADER)).toBeLessThan(text.indexOf(noFit.turns[0] as string));
+  });
+
+  it('knowledge public wraps a sensitive read on every surface (M5.23)', () => {
+    const program = new Command('cardea');
+    registerKnowledge(program);
+    expect(leaves(program).map(({ path, command }) => [path, operationOf(command)])).toEqual([
+      ['knowledge public', 'knowledge.public'],
+    ]);
+    const operation = operations.get('knowledge.public');
+    expect(operation).toMatchObject({
+      surfaces: { cli: true, api: true, mcp: true },
+      scopes: ['read_sensitive'],
+      slugArg: 'slug',
+      mutates: false,
+    });
+    // Only the operator's own words are public, so no field is marked as outside text.
+    expect(operations.untrustedPaths('knowledge.public')).toEqual([]);
+  });
+
+  it('doctor --fix calls the operation that repairs; doctor alone only reads', () => {
+    const program = new Command('cardea');
+    registerDoctor(program);
+    const doctor = program.commands.find((c) => c.name() === 'doctor') as Command;
+    expect(operationsOf(doctor)).toEqual(['doctor.run', 'doctor.fix']);
+    expect(operations.get('doctor.run')).toMatchObject({ mutates: false, scopes: ['read'] });
+    expect(operations.get('doctor.fix')).toMatchObject({ mutates: true, scopes: ['write'] });
   });
 
   it('talk is a documented exclusion', () => {

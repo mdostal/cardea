@@ -31,6 +31,30 @@ Full-text search uses SQLite FTS5 (`porter unicode61`) across two separate index
 
 Search text is tokenised and quoted before it reaches FTS5, so caller or operator text is always matched as plain words and can never act as FTS5 syntax. If SQLite is built without FTS5, `memory.builtin`'s doctor check fails and the service refuses to start the receptionist rather than run without search.
 
+## What a caller can hear
+
+A conversation never reads the graph. It reads a separate copy, the public projection (`kg_public`), and an entry is copied there only when all four of these are true:
+
+1. **It is public.** Its visibility is `public` and it is not about a contact. Missing or damaged visibility means private.
+2. **The operator wrote it.** Its provenance is `operator`. Nothing from a transcript, a summary, an import or another system can be said to a caller, even when it is marked public. To make such text sayable, the operator writes it as an entry of their own.
+3. **It is a kind meant for callers.** `faq`, `offer`, `info` and `policy` (said as information). A `person`, `organization`, `interaction` or `note` is never copied, whatever its visibility: the receptionist does not name people from the graph.
+4. **It is a valid public entry.** It holds an id, a kind, a title, a text and a date, and nothing else.
+
+See exactly what a caller could hear:
+
+```sh
+cardea knowledge public <slug>
+```
+
+How it is kept that way:
+
+- `project` in `apps/receptionist/src/knowledge/projection.ts` makes the decision and is the only writer of the copy. Every write or removal of an entry updates the copy in the same transaction.
+- `publicKnowledgeFor` in `apps/receptionist/src/knowledge/public-knowledge.ts` is the only way in for a conversation. A test fails when a file on the conversation path imports anything else from `knowledge/`, or calls `graph()` or an adapter's `public()`.
+- Each row is checked against its entry again when it is read. A row that was planted, or whose entry was changed by hand, is left out, and one `public_entry_dropped` row goes to the receptionist's `audit_log` with the entry's id and the reason, never its text.
+- Public knowledge always comes from the receptionist's own database. A different memory adapter holds what is remembered about contacts; it is never asked for what a caller can hear.
+
+The copy can always be made again from the entries. `cardea doctor` warns when the two differ, and `cardea doctor --fix` rebuilds it.
+
 ## Existing key-value records
 
-On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. Old `adapter_kv` rows are left in place for one release.
+On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. A public entry the operator did not write is copied as an entry but is not something a caller can hear. Old `adapter_kv` rows are left in place for one release.

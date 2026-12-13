@@ -53,7 +53,13 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
-import { coreServices, createCallRecordsService, isInitialised, notInitialised } from './init.js';
+import {
+  coreServices,
+  createCallRecordsService,
+  isInitialised,
+  notInitialised,
+  publicKnowledgeFindings,
+} from './init.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
 import { createLiveMemory } from './memory.js';
@@ -216,6 +222,8 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // Public knowledge is a copy of the entries; one that differs is dropped when it is read.
+        findings.push(...(await publicKnowledgeFindings(home)));
       } catch (error) {
         findings.push({
           level: 'fail',
