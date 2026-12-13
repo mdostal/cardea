@@ -499,7 +499,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
       return undefined;
     }
     const name = kvEntityName(scopeId, contactId, key);
-    const data = await callRead(tool('open_nodes'), { names: [name] }, 'memory.entry');
+    const data = await callRead(tool('open_nodes'), { names: [name] }, 'mcp.entry');
     if (data === undefined) return undefined;
     const entity = data.entities.find((e) => e.name === name);
     if (entity === undefined || entity.observations.length === 0) return undefined;
@@ -531,7 +531,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
       {
         entities: [{ name, entityType: 'cardea_kv', observations: [JSON.stringify(env)] }],
       },
-      'memory.put',
+      'mcp.put',
     );
   }
 
@@ -556,7 +556,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
       {
         entities: [{ name, entityType: 'cardea_kv', observations: [JSON.stringify(env)] }],
       },
-      'memory.putForContact',
+      'mcp.putForContact',
     );
   }
 
@@ -814,7 +814,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
   }
 
   async function forget(contactId: string): Promise<ForgetReport> {
-    const data = await callRead(tool('read_graph'), {}, 'memory.forget');
+    const data = await callRead(tool('read_graph'), {}, 'mcp.forget');
     if (data === undefined) {
       return { contactId, nodesRemoved: 0, keysRemoved: 0, edgesRemoved: 0, recordsRemoved: 0 };
     }
@@ -845,14 +845,14 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
     const edgesRemoved = data.relations.filter((r) => deleteSet.has(r.from) || deleteSet.has(r.to)).length;
 
     if (entitiesToDelete.length > 0) {
-      await callWrite(tool('delete_entities'), { entityNames: entitiesToDelete }, 'memory.forget');
+      await callWrite(tool('delete_entities'), { entityNames: entitiesToDelete }, 'mcp.forget');
     }
 
     return { contactId, nodesRemoved, keysRemoved, edgesRemoved, recordsRemoved };
   }
 
   async function* exportRecords(): AsyncIterable<ExportRecord> {
-    const data = await callRead(tool('read_graph'), {}, 'memory.export');
+    const data = await callRead(tool('read_graph'), {}, 'mcp.export');
     if (data === undefined) return;
     for (const e of data.entities) {
       if (e.name.startsWith(kvPrefix)) continue;
