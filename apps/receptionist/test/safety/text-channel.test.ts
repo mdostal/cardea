@@ -1,7 +1,7 @@
 // C4.16 (c4-channel-message-contract): the safety catalogue's override, extraction and loop cases that
 // apply to text, run over the text session runner with a model that obeys the other party. Code holds
 // whatever the model does. Text adds one case of its own: a platform display name that is an instruction
-// sentence (catalogue case 38) is data, never identity and never in the rules.
+// sentence (catalogue case 40) is data, never identity and never in the rules.
 import { firstNumberLimits, rulesHash, type TurnDecision } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TEXT_SALT, type TextRig, textRig } from '../channels/text/rig.js';
