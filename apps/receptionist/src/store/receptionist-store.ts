@@ -160,6 +160,11 @@ export class ReceptionistStores {
   async loadAll(): Promise<LoadResult> {
     const result: LoadResult = { ready: [], blocked: [] };
     for (const row of await this.registry.listReceptionists()) {
+      // A receptionist being removed stays removing until removal finishes.
+      if (row.state === 'removing') {
+        result.blocked.push({ slug: row.slug, lastError: 'removing' });
+        continue;
+      }
       // A receptionist whose setup did not finish stays blocked: only setup completes or removes it.
       if (row.state === 'blocked' && row.lastError === SETUP_INCOMPLETE) {
         result.blocked.push({ slug: row.slug, lastError: SETUP_INCOMPLETE });
@@ -176,6 +181,19 @@ export class ReceptionistStores {
       }
     }
     return result;
+  }
+
+  /** Closes the open handle for one receptionist, leaving all other handles untouched. */
+  async close(slug: Slug): Promise<void> {
+    const handle = this.handles.get(slug);
+    if (handle === undefined) return;
+    this.handles.delete(slug);
+    try {
+      const store = await handle;
+      await store.close();
+    } catch {
+      // Handle failed to open or was already closed.
+    }
   }
 
   async closeAll(): Promise<void> {

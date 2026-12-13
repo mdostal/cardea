@@ -54,6 +54,7 @@ describe('R0.16 wizard: no flag accepts a secret (B6.2)', () => {
 
     const findings = commands(program()).flatMap(({ path, command }) =>
       command.options
+        .filter((option) => option.required || option.optional) // boolean flags accept no value
         .filter((option) => !option.name().endsWith('-file'))
         .filter((option) => names.has(squash(option.name())) || SECRET_NAME.test(option.name()))
         .map((option) => `${path}: ${option.flags}`),

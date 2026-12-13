@@ -22,6 +22,8 @@
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
+    "audit:check": "node scripts/audit-check.mjs",
+    "release:dry-run": "scripts/release-dry-run",
     "scrub:host-paths": "node scripts/scrub-host-paths.mjs",
     "hooks:install": "git config core.hooksPath scripts/hooks",
     "cardea": "node apps/receptionist/dist/cli/main.js",

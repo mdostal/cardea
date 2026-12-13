@@ -1,14 +1,15 @@
 // `memory.builtin`: the memory adapter that ships with the engine (R0.6). It
-// keeps JSON records in the `ScopeStorage` the host gives it, so in the
-// receptionist application a receptionist's memory lives in that
-// receptionist's own file. The knowledge-graph epic replaces the storage
-// format; the adapter id stays.
+// keeps JSON records in the `ScopeStorage` the host gives it, and when given a
+// `GraphStorage` it also provides the knowledge graph, search, erase and export
+// features. The adapter id stays `memory.builtin`.
 //
 // Storage layout (inside this adapter's own key prefix):
 // - `e:["<contact id>"|null,"<key>"]` holds one record as JSON:
 //   `{ v: 1, value, visibility, provenance }`;
 // - `public-index` holds the keys of the scope-wide public records as a JSON
-//   list, because `ScopeStorage` has no way to enumerate keys.
+//   list, because `ScopeStorage` has no way to enumerate keys;
+// - `c:<contactId>` holds the keys written for that contact so `forget` can
+//   erase them cleanly.
 import { z } from 'zod';
 import type { AdapterDescriptor } from '../capabilities/descriptor.js';
 import type { ScopeStorage } from '../capabilities/scope.js';
@@ -16,18 +17,35 @@ import {
   checkKey,
   checkPut,
   contactIdOf,
+  type ExportRecord,
+  type ForgetReport,
+  type KnowledgeEdge,
+  type KnowledgeGraph,
+  type KnowledgeNode,
   type MemoryCapability,
   type MemoryEntry,
+  type MemoryFeatures,
   type MemoryGetOptions,
+  type MemoryWriter,
   mayHoldPrivate,
   readProvenance,
   readVisibility,
+  type SearchHit,
+  writerProvenance,
 } from './contract.js';
-import { type PublicEntry, type PublicKnowledgeReader, parsePublicEntry } from './public-entry.js';
+import { type GraphStorage, normaliseKey, type StoredEdgeRow, type StoredNodeRow } from './graph-storage.js';
+import { KNOWLEDGE_NEIGHBOURS_MAX_DEPTH, KNOWLEDGE_SEARCH_MAX_LIMIT, validateNode } from './kinds.js';
+import {
+  PUBLIC_SEARCH_MAX_LIMIT,
+  type PublicEntry,
+  type PublicKnowledgeReader,
+  parsePublicEntry,
+} from './public-entry.js';
 
 export const MEMORY_BUILTIN_ID = 'memory.builtin';
 
 const PUBLIC_INDEX = 'public-index';
+const contactIndexKey = (contactId: string): string => `c:${contactId}`;
 
 const slot = (contactId: string | undefined, key: string): string => `e:${JSON.stringify([contactId ?? null, key])}`;
 
@@ -45,19 +63,64 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The memory of one scope over that scope's storage. */
-export function createBuiltinMemory(storage: ScopeStorage): MemoryCapability {
-  // Writes run one after another, so two puts cannot interleave on the public index.
+function hydrateNode(row: StoredNodeRow): KnowledgeNode {
+  return Object.freeze({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    ...(row.body !== undefined ? { body: row.body } : {}),
+    props: Object.freeze({ ...row.props }),
+    visibility: readVisibility(row.visibility),
+    provenance: readProvenance(row.provenance),
+    ...(row.contactId !== undefined ? { contactId: row.contactId } : {}),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  });
+}
+
+function hydrateEdge(row: StoredEdgeRow): KnowledgeEdge {
+  return Object.freeze({
+    from: row.from,
+    to: row.to,
+    rel: row.rel,
+    ...(row.valid_from !== undefined ? { valid_from: row.valid_from } : {}),
+    ...(row.valid_to !== undefined ? { valid_to: row.valid_to } : {}),
+    visibility: readVisibility(row.visibility),
+    provenance: readProvenance(row.provenance),
+  });
+}
+
+export interface BuiltinMemoryOptions {
+  /** Optional graph storage port; when provided, graph, search, erase and export are enabled. */
+  graph?: GraphStorage;
+}
+
+/** The memory of one scope over that scope's storage, with optional graph storage. */
+export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryOptions): MemoryCapability {
+  const graphStorage = opts?.graph;
+
+  // Writes run one after another, so two puts cannot interleave on the indexes.
   let writes: Promise<void> = Promise.resolve();
-  const serial = (task: () => Promise<void>): Promise<void> => {
+  const serial = <T>(task: () => Promise<T>): Promise<T> => {
     const run = writes.then(task);
-    writes = run.catch(() => {});
+    writes = run.then(
+      () => {},
+      () => {},
+    );
     return run;
   };
 
-  const readIndex = async (): Promise<string[]> => {
-    const stored = parse(await storage.get(PUBLIC_INDEX));
+  const readStringList = async (indexKey: string): Promise<string[]> => {
+    const stored = parse(await storage.get(indexKey));
     return Array.isArray(stored) ? stored.filter((key): key is string => typeof key === 'string') : [];
+  };
+
+  const trackContactKey = async (contactId: string, key: string): Promise<void> => {
+    const indexKey = contactIndexKey(contactId);
+    const list = await readStringList(indexKey);
+    if (!list.includes(key)) {
+      await storage.set(indexKey, JSON.stringify([...list, key]));
+    }
   };
 
   const stored = async (contactId: string | undefined, key: string): Promise<Record<string, unknown> | undefined> => {
@@ -65,21 +128,21 @@ export function createBuiltinMemory(storage: ScopeStorage): MemoryCapability {
     return isRecord(record) && 'value' in record ? record : undefined;
   };
 
-  const entry = async (key: string, opts: MemoryGetOptions = {}): Promise<MemoryEntry | undefined> => {
+  const entry = async (key: string, getOpts: MemoryGetOptions = {}): Promise<MemoryEntry | undefined> => {
     checkKey(key);
-    const contactId = contactIdOf(opts.contact);
+    const contactId = contactIdOf(getOpts.contact);
     const record = await stored(contactId, key);
     if (record === undefined) return undefined;
     // A record about a contact is always private, whatever its stored visibility says.
     const visibility = contactId === undefined ? readVisibility(record.visibility) : 'private';
-    if (contactId !== undefined && !mayHoldPrivate(opts.contact)) return undefined;
+    if (contactId !== undefined && !mayHoldPrivate(getOpts.contact)) return undefined;
     return Object.freeze({ value: record.value, visibility, provenance: readProvenance(record.provenance) });
   };
 
   const publicEntries = async (): Promise<readonly PublicEntry[]> => {
     const entries: PublicEntry[] = [];
     const seen = new Set<string>();
-    for (const key of await readIndex()) {
+    for (const key of await readStringList(PUBLIC_INDEX)) {
       const record = await stored(undefined, key);
       if (record === undefined || record.visibility !== 'public') continue;
       const parsed = parsePublicEntry(record.value);
@@ -90,31 +153,282 @@ export function createBuiltinMemory(storage: ScopeStorage): MemoryCapability {
     return Object.freeze(entries);
   };
 
+  const publicSearch =
+    graphStorage === undefined
+      ? undefined
+      : async (query: string, searchOpts?: { limit?: number }): Promise<readonly PublicEntry[]> => {
+          const limit = Math.min(Math.max(1, searchOpts?.limit ?? PUBLIC_SEARCH_MAX_LIMIT), PUBLIC_SEARCH_MAX_LIMIT);
+          const hits = await graphStorage.searchText('public', query, limit);
+          if (hits.length === 0) return Object.freeze([]);
+          const byId = new Map((await publicEntries()).map((e) => [e.id, e]));
+          const results: PublicEntry[] = [];
+          for (const hit of hits) {
+            const item = byId.get(hit.id);
+            if (item !== undefined) results.push(item);
+            if (results.length >= limit) break;
+          }
+          return Object.freeze(results);
+        };
+
   const reader: PublicKnowledgeReader = Object.freeze({
     list: publicEntries,
     get: async (id: string) => (await publicEntries()).find((item) => item.id === id),
+    ...(publicSearch !== undefined ? { search: publicSearch } : {}),
   });
 
+  const features: MemoryFeatures = Object.freeze({
+    graph: graphStorage !== undefined,
+    search: graphStorage !== undefined,
+    erase: graphStorage !== undefined,
+    export: graphStorage !== undefined,
+  });
+
+  const makeGraph = (writer: MemoryWriter): KnowledgeGraph => {
+    if (graphStorage === undefined) {
+      throw new Error('graph feature is not enabled on this memory instance');
+    }
+    const stampedProvenance = writerProvenance(writer);
+
+    const graph: KnowledgeGraph = {
+      async upsertNode(input) {
+        const validated = validateNode(input);
+        return serial(async () => {
+          const existing = await graphStorage.getNode(validated.id);
+          const now = new Date().toISOString();
+          const row: StoredNodeRow = {
+            id: validated.id,
+            kind: validated.kind,
+            title: validated.title,
+            ...(validated.body !== undefined ? { body: validated.body } : {}),
+            props: { ...validated.props },
+            visibility: validated.visibility,
+            provenance: stampedProvenance,
+            ...(validated.contactId !== undefined ? { contactId: validated.contactId } : {}),
+            created_at: existing?.created_at ?? now,
+            updated_at: now,
+          };
+          await graphStorage.putNode(row);
+          await graphStorage.indexText('all', row.id, row.title, row.body ?? '');
+          return hydrateNode(row);
+        });
+      },
+
+      async getNode(id) {
+        const row = await graphStorage.getNode(id);
+        return row === undefined ? undefined : hydrateNode(row);
+      },
+
+      async removeNode(id) {
+        return serial(async () => {
+          const deleted = await graphStorage.deleteNode(id);
+          await graphStorage.deleteKeysForNode(id);
+          await graphStorage.deleteEdgesForNode(id);
+          await graphStorage.removeText('all', id);
+          await graphStorage.removeText('public', id);
+          return deleted;
+        });
+      },
+
+      async listNodes(listOpts) {
+        const rows = await graphStorage.listNodes(listOpts);
+        return Object.freeze(rows.map(hydrateNode));
+      },
+
+      async setKeys(id, keys) {
+        await serial(async () => {
+          const rows = keys.map((k) => ({
+            nodeId: id,
+            kind: k.kind,
+            value: k.value,
+            normalised: normaliseKey(k.kind, k.value),
+          }));
+          await graphStorage.replaceKeys(id, rows);
+        });
+      },
+
+      async lookup(kind, value) {
+        const normalised = normaliseKey(kind, value);
+        const ids = await graphStorage.findNodesByKey(kind, normalised);
+        const out: KnowledgeNode[] = [];
+        for (const id of ids) {
+          const row = await graphStorage.getNode(id);
+          if (row !== undefined) out.push(hydrateNode(row));
+        }
+        return Object.freeze(out);
+      },
+
+      async link(edge) {
+        await serial(async () => {
+          await graphStorage.putEdge({
+            from: edge.from,
+            to: edge.to,
+            rel: edge.rel,
+            ...(edge.valid_from !== undefined ? { valid_from: edge.valid_from } : {}),
+            ...(edge.valid_to !== undefined ? { valid_to: edge.valid_to } : {}),
+            visibility: readVisibility(edge.visibility),
+            provenance: stampedProvenance,
+          });
+        });
+      },
+
+      async unlink(from, to, rel) {
+        return serial(() => graphStorage.deleteEdge(from, to, rel));
+      },
+
+      async neighbours(id, neighbourOpts = {}) {
+        const maxDepth = Math.min(Math.max(1, neighbourOpts.depth ?? 1), KNOWLEDGE_NEIGHBOURS_MAX_DEPTH);
+        const at = neighbourOpts.at ?? new Date().toISOString();
+        const visited = new Set<string>([id]);
+        const result: KnowledgeNode[] = [];
+        let frontier: string[] = [id];
+
+        for (let depth = 0; depth < maxDepth && frontier.length > 0; depth++) {
+          const nextFrontier: string[] = [];
+          for (const current of frontier) {
+            const edges = await graphStorage.edgesFrom(current, neighbourOpts.rel);
+            for (const edge of edges) {
+              if (edge.valid_from !== undefined && at < edge.valid_from) continue;
+              if (edge.valid_to !== undefined && at > edge.valid_to) continue;
+              if (visited.has(edge.to)) continue;
+              visited.add(edge.to);
+              const target = await graphStorage.getNode(edge.to);
+              if (target !== undefined) {
+                result.push(hydrateNode(target));
+                nextFrontier.push(edge.to);
+              }
+            }
+          }
+          frontier = nextFrontier;
+        }
+        return Object.freeze(result);
+      },
+
+      async search(query, searchOpts = {}) {
+        const limit = Math.min(Math.max(1, searchOpts.limit ?? KNOWLEDGE_SEARCH_MAX_LIMIT), KNOWLEDGE_SEARCH_MAX_LIMIT);
+        const kindSet = searchOpts.kinds !== undefined ? new Set(searchOpts.kinds) : undefined;
+        // Fetch more candidates when filtering by kind so we can still fill `limit`.
+        const rawHits = await graphStorage.searchText('all', query, kindSet ? limit * 4 : limit);
+        const hits: SearchHit[] = [];
+        for (const hit of rawHits) {
+          const row = await graphStorage.getNode(hit.id);
+          if (row === undefined) continue;
+          if (kindSet !== undefined && !kindSet.has(row.kind)) continue;
+          hits.push(
+            Object.freeze({
+              node: hydrateNode(row),
+              score: hit.score,
+              ...(hit.snippet !== undefined ? { snippet: hit.snippet } : {}),
+            }),
+          );
+          if (hits.length >= limit) break;
+        }
+        return Object.freeze(hits);
+      },
+    };
+    return Object.freeze(graph);
+  };
+
+  const forget =
+    graphStorage === undefined
+      ? undefined
+      : async (contactId: string): Promise<ForgetReport> => {
+          if (typeof contactId !== 'string' || contactId.length === 0) {
+            throw new TypeError('contactId must be a non-empty string');
+          }
+          return serial(async () => {
+            const nodes = await graphStorage.nodesByContact(contactId);
+            let nodesRemoved = 0;
+            let keysRemoved = 0;
+            let edgesRemoved = 0;
+            for (const node of nodes) {
+              if (await graphStorage.deleteNode(node.id)) nodesRemoved++;
+              keysRemoved += await graphStorage.deleteKeysForNode(node.id);
+              edgesRemoved += await graphStorage.deleteEdgesForNode(node.id);
+              await graphStorage.removeText('all', node.id);
+              await graphStorage.removeText('public', node.id);
+            }
+            const kvKeys = await readStringList(contactIndexKey(contactId));
+            let recordsRemoved = 0;
+            for (const key of kvKeys) {
+              await storage.delete(slot(contactId, key));
+              recordsRemoved++;
+            }
+            if (kvKeys.length > 0) {
+              await storage.delete(contactIndexKey(contactId));
+            }
+            return Object.freeze({ contactId, nodesRemoved, keysRemoved, edgesRemoved, recordsRemoved });
+          });
+        };
+
+  const exportAll =
+    graphStorage === undefined
+      ? undefined
+      : async function* (): AsyncIterable<ExportRecord> {
+          for (const row of await graphStorage.allNodes()) {
+            yield Object.freeze({ type: 'node' as const, node: hydrateNode(row) });
+          }
+          for (const key of await graphStorage.allKeys()) {
+            yield Object.freeze({
+              type: 'key' as const,
+              nodeId: key.nodeId,
+              kind: key.kind,
+              value: key.value,
+            });
+          }
+          for (const edge of await graphStorage.allEdges()) {
+            yield Object.freeze({ type: 'edge' as const, edge: hydrateEdge(edge) });
+          }
+        };
+
   const memory: MemoryCapability = {
-    async put(key, value, opts) {
-      const { json, contactId, visibility, provenance } = checkPut(key, value, opts);
+    async put(key, value, putOpts) {
+      const { json, contactId, visibility, provenance } = checkPut(key, value, putOpts);
+      const parsedValue: unknown = JSON.parse(json);
       await serial(async () => {
-        await storage.set(
-          slot(contactId, key),
-          JSON.stringify({ v: 1, value: JSON.parse(json), visibility, provenance }),
-        );
-        if (contactId !== undefined) return;
-        const index = await readIndex();
+        await storage.set(slot(contactId, key), JSON.stringify({ v: 1, value: parsedValue, visibility, provenance }));
+        if (contactId !== undefined) {
+          await trackContactKey(contactId, key);
+          return;
+        }
+        const index = await readStringList(PUBLIC_INDEX);
         const listed = index.includes(key);
+        const parsedPublic = visibility === 'public' ? parsePublicEntry(parsedValue) : undefined;
         if (visibility === 'public' && !listed) await storage.set(PUBLIC_INDEX, JSON.stringify([...index, key]));
         if (visibility !== 'public' && listed) {
           await storage.set(PUBLIC_INDEX, JSON.stringify(index.filter((item) => item !== key)));
         }
+        if (graphStorage !== undefined) {
+          if (parsedPublic !== undefined) {
+            await graphStorage.indexText('public', parsedPublic.id, parsedPublic.title, parsedPublic.body);
+          } else {
+            await graphStorage.removeText('public', key);
+          }
+        }
       });
     },
-    get: async (key, opts) => (await entry(key, opts))?.value,
+    async putForContact(contactId, key, value) {
+      if (typeof contactId !== 'string' || contactId.length === 0) {
+        throw new TypeError('a contact needs a contact id');
+      }
+      checkKey(key);
+      if (typeof value !== 'string') {
+        throw new TypeError('putForContact value must be a string');
+      }
+      await serial(async () => {
+        await storage.set(
+          slot(contactId, key),
+          JSON.stringify({ v: 1, value, visibility: 'private', provenance: 'operator' }),
+        );
+        await trackContactKey(contactId, key);
+      });
+    },
+    get: async (key, getOpts) => (await entry(key, getOpts))?.value,
     entry,
     public: () => reader,
+    features: () => features,
+    ...(graphStorage !== undefined ? { graph: makeGraph } : {}),
+    ...(forget !== undefined ? { forget } : {}),
+    ...(exportAll !== undefined ? { export: exportAll } : {}),
   };
   return Object.freeze(memory);
 }

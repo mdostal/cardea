@@ -77,6 +77,8 @@ export function createTestMemory(storage: ScopeStorage): MemoryCapability {
     get: async (id: string) => (await publicEntries()).find((item) => item.id === id),
   });
 
+  const features = Object.freeze({ graph: false, search: false, erase: false, export: false });
+
   const memory: MemoryCapability = {
     async put(key, value, opts) {
       const checked = checkPut(key, value, opts);
@@ -95,9 +97,22 @@ export function createTestMemory(storage: ScopeStorage): MemoryCapability {
       writes = run.catch(() => {});
       await run;
     },
+    async putForContact(contactId, key, value) {
+      if (typeof contactId !== 'string' || contactId.length === 0) throw new TypeError('a contact needs a contact id');
+      checkKey(key);
+      if (typeof value !== 'string') throw new TypeError('putForContact value must be a string');
+      const run = writes.then(async () => {
+        const rows = (await load()).filter((item) => !(item.key === key && item.contactId === contactId));
+        rows.push({ key, contactId, value, visibility: 'private', provenance: 'operator' });
+        await storage.set(DOCUMENT_KEY, JSON.stringify(rows));
+      });
+      writes = run.catch(() => {});
+      await run;
+    },
     get: async (key, opts) => (await entry(key, opts))?.value,
     entry,
     public: () => reader,
+    features: () => features,
   };
   return Object.freeze(memory);
 }

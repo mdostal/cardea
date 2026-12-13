@@ -252,8 +252,16 @@ Each receptionist owns one settings document in its own SQLite database (`apps/r
 The `memory` capability contract (`MemoryCapability` in `packages/conversation/src/memory/contract.ts`) and the built-in adapter (`memory.builtin`) live in the engine (`packages/conversation`), while the SQLite-backed `ScopeStorage` over `adapter_kv` lives in the application (`apps/receptionist/src/store/storage.ts`).
 
 - **Keyed on contact and receptionist, never on a channel session id (D32).** Every record is scoped to one receptionist and, when about a person, keyed on `ContactRef`. No method on `MemoryCapability` accepts or stores a channel session id, so the same contact reached across different channels or sessions shares one memory.
-- **Private by default and assurance-gated.** `visibility` defaults to `private`, and any missing or tampered visibility is treated as `private`. Private records about a contact require `contact.assurance` of at least `carrier_attested` (`carrier_attested` or `verified`); a `claimed` contact is refused (`MemoryRefusedError` on `put`, `undefined` on `get`).
-- **Provenance and namespacing.** `provenance` defaults to `external` (`operator`, `transcript`, `summary`, `external`); transcript and summary entries always reach the model as `origin: "memory"` data and never as `TrustedRules`. `ScopeStorage` namespaces every key as `<adapter-id>/<key>`, so two adapters sharing a receptionist's database cannot read or overwrite each other's keys.
+- **Private by default and assurance-gated.** `visibility` defaults to `private`, and any missing or tampered visibility is treated as `private`. Private records about a contact require `contact.assurance` of at least `carrier_attested` (`carrier_attested` or `verified`); a `claimed` contact is refused (`MemoryRefusedError` on `put`, `undefined` on `get`). Operator-side writes via `putForContact(contactId, key, value)` stamp provenance `operator` without a caller assurance check on write, while reads through `get(key, { contact })` remain assurance-gated.
+- **Provenance and namespacing.** `provenance` defaults to `external` (`operator`, `transcript`, `summary`, `external`); transcript and summary entries always reach the model as `origin: "memory"` data and never as `TrustedRules`. On the knowledge graph, provenance is never supplied by the caller: `graph(writer)` takes a writer role (`operator`, `import`, or `system`) and stamps `operator`, `external`, or `summary`. `ScopeStorage` namespaces every key as `<adapter-id>/<key>`, so two adapters sharing a receptionist's database cannot read or overwrite each other's keys.
+- **Declared features.** Every memory adapter implements `features(): MemoryFeatures`. Optional methods must be omitted when their feature is `false`:
+
+| Feature | Method(s) present when `true` | Contract rule |
+| --- | --- | --- |
+| `graph` | `graph(writer)` (`upsertNode`, `getNode`, `removeNode`, `listNodes`, `setKeys`, `lookup`, `link`, `unlink`, `neighbours`) | Nodes are private by default; unknown kinds and over-limit fields are refused; `lookup` normalises keys; `neighbours` honours validity windows, caps depth at 3 and terminates on cycles; provenance is stamped from `writer`. |
+| `search` | `graph(writer).search(...)` and `public().search(...)` | Private search caps at 20 hits; `public().search` caps at 5, reads a separate public index and returns only `PublicEntry` values. |
+| `erase` | `forget(contactId)` | Removes every node, key, edge and per-contact record for that contact without altering any other contact. |
+| `export` | `export()` | Streams every node, key and edge in the scope once. |
 
 ## The swap rule
 

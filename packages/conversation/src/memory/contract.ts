@@ -26,6 +26,112 @@ export type MemoryVisibility = 'public' | 'private';
 /** Where a stored value came from. `operator` is what the operator typed; everything else is text from outside. */
 export type MemoryProvenance = 'operator' | 'transcript' | 'summary' | 'external';
 
+/** Capabilities declared by a memory adapter. Optional methods are present only when their feature is true. */
+export interface MemoryFeatures {
+  readonly graph: boolean;
+  readonly search: boolean;
+  readonly erase: boolean;
+  readonly export: boolean;
+}
+
+/** The writer role passed to `graph(writer)`. Provenance is stamped from the role, never from caller input. */
+export type MemoryWriter = 'operator' | 'import' | 'system';
+
+/** Maps a graph writer role to its stamped provenance. */
+export function writerProvenance(writer: MemoryWriter): MemoryProvenance {
+  switch (writer) {
+    case 'operator':
+      return 'operator';
+    case 'import':
+      return 'external';
+    case 'system':
+      return 'summary';
+    default:
+      throw new TypeError(`unknown memory writer: ${String(writer)}`);
+  }
+}
+
+export type KnowledgeKeyKind = 'email' | 'phone' | 'domain' | 'name';
+
+export interface KnowledgeKey {
+  readonly kind: KnowledgeKeyKind;
+  readonly value: string;
+}
+
+export type KnowledgePropValue = string | number | boolean | null;
+
+/** One node in a scope's knowledge graph. */
+export interface KnowledgeNode {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly body?: string;
+  readonly props: Readonly<Record<string, KnowledgePropValue>>;
+  readonly visibility: MemoryVisibility;
+  readonly provenance: MemoryProvenance;
+  readonly contactId?: string;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+/** Input for `upsertNode`. Carries no `provenance` field: provenance is always stamped from the writer role. */
+export interface KnowledgeNodeInput {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly body?: string;
+  readonly props?: Readonly<Record<string, KnowledgePropValue>>;
+  readonly visibility?: MemoryVisibility;
+  readonly contactId?: string;
+}
+
+/** One directed edge between two nodes in a scope's knowledge graph. */
+export interface KnowledgeEdge {
+  readonly from: string;
+  readonly to: string;
+  readonly rel: string;
+  readonly valid_from?: string;
+  readonly valid_to?: string;
+  readonly visibility: MemoryVisibility;
+  readonly provenance: MemoryProvenance;
+}
+
+/** One match returned by `KnowledgeGraph.search`. */
+export interface SearchHit {
+  readonly node: KnowledgeNode;
+  readonly score: number;
+  readonly snippet?: string;
+}
+
+/** The knowledge graph handle of one scope, bound to a writer role. */
+export interface KnowledgeGraph {
+  upsertNode(node: KnowledgeNodeInput): Promise<KnowledgeNode>;
+  getNode(id: string): Promise<KnowledgeNode | undefined>;
+  removeNode(id: string): Promise<boolean>;
+  listNodes(opts?: { kind?: string; limit?: number; after?: string }): Promise<readonly KnowledgeNode[]>;
+  setKeys(id: string, keys: readonly KnowledgeKey[]): Promise<void>;
+  lookup(kind: KnowledgeKeyKind, value: string): Promise<readonly KnowledgeNode[]>;
+  link(edge: KnowledgeEdge): Promise<void>;
+  unlink(from: string, to: string, rel: string): Promise<boolean>;
+  neighbours(id: string, opts?: { rel?: string; depth?: 1 | 2 | 3; at?: string }): Promise<readonly KnowledgeNode[]>;
+  search(query: string, opts?: { kinds?: readonly string[]; limit?: number }): Promise<readonly SearchHit[]>;
+}
+
+/** Counts of what `forget(contactId)` removed. */
+export interface ForgetReport {
+  readonly contactId: string;
+  readonly nodesRemoved: number;
+  readonly keysRemoved: number;
+  readonly edgesRemoved: number;
+  readonly recordsRemoved: number;
+}
+
+/** One record yielded by `export()`. */
+export type ExportRecord =
+  | { readonly type: 'node'; readonly node: KnowledgeNode }
+  | { readonly type: 'key'; readonly nodeId: string; readonly kind: KnowledgeKeyKind; readonly value: string }
+  | { readonly type: 'edge'; readonly edge: KnowledgeEdge };
+
 export interface MemoryPutOptions {
   /** Default `private`. A public record is scope-wide knowledge and cannot name a contact. */
   visibility?: MemoryVisibility;
@@ -56,6 +162,16 @@ export interface MemoryCapability {
   entry(key: string, opts?: MemoryGetOptions): Promise<MemoryEntry | undefined>;
   /** The scope's public entries, for the public-facing path. */
   public(): PublicKnowledgeReader;
+  /** Declares which optional features this adapter supports. */
+  features(): MemoryFeatures;
+  /** Knowledge graph handle stamped with the writer role; present when `features().graph` is true. */
+  graph?(writer: MemoryWriter): KnowledgeGraph;
+  /** Operator-side write of a private per-contact record; no assurance check on write, read stays assurance-gated. */
+  putForContact?(contactId: string, key: string, value: string): Promise<void>;
+  /** Erases everything reachable for one contact; present when `features().erase` is true. */
+  forget?(contactId: string): Promise<ForgetReport>;
+  /** Streams every node, key and edge once; present when `features().export` is true. */
+  export?(): AsyncIterable<ExportRecord>;
 }
 
 /** Thrown by `put` when the contract refuses a write; nothing was stored. */

@@ -20,6 +20,8 @@ const STEPS = [
   'run smoke',
   'run smoke:service',
   'run container:check',
+  'run audit:check',
+  'run release:dry-run',
 ];
 
 function runVerify(failOn?: string) {

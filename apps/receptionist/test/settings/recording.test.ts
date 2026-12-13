@@ -170,6 +170,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'init.ts'),
       join('core', 'main.ts'),
       join('core', 'receptionist-runtime.ts'),
+      join('lifecycle', 'backup-restore.ts'),
+      join('lifecycle', 'remove.ts'),
       join('operations', 'ops', 'settings.ts'),
       READER,
       join('wizard', 'apply.ts'),

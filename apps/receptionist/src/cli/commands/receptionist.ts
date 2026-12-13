@@ -3,15 +3,47 @@
 // for the rest.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import {
+  receptionistBackupOperation,
+  receptionistRemoveOperation,
+  receptionistRestoreOperation,
+} from '../../operations/ops/lifecycle.js';
 import { receptionistAddOperation, receptionistListOperation } from '../../operations/ops/receptionist.js';
 import { SETUP_OPTIONS } from '../../operations/ops/setup.js';
 
 export function registerCommands(program: Command): void {
-  const receptionist = program.command('receptionist').description('Add and list the receptionists of the instance.');
+  const receptionist = program
+    .command('receptionist')
+    .description('Add, list, back up, restore and remove the receptionists of the instance.');
   registerOperationCommand(receptionist, receptionistAddOperation, {
     name: 'add',
     arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the new receptionist' }],
     options: SETUP_OPTIONS,
   });
   registerOperationCommand(receptionist, receptionistListOperation, { name: 'list' });
+  registerOperationCommand(receptionist, receptionistBackupOperation, {
+    name: 'backup',
+    arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the receptionist to back up' }],
+    options: [{ flags: '--to <dir>', field: 'to', description: 'directory to write the backup into' }],
+  });
+  registerOperationCommand(receptionist, receptionistRestoreOperation, {
+    name: 'restore',
+    options: [
+      { flags: '--from <dir>', field: 'from', description: 'backup directory to restore from' },
+      { flags: '--as <slug>', field: 'as', description: 'slug for the restored receptionist' },
+    ],
+  });
+  registerOperationCommand(receptionist, receptionistRemoveOperation, {
+    name: 'remove',
+    arguments: [{ name: 'slug', field: 'slug', description: 'the slug of the receptionist to remove' }],
+    options: [
+      { flags: '--backup-to <dir>', field: 'backupTo', description: 'back up the receptionist first into <dir>' },
+      { flags: '--now', field: 'now', description: 'end live sessions immediately instead of waiting to drain' },
+      {
+        flags: '--purge-secrets',
+        field: 'purgeSecrets',
+        description: 'remove unshared secrets belonging only to this receptionist',
+      },
+    ],
+  });
 }

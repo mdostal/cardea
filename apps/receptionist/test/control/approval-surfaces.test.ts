@@ -38,6 +38,18 @@ describe('R0.18 approval-required surfaces', () => {
     expect(approvalRequiredList(operations)).toMatchInlineSnapshot(`
       [
         {
+          "operation": "receptionist.backup",
+          "when": "always",
+        },
+        {
+          "operation": "receptionist.remove",
+          "when": "always",
+        },
+        {
+          "operation": "receptionist.restore",
+          "when": "always",
+        },
+        {
           "operation": "settings.adapter",
           "when": "always",
         },

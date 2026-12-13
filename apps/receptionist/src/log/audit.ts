@@ -15,7 +15,11 @@ export const LIFECYCLE_AUDIT_KINDS = [
   'receptionist_recovered',
   'receptionist_blocked',
   'receptionist_ready',
+  'receptionist_removing',
 ] as const;
+
+/** A receptionist was removed (M5-11): tombstone in system_audit with slug, time and counts. */
+export const RECEPTIONIST_REMOVED = 'receptionist_removed';
 
 /**
  * The directory of a receptionist that was never registered was removed: a leftover work directory
@@ -76,6 +80,7 @@ export type DeniedCode = (typeof DENIED_CODES)[number];
 /** Every kind `system_audit` holds. */
 export const SYSTEM_AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
+  RECEPTIONIST_REMOVED,
   UNFINISHED_RECEPTIONIST_REMOVED,
   ...INSTALL_AUDIT_KINDS,
   INSTALL_SETTING_CHANGED,
@@ -367,6 +372,18 @@ const systemAuditRow = z.discriminatedUnion('kind', [
     id: opaqueId.optional(),
     ...surfaceMeta,
   }),
+  z.strictObject({
+    kind: z.literal(RECEPTIONIST_REMOVED),
+    receptionistId: opaqueId.optional(),
+    receptionistSlug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/),
+    removedCalls: z.number().int().nonnegative(),
+    removedMessages: z.number().int().nonnegative(),
+    removedTurns: z.number().int().nonnegative(),
+    removedEvents: z.number().int().nonnegative(),
+    at: z.iso.datetime().optional(),
+    id: opaqueId.optional(),
+    ...surfaceMeta,
+  }),
 ]);
 
 /** One `system_audit` row in the registry. */
@@ -495,6 +512,29 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     await store.run(
       'insert into system_audit (id, kind, at, operation, receptionist_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?)',
       [id, r.kind, at, r.operation, r.receptionistId ?? null, via, client, tokenId],
+    );
+    return;
+  }
+  if (r.kind === RECEPTIONIST_REMOVED) {
+    const via: AuditSurface = r.via ?? 'cli';
+    await store.run(
+      `insert into system_audit
+         (id, kind, at, receptionist_id, receptionist_slug, removed_calls, removed_messages, removed_turns, removed_events, via, client, token_id)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        r.kind,
+        at,
+        r.receptionistId ?? null,
+        r.receptionistSlug,
+        r.removedCalls,
+        r.removedMessages,
+        r.removedTurns,
+        r.removedEvents,
+        via,
+        client,
+        tokenId,
+      ],
     );
     return;
   }
