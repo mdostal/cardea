@@ -3,6 +3,7 @@
 // run that leaves the answer out is refused, naming the field. While audio recording is on, callers
 // are always told; `announce` cannot be false then.
 import type { Answers } from '@cardea/conversation';
+import { RECORDING_PATHS_TEXT } from '../../recording/paths.js';
 import type { CoreWizardStep } from '../plan.js';
 
 export const RECORDING_STEP_ID = 'recording';
@@ -11,11 +12,13 @@ export const RECORDING_ANNOUNCE_KEY = 'recording.announce';
 
 /** The consent and retention reminder, shown with the question. */
 export const RECORDING_REMINDER = [
+  RECORDING_PATHS_TEXT,
   'Consent: many places require that everyone on a call is told it is recorded, and some require',
   'that they agree. Cardea announces the recording to every caller while audio recording is on;',
   'check the rules where you and your callers are.',
-  'Retention: recordings stay on this machine until you delete them. Decide how long you keep',
-  'them and delete what you no longer need.',
+  'Retention: audio recordings are kept by your phone carrier, under your own account, and',
+  'transcripts stay on this machine, until you delete them. Decide how long you keep them and',
+  'delete what you no longer need.',
   'Changing this later is a protected change: it needs your confirmation and is audited.',
 ].join('\n');
 

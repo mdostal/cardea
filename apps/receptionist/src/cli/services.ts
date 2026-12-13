@@ -9,6 +9,7 @@ import { receptionistStatus } from '../core/status.js';
 import { rotateOperatorToken } from '../core/token.js';
 import type { HomePath } from '../home/resolve.js';
 import type { OperationServices } from '../operations/types.js';
+import { recordingDoctorFindings } from '../recording/reader.js';
 import { createSettingsServices } from '../settings/service.js';
 
 /** The services the CLI runs on; `env` is what `doctor` checks the listener settings against. */
@@ -40,6 +41,8 @@ export function cliServices(env: NodeJS.ProcessEnv = process.env): OperationServ
             : `${receptionist} ${adapter}: ${message}`;
           findings.push(fix === undefined ? { level, message: text } : { level, message: text, fix });
         }
+        // A receptionist that could take a call with its recording question unanswered is a failure.
+        findings.push(...(await recordingDoctorFindings(home)));
       } catch (error) {
         findings.push({
           level: 'fail',
