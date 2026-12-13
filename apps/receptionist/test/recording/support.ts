@@ -14,10 +14,10 @@ import {
 import { createConversationHost } from '../../src/channels/host.js';
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import type { OutcomeSink } from '../../src/contracts/index.js';
-import { writeAudit } from '../../src/log/audit.js';
 import { phoneWiring } from '../../src/phone/wiring.js';
 import {
   type CallRecorder,
+  carrierStopReporter,
   createHostRecording,
   createOperatorRecordingStart,
   createOperatorRecordingStop,
@@ -27,6 +27,7 @@ import {
   type RecordingChange,
   type RecordingSessions,
   readRecordingPolicy,
+  writeRecordingAudit,
 } from '../../src/recording/index.js';
 import { createSafetyFactories } from '../../src/safety/factories.js';
 import { type ReceptionistStore, ReceptionistStores } from '../../src/store/receptionist-store.js';
@@ -39,8 +40,11 @@ import { fakeClock } from '../support/scripted-conversation.js';
 
 export const STUDIO = slug('studio');
 
-/** A carrier recorder that records what was asked of it. */
-export function fakeRecorder(behaviour: { failStart?: boolean; failStop?: boolean } = {}) {
+/**
+ * A carrier recorder that records what was asked of it. `failStop: true` fails every stop;
+ * `failStops: n` fails the first n stops only.
+ */
+export function fakeRecorder(behaviour: { failStart?: boolean; failStop?: boolean; failStops?: number } = {}) {
   const started: string[] = [];
   const stopped: { call: string; recordingId: string }[] = [];
   const recorder: CallRecorder = {
@@ -51,7 +55,7 @@ export function fakeRecorder(behaviour: { failStart?: boolean; failStop?: boolea
     },
     async stop(call, recordingId) {
       stopped.push({ call, recordingId });
-      if (behaviour.failStop) throw new Error('the carrier said no');
+      if (behaviour.failStop || stopped.length <= (behaviour.failStops ?? 0)) throw new Error('the carrier said no');
     },
   };
   return { recorder, started, stopped };
@@ -103,6 +107,8 @@ export interface RecordingHome {
   setAudio(value: 'true' | 'false' | 'unset'): Promise<void>;
   /** Every `recording_state_changed` row of the receptionist, oldest first. */
   recordingAudit(): Promise<AuditEntry[]>;
+  /** Every `recording_carrier_stop` row of the receptionist, oldest first. */
+  carrierAudit(): Promise<AuditEntry[]>;
   /** Every audit row of the receptionist: kinds only. */
   auditKinds(): Promise<string[]>;
   /** Every column of every audit row, for a check that none holds text. */
@@ -134,6 +140,11 @@ export async function recordingHome(): Promise<RecordingHome> {
       store.all<AuditEntry>(
         `select kind, actor, session_id, from_value, to_value, reason, surface from audit_log
            where kind = 'recording_state_changed' order by rowid`,
+      ),
+    carrierAudit: () =>
+      store.all<AuditEntry>(
+        `select kind, actor, session_id, from_value, to_value, reason, surface from audit_log
+           where kind = 'recording_carrier_stop' order by rowid`,
       ),
     auditKinds: async () =>
       (await store.all<{ kind: string }>('select kind from audit_log order by rowid')).map((row) => row.kind),
@@ -175,28 +186,23 @@ export function wireRecording(
   path: PathName,
   recorder?: CallRecorder,
   runtimeAudioRecording = PATHS[path].runtimeAudioRecording,
+  /** The waits before each further try of a failed carrier stop; none by default, so a test never waits. */
+  stopRetryDelaysMs: readonly number[] = [],
 ): Wired {
   const warnings: string[] = [];
   const changes: RecordingChange[] = [];
   const callerStops: string[] = [];
-  const sessions = createRecordingSessions({ warn: (_error, message) => warnings.push(message) });
-  const audit = (change: RecordingChange) =>
-    writeAudit(home.store, {
-      kind: 'recording_state_changed',
-      actor: change.reason === 'operator' ? 'operator' : 'system',
-      receptionistId: home.store.receptionistId,
-      at: change.at,
-      sessionId: change.sessionId,
-      from: change.from,
-      to: change.to,
-      reason: change.reason,
-      ...(change.surface === undefined ? {} : { surface: change.surface }),
-    });
+  const audit = (change: RecordingChange) => writeRecordingAudit(home.store, home.store.receptionistId, change);
   const listeners: ((change: RecordingChange) => void)[] = [];
   const onChange = (change: RecordingChange) => {
     changes.push(change);
     for (const listener of listeners) listener(change);
   };
+  const sessions = createRecordingSessions({
+    warn: (_error, message) => warnings.push(message),
+    onCarrierStop: carrierStopReporter({ audit, onChange }),
+    stopRetryDelaysMs,
+  });
   const control = createRecordingControl({ sessions, reason: 'caller_request', audit, onChange });
   const counted: RecordingControl = Object.freeze({
     stop(sessionId: string) {
