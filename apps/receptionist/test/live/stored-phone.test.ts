@@ -88,6 +88,24 @@ describe('live events on the stored phone path', () => {
     expect(printed.out).not.toContain(FAKE_CALLER);
   });
 
+  it('a phone that greets nobody has no opening line among its events', async () => {
+    phone = await livePhone({
+      answers: { 'recording.audio_default': false, 'voice_runtime.carrier_speech.greetingMode': 'silent' },
+    });
+    phone.h.script([reply('Thank you, Riley.')]);
+    const call = await phone.carrier.call();
+    const relay = await call.connect();
+    await sayAll(relay, [LINES[0] as string]);
+    const id = (await phone.live())[0]?.session_id ?? '';
+    const { events } = await phone.events(id);
+    expect(events.map((e) => [e.type, e.data.turn])).toEqual([
+      ['session.started', undefined],
+      ['turn.heard', 1],
+      ['reply.spoken', 1],
+    ]);
+    await call.hangUp();
+  });
+
   it('a recording stop reaches the live list, and nothing said after it is stored', async () => {
     phone = await livePhone();
     const { h, carrier } = phone;

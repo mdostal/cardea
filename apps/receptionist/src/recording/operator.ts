@@ -3,7 +3,7 @@
 // only difference is the reason and the surface on the audit row. The start is operator-start.ts.
 import type { AuditSurface } from '../log/audit.js';
 import type { RecordingStopAccess } from '../operations/types.js';
-import { createRecordingControl, type RecordingControlDeps } from './control.js';
+import { createRecordingControl, type RecordingControlDeps, RecordingStopError } from './control.js';
 
 export function createOperatorRecordingStop(
   deps: Pick<RecordingControlDeps, 'sessions' | 'audit' | 'onChange' | 'now'>,
@@ -15,6 +15,7 @@ export function createOperatorRecordingStop(
       if (before === 'stopped') {
         // A start may be in flight: the stop still counts, and what it starts is stopped again.
         await deps.sessions.stop(sessionId, 'operator');
+        if (deps.sessions.unconfirmed(sessionId)) throw new RecordingStopError();
         return 'already_stopped';
       }
       await createRecordingControl({ ...deps, reason: 'operator', surface: by.via }).stop(sessionId);

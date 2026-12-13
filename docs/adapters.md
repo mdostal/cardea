@@ -424,6 +424,24 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 - Turn latency includes the carrier's own speech pipeline, which Cardea cannot tune.
 - The codec is proven only against the documented message shapes and a fake carrier client (`apps/receptionist/test/support/fake-relay.ts`), not yet against a live carrier.
 
+## Voice runtime: LiveKit
+
+`voice_runtime.livekit` (`apps/receptionist/src/adapters/voice-runtime/livekit/`) runs the speech in a LiveKit Agents worker: voice activity detection, speech to text and text to speech. The worker is a child process and calls no model. Each room's job connects back to Cardea over a loopback socket (`link.ts`) and speaks newline-delimited JSON; the engine answers every turn in the Cardea process. Local only for now (`cardea talk` and browser voice): no phone leg, no warm transfer and no recorded audio.
+
+**The worker sends** (`WorkerMessageSchema`; a message that does not match is dropped):
+
+| Message | When |
+|---|---|
+| `turn` (`id`, `text`) | The caller's final transcript. It starts one engine turn whose parts are `origin: "party"`. |
+| `interrupted` (`heard`) | The caller talked over a reply. The turn in flight is aborted and the engine keeps only what was heard. |
+| `first_audio` (`atMs`) | The first audio went out. |
+| `speaking` (`who`: `agent` or `caller`, `on`) | Either side started (`on: true`) or stopped speaking. It comes from the worker's `AgentStateChanged` and `UserStateChanged` events, so it follows what was played and heard, not an estimate from the reply's text. It carries no words and starts no turn. |
+| `left` | The caller left the room. |
+
+**Cardea sends** `chunk` and `turn_done` (the reply text for a turn), `say` (a line said unprompted: the greeting or a closing line) and `hangup`.
+
+**The silence limit counts silence only.** The session polls the engine once a second. While the worker's last `speaking` message for either side is `on: true`, it calls `noteActivity` before each poll, and it calls it once more on every `speaking` message, so the limit counts from the moment the last speaker stopped. The duration limit is not held back: a call where somebody never stops speaking, or whose worker hangs while "speaking", ends at `maxDurationMs`. A worker that dies closes the link, which ends the session at once.
+
 ## LLM adapters
 
 Four `llm` adapters ship in the application, all through the Vercel AI SDK behind the engine's `LlmAdapter` (D29, D33): `llm.openai`, `llm.anthropic`, `llm.google` and `llm.openai-compatible` (a local model server or any endpoint that speaks the OpenAI chat completions API). `apps/receptionist/src/adapters/llm/ai-sdk.ts` is the only file that imports `ai` or an `@ai-sdk/*` package; a boundary test holds that.

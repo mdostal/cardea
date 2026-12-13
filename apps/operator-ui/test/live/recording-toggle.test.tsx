@@ -77,4 +77,32 @@ describe('UI.60 the recording toggle', () => {
     await confirm('Start recording');
     await waitFor(() => expect(region().getByText(/The caller asked not to be recorded/)).toBeTruthy());
   });
+
+  it('warns while the carrier has not confirmed a stop, and keeps saying who asked', async () => {
+    const { server, services } = renderLiveCall({ events: [started(WITH_START)] });
+    server.refuse('calls.recording.stop', 'carrier_unconfirmed');
+    await userEvent.click(button('Stop recording') as HTMLElement);
+    await confirm('Stop recording');
+    push(services, [
+      recordingState('recording', 'stopped', 'caller_request'),
+      recordingState('stopped', 'stopped', 'carrier_unconfirmed'),
+    ]);
+    // Once, though the refusal and the event both say it.
+    await waitFor(() => expect(region().getAllByText(/has not confirmed that the audio stopped/)).toHaveLength(1));
+    expect(region().getByText('Recording: stopped by the caller')).toBeTruthy();
+    push(services, [recordingState('stopped', 'stopped', 'carrier_confirmed')]);
+    expect(region().queryByText(/has not confirmed/)).toBeNull();
+    expect(state()).toBe('Recording: stopped by the caller');
+    expect(button('Start recording')).toBeNull();
+  });
+
+  it('takes the start away when the caller asks after the operator stopped', () => {
+    const { services } = renderLiveCall({ events: [started(WITH_START)] });
+    push(services, [recordingState('recording', 'stopped', 'operator')]);
+    expect(button('Start recording')).toBeTruthy();
+    push(services, [recordingState('stopped', 'stopped', 'caller_request')]);
+    expect(state()).toBe('Recording: stopped by the caller');
+    expect(button('Start recording')).toBeNull();
+    expect(screen.getByText('the caller asked not to be recorded')).toBeTruthy();
+  });
 });

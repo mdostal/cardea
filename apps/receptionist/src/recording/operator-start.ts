@@ -4,7 +4,7 @@
 // reach it. The caller always hears the announcement first, and after a caller asked to stop there is
 // no start for the rest of the call.
 import type { AuditSurface } from '../log/audit.js';
-import type { AudioHandle, RecordingControlDeps, ResumeResult } from './control.js';
+import { type AudioHandle, followUnconfirmedStop, type RecordingControlDeps, type ResumeResult } from './control.js';
 import { RECORDING_ANNOUNCEMENT } from './host.js';
 
 export type RecordingStartRefusal =
@@ -80,6 +80,7 @@ export function createOperatorRecordingStart(deps: OperatorRecordingStartDeps): 
         deps.warn?.(outcome.audioError, 'the carrier recording could not be started for the operator');
         throw new RecordingStartError('carrier_failed');
       }
+      if (outcome.unconfirmed) await followUnconfirmedStop(deps, sessionId);
       throw new RecordingStartError(outcome.result);
     },
   });
