@@ -11,6 +11,7 @@ import { registerCommands as registerReceptionist } from './commands/receptionis
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
 import { registerCommands as registerTalk } from './commands/talk.js';
+import { registerCommands as registerToken } from './commands/token.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
 
 export function createProgram(runtime: CliRuntime): Command {
@@ -29,6 +30,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerAdapters(program);
   registerStart(program);
   registerStatus(program);
+  registerToken(program);
   registerMessages(program);
   registerCalls(program);
   registerTalk(program);

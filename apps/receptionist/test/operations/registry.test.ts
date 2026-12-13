@@ -13,6 +13,12 @@ import type { Slug } from '../../src/store/slug.js';
 
 const opsDir = fileURLToPath(new URL('../../src/operations/ops', import.meta.url));
 const SECRET_NAME = /token|secret|key|pass|credential/i;
+/**
+ * Output fields whose name matches SECRET_NAME but which carry no secret, each with its reason.
+ * `token.rotate`'s `tokenId` is a short SHA-256 fingerprint of the new token (f3-token-cmds names
+ * the field); the token itself is never in the output.
+ */
+const NOT_SECRET: Record<string, readonly string[]> = { 'token.rotate': ['tokenId'] };
 const home = '/nonexistent/cardea-home' as HomePath;
 
 function stubServices(overrides: Partial<OperationServices> = {}): OperationServices {
@@ -30,6 +36,7 @@ function stubServices(overrides: Partial<OperationServices> = {}): OperationServ
       { slug: 'personal' as Slug, brand: 'Example Studio', state: 'blocked' as const },
     ]),
     receptionistStatus: vi.fn(async () => [{ slug: 'studio', brand: 'Example Studio', state: 'ready' as const }]),
+    rotateOperatorToken: vi.fn(async () => ({ tokenId: 'sha256:000000000000' })),
     listAdapters: vi.fn(async () => ({ capabilities: [], adapters: [] })),
     showAdapter: vi.fn(async () => undefined),
     checkAdapter: vi.fn(async () => ({ ok: false as const, reason: 'not used in this test' })),
@@ -115,7 +122,7 @@ describe('operations registry (B2.17)', () => {
       const names = propertyNames(o.output);
       expect(names.length, o.name).toBeGreaterThan(0);
       expect(
-        names.filter((n) => SECRET_NAME.test(n)),
+        names.filter((n) => SECRET_NAME.test(n) && !(NOT_SECRET[o.name] ?? []).includes(n)),
         o.name,
       ).toEqual([]);
     }
