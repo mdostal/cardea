@@ -14,7 +14,8 @@
     "build": "node scripts/tokens.mjs && vite build",
     "dev": "node scripts/tokens.mjs && vite",
     "test": "node scripts/tokens.mjs && vitest run --config ../../vitest.config.ts --project operator-ui",
-    "ui:e2e": "node e2e/smoke.spec.ts"
+    "ui:e2e": "node e2e/smoke.spec.ts",
+    "ui:e2e:service": "vitest run --config e2e/vitest.config.ts"
   },
   "dependencies": {
     "@microsoft/fetch-event-source": "2.0.1",
