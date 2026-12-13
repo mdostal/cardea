@@ -192,7 +192,9 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
         throw new ConfirmationRequiredError(op.name, op.confirm.describe(input), isScriptable(op.confirm, input));
       }
       const output = op.output.parse(await op.handler(ctx, input));
-      if (op.mutates) {
+      // `init` and `receptionist.add` already write `receptionist_created` / `receptionist_recovered`
+      // with `via` in `system_audit` (and a no-op second `init` must leave `instance.db` untouched).
+      if (op.mutates && op.name !== 'init' && op.name !== 'receptionist.add') {
         await recordOperationAudit({
           home: ctx.home,
           operation: op.name,

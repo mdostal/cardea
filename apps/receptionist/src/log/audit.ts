@@ -404,6 +404,13 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
   }
   if (r.kind === 'call_recorded' || r.kind === 'message_read') {
     // The typed record columns exist from receptionist migration 0004 on.
+    if (r.via === undefined && r.client === undefined && r.tokenId === undefined) {
+      await store.run(
+        'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null],
+      );
+      return;
+    }
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null, ...meta],
@@ -416,6 +423,10 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
       'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, from_value, to_value, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.sessionId, r.from, r.to, r.reason, r.surface ?? null, ...meta],
     );
+    return;
+  }
+  if (r.via === undefined && r.client === undefined && r.tokenId === undefined) {
+    await store.run('insert into audit_log (id, kind, actor, at, receptionist_id) values (?, ?, ?, ?, ?)', base);
     return;
   }
   await store.run(
@@ -464,6 +475,15 @@ export async function writeSystemAudit(store: Store, row: SystemAuditRow): Promi
     );
     return;
   }
+  if (r.via === undefined && r.client === undefined && r.tokenId === undefined) {
+    await store.run('insert into system_audit (id, kind, at, receptionist_id) values (?, ?, ?, ?)', [
+      id,
+      r.kind,
+      at,
+      'receptionistId' in r ? (r.receptionistId ?? null) : null,
+    ]);
+    return;
+  }
   const via: AuditSurface = r.via ?? 'cli';
   await store.run(
     'insert into system_audit (id, kind, at, receptionist_id, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?)',
@@ -500,10 +520,7 @@ export interface DeniedAuditLimiter {
  * so a flood cannot fill the audit log (B6b.28). Excess rows are dropped and counted in
  * one summary row per minute.
  */
-export function createDeniedAuditLimiter(opts?: {
-  maxPerMinute?: number;
-  now?: () => number;
-}): DeniedAuditLimiter {
+export function createDeniedAuditLimiter(opts?: { maxPerMinute?: number; now?: () => number }): DeniedAuditLimiter {
   const maxPerMinute = opts?.maxPerMinute ?? DEFAULT_DENIED_AUDIT_LIMIT;
   const now = opts?.now ?? (() => Date.now());
   const windowMs = 60_000;

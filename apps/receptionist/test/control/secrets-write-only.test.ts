@@ -23,7 +23,7 @@ function findSecretFields(schema: z.ZodTypeAny, path = ''): string[] {
   const hits: string[] = [];
   if (schema instanceof z.ZodCustom) {
     // Reject any custom schema that accepts a Secret instance.
-    if (schema.safeParse(new Secret(SENTINEL)).success) {
+    if (schema.safeParse(Secret.of(SENTINEL)).success) {
       hits.push(path || '<root>');
     }
     return hits;
@@ -141,7 +141,9 @@ describe('control/secrets-write-only (B6b.9)', () => {
     expect(mcp.operations.some((op) => op.name === 'token.show' || op.name === 'token show')).toBe(false);
     const mcpRes = await mcp.callTool('token show', {});
     expect(mcpRes.isError).toBe(true);
-    expect((JSON.parse(mcpRes.content[0]!.text) as { error: { code: string } }).error.code).toBe('unsupported_surface');
+    expect((JSON.parse(mcpRes.content[0]?.text ?? '{}') as { error: { code: string } }).error.code).toBe(
+      'unsupported_surface',
+    );
 
     await mcp.close();
     await app.close();

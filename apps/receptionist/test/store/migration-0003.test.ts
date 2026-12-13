@@ -39,7 +39,9 @@ describe('migration 0003_audit_via (B6b.10, B6b.28)', () => {
     // Create an F5-era registry DB (0001 + 0002) with a pre-existing system_audit row.
     const rawReg = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
     await migrate(rawReg, regBefore);
-    await rawReg.run("insert into system_audit (id, kind, at) values ('old-sys-1', 'public_listener_enabled', '2026-01-01T00:00:00Z')");
+    await rawReg.run(
+      "insert into system_audit (id, kind, at) values ('old-sys-1', 'public_listener_enabled', '2026-01-01T00:00:00Z')",
+    );
     await rawReg.close();
 
     // Upgrade the registry in place.

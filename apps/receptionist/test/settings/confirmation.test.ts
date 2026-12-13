@@ -28,17 +28,22 @@ describe('R0.15 settings: confirmation (B5.3, B5.15)', () => {
     const declined = await h.run(['settings', 'set', 'studio', 'level', 'responding'], { confirm: async () => false });
     expect(declined.err).toBe('error: Cancelled; nothing changed.\n');
     // The service refuses too when a caller skips the operation's check: the limit is in code, not in the surface.
-    expect(await h.service.setSetting(h.home, { slug: slug('studio'), key: 'level', value: 'responding' }, CLI)).toEqual(
-      {
-        ok: false,
-        reason: 'raising level needs a confirmation from a person or --yes; nothing changed.',
-      },
-    );
     expect(
-      await h.service.setSetting(h.home, { slug: slug('studio'), key: 'response_rules.may_respond', value: 'true' }, CLI),
+      await h.service.setSetting(h.home, { slug: slug('studio'), key: 'level', value: 'responding' }, CLI),
     ).toEqual({
       ok: false,
-      reason: 'changing response_rules.may_respond needs a person to confirm it in an interactive terminal; nothing changed.',
+      reason: 'raising level needs a confirmation from a person or --yes; nothing changed.',
+    });
+    expect(
+      await h.service.setSetting(
+        h.home,
+        { slug: slug('studio'), key: 'response_rules.may_respond', value: 'true' },
+        CLI,
+      ),
+    ).toEqual({
+      ok: false,
+      reason:
+        'changing response_rules.may_respond needs a person to confirm it in an interactive terminal; nothing changed.',
     });
     expect(await snapshot(h)).toEqual(before);
 

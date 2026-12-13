@@ -35,7 +35,13 @@ function makeRecordingRegistry(op: AnyOperation) {
     handler: async (_ctx, _input) => {
       runs += 1;
       if (op.name === 'settings.set') {
-        return { receptionist: 'studio', setting: 'level', changed: true, revision: 2, next: 'cardea settings show studio' };
+        return {
+          receptionist: 'studio',
+          setting: 'level',
+          changed: true,
+          revision: 2,
+          next: 'cardea settings show studio',
+        };
       }
       if (op.name === 'calls.recording.stop') {
         return { session_id: 'call-1', recording: 'stopped', changed: true };
@@ -65,8 +71,8 @@ describe('control/confirm (B6b.7)', () => {
     for (const op of CONFIRM_OPS) {
       const sample = SAMPLE_INPUTS[op.name];
       expect(sample, `missing sample input for ${op.name}`).toBeDefined();
-      const expected = op.confirm!.describe(sample);
-      expect(op.confirm!.required(sample)).toBe(true);
+      const expected = op.confirm?.describe(sample);
+      expect(op.confirm?.required(sample)).toBe(true);
 
       // Schema extension is generated in the surface layer.
       const extended = extendInputWithConfirm(op);
@@ -119,7 +125,7 @@ describe('control/confirm (B6b.7)', () => {
         // Wrong confirm string -> confirm_required naming the exact string.
         const wrong = await mcp.callTool(op.name, { ...sample, confirm: 'not-the-right-string' });
         expect(wrong.isError, op.name).toBe(true);
-        const wrongPayload = JSON.parse(wrong.content[0]!.text) as { error: { code: string; message: string } };
+        const wrongPayload = JSON.parse(wrong.content[0]?.text ?? '{}') as { error: { code: string; message: string } };
         expect(wrongPayload.error.code).toBe('confirm_required');
         expect(wrongPayload.error.message).toContain(expected);
         expect(getRuns()).toBe(runsBeforeMcp);
@@ -135,8 +141,9 @@ describe('control/confirm (B6b.7)', () => {
 
   it('missing confirm changes nothing', async () => {
     for (const op of CONFIRM_OPS) {
-      const sample = SAMPLE_INPUTS[op.name]!;
-      const expected = op.confirm!.describe(sample);
+      const sample = SAMPLE_INPUTS[op.name];
+      if (!sample || !op.confirm) throw new Error(`missing sample for ${op.name}`);
+      const expected = op.confirm.describe(sample);
       const home = makeHome();
       const { registry, getRuns } = makeRecordingRegistry(op);
       const services = {} as OperationServices;
@@ -170,7 +177,7 @@ describe('control/confirm (B6b.7)', () => {
         const mcp = createMcpServer(registry, { home, services }, { scope: 'full' });
         const res = await mcp.callTool(op.name, sample);
         expect(res.isError, op.name).toBe(true);
-        const body = JSON.parse(res.content[0]!.text) as { error: { code: string; message: string } };
+        const body = JSON.parse(res.content[0]?.text ?? '{}') as { error: { code: string; message: string } };
         expect(body.error.code).toBe('confirm_required');
         expect(body.error.message).toContain(expected);
         expect(getRuns()).toBe(0);

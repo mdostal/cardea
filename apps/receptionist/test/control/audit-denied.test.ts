@@ -7,11 +7,7 @@ import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createTokenRecord, createTokenResolver } from '../../src/home/token.js';
 import { createOperatorServer } from '../../src/http/operator.js';
-import {
-  createDeniedAuditLimiter,
-  MAX_AUDIT_CLIENT_LENGTH,
-  sanitizeClientName,
-} from '../../src/log/audit.js';
+import { createDeniedAuditLimiter, MAX_AUDIT_CLIENT_LENGTH, sanitizeClientName } from '../../src/log/audit.js';
 import { operations } from '../../src/operations/index.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src/store/system-store.js';
@@ -27,8 +23,8 @@ describe('control/audit-denied (B6b.28)', () => {
     const rawClient = `claude-desktop\x00\x07-${'x'.repeat(100)}`;
     const expectedClient = sanitizeClientName(rawClient);
     expect(expectedClient).toBeDefined();
-    expect(expectedClient!.length).toBe(MAX_AUDIT_CLIENT_LENGTH);
-    expect(expectedClient).not.toMatch(/[\x00-\x1f\x7f]/);
+    expect(expectedClient?.length).toBe(MAX_AUDIT_CLIENT_LENGTH);
+    expect(expectedClient).toMatch(/^[^\p{Cc}]+$/u);
 
     // MCP call with a token binding and a long clientName records via='mcp', client, and token_id.
     const mcp = createMcpServer(

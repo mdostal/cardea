@@ -16,9 +16,7 @@ export function extendInputWithConfirm(op: AnyOperation): z.ZodTypeAny {
   return op.input.extend({ confirm: z.string().optional() });
 }
 
-export type ConfirmCheckResult =
-  | { ok: true; input: unknown; confirmed: boolean }
-  | { ok: false; expected: string };
+export type ConfirmCheckResult = { ok: true; input: unknown; confirmed: boolean } | { ok: false; expected: string };
 
 /**
  * Strips the surface-level `confirm` field (unless the operation's own schema declares it),

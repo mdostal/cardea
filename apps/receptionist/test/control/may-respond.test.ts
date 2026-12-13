@@ -48,8 +48,8 @@ describe('control/may-respond (B6b.8)', () => {
     expect(() => loadAnswersFile(f2, emptyReg)).toThrow(/may_respond/);
 
     // 4. API call WITH the exact confirm string still cannot raise may_respond (only creates pending approval).
-    const exactConfirm = settingsSetOperation.confirm!.describe({
-      slug: 'studio',
+    const exactConfirm = settingsSetOperation.confirm?.describe({
+      slug: 'studio' as never,
       key: 'response_rules.may_respond',
       value: 'true',
     });
@@ -114,14 +114,18 @@ describe('control/may-respond (B6b.8)', () => {
     expect(await mayRespondOf(h)).toBe(false);
 
     // MCP call deduplicates to the same pending approval; stored value still false.
-    const mcp = createMcpServer(operations, { home: h.home, services: h.service as never, approvals }, { scope: 'full' });
+    const mcp = createMcpServer(
+      operations,
+      { home: h.home, services: h.service as never, approvals },
+      { scope: 'full' },
+    );
     const mcpRes = await mcp.callTool('settings.set', {
       slug: 'studio',
       key: 'response_rules.may_respond',
       value: 'true',
     });
     expect(mcpRes.isError).toBeFalsy();
-    const mcpBody = JSON.parse(mcpRes.content[0]!.text) as { data: { pending_approval: { id: string } } };
+    const mcpBody = JSON.parse(mcpRes.content[0]?.text ?? '{}') as { data: { pending_approval: { id: string } } };
     expect(mcpBody.data.pending_approval.id).toBe(approvalId);
     expect(await mayRespondOf(h)).toBe(false);
 

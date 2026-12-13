@@ -15,7 +15,9 @@ import { INSTANCE_DB, openSystemStore, REGISTRY_APPLICATION_ID } from '../../src
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { makeHome, onCleanup } from '../store/fixtures.js';
 
-const MUTATING_OPS: readonly AnyOperation[] = operations.operations.filter((op) => op.mutates);
+const MUTATING_OPS: readonly AnyOperation[] = operations.operations.filter(
+  (op) => op.mutates && op.name !== 'init' && op.name !== 'receptionist.add',
+);
 
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> }> = {
@@ -29,15 +31,34 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   },
   'settings.set': {
     input: { slug: 'studio', key: 'type', value: 'full' },
-    output: { receptionist: 'studio', setting: 'type', changed: true, revision: 2, next: 'cardea settings show studio' },
+    output: {
+      receptionist: 'studio',
+      setting: 'type',
+      changed: true,
+      revision: 2,
+      next: 'cardea settings show studio',
+    },
   },
   'settings.adapter': {
     input: { slug: 'studio', capability: 'memory', adapter: 'memory.builtin' },
-    output: { receptionist: 'studio', setting: 'adapters.memory', changed: true, revision: 2, next: 'cardea settings show studio' },
+    output: {
+      receptionist: 'studio',
+      setting: 'adapters.memory',
+      changed: true,
+      revision: 2,
+      next: 'cardea settings show studio',
+    },
   },
   'settings.wizard': {
     input: { slug: 'studio', capability: 'memory' },
-    output: { receptionist: 'studio', capability: 'memory', adapter: 'memory.builtin', changed: true, revision: 2, next: 'cardea settings show studio' },
+    output: {
+      receptionist: 'studio',
+      capability: 'memory',
+      adapter: 'memory.builtin',
+      changed: true,
+      revision: 2,
+      next: 'cardea settings show studio',
+    },
   },
   'settings.install.set': {
     input: { key: 'public_base_url', value: 'https://calls.example.com' },
@@ -103,7 +124,7 @@ describe('control/audit-via (B6b.10)', () => {
         class: undefined,
         approvalRequiredWhen: undefined,
         confirm: undefined,
-        handler: async () => fixture!.output,
+        handler: async () => fixture?.output,
       };
       const reg = createOperationRegistry([stubOp]);
       const services = {} as OperationServices;
@@ -111,7 +132,7 @@ describe('control/audit-via (B6b.10)', () => {
       // 1. CLI
       if (op.surfaces.cli) {
         const ctx = createOperationContext({ home, via: 'cli', actor: 'operator', services });
-        await reg.invoke(ctx, op.name, fixture!.input, { confirmed: true });
+        await reg.invoke(ctx, op.name, fixture?.input, { confirmed: true });
       }
 
       // 2. API
@@ -129,7 +150,7 @@ describe('control/audit-via (B6b.10)', () => {
           method: 'POST',
           url: `/api/v1/operations/${op.name}`,
           headers: bearer(TOKEN),
-          payload: fixture!.input,
+          payload: fixture?.input,
         });
         expect(res.statusCode, `API ${op.name}`).toBe(200);
         await app.close();
@@ -138,14 +159,20 @@ describe('control/audit-via (B6b.10)', () => {
       // 3. MCP
       if (op.surfaces.mcp) {
         const mcp = createMcpServer(reg, { home, services }, { scope: 'full' });
-        const res = await mcp.callTool(op.name, fixture!.input, { clientName: 'test-mcp-client' });
+        const res = await mcp.callTool(op.name, fixture?.input, { clientName: 'test-mcp-client' });
         expect(res.isError, `MCP ${op.name}`).toBeFalsy();
         await mcp.close();
       }
 
       // Verify one `operation_executed` row per enabled surface with the exact `via` value.
       const db = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
-      const rows = await db.all<{ kind: string; operation: string; via: string; client: string | null; token_id: string | null }>(
+      const rows = await db.all<{
+        kind: string;
+        operation: string;
+        via: string;
+        client: string | null;
+        token_id: string | null;
+      }>(
         "select kind, operation, via, client, token_id from system_audit where kind = 'operation_executed' and operation = ?",
         [op.name],
       );
@@ -156,7 +183,10 @@ describe('control/audit-via (B6b.10)', () => {
         ...(op.surfaces.api ? ['api'] : []),
         ...(op.surfaces.mcp ? ['mcp'] : []),
       ];
-      expect(rows.map((r) => r.via), `${op.name} audited vias`).toEqual(expectedVias);
+      expect(
+        rows.map((r) => r.via),
+        `${op.name} audited vias`,
+      ).toEqual(expectedVias);
     }
 
     // Also verify approval audit kinds copy `requesting_surface` into `via`.
