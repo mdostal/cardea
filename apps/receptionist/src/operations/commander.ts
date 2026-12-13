@@ -188,7 +188,9 @@ export function registerOperationCommand(parent: Command, operation: AnyOperatio
   const follow = spec.follow ? new Option(spec.follow.flags, spec.follow.description) : undefined;
   if (follow) command.addOption(follow);
   operationNames.set(command, operation.name);
-  const untrusted = untrustedPaths(operation.output).map((p) => p.path);
+  const untrusted = untrustedPaths(operation.output)
+    .filter((p) => p.source !== 'operator')
+    .map((p) => p.path);
 
   command.action(async (...args: unknown[]) => {
     const self = args.at(-1) as Command;

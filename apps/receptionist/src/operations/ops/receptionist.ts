@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { blurbField, brandField, receptionistStateField, slugField } from './fields.js';
@@ -34,7 +35,13 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
 const listInput = z.strictObject({});
 
 const listOutput = z.strictObject({
-  receptionists: z.array(z.strictObject({ slug: z.string(), brand: z.string(), state: receptionistStateField })),
+  receptionists: z.array(
+    z.strictObject({
+      slug: z.string(),
+      brand: untrusted(z.string(), { source: 'operator' }),
+      state: receptionistStateField,
+    }),
+  ),
 });
 
 /** Lists the receptionists in the registry. */

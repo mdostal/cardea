@@ -5,13 +5,10 @@ import type { AnyOperation, OperationContext, OperationRegistry, OperationScope 
 import { gateApprovalRequired } from '../approvals/gate.js';
 import type { ApprovalsPort } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
+import { buildUntrustedEnvelope, envelopeResponseSchema, formatMcpEnvelope } from '../untrusted.js';
 import type { McpToolDefinition, McpToolResult } from './sdk.js';
 
 export type McpDeps = Pick<OperationContext, 'home' | 'services'> & { approvals?: ApprovalsPort };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Fixed error response for MCP tool calls; never includes outside text. */
 export function mcpErrorResult(
@@ -36,13 +33,12 @@ export function operationToMcpTool(
   grantedScopes: ReadonlySet<OperationScope>,
   onInvoke?: (opName: string) => void,
 ): McpToolDefinition {
-  const outputSchema = op.output instanceof z.ZodObject ? op.output : undefined;
   const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
   return {
     name: op.name,
     description: op.description,
     inputSchema: op.input,
-    ...(outputSchema ? { outputSchema } : {}),
+    outputSchema: envelopeResponseSchema,
     handler: async (rawInput: unknown): Promise<McpToolResult> => {
       onInvoke?.(op.name);
       const ctx = createOperationContext({
@@ -62,12 +58,16 @@ export function operationToMcpTool(
         if (gated.gated) {
           return {
             content: [{ type: 'text', text: JSON.stringify(gated.payload) }],
+            structuredContent: { ...gated.payload },
           };
         }
         const output = await ops.invoke(ctx, op.name, parsed);
+        const envelope = buildUntrustedEnvelope(op.output, output, {
+          ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
+        });
         return {
-          content: [{ type: 'text', text: JSON.stringify(output) }],
-          ...(outputSchema && isPlainObject(output) ? { structuredContent: output } : {}),
+          content: [{ type: 'text', text: formatMcpEnvelope(envelope) }],
+          structuredContent: { ...envelope },
         };
       } catch (error) {
         if (error instanceof ConfirmationRequiredError) {

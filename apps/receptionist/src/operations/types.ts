@@ -6,6 +6,7 @@ import type { ZodTypeAny, z } from 'zod';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
+import type { UntrustedSource } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { Slug } from '../store/slug.js';
@@ -396,6 +397,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   approvalRequiredWhen?: (input: z.infer<I>) => boolean;
   /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
   approvalRequiredWhenLabel?: string;
+  /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */
+  outputByteCap?: number;
   /** Never empty. Mutating operations need `write` or `admin`. */
   scopes: readonly OperationScope[];
   /** Explicit declaration of whether this operation mutates state; `true` requires `write` or `admin` scope. */
@@ -416,6 +419,8 @@ export interface InvokeOptions {
 export interface OperationRegistry {
   readonly operations: readonly AnyOperation[];
   get(name: string): AnyOperation | undefined;
+  /** Returns the marked untrusted JSON paths and sources for `operationName` (B6b.16). */
+  untrustedPaths(operationName: string): { path: string; source: UntrustedSource }[];
   /**
    * Parses `input` with the operation's schema, enforces its confirmation, runs the handler and
    * parses the result with the output schema, so nothing outside the declared output leaves.

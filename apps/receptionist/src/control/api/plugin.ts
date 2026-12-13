@@ -9,6 +9,7 @@ import type { ApprovalsPort } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
+import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
 
@@ -41,7 +42,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 operationId: op.name,
                 description: op.description,
                 body: op.input,
-                response: { 200: op.output },
+                response: { 200: envelopeResponseSchema },
               },
               preValidation: checkCaller(ops, op),
             },
@@ -70,12 +71,10 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 if (caller.kind === 'ui') return browserConfirmation(reply, op.confirm.describe(request.body));
                 return apiError(reply, 'confirm_required');
               }
-              const output = await op.handler(ctx, request.body);
-              if (caller.kind === 'ui') {
-                // Browser clients expect the session envelope around the validated result.
-                reply.serializer((data) => JSON.stringify({ data: op.output.parse(data), untrusted: {} }));
-              }
-              return output;
+              const parsed = op.output.parse(await op.handler(ctx, request.body));
+              return buildUntrustedEnvelope(op.output, parsed, {
+                ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
+              });
             },
           );
         }

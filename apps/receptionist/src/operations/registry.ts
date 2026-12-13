@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { denyListedUnmarkedFields, untrustedPaths as extractUntrustedPaths } from '../control/untrusted.js';
 import {
   type AnyOperation,
   type InvokeOptions,
@@ -66,6 +67,10 @@ function check(op: AnyOperation): void {
     throw invalid(op, 'has no surface enabled; set at least one of cli, api or mcp to true');
   }
   if (typeof op.handler !== 'function') throw invalid(op, 'needs a handler');
+  const unmarked = denyListedUnmarkedFields(op.output);
+  if (unmarked.length > 0) {
+    throw invalid(op, `has unmarked deny-listed output field(s): ${unmarked.join(', ')}; mark with untrusted(...)`);
+  }
 }
 
 /** Returns every operation in the `approval_required` class (whole or conditional), sorted by name. */
@@ -94,6 +99,10 @@ export function createOperationRegistry(ops: readonly AnyOperation[]): Operation
   return {
     operations,
     get: (name) => byName.get(name),
+    untrustedPaths: (operationName) => {
+      const op = byName.get(operationName);
+      return op ? extractUntrustedPaths(op.output) : [];
+    },
     async invoke(ctx: OperationContext, name: string, raw: unknown, opts: InvokeOptions = {}) {
       const op = byName.get(name);
       if (op === undefined) throw new OperationError(`There is no operation ${JSON.stringify(name)}.`);
