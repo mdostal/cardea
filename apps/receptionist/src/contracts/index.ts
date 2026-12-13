@@ -6,12 +6,18 @@ export type {
   ConversationHost,
   EndHow,
   ForwardResult,
+  ExternalAuthor,
   ForwardTargetResolver,
+  InboundEvent,
+  InboundSink,
   LiveChannelAdapter,
   LiveConversation,
   MessageAfterForward,
   MessageChannelAdapter,
+  MessageChannelParts,
+  MessageKindChannel,
   ResolvedTarget,
+  ThreadRef,
 } from './channel.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export {
