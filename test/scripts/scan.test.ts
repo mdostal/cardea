@@ -461,4 +461,19 @@ describe('scripts/scan.mjs', () => {
     expect(result.stdout).toBe('');
     expect(result.status).toBe(0);
   });
+
+  it('--root scans a plain directory without git and catches hits', () => {
+    const cleanDir = scratch('root-clean');
+    writeFileSync(join(cleanDir, 'notes.md'), 'Hello world\n');
+    const clean = scan(tmpdir(), ['--root', cleanDir]);
+    expect(clean.status).toBe(0);
+    expect(clean.stdout).toBe('');
+
+    const dirtyDir = scratch('root-dirty');
+    mkdirSync(join(dirtyDir, 'sub'), { recursive: true });
+    writeFileSync(join(dirtyDir, 'sub/leak.txt'), `contact ${planted.email}\n`);
+    const dirty = scan(tmpdir(), ['--root', dirtyDir]);
+    expect(dirty.status).toBe(1);
+    expect(hits(dirty.stdout)).toEqual([{ path: 'sub/leak.txt', line: 1, rule: 'email' }]);
+  });
 });
