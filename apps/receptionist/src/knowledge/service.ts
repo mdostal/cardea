@@ -89,8 +89,8 @@ export function entryIdFromTitle(title: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 48)
     .replace(/-+$/g, '');
-  const hash = createHash('sha256').update(title, 'utf8').digest('hex').slice(0, 8);
-  return base.length > 0 ? `${base}-${hash}` : `entry-${hash}`;
+  if (base.length > 0) return base;
+  return `entry-${createHash('sha256').update(title, 'utf8').digest('hex').slice(0, 8)}`;
 }
 
 function isEntryKind(kind: string): kind is EntryKind {
@@ -497,7 +497,10 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     async addEntry(input) {
       const id = input.id ?? entryIdFromTitle(input.title);
       if ((await readEntry(id)) !== undefined) {
-        throw new KnowledgeRefusal(`An entry with id ${id} already exists; use knowledge update. Nothing was changed.`);
+        const hint = input.id === undefined ? ' (taken from the title; give another with --id)' : '';
+        throw new KnowledgeRefusal(
+          `An entry with id ${id} already exists${hint}; use knowledge update. Nothing was changed.`,
+        );
       }
       return writeEntry(
         {
