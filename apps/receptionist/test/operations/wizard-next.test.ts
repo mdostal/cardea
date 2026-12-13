@@ -57,6 +57,7 @@ function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}
     showAdapter: unused,
     checkAdapter: unused,
     rotateOperatorToken: unused,
+    doctor: unused,
     wizard: {
       registry: testRegistry(),
       secretPresent: async (...args) => {
