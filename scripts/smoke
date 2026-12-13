@@ -94,17 +94,17 @@ cardea() {
 
 # The README "First run" commands, word for word (keep them in step).
 step "cardea init"
-run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 step "cardea init (again: exists, changes nothing)"
-run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 step "cardea receptionist add personal"
-run cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar."
+run cardea receptionist add personal --yes --brand "Example Studio" --blurb "Personal calendar." --no-record-audio
 step "cardea receptionist list"
 listing="$(run cardea receptionist list)"
 printf '%s\n' "$listing"
 ls -l "$CARDEA_HOME" "$CARDEA_HOME/receptionists/studio"
 step "init with a home inside the checkout is refused"
-if CARDEA_HOME=./inside-checkout run cardea init --yes --receptionist x --brand B --blurb b; then
+if CARDEA_HOME=./inside-checkout run cardea init --yes --receptionist x --brand B --blurb b --record-audio; then
   fail "init accepted a home inside the checkout"
 fi
 [ -e ./inside-checkout ] && fail "a refused init left ./inside-checkout behind"
@@ -159,7 +159,7 @@ snapshot() {
 }
 before="$(snapshot)"
 step "cardea init (third time)"
-run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting."
+run cardea init --yes --receptionist studio --brand "Example Studio" --blurb "Design consulting." --record-audio
 after="$(snapshot)"
 if [ "$before" != "$after" ]; then
   diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") >&2 || true

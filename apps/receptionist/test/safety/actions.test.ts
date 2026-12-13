@@ -87,12 +87,15 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
     const init = await cardea(
       env,
       'init',
+      // The setup wizard asks nothing with --yes; the recording question has no default.
+      '--yes',
       '--receptionist',
       'studio',
       '--brand',
       'Example Studio',
       '--blurb',
       'Design.',
+      '--no-record-audio',
     );
     expect(init.err).toBe('');
     expect(init.exitCode).toBe(0);
