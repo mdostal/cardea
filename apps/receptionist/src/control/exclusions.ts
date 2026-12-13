@@ -16,4 +16,6 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
   terminalOnly('start', 'Starts and owns the listener process.'),
   terminalOnly('mcp', 'Starts the MCP transport process.'),
   terminalOnly('token show', 'Displays the operator credential only at the terminal.'),
+  terminalOnly('secret entry', 'Secret values are entered only at a masked terminal prompt, never over API or MCP.'),
+  terminalOnly('approve', 'Safety-critical approvals must be confirmed by a human at a TTY, never over API or MCP.'),
 ];

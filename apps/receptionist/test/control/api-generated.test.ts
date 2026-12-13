@@ -111,7 +111,7 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
   const invalid = await post('probe');
   expect(invalid.statusCode).toBeGreaterThanOrEqual(400);
   expect(invalid.body).not.toContain('outside text');
-  expect(EXCLUSIONS.map((e) => e.name)).toEqual(['init', 'start', 'mcp', 'token show']);
+  expect(EXCLUSIONS.map((e) => e.name)).toEqual(['init', 'start', 'mcp', 'token show', 'secret entry', 'approve']);
   for (const name of ['hidden', 'unknown', ...EXCLUSIONS.map((e) => encodeURIComponent(e.name))]) {
     const res = await post(name);
     expect(res.statusCode).toBe(404);

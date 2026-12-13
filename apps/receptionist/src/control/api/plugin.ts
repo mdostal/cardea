@@ -4,16 +4,20 @@ import { callerOf } from '../../http/auth.js';
 import { registerStatusAlias } from '../../http/routes/status.js';
 import { createOperationContext } from '../../operations/context.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { gateApprovalRequired } from '../approvals/gate.js';
+import type { ApprovalsPort } from '../approvals/port.js';
+import { createTerminalApprovals } from '../approvals/terminal.js';
 import { EXCLUSIONS } from '../exclusions.js';
 import { operationsForScopes } from '../guards.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema } from '../untrusted.js';
 import { apiError } from './errors.js';
 import { registerOpenApi } from './openapi.js';
 
-type ApiDeps = Pick<OperationContext, 'home' | 'services'>;
+type ApiDeps = Pick<OperationContext, 'home' | 'services'> & { approvals?: ApprovalsPort };
 
 /** Encapsulate the compilers, Swagger inventory and fallback under the operator API prefix. */
 export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyPluginAsync {
+  const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
   return async (server) => {
     await server.register(
       async (app) => {
@@ -53,6 +57,15 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                   ? { scopes: caller.scopes as readonly OperationScope[] }
                   : {}),
               });
+              const gated = await gateApprovalRequired({
+                op,
+                input: request.body,
+                surface: 'api',
+                approvals,
+              });
+              if (gated.gated) {
+                return (reply as FastifyReply).code(202).send(gated.payload);
+              }
               // Keep the existing registry confirmation invariant without parsing transformed input twice.
               if (op.confirm?.required(request.body)) {
                 if (caller.kind === 'ui') return browserConfirmation(reply, op.confirm.describe(request.body));

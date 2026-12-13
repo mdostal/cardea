@@ -20,6 +20,15 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
   },
   // f3-token-cmds: F6b's parity exclusion list names it with the same reason.
   { command: 'token show', reason: 'prints the operator token; never exposed over a control surface' },
+  // f6b-approvals: human terminal approval must happen outside API and MCP (D41).
+  {
+    command: 'approvals list',
+    reason: 'lists pending approvals for a human operator at the terminal',
+  },
+  {
+    command: 'approve',
+    reason: 'applies a pending approval after human confirmation at a TTY; never exposed over API or MCP (D41)',
+  },
   // s1-console-channel: a text conversation in the terminal; it has no API or MCP form.
   // ui-auth-session: prints a one-time pairing code that signs a browser in.
   {

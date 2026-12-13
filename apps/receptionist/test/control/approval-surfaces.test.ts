@@ -1,0 +1,126 @@
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { createApiPlugin } from '../../src/control/api/plugin.js';
+import { EXCLUSIONS } from '../../src/control/exclusions.js';
+import { createMcpServer } from '../../src/control/mcp/server.js';
+import type { HomePath } from '../../src/home/resolve.js';
+import { operations } from '../../src/operations/index.js';
+import { approvalRequiredList, createOperationRegistry } from '../../src/operations/registry.js';
+import type { OperationServices } from '../../src/operations/types.js';
+
+const stubDeps = {
+  home: '/tmp/cardea-surface-test' as HomePath,
+  services: {} as OperationServices,
+};
+
+describe('R0.18 approval-required surfaces', () => {
+  it('refuses to build an operation with no surface enabled', () => {
+    expect(() =>
+      createOperationRegistry([
+        {
+          name: 'orphan.op',
+          description: 'Has no surface.',
+          input: z.strictObject({}),
+          output: z.strictObject({ ok: z.literal(true) }),
+          surfaces: { cli: false, api: false, mcp: false },
+          scopes: ['read'],
+          mutates: false,
+          async handler() {
+            return { ok: true as const };
+          },
+        },
+      ]),
+    ).toThrow(/orphan\.op/);
+  });
+
+  it('approval-required class is exact', () => {
+    expect(approvalRequiredList(operations)).toMatchInlineSnapshot(`
+      [
+        {
+          "operation": "settings.adapter",
+          "when": "always",
+        },
+        {
+          "operation": "settings.install.set",
+          "when": "always",
+        },
+        {
+          "operation": "settings.set",
+          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.*",
+        },
+        {
+          "operation": "settings.wizard",
+          "when": "always",
+        },
+        {
+          "operation": "token.rotate",
+          "when": "always",
+        },
+      ]
+    `);
+  });
+
+  it('excluded operations are absent from the mcp tool list', () => {
+    const mcp = createMcpServer(operations, stubDeps, { scope: 'full' });
+    const toolNames = new Set(mcp.operations.map((op) => op.name));
+    for (const ex of EXCLUSIONS) {
+      if (!ex.mcp) {
+        expect(toolNames.has(ex.name)).toBe(false);
+      }
+    }
+    expect(toolNames.has('init')).toBe(false);
+    expect(toolNames.has('token show')).toBe(false);
+  });
+
+  it('secret entry and token show are terminal only', async () => {
+    const secretEntry = EXCLUSIONS.find((e) => e.name === 'secret entry');
+    const tokenShow = EXCLUSIONS.find((e) => e.name === 'token show');
+    expect(secretEntry).toBeDefined();
+    expect(secretEntry?.cli).toBe(true);
+    expect(secretEntry?.api).toBe(false);
+    expect(secretEntry?.mcp).toBe(false);
+    expect(secretEntry?.why_not_cli_or_api).toBeTruthy();
+    expect(secretEntry?.why_not_mcp).toBeTruthy();
+
+    expect(tokenShow).toBeDefined();
+    expect(tokenShow?.cli).toBe(true);
+    expect(tokenShow?.api).toBe(false);
+    expect(tokenShow?.mcp).toBe(false);
+    expect(tokenShow?.why_not_cli_or_api).toBeTruthy();
+    expect(tokenShow?.why_not_mcp).toBeTruthy();
+
+    // Absent from MCP tool list and direct call returns unsupported_surface.
+    const mcp = createMcpServer(operations, stubDeps, { scope: 'full' });
+    const mcpToolNames = mcp.operations.map((op) => op.name);
+    expect(mcpToolNames).not.toContain('token show');
+    expect(mcpToolNames).not.toContain('secret entry');
+
+    const tokenShowCall = await mcp.callTool('token show', {});
+    expect(tokenShowCall.isError).toBe(true);
+    expect(JSON.parse(tokenShowCall.content[0]?.text ?? '{}').error.code).toBe('unsupported_surface');
+
+    const secretEntryCall = await mcp.callTool('secret entry', {});
+    expect(secretEntryCall.isError).toBe(true);
+    expect(JSON.parse(secretEntryCall.content[0]?.text ?? '{}').error.code).toBe('unsupported_surface');
+
+    // Absent from OpenAPI document and direct API call returns unsupported_surface.
+    const app = Fastify();
+    await app.register(createApiPlugin(operations, stubDeps));
+    const specRes = await app.inject({ method: 'GET', url: '/api/v1/openapi.json' });
+    expect(specRes.statusCode).toBe(200);
+    const paths = Object.keys(specRes.json().paths ?? {});
+    expect(paths).not.toContain('/api/v1/operations/token show');
+    expect(paths).not.toContain('/api/v1/operations/secret entry');
+    expect(paths).not.toContain('/api/v1/operations/init');
+
+    const directRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/operations/token%20show',
+      headers: { 'content-type': 'application/json' },
+      payload: {},
+    });
+    expect(directRes.json().error.code).toBe('unsupported_surface');
+    await app.close();
+  });
+});

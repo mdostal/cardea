@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { createOperationContext } from '../../operations/context.js';
 import { ConfirmationRequiredError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { gateApprovalRequired } from '../approvals/gate.js';
+import type { ApprovalsPort } from '../approvals/port.js';
+import { createTerminalApprovals } from '../approvals/terminal.js';
 import { buildUntrustedEnvelope, envelopeResponseSchema, formatMcpEnvelope } from '../untrusted.js';
 import type { McpToolDefinition, McpToolResult } from './sdk.js';
 
-export type McpDeps = Pick<OperationContext, 'home' | 'services'>;
+export type McpDeps = Pick<OperationContext, 'home' | 'services'> & { approvals?: ApprovalsPort };
 
 /** Fixed error response for MCP tool calls; never includes outside text. */
 export function mcpErrorResult(
@@ -30,6 +33,7 @@ export function operationToMcpTool(
   grantedScopes: ReadonlySet<OperationScope>,
   onInvoke?: (opName: string) => void,
 ): McpToolDefinition {
+  const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
   return {
     name: op.name,
     description: op.description,
@@ -44,7 +48,20 @@ export function operationToMcpTool(
         scopes: [...grantedScopes],
       });
       try {
-        const output = await ops.invoke(ctx, op.name, rawInput);
+        const parsed = op.input.parse(rawInput);
+        const gated = await gateApprovalRequired({
+          op,
+          input: parsed,
+          surface: 'mcp',
+          approvals,
+        });
+        if (gated.gated) {
+          return {
+            content: [{ type: 'text', text: JSON.stringify(gated.payload) }],
+            structuredContent: { ...gated.payload },
+          };
+        }
+        const output = await ops.invoke(ctx, op.name, parsed);
         const envelope = buildUntrustedEnvelope(op.output, output, {
           ...(op.outputByteCap !== undefined ? { maxOutputBytes: op.outputByteCap } : {}),
         });
