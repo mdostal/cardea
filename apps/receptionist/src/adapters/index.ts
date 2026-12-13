@@ -8,6 +8,7 @@ import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
+import { memoryMcp } from './memory/mcp/index.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
@@ -19,6 +20,7 @@ export { googleLlm } from './llm/google.js';
 export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
 export { memoryBuiltin } from './memory/builtin/index.js';
+export { memoryMcp } from './memory/mcp/index.js';
 
 /**
  * The phone channel as the list holds it: described, not wired. The composition root replaces it
@@ -35,6 +37,7 @@ export const phoneTwilioUnwired = phoneTwilioDescriptor();
 export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   secretsLocal,
   memoryBuiltin,
+  memoryMcp,
   openaiLlm,
   anthropicLlm,
   googleLlm,

@@ -81,6 +81,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(rowsOf(adapters, 'stt')).toEqual([{ capability: 'stt', adapter: null, title: null, state: NOT_AVAILABLE }]);
     expect(rowsOf(adapters, 'memory')).toEqual([
       { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: 'active' },
+      { capability: 'memory', adapter: 'memory.mcp', title: 'MCP memory server', state: 'alternative' },
     ]);
 
     // Every adapter of the static list is shown under its own capability.
