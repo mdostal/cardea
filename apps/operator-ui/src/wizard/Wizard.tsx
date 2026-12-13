@@ -6,8 +6,8 @@
 //
 // The draft answers live in this component's memory only: never in localStorage, sessionStorage, a
 // cookie or the address. A protected value is never an answer here (SecretHandOff). Applying runs the
-// existing operations: `receptionist.add` and `settings.wizard` for a new receptionist,
-// `settings.wizard` for one capability.
+// existing operations: `receptionist.add` with the whole answers document for a new receptionist
+// (one transactional apply, so a retry never adds it twice), `settings.wizard` for one capability.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResult, Confirm } from '../api/client';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
@@ -137,14 +137,11 @@ export function Wizard({ slug, capability }: WizardProps) {
   const apply = async (confirm: Confirm): Promise<CallResult<{ next?: string }>> => {
     if (slug)
       return client.call('settings.wizard', { slug, ...(capability ? { capability } : {}), answers }, { confirm });
-    const created = text(answers.slug);
-    const added = await client.call('receptionist.add', {
-      slug: created,
-      brand: text(answers.brand),
-      blurb: text(answers.blurb),
-    });
-    if (added.kind !== 'done') return added;
-    return client.call('settings.wizard', { slug: created, answers }, { confirm });
+    return client.call(
+      'receptionist.add',
+      { ...answers, slug: text(answers.slug), brand: text(answers.brand), blurb: text(answers.blurb) },
+      { confirm },
+    );
   };
 
   const steps = plan?.steps ?? [];

@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Confirm } from '../../src/api/client';
 import { APPROVALS_PATH, Review, WAITING } from '../../src/wizard/Review';
+import { Wizard } from '../../src/wizard/Wizard';
 import { fakeServices } from '../support/render';
 import { renderScreen } from '../support/screens';
-import { clientOver, needsConfirm, ok, pending, type Reply } from '../support/wizard';
+import { clientOver, fakePlan, needsConfirm, ok, pending, type Reply } from '../support/wizard';
 
 const LINES = ['Create receptionist front-desk', 'Tone: plain'];
 const CONFIRM_TEXT = 'apply the wizard answers to front-desk';
@@ -67,5 +68,30 @@ describe('UI.78 review', () => {
     expect(screen.queryByText(/Applied\./)).toBeNull();
     await user.click(screen.getByRole('link', { name: 'See approvals' }));
     expect(waiting.location.history.at(-1)).toBe(APPROVALS_PATH);
+  });
+});
+
+describe('a new receptionist', () => {
+  it('is created by one receptionist.add call with the whole answers document', async () => {
+    const user = userEvent.setup();
+    const plan = fakePlan(() => true);
+    const { client, seen } = clientOver({
+      'wizard.next': (body) => ok(plan(body as { answers: Record<string, string | boolean> })),
+      'receptionist.add': () => ok({ slug: 'front-desk', recovered: false, next: 'cardea receptionist list' }),
+    });
+    renderScreen(<Wizard />, { services: fakeServices({ client }) });
+
+    await user.type(await screen.findByRole('textbox', { name: /Short name/ }), 'front-desk');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('textbox', { name: /Account name/ });
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(await screen.findByRole('button', { name: 'Create the receptionist' }));
+    expect(await screen.findByText(/Applied\./)).toBeTruthy();
+
+    // One transactional apply: no second write a retry could repeat, and no protected value in it.
+    const writes = seen.filter((request) => ['receptionist.add', 'settings.wizard'].includes(request.name));
+    expect(writes.map((request) => request.name)).toEqual(['receptionist.add']);
+    expect(writes[0]?.body).toMatchObject({ slug: 'front-desk', tone: 'plain', account: 'acct-example' });
+    expect(Object.keys(writes[0]?.body ?? {})).not.toContain('access');
   });
 });

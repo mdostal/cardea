@@ -222,7 +222,8 @@ every setting from `settings.show`, and applying runs the existing operations.
   held; it only ever learns whether a value is held. `wizard.next` refuses any value sent for a secret
   field, naming the field and never echoing the value.
 - **Review** (`Review.tsx`): what will be created or changed, as the terminal's review page reads it,
-  then the apply action: `receptionist.add` and `settings.wizard` for a new receptionist,
+  then the apply action: `receptionist.add` with the whole answers document for a new receptionist
+  (one transactional apply, so pressing it again never adds the receptionist twice),
   `settings.wizard` for one capability. A write that asks for confirmation shows the exact text and is
   resent with it. An approval-required change answers 202: the screen shows "Waiting for approval"
   with the approval id, the `cardea approve <id>` command and a link to the approvals screen. Nothing

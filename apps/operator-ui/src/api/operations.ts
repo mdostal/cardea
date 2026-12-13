@@ -162,9 +162,11 @@ export interface Operations {
     output: WizardNext;
   };
   'receptionist.add': {
-    input: { slug: string; brand: string; blurb: string };
-    output: { slug: string; recovered: boolean; next: string };
+    /** The setup answers document: the identity answers and every other answer of the plan (R0.16). */
+    input: WizardAnswers & { slug: string; brand: string; blurb: string };
+    output: { slug: string; recovered: boolean; unavailable?: string[]; problems?: string[]; next: string };
   };
+  /** Reconfigures one capability of a receptionist (f6-settings-wizard-cmd; not on `dev` yet, built against its seam). */
   'settings.wizard': {
     input: { slug: string; capability?: string; answers: WizardAnswers };
     output: { receptionist: string; next: string };
