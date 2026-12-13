@@ -57,6 +57,13 @@ export const ADAPTER_CHANGED = 'adapter_changed';
 /** A call was recorded at call end, and a message was first marked read (s1-call-records-ops). */
 export const RECORD_AUDIT_KINDS = ['call_recorded', 'message_read'] as const;
 
+/** A live call's recording was stopped (s1-recording-minimum, D26): who asked, never what was said. */
+export const RECORDING_STATE_CHANGED = 'recording_state_changed';
+
+/** Why a recording state changed: the caller asked, or the operator stopped it. */
+export const RECORDING_CHANGE_REASONS = ['caller_request', 'operator'] as const;
+export type RecordingChangeReason = (typeof RECORDING_CHANGE_REASONS)[number];
+
 export const AUDIT_KINDS = [
   ...LIFECYCLE_AUDIT_KINDS,
   UNFINISHED_RECEPTIONIST_REMOVED,
@@ -65,6 +72,7 @@ export const AUDIT_KINDS = [
   ADAPTER_CHANGED,
   INSTALL_SETTING_CHANGED,
   ...RECORD_AUDIT_KINDS,
+  RECORDING_STATE_CHANGED,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -170,6 +178,17 @@ const auditRow = z
       runtimeId: typedId.optional(),
       modelId: typedId.optional(),
     }),
+    z.strictObject({
+      kind: z.literal(RECORDING_STATE_CHANGED),
+      ...base,
+      sessionId,
+      /** Recording only ever goes from running to stopped (D42): there is no row for a start. */
+      from: z.literal('recording'),
+      to: z.literal('stopped'),
+      reason: z.enum(RECORDING_CHANGE_REASONS),
+      /** The surface an operator's stop came through; absent for a caller's request. */
+      surface: z.enum(AUDIT_SURFACES).optional(),
+    }),
   ])
   .superRefine((row, ctx) => {
     if (row.kind !== SETTINGS_CHANGED) return;
@@ -257,6 +276,14 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, outcome_kind, runtime_id, model_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.subjectId, r.outcomeKind ?? null, r.runtimeId ?? null, r.modelId ?? null],
+    );
+    return;
+  }
+  if (r.kind === RECORDING_STATE_CHANGED) {
+    // The `reason` column exists from receptionist migration 0006 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, session_id, from_value, to_value, reason, surface) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.sessionId, r.from, r.to, r.reason, r.surface ?? null],
     );
     return;
   }

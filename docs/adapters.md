@@ -334,7 +334,7 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 
 **Limits:**
 
-- No audio passes through Cardea, so there is no recording and no voice choice beyond the carrier's (`audioRecording: false`).
+- No audio passes through Cardea, so there is no voice choice beyond the carrier's. Audio can be recorded only by the carrier's own call recording, which is why the runtime reports `audioRecording: true` (`docs/recording.md`).
 - Transfers are cold only (`warmTransfer: false`): the call leaves the runtime at `end`, and no whisper or consult leg is possible.
 - Turn latency includes the carrier's own speech pipeline, which Cardea cannot tune.
 - The codec is proven only against the documented message shapes and a fake carrier client (`apps/receptionist/test/support/fake-relay.ts`), not yet against a live carrier.
