@@ -13,8 +13,26 @@ export interface ConversationHost {
   }): Promise<LiveConversation>;
 }
 
-/** How the channel saw a conversation end; `finish` maps it, with the engine outcome, to one `CallOutcome`. */
-export type EndHow = { by: 'engine' } | { by: 'caller_hung_up' } | { by: 'forward_result'; result: ForwardResult };
+/**
+ * What a caller left after a forward failed, as the channel's message-only conversation took it
+ * (s1-phone-twilio). Every field is what the caller stated: untrusted data, stored and never dialled.
+ */
+export interface MessageAfterForward {
+  callerName?: string;
+  callbackNumber?: string;
+  reason?: string;
+  note?: string;
+}
+
+/**
+ * How the channel saw a conversation end; `finish` maps it, with the engine outcome, to one
+ * `CallOutcome`. A forward that did not reach the operator may carry the message the channel then
+ * took (`messageAfter`), which makes the outcome `message_taken` why `forward_failed`.
+ */
+export type EndHow =
+  | { by: 'engine' }
+  | { by: 'caller_hung_up' }
+  | { by: 'forward_result'; result: ForwardResult; messageAfter?: MessageAfterForward };
 
 /**
  * One running conversation as a channel drives it. `handler` takes each turn;
@@ -63,6 +81,15 @@ export interface ResolvedTarget {
   id: string;
   label: string;
   e164: string;
+}
+
+/**
+ * Turns a configured target id into the target to dial, or `undefined` when no such id is
+ * configured (D42). Core builds it over the operator's settings; a live channel asks it at the
+ * moment of the dial, by the id the engine's own outcome holds. It takes no number as input.
+ */
+export interface ForwardTargetResolver {
+  resolve(targetId: string): Promise<ResolvedTarget | undefined>;
 }
 
 /** What a forward attempt achieved. `simulated` is a channel with no real transfer (the console). */
