@@ -251,7 +251,7 @@ call fills the window: the transcript scrolls and the controls stay under it.
 - **Recording** (`RecordingToggle.tsx`) has its own line above the transcript: "Recording: on", "transcript
   only", "stopped by the caller" or "stopped by you". "Stop recording" (`calls.recording.stop`) and "Start
   recording" (`calls.recording.start`) both ask first. Start is there only on a call that can record
-  audio, and never after the caller asked to stop; the caller hears the announcement before it starts
+  audio, and never after the caller asked to stop; a stop the carrier has not confirmed is a warning; the caller hears the announcement before it starts
   ([recording.md](recording.md#the-operator-can-stop-it-and-start-it)).
 - **What is off says why**: "not available on this channel" for a control the call does not list in
   `controls`, no forward target set up, or a put-through that already failed. The target's label comes

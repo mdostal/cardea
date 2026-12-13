@@ -121,6 +121,8 @@ export interface SessionView {
   recording: 'recording' | 'stopped' | null;
   /** Whether audio is recorded or a transcript only; null when the stream did not say. */
   recordingMode: 'audio' | 'transcript_only' | null;
+  /** True after a stop the carrier has not confirmed: the audio may still be recorded. */
+  recordingUnconfirmed: boolean;
   /** Why the recording last changed: `caller_request`, `operator` or `carrier_failed`. */
   recordingReason: string | null;
   takeover: 'model' | 'operator';
@@ -174,6 +176,7 @@ function emptyView(event: StreamEvent): SessionView {
     recording: null,
     recordingMode: null,
     recordingReason: null,
+    recordingUnconfirmed: false,
     takeover: 'model',
     holder: null,
     leaving: null,
@@ -271,8 +274,20 @@ function apply(view: SessionView, event: StreamEvent) {
       if (to !== 'stopped' && to !== 'recording' && to !== 'transcript_only') return;
       view.recording = to === 'stopped' ? 'stopped' : 'recording';
       if (to !== 'stopped') view.recordingMode = to === 'recording' ? 'audio' : 'transcript_only';
-      view.recordingReason = str(data.reason) ?? null;
-      view.lines.push({ ...base, kind: 'event', event: 'recording', code: to, reason: str(data.reason) });
+      const reason = str(data.reason);
+      // A caller who asks after a stop does not confirm it.
+      const repeated = data.from === 'stopped' && reason === 'caller_request';
+      if (!repeated) view.recordingUnconfirmed = reason === 'carrier_unconfirmed';
+      // Whether the carrier confirmed a stop says nothing about who asked for it.
+      const carrier = reason === 'carrier_unconfirmed' || reason === 'carrier_confirmed';
+      if (!carrier) view.recordingReason = reason ?? null;
+      view.lines.push({
+        ...base,
+        kind: 'event',
+        event: 'recording',
+        code: carrier ? reason : repeated ? 'caller_final' : to,
+        reason,
+      });
       return;
     }
     case 'takeover.state': {

@@ -24,6 +24,7 @@ import {
   createRecordingControl,
   createRecordingSessions,
   type HostRecording,
+  type Later,
   type RecordingChange,
   type RecordingSessions,
   readRecordingPolicy,
@@ -175,11 +176,15 @@ export function wireRecording(
   path: PathName,
   recorder?: CallRecorder,
   runtimeAudioRecording = PATHS[path].runtimeAudioRecording,
+  later?: Later,
 ): Wired {
   const warnings: string[] = [];
   const changes: RecordingChange[] = [];
   const callerStops: string[] = [];
-  const sessions = createRecordingSessions({ warn: (_error, message) => warnings.push(message) });
+  const sessions = createRecordingSessions({
+    warn: (_error, message) => warnings.push(message),
+    ...(later === undefined ? {} : { later }),
+  });
   const audit = (change: RecordingChange) =>
     writeAudit(home.store, {
       kind: 'recording_state_changed',

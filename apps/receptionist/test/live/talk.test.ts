@@ -1,9 +1,10 @@
 // PANT-2396: the Talk page's operations against the service `cardea start` runs, over its real HTTP
 // listener. The operator plays the caller; the receptionist is the stored one with a scripted model.
 import { afterEach, describe, expect, it } from 'vitest';
+import { readOperatorToken } from '../../src/home/token.js';
 import { STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
 import { signInBrowser } from '../support/browser-session.js';
-import { FORWARD_LABEL, FORWARD_NUMBER, SLUG } from '../support/fake-providers.js';
+import { FORWARD_LABEL, FORWARD_NUMBER, fakeInstall, SLUG } from '../support/fake-providers.js';
 import { type LivePhone, livePhone, OTHER_SLUG, until } from '../support/live-phone.js';
 
 let phone: LivePhone | undefined;
@@ -59,6 +60,47 @@ describe('a typed test conversation in the running service', () => {
     const { calls } = (await browser.call('calls.list', { slug: SLUG })).body.data;
     expect(calls).toHaveLength(1);
     expect((await browser.call('calls.show', { slug: SLUG, id })).status).toBe(200);
+  });
+
+  it('needs no phone and no public listener', async () => {
+    // No public listener is asked for, so it would start only for a receptionist with a phone.
+    const h = fakeInstall({ publicListener: false });
+    try {
+      const noPhone = {
+        'reach.phone': false,
+        'numbers.twilio.ACCOUNT_SID_FILE': undefined,
+        'numbers.twilio.AUTH_TOKEN_FILE': undefined,
+        'numbers.twilio.number_choice': undefined,
+        'numbers.twilio.country': undefined,
+        'numbers.twilio.area_code': undefined,
+        'channel.phone-twilio.same_account_as_number': undefined,
+        'phone.buy': undefined,
+        'public_address.provider': undefined,
+      };
+      expect((await h.run(['init', '--answers', h.answersFile(noPhone)])).err).toBe('');
+      expect((await h.run(['start'])).err).toBe('');
+      const running = h.started[0];
+      expect(running?.publicUrl).toBeUndefined();
+      const headers = {
+        authorization: `Bearer ${readOperatorToken(h.home).reveal()}`,
+        'content-type': 'application/json',
+      };
+      const call = async (name: string, input: object) => {
+        const url = `${running?.operatorUrl}/api/v1/operations/${name}`;
+        const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(input) });
+        const body = (await response.json()) as { data: Record<string, unknown> };
+        expect(response.status, JSON.stringify(body)).toBe(200);
+        return body.data;
+      };
+      h.script([reply('Thank you, Riley.')]);
+      const { session_id } = await call('talk.start', { slug: SLUG });
+      await call('talk.say', { session_id, text: 'Hello, this is Riley Sample.' });
+      expect((await call('talk.end', { session_id })).outcome).toEqual({ kind: 'ended', why: 'caller_hung_up' });
+      expect((await call('calls.list', { slug: SLUG })).calls).toHaveLength(1);
+      expect(h.twilio.requests).toEqual([]);
+    } finally {
+      await h.close();
+    }
   });
 
   it('simulates a forward: nothing is dialled and the target is named by its label', async () => {

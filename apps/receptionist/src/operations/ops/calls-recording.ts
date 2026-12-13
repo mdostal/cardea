@@ -5,6 +5,7 @@
 // default, which is a settings change that needs approval. The start is not an MCP tool
 // (src/control/exclusions.ts).
 import { z } from 'zod';
+import { RecordingStopError } from '../../recording/control.js';
 import { RecordingStartError } from '../../recording/operator-start.js';
 import { TakeoverError } from '../../takeover/types.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
@@ -48,7 +49,12 @@ export const callsRecordingStopOperation: Operation<typeof stopInput, typeof sto
       );
     }
     const access = await ctx.services.recording(ctx.home, slug);
-    const result = await access.stop(session_id, { via: ctx.via });
+    const result = await access.stop(session_id, { via: ctx.via }).catch((error) => {
+      if (error instanceof RecordingStopError) {
+        throw new RefusedOperationError(`carrier_unconfirmed: ${error.message}`);
+      }
+      throw error;
+    });
     if (result === 'not_live') {
       throw new OperationError(
         `${CALL_NOT_LIVE}: ${slug} has no live call with that id, so there is no recording to stop; run cardea calls live ${slug}.`,
