@@ -54,6 +54,7 @@ describe('R0.18 untrusted envelope (B6b.17, B6b.18)', () => {
       }),
       surfaces: { cli: true, api: true, mcp: true },
       scopes: ['read'],
+      mutates: false,
       handler: async () => ({
         id: 'call-1',
         caller_name: PLANTED,
@@ -110,6 +111,7 @@ describe('R0.18 untrusted envelope (B6b.17, B6b.18)', () => {
       }),
       surfaces: { cli: true, api: true, mcp: true },
       scopes: ['read'],
+      mutates: false,
       handler: async () => ({ caller_name: PLANTED }),
     };
     const registry = createOperationRegistry([op]);

@@ -13,6 +13,7 @@ function makeOp(name: string, output: z.ZodType): AnyOperation {
     output,
     surfaces: { cli: true, api: true, mcp: true },
     scopes: ['read'],
+    mutates: false,
     handler: async () => ({}),
   };
 }
