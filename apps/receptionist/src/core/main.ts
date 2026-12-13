@@ -64,7 +64,7 @@ import {
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
-import { hasRetentionPeriod, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
+import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   coreServices,
@@ -557,7 +557,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // What is older than a receptionist's retention period is deleted now and once a day.
   const retention: RetentionSchedule = startRetention({
     receptionists: () => receptionistStatus(home),
-    expires: (slug) => hasRetentionPeriod(home, slug),
+    expires: (slug) => hasSomethingToExpire(home, slug),
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });

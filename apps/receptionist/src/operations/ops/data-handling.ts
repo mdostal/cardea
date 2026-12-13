@@ -81,6 +81,7 @@ const forgetOutput = z.strictObject({
     turns: count,
     events: count,
     messages: count,
+    meetings: count,
     audit: count,
   }),
   recordings: z.strictObject({ deleted: count, held_by_provider_not_erased: count }),
@@ -92,7 +93,7 @@ const forgetOutput = z.strictObject({
 export const contactsForgetOperation: Operation<typeof forgetInput, typeof forgetOutput> = {
   name: 'contacts.forget',
   description:
-    'Erase one person everywhere this receptionist stores them: contact, remembered calls, calls with transcripts and events, messages and recordings. It cannot be undone.',
+    'Erase one person everywhere this receptionist stores them: contact, remembered calls, calls with transcripts and events, messages, recordings and, when named by email, the meetings they organised. It cannot be undone.',
   input: forgetInput,
   output: forgetOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -104,11 +105,11 @@ export const contactsForgetOperation: Operation<typeof forgetInput, typeof forge
     required: () => true,
     scriptable: false,
     describe: (input) =>
-      `Erase the person with ${input.phone !== undefined ? `the number ${input.phone}` : input.email !== undefined ? `the address ${input.email}` : `the contact id ${input.contact}`} from ${input.slug}: their contact, remembered calls, transcripts, messages and recordings. It cannot be undone.`,
+      `Erase the person with ${input.phone !== undefined ? `the number ${input.phone}` : input.email !== undefined ? `the address ${input.email}` : `the contact id ${input.contact}`} from ${input.slug}: their contact, remembered calls, transcripts, messages${input.email === undefined ? ' and recordings' : ', recordings and the meetings they organised'}. It cannot be undone.`,
     preview: (ctx, input) =>
       withData(ctx, input.slug, async (data) => {
         const found = await data.count(refOf(input));
-        return `Found: ${found.people} contact(s), ${found.knowledge} knowledge record(s), ${found.memory} remembered record(s), ${found.calls} call(s) with ${found.turns} transcript line(s) and ${found.events} event(s), ${found.messages} message(s), ${found.recordings} recording(s). People who share a number cannot be told apart and are erased together.`;
+        return `Found: ${found.people} contact(s), ${found.knowledge} knowledge record(s), ${found.memory} remembered record(s), ${found.calls} call(s) with ${found.turns} transcript line(s) and ${found.events} event(s), ${found.messages} message(s), ${found.recordings} recording(s), ${found.meetings} meeting(s) they organised. People who share a number cannot be told apart and are erased together.`;
       }),
   },
   async handler(ctx, input) {
@@ -187,6 +188,8 @@ const runOutput = z.strictObject({
   transcripts: z.strictObject({ calls: count, turns: count, events: count }),
   recordings: z.strictObject({ due: count, deleted: count, held_by_provider_not_erased: count }),
   contacts: z.strictObject({ people: count, calls: count, messages: count }),
+  /** Meetings that ended longer ago than `meetings.keep_days`. */
+  meetings: z.strictObject({ keep_days: z.number().int().positive(), deleted: count }),
   notes: z.array(z.string()),
 });
 
@@ -213,6 +216,7 @@ export const retentionRunOperation: Operation<typeof runInput, typeof runOutput>
         held_by_provider_not_erased: report.recordings.held,
       },
       contacts: report.contacts,
+      meetings: report.meetings,
       notes: report.notes,
     };
   },

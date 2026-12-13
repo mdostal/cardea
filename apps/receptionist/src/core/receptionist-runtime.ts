@@ -72,6 +72,8 @@ export interface ReceptionistRuntimeDeps {
     runtimeAudioRecording: boolean;
     /** What the caller really hears first, given the host's opening line; the line itself when absent. */
     opening?: HostEventMeta['opening'];
+    /** The meeting the conversation is held in, read when it ends; absent on every other path. */
+    meeting?(): NonNullable<CallFacts['meeting']>;
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -244,6 +246,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
+        ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting() }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
           : {

@@ -29,16 +29,13 @@ describe('migration 0011 (J3.28)', () => {
     onCleanup(() => registry.close());
     const a = await addReceptionist(home, registry, 'studio', {}, { migrationsDir: before0011() });
 
-    // Written with the columns the calls table had then.
     const raw = await openStore(receptionistDbPath(home, 'studio'));
     const tables = async () =>
       (
         await raw.all<{ name: string }>("select name from sqlite_master where type = 'table' and name like 'meeting%'")
       ).map((row) => row.name);
     expect(await tables()).toEqual([]);
-    await raw.exec('alter table calls add column meeting_id text; alter table calls add column leave_reason text;');
     await recordCall(Object.assign(raw, { receptionistId: a.id, slug: a.slug }), callWithMessage(1));
-    await raw.exec('alter table calls drop column meeting_id; alter table calls drop column leave_reason;');
     const calls = await raw.all<Record<string, unknown>>('select * from calls');
     const messages = await raw.all('select * from messages');
     expect([calls.length, messages.length]).toEqual([1, 1]);
@@ -61,8 +58,13 @@ describe('migration 0011 (J3.28)', () => {
     const before = await schema();
     expect(await migrate(store, RECEPTIONIST_MIGRATIONS)).toEqual({ applied: [] });
     expect(await schema()).toEqual(before);
-    // The columns a new call is written with exist.
-    await recordCall(store, callWithMessage(2));
-    expect(await store.all('select id from calls')).toHaveLength(2);
+    // The new columns hold what a call held in a meeting says about it.
+    const next = callWithMessage(2);
+    const meeting = { id: '5f0c5f0e-0000-4000-8000-000000000001', leaveReason: 'outcome' as const };
+    await recordCall(store, { ...next, facts: { ...next.facts, meeting } });
+    expect(await store.get('select meeting_id, leave_reason from calls where id = ?', [next.callId])).toEqual({
+      meeting_id: meeting.id,
+      leave_reason: 'outcome',
+    });
   });
 });

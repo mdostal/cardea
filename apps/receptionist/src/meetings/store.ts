@@ -386,18 +386,19 @@ export async function purgePastMeetings(db: Store, cutoff: string): Promise<void
   await db.run(`delete from meetings where ${PAST}`, [cutoff]);
 }
 
-const ORGANISED = 'lower(organiser) in (select lower(value) from json_each(?))';
-
-export async function countOrganised(db: Store, addresses: readonly string[]): Promise<number> {
-  const row = await db.get<{ n: number }>(`select count(*) as n from meetings where ${ORGANISED}`, [
-    JSON.stringify(addresses),
-  ]);
-  return Number(row?.n ?? 0);
+/** The meetings these addresses organised. Addresses are compared without case: this deletes, it trusts nobody. */
+export async function organisedBy(db: Store, addresses: readonly string[]): Promise<string[]> {
+  if (addresses.length === 0) return [];
+  const rows = await db.all<{ id: string }>(
+    'select id from meetings where lower(organiser) in (select lower(value) from json_each(?))',
+    [JSON.stringify(addresses)],
+  );
+  return rows.map((row) => row.id);
 }
 
-/** Deletes the meetings these addresses organised, with their history and targets. */
-export async function deleteOrganised(db: Store, addresses: readonly string[]): Promise<void> {
-  await db.run(`delete from meetings where ${ORGANISED}`, [JSON.stringify(addresses)]);
+/** Deletes meetings with their history and their way in. */
+export async function deleteMeetings(db: Store, ids: readonly string[]): Promise<void> {
+  await db.run('delete from meetings where id in (select value from json_each(?))', [JSON.stringify(ids)]);
 }
 
 /** Deletes every stored link and digit string: for the copy a backup makes. */

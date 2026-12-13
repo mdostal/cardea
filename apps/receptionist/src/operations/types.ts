@@ -12,6 +12,8 @@ import type { UntrustedSource } from '../events/types.js';
 import type { HomePath } from '../home/resolve.js';
 import type { KnowledgeAccess } from '../knowledge/service.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
+import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
+import type { HandWay } from '../meetings/ways.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
@@ -394,6 +396,8 @@ export interface OperationServices extends AdapterServices, SettingsServices {
   recordUiAudit?(home: HomePath, kind: UiAuditKind): Promise<void>;
   /** The connected text channels (channels plan 4.2); absent in a process built without them. */
   channels?: ChannelsServices;
+  /** The meetings of a receptionist; absent in a process built without them. */
+  meetings?: MeetingsServices;
 }
 
 /** One protected value a person types at the terminal for an operation; never a value, only its name. */
@@ -474,6 +478,66 @@ export interface ChannelSettings {
     input: { slug: Slug; adapter: string; change: ChannelChange },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
+}
+
+/** The settings half of `meetings.joiners.add` and `.remove`. */
+export interface JoinerSettings {
+  /**
+   * Adds or removes one `meetings.joiners` entry. Adding needs a person at an interactive terminal,
+   * removing a confirmation. The audit row names the adapter, never its settings. Whether the adapter
+   * joins meetings is the caller's to check (src/meetings/joiners.ts).
+   */
+  setJoiner(
+    home: HomePath,
+    input: {
+      slug: Slug;
+      adapter: string;
+      change: { kind: 'add'; settings: Record<string, unknown> } | { kind: 'remove' };
+    },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
+/** What a meeting operation did, or why not in fixed text: no link, number, title or address. */
+export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreState; changed: boolean } | Refused;
+
+/** The link, or number and digits, the operator gave for a join by hand, as the invitation parser read it. */
+export interface HandJoin {
+  /** What was typed or read from the file; it goes nowhere but to the running service. */
+  text: string;
+  way: HandWay;
+}
+
+/**
+ * The functions behind the `meetings` operations (meetings plan 4.10). `join` and `leave` act in the
+ * process that runs the service: from another process they are sent to it, and with none running they
+ * say so and store nothing.
+ */
+export interface MeetingsServices {
+  list(home: HomePath, slug: Slug, limit: number): Promise<StoredMeeting[]>;
+  /** One meeting with its history and, while it is stored, its way in. */
+  show(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+  ): Promise<{ meeting: StoredMeeting; history: MeetingStateEntry[]; target: MeetingTarget | undefined } | undefined>;
+  approve(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  decline(home: HomePath, slug: Slug, id: string, by: ChangeBy): Promise<MeetingActionResult>;
+  join(home: HomePath, slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
+  leave(
+    home: HomePath,
+    slug: Slug,
+    meeting: { id: string; handedOver: boolean },
+    by: ChangeBy,
+  ): Promise<MeetingActionResult>;
+  /** The secret fields of a link joiner's wizard step; empty for anything else. */
+  secretFields(adapter: string): readonly TerminalSecretField[];
+  addJoiner(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; settings: Record<string, unknown>; secrets: ReadonlyMap<string, Secret> },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  removeJoiner(home: HomePath, input: { slug: Slug; adapter: string }, by: ChangeBy): Promise<SettingsChangeResult>;
 }
 
 /** The `system_audit` kinds about browser sessions. */
