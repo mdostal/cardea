@@ -1,10 +1,12 @@
 // UI.50: "Take over" is confirmed with the operation's exact text, and the panel follows the event:
 // nothing changes until `takeover.state` arrives.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { lineTexts, push } from '../support/live';
-import { CALL, ended, renderLiveCall, takeover } from '../support/takeover';
+import { fakeServices, renderApp } from '../support/render';
+import { CALL, ended, renderLiveCall, started, takeover } from '../support/takeover';
+import { mockViewport } from '../support/viewport';
 
 describe('UI.50 take over', () => {
   it('take over is confirmed and follows the event', async () => {
@@ -51,6 +53,20 @@ describe('UI.50 take over', () => {
     push(services, [takeover('take', 'operator'), takeover('release', 'model', 'system')]);
     expect(screen.getByText('Cardea is answering')).toBeTruthy();
     expect(lineTexts().at(-1)).toBe('handed back to Cardea after two minutes without a line');
+  });
+
+  it('turning the device keeps the typed line', async () => {
+    const user = userEvent.setup();
+    const services = fakeServices();
+    const { container } = renderApp({ services, width: 400 });
+    await waitFor(() => expect(services.stream.open()).toBe(2));
+    push(services, [started()]);
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Type a line for Cardea to say' });
+    await user.type(box, 'Good mor');
+    act(() => mockViewport(1200));
+    expect(container.querySelector('[data-layout="two-pane"]')).toBeTruthy();
+    expect(screen.getByRole('textbox')).toBe(box);
+    expect(box.value).toBe('Good mor');
   });
 
   it('a call that ends under an open confirmation closes it and runs nothing', async () => {
