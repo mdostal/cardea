@@ -9,6 +9,7 @@ import { createProgram } from '../../src/cli/program.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { EXCLUSIONS, type SurfaceExclusion } from '../../src/control/exclusions.js';
 import { createMcpServer } from '../../src/control/mcp/server.js';
+import type { HomePath } from '../../src/home/resolve.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operationOf } from '../../src/operations/commander.js';
 import { COMMAND_EXCLUSIONS } from '../../src/operations/exclusions.js';
@@ -76,7 +77,7 @@ describe('R0.18 control surface parity (B6b.15, B6b.29)', () => {
         .filter((name): name is string => name !== undefined),
     );
 
-    const stubHome = join(tmpdir(), 'cardea-parity-stub');
+    const stubHome = join(tmpdir(), 'cardea-parity-stub') as HomePath;
     const apiOpNames = new Set<string>();
     const server = createOperatorServer({
       version: 'test',
