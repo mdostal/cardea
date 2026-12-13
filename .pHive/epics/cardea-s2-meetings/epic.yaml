@@ -1,6 +1,6 @@
 name: cardea-s2-meetings
 title: "Joining meetings: the receptionist handles a calendar invite and joins the meeting by itself, then holds the conversation there"
-status: planned   # planned in full under PANT-2194 (2026-12-13); stories are agent-ready, build starts when the story tickets are picked up
+status: draft   # grill round 1 found 9 blocking findings (docs/grill-record.md); revise the plan before any story ticket is created
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s1-conversation-calls
