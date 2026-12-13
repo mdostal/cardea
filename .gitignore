@@ -10,6 +10,13 @@ build/
 *.db-wal
 *.db-shm
 *.sqlite
+*.db-journal
+
+# Cardea instance homes created inside the checkout (CARDEA_HOME, --home). The home guard refuses a
+# home inside a git work tree and npm run scan refuses these paths; this keeps them out of git status.
+secrets.env
+**/instance/
+**/receptionists/*/
 *.log
 .DS_Store
 .pHive/scratch/
