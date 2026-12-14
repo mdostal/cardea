@@ -14,12 +14,7 @@ import { HAS_TURNS, VOUCHED } from './card-queue.js';
 import { inTurn } from './in-turn.js';
 import { type ConversationMemory, NoConversationsError } from './memory-seam.js';
 import type { LastConversation } from './recall.js';
-import {
-  callsNeedingVectors,
-  chunkTurns,
-  removeConversationVectors,
-  writeConversationVectors,
-} from './vectors.js';
+import { callsNeedingVectors, chunkTurns, removeConversationVectors, writeConversationVectors } from './vectors.js';
 
 export interface RecallIndexDeps {
   /** The receptionist's own file. */

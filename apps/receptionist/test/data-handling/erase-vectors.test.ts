@@ -39,7 +39,9 @@ describe('M6.52 erasing a contact removes vector rows from cardea.db byte by byt
       const contactId = contactIdFor(salt, 'phone', phone);
       const uniquePassage = 'Caller: Please check the lithographproof8821 status.';
       // Distinctive 8-float signature unlikely to appear anywhere else in SQLite pages.
-      const signature = new Float32Array([0.1357911, -0.2468135, 0.9876543, -0.1122334, 0.5566778, -0.8877665, 0.3141592, -0.2718281]);
+      const signature = new Float32Array([
+        0.1357911, -0.2468135, 0.9876543, -0.1122334, 0.5566778, -0.8877665, 0.3141592, -0.2718281,
+      ]);
       const signatureBytes = Buffer.from(encodeVector(signature));
 
       await store.run(
@@ -57,7 +59,10 @@ describe('M6.52 erasing a contact removes vector rows from cardea.db byte by byt
         vectors: [signature],
       });
 
-      const beforeRow = await store.get<{ n: number }>('select count(*) as n from conversation_vectors where contact_id = ?', [contactId]);
+      const beforeRow = await store.get<{ n: number }>(
+        'select count(*) as n from conversation_vectors where contact_id = ?',
+        [contactId],
+      );
       expect(beforeRow?.n).toBe(1);
 
       await erasePerson(
@@ -76,7 +81,10 @@ describe('M6.52 erasing a contact removes vector rows from cardea.db byte by byt
         { actor: 'operator', via: 'cli' },
       );
 
-      const afterRow = await store.get<{ n: number }>('select count(*) as n from conversation_vectors where contact_id = ?', [contactId]);
+      const afterRow = await store.get<{ n: number }>(
+        'select count(*) as n from conversation_vectors where contact_id = ?',
+        [contactId],
+      );
       expect(afterRow?.n).toBe(0);
 
       await store.close();

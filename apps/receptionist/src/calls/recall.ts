@@ -135,7 +135,7 @@ export async function startRecall(
     const whole = await last;
     const exclude = whole === undefined ? {} : { excludeConversation: whole.id };
 
-    let wordSettled: { ok: true; hits: WordHit[] } | { ok: false } | undefined;
+    let wordSettled: { ok: true; hits: readonly WordHit[] } | { ok: false } | undefined;
     const wordPromise: Promise<void> =
       memory.recall === undefined
         ? Promise.resolve().then(() => {

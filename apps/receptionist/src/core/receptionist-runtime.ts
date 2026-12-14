@@ -17,6 +17,7 @@ import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../
 import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
+import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
@@ -319,12 +320,18 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
     const now = () => new Date(clock.now()).toISOString();
 
+    const embeddingsAdapter = async (): Promise<EmbeddingsAdapter | undefined> => {
+      const resolved = await runtime.resolver.get(slug, 'embeddings');
+      return resolved.ok ? (resolved.instance as EmbeddingsAdapter) : undefined;
+    };
+
     // After a call is written, it can be searched and its caller's card is updated. Nothing waits for it:
     // what this process does not finish is done at the next start (core/caller-cards.ts).
     const index = createRecallIndex({
       store,
       receptionistId: store.receptionistId,
       memory,
+      embeddings: embeddingsAdapter,
       fixedLines: async () => fixedLinesOf(await source.load()),
       warn,
       signal: closing.signal,
@@ -406,6 +413,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
         recall: {
           memory,
+          vectors: { store, embeddings: embeddingsAdapter },
           last: (contact) => lastConversation(store, contact),
           settings: async () => recallOf(await deps.settings.document(store)),
           skipped: (sessionId, reason) =>

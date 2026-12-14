@@ -1,14 +1,7 @@
 // Shared descriptor builder for the three embeddings adapters (m6-embeddings):
 // `embeddings.google`, `embeddings.openai` and `embeddings.openai-compatible`.
 // Each adapter can reuse the API key of the matching `llm.<provider>` adapter.
-import type {
-  AdapterDescriptor,
-  Answers,
-  DoctorContext,
-  DoctorFinding,
-  Scope,
-  WizardStep,
-} from '@cardea/conversation';
+import type { AdapterDescriptor, Answers, DoctorContext, DoctorFinding, Scope, WizardStep } from '@cardea/conversation';
 import type { z } from 'zod';
 import type { EmbeddingsAdapter } from '../../contracts/embeddings.js';
 import { LLM_KEY_SECRET, OTHER_MODEL } from '../llm/descriptor-common.js';

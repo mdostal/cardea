@@ -158,7 +158,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(await runtime.resolver.get('studio', 'toy')).toMatchObject({ ok: true, adapterId: 'toy.two' });
   });
 
-  it('reserved capability ids are the agreed eleven', async () => {
+  it('reserved capability ids are the agreed twelve', async () => {
     expect([...APPLICATION_CAPABILITY_IDS]).toEqual([
       'channel',
       'numbers',
@@ -166,6 +166,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'calendar',
       'email',
       'translation',
+      'embeddings',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
@@ -180,6 +181,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'calendar',
       'email',
       'translation',
+      'embeddings',
     ]);
     expect(new Set(CAPABILITY_IDS).size).toBe(11);
     expect(CAPABILITY_IDS).not.toContain('calls');

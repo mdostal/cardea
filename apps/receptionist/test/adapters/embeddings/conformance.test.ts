@@ -56,7 +56,9 @@ function makeFakeFetch(
         : [{ content: body.content as { parts?: Array<{ text?: string }> } | undefined }];
       const texts = requests.map((r) => r.content?.parts?.map((p) => p.text ?? '').join('') ?? '');
       const vectors = (mode === 'bad_count' ? texts.slice(0, 0) : texts).map((t) => ({ values: fakeVector(t) }));
-      const payload = Array.isArray(body.requests) ? { embeddings: vectors } : { embedding: vectors[0] ?? { values: [] } };
+      const payload = Array.isArray(body.requests)
+        ? { embeddings: vectors }
+        : { embedding: vectors[0] ?? { values: [] } };
       return new Response(JSON.stringify(payload), {
         status: 200,
         headers: { 'content-type': 'application/json' },
