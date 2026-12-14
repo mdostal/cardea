@@ -8,7 +8,7 @@ import { createHmac } from 'node:crypto';
  * is another agent, keyed on the peer its token belongs to (c4-a2a-exposure).
  */
 export type ContactIdKind =
-  'phone' | 'console' | 'voice-local' | 'local' | 'scripted' | 'meeting' | 'slack' | 'discord' | 'a2a';
+  'phone' | 'console' | 'voice-local' | 'local' | 'scripted' | 'meeting' | 'slack' | 'telegram' | 'discord' | 'a2a';
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the

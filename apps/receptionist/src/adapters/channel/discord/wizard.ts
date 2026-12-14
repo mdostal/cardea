@@ -8,12 +8,13 @@ export const DISCORD_WIZARD_STEP: WizardStep = {
   id: 'discord',
   title: 'Discord',
   help: [
-    'Create a Discord bot for your receptionist (outbound gateway only; no public address needed):',
+    'Make a Discord bot for this receptionist. It connects outward, so no public address is needed:',
     '1. Open https://discord.com/developers/applications and choose "New Application".',
-    '2. Under Bot, create the bot user and copy the Bot Token (reset it if needed).',
-    '3. Keep privileged intents off — Cardea requests only DirectMessages and GuildMessages.',
-    '4. Under OAuth2 -> URL Generator, select the "bot" scope with Send Messages and invite the bot to a shared server (or enable User Install) so guests can send it a direct message.',
-    '5. Copy a Discord channel or DM snowflake id (17-20 digits) as the notice destination if you want operator notices in Discord. By default notices carry no caller text.',
+    '2. Under "Bot", choose "Reset Token" and copy the token. Leave the three privileged intents off: they are not used.',
+    '3. Under "OAuth2", tick "bot" in the URL generator, open the address it gives and add the bot to a server.',
+    '   People can write to the bot directly once they share a server with it.',
+    '4. For notices, give your own account number: turn on Developer Mode in your Discord settings (Advanced),',
+    '   then right-click your name and choose "Copy User ID". You must share a server with the bot. Leave it empty for none.',
   ].join('\n'),
   fields: [
     {
@@ -24,7 +25,7 @@ export const DISCORD_WIZARD_STEP: WizardStep = {
     },
     {
       name: DISCORD_SECRETS.NOTICE_DESTINATION,
-      label: 'Notice destination (Discord channel or DM id, stored in secrets)',
+      label: 'Where notices go (your account number or a channel number, kept with the secrets)',
       kind: 'secret',
       required: false,
     },
@@ -37,7 +38,7 @@ export const DISCORD_WIZARD_STEP: WizardStep = {
     }
     const dest = str(answers[DISCORD_SECRETS.NOTICE_DESTINATION]);
     if (dest !== '' && !isValidDiscordNoticeDestination(dest)) {
-      return 'Notice destination must be a Discord channel or DM snowflake id (17 to 20 digits).';
+      return 'Where notices go must be a Discord number of 17 to 20 digits.';
     }
     return undefined;
   },

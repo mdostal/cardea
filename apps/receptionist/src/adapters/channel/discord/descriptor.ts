@@ -55,7 +55,7 @@ export function discordChannelDescriptor(opts: DiscordDescriptorOptions = {}): D
       },
       {
         name: DISCORD_SECRETS.NOTICE_DESTINATION,
-        purpose: 'Discord channel or DM id where operator notices are sent (kept in secrets, never in settings).',
+        purpose: 'The account or channel number operator notices are sent to (kept in secrets, never in settings).',
         required: false,
         receptionistOnly: true,
       },

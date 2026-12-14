@@ -11,10 +11,9 @@ describe('channel.discord wizard and doctor', () => {
     const desc = discordChannelDescriptor();
     expect(desc.wizardSteps).toContain(DISCORD_WIZARD_STEP);
 
-    // Help text prints the setup steps and mentions the exact intents.
+    // Help text prints the setup steps and says which rights to leave off.
     expect(DISCORD_WIZARD_STEP.help).toContain('discord.com/developers/applications');
-    expect(DISCORD_WIZARD_STEP.help).toContain('DirectMessages');
-    expect(DISCORD_WIZARD_STEP.help).toContain('GuildMessages');
+    expect(DISCORD_WIZARD_STEP.help).toContain('Leave the three privileged intents off');
 
     // Token and notice destination fields are masked (`secret`).
     const tokenField = DISCORD_WIZARD_STEP.fields.find((f) => f.name === DISCORD_SECRETS.BOT_TOKEN);

@@ -579,6 +579,8 @@ export interface ChannelsServices {
   list(home: HomePath, slug: Slug): Promise<ChannelsListResult>;
   /** The secret fields of a text channel adapter's wizard step; empty for an unknown adapter. */
   secretFields(adapter: string): readonly TerminalSecretField[];
+  /** What that step tells the person to do first: create the bot or app, and where its values are. */
+  connectHelp(adapter: string): string | undefined;
   connect(
     home: HomePath,
     input: {
@@ -821,6 +823,8 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * them. Empty, or undefined, when the input needs none.
    */
   terminalSecrets?(input: z.infer<I>, services: OperationServices): readonly TerminalSecretField[];
+  /** How the person gets those values, shown at the terminal before the first is asked for. Static text. */
+  terminalHelp?(input: z.infer<I>, services: OperationServices): string | undefined;
   /**
    * What the person at the terminal has to start by hand before this call applies: shown after the
    * confirmation, by the CLI and by `cardea approve`, until its test succeeds or they stop.

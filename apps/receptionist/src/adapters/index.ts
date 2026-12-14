@@ -11,6 +11,7 @@ import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
+import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -66,6 +67,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   meetBrowserDescriptor(),
   meetHostedUnwired,
   slackChannelDescriptor(),
+  telegramChannelDescriptor(),
   discordChannelDescriptor(),
   a2aChannelDescriptor(),
 ]);

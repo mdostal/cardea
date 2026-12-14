@@ -3,7 +3,7 @@
 import type { Clock } from '@cardea/conversation';
 import type { MessageChannelParts, RouteHandlers } from '../../../contracts/index.js';
 
-export type ChatSdkPlatform = 'slack' | 'discord';
+export type ChatSdkPlatform = 'slack' | 'telegram' | 'discord';
 
 export interface ChatSdkTimers {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -81,6 +81,76 @@ export interface SlackChatSdkConfig {
   readonly onError?: (error: unknown) => void;
 }
 
+/** A Telegram account as the Bot API sends it. The names are the person's own text: never identity. */
+export interface TelegramRawUser {
+  id: number;
+  is_bot?: boolean;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+}
+
+export interface TelegramRawChat {
+  id: number;
+  type: string;
+}
+
+export interface TelegramRawEntity {
+  type: string;
+  offset: number;
+  length: number;
+  user?: TelegramRawUser;
+}
+
+/** The parts of a Bot API message this channel reads. A file's own fields are never read. */
+export interface TelegramRawMessage {
+  message_id: number;
+  chat: TelegramRawChat;
+  from?: TelegramRawUser;
+  text?: string;
+  caption?: string;
+  entities?: readonly TelegramRawEntity[];
+  caption_entities?: readonly TelegramRawEntity[];
+  media_group_id?: string;
+  message_thread_id?: number;
+  is_topic_message?: boolean;
+}
+
+/** One update of the Bot API, of the kinds this channel asks for. */
+export interface TelegramRawUpdate {
+  update_id: number;
+  message?: TelegramRawMessage;
+  edited_message?: TelegramRawMessage;
+  my_chat_member?: {
+    chat: TelegramRawChat;
+    from: TelegramRawUser;
+    new_chat_member: { status: string };
+  };
+}
+
+/**
+ * Where the Bot API calls go. The fake in the tests answers them with no network; everything above it,
+ * the SDK's own polling loop included, is what runs against the platform.
+ */
+export interface TelegramTransport {
+  call(method: string, payload: Readonly<Record<string, unknown>>, signal?: AbortSignal): Promise<unknown>;
+}
+
+export interface TelegramChatSdkConfig {
+  readonly platform: 'telegram';
+  readonly botToken: string;
+  /** The chat operator notices go to: one in which the operator has started the bot. */
+  readonly noticeDestination?: string;
+  /** Optional fake transport for offline tests. */
+  readonly transport?: TelegramTransport;
+  /** Timers for the polling backoff and for waiting out a rate limit. */
+  readonly timers?: ChatSdkTimers;
+  /** First delay after a failed poll in ms (default 1000); it doubles up to 30 seconds. */
+  readonly reconnectBaseMs?: number;
+  /** Called when a non-fatal error occurs (never receives secrets). */
+  readonly onError?: (error: unknown) => void;
+}
+
 /** A raw Discord gateway event envelope delivered over the outbound gateway connection. */
 export interface DiscordRawEvent {
   type: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE' | 'MESSAGE_DELETE';
@@ -101,13 +171,16 @@ export interface DiscordRawEvent {
 }
 
 /**
- * Injectable transport for Discord, used by the fake Discord harness in tests so zero network calls
- * occur. In production, the boundary uses `@chat-adapter/discord` over the outbound gateway.
+ * One outbound connection to Discord. `discord-connection.ts` is the real one; the fake in the tests
+ * answers with no network.
  */
 export interface DiscordTransport {
   /** The bot's own Discord user id, used to drop own messages. */
   botUserId(): string;
-  /** Connects to the Discord gateway with the requested intents; invokes `onEvent` and `onClose`. */
+  /**
+   * Resolves once the gateway is ready to deliver, and rejects when it refuses. After that `onClose` is
+   * called once when the connection ends, unless it was `signal` that ended it.
+   */
   connectGateway(
     intents: readonly string[],
     onEvent: (event: DiscordRawEvent) => Promise<void>,
@@ -126,6 +199,8 @@ export interface DiscordChatSdkConfig {
   readonly noticeDestination?: string;
   /** Optional fake transport for offline tests. */
   readonly transport?: DiscordTransport;
+  /** Where the HTTP API is, for a test on loopback; Discord's own address when absent. */
+  readonly apiUrl?: string;
   /** Clock for reconnect backoff. */
   readonly clock?: Clock;
   /** Timers for reconnect backoff. */
@@ -138,7 +213,7 @@ export interface DiscordChatSdkConfig {
   readonly onError?: (error: unknown) => void;
 }
 
-export type ChatSdkChannelOptions = SlackChatSdkConfig | DiscordChatSdkConfig;
+export type ChatSdkChannelOptions = SlackChatSdkConfig | TelegramChatSdkConfig | DiscordChatSdkConfig;
 
 export interface ChatSdkChannelResult {
   readonly parts: MessageChannelParts;

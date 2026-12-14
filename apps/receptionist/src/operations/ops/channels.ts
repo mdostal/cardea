@@ -142,6 +142,7 @@ export const channelsConnectOperation: Operation<typeof connectInput, typeof cha
     scriptable: false,
   },
   terminalSecrets: ({ adapter }, services) => services.channels?.secretFields(adapter) ?? [],
+  terminalHelp: ({ adapter }, services) => services.channels?.connectHelp(adapter),
   async handler(ctx, { slug, adapter, settings }) {
     return changed(
       await channelsOf(ctx.services).connect(

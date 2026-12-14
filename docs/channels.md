@@ -2,7 +2,7 @@
 
 A receptionist answers the phone on its live channel and can hold up to eight text channels beside it, each one a chat service or another message channel. Every channel talks to the same receptionist, with the same memory and the same rules; a channel is only a way in. The first half of this page is for the operator; the second, from [The message contract](#the-message-contract) on, is for whoever writes an adapter. The phone channel is still chosen as before, in `adapters.channel`; text channels are listed separately, in the receptionist's `channels` settings key, and only the four `channels` operations write that key.
 
-This release ships the mechanism only: no text channel adapter comes with it yet. The adapters for particular chat services arrive in their own stories, and each one has its own page in [adapters.md](adapters.md).
+This release has four text channels: [Slack](#slack-channelslack), [Telegram](#telegram-channeltelegram), [Discord](#discord-channeldiscord) and [other agents](a2a.md).
 
 ## Connecting a channel
 
@@ -12,7 +12,7 @@ cardea channels connect studio channel.example --settings chat.json  # settings 
 cardea channels list studio
 ```
 
-- Connecting is in the approval-required class (D41). At a terminal you confirm it, then type the channel's secrets at the prompt; they are stored in the receptionist's own secret namespace and never printed.
+- Connecting is in the approval-required class (D41). At a terminal you confirm it, read how to get the channel's secrets, then type them at the prompt. Values of the wrong shape are refused before anything is stored. The secrets are stored in the receptionist's own secret namespace and never printed.
 - Over the operator API or MCP, `channels.connect` only creates a pending approval (`202`, `pending_approval`). A person applies it with `cardea approve <id>` at a terminal, and that is when the secrets are typed. No secret is ever carried in an API or MCP payload, and a typed confirmation never stands in for the approval.
 - A new channel starts for the operator only (`operator_only`): it talks to you and nobody else until you widen it.
 - The settings file holds the adapter's own non-secret settings. The stored entry is `{ id, settings, audience }`; at most eight entries, one per adapter.
@@ -230,7 +230,7 @@ The console (`cardea talk`) runs one conversation in the operator's terminal. It
 
 ### Creating the app
 
-Run `cardea channels connect <slug> channel.slack`. The wizard prints a Slack app manifest and step-by-step instructions to create the app from it, then prompts for the tokens with masked input, validates their shape offline, and stores them in the receptionist's own secret namespace.
+Run `cardea channels connect <slug> channel.slack`. It prints a Slack app manifest and step-by-step instructions to create the app from it, then asks for the tokens with masked input, checks their shape offline, and stores them in the receptionist's own secret namespace.
 
 ### Modes
 
@@ -245,26 +245,56 @@ Run `cardea channels connect <slug> channel.slack`. The wizard prints a Slack ap
 - Notice destination (`NOTICE_DESTINATION`) is stored in the receptionist's secret namespace. By default, notices carry no caller text unless `notices.include_summary` is enabled.
 - Outbound replies are capped at 4,000 characters per message and split at sentence boundaries by the runner. Files and links are never fetched.
 
-## Discord (`channel.discord`)
+## Telegram (`channel.telegram`)
 
-`channel.discord` connects a receptionist to Discord through the Chat SDK boundary (`apps/receptionist/src/adapters/channel/chat-sdk/`).
+`channel.telegram` lets a person write to a receptionist in a Telegram direct message, and sends the operator's notices there. It goes through the same Chat SDK boundary as Slack.
 
 ### Creating the bot
 
-Run `cardea channels connect <slug> channel.discord`. The wizard prints step-by-step instructions to create a Discord application and bot user, invite it to a shared server (or enable User Install) so guests can send it a direct message, then prompts for the bot token and optional notice destination with masked input, validates their shape offline, and stores them in the receptionist's own secret namespace.
+Run `cardea channels connect <slug> channel.telegram` at a terminal. It prints the steps to make a bot with Telegram's own @BotFather, then asks for the token with masked input. A token of the wrong shape is refused before anything is stored. Give each receptionist its own bot: two that share one take messages from each other.
 
-### Connection and intents
+Notices need one more step. A bot cannot write to a person first, so open a chat with the bot and press Start, then give your own account number (the printed steps say where to find it) as the notice destination. Leave it empty and no notice is sent to Telegram.
 
-- **Outbound gateway only.** No public address and no public HTTP route are bound. Reconnects automatically with growing backoff if the gateway closes without losing open sessions.
-- **Smallest set of intents.** The gateway requests only `DirectMessages` and `GuildMessages` (both unprivileged). Privileged intents (`MessageContent`, `GuildMembers`, `GuildPresences`) are never requested.
+### Connection
+
+The channel asks Telegram for new messages (long polling). Nothing connects to your machine, so it needs no public address and binds no route. If the connection drops, it tries again after 1 second, then 2, 4 and so on up to 30 seconds, and open conversations go on. Telegram keeps messages sent while the service is off for up to 24 hours, and the receptionist answers them when it starts again.
+
+If the bot was set up before to send its messages to a web address, connecting it here turns that off.
+
+### What Telegram sees and limits
+
+- Direct messages only. In a group, the first message that names the bot gets one fixed line asking the person to write directly; everything else there is ignored. Turning groups off in BotFather (one of the printed steps) avoids it altogether.
+- The bot's own messages, other bots, channel posts and service messages are dropped.
+- The contact is derived from the account's number with the receptionist's salt (`carrier_attested`). The number is not written to the settings or the database, and display names and usernames are not used at all. To link an account by hand, `--external-id` takes that number, not a username.
+- The token and the notice destination are kept in the receptionist's secret namespace. Notices carry no caller text unless `notices.include_summary` is on.
+- Replies are sent as plain text, at most 4,096 characters a message, split at sentence boundaries. Files are never opened; several sent together count as one message.
+- A person who blocks the bot ends their conversation, as hanging up does. Telegram does not tell a bot when a message is deleted.
+
+## Discord (`channel.discord`)
+
+`channel.discord` lets a person write to a receptionist in a Discord direct message, and sends the operator's notices there. It goes through the same Chat SDK boundary as Slack.
+
+### Creating the bot
+
+Run `cardea channels connect <slug> channel.discord` at a terminal. It prints the steps to make a bot in Discord's developer portal and add it to a server, then asks for the token with masked input. A token of the wrong shape is refused before anything is stored. Give each receptionist its own bot.
+
+A person can write to the bot directly once they share a server with it. Discord has no way to reach a bot by name alone, so guests need an invitation to a server it is in.
+
+For notices, give your own account number (the printed steps say where to find it), or the number of a channel the bot can write in. Leave it empty and no notice is sent to Discord.
+
+### Connection
+
+The channel opens one connection to Discord's gateway. Nothing connects to your machine, so it needs no public address and binds no route. If the connection drops, it tries again after 1 second, then 2, 4 and so on up to 30 seconds, takes the same session up where it was, and open conversations go on. Discord sends what was written during a short drop. Messages sent while the service is off are not delivered later.
+
+It asks for two kinds of event and no others: `DirectMessages` and `GuildMessages`. Neither is one of Discord's privileged intents, so the bot never receives what people write to each other in a server, only a message that names it.
 
 ### What Discord sees and limits
 
-- Direct messages only: a mention in a guild channel or group chat gets one fixed line asking the person to write directly; other guild or group traffic is ignored.
-- Own messages and messages from other bots are dropped before the runner.
-- Contact identity is derived from the Discord user snowflake id with the receptionist's salt (`carrier_attested`); display names and handles are untrusted data only, and no raw user id or notice destination is written to the settings document or database.
-- Notice destination (`NOTICE_DESTINATION`, a Discord channel or DM snowflake id) is stored in the receptionist's secret namespace. By default, notices carry no caller text unless `notices.include_summary` is enabled.
-- Outbound replies are capped at 2,000 characters per message and split at sentence boundaries by the runner. Files and links are never fetched.
+- Direct messages only. In a server, a message that names the bot gets one fixed line asking the person to write directly; everything else there is ignored.
+- The bot's own messages, other bots and Discord's own notices are dropped.
+- The contact is derived from the account's number with the receptionist's salt (`carrier_attested`). The number is not written to the settings or the database, and display names and usernames are not used at all. To link an account by hand, `--external-id` takes that number, not a username.
+- The token and the notice destination are kept in the receptionist's secret namespace. Notices carry no caller text unless `notices.include_summary` is on.
+- Replies are at most 2,000 characters a message, split at sentence boundaries. A name in a reply notifies nobody and a link shows no preview. Files are never opened.
 
 ## Other agents (`channel.a2a`)
 
