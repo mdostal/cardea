@@ -1,6 +1,7 @@
 // The application's adapter contracts (s1-contracts). Application-internal
 // and unstable: a runtime that needs more adds optional members in its own
 // story.
+export * from './calendar.js';
 export type {
   ChannelAdapterBase,
   ConversationHost,
