@@ -173,10 +173,10 @@ describe('D4.15 only offered options and times', () => {
     const gate = createActionGate({
       receptionistName: 'Studio',
       openingLine: 'Hello',
-      fitCriteria: 'fit',
-      questions: [{ id: 'name', text: 'What is your name?', required: true }],
+      fitCriteria: ['fit'],
+      questions: [{ id: 'name', ask: 'What is your name?', required: true }],
       forwardTargets: [],
-      closingLines: { completed: 'Bye', limit: 'Limit', noFit: 'No fit' },
+      closingLines: { forwarded: 'Bye', messageTaken: 'Bye', limit: 'Limit' },
     });
     const blocked = gate.check({ type: 'select', optionId: 'slot-1' }, {});
     expect(blocked.action.type).toBe('take_message');

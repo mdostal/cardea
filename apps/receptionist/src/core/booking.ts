@@ -4,36 +4,39 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { HomePath } from '../home/resolve.js';
 import type { BookingServices } from '../operations/types.js';
-import { openReceptionistStore } from '../store/receptionist-store.js';
 import { parseSlug } from '../store/slug.js';
-import type { AdapterRuntime } from './adapters.js';
+import type { HomeRuntime } from './adapters.js';
+import { withReceptionistFile } from './meetings-access.js';
 
 export interface BookingServicesDeps {
-  open(home: HomePath): Promise<AdapterRuntime>;
+  open(home: HomePath): HomeRuntime;
 }
 
 export function createBookingServices(deps: BookingServicesDeps): BookingServices {
   async function withService<T>(
     home: HomePath,
-    slug: string,
+    rawSlug: string,
     fn: (service: ReturnType<typeof createBookingService>) => Promise<T>,
   ): Promise<T> {
-    const validSlug = parseSlug(slug);
-    const db = await openReceptionistStore(home, validSlug);
-    const runtime = await deps.open(home);
-    try {
-      const store = await openBookingStore(db);
-      let adapter: BookingAdapter | undefined;
+    const parsed = parseSlug(rawSlug);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const { slug } = parsed;
+    return withReceptionistFile(home, slug, async (db) => {
+      const runtime = deps.open(home);
       try {
-        adapter = (await runtime.resolver.get(validSlug, BOOKING_CAPABILITY)) as BookingAdapter | undefined;
-      } catch {
-        adapter = undefined;
+        const store = await openBookingStore(db);
+        let adapter: BookingAdapter | undefined;
+        try {
+          const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
+          if (resolved.ok) adapter = resolved.instance as BookingAdapter;
+        } catch {
+          adapter = undefined;
+        }
+        return await fn(createBookingService(store, adapter));
+      } finally {
+        await runtime.close();
       }
-      return await fn(createBookingService(store, adapter));
-    } finally {
-      await runtime.close();
-      await db.close();
-    }
+    });
   }
 
   return {

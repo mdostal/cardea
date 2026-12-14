@@ -378,12 +378,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
         booking: async ({ contact }) => {
-          const doc = await deps.settings.document(store);
+          const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
           if (cfg.mode === 'off' || !cfg.event_type) return undefined;
           let adapter: BookingAdapter | undefined;
           try {
-            adapter = (await runtime.resolver.get(slug, BOOKING_CAPABILITY)) as BookingAdapter | undefined;
+            const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
+            if (resolved.ok) adapter = resolved.instance as BookingAdapter;
           } catch {
             return undefined;
           }
