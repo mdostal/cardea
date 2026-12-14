@@ -5,7 +5,11 @@ import { type MeetingSettings, meetingsOf } from '../../src/settings/schema.js';
 import { EMPTY_DAY, invitation, NOON, TRUSTED } from './store-rig.js';
 
 const STRANGER = 'stranger@example.net';
-const settings = (change: Partial<MeetingSettings> = {}): MeetingSettings => ({ ...meetingsOf({}), ...change });
+const settings = (change: Partial<MeetingSettings> = {}): MeetingSettings => ({
+  ...meetingsOf({}),
+  auto_join: 'trusted_organisers',
+  ...change,
+});
 const ask = (organiser: string | undefined, meetings: MeetingSettings) => {
   const { organiser: _trusted, ...rest } = invitation();
   return decide(organiser === undefined ? rest : { ...rest, organiser }, meetings, EMPTY_DAY, NOON);

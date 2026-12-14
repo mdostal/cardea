@@ -123,8 +123,8 @@ it('uses the authenticated API context, rejects invalid output and hides exclude
     'calls.live.forward',
     'calls.recording.start',
     'receptionist.release',
-    'meetings.approve',
-    'meetings.join',
+    'meetings.decline',
+    'meetings.leave',
     'meetings.open',
   ]);
   for (const name of ['hidden', 'unknown', ...EXCLUSIONS.map((e) => encodeURIComponent(e.name))]) {

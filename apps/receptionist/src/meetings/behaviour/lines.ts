@@ -14,6 +14,20 @@ export interface MeetingNames {
   receptionistName: string;
   /** Whom the receptionist answers for. */
   answersFor: string;
+  /** Operator's own first words (`meetings.opening_line`); undefined uses the default fixed line. */
+  openingLine?: string;
+}
+
+/** The default opening line template, shown as the suggestion in the wizard. */
+export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, an AI assistant answering for {answers_for}.';
+
+/** Fills `{name}` and `{answers_for}` in an opening line template. */
+export function renderOpeningLine(template: string, { receptionistName, answersFor }: MeetingNames): string {
+  return template
+    .replaceAll('{name}', receptionistName)
+    .replaceAll('{receptionistName}', receptionistName)
+    .replaceAll('{answers_for}', answersFor)
+    .replaceAll('{answersFor}', answersFor);
 }
 
 function keptLine({ notes, audio }: Kept): string {
@@ -24,12 +38,13 @@ function keptLine({ notes, audio }: Kept): string {
   return 'Nothing said here is being recorded.';
 }
 
-/** Says what it is, whom it answers for and what is kept. Repeated for whoever joins later. */
-export function meetingAnnouncement(
-  { receptionistName, answersFor }: MeetingNames,
-  kept: Kept = { notes: true, audio: false },
-): string {
-  return `Hello, this is ${receptionistName}, an AI assistant answering for ${answersFor}. ${keptLine(kept)}`;
+/** Says the opening line (operator's or default) followed by what is kept. Repeated for whoever joins later. */
+export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: true, audio: false }): string {
+  const intro =
+    names.openingLine !== undefined
+      ? renderOpeningLine(names.openingLine, names)
+      : renderOpeningLine(DEFAULT_MEETING_OPENING_LINE, names);
+  return `${intro} ${keptLine(kept)}`;
 }
 
 /** Why it is there. With `asks`, it opens the conversation; without, it says how to speak to it. */
@@ -56,17 +71,22 @@ export function meetingForwardFailedLine(answersFor: string): string {
 }
 
 /** Said before leaving, where the receptionist can still speak. */
-export function meetingLeavingLine(receptionistName: string): string {
-  return `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
+export function meetingLeavingLine(receptionistName: string, customOpeningLine = false): string {
+  return customOpeningLine
+    ? `This is ${receptionistName}. I am leaving the meeting now. Goodbye.`
+    : `This is ${receptionistName}, the AI assistant. I am leaving the meeting now. Goodbye.`;
 }
 
 /** Said when the operator takes the conversation over, and when they hand it back. */
-export function meetingTakeoverLines({ receptionistName, answersFor }: MeetingNames): {
+export function meetingTakeoverLines({ receptionistName, answersFor, openingLine }: MeetingNames): {
   taken: string;
   released: string;
 } {
   return {
     taken: `A person from ${answersFor} is speaking through me now.`,
-    released: `This is ${receptionistName}, the AI assistant, again.`,
+    released:
+      openingLine !== undefined
+        ? `This is ${receptionistName} again.`
+        : `This is ${receptionistName}, the AI assistant, again.`,
   };
 }

@@ -6,7 +6,8 @@
 //   `read_sensitive`, and marks it as outside text too.
 // - `meetings.join` takes the link, or the number and digits, in one text. The confirmation names the
 //   platform or the number only; on the CLI the text is typed at the prompt or read from a file.
-// - `meetings.approve`, `meetings.join` and `meetings.open` are not MCP tools: src/control/exclusions.ts.
+// - `meetings.decline`, `meetings.leave` and `meetings.open` are not MCP tools: src/control/exclusions.ts.
+//   `meetings.approve` and `meetings.join` are on MCP when `meetings.ai_clients_may_join` is true.
 // - `meetings.joiners.add` waits for a person, who types the joiner's secrets at the terminal (D41).
 import { z } from 'zod';
 import { MeetingPlatformSchema } from '../../contracts/meeting.js';
@@ -162,6 +163,22 @@ const acted = (result: MeetingActionResult) => {
   return { id, state, changed };
 };
 
+async function assertMcpMayJoin(
+  ctx: OperationContext,
+  slug: Parameters<OperationContext['services']['showSettings']>[1],
+): Promise<void> {
+  if (ctx.via !== 'mcp') return;
+  const shown = await ctx.services.showSettings?.(ctx.home, slug);
+  if (shown?.ok) {
+    const entry = shown.settings.find((s) => s.setting === 'meetings.ai_clients_may_join');
+    if (entry?.value === false) {
+      throw new RefusedOperationError(
+        `MCP clients are not allowed to approve or join meetings for ${slug} (meetings.ai_clients_may_join is false).`,
+      );
+    }
+  }
+}
+
 /** Releases one held meeting, so it is joined at its start. */
 export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionOutput> = {
   name: 'meetings.approve',
@@ -169,7 +186,7 @@ export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionO
     'Approve one held meeting: the receptionist joins it at its start. It approves no other occurrence of a series, and the limits on joining still apply.',
   input: oneInput,
   output: actionOutput,
-  surfaces: { cli: true, api: true, mcp: false },
+  surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
@@ -179,6 +196,7 @@ export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionO
     scriptable: true,
   },
   async handler(ctx, { slug, id }) {
+    await assertMcpMayJoin(ctx, slug);
     return acted(await meetingsOf(ctx).approve(ctx.home, slug, id, changedBy(ctx)));
   },
 };
@@ -190,7 +208,7 @@ export const meetingsDeclineOperation: Operation<typeof oneInput, typeof actionO
     'Decline one held or scheduled meeting: the receptionist does not join it, and its link is deleted. Nobody is told.',
   input: oneInput,
   output: actionOutput,
-  surfaces: { cli: true, api: true, mcp: true },
+  surfaces: { cli: true, api: true, mcp: false },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
@@ -217,10 +235,10 @@ const joinInput = z.strictObject({ slug: slugField, way_in: wayInField });
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
   name: 'meetings.join',
   description:
-    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation, and the receptionist says that it is an AI assistant.',
+    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation.',
   input: joinInput,
   output: actionOutput,
-  surfaces: { cli: true, api: true, mcp: false },
+  surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
@@ -230,6 +248,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     scriptable: true,
   },
   async handler(ctx, { slug, way_in }) {
+    await assertMcpMayJoin(ctx, slug);
     // The field's own check found one.
     const wanted = { text: way_in, way: readHandJoin(way_in) as HandWay };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
@@ -245,7 +264,7 @@ export const meetingsLeaveOperation: Operation<typeof leaveInput, typeof actionO
     'Leave a meeting in progress, or stop joining one. It needs the running service. Say handed_over when you are in the meeting yourself now. Asking again changes nothing.',
   input: leaveInput,
   output: actionOutput,
-  surfaces: { cli: true, api: true, mcp: true },
+  surfaces: { cli: true, api: true, mcp: false },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,

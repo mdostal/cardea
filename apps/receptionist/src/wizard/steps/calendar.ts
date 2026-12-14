@@ -3,9 +3,11 @@
 // was chosen, so a new adapter gets the question with no wiring of its own. Both answers are protected
 // settings: on an existing receptionist only a person at the prompt changes them.
 import type { Answers } from '@cardea/conversation';
+import { DEFAULT_MEETING_OPENING_LINE } from '../../meetings/behaviour/lines.js';
 import {
   type InvitationsChoice,
   MEETING_ADDRESS,
+  MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
   type MeetingSettings,
 } from '../../settings/schema.js';
@@ -13,12 +15,16 @@ import type { CoreWizardStep } from '../plan.js';
 
 export const INVITATIONS_STEP_ID = 'invitations';
 export const INVITE_ADDRESS_STEP_ID = 'invite_address';
+export const OPENING_LINE_STEP_ID = 'meeting_opening_line';
 
 export const INVITATIONS_SELECT_KEY = 'meetings.select';
 export const INVITE_ADDRESS_KEY = 'meetings.invite_address';
+export const OPENING_LINE_KEY = 'meetings.opening_line';
 
 /** What an existing receptionist uses now; Enter keeps it. */
-export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address'>;
+export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' | 'opening_line'>;
+
+const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
 const [ATTENDEE, EVERY_EVENT] = MEETING_SELECT;
 
@@ -73,9 +79,44 @@ export function inviteAddressStep(kept?: InvitationsAsk): CoreWizardStep {
   };
 }
 
+export function openingLineStep(kept?: InvitationsAsk): CoreWizardStep {
+  return {
+    id: OPENING_LINE_STEP_ID,
+    title: 'Opening line in meetings',
+    help: [
+      'The first words the receptionist says when it joins a meeting (up to 300 characters; use {name} and {answers_for}).',
+      'What is being recorded is always said after this line.',
+      'Some places require saying up front that it is an AI (the EU since 2 August 2026, Regulation 2024/1689 Article 50); the choice is yours.',
+    ].join('\n'),
+    fields: [
+      {
+        name: OPENING_LINE_KEY,
+        label: 'Opening line',
+        kind: 'text',
+        required: false,
+        default: kept?.opening_line ?? DEFAULT_MEETING_OPENING_LINE,
+      },
+    ],
+    check(answers) {
+      const raw = answers[OPENING_LINE_KEY];
+      if (raw === undefined || raw === '') return undefined;
+      const line = typeof raw === 'string' ? raw.trim() : '';
+      return line.length >= 1 && line.length <= MEETING_OPENING_LINE_MAX && SINGLE_LINE.test(line)
+        ? undefined
+        : `${OPENING_LINE_KEY} must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line.`;
+    },
+  };
+}
+
 /** What complete answers say, or undefined when these steps were not asked (no calendar was chosen). */
 export function invitationsFrom(answers: Answers): InvitationsChoice | undefined {
   const select = MEETING_SELECT.find((value) => value === answers[INVITATIONS_SELECT_KEY]);
   if (select === undefined) return undefined;
-  return asksForAddress(answers) ? { select, invite_address: addressOf(answers[INVITE_ADDRESS_KEY]) } : { select };
+  const rawOpening = typeof answers[OPENING_LINE_KEY] === 'string' ? answers[OPENING_LINE_KEY].trim() : '';
+  const opening_line = rawOpening !== '' && rawOpening !== DEFAULT_MEETING_OPENING_LINE ? rawOpening : undefined;
+  return {
+    select,
+    ...(asksForAddress(answers) ? { invite_address: addressOf(answers[INVITE_ADDRESS_KEY]) } : {}),
+    ...(opening_line === undefined ? {} : { opening_line }),
+  };
 }

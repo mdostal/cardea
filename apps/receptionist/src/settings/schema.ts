@@ -203,6 +203,10 @@ export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
 export const TRUSTED_ORGANISERS_MAX = 100;
 export const JOINERS_MAX = 8;
 export const DIAL_IN_COUNTRIES_MAX = 20;
+export const MEETING_OPENING_LINE_MAX = 300;
+export const MEETING_DISPLAY_NAME_MAX = 120;
+
+const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
 /** The whole-number meeting settings: default and limits. Every one is finite (D42). */
 export const MEETING_NUMBERS = {
@@ -292,6 +296,25 @@ const meetings = z.strictObject({
   max_minutes: meetingNumber('max_minutes'),
   max_joins_per_day: meetingNumber('max_joins_per_day'),
   keep_days: meetingNumber('keep_days'),
+  opening_line: z
+    .string()
+    .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
+    .max(
+      MEETING_OPENING_LINE_MAX,
+      `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`,
+    )
+    .regex(SINGLE_LINE, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
+    .optional(),
+  display_name: z
+    .string()
+    .min(1, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
+    .max(
+      MEETING_DISPLAY_NAME_MAX,
+      `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`,
+    )
+    .regex(SINGLE_LINE, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
+    .optional(),
+  ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
 });
 
 export const settingsDocument = z.strictObject({
@@ -333,11 +356,12 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
 export interface InvitationsChoice {
   select: MeetingSettings['select'];
   invite_address?: string;
+  opening_line?: string;
 }
 
 export interface MeetingSettings {
   auto_join: (typeof AUTO_JOIN)[number];
-  /** Lower case; empty until the operator adds one, so every invitation is held. */
+  /** Lower case; empty until the operator adds one. */
   trusted_organisers: readonly string[];
   select: (typeof MEETING_SELECT)[number];
   /** Lower case. Not set until the calendar's wizard step asked for it. */
@@ -361,6 +385,12 @@ export interface MeetingSettings {
   max_minutes: number;
   max_joins_per_day: number;
   keep_days: number;
+  /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
+  opening_line?: string;
+  /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
+  display_name?: string;
+  /** Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. */
+  ai_clients_may_join: boolean;
 }
 
 /** The meeting settings of a document, each stored value or its default. */
@@ -369,7 +399,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
   const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds'>) =>
     stored[key] ?? MEETING_NUMBERS[key].default;
   return {
-    auto_join: stored.auto_join ?? 'trusted_organisers',
+    auto_join: stored.auto_join ?? 'anyone',
     trusted_organisers: stored.trusted_organisers ?? [],
     select: stored.select ?? 'attendee',
     ...(stored.invite_address === undefined ? {} : { invite_address: stored.invite_address }),
@@ -390,6 +420,9 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     max_minutes: number('max_minutes'),
     max_joins_per_day: number('max_joins_per_day'),
     keep_days: number('keep_days'),
+    ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
+    ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
+    ai_clients_may_join: stored.ai_clients_may_join ?? true,
   };
 }
 

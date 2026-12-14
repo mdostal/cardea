@@ -49,6 +49,7 @@ it('one chosen calendar, one window', async () => {
     caldavField('PASSWORD'),
     'meetings.select',
     'meetings.invite_address',
+    'meetings.opening_line',
     CALENDAR_CHOICE_FIELD,
   ]);
   // The list was read, and the calendar chosen from it read once, before anything was stored.

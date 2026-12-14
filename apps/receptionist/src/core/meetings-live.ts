@@ -303,7 +303,11 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     };
     let conversation: Promise<ReceptionistRuntime> | undefined;
     let held: ReceptionistRuntime | undefined;
-    const names = { receptionistName, answersFor };
+    const names = {
+      receptionistName,
+      answersFor,
+      ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
+    };
     const behaviour = createMeetingBehaviour({
       names,
       clock,
@@ -346,7 +350,10 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
             operatorSpeech: run.speaks(),
             speak: (sessionId, text) => run.output.speak(sessionId, text),
             terminate: (sessionId, reasonCode) => run.output.terminate(sessionId, reasonCode),
-            meeting: { ...meetingTakeoverLines(names), leaving: meetingLeavingLine(receptionistName) },
+            meeting: {
+              ...meetingTakeoverLines(names),
+              leaving: meetingLeavingLine(receptionistName, names.openingLine !== undefined),
+            },
           },
         });
         held = await conversation;
@@ -357,6 +364,8 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       scopeId: slug,
       receptionistName,
       answersFor,
+      ...(settings.display_name === undefined ? {} : { displayName: settings.display_name }),
+      ...(settings.opening_line === undefined ? {} : { openingLine: settings.opening_line }),
       salt,
       joiners,
       clock,

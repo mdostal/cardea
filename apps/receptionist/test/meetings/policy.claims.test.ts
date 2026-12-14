@@ -5,7 +5,7 @@ import { meetingsOf } from '../../src/settings/schema.js';
 import { EMPTY_DAY, invitation, NOON } from './store-rig.js';
 
 const TRUSTED = 'hosts@example.com';
-const settings = { ...meetingsOf({}), trusted_organisers: [TRUSTED] };
+const settings = { ...meetingsOf({}), auto_join: 'trusted_organisers' as const, trusted_organisers: [TRUSTED] };
 const ask = (organiser: string, more: Record<string, unknown> = {}) =>
   decide({ ...invitation({ organiser }), ...more }, settings, EMPTY_DAY, NOON);
 

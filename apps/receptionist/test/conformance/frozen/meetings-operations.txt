@@ -4,7 +4,7 @@
     "surfaces": {
       "cli": true,
       "api": true,
-      "mcp": false
+      "mcp": true
     },
     "scopes": [
       "write"
@@ -69,7 +69,7 @@
     "surfaces": {
       "cli": true,
       "api": true,
-      "mcp": true
+      "mcp": false
     },
     "scopes": [
       "write"
@@ -134,7 +134,7 @@
     "surfaces": {
       "cli": true,
       "api": true,
-      "mcp": false
+      "mcp": true
     },
     "scopes": [
       "write"
@@ -343,7 +343,7 @@
     "surfaces": {
       "cli": true,
       "api": true,
-      "mcp": true
+      "mcp": false
     },
     "scopes": [
       "write"

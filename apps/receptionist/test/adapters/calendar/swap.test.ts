@@ -45,7 +45,7 @@ it('swapping adapters keeps the events', async () => {
     );
   const before = await known();
   expect(before).toHaveLength(3);
-  expect(before.every(({ state }) => state === 'held')).toBe(true);
+  expect(before.every(({ state }) => state === 'scheduled')).toBe(true);
 
   await h.wizard({ ...caldavReplies({ ...ACCOUNT, server: SERVER, calendar: '1. Work' }) } as Record<string, string>);
   server.resetCount();

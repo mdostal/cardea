@@ -97,7 +97,10 @@ export const canSpeak = (voice: TtsAdapter | undefined): voice is TtsAdapter => 
 export function botName(displayName: string): string {
   if (displayName.length <= NAME_MAX) return displayName;
   const ending = ` ${AI_ASSISTANT_SUFFIX}`;
-  return `${displayName.slice(0, NAME_MAX - ending.length).trimEnd()}${ending}`;
+  if (displayName.endsWith(ending)) {
+    return `${displayName.slice(0, NAME_MAX - ending.length).trimEnd()}${ending}`;
+  }
+  return displayName.slice(0, NAME_MAX).trimEnd();
 }
 
 /** Everything the service is told about a meeting, and nothing else. */

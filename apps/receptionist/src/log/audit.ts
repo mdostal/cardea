@@ -294,6 +294,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   // A joiner's adapter id added or removed, never its settings.
   [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
