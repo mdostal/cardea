@@ -1,0 +1,140 @@
+// The `booking` capability contract (d4-booking-contract, D17, D21, D49).
+//
+// A capability of its own, separate from `calendar` (which is read-only and never writes).
+// Every text field from outside (`title`, `description`, `attendee.name`, `note`, provider error
+// text) is untrusted data. Failure reasons are a fixed enum only; no provider error text, URL or
+// secret ever enters a `BookingError`.
+import { z } from 'zod';
+
+/** One bookable event type offered by a provider. `title` is untrusted data from outside. */
+export const BookingEventTypeSchema = z.strictObject({
+  id: z.string().min(1),
+  slug: z.string().min(1),
+  title: z.string(),
+  lengthMinutes: z.number().int().positive(),
+  requiresEmail: z.boolean().optional(),
+});
+export type BookingEventType = z.infer<typeof BookingEventTypeSchema>;
+
+/** A closed UTC time window for querying available slots. */
+export const BookingWindowSchema = z.strictObject({
+  eventTypeId: z.string().min(1),
+  from: z.iso.datetime(),
+  to: z.iso.datetime(),
+  timeZone: z.string().min(1).optional(),
+});
+export type BookingWindow = z.infer<typeof BookingWindowSchema>;
+
+/** One available time slot offered by a provider (UTC instants). */
+export const BookingSlotSchema = z.strictObject({
+  eventTypeId: z.string().min(1),
+  start: z.iso.datetime(),
+  end: z.iso.datetime().optional(),
+});
+export type BookingSlot = z.infer<typeof BookingSlotSchema>;
+
+/** Attendee details for a booking. Caller-stated fields are untrusted data. */
+export const BookingAttendeeSchema = z.strictObject({
+  name: z.string().min(1).max(200),
+  email: z.string().email().max(254).optional(),
+  phone: z.string().min(1).max(40).optional(),
+  timeZone: z.string().min(1).max(80),
+});
+export type BookingAttendee = z.infer<typeof BookingAttendeeSchema>;
+
+/** Input to `BookingAdapter.book`. */
+export const BookingRequestSchema = z.strictObject({
+  slot: BookingSlotSchema,
+  attendee: BookingAttendeeSchema,
+  note: z.string().max(500).optional(),
+});
+export type BookingRequest = z.infer<typeof BookingRequestSchema>;
+
+/** Confirmed booking returned by `BookingAdapter.book`. */
+export const BookedAppointmentSchema = z.strictObject({
+  bookingId: z.string().min(1),
+  eventTypeId: z.string().min(1),
+  start: z.iso.datetime(),
+  end: z.iso.datetime().optional(),
+  status: z.enum(['confirmed', 'pending']),
+});
+export type BookedAppointment = z.infer<typeof BookedAppointmentSchema>;
+
+/** Input to `BookingAdapter.link` (one-use, expiring link). */
+export const BookingLinkRequestSchema = z.strictObject({
+  eventType: z.string().min(1),
+  expiresAt: z.iso.datetime().optional(),
+});
+export type BookingLinkRequest = z.infer<typeof BookingLinkRequestSchema>;
+
+/** Single-use, expiring booking link returned by `BookingAdapter.link`. */
+export const BookingLinkSchema = z.strictObject({
+  url: z.url(),
+  expiresAt: z.iso.datetime().optional(),
+  oneUse: z.literal(true),
+});
+export type BookingLink = z.infer<typeof BookingLinkSchema>;
+
+/**
+ * Failure reasons a `BookingAdapter` may throw via `BookingError`.
+ * Fixed enum only: no response body, URL or secret text ever enters the error.
+ */
+export const BookingErrorReasonSchema = z.enum([
+  'slot_taken',
+  'timeout',
+  'size_cap',
+  'redirect_blocked',
+  'insecure_url',
+  'private_address',
+  'http_error',
+  'unreachable',
+  'aborted',
+  'missing_secret',
+  'unauthorised',
+  'invalid_request',
+  'not_found',
+  'provider_error',
+]);
+export type BookingErrorReason = z.infer<typeof BookingErrorReasonSchema>;
+
+const ERROR_MESSAGES: Record<BookingErrorReason, string> = {
+  slot_taken: 'That time slot is no longer available.',
+  timeout: 'Booking request timed out.',
+  size_cap: 'Booking response exceeded the size cap.',
+  redirect_blocked: 'Booking redirect to another host was refused.',
+  insecure_url: 'Booking server address must use https.',
+  private_address: 'Booking server address points to a private or loopback host.',
+  http_error: 'Booking server returned an HTTP error.',
+  unreachable: 'Booking server could not be reached.',
+  aborted: 'Booking request was aborted.',
+  missing_secret: 'Booking secret is not configured.',
+  unauthorised: 'Booking server refused the account or API key.',
+  invalid_request: 'Booking request was rejected by the server.',
+  not_found: 'Booking or event type was not found.',
+  provider_error: 'Booking server answered with an error.',
+};
+
+/** Safe error thrown by booking adapters: carries only a reason enum and a fixed message. */
+export class BookingError extends Error {
+  readonly reason: BookingErrorReason;
+
+  constructor(reason: BookingErrorReason) {
+    super(ERROR_MESSAGES[reason]);
+    this.name = 'BookingError';
+    this.reason = reason;
+  }
+}
+
+/** The `booking` capability contract. */
+export interface BookingAdapter {
+  /** Lists bookable event types for the configured account. */
+  eventTypes(signal: AbortSignal): Promise<BookingEventType[]>;
+  /** Lists free slots in the given UTC window for an event type. */
+  slots(window: BookingWindow, signal: AbortSignal): Promise<BookingSlot[]>;
+  /** Books one slot for an attendee. Throws `BookingError('slot_taken')` if the slot is gone. */
+  book(request: BookingRequest, signal: AbortSignal): Promise<BookedAppointment>;
+  /** Mints a single-use, expiring booking link for an event type. */
+  link(request: BookingLinkRequest, signal: AbortSignal): Promise<BookingLink>;
+  /** Cancels a booking made by Cardea. */
+  cancel(bookingId: string, signal: AbortSignal): Promise<void>;
+}
