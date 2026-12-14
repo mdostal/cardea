@@ -2,6 +2,16 @@
 
 Cardea reads a receptionist's calendar to find meeting invitations. The `calendar` capability is **read-only**: Cardea never accepts, declines, creates or edits calendar events. Joining a meeting is its answer; a calendar write would let a stranger's invitation modify the operator's calendar.
 
+There are three adapters, and one is in use at a time. They give the same events, so changing from one to another keeps the meetings already held or approved.
+
+| Adapter | What you give it | How soon it sees a change |
+|---|---|---|
+| [`calendar.ics-feed`](#the-calendarics-feed-adapter) | A private feed address | When the provider publishes the feed again, sometimes hourly |
+| [`calendar.caldav`](#the-calendarcaldav-adapter) | A server address, a user name and an app password | At the next read |
+| [`calendar.google`](#the-calendargoogle-adapter) | A client you create once, and your permission in a browser | At the next read |
+
+[first-meeting.md](first-meeting.md) sets one up as part of the way to the first meeting. None has been read from a real provider yet ([handoff-epic-3.md](handoff-epic-3.md#not-verified-against-a-live-platform)).
+
 ## Read contract
 
 `apps/receptionist/src/contracts/calendar.ts` defines `CalendarReader` and `CalendarEvent`:
