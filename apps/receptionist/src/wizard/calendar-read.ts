@@ -13,6 +13,11 @@
 // No reason given here holds the address, or anything a calendar server sent.
 import { type AdapterDescriptor, type Answers, type Registry, type Scope, Secret } from '@cardea/conversation';
 import {
+  CALCOM_BASE_URL_FIELD,
+  CALCOM_PRIVATE_FIELD,
+  CALENDAR_CALCOM_ID,
+} from '../adapters/calendar/calcom/index.js';
+import {
   CALDAV_PRIVATE_FIELD,
   CALDAV_SERVER_FIELD,
   CALENDAR_CALDAV_ID,
@@ -51,6 +56,7 @@ const READ_LIMIT_MS = 20_000;
 /** The answers that say a person allowed an address on this machine or a private network, by adapter. */
 const PRIVATE_KEYS: Readonly<Record<string, string>> = {
   [CALENDAR_ICS_FEED_ID]: adapterFieldKey(CALENDAR_ICS_FEED_ID, ICS_FEED_PRIVATE_FIELD),
+  [CALENDAR_CALCOM_ID]: adapterFieldKey(CALENDAR_CALCOM_ID, CALCOM_PRIVATE_FIELD),
   [CALENDAR_CALDAV_ID]: adapterFieldKey(CALENDAR_CALDAV_ID, CALDAV_PRIVATE_FIELD),
 };
 
@@ -63,6 +69,10 @@ function addressGiven(answers: Answers, secrets: ReadonlyMap<string, Secret>): s
   switch (answers[adapterChoiceKey(CALENDAR_CAPABILITY)]) {
     case CALENDAR_ICS_FEED_ID:
       return secrets.get(adapterFieldKey(CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME))?.reveal();
+    case CALENDAR_CALCOM_ID: {
+      const raw = String(answers[adapterFieldKey(CALENDAR_CALCOM_ID, CALCOM_BASE_URL_FIELD)] ?? '').trim();
+      return raw.length > 0 ? raw : undefined;
+    }
     case CALENDAR_CALDAV_ID:
       return String(answers[adapterFieldKey(CALENDAR_CALDAV_ID, CALDAV_SERVER_FIELD)] ?? '');
     default:
