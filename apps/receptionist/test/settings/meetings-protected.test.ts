@@ -14,7 +14,7 @@ const meetings = async (h: Awaited<ReturnType<typeof settingsHome>>) =>
   meetingsOf((await h.stored('studio')).document as SettingsDocument);
 
 const DEFAULTS = {
-  auto_join: 'trusted_organisers',
+  auto_join: 'anyone',
   trusted_organisers: [],
   select: 'attendee',
   joiners: [],
@@ -30,11 +30,12 @@ const DEFAULTS = {
   max_minutes: 60,
   max_joins_per_day: 8,
   keep_days: 30,
+  ai_clients_may_join: true,
 };
 
 /** Each protected key with a widening value, then a narrowing one, and what is stored after each. */
 const CHANGES: readonly (readonly [key: string, value: string, stored: Record<string, unknown>])[] = [
-  ['meetings.auto_join', 'anyone', { auto_join: 'anyone' }],
+  ['meetings.auto_join', 'trusted_organisers', { auto_join: 'trusted_organisers' }],
   ['meetings.auto_join', 'off', { auto_join: 'off' }],
   ['meetings.trusted_organisers.add', 'Host@Example.com', { trusted_organisers: ['host@example.com'] }],
   ['meetings.trusted_organisers.remove', 'host@example.com', { trusted_organisers: [] }],

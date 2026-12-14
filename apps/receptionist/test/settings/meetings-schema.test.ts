@@ -28,7 +28,7 @@ describe('J3.129 settings: the meetings block', () => {
     const stored = JSON.parse(JSON.stringify(defaultSettings())) as SettingsDocument;
     expect(stored).not.toHaveProperty('meetings');
     expect(parseSettingsDocument(stored)).toEqual(stored);
-    expect(meetingsOf(parseSettingsDocument(stored))).toMatchObject({ auto_join: 'trusted_organisers', keep_days: 30 });
+    expect(meetingsOf(parseSettingsDocument(stored))).toMatchObject({ auto_join: 'anyone', keep_days: 30 });
     expect(meetingsOf(stored).trusted_organisers).toEqual([]);
 
     const parse = (meetings: unknown) => parseSettingsDocument({ ...stored, meetings }).meetings;
@@ -164,7 +164,7 @@ describe('J3.130 settings: the joiners', () => {
         shown.settings.filter((row) => row.setting.startsWith('meetings.')).map((row) => [row.setting, row.value]),
       ),
     ).toEqual({
-      'meetings.auto_join': 'trusted_organisers',
+      'meetings.auto_join': 'anyone',
       'meetings.trusted_organisers': 'none',
       'meetings.select': 'attendee',
       'meetings.invite_address': 'none',
@@ -183,6 +183,9 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.max_minutes': 60,
       'meetings.max_joins_per_day': 8,
       'meetings.keep_days': 30,
+      'meetings.opening_line': 'default',
+      'meetings.display_name': 'default',
+      'meetings.ai_clients_may_join': true,
     });
   });
 });

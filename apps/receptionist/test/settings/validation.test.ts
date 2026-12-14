@@ -21,6 +21,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, meetings.auto_join, ' +
         'meetings.trusted_organisers.add, meetings.trusted_organisers.remove, meetings.select, ' +
         'meetings.invite_address, meetings.operator_address, meetings.order, meetings.record_audio, meetings.listen, ' +
+        'meetings.opening_line, meetings.display_name, meetings.ai_clients_may_join, ' +
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.keep_days\n',

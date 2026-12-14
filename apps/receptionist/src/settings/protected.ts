@@ -27,6 +27,9 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.order': 'meetings',
   'meetings.max_minutes': 'meetings',
   'meetings.max_joins_per_day': 'meetings',
+  'meetings.opening_line': 'meetings',
+  'meetings.display_name': 'meetings',
+  'meetings.ai_clients_may_join': 'meetings',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

@@ -80,8 +80,10 @@ import {
   JOINERS_MAX,
   LEVELS,
   MEETING_ADDRESS,
+  MEETING_DISPLAY_NAME_MAX,
   MEETING_LISTEN,
   MEETING_NUMBERS,
+  MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
   type MeetingNumberKey,
   type MeetingSettings,
@@ -149,9 +151,9 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
   return Number(meta?.value ?? 0);
 }
 
-/** One protected meeting setting that setup changed, as its audit row says it: an address is never a value of one. */
+/** One protected meeting setting that setup changed, as its audit row says it: an address or line is never a value of one. */
 interface InvitationChange {
-  key: 'meetings.select' | 'meetings.invite_address';
+  key: 'meetings.select' | 'meetings.invite_address' | 'meetings.opening_line';
   from?: string;
   to?: string;
 }
@@ -164,15 +166,18 @@ function withInvitations(
   const now = meetingsOf(document);
   const newSelect = choice !== undefined && choice.select !== now.select;
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
-  if (!newSelect && !newAddress) return { document, changed: [] };
+  const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
+  if (!newSelect && !newAddress && !newOpening) return { document, changed: [] };
   return {
     document: withMeetings(document, {
       ...(newSelect ? { select: choice.select } : {}),
       ...(newAddress ? { invite_address: choice.invite_address } : {}),
+      ...(newOpening ? { opening_line: choice.opening_line } : {}),
     }),
     changed: [
       ...(newSelect ? [{ key: 'meetings.select' as const, from: now.select, to: choice.select }] : []),
       ...(newAddress ? [{ key: 'meetings.invite_address' as const }] : []),
+      ...(newOpening ? [{ key: 'meetings.opening_line' as const }] : []),
     ],
   };
 }
@@ -384,7 +389,7 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 });
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
-const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio'>(
+const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join'>(
   key: K,
   allowed: string,
   parse: (value: string) => MeetingSettings[K] | typeof INVALID,
@@ -393,6 +398,21 @@ const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio
   parse,
   read: (document) => meetingsOf(document)[key],
   write: (document, value) => withMeetings(document, { [key]: value }),
+});
+
+/** A meeting key that holds one line of text, or default/none to clear it. */
+const meetingText = (key: 'opening_line' | 'display_name', max: number): Settable<string | null> => ({
+  allowed: `1 to ${max} characters on one line, or default`,
+  parse: (value) => {
+    const trimmed = value.trim();
+    if (trimmed === 'default' || trimmed === 'none') return null;
+    return trimmed.length >= 1 && trimmed.length <= max && SEGMENT.test(trimmed) ? trimmed : INVALID;
+  },
+  read: (document) => meetingsOf(document)[key] ?? null,
+  write: (document, value) => {
+    const { [key]: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, [key]: value } };
+  },
 });
 
 /** A meeting key that holds a whole number within its limits. */
@@ -556,6 +576,9 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
+  'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
+  'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
   'meetings.dial_in.allowed_countries': {
     allowed: `own (the country of the receptionist's own number), or up to ${DIAL_IN_COUNTRIES_MAX} two-letter country codes separated by commas`,
     parse: (value) => {
@@ -596,6 +619,9 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
       setting: `meetings.${key}`,
       value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : meetings[key],
     })),
+    { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
+    { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },
+    { setting: 'meetings.ai_clients_may_join', value: meetings.ai_clients_may_join },
   ];
 }
 

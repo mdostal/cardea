@@ -13,7 +13,13 @@ import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
-import { asksForAddress, type InvitationsAsk, invitationsStep, inviteAddressStep } from './steps/calendar.js';
+import {
+  asksForAddress,
+  type InvitationsAsk,
+  invitationsStep,
+  inviteAddressStep,
+  openingLineStep,
+} from './steps/calendar.js';
 import {
   APPLY_STEP,
   ASKED_LATER,
@@ -297,6 +303,7 @@ function resolve(
     if (ask.capability === CALENDAR_CAPABILITY) {
       group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
       if (asksForAddress(answers)) group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations)));
+      group.adapterSteps.push(coreStep(openingLineStep(preset.invitations)));
     }
     if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
     if (

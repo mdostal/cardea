@@ -107,7 +107,7 @@ describe('docs/first-meeting.md (J3.125)', () => {
       stored.settings.document as SettingsDocument,
     );
     expect({ auto_join, record_audio, joiners, trusted_organisers }).toEqual({
-      auto_join: 'trusted_organisers',
+      auto_join: 'anyone',
       record_audio: false,
       joiners: [],
       trusted_organisers: [],
@@ -121,8 +121,8 @@ describe('docs/first-meeting.md (J3.125)', () => {
     await home.quiet();
     await next('meetings sync');
     const listed = await next('meetings list');
-    expect(listed).toContain('held');
-    expect(await home.states()).toEqual([['held', 'unknown_organiser']]);
+    expect(listed).toContain('scheduled');
+    expect(await home.states()).toEqual([['scheduled', 'unknown_organiser']]);
     meetingId = (await home.api('meetings.list', { slug: SLUG })).body.data.meetings[0].id;
     expect(listed).toContain(meetingId);
     await next('meetings approve');

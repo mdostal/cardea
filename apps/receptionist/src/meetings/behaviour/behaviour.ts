@@ -105,7 +105,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
       if (asksToLeave(said, { receptionistName: names.receptionistName, group: onlyAddressed })) {
         leaving = true;
-        yield line(meetingLeavingLine(names.receptionistName));
+        yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
         return;
       }
@@ -127,7 +127,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
           last.until = Math.max(last.until, clock.now() + FOLLOW_UP_MS);
         } else {
           if (event.type === 'end' && inner.outcome()?.action.type !== 'forward') {
-            yield line(meetingLeavingLine(names.receptionistName));
+            yield line(meetingLeavingLine(names.receptionistName, names.openingLine !== undefined));
           }
           yield event;
         }

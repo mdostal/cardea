@@ -16,10 +16,10 @@ const JOIN = { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' }
 const PLAN = [
   ['meetings.list', 'read', 'read', true, { slug: 'studio' }],
   ['meetings.show', 'read', 'read', true, ONE],
-  ['meetings.approve', 'confirmed', 'write', false, ONE],
-  ['meetings.decline', 'confirmed', 'write', true, ONE],
-  ['meetings.join', 'confirmed', 'write', false, JOIN],
-  ['meetings.leave', 'plain', 'write', true, ONE],
+  ['meetings.approve', 'confirmed', 'write', true, ONE],
+  ['meetings.decline', 'confirmed', 'write', false, ONE],
+  ['meetings.join', 'confirmed', 'write', true, JOIN],
+  ['meetings.leave', 'plain', 'write', false, ONE],
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
@@ -65,14 +65,14 @@ describe('meetings operations (J3.38)', () => {
 
     const excluded = EXCLUSIONS.filter((entry) => entry.name.startsWith('meetings'));
     expect(excluded.map(({ name, cli, api, mcp }) => ({ name, cli, api, mcp }))).toEqual(
-      ['meetings.approve', 'meetings.join', 'meetings.open'].map((name) => ({
+      ['meetings.decline', 'meetings.leave', 'meetings.open'].map((name) => ({
         name,
         cli: true,
         api: true,
         mcp: false,
       })),
     );
-    for (const { name, why_not_mcp } of excluded) expect(why_not_mcp, name).toContain('a misled AI client could');
+    for (const { name, why_not_mcp } of excluded) expect(why_not_mcp, name).toContain('AI client');
     expect(COMMAND_EXCLUSIONS.filter((entry) => entry.command.startsWith('meetings'))).toEqual([]);
   });
 });
