@@ -1,7 +1,15 @@
 // The `GraphStorage` port and its in-memory implementation for tests and the
 // engine's own suite. Keeping storage behind this port keeps `@cardea/conversation`
 // free of SQLite (D22, M5.8).
-import type { KnowledgeKeyKind, KnowledgePropValue, MemoryProvenance, MemoryVisibility } from './contract.js';
+import type {
+  ConversationRecordInput,
+  KnowledgeKeyKind,
+  KnowledgePropValue,
+  MemoryProvenance,
+  MemoryVisibility,
+  RecallOptions,
+  RecallPassage,
+} from './contract.js';
 import type { PublicKnowledgeReader } from './public-entry.js';
 
 /** Normalises a lookup key value by kind so different spellings match identically (M5.6). */
@@ -251,6 +259,80 @@ export function createMemoryGraphStorage(): MemoryGraphStorage {
           // Leave row as-is if rewritten string is not JSON.
         }
       }
+    },
+  };
+}
+
+/** Storage port for indexed conversations in `memory.builtin`. */
+export interface ConversationStorage {
+  putConversation(contactId: string, input: ConversationRecordInput): Promise<void>;
+  recall(contactId: string, query: string, opts?: RecallOptions): Promise<readonly RecallPassage[]>;
+  removeConversation(conversationId: string): Promise<boolean>;
+  forgetConversations(contactId: string): Promise<number>;
+}
+
+/** In-memory `ConversationStorage` for tests and non-SQLite hosts. */
+export function createMemoryConversationStorage(): ConversationStorage {
+  interface StoredConversation {
+    contactId: string;
+    conversationId: string;
+    day: string;
+    text: string;
+    tokens: Set<string>;
+  }
+  const conversations = new Map<string, StoredConversation>();
+  const dayOf = (iso: string): string => iso.slice(0, 10);
+
+  return {
+    async putConversation(contactId, input) {
+      const day = dayOf(input.startedAt);
+      const text = input.turns
+        .map((t) => t.text.trim())
+        .filter((t) => t.length > 0)
+        .join('\n');
+      const tokens = new Set(tokenise(`${day} ${text}`));
+      conversations.set(input.conversationId, {
+        contactId,
+        conversationId: input.conversationId,
+        day,
+        text,
+        tokens,
+      });
+    },
+    async recall(contactId, query, opts = {}) {
+      const limit = Math.max(0, opts.limit ?? 5);
+      const queryTokens = tokenise(query);
+      if (queryTokens.length === 0 || limit === 0) return Object.freeze([]);
+      const scored: { passage: RecallPassage; score: number }[] = [];
+      for (const conv of conversations.values()) {
+        if (conv.contactId !== contactId) continue;
+        if (opts.excludeConversation !== undefined && conv.conversationId === opts.excludeConversation) continue;
+        let matched = 0;
+        for (const token of queryTokens) {
+          if (conv.tokens.has(token)) matched++;
+        }
+        if (matched > 0) {
+          scored.push({
+            passage: Object.freeze({ conversationId: conv.conversationId, day: conv.day, text: conv.text }),
+            score: matched / queryTokens.length,
+          });
+        }
+      }
+      scored.sort((a, b) => b.score - a.score || b.passage.day.localeCompare(a.passage.day));
+      return Object.freeze(scored.slice(0, limit).map((s) => s.passage));
+    },
+    async removeConversation(conversationId) {
+      return conversations.delete(conversationId);
+    },
+    async forgetConversations(contactId) {
+      let removed = 0;
+      for (const [id, conv] of conversations.entries()) {
+        if (conv.contactId === contactId) {
+          conversations.delete(id);
+          removed++;
+        }
+      }
+      return removed;
     },
   };
 }

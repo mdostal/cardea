@@ -49,6 +49,7 @@ const RECORDING_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export interface CallWrite {
   callId: string;
   contactId: string;
+  callerAssurance?: 'claimed' | 'carrier_attested' | 'verified';
   outcome: CallOutcome;
   endedAt: string;
   facts: CallFacts;
@@ -138,6 +139,10 @@ export async function recordCall(
         call.memory ?? null,
       ],
     );
+    // Column of migration 0016; left at its default unless the caller passed an explicit assurance.
+    if (call.callerAssurance !== undefined && call.callerAssurance !== 'claimed') {
+      await tx.run('update calls set caller_assurance = ? where id = ?', [call.callerAssurance, call.callId]);
+    }
     // How the call was recorded (columns of migration 0006); left null for a call that does not say.
     const audioId =
       facts.audioRecordingId !== undefined && RECORDING_ID.test(facts.audioRecordingId) ? facts.audioRecordingId : null;

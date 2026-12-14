@@ -4,14 +4,21 @@
 import type { AdapterDescriptor, ScopeStorage } from '@cardea/conversation';
 import {
   createBuiltinMemory,
+  createMemoryConversationStorage,
   createMemoryGraphStorage,
   memoryBuiltin as engineMemoryBuiltin,
   MEMORY_BUILTIN_ID,
 } from '@cardea/conversation/public';
 import { registerApplicationKinds } from '../../../knowledge/kinds.js';
+import { createSqliteConversationStorage } from './conversation-storage.js';
 import { createSqliteGraphStorage, type SqlStore } from './graph-storage.js';
 import { moveKvToGraph } from './move-kv.js';
 
+export {
+  buildConversationFtsQuery,
+  createSqliteConversationStorage,
+  type SqliteConversationStorageOptions,
+} from './conversation-storage.js';
 export { createSqliteGraphStorage, quoteFtsQuery, type SqliteGraphStorage, type SqlStore } from './graph-storage.js';
 export { KV_MOVE_MARKER_KEY, type MoveKvResult, moveKvToGraph } from './move-kv.js';
 export { MEMORY_BUILTIN_ID };
@@ -82,9 +89,18 @@ export function createMemoryBuiltinDescriptor(opts: MemoryBuiltinDescriptorOptio
             : undefined;
         const graph = createSqliteGraphStorage(store, contactSalt !== undefined ? { contactSalt } : {});
         await moveKvToGraph(store, graph);
-        return createBuiltinMemory(scope.storage, { graph });
+        const conversations = (await hasTable(store, 'memory_conversations'))
+          ? createSqliteConversationStorage(store)
+          : undefined;
+        return createBuiltinMemory(scope.storage, {
+          graph,
+          ...(conversations !== undefined ? { conversations } : {}),
+        });
       }
-      return createBuiltinMemory(scope.storage, { graph: createMemoryGraphStorage() });
+      return createBuiltinMemory(scope.storage, {
+        graph: createMemoryGraphStorage(),
+        conversations: createMemoryConversationStorage(),
+      });
     },
   };
   return Object.freeze(descriptor);

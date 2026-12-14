@@ -43,6 +43,7 @@ describe('contact assurance (B4.35)', () => {
       'MEMORY_PART_MAX_CHARS',
       'MemoryRefusedError',
       'PROTECTED_RUN_WORDS',
+      'REMEMBERED_MAX_CHARS',
       'RESERVED_OPERATOR_TOKEN_NAME',
       'ROUTE_SUFFIX_GRAMMAR',
       'SECRET_ENV_PREFIX',

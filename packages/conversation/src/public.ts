@@ -6,6 +6,8 @@
 
 export { type BuiltinMemoryOptions, createBuiltinMemory, MEMORY_BUILTIN_ID, memoryBuiltin } from './memory/builtin.js';
 export {
+  type ConversationRecordInput,
+  type ConversationTurnInput,
   type ExportRecord,
   type ForgetReport,
   type KnowledgeEdge,
@@ -17,10 +19,14 @@ export {
   type KnowledgePropValue,
   type MemoryFeatures,
   type MemoryWriter,
+  type RecallOptions,
+  type RecallPassage,
   type SearchHit,
   writerProvenance,
 } from './memory/contract.js';
 export {
+  type ConversationStorage,
+  createMemoryConversationStorage,
   createMemoryGraphStorage,
   type GraphStorage,
   type MemoryGraphStorage,

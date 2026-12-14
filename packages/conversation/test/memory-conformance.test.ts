@@ -71,6 +71,9 @@ const CASES = [
   'export: yields every node, key and edge once',
   'graph: provenance comes from the writer role and cannot be overridden',
   'putForContact: returned by get to carrier_attested and refused to claimed',
+  'conversations: putConversation refuses claimed contact and recall returns nothing for claimed',
+  'conversations: two contacts with the same words never see each other',
+  'conversations: excludeConversation, removeConversation and forget',
   'disposes cleanly',
 ];
 
@@ -341,7 +344,18 @@ describe('R0.8 memory conformance', () => {
     expectTypeOf<Parameters<MemoryCapability['entry']>>().toEqualTypeOf<[key: string, opts?: MemoryGetOptions]>();
     expectTypeOf<Parameters<MemoryCapability['public']>>().toEqualTypeOf<[]>();
     expectTypeOf<keyof MemoryCapability>().toEqualTypeOf<
-      'put' | 'get' | 'entry' | 'public' | 'features' | 'graph' | 'putForContact' | 'forget' | 'export'
+      | 'put'
+      | 'get'
+      | 'entry'
+      | 'public'
+      | 'features'
+      | 'graph'
+      | 'putForContact'
+      | 'forget'
+      | 'export'
+      | 'putConversation'
+      | 'recall'
+      | 'removeConversation'
     >();
 
     const memory = createTestMemory(createInMemoryStorage().forAdapter('memory.test'));
