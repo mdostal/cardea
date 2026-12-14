@@ -2,33 +2,48 @@
 // an accent banner sits above the screen and the tab title says so. It reads the event stream for
 // the selected receptionist only, and only the event type, session id and time; caller text is
 // never read. Notifications and the tone come from `call-start.ts`.
+//
+// The same stream says when a meeting waits for the operator, was missed, or the receptionist asks them
+// to come (`meeting-state.ts`): one notification each, and a banner that links to the Meetings screen
+// until that screen is opened.
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
-import { createCallWatch, playTone, showCallNotification } from './call-start';
+import { createCallWatch, playTone, showCallNotification, showMeetingNotification } from './call-start';
+import { createMeetingWatch, MEETING_TEXTS, type MeetingCause } from './meeting-state';
 import { toneEnabled } from './permission';
 
 export const LIVE_PATH = '/live';
+const MEETINGS = '/meetings';
 export const ALERT_TITLE_PREFIX = 'Call started · ';
 
 /** Message the service worker posts when the operator clicks a notification it showed. */
 const OPEN_LIVE = 'cardea:open-live';
+const OPEN_MEETINGS = 'cardea:open-meetings';
 
 export function CallAlerts() {
   const { openStream } = useServices();
   const { slug } = useSelection();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const [active, setActive] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const [meeting, setMeeting] = useState<MeetingCause | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     const watch = createCallWatch();
+    const meetings = createMeetingWatch();
     const openLive = () => navigate(LIVE_PATH);
     const handle = openStream({
       slug,
       onEvent(event) {
+        const news = meetings.observe(event);
+        if (news) {
+          setMeeting(news.cause);
+          showMeetingNotification({ slug, ...news, onOpen: () => navigate(MEETINGS) });
+          return;
+        }
         const change = watch.observe(event);
         if (!change) return;
         setActive(watch.active());
@@ -41,14 +56,21 @@ export function CallAlerts() {
       handle.close();
       setActive([]);
       setDismissed(new Set());
+      setMeeting(null);
     };
   }, [slug, openStream, navigate]);
+
+  // The screen itself says it: opening it is the answer to the banner.
+  useEffect(() => {
+    if (location === MEETINGS && meeting !== null) setMeeting(null);
+  }, [location, meeting]);
 
   useEffect(() => {
     const worker = navigator.serviceWorker;
     if (!worker) return;
     const onMessage = (message: MessageEvent) => {
       if (message.data?.type === OPEN_LIVE) navigate(LIVE_PATH);
+      if (message.data?.type === OPEN_MEETINGS) navigate(MEETINGS);
     };
     worker.addEventListener('message', onMessage);
     return () => worker.removeEventListener('message', onMessage);
@@ -65,7 +87,30 @@ export function CallAlerts() {
     };
   }, [shown.length]);
 
-  if (shown.length === 0 || !slug) return null;
+  if (!slug) return null;
+  return (
+    <>
+      {shown.length > 0 ? (
+        <CallBanner slug={slug} shown={shown} onDismiss={() => setDismissed(new Set([...dismissed, ...shown]))} />
+      ) : null}
+      {meeting !== null && location !== MEETINGS ? (
+        <div className="call-alert meeting-alert" role="alert" data-cause={meeting}>
+          <p>
+            <strong>{MEETING_TEXTS[meeting].banner}</strong> on {slug}.
+          </p>
+          <Link href={MEETINGS} className="open-live">
+            Open the meetings
+          </Link>
+          <Button variant="secondary" onClick={() => setMeeting(null)}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function CallBanner({ slug, shown, onDismiss }: { slug: string; shown: readonly string[]; onDismiss(): void }) {
   return (
     <div className="call-alert" role="alert">
       <p>
@@ -74,7 +119,7 @@ export function CallAlerts() {
       <Link href={LIVE_PATH} className="open-live">
         Open the live panel
       </Link>
-      <Button variant="secondary" onClick={() => setDismissed(new Set([...dismissed, ...shown]))}>
+      <Button variant="secondary" onClick={onDismiss}>
         Dismiss
       </Button>
     </div>

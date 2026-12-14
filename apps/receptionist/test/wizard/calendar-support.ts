@@ -1,7 +1,10 @@
 // A receptionist with a fake calendar server and a person at the terminal, for the calendar wizard
 // tests: the real program, operations and setup services; only the prompt and the server are played.
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { CALENDAR_CALDAV_ID, calendarCaldavDescriptor } from '../../src/adapters/calendar/caldav/index.js';
+import type { FetchLike } from '../../src/adapters/calendar/ics-feed/index.js';
 import { CALENDAR_ICS_FEED_ID, calendarIcsFeedDescriptor } from '../../src/adapters/calendar/ics-feed/index.js';
+import { CALENDAR_CHOICE_FIELD } from '../../src/contracts/calendar.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { type FakeCalendarServer, startFakeCalendarServer } from '../support/fake-calendar.js';
 import { plainAnswers, request, type SetupHome, secretsEnv, setupHome } from './setup-support.js';
@@ -33,13 +36,13 @@ export interface CalendarRig {
 export async function calendarRig(extra: readonly AdapterDescriptor<string>[] = []): Promise<CalendarRig> {
   const server = await startFakeCalendarServer();
   const secretsAtRead: string[] = [];
+  const fetchImpl: FetchLike = (input, init) => {
+    secretsAtRead.push(secretsEnv(setup.home));
+    return server.fetchImpl(input, init);
+  };
   const setup = setupHome([
-    calendarIcsFeedDescriptor({
-      fetchImpl: (input, init) => {
-        secretsAtRead.push(secretsEnv(setup.home));
-        return server.fetchImpl(input, init);
-      },
-    }),
+    calendarIcsFeedDescriptor({ fetchImpl }),
+    calendarCaldavDescriptor({ fetchImpl }),
     ...extra,
   ]);
   const made = await setup.services.initInstance(setup.home, request(plainAnswers(SLUG)));
@@ -74,5 +77,26 @@ export async function calendarRig(extra: readonly AdapterDescriptor<string>[] = 
 export const feedReplies = (url: string): Replies => ({
   'adapters.calendar': CALENDAR_ICS_FEED_ID,
   [FEED_FIELD]: url,
+  'meetings.invite_address': DESK,
+});
+
+/** A field of the CalDAV step, under its key in the answers. */
+export const caldavField = (name: string): string => `${CALENDAR_CALDAV_ID}.${name}`;
+
+export interface CaldavTyped {
+  server: string;
+  username: string;
+  password: string;
+  /** What the person picks from the list the server gives. */
+  calendar: string;
+}
+
+/** What a person types to use one calendar of a CalDAV account and have `DESK` invited. */
+export const caldavReplies = ({ server, username, password, calendar }: CaldavTyped): Replies => ({
+  'adapters.calendar': CALENDAR_CALDAV_ID,
+  [caldavField('server')]: server,
+  [caldavField('USERNAME')]: username,
+  [caldavField('PASSWORD')]: password,
+  [CALENDAR_CHOICE_FIELD]: calendar,
   'meetings.invite_address': DESK,
 });

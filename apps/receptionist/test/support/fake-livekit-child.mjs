@@ -7,12 +7,13 @@ import { createServer } from 'node:http';
 
 const [role, events, port, readyAfterMs, exitAfterMs, exitCode] = process.argv.slice(2);
 const note = (event) => appendFileSync(events, `${event}\n`);
-note(`${role}-start`);
 
+// Before the first event: a test may stop the child as soon as it reads that event.
 process.on('SIGTERM', () => {
   note(`${role}-term`);
   process.exit(0);
 });
+note(`${role}-start`);
 
 if (role === 'server') {
   const readyAt = Date.now() + Number(readyAfterMs);

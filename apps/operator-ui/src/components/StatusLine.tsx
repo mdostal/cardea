@@ -10,11 +10,14 @@ const ICONS: Record<Tone, () => ReactNode> = {
   info: InfoIcon,
 };
 
-/** One line of state (the monitor, a connection, a forward), with an icon so colour is never the only cue. */
-export function StatusLine({ tone, children }: { tone: Tone; children: ReactNode }) {
+/**
+ * One line of state (the monitor, a connection, a forward), with an icon so colour is never the only cue.
+ * `still` is for a state in a list, which is read with its row and not announced when it changes.
+ */
+export function StatusLine({ tone, still = false, children }: { tone: Tone; still?: boolean; children: ReactNode }) {
   const Icon = ICONS[tone];
   return (
-    <p className={`status ${tone}`} role="status">
+    <p className={`status ${tone}`} role={still ? undefined : 'status'}>
       <Icon />
       <span>{children}</span>
     </p>

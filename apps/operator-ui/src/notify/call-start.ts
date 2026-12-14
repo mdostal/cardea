@@ -3,6 +3,7 @@
 // caller text: nothing from `event.untrusted` is read here, and a lock screen is not the operator
 // listener. The in-page banner and tab title are in `CallAlerts.tsx` and need no permission.
 import type { StreamEvent } from '../api/events';
+import { MEETING_TEXTS, type MeetingNews } from './meeting-state';
 import { notificationState } from './permission';
 
 export const CALL_START_TITLE = 'Cardea: a call has started';
@@ -70,10 +71,26 @@ export function noticeOptions(slug: string, sessionId: string, doc: Document = d
   return {
     body: `Receptionist: ${slug}`,
     tag: `cardea-call-${sessionId}`,
-    icon: asset('icon-192.png', doc),
-    badge: asset('badge-96.png', doc),
+    ...icons(doc),
     data: { open: 'live' },
   };
+}
+
+const icons = (doc: Document) => ({ icon: asset('icon-192.png', doc), badge: asset('badge-96.png', doc) });
+
+/** A meeting's notification (meeting-state.ts): fixed text, the slug, and the Meetings screen on a click. */
+export function showMeetingNotification(
+  { slug, meetingId, cause, onOpen }: MeetingNews & { slug: string; onOpen(): void },
+  win: Window & typeof globalThis = window,
+): boolean {
+  const { title, body } = MEETING_TEXTS[cause];
+  const options = {
+    body: `${body}. Receptionist: ${slug}`,
+    tag: `cardea-meeting-${cause}-${meetingId}`,
+    ...icons(win.document),
+    data: { open: 'meetings' },
+  };
+  return show(title, options, onOpen, win);
 }
 
 /**
@@ -82,20 +99,28 @@ export function noticeOptions(slug: string, sessionId: string, doc: Document = d
  * `notify-sw.js` brings the app to the front on click.
  */
 export function showCallNotification(notice: CallNotice, win: Window & typeof globalThis = window): boolean {
+  return show(CALL_START_TITLE, noticeOptions(notice.slug, notice.sessionId, win.document), notice.onOpen, win);
+}
+
+function show(
+  title: string,
+  options: NotificationOptions,
+  onOpen: () => void,
+  win: Window & typeof globalThis,
+): boolean {
   if (notificationState(win) !== 'granted') return false;
-  const options = noticeOptions(notice.slug, notice.sessionId, win.document);
   try {
-    const notification = new win.Notification(CALL_START_TITLE, options);
+    const notification = new win.Notification(title, options);
     notification.onclick = () => {
       win.focus();
-      notice.onOpen();
+      onOpen();
       notification.close();
     };
     return true;
   } catch {
     void win.navigator.serviceWorker
       ?.getRegistration()
-      .then((registration) => registration?.showNotification(CALL_START_TITLE, options))
+      .then((registration) => registration?.showNotification(title, options))
       .catch(() => {});
     return true;
   }

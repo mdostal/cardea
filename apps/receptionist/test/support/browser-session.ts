@@ -25,7 +25,10 @@ export interface SignedInBrowser {
 }
 
 /** Signs a browser in with a fresh pairing code; `args` go to `cardea ui pair`. */
-export async function signInBrowser(phone: LivePhone, ...args: string[]): Promise<SignedInBrowser> {
+export async function signInBrowser(
+  phone: Pick<LivePhone, 'operatorUrl'> & { h: { home: string } },
+  ...args: string[]
+): Promise<SignedInBrowser> {
   const origin = new URL(phone.operatorUrl).origin;
   const json = { origin, 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
   const signedIn = await fetch(`${origin}/api/v1/ui/session`, {
