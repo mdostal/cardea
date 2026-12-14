@@ -27,6 +27,7 @@ import { createPublicServer } from '../http/public.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
+import type { MeetingRunnerClock } from '../meetings/runner.js';
 import { operations } from '../operations/index.js';
 import type {
   AdapterServices,
@@ -81,7 +82,7 @@ import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
-import { createMeetingsServices } from './meetings.js';
+import { calendarDoctorFindings, createMeetingsServices } from './meetings.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
@@ -106,6 +107,8 @@ export interface StartServiceOptions {
   mechanism?: AdapterMechanism;
   /** Test seam: the start hooks to run instead of the static `startHooks` list. */
   hooks?: readonly StartHook[];
+  /** Test seam: the clock meetings are read, joined and limited by. */
+  meetingsClock?: MeetingRunnerClock;
   /** Test seam: how often the connected channels read the settings again; 0 turns the poll off. */
   channelsPollMs?: number;
 }
@@ -271,6 +274,8 @@ export function instanceServices(
             secretHeld(home, env, { slug, adapterId: NUMBERS_TWILIO_ID, name: TWILIO_SECRET_NAMES[secret] }),
           )),
         );
+        // A calendar that cannot be read hides new, moved and cancelled meetings.
+        findings.push(...(await calendarDoctorFindings(home)));
         // Public knowledge is a copy of the entries; one that differs is dropped when it is read.
         findings.push(...(await publicKnowledgeFindings(home)));
       } catch (error) {
@@ -396,6 +401,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     live,
     kinds: mechanism.joinerKinds,
     warn: warnFor,
+    ...(opts.meetingsClock === undefined ? {} : { clock: opts.meetingsClock }),
   });
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
@@ -408,6 +414,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       kinds: mechanism.joinerKinds,
       open: (h) => mechanism.open(h),
       live: meetings,
+      ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
     ...(connected === undefined
       ? {}
@@ -595,6 +602,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   }
 
   operatorUrl = urlOf(listeners.operator);
+  // Last, with or without a public listener: a meeting that is due is joined at once, and dialling in
+  // needs the address the carrier calls back.
+  await meetings.watch(receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug));
   // What is older than a receptionist's retention period is deleted now and once a day.
   const retention: RetentionSchedule = startRetention({
     receptionists: () => receptionistStatus(home),

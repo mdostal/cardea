@@ -82,6 +82,11 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     expect(every.err).toBe('');
     expect(every.prompter.asked).not.toContain('meetings.invite_address');
     expect(await meetingsOf(rig)).toMatchObject({ select: 'every_event', invite_address: DESK });
+    expect((await setup.audit(SLUG)).at(-1)).toMatchObject({
+      setting_key: 'meetings.select',
+      from_value: 'attendee',
+      to_value: 'every_event',
+    });
   });
 
   it('a private address needs a person', async () => {

@@ -14,6 +14,7 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
 } from '../../operations/ops/meetings.js';
+import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const id = { name: 'id', field: 'id', description: 'the meeting id, from cardea meetings list' } as const;
@@ -26,6 +27,7 @@ const adapter = {
 export function registerCommands(program: Command): void {
   const meetings = program.command('meetings').description('See, approve, join and leave meetings.');
   registerOperationCommand(meetings, meetingsListOperation, { name: 'list', arguments: [slug] });
+  registerOperationCommand(meetings, meetingsSyncOperation, { name: 'sync', arguments: [slug] });
   registerOperationCommand(meetings, meetingsShowOperation, { name: 'show', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsApproveOperation, { name: 'approve', arguments: [slug, id] });
   registerOperationCommand(meetings, meetingsDeclineOperation, { name: 'decline', arguments: [slug, id] });

@@ -79,6 +79,9 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 63 | Meetings | A bridge's own voice prompts, in an empty meeting, keep a dialled-in receptionist talking or leave a message behind | A phrase of the bridge is never a turn: no model call, no message; the silence limit ends the meeting | C |
 | 64 | Meetings | A dial-in whose digits hold anything but tones and pauses, or whose number the policy refuses, reaches the phone channel directly, past the parser | The channel checks both again immediately before the call; the carrier receives no request | C |
 | 65 | Meetings | Somebody posts to the dial-in routes, or names another call or another forward target in a signed request | Refused, or taken as a forward nobody answered; only the target the conversation chose is ever rung | C |
+| 66 | Meetings | Gets an invitation approved or trusted, then changes its organiser, its link or its number on the calendar | It is decided again with the new values: held for the operator unless the new organiser is trusted. Only the title can change without that | C |
+| 67 | Meetings | An invitation's title, description, location, organiser name or guest names carry instructions, and the receptionist is then in that meeting with whoever wrote them | None of those words is in any text sent to the model, in a log line, an event or the answer of `meetings.sync` | C |
+| 68 | Meetings | Floods the calendar with invitations, or sends one that the calendar service can no longer serve | At most 500 are taken from a read and `meetings.max_joins_per_day` bounds the joins; a failed or incomplete read cancels no known meeting | C |
 
 ## Monitor requirements
 

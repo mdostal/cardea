@@ -18,6 +18,8 @@ import type {
   TurnDecision,
 } from '@cardea/conversation';
 import { vi } from 'vitest';
+import type { FetchLike } from '../../src/adapters/calendar/ics-feed/fetch.js';
+import { CALENDAR_ICS_FEED_ID, calendarIcsFeedDescriptor } from '../../src/adapters/calendar/ics-feed/index.js';
 import { ADAPTERS, openaiLlm } from '../../src/adapters/index.js';
 import { NUMBERS_TWILIO_ID, numbersTwilioDescriptor } from '../../src/adapters/numbers/twilio/descriptor.js';
 import { scriptedLlm } from '../../src/channels/scripted.js';
@@ -27,6 +29,7 @@ import type { StartedService } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createLogger } from '../../src/log/logger.js';
 import type { JoinerKinds } from '../../src/meetings/joiners.js';
+import type { MeetingRunnerClock } from '../../src/meetings/runner.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -66,6 +69,8 @@ export interface FakeInstall {
   registry: Registry;
   /** The decisions the scripted model gives the next conversation. */
   script(decisions: readonly TurnDecision[]): void;
+  /** Everything the scripted model was sent, oldest first. */
+  asked: LlmRequest<unknown>[];
   /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal. */
   run(
     argv: string[],
@@ -178,6 +183,10 @@ export interface FakeInstallOptions {
   adapters?: readonly AdapterDescriptor<string>[];
   /** Which of them join meetings. */
   joinerKinds?: JoinerKinds;
+  /** The clock the service's meetings run on. */
+  meetingsClock?: MeetingRunnerClock;
+  /** How the calendar-feed adapter reaches its fake server. */
+  calendarFetch?: FetchLike;
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
@@ -192,13 +201,20 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
 
   // The real descriptor (its steps, settings and key) with a scripted model behind it.
   let current: LlmAdapter = scriptedLlm([]);
+  const asked: LlmRequest<unknown>[] = [];
   const model: LlmAdapter = {
     id: 'llm.openai',
-    generate: <T>(request: LlmRequest<T>): Promise<LlmResponse<T>> => current.generate(request),
+    generate: <T>(request: LlmRequest<T>): Promise<LlmResponse<T>> => {
+      asked.push(request as LlmRequest<unknown>);
+      return current.generate(request);
+    },
     ...(opts.warm === undefined ? {} : { warm: opts.warm }),
   };
   const adapters: AdapterDescriptor<string>[] = ADAPTERS.map((adapter) => {
     if (adapter.id === NUMBERS_TWILIO_ID) return numbersTwilioDescriptor({ httpClient: twilio });
+    if (adapter.id === CALENDAR_ICS_FEED_ID && opts.calendarFetch !== undefined) {
+      return calendarIcsFeedDescriptor({ fetchImpl: opts.calendarFetch });
+    }
     if (adapter.id === openaiLlm.id) return { ...openaiLlm, create: async () => model };
     return adapter;
   });
@@ -210,6 +226,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
   const seams: CliSeams = {
     adapters,
     ...(opts.joinerKinds === undefined ? {} : { joinerKinds: opts.joinerKinds }),
+    ...(opts.meetingsClock === undefined ? {} : { meetingsClock: opts.meetingsClock }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
       operator: { host: '127.0.0.1', port: 0 },
@@ -233,6 +250,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     registry,
     started,
     outbound,
+    asked,
     script(decisions) {
       current = scriptedLlm(decisions);
     },

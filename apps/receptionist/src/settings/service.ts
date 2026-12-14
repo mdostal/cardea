@@ -139,11 +139,18 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
   return Number(meta?.value ?? 0);
 }
 
-/** The document with setup's answer to which events are invitations, and the keys that answer changed. */
+/** One protected meeting setting that setup changed, as its audit row says it: an address is never a value of one. */
+interface InvitationChange {
+  key: 'meetings.select' | 'meetings.invite_address';
+  from?: string;
+  to?: string;
+}
+
+/** The document with setup's answer to which events are invitations, and what that answer changed. */
 function withInvitations(
   document: SettingsDocument,
   choice: InvitationsChoice | undefined,
-): { document: SettingsDocument; changed: ('meetings.select' | 'meetings.invite_address')[] } {
+): { document: SettingsDocument; changed: InvitationChange[] } {
   const now = meetingsOf(document);
   const newSelect = choice !== undefined && choice.select !== now.select;
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
@@ -154,8 +161,8 @@ function withInvitations(
       ...(newAddress ? { invite_address: choice.invite_address } : {}),
     }),
     changed: [
-      ...(newSelect ? (['meetings.select'] as const) : []),
-      ...(newAddress ? (['meetings.invite_address'] as const) : []),
+      ...(newSelect ? [{ key: 'meetings.select' as const, from: now.select, to: choice.select }] : []),
+      ...(newAddress ? [{ key: 'meetings.invite_address' as const }] : []),
     ],
   };
 }
@@ -232,7 +239,7 @@ function withChoices(
   }
   const invites = withInvitations(document, choices.invitations);
   document = invites.document;
-  for (const key of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, key });
+  for (const changed of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, ...changed });
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
@@ -713,8 +720,8 @@ export async function invitationsNeedAPerson(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const read = await receptionistSettings(home, slug);
   if (!read.ok) return read;
-  const [key] = withInvitations(read.settings.document, choice).changed;
-  return key === undefined || isPerson(by) ? { ok: true } : { ok: false, reason: needsAPerson(key).message };
+  const [first] = withInvitations(read.settings.document, choice).changed;
+  return first === undefined || isPerson(by) ? { ok: true } : { ok: false, reason: needsAPerson(first.key).message };
 }
 
 export interface SettingsCore {
@@ -866,8 +873,8 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const invites = withInvitations(current, invitations);
         const sameAdapter = JSON.stringify(before) === JSON.stringify(next);
         if (sameAdapter && invites.changed.length === 0) return { setting, next: null };
-        const [key] = invites.changed;
-        if (key !== undefined && !isPerson(by)) throw needsAPerson(key);
+        const [first] = invites.changed;
+        if (first !== undefined && !isPerson(by)) throw needsAPerson(first.key);
         // Replacing an adapter leaves its data behind (B5.15): a person or --yes must have agreed.
         const replaces = before !== null && before.id !== next?.id;
         if (replaces && by.confirmedVia === undefined) throw needsConfirmation(`changing the ${capability} adapter`);
@@ -891,7 +898,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
               kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
               receptionistId,
               ...madeBy(by, true),
-              key: changed,
+              ...changed,
             })),
           ],
         };

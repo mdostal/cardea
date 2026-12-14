@@ -2,6 +2,7 @@
 // prints (R0.5). Nothing is kept open between calls: each call reads the registry again, so a
 // receptionist added or repaired while the service runs shows up on the next request.
 import type { HomePath } from '../home/resolve.js';
+import { readSyncState } from '../meetings/sync-state.js';
 import type { ReceptionistStatus } from '../operations/types.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -17,14 +18,20 @@ export async function receptionistStatus(home: HomePath): Promise<ReceptionistSt
   const registry = await openSystemStore(home);
   try {
     const stores = new ReceptionistStores(home, registry);
+    const calendars = new Map<string, ReceptionistStatus['calendar']>();
     try {
-      await stores.loadAll();
+      for (const slug of (await stores.loadAll()).ready) {
+        const failing = (await readSyncState(await stores.get(slug)))?.failing;
+        if (failing) calendars.set(slug, { state: 'failing', ...failing });
+      }
     } finally {
       await stores.closeAll();
     }
-    return (await registry.listReceptionists()).map(({ slug, brand, state, lastError }) =>
-      state === 'blocked' ? { slug, brand, state, reason: lastError ?? 'open_failed' } : { slug, brand, state },
-    );
+    return (await registry.listReceptionists()).map(({ slug, brand, state, lastError }) => {
+      if (state === 'blocked') return { slug, brand, state, reason: lastError ?? 'open_failed' };
+      const calendar = calendars.get(slug);
+      return { slug, brand, state, ...(calendar === undefined ? {} : { calendar }) };
+    });
   } finally {
     await registry.close();
   }

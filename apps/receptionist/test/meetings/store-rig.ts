@@ -3,7 +3,11 @@
 
 import type { PolicyDay, PolicyDecision, PolicyInvitation } from '../../src/meetings/policy.js';
 import { createMeetingStore, type MeetingOccurrence, type MeetingStore } from '../../src/meetings/store.js';
-import { type ReceptionistStore, ReceptionistStores } from '../../src/store/receptionist-store.js';
+import {
+  openReceptionistFile,
+  type ReceptionistStore,
+  ReceptionistStores,
+} from '../../src/store/receptionist-store.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { addReceptionist, makeHome, onCleanup } from '../store/fixtures.js';
 
@@ -49,7 +53,7 @@ export function invitation(change: Partial<PolicyInvitation> = {}): PolicyInvita
 
 export async function meetingStore(
   now: () => number = () => NOON,
-): Promise<{ db: ReceptionistStore; store: MeetingStore }> {
+): Promise<{ db: ReceptionistStore; store: MeetingStore; again(): Promise<ReceptionistStore> }> {
   const home = makeHome();
   const system = await openSystemStore(home);
   onCleanup(() => system.close());
@@ -57,5 +61,14 @@ export async function meetingStore(
   const stores = new ReceptionistStores(home, system);
   onCleanup(() => stores.closeAll());
   const db = await stores.get(slug);
-  return { db, store: createMeetingStore(db, now) };
+  return {
+    db,
+    store: createMeetingStore(db, now),
+    /** Another connection to the same file, as a second process has. */
+    async again() {
+      const file = await openReceptionistFile(home, slug);
+      onCleanup(() => file.close());
+      return file.store;
+    },
+  };
 }

@@ -14,6 +14,7 @@ import type { HomePath } from '../home/resolve.js';
 import type { KnowledgeAccess } from '../knowledge/service.js';
 import type { AuditActor, ConfirmedVia } from '../log/audit.js';
 import type { MeetingStateEntry, MeetingStoreState, MeetingTarget, StoredMeeting } from '../meetings/store.js';
+import type { SyncFailure } from '../meetings/sync-state.js';
 import type { HandWay } from '../meetings/ways.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
@@ -157,6 +158,8 @@ export interface ReceptionistStatus {
   reason?: string;
   /** Its connected text channels, when the running service answers. */
   channels?: { adapter: string; state: 'running' | 'failed' | 'not_started'; reason?: string }[];
+  /** Set while its calendar cannot be read. */
+  calendar?: { state: 'failing'; since: string; reason: SyncFailure };
 }
 
 /** One row of `adapters list`: an adapter under its capability, or a capability that has none. */
@@ -549,6 +552,20 @@ export interface JoinerSettings {
 /** What a meeting operation did, or why not in fixed text: no link, number, title or address. */
 export type MeetingActionResult = { ok: true; id: string; state: MeetingStoreState; changed: boolean } | Refused;
 
+/** One look at a calendar: counts only, nothing of an event; or why there was none, in fixed text. */
+export type MeetingSyncResult =
+  | {
+      ok: true;
+      readAt: string;
+      /** False when the calendar left something out, so nothing is concluded from what is missing. */
+      complete: boolean;
+      /** The invitations found, by the state they are in now. */
+      counts: Partial<Record<MeetingStoreState, number>>;
+      /** Meetings that are new, or not as they were. */
+      changed: number;
+    }
+  | Refused;
+
 /** The link, or number and digits, the operator gave for a join by hand, as the invitation parser read it. */
 export interface HandJoin {
   /** What was typed or read from the file; it goes nowhere but to the running service. */
@@ -557,7 +574,7 @@ export interface HandJoin {
 }
 
 /**
- * The functions behind the `meetings` operations (meetings plan 4.10). `join` and `leave` act in the
+ * The functions behind the `meetings` operations (meetings plan 4.10). `join`, `leave` and `sync` act in the
  * process that runs the service: from another process they are sent to it, and with none running they
  * say so and store nothing.
  */
@@ -578,6 +595,8 @@ export interface MeetingsServices {
     meeting: { id: string; handedOver: boolean },
     by: ChangeBy,
   ): Promise<MeetingActionResult>;
+  /** Reads the receptionist's calendar now, or answers from a read of the last few seconds. */
+  sync(home: HomePath, slug: Slug): Promise<MeetingSyncResult>;
   /** The secret fields of a link joiner's wizard step; empty for anything else. */
   secretFields(adapter: string): readonly TerminalSecretField[];
   addJoiner(

@@ -17,6 +17,7 @@ import type { StartHook } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
 import type { JoinerKinds } from '../meetings/joiners.js';
+import type { MeetingRunnerClock } from '../meetings/runner.js';
 import type { CliRuntime } from '../operations/commander.js';
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
@@ -52,6 +53,8 @@ export interface CliSeams {
   /** Where to listen, in place of what the environment says. */
   listen?: ListenConfig;
   logger?: Logger;
+  /** The clock of the meetings, in place of this machine's. */
+  meetingsClock?: MeetingRunnerClock;
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -109,6 +112,7 @@ export function cliStartService(
       mechanism: mechanismFor(env, seams, logger),
       ...(seams.hooks ? { hooks: seams.hooks } : {}),
       ...(seams.listen ? { config: seams.listen } : {}),
+      ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
     });
   };
 }

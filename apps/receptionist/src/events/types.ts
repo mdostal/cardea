@@ -16,6 +16,8 @@ import {
   JoinRefusalSchema,
   type LeaveReason,
   LeaveReasonSchema,
+  POLICY_REASONS,
+  type PolicyReason,
 } from '../contracts/meeting.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
@@ -370,9 +372,17 @@ export const MEETING_STATES = [
 ] as const;
 export type MeetingState = (typeof MEETING_STATES)[number];
 
-/** Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1. */
+/**
+ * Every reason a meeting state can carry: the refusals, failures and leave reasons of plan section 4.1,
+ * and why the join policy held it or keeps out of it (4.7).
+ */
 export const MEETING_STATE_REASONS = [
-  ...new Set([...JoinRefusalSchema.options, ...JoinFailureSchema.options, ...LeaveReasonSchema.options]),
+  ...new Set([
+    ...JoinRefusalSchema.options,
+    ...JoinFailureSchema.options,
+    ...LeaveReasonSchema.options,
+    ...POLICY_REASONS,
+  ]),
 ] as [string, ...string[]];
 
 export const MEETING_STATE_SCHEMAS = {
@@ -385,7 +395,7 @@ export const MEETING_STATE_SCHEMAS = {
 };
 
 export type MeetingStateData = z.infer<typeof MEETING_STATE_SCHEMAS.data> & {
-  reason?: JoinRefusal | JoinFailure | LeaveReason;
+  reason?: JoinRefusal | JoinFailure | LeaveReason | PolicyReason;
 };
 
 /** A meeting state before the bus numbers and stamps it. */
