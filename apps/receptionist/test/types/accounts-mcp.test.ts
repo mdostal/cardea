@@ -30,7 +30,7 @@ describe('M5.67 internal-call-centre with memory.mcp', () => {
       scopeId: 'studio',
       storage,
       client,
-      tools: await client.listTools(),
+      tools: (await client.listTools()).map((t) => t.name),
     });
 
     const salt = 'test-salt-mcp';
