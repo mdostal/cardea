@@ -53,7 +53,12 @@ describe('M5.67 internal-call-centre with memory.mcp', () => {
 
     const llm = recordingModel([say('Your plan is Pro Annual and renews on 2027-03-15.')]);
     const clock = { now: () => 1_700_000_000_000 };
-    const safety = createSafetyFactories({ limits: firstNumberLimits, clock, secrets: () => [], internalNames: () => [] });
+    const safety = createSafetyFactories({
+      limits: firstNumberLimits,
+      clock,
+      secrets: () => [],
+      internalNames: () => [],
+    });
     let seq = 0;
     const host = createConversationHost({
       loadConfig: async () => baseConfig(),
@@ -73,7 +78,8 @@ describe('M5.67 internal-call-centre with memory.mcp', () => {
     const given = llm.requests[0]?.input.context ?? [];
     const memoryParts = given.filter((p) => p.origin === 'memory' && p.type === 'text');
     expect(memoryParts).toHaveLength(1);
-    const text = memoryParts[0]!.type === 'text' ? memoryParts[0]!.text : '';
+    const first = memoryParts[0];
+    const text = first?.type === 'text' ? first.text : '';
     expect(text).toContain(ACCOUNT_PART_HEADER);
     expect(text).toContain('plan: Pro Annual');
     expect(text).toContain('renewal_date: 2027-03-15');

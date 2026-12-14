@@ -282,9 +282,7 @@ function resolve(
         adapters,
         phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
         only === undefined && ASKED_LATER.includes(ask.capability),
-        isInternalMemory
-          ? 'Account records for an internal call centre live in the chosen memory adapter.'
-          : undefined,
+        isInternalMemory ? 'Account records for an internal call centre live in the chosen memory adapter.' : undefined,
       ),
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);

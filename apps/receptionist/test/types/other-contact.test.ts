@@ -48,7 +48,12 @@ describe('M5.65 other-contact isolation', () => {
       say('I can only discuss your own account.'),
     ]);
     const clock = { now: () => 1_700_000_000_000 };
-    const safety = createSafetyFactories({ limits: firstNumberLimits, clock, secrets: () => [], internalNames: () => [] });
+    const safety = createSafetyFactories({
+      limits: firstNumberLimits,
+      clock,
+      secrets: () => [],
+      internalNames: () => [],
+    });
     let seq = 0;
     const host = createConversationHost({
       loadConfig: async () => baseConfig(),

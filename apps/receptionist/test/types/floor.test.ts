@@ -32,7 +32,9 @@ describe('M5.66 assurance floor enforcement', () => {
         )
       ).err,
     ).toBe('');
-    expect((await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Pro'], person)).err).toBe('');
+    expect(
+      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Pro'], person)).err,
+    ).toBe('');
 
     const shown = await h.run(['settings', 'rules', 'show', 'studio', '--json']);
     expect(shown.code).toBe(0);
@@ -60,6 +62,8 @@ describe('M5.66 assurance floor enforcement', () => {
 
     const given = llm.requests[0]?.input.context ?? [];
     expect(given.filter((p) => p.origin === 'memory')).toEqual([]);
-    expect(given.some((p) => p.origin === 'system_notice' && p.type === 'text' && p.text === UNVERIFIED_ACCOUNT_NOTICE)).toBe(true);
+    expect(
+      given.some((p) => p.origin === 'system_notice' && p.type === 'text' && p.text === UNVERIFIED_ACCOUNT_NOTICE),
+    ).toBe(true);
   });
 });

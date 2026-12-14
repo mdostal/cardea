@@ -62,8 +62,7 @@ function activeAccountRules(settings: AccountSettings): AccountRules | undefined
 
 function renderValue(value: unknown): string {
   const raw = typeof value === 'string' ? value : JSON.stringify(value);
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters from rendered account values
-  const cleaned = (raw ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = (raw ?? '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
   return cleaned.length > ACCOUNT_VALUE_MAX_CHARS ? cleaned.slice(0, ACCOUNT_VALUE_MAX_CHARS) : cleaned;
 }
 

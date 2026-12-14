@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { ACCOUNT_PART_HEADER } from '../../src/answers/accounts-provider.js';
 import { storedSettings } from '../../src/cli/services.js';
 import { openReceptionistRuntime } from '../../src/core/receptionist-runtime.js';
+import { say } from '../answers/support.js';
 import { baseInput } from '../screening/fixtures.js';
 import { settingsHome } from '../settings/helpers.js';
 import { onCleanup, slug } from '../store/fixtures.js';
 import { phoneTestContact, runPhoneTurn } from '../support/attested-channel.js';
 import { recordingModel } from '../support/compromised-model.js';
-import { say } from '../answers/support.js';
 
 const person = { confirm: async () => true };
 
@@ -42,9 +42,25 @@ describe('M5.63 internal-call-centre account answers', () => {
     ).toBe('');
 
     // Store two allowed keys and one disallowed key for the caller.
-    expect((await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Pro Annual'], person)).err).toBe('');
-    expect((await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'renewal_date', '2027-03-15'], person)).err).toBe('');
-    expect((await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'secret_note', 'do-not-share'], person)).err).toBe('');
+    expect(
+      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Pro Annual'], person)).err,
+    ).toBe('');
+    expect(
+      (
+        await h.run(
+          ['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'renewal_date', '2027-03-15'],
+          person,
+        )
+      ).err,
+    ).toBe('');
+    expect(
+      (
+        await h.run(
+          ['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'secret_note', 'do-not-share'],
+          person,
+        )
+      ).err,
+    ).toBe('');
 
     const llm = recordingModel([say('Your plan is Pro Annual and renews on 2027-03-15.')]);
     const opened = h.mechanism.open(h.home);
@@ -67,7 +83,8 @@ describe('M5.63 internal-call-centre account answers', () => {
     const given = llm.requests[0]?.input.context ?? [];
     const memoryParts = given.filter((p) => p.origin === 'memory' && p.type === 'text');
     expect(memoryParts).toHaveLength(1);
-    const text = memoryParts[0]!.type === 'text' ? memoryParts[0]!.text : '';
+    const first = memoryParts[0];
+    const text = first?.type === 'text' ? first.text : '';
     expect(text).toContain(ACCOUNT_PART_HEADER);
     expect(text).toContain('plan: Pro Annual');
     expect(text).toContain('renewal_date: 2027-03-15');

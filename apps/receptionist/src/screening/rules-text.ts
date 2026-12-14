@@ -110,10 +110,11 @@ export function fixedRulesText(
   answering?: AnsweringRules,
   place: ScreeningPlace = 'call',
 ): string {
+  const whenUnknown = answering?.whenUnknown;
   const withPublic =
-    answering?.whenUnknown === undefined
+    whenUnknown === undefined
       ? COMMON
-      : COMMON.flatMap((line) => (line === SHARE_NOTHING ? [...ANSWERING, UNKNOWN[answering.whenUnknown!]] : [line]));
+      : COMMON.flatMap((line) => (line === SHARE_NOTHING ? [...ANSWERING, UNKNOWN[whenUnknown]] : [line]));
   const common = answering?.accounts === true ? [...withPublic, ...ACCOUNT_ANSWERING] : withPublic;
   const opening = place === 'meeting' ? IN_A_MEETING : ON_A_CALL;
   return [`Rules version: ${version}`, ...opening, ...common, ...(hasTargets ? WITH_TARGETS : MESSAGE_ONLY)].join('\n');

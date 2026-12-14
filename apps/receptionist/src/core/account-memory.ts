@@ -129,10 +129,11 @@ export async function openAccountMemory(
         const putForContact = requirePutForContact();
         checkFileSize(fileName, text);
         const records = parseCsvRecords(fileName, text);
-        if (records.length === 0) {
+        const headerRecord = records[0];
+        if (headerRecord === undefined) {
           throw new KnowledgeRefusal(`${fileName}: CSV file is empty.`);
         }
-        const header = records[0]!.fields.map((h) => h.trim().toLowerCase());
+        const header = headerRecord.fields.map((h) => h.trim().toLowerCase());
         const phoneIdx = header.indexOf('phone');
         const keyIdx = header.indexOf('key');
         const valueIdx = header.indexOf('value');
@@ -154,7 +155,7 @@ export async function openAccountMemory(
 
         for (let i = 1; i < records.length; i++) {
           const rowNumber = i;
-          const fields = records[i]!.fields;
+          const fields = records[i]?.fields ?? [];
           const rawPhone = fields[phoneIdx] ?? '';
           const rawKey = fields[keyIdx] ?? '';
           const rawValue = fields[valueIdx] ?? '';

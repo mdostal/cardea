@@ -19,17 +19,7 @@ describe('M5.96 memory.account operations', () => {
     expect(
       (
         await h.run(
-          [
-            'settings',
-            'rules',
-            'set',
-            'studio',
-            'accounts',
-            '--min-assurance',
-            'carrier_attested',
-            '--fields',
-            'plan',
-          ],
+          ['settings', 'rules', 'set', 'studio', 'accounts', '--min-assurance', 'carrier_attested', '--fields', 'plan'],
           person,
         )
       ).err,

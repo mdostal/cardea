@@ -216,8 +216,16 @@ export const settingsRulesSetOperation: Operation<typeof setInput, typeof setOut
   async handler(ctx, input) {
     const result =
       input.block === ACCOUNTS_BLOCK
-        ? await ctx.services.setAccountRules(ctx.home, { slug: input.slug, change: accountChangeOf(input) }, changedBy(ctx))
-        : await ctx.services.setAnswerRules(ctx.home, { slug: input.slug, change: answerChangeOf(input) }, changedBy(ctx));
+        ? await ctx.services.setAccountRules(
+            ctx.home,
+            { slug: input.slug, change: accountChangeOf(input) },
+            changedBy(ctx),
+          )
+        : await ctx.services.setAnswerRules(
+            ctx.home,
+            { slug: input.slug, change: answerChangeOf(input) },
+            changedBy(ctx),
+          );
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, setting, changed, revision } = result;
     return { receptionist, setting, changed, revision, next: `cardea settings rules show ${receptionist}` };

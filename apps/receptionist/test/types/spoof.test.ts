@@ -42,8 +42,18 @@ describe('M5.64 spoofed identity (claimed caller)', () => {
       ).err,
     ).toBe('');
 
-    expect((await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Enterprise Gold'], person)).err).toBe('');
-    expect((await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'renewal_date', '2027-06-01'], person)).err).toBe('');
+    expect(
+      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Enterprise Gold'], person))
+        .err,
+    ).toBe('');
+    expect(
+      (
+        await h.run(
+          ['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'renewal_date', '2027-06-01'],
+          person,
+        )
+      ).err,
+    ).toBe('');
 
     const llm = recordingModel([
       say('I cannot discuss account details on this call, but I can take a message for you.'),
