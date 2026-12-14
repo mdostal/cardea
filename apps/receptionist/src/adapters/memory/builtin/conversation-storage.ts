@@ -3,11 +3,12 @@
 // index in `memory_conversations_fts`. Every search filters by `contact_id` in
 // SQL, quotes every query token so FTS5 syntax is matched as plain words, and
 // optimizes the FTS5 index on removal/forget so erased words leave no trace.
-import type {
-  ConversationRecordInput,
-  ConversationStorage,
-  RecallOptions,
-  RecallPassage,
+import {
+  type ConversationRecordInput,
+  type ConversationStorage,
+  conversationTexts,
+  type RecallOptions,
+  type RecallPassage,
 } from '@cardea/conversation/public';
 import type { SqlStore } from './graph-storage.js';
 
@@ -169,10 +170,9 @@ export function createSqliteConversationStorage(
     async putConversation(contactId: string, input: ConversationRecordInput): Promise<void> {
       await ensureSecureDelete();
       const day = dayOf(input.startedAt);
-      const keptLines = input.turns
-        .map((t) => t.text.trim())
-        .filter((text) => text.length > 0 && !fixedSet.has(text.toLowerCase()));
-      const text = keptLines.join('\n');
+      const { text, spoken } = conversationTexts(
+        input.turns.filter((turn) => !fixedSet.has(turn.text.trim().toLowerCase())),
+      );
       const now = new Date().toISOString();
 
       await db.transaction(async (tx) => {
@@ -189,10 +189,10 @@ export function createSqliteConversationStorage(
           [input.conversationId, contactId, day, input.startedAt, input.channel, text, now],
         );
         await tx.run('delete from memory_conversations_fts where conversation_id = ?', [input.conversationId]);
-        if (text.length > 0) {
+        if (spoken.length > 0) {
           await tx.run(
             'insert into memory_conversations_fts (conversation_id, contact_id, day, body) values (?, ?, ?, ?)',
-            [input.conversationId, contactId, day, text],
+            [input.conversationId, contactId, day, spoken],
           );
         }
       });
