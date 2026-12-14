@@ -31,6 +31,10 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   // Narrowing only: widening to guests needs a person's approval, never a typed confirmation.
   'channels.audience': { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
+  'meetings.approve': { slug: 'studio', id: 'meeting-1' },
+  'meetings.decline': { slug: 'studio', id: 'meeting-1' },
+  'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
+  'meetings.joiners.remove': { slug: 'studio', adapter: 'channel.test-meet' },
   'knowledge.add': { slug: 'studio', kind: 'faq', title: 'Opening hours', body: 'Weekdays.', public: true },
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
@@ -92,6 +96,16 @@ function makeRecordingRegistry(op: AnyOperation) {
           next: 'cardea channels list studio',
         };
       }
+      if (op.name === 'meetings.joiners.remove') {
+        return {
+          receptionist: 'studio',
+          adapter: 'channel.test-meet',
+          changed: true,
+          revision: 2,
+          next: 'cardea settings show studio',
+        };
+      }
+      if (op.name.startsWith('meetings.')) return { id: 'meeting-1', state: 'scheduled', changed: true };
       if (op.name === 'knowledge.add' || op.name === 'knowledge.update') return { entry: KNOWLEDGE_ENTRY };
       if (op.name === 'knowledge.remove') return { id: 'opening-hours', removed: true };
       if (op.name === 'knowledge.import') {

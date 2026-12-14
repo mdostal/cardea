@@ -16,6 +16,7 @@ import { registerCommands as registerDataHandling } from '../../src/cli/commands
 import { registerCommands as registerDevPhone } from '../../src/cli/commands/dev-phone.js';
 import { registerCommands as registerDoctor } from '../../src/cli/commands/doctor.js';
 import { registerCommands as registerKnowledge } from '../../src/cli/commands/knowledge.js';
+import { registerCommands as registerMeetings } from '../../src/cli/commands/meetings.js';
 import { registerCommands as registerMessages } from '../../src/cli/commands/messages.js';
 import { QUOTED_HEADER } from '../../src/cli/output.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
@@ -180,6 +181,24 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'channels connect': 'channels.connect',
       'channels audience': 'channels.audience',
       'channels disconnect': 'channels.disconnect',
+    });
+    expect(programFindings(program, [])).toEqual([]);
+  });
+
+  it('meetings wrap operations', () => {
+    const program = new Command('cardea');
+    registerMeetings(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({
+      'meetings list': 'meetings.list',
+      'meetings show': 'meetings.show',
+      'meetings approve': 'meetings.approve',
+      'meetings decline': 'meetings.decline',
+      'meetings join': 'meetings.join',
+      'meetings leave': 'meetings.leave',
+      'meetings open': 'meetings.open',
+      'meetings joiners add': 'meetings.joiners.add',
+      'meetings joiners remove': 'meetings.joiners.remove',
     });
     expect(programFindings(program, [])).toEqual([]);
   });

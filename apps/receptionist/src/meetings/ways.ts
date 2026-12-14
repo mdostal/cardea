@@ -36,7 +36,8 @@ export function handJoinConfirmation(slug: string, way: HandWay | undefined): st
   const number = way?.dialIn === undefined ? undefined : `the number ${way.dialIn.e164}`;
   const link = way?.link === undefined ? undefined : `a ${PLATFORM_NAMES[way.platform]} link`;
   const by = [link, number].filter((part) => part !== undefined).join(' or ');
-  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It says it is an AI assistant, and calling a number costs money.`;
+  const cost = number === undefined ? '' : ' Calling a number costs money.';
+  return `Have ${slug} join a meeting now, by ${by || 'what you gave'}. It says it is an AI assistant.${cost}`;
 }
 
 /** `way` without a number the receptionist may not call, and the policy's reason when nothing is left. */

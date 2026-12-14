@@ -209,7 +209,7 @@ const wayInField = z
   .max(HAND_JOIN_MAX, `at most ${HAND_JOIN_MAX} characters`)
   .refine(
     (text) => readHandJoin(text) !== undefined,
-    'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +15555550142,,0000000000#',
+    'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +14155550100,,0000000000#',
   );
 const joinInput = z.strictObject({ slug: slugField, way_in: wayInField });
 

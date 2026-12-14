@@ -42,7 +42,7 @@ export function registerCommands(program: Command): void {
     ],
     ask: {
       field: 'way_in',
-      question: 'The meeting link, or its number and digits (+15555550142,,0000000000#): ',
+      question: 'The meeting link, or its number and digits (+14155550100,,0000000000#): ',
       missing: 'Pass --from <file> with the meeting link or number in it, or run this in an interactive terminal.',
     },
   });

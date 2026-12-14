@@ -257,6 +257,24 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
+## Meetings
+
+The meetings of a receptionist ([meetings.md](meetings.md)). All nine are on the CLI and the operator API. On MCP, `meetings.list` and `meetings.show` are on every scope, `meetings.decline`, `meetings.leave` and the two `meetings.joiners` operations need `full`, and the other three are excluded (see [Exclusion list](#exclusion-list)).
+
+| Operation | CLI | Class and scopes | Over the API and MCP |
+| --- | --- | --- | --- |
+| `meetings.list` | `cardea meetings list <slug>` | read; `read` | Each meeting: times, state, reason, platform and way in. Title and organiser are outside data and come back in `untrusted` |
+| `meetings.show` | `cardea meetings show <slug> <id>` | read; `read` | The same with the history of its states. The link and the number are masked |
+| `meetings.open` | `cardea meetings open <slug> <id>` | read; `read_sensitive`; not on MCP | The link, or the number and digits, in `untrusted`; null once they are deleted |
+| `meetings.approve` | `cardea meetings approve <slug> <id>` | confirmed (`--yes` on the CLI); `write`; not on MCP | Runs with `confirm` equal to its description |
+| `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write` | Runs with `confirm` equal to its description; the link is deleted |
+| `meetings.join` | `cardea meetings join <slug> [--from <file>]` | confirmed; `write`; not on MCP | Joins now, in the service that serves the API. `way_in` is the link, or the number and digits; the description to confirm names only the platform or the number |
+| `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write` | Leaves now; asking again changes nothing |
+| `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed at the terminal by the person who runs `cardea approve <id>` |
+| `meetings.joiners.remove` | `cardea meetings joiners remove <slug> <adapter>` | confirmed; `admin` | Runs with `confirm` equal to its description; its secrets are deleted |
+
+`settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
+
 ## Confirmation field
 
 Low-risk write operations outside the `approval_required` class that declare `confirm` in the operations registry accept an optional `confirm: string` field in their API and MCP input (generated automatically in the surface layer, not hand-written per operation):
@@ -326,6 +344,8 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `receptionist.release` (no CLI command, no MCP tool) | Not excluded there. It is the step `cardea receptionist remove` asks of the running service, which holds the live calls; it does nothing for a receptionist that is not already being removed. | It ends live calls; only an approved removal calls it, never an AI client. |
 | `calls.live.say`, `calls.live.take`, `calls.live.forward` (MCP only) | Not excluded there. | A live call is steered by a person; an AI client can be misled by caller text. |
 | `calls.recording.start` (MCP only) | Not excluded there. | Whether a person is recorded is decided by a person. An AI client can stop a recording. |
+| `meetings.approve`, `meetings.join` (MCP only) | Not excluded there. | An MCP client is given the text to confirm, so one misled by a planted invitation could release that invitation, or place a call that costs money. |
+| `meetings.open` (MCP only) | Not excluded there. | It returns the way into a private meeting, which a misled client could pass on. |
 
 ## Environment variables
 
