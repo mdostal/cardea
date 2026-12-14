@@ -28,7 +28,8 @@ export interface InviteRigOptions {
 export async function inviteRig(opts: InviteRigOptions = {}) {
   let time = opts.start ?? NOON;
   const now = () => time;
-  const db = opts.db ?? (await meetingStore(now)).db;
+  const own = opts.db === undefined ? await meetingStore(now) : undefined;
+  const db = (opts.db ?? own?.db) as ReceptionistStore;
   const store = createMeetingStore(db, now);
   const calendar = opts.calendar ?? calendarDouble();
   let meetings: SettingsDocument['meetings'] = {
@@ -56,6 +57,8 @@ export async function inviteRig(opts: InviteRigOptions = {}) {
 
   return {
     db,
+    /** Another connection to the rig's file. */
+    again: () => own?.again() as Promise<ReceptionistStore>,
     store,
     calendar,
     sync,

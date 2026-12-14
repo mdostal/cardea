@@ -52,7 +52,7 @@ describe('after a process that died (J3.73)', () => {
       return invite(Date.parse(row?.startsAt as string), { uid, originalStart });
     });
 
-    await h.open();
+    const service = await h.open();
     await h.pass(2 * MINUTE);
     await h.pass(10 * MINUTE);
     expect(await h.states()).toEqual([
@@ -66,7 +66,7 @@ describe('after a process that died (J3.73)', () => {
     expect(seen.map(({ meetingId, data }) => [meetingId, data.state, data.reason]).sort()).toEqual(
       [waiting, inside].map((id) => [id, 'failed', 'lost']).sort(),
     );
-    const { calls } = (await (await h.start()).call('calls.list', { slug: SLUG })).body.data;
+    const { calls } = (await service.call('calls.list', { slug: SLUG })).body.data;
     expect(calls).toEqual([]);
   });
 });

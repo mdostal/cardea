@@ -24,8 +24,8 @@ describe('meetings.sync (J3.77)', () => {
     const viaCli = async () => JSON.parse((await h?.must(['meetings', 'sync', SLUG, '--json']))?.out ?? '');
     const viaApi = async () => (await service.call('meetings.sync', { slug: SLUG })).body.data;
     const viaMcp = async () => {
-      const answer = await h?.mcp.callTool('meetings.sync', { slug: SLUG });
-      return (answer?.structuredContent as { data: Record<string, unknown> }).data;
+      const answer = await (h as CalendarHome).mcp.callTool('meetings.sync', { slug: SLUG });
+      return (answer.structuredContent as { data: Record<string, unknown> }).data;
     };
     const counts = { receptionist: SLUG, complete: true, meetings: { held: 1, scheduled: 1 } };
     for (const [index, ask] of [viaCli, viaApi, viaMcp].entries()) {

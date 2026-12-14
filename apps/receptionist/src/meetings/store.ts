@@ -4,10 +4,10 @@
 // not be joined or is over, deletes its link and digits in the same transaction.
 //
 // Title, organiser and event uid are text from outside: stored as text, never interpreted here.
-import type { JoinFailure, JoinRefusal, LeaveReason, MeetingPlatform } from '../contracts/meeting.js';
+import type { JoinFailure, JoinRefusal, LeaveReason, MeetingPlatform, PolicyReason } from '../contracts/meeting.js';
 import { newOpaqueId } from '../log/audit.js';
 import type { Store } from '../store/sqlite.js';
-import type { PolicyDay, PolicyDecision, PolicyReason } from './policy.js';
+import type { PolicyDay, PolicyDecision } from './policy.js';
 import type { MeetingStorePort } from './store-port.js';
 
 export const MEETING_STORE_STATES = [

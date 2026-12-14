@@ -16,8 +16,9 @@ import {
   JoinRefusalSchema,
   type LeaveReason,
   LeaveReasonSchema,
+  POLICY_REASONS,
+  type PolicyReason,
 } from '../contracts/meeting.js';
-import { POLICY_REASONS, type PolicyReason } from '../meetings/policy.js';
 
 /** The longest untrusted text an event carries, in characters (code points). */
 export const UNTRUSTED_TEXT_MAX = 2000;

@@ -9,7 +9,7 @@ const START = NOON + 30 * MINUTE;
 describe('one join (J3.71)', () => {
   it('never joins twice', async () => {
     const rig = await inviteRig();
-    const other = await inviteRig({ db: rig.db, calendar: rig.calendar });
+    const other = await inviteRig({ db: await rig.again(), calendar: rig.calendar });
     rig.calendar.events = [invite(START), invite(START)];
     await Promise.all([rig.read(), other.read()]);
     expect(await rig.states()).toEqual([['scheduled', 'trusted_organiser']]);
