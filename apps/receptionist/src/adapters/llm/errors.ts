@@ -37,15 +37,33 @@ function fromStatus(adapterId: string, status: number): LlmError {
     return new LlmError('auth', false, `${adapterId}: the provider rejected the API key (HTTP ${status})`);
   }
   if (status === 429) {
-    return new LlmError('rate_limit', true, `${adapterId}: the provider is rate limiting this key (HTTP 429)`);
+    return new LlmError(
+      'rate_limit',
+      true,
+      `${adapterId}: the provider is limiting this key, or its account has no credit left (HTTP 429)`,
+    );
   }
   if (status === 408) {
     return new LlmError('timeout', true, `${adapterId}: the provider timed out (HTTP 408)`);
   }
+  if (status === 402) {
+    return new LlmError('auth', false, `${adapterId}: the provider wants a payment for this key (HTTP 402)`);
+  }
+  if (status === 404) {
+    return new LlmError('invalid_output', false, `${adapterId}: the provider has no such model or address (HTTP 404)`);
+  }
   if (status >= 500) {
     return new LlmError('unavailable', true, `${adapterId}: the provider is unavailable (HTTP ${status})`);
   }
-  // Any other 4xx is a request the provider will not accept as sent (an unknown model, a schema it
-  // cannot follow); retrying it does not help, and the engine treats it like an unusable answer.
+  // Google answers an invalid key this way, and not with 401.
+  if (status === 400 && adapterId === 'llm.google') {
+    return new LlmError(
+      'invalid_output',
+      false,
+      `${adapterId}: the provider refused the request, as it also does for an invalid API key (HTTP 400)`,
+    );
+  }
+  // Any other 4xx is a request the provider will not accept as sent (a schema it cannot
+  // follow); retrying it does not help, and the engine treats it like an unusable answer.
   return new LlmError('invalid_output', false, `${adapterId}: the provider refused the request (HTTP ${status})`);
 }

@@ -45,6 +45,18 @@ async function failure(promise: Promise<unknown>): Promise<LlmError> {
 }
 
 describe('llm failures', () => {
+  // What an operator reads in `cardea talk` and in the log (PANT-2524).
+  it.each([
+    ['openai', 402, 'llm.openai: the provider wants a payment for this key (HTTP 402)'],
+    ['openai', 404, 'llm.openai: the provider has no such model or address (HTTP 404)'],
+    ['openai', 429, 'llm.openai: the provider is limiting this key, or its account has no credit left (HTTP 429)'],
+    ['openai', 400, 'llm.openai: the provider refused the request (HTTP 400)'],
+    ['google', 400, 'llm.google: the provider refused the request, as it also does for an invalid API key (HTTP 400)'],
+  ] as const)('says what %s meant by HTTP %i', async (providerId, code, message) => {
+    const error = await failure(overFetch(providerId, status(code)).generate(decisionRequest()));
+    expect(error.message).toBe(message);
+  });
+
   it.each(LLM_PROVIDERS)('failures map to kinds; no key in messages (%s)', async (providerId) => {
     const errors: Array<[string, LlmError]> = [];
     const run = async (name: string, promise: Promise<unknown>) => {

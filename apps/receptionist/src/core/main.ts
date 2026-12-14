@@ -618,7 +618,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     }
     // Where a CLI command on this home finds this service (the removal of a receptionist on a call).
     try {
-      writeRunFile(home, { pid: process.pid, operatorUrl: urlOf(listeners.operator) });
+      writeRunFile(home, {
+        pid: process.pid,
+        operatorUrl: urlOf(listeners.operator),
+        ...(listeners.public === undefined ? {} : { publicUrl: urlOf(listeners.public) }),
+      });
     } catch (error) {
       logger.warn({ err: error }, 'the run file could not be written; a removal will not wait for live calls');
     }

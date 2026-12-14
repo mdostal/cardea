@@ -23,6 +23,7 @@ import {
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
+import { runningService } from '../home/run-file.js';
 import { redact } from '../log/redact.js';
 import { RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, type ReceptionistDir, receptionistsEntries } from '../store/slug.js';
@@ -381,8 +382,15 @@ async function portFinding(
   name: string,
   variable: string,
   address: { host: string; port: number },
+  cardeaHolds: boolean,
 ): Promise<DoctorFinding> {
   const code = await bindError(address.host, address.port);
+  if (code === 'EADDRINUSE' && cardeaHolds) {
+    return {
+      level: 'ok',
+      message: `The ${name} port ${address.host}:${address.port} is held by Cardea, which is running`,
+    };
+  }
   if (code === undefined) return { level: 'ok', message: `The ${name} port ${address.host}:${address.port} is free` };
   return {
     level: 'fail',
@@ -394,7 +402,7 @@ async function portFinding(
   };
 }
 
-const listenCheck: Check = async ({ env }) => {
+const listenCheck: Check = async ({ home, env }) => {
   let config: ListenConfig;
   try {
     config = resolveListenConfig(env);
@@ -402,8 +410,16 @@ const listenCheck: Check = async ({ env }) => {
     if (!(error instanceof ListenConfigError)) throw error;
     return [{ level: 'fail', message: error.message, fix: 'Correct the variable and run cardea doctor again.' }];
   }
-  const findings: DoctorFinding[] = [await portFinding('operator', 'CARDEA_PORT', config.operator)];
-  if (config.public !== undefined) findings.push(await portFinding('public', 'CARDEA_PUBLIC_PORT', config.public));
+  const service = runningService(home);
+  const holds = (url: string | undefined, port: number) => url !== undefined && new URL(url).port === String(port);
+  const findings: DoctorFinding[] = [
+    await portFinding('operator', 'CARDEA_PORT', config.operator, holds(service?.operatorUrl, config.operator.port)),
+  ];
+  if (config.public !== undefined) {
+    findings.push(
+      await portFinding('public', 'CARDEA_PUBLIC_PORT', config.public, holds(service?.publicUrl, config.public.port)),
+    );
+  }
 
   const host = config.operator.host;
   if (!LOOPBACK_HOSTS.has(host) && !host.startsWith('127.')) {

@@ -8,6 +8,7 @@ import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
 import { createAdapterMechanism, instanceServices, type StartedService, startService } from '../core/main.js';
+import { modelFailureLine } from '../core/model-failures.js';
 import {
   openReceptionistRuntime,
   type ReceptionistRuntime,
@@ -141,6 +142,8 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
       if (row.state !== 'ready') throw new Error(`${slug} is ${row.state}; run cardea doctor.`);
       const labels = new Map<string, string>();
       let opened: ReceptionistRuntime | undefined;
+      // The same cause is said once, not on every turn it spoils.
+      let lastFailure: string | undefined;
       opened = await openReceptionistRuntime({
         home,
         slug,
@@ -150,6 +153,11 @@ export function cliOpenTalk(env: NodeJS.ProcessEnv, seams: CliSeams = {}): NonNu
         path: CONSOLE_PATH,
         limits,
         ...(llm === undefined ? {} : { llm }),
+        modelFailed(error) {
+          const line = modelFailureLine(slug, error);
+          if (line !== lastFailure) write(line);
+          lastFailure = line;
+        },
         alsoRecord: printingOutcomeSink(
           write,
           (id) => labels.get(id),
