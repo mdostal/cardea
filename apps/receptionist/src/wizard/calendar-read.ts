@@ -137,7 +137,7 @@ export async function chooseCalendar(
   const choices = options.map(({ name }, index) => `${index + 1}. ${name}`);
   prompter.step('Choose the calendar', 'Only this calendar is read. Invitations are looked for nowhere else.');
   const picked = await prompter.ask(
-    { name: 'calendar', label: 'Calendar to read', kind: 'choice', required: true, choices },
+    { name: CALENDAR_CHOICE_FIELD, label: 'Calendar to read', kind: 'choice', required: true, choices },
     (value) => (choices.includes(String(value)) ? undefined : `choose one of: ${choices.join(', ')}.`),
   );
   const chosen = options[choices.indexOf(String(picked))] as CalendarOption;

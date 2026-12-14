@@ -2,7 +2,7 @@
 // from then on only that calendar and only the window is asked for.
 import { afterEach, expect, it } from 'vitest';
 import { CALENDAR_CALDAV_ID } from '../../src/adapters/calendar/caldav/index.js';
-import type { CalendarReader } from '../../src/contracts/calendar.js';
+import { CALENDAR_CHOICE_FIELD, type CalendarReader } from '../../src/contracts/calendar.js';
 import { caldavAccount, caldavPath, type FakeCaldavAccount } from '../support/fake-calendar.js';
 import {
   CALENDAR_WIZARD,
@@ -49,7 +49,7 @@ it('one chosen calendar, one window', { timeout: 60_000 }, async () => {
     caldavField('PASSWORD'),
     'meetings.select',
     'meetings.invite_address',
-    'calendar',
+    CALENDAR_CHOICE_FIELD,
   ]);
   // The list was read, and the calendar chosen from it read once, before anything was stored.
   expect(rig.secretsAtRead.length).toBeGreaterThan(1);

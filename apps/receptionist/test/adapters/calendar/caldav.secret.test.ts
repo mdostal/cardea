@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import type { CalendarReader } from '../../../src/contracts/calendar.js';
+import { CALENDAR_CHOICE_FIELD, type CalendarReader } from '../../../src/contracts/calendar.js';
 import { caldavAccount } from '../../support/fake-calendar.js';
 import { CALENDAR_WIZARD, type CalendarRig, caldavReplies, calendarRig, SLUG } from '../../wizard/calendar-support.js';
 import { files, secretsEnv } from '../../wizard/setup-support.js';
@@ -61,7 +61,7 @@ it('the password is a secret', { timeout: 60_000 }, async () => {
 
   // Written out in an answers file, as a command line would have it, the password is not taken.
   const inline = join(setup.home, '..', 'answers.yaml');
-  const lines = Object.entries(replies).filter(([key]) => key !== 'calendar');
+  const lines = Object.entries(replies).filter(([key]) => key !== CALENDAR_CHOICE_FIELD);
   writeFileSync(inline, lines.map(([key, value]) => `${key}: ${value}\n`).join(''), { mode: 0o600 });
   const refused = await setup.run([...CALENDAR_WIZARD, '--answers', inline, '--yes']);
   expect(refused.code).toBe(1);

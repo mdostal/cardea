@@ -4,6 +4,7 @@ import type { AdapterDescriptor } from '@cardea/conversation';
 import { CALENDAR_CALDAV_ID, calendarCaldavDescriptor } from '../../src/adapters/calendar/caldav/index.js';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/index.js';
 import { CALENDAR_ICS_FEED_ID, calendarIcsFeedDescriptor } from '../../src/adapters/calendar/ics-feed/index.js';
+import { CALENDAR_CHOICE_FIELD } from '../../src/contracts/calendar.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { type FakeCalendarServer, startFakeCalendarServer } from '../support/fake-calendar.js';
 import { plainAnswers, request, type SetupHome, secretsEnv, setupHome } from './setup-support.js';
@@ -96,6 +97,6 @@ export const caldavReplies = ({ server, username, password, calendar }: CaldavTy
   [caldavField('server')]: server,
   [caldavField('USERNAME')]: username,
   [caldavField('PASSWORD')]: password,
-  calendar,
+  [CALENDAR_CHOICE_FIELD]: calendar,
   'meetings.invite_address': DESK,
 });
