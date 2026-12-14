@@ -84,7 +84,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
   identity:
     'Change whether people can link their own chat account to their own phone, with a code they write for and key on a call; the two are then one contact, with one memory.',
-  memory:
+  remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
   meetings:
     'Change which meetings this receptionist joins, the ways it joins them, what they may cost, or whether their audio is recorded.',
