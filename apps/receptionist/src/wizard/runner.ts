@@ -239,7 +239,7 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
     visited.add(step.id);
     if (step.id === REVIEW_STEP_ID) {
       prompter.step(step.title, step.help);
-      prompter.say([...reviewLines(plan.steps, answers), ...unavailableLines(plan.unavailable)]);
+      prompter.say([...reviewLines(plan.steps, answers), ...(plan.notes ?? []), ...unavailableLines(plan.unavailable)]);
       const question =
         opts.scope === undefined ? 'Create this receptionist?' : `Change ${opts.scope.capability} like this?`;
       if (!(await prompter.confirm(question))) throw new WizardCancelled();

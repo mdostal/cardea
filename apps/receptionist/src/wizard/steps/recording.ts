@@ -3,6 +3,7 @@
 // run that leaves the answer out is refused, naming the field. While audio recording is on, callers
 // are always told; `announce` cannot be false then.
 import type { Answers } from '@cardea/conversation';
+import { RECORDING_ANNOUNCEMENT } from '../../recording/host.js';
 import { RECORDING_PATHS_TEXT } from '../../recording/paths.js';
 import type { CoreWizardStep } from '../plan.js';
 
@@ -10,9 +11,16 @@ export const RECORDING_STEP_ID = 'recording';
 export const RECORDING_AUDIO_KEY = 'recording.audio_default';
 export const RECORDING_ANNOUNCE_KEY = 'recording.announce';
 
+export const MEETING_RECORDING_STEP_ID = 'meeting_recording';
+export const MEETING_RECORD_AUDIO_KEY = 'meetings.record_audio';
+
+/** Shown on the review page when meetings are set up with a joiner that cannot record audio. */
+export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked (the meeting joiner cannot record audio; transcript only).`;
+
 /** The consent and retention reminder, shown with the question. */
 export const RECORDING_REMINDER = [
   RECORDING_PATHS_TEXT,
+  `When audio is recorded, callers hear: "${RECORDING_ANNOUNCEMENT}"`,
   'Consent: many places require that everyone on a call is told it is recorded, and some require',
   'that they agree. Cardea announces the recording to every caller while audio recording is on;',
   'check the rules where you and your callers are.',
@@ -21,6 +29,30 @@ export const RECORDING_REMINDER = [
   'delete what you no longer need.',
   'Changing this later is a protected change: it needs your confirmation and is audited.',
 ].join('\n');
+
+/** Shown with the meeting audio recording question when the joiner can record. */
+export const MEETING_RECORDING_REMINDER = [
+  'When meeting audio is recorded, participants hear: "The audio of this meeting is being recorded, and I keep notes. Say \\"stop recording\\" at any time and both stop."',
+  'Consent: check the rules where you and the participants are before turning meeting audio on.',
+  'Changing this later is a protected change: it needs your confirmation and is audited.',
+].join('\n');
+
+export const MEETING_RECORDING_STEP: CoreWizardStep = {
+  id: MEETING_RECORDING_STEP_ID,
+  title: 'Meeting recording',
+  help: MEETING_RECORDING_REMINDER,
+  fields: [
+    {
+      name: MEETING_RECORD_AUDIO_KEY,
+      label: 'Record meeting audio?',
+      kind: 'boolean',
+      required: true,
+      // Preselected, never assumed: no `default`, so a run without the answer stops here.
+      suggested: true,
+      labels: { yes: 'record', no: 'do not record' },
+    },
+  ],
+};
 
 const ANNOUNCE_RULE = `${RECORDING_ANNOUNCE_KEY} cannot be false while audio recording is on: callers are always told when a call is recorded.`;
 

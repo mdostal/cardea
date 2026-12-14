@@ -49,8 +49,10 @@ import {
   unfinishedSetups,
 } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
+import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, SetupBy } from '../operations/types.js';
+import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import {
   type AdapterChoice,
   type InvitationsChoice,
@@ -567,7 +569,10 @@ export function capabilityScope(
   const current = document.adapters[capability] ?? null;
   const keep = current === null ? (ask.required ? ask.default : NO_ADAPTER) : current.id;
   const { default: _, ...rest } = ask;
-  const invitations = capability === CALENDAR_CAPABILITY ? { invitations: meetingsOf(document) } : {};
+  const canRecord = joinerChoices(document, buildJoinerKinds).some((choice) =>
+    AUDIO_CAPABLE_CHANNELS.includes(choice.id),
+  );
+  const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
   return {
     ok: true,
     scope: {
