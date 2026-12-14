@@ -4,7 +4,7 @@ import { slackExternalId } from '../../../../src/adapters/channel/chat-sdk/index
 import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS, SlackSettingsSchema } from '../../../../src/adapters/channel/slack/settings.js';
 import { deriveContactId } from '../../../../src/contracts/contact.js';
-import { FakeSlackHarness } from '../../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack identity', () => {
@@ -38,8 +38,8 @@ describe('channel.slack identity', () => {
     const fake = new FakeSlackHarness({ teamId: ws1, botUserId: 'U0BOTSELF' });
     const desc = slackChannelDescriptor({ transport: fake.transport });
     const scope = memoryScope('rec-a', {
-      [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-id-bot-token',
-      [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-id-app-token',
+      [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('id-bot-token'),
+      [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('id-app-token'),
     });
     const channel = await desc.create(scope, settingsDoc, {
       salt: 'salt-rec-a',

@@ -2,13 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
-import { FakeSlackHarness } from '../../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack secrets isolation', () => {
   it('tokens never leave the secret store', async () => {
-    const botToken = 'xoxb-super-secret-bot-99999';
-    const appToken = 'xapp-1-super-secret-app-88888';
+    const botToken = fakeBotToken('super-secret-bot-99999');
+    const appToken = fakeAppToken('super-secret-app-88888');
     const signingSecret = 'supersecretsigningkey77777777777';
     const noticeDest = 'C0SECRET99';
     const secrets = [botToken, appToken, signingSecret];

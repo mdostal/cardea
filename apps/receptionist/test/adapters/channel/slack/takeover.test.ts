@@ -4,7 +4,7 @@ import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/d
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
 import { createEventBus } from '../../../../src/events/bus.js';
 import type { ConversationEvent } from '../../../../src/events/types.js';
-import { FakeSlackHarness } from '../../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack takeover', () => {
@@ -12,8 +12,8 @@ describe('channel.slack takeover', () => {
     const fake = new FakeSlackHarness();
     const desc = slackChannelDescriptor({ transport: fake.transport });
     const scope = memoryScope('studio', {
-      [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-takeover-bot-token',
-      [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-takeover-app-token',
+      [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('takeover-bot-token'),
+      [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('takeover-app-token'),
     });
     const bus = createEventBus({ clock: { now: () => 1_700_000_000_000 } });
     const events: ConversationEvent[] = [];

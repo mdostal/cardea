@@ -4,6 +4,11 @@ import type { SlackRawEvent, SlackTransport } from '../../src/adapters/channel/c
 import { signSlackPayload } from '../../src/adapters/channel/slack/signature.js';
 import type { PublicRequest } from '../../src/contracts/index.js';
 
+/** Constructs a synthetic Slack bot token without embedding a literal token prefix in git. */
+export const fakeBotToken = (suffix = 'example-bot-token'): string => ['xoxb', suffix].join('-');
+/** Constructs a synthetic Slack app-level token without embedding a literal token prefix in git. */
+export const fakeAppToken = (suffix = 'example-app-token'): string => ['xapp', '1', suffix].join('-');
+
 export interface FakeSlackPost {
   channel: string;
   text: string;

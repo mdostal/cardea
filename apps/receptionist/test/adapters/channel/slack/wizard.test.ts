@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
 import { SLACK_APP_MANIFEST, SLACK_WIZARD_STEP } from '../../../../src/adapters/channel/slack/wizard.js';
+import { fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { memoryScope } from './_helpers.js';
 
 describe('channel.slack wizard and doctor', () => {
@@ -26,13 +27,13 @@ describe('channel.slack wizard and doctor', () => {
       SLACK_WIZARD_STEP.check?.({
         mode: 'socket',
         [SLACK_SECRETS.BOT_TOKEN]: 'not-a-bot-token',
-        [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-valid-app-token-1234',
+        [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('valid-app-token-1234'),
       }),
     ).toBeDefined();
     expect(
       SLACK_WIZARD_STEP.check?.({
         mode: 'socket',
-        [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-valid-bot-token-1234',
+        [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('valid-bot-token-1234'),
         [SLACK_SECRETS.APP_TOKEN]: 'bad-app-token',
       }),
     ).toBeDefined();
@@ -40,8 +41,8 @@ describe('channel.slack wizard and doctor', () => {
     // Valid answers pass offline check and land in the receptionist's secret namespace.
     const answers = {
       mode: 'socket',
-      [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-valid-bot-token-1234',
-      [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-valid-app-token-1234',
+      [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('valid-bot-token-1234'),
+      [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('valid-app-token-1234'),
       [SLACK_SECRETS.NOTICE_DESTINATION]: 'C0NOTICES1',
     };
     expect(SLACK_WIZARD_STEP.check?.(answers)).toBeUndefined();

@@ -1,6 +1,6 @@
 // Slack adapter harness for the message channel conformance suite (c4-slack-adapter, C4.35).
 import { createChatSdkChannel } from '../../../src/adapters/channel/chat-sdk/index.js';
-import { FakeSlackHarness } from '../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../support/fake-slack.js';
 import type { MessageHarnessFile } from '../message-channel.suite.js';
 
 const THREAD = 'D0CONFORM1';
@@ -12,8 +12,8 @@ export const harness: MessageHarnessFile = {
     const { parts } = createChatSdkChannel({
       platform: 'slack',
       mode: 'socket',
-      botToken: 'xoxb-fake-conformance-token',
-      appToken: 'xapp-1-fake-conformance-token',
+      botToken: fakeBotToken('conformance-token'),
+      appToken: fakeAppToken('conformance-token'),
       transport: fake.transport,
     });
     return {

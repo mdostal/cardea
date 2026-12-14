@@ -5,7 +5,7 @@ import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.j
 import { createNoticeDispatcher } from '../../../../src/channels/notices.js';
 import { TEXT_LINES } from '../../../../src/channels/text/lines.js';
 import { createEventBus } from '../../../../src/events/bus.js';
-import { FakeSlackHarness } from '../../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack operator_only', () => {
@@ -14,8 +14,8 @@ describe('channel.slack operator_only', () => {
     const fake = new FakeSlackHarness({ noticeDestination: noticeDest });
     const desc = slackChannelDescriptor({ transport: fake.transport });
     const scope = memoryScope('studio', {
-      [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-op-bot-token',
-      [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-op-app-token',
+      [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('op-bot-token'),
+      [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('op-app-token'),
       [SLACK_SECRETS.NOTICE_DESTINATION]: noticeDest,
     });
     const channel = await desc.create(

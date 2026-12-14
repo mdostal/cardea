@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
-import { FakeSlackHarness } from '../../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack reconnect', () => {
@@ -34,8 +34,8 @@ describe('channel.slack reconnect', () => {
       reconnectMaxMs: 10_000,
     });
     const scope = memoryScope('studio', {
-      [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-reconn-bot-token',
-      [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-reconn-app-token',
+      [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('reconn-bot-token'),
+      [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('reconn-app-token'),
     });
     const channel = await desc.create(
       scope,

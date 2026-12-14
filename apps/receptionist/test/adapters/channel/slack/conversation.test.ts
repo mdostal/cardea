@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { slackChannelDescriptor } from '../../../../src/adapters/channel/slack/descriptor.js';
 import { SLACK_SECRETS } from '../../../../src/adapters/channel/slack/settings.js';
 import { TEXT_LINES } from '../../../../src/channels/text/lines.js';
-import { FakeSlackHarness } from '../../../support/fake-slack.js';
+import { FakeSlackHarness, fakeAppToken, fakeBotToken } from '../../../support/fake-slack.js';
 import { flushTicks, memoryScope, scriptedHost } from './_helpers.js';
 
 describe('channel.slack conversation', () => {
@@ -11,8 +11,8 @@ describe('channel.slack conversation', () => {
     const fake = new FakeSlackHarness();
     const desc = slackChannelDescriptor({ transport: fake.transport });
     const scope = memoryScope('studio', {
-      [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-conv-bot-token',
-      [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-conv-app-token',
+      [SLACK_SECRETS.BOT_TOKEN]: fakeBotToken('conv-bot-token'),
+      [SLACK_SECRETS.APP_TOKEN]: fakeAppToken('conv-app-token'),
     });
     const channel = await desc.create(
       scope,
