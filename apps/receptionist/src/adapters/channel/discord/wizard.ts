@@ -2,11 +2,7 @@
 // Prints the exact steps to create the Discord bot, asks for the bot token with masked input,
 // validates its shape offline before anything is stored, and asks for the notice destination.
 import type { WizardStep } from '@cardea/conversation';
-import {
-  DISCORD_SECRETS,
-  isValidDiscordBotToken,
-  isValidDiscordNoticeDestination,
-} from './settings.js';
+import { DISCORD_SECRETS, isValidDiscordBotToken, isValidDiscordNoticeDestination } from './settings.js';
 
 export const DISCORD_WIZARD_STEP: WizardStep = {
   id: 'discord',

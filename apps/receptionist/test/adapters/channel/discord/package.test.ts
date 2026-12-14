@@ -3,7 +3,12 @@
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { collectModuleReferences, listSourceFiles, parseFile, readJson } from '../../../../../../test/support/source-scan.js';
+import {
+  collectModuleReferences,
+  listSourceFiles,
+  parseFile,
+  readJson,
+} from '../../../../../../test/support/source-scan.js';
 
 const appSrc = fileURLToPath(new URL('../../../../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../../../..', import.meta.url));

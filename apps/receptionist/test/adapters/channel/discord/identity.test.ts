@@ -36,18 +36,14 @@ describe('channel.discord identity', () => {
       const scope = memoryScope(slug, {
         [DISCORD_SECRETS.BOT_TOKEN]: fakeDiscordBotToken(`id-${slug}`),
       });
-      const channel = await desc.create(
-        scope,
-        settingsDoc,
-        {
-          salt,
-          audience: () => 'guests',
-          limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-          clock: { now: () => 1_700_000_000_000 },
-          resolveContact: (id) => id,
-          onError: () => {},
-        },
-      );
+      const channel = await desc.create(scope, settingsDoc, {
+        salt,
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: () => {},
+      });
 
       const { host, sessions } = scriptedHost({ replies: ['Thanks, noted.'] });
       const stop = new AbortController();

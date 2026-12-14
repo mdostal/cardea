@@ -45,6 +45,9 @@ describe('channel.discord wizard and doctor', () => {
     // Offline doctor reports missing token without making any network call.
     const missingFindings = await desc.doctor!({
       scopeId: 'studio',
+      displayName: 'Studio',
+      dir: '/nonexistent',
+      env: {},
       hasSecret: async () => false,
     });
     expect(missingFindings.some((f) => f.level === 'fail' && f.message.includes(DISCORD_SECRETS.BOT_TOKEN))).toBe(true);
@@ -55,6 +58,9 @@ describe('channel.discord wizard and doctor', () => {
     // When both secrets are present, doctor reports ok.
     const okFindings = await desc.doctor!({
       scopeId: 'studio',
+      displayName: 'Studio',
+      dir: '/nonexistent',
+      env: {},
       hasSecret: async () => true,
     });
     expect(okFindings.every((f) => f.level === 'ok')).toBe(true);
