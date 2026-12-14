@@ -66,28 +66,34 @@ function wallClockToUtcMs(
 }
 
 /** Converts an `ICAL.Time` to a UTC ISO-8601 string, handling VTIMEZONE, IANA TZIDs and floating time. */
-function icalTimeToUtcIso(time: ICAL.Time, defaultTimeZone: string): string {
+function icalTimeToUtcIso(time: ICAL.Time, defaultTimeZone: string, explicitTzid?: string): string {
   const zone = time.zone;
-  const tzid = zone?.tzid;
+  const rawTzid = zone?.tzid;
+  const tzid = rawTzid && rawTzid !== 'floating' ? rawTzid : explicitTzid;
   if (tzid === 'Z' || tzid === 'UTC' || tzid === 'Etc/UTC') {
     return time.toJSDate().toISOString();
   }
-  if (tzid === 'floating' || !tzid) {
+  if (!tzid || tzid === 'floating') {
     if (defaultTimeZone === 'UTC') {
       return new Date(Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute, time.second)).toISOString();
     }
     return new Date(
-      wallClockToUtcMs(time.year, time.month - 1 + 1, time.day, time.hour, time.minute, time.second, defaultTimeZone),
+      wallClockToUtcMs(time.year, time.month, time.day, time.hour, time.minute, time.second, defaultTimeZone),
     ).toISOString();
   }
   // If VTIMEZONE was registered in ICAL.TimezoneService, `toJSDate()` uses it directly.
-  if (zone && ICAL.TimezoneService.has(tzid)) {
+  if (zone && rawTzid !== 'floating' && ICAL.TimezoneService.has(tzid)) {
     return time.toJSDate().toISOString();
   }
   // Fallback: resolve IANA TZID via Node's built-in Intl.DateTimeFormat.
   return new Date(
     wallClockToUtcMs(time.year, time.month, time.day, time.hour, time.minute, time.second, tzid),
   ).toISOString();
+}
+
+function tzidParam(prop: ICAL.Property | null | undefined): string | undefined {
+  const raw = prop?.getParameter('tzid');
+  return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : undefined;
 }
 
 function stripMailto(raw: string): string {
@@ -242,7 +248,7 @@ export function parseIcsEvents(rawText: string, options: ParseIcsOptions): Calen
           continue;
         }
         if (recTime.isDate) continue; // All-day recurrence exception: drop.
-        const origIso = icalTimeToUtcIso(recTime, defaultTimeZone);
+        const origIso = icalTimeToUtcIso(recTime, defaultTimeZone, tzidParam(recIdProp));
         const key = `${uid}\0${origIso}`;
         exceptions.set(key, vevent);
         let set = exceptionKeysByUid.get(uid);
@@ -294,9 +300,11 @@ export function parseIcsEvents(rawText: string, options: ParseIcsOptions): Calen
       }
 
       const icalEvent = new ICAL.Event(vevent);
-      const startIso0 = icalTimeToUtcIso(startTime, defaultTimeZone);
+      const startTzid = tzidParam(dtstartProp);
+      const endTzid = tzidParam(vevent.getFirstProperty('dtend')) ?? startTzid;
+      const startIso0 = icalTimeToUtcIso(startTime, defaultTimeZone, startTzid);
       const endTime = icalEvent.endDate;
-      const endIso0 = endTime ? icalTimeToUtcIso(endTime, defaultTimeZone) : startIso0;
+      const endIso0 = endTime ? icalTimeToUtcIso(endTime, defaultTimeZone, endTzid) : startIso0;
       const durationMs = Math.max(0, Date.parse(endIso0) - Date.parse(startIso0));
 
       if (!icalEvent.isRecurring()) {
