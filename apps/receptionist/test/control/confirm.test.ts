@@ -32,6 +32,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   // Narrowing only: widening to guests needs a person's approval, never a typed confirmation.
   'channels.audience': { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
+  'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
   'meetings.join': { slug: 'studio', way_in: 'https://example.zoom.us/j/00000000000' },
@@ -105,6 +106,21 @@ function makeRecordingRegistry(op: AnyOperation) {
           revision: 2,
           lines: [],
           next: 'cardea channels list studio',
+        };
+      }
+      if (op.name === 'contacts.identities.unlink') {
+        return {
+          receptionist: 'studio',
+          changed: true,
+          link: {
+            account: 'ct_0123456789abcdef01234567',
+            contact: 'ct_89abcdef0123456789abcdef',
+            kind: 'scripted',
+            linked_by: 'operator',
+            linked_at: '2026-01-01T00:00:00.000Z',
+          },
+          lines: [],
+          next: 'cardea contacts identities list studio',
         };
       }
       if (op.name === 'contacts.import') {

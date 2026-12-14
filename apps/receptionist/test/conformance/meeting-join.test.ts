@@ -54,6 +54,7 @@ const DESCRIPTOR_FIELDS = new Set([
   'id',
   'capability',
   'channelKind',
+  'identity',
   'title',
   'summary',
   'firstParty',

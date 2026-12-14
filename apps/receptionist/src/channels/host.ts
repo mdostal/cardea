@@ -30,6 +30,7 @@ import {
   isStated,
   type ScreeningPolicyHandle,
 } from '../screening/index.js';
+import type { PairingFilter } from './pairing-filter.js';
 
 export type HostMode = 'screen' | 'message_only';
 
@@ -87,6 +88,12 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
+  /**
+   * The keypad side of linking a chat account to a phone (channels/pairing-filter.ts), for a session on a
+   * call. It sits between the recording and the conversation: what it says is in the transcript, and
+   * what it holds reaches neither the model nor the engine.
+   */
+  pairing?(session: { sessionId: string; contact: ContactRef; live: LiveConversation }): PairingFilter;
 }
 
 /** A `LiveConversation` as the host builds it: the contact, the mode and the opening line are always set. */
@@ -178,13 +185,18 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const live = await (deps.wrapEngine?.(calls) ?? calls).begin({ channelSessionRef, contact, mode });
 
       const openingLine = policy.openingLine(mode);
+      const pairing = deps.pairing?.({ sessionId, contact, live });
+      const handler = pairing === undefined ? live.handler : pairing.handler(live.handler);
       return Object.freeze({
         sessionId: live.sessionId,
-        handler: recording ? recording.handler(live.handler) : live.handler,
+        handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
         tick: () => live.tick(),
         outcome: () => live.outcome(),
-        noteInterrupted: (heardText: string) => live.noteInterrupted?.(heardText),
+        // The engine keeps no line of the keypad's, so an interruption of one is not about its last reply.
+        noteInterrupted: (heardText: string) => {
+          if (pairing?.spokeLast() !== true) live.noteInterrupted?.(heardText);
+        },
         noteActivity: () => live.noteActivity?.(),
         noteSpeaker: (label: string) => {
           recording?.noteSpeaker(label);

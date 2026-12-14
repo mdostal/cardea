@@ -12,6 +12,7 @@
 // adapter's own error message; nothing a party wrote is kept.
 import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversation';
 import { type ChannelContext, channelKindOf } from '../channels/kind.js';
+import type { TextPairing } from '../channels/pairing.js';
 import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
 import type { ConversationEventBus } from '../events/bus.js';
@@ -59,8 +60,10 @@ export interface ConnectedChannelsDeps {
   salt(): Promise<string>;
   /** Where the runner publishes its session notes. */
   bus?: ConversationEventBus;
-  /** The contact a platform alias belongs to; the identity until contact links exist. */
-  resolveContact?(aliasId: string): string;
+  /** The contact a platform alias belongs to (knowledge/contact-links.ts); without it, itself. */
+  resolveContact?(aliasId: string): string | Promise<string>;
+  /** Linking a chat account to a phone by a code (channels/pairing.ts). */
+  pairing?: TextPairing;
   /** Receives failures, never anything a party wrote. */
   warn?(error: unknown, message: string): void;
   /** How long a stop waits for `run` to settle before it disposes anyway; default 10 s. */
@@ -150,6 +153,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         limits: () => runnerLimits(limits),
         clock,
         resolveContact,
+        ...(deps.pairing === undefined ? {} : { pairing: deps.pairing }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: item.entry.id } }),
         onError: (error) => warn(error, 'a text channel could not deliver or record'),
       };

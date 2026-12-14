@@ -11,8 +11,8 @@ import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { withKnowledge } from './knowledge.js';
 
-const emailField = z.string().trim().toLowerCase().email().max(254);
-const phoneField = z
+export const emailField = z.string().trim().toLowerCase().email().max(254);
+export const phoneField = z
   .string()
   .trim()
   .regex(/^\+?[0-9 ().-]{3,32}$/, 'must be a phone number, such as +15555550123');

@@ -12,6 +12,8 @@ export function createOperationContext(opts: {
   confirmedVia?: ConfirmedVia;
   /** Set when an approval runs: the surface it was asked for on. */
   requestedVia?: OperationVia;
+  /** The approval that runs, when one does. */
+  approvalId?: string;
   client?: string;
   tokenId?: string;
   secrets?: ReadonlyMap<string, Secret>;
@@ -24,6 +26,7 @@ export function createOperationContext(opts: {
     via: opts.via,
     ...(opts.confirmedVia ? { confirmedVia: opts.confirmedVia } : {}),
     ...(opts.requestedVia ? { requestedVia: opts.requestedVia } : {}),
+    ...(opts.approvalId ? { approvalId: opts.approvalId } : {}),
     ...(opts.client ? { client: opts.client } : {}),
     ...(opts.tokenId ? { tokenId: opts.tokenId } : {}),
     ...(opts.secrets && opts.secrets.size > 0 ? { secrets: opts.secrets } : {}),

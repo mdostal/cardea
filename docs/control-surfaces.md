@@ -144,6 +144,9 @@ Each operation reads and writes only the named receptionist's own store (D10); t
 | `contacts.show` | `cardea contacts show <slug> (--email \| --phone \| --domain)` | `read_sensitive` | One contact with its keys and relations, each with `status` `current`, `ended` or `future` |
 | `contacts.find` | `cardea contacts find <slug> [--email] [--phone] [--domain] [--name <words>]` | `read_sensitive` | The contacts found |
 | `contacts.link` | `cardea contacts link <slug> <rel> (--email \| --phone) [--value] [--org-domain \| --org-name] [--valid-from] [--valid-to]` | `write` | The relation; `rel` is `works_at` or `relates_to_operator`, and a value outside the closed list is refused |
+| `contacts.identities.list` | `cardea contacts identities list <slug>` | `read` | The accounts on text channels that are linked to a contact: two contact ids, the kind of channel, who linked them and when. No number, address or account id |
+| `contacts.identities.link` | `cardea contacts identities link <slug> (--phone \| --email) --channel <adapter> --external-id <id>` | `admin`, approval-required | The link. Over the API and MCP only a pending approval: a wrong link shows one person what another said ([channels.md](channels.md#one-person-on-chat-and-on-the-phone)) |
+| `contacts.identities.unlink` | `cardea contacts identities unlink <slug> <account>` | `admin`, with a confirmation | The link that was undone |
 | `knowledge.public` | `cardea knowledge public <slug>` | `read_sensitive` | Exactly what a caller could hear from the receptionist: id, kind (`faq`, `offer`, `info`), title, body and date of each public entry. It reads through the same door as a conversation (`docs/memory.md`). Only operator-written text is public, so the fields are plain |
 | `doctor.fix` | `cardea doctor --fix` | `write` | Rebuilds each receptionist's public knowledge from its entries and says what changed, as `doctor` findings. It makes nothing public that was not |
 
@@ -264,7 +267,7 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 | `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
 | `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |
 
-`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary` is a protected key of `settings.set`, so over the API and MCP it only creates a pending approval.
+`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary` and `identity.self_pairing` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval.
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
@@ -335,7 +338,7 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
 
 ## Approval-required operations and `cardea approve`
 
-Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), linking a chat account to a phone contact (`contacts.identities.link`), letting people do that themselves (`identity.self_pairing`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).

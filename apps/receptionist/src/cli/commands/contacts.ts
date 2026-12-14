@@ -9,6 +9,11 @@ import {
   contactsShowOperation,
 } from '../../operations/ops/contacts.js';
 import { contactsImportOperation } from '../../operations/ops/contacts-import.js';
+import {
+  contactsIdentitiesLinkOperation,
+  contactsIdentitiesListOperation,
+  contactsIdentitiesUnlinkOperation,
+} from '../../operations/ops/contacts-links.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const email = { flags: '--email <email>', field: 'email', description: 'the email address' } as const;
@@ -56,6 +61,24 @@ export function registerCommands(program: Command): void {
       { flags: '--valid-from <date>', field: 'valid_from', description: 'YYYY-MM-DD the relation began' },
       { flags: '--valid-to <date>', field: 'valid_to', description: 'YYYY-MM-DD the relation ended' },
     ],
+  });
+  const identities = contacts
+    .command('identities')
+    .description('Link accounts on text channels to the people who call, and undo it.');
+  registerOperationCommand(identities, contactsIdentitiesListOperation, { name: 'list', arguments: [slugArg] });
+  registerOperationCommand(identities, contactsIdentitiesLinkOperation, {
+    name: 'link',
+    arguments: [slugArg],
+    options: [
+      phone,
+      email,
+      { flags: '--channel <adapter>', field: 'channel', description: 'the text channel, for example channel.example' },
+      { flags: '--external-id <id>', field: 'external_id', description: "the person's account id on that channel" },
+    ],
+  });
+  registerOperationCommand(identities, contactsIdentitiesUnlinkOperation, {
+    name: 'unlink',
+    arguments: [slugArg, { name: 'account', field: 'account', description: 'the account id that list shows' }],
   });
   registerOperationCommand(contacts, contactsImportOperation, {
     name: 'import',

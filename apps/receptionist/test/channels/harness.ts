@@ -9,6 +9,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createChannelsServices } from '../../src/core/channels-services.js';
 import { createConnectedChannels } from '../../src/core/connected-channels.js';
+import { createContactLinksServices } from '../../src/core/contact-links.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices, TerminalSecretField } from '../../src/operations/types.js';
@@ -69,6 +70,7 @@ export async function channelsHome(
     stopWaitMs: 1_000,
   });
   services = {
+    contactLinks: createContactLinksServices({ registry: h.mechanism.registry }),
     channels: createChannelsServices({
       registry: h.mechanism.registry,
       settings: h.service,

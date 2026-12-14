@@ -138,6 +138,15 @@ export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave'] as const;
 export type MeetingAction = (typeof MEETING_ACTIONS)[number];
 
 /**
+ * A channel identity was linked to a contact, or a link was undone, or a pairing code was asked for or
+ * refused (channels plan 4.4). The row names contact ids and a closed action; never a phone number, an
+ * account id or a code. Actor `operator` is an approved or confirmed command, `system` a pairing.
+ */
+export const CONTACT_LINK_ACTION = 'contact_link_action';
+export const CONTACT_LINK_ACTIONS = ['linked', 'unlinked', 'code_issued', 'code_refused', 'pairing_paused'] as const;
+export type ContactLinkAction = (typeof CONTACT_LINK_ACTIONS)[number];
+
+/**
  * One person was erased, or the retention sweep ran (m5-forget-export-retention). The row holds the time
  * and how many rows of each kind were deleted; never who, and no id of what was erased.
  */
@@ -172,6 +181,7 @@ export const AUDIT_KINDS = [
   TAKEOVER_ACTION,
   PUBLIC_ENTRY_DROPPED,
   MEETING_ACTION,
+  CONTACT_LINK_ACTION,
   ...DATA_HANDLING_AUDIT_KINDS,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
@@ -212,6 +222,9 @@ const opaqueId = z.uuid();
 
 /** A record or adapter id (a call, message, runtime or model id): no spaces, no free text. */
 const typedId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
+
+/** A derived contact id: a hash, never an address. */
+const contactIdField = z.string().regex(/^ct_[0-9a-f]{24}$/);
 
 /** A session id: an id, never free text (the shape of an event id). */
 const sessionId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
@@ -256,6 +269,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
+  [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],
@@ -383,6 +397,16 @@ const auditRow = z
       /** The meeting. */
       subjectId: opaqueId,
       action: z.enum(MEETING_ACTIONS),
+      surface: z.enum(AUDIT_SURFACES).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal(CONTACT_LINK_ACTION),
+      ...base,
+      /** The identity on the channel, or the phone contact that keyed a refused code. */
+      subjectId: contactIdField,
+      /** The contact it was linked to or unlinked from. */
+      contactId: contactIdField.optional(),
+      action: z.enum(CONTACT_LINK_ACTIONS),
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),
     z.strictObject({
@@ -553,6 +577,14 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.subjectId, r.action, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.kind === CONTACT_LINK_ACTION) {
+    // The `contact_id` column exists from receptionist migration 0013 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, contact_id, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId, r.contactId ?? null, r.action, r.surface ?? null, ...meta],
     );
     return;
   }

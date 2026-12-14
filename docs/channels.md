@@ -62,6 +62,44 @@ cardea settings set studio notices.include_summary true   # a person confirms at
 
 This is a protected setting: at a terminal a person confirms it, and over the API or MCP `settings.set` only creates a pending approval. With it on, the summary is sent as plain text: control and direction characters become spaces and it is cut at 500 characters.
 
+## One person on chat and on the phone
+
+Cardea keeps what it remembers about a person by contact. An account on a text channel and a phone number are two contacts until they are linked. There are two ways to link them, and nothing anybody writes or says is one of them: a number, a name, an address or a claim in a message changes nothing.
+
+**You link them.** A person has to confirm it at the terminal. Over the API and MCP it only creates a pending approval.
+
+```
+cardea contacts identities link studio --phone +12025550147 --channel channel.slack --external-id T0EXAMPLE:U0EXAMPLE
+cardea contacts identities list studio
+cardea contacts identities unlink studio <account>    # the account id that list shows
+```
+
+On Slack the account id is the workspace id and the member id with a colon between them. An email address (`--email`) works in place of the number.
+
+**They prove it themselves.** This is off until you turn it on at the terminal with `cardea settings set studio identity.self_pairing true`. Then:
+
+1. The person writes `link` in the chat and gets a six-digit code. It works once, for 10 minutes.
+2. They call from their phone and press star and the code.
+3. They hear that someone with a chat account asked to link it to this phone, and press 1 to agree. Anything else, or 20 seconds of nothing, links nothing and uses up the code.
+4. They get a message in the chat, and you get a notice. Either of you can undo it: they write `unlink`, you run the command in the notice.
+
+The code never reaches the model, and it is not in the transcript, an event or the audit log. It is stored only as a keyed hash. Both sides have to be confirmed by their provider, so a caller id that the carrier does not attest is refused. Accounts that are not a person's are never offered this.
+
+| Limit | Value |
+|---|---|
+| Codes one account may ask for | 10 a day |
+| Wrong codes from one phone | 5 a day |
+| Wrong codes for the receptionist | 20 an hour; then linking pauses for an hour, for everybody |
+
+### What a link does
+
+- From the next conversation on, the account reads and writes the memory of the phone's contact. A conversation that is open stays as it began.
+- Nothing written before is moved. What the account wrote earlier is not read through the link, and comes back if you unlink.
+- What is written during a link stays with the phone's contact after an unlink.
+- It never raises how far a contact is trusted. That is always what the channel of the conversation says.
+- It holds for one receptionist only. Cardea stores two derived ids, not the number or the account id.
+- Erasing a person (`cardea contacts forget`) erases their linked accounts too, with what they wrote before the link.
+
 ## Text limits
 
 The `text` key sets the limits of text conversations. Each is an ordinary setting (`cardea settings set studio text.idle_minutes 60`) and none can go above its hard bound:
@@ -88,6 +126,9 @@ The `text` key sets the limits of text conversations. Each is an ordinary settin
 | `channels.connect` | approval-required | `admin` |
 | `channels.audience` | approval-required to `guests`; confirmed to `operator_only` | `admin` |
 | `channels.disconnect` | confirmed | `admin` |
+| `contacts.identities.list` | read | `read` |
+| `contacts.identities.link` | approval-required | `admin` |
+| `contacts.identities.unlink` | confirmed | `admin` |
 
 [control-surfaces.md](control-surfaces.md#channels) has the surface details.
 
@@ -102,7 +143,7 @@ Platform code writes `MessageChannelParts` and nothing else. An adapter only tra
 | Member | What it is |
 |---|---|
 | `traits` | `{ kind: 'message', features }`. Features are `text` plus any of `threads`, `edits` and `progress`. |
-| `identity` | `{ kind, assurance, selfPairing }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. |
+| `identity` | `{ kind, assurance, selfPairing }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. `selfPairing` says the accounts are people's, who may link one to their phone by a code. A descriptor that also declares `identity: { kind, normalise }` lets an operator name an account in `contacts.identities.link`; `normalise` turns what they typed into the platform's own spelling. |
 | `limits.maxTextLength` | The platform's own cap on one message. |
 | `listen(sink, signal)` | Reports `InboundEvent`s to `sink` until `signal` aborts or the adapter is disposed. |
 | `deliver(thread, text)` | Posts one message to a thread. The text has already passed the output guard. |

@@ -38,6 +38,8 @@ export interface NoticeDeps {
 }
 
 export interface NoticeDispatcher {
+  /** Sends one fixed line about this receptionist to the same channels; never rejects. */
+  tell(slug: string, text: string): Promise<void>;
   /** Resolves once every notice begun so far has been sent or has failed (tests, drain). */
   settled(): Promise<void>;
   close(): void;
@@ -77,11 +79,36 @@ export function noticeText(
 export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
   const pending = new Set<Promise<void>>();
 
-  const send = async (event: ConversationEvent, kind: 'message_taken' | 'needs_attention'): Promise<void> => {
-    const slug = event.scopeId;
-    const targets = (deps.channelsOf(slug)?.running('operator_only') ?? []).filter(
+  const targetsOf = (slug: string) =>
+    (deps.channelsOf(slug)?.running('operator_only') ?? []).filter(
       ({ instance }) => typeof instance.notify === 'function',
     );
+
+  const deliver = async (slug: string, targets: ReturnType<typeof targetsOf>, text: string): Promise<void> => {
+    await Promise.all(
+      targets.map(async ({ id, instance }) => {
+        try {
+          await instance.notify?.({ text });
+        } catch (error) {
+          // The adapter's error, never the notice: the notice may hold the summary.
+          deps.warn(
+            { receptionist: slug, channel: id, error: error instanceof Error ? error.name : 'error' },
+            'notice not sent',
+          );
+        }
+      }),
+    );
+  };
+
+  const follow = (job: Promise<void>): Promise<void> => {
+    const settledJob = job.catch(() => undefined);
+    pending.add(settledJob);
+    return settledJob.finally(() => void pending.delete(settledJob));
+  };
+
+  const send = async (event: ConversationEvent, kind: 'message_taken' | 'needs_attention'): Promise<void> => {
+    const slug = event.scopeId;
+    const targets = targetsOf(slug);
     if (targets.length === 0) return;
     let summary: string | undefined;
     const messageId = event.type === 'session.ended' ? event.data.messageId : undefined;
@@ -101,31 +128,17 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
         : `${base.replace(/\/$/, '')}/ui/${
             kind === 'message_taken' || callId === undefined ? 'messages' : `calls/${encodeURIComponent(callId)}`
           }`;
-    const text = noticeText(kind, event, link, summary);
-    await Promise.all(
-      targets.map(async ({ id, instance }) => {
-        try {
-          await instance.notify?.({ text });
-        } catch (error) {
-          // The adapter's error, never the notice: the notice may hold the summary.
-          deps.warn(
-            { receptionist: slug, channel: id, error: error instanceof Error ? error.name : 'error' },
-            'notice not sent',
-          );
-        }
-      }),
-    );
+    await deliver(slug, targets, noticeText(kind, event, link, summary));
   };
 
   const unsubscribe = deps.bus.subscribeAll((event) => {
     const kind = noticeKind(event);
     if (kind === undefined) return;
-    const job = send(event, kind).catch(() => undefined);
-    pending.add(job);
-    void job.finally(() => pending.delete(job));
+    void follow(send(event, kind));
   });
 
   return {
+    tell: (slug, text) => follow(deliver(slug, targetsOf(slug), text)),
     async settled() {
       while (pending.size > 0) await Promise.all([...pending]);
     },

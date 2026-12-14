@@ -53,6 +53,8 @@ describe('audit (B2.5)', () => {
       ['token_id', 'TEXT'],
       // How much an erase or a retention sweep deleted (0010_audit_counts.sql).
       ['counts_json', 'TEXT'],
+      // The contact an account was linked to or unlinked from (0013_contact_links.sql).
+      ['contact_id', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -80,6 +82,7 @@ describe('audit (B2.5)', () => {
         via: 'cli',
         client: null,
         counts_json: null,
+        contact_id: null,
         token_id: null,
       },
     ]);
