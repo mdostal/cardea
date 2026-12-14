@@ -173,7 +173,8 @@ export function instanceServices(
   // The settings services check an adapter choice against this mechanism's registry.
   const settingsServices = createSettingsServices({ registry: mechanism.registry });
   const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = settingsServices;
-  const { showAnswerRules, previewAnswerRules, setAnswerRules } = settingsServices;
+  const { showAnswerRules, previewAnswerRules, setAnswerRules, previewAccountRules, setAccountRules } =
+    settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
@@ -237,6 +238,8 @@ export function instanceServices(
     showAnswerRules,
     previewAnswerRules,
     setAnswerRules,
+    previewAccountRules,
+    setAccountRules,
     // Without the running side: a change here is read by the running service within seconds.
     channels: createChannelsServices({
       registry: mechanism.registry,

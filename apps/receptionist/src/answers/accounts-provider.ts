@@ -1,0 +1,121 @@
+// Per-caller account answers provider for `internal-call-centre` receptionists (M5-T, plan 4.8).
+// Reads only the keys listed in `response_rules.accounts.keys` for the contact on the line, using
+// the contact id and assurance from the channel adapter only (never from caller text).
+// Below `min_assurance`, adds a `system_notice` part stating the caller is not verified and account
+// details must not be discussed.
+import { type ContactAssurance, type ContactRef, type ContentPart, memoryPart } from '@cardea/conversation';
+import type { MemoryCapability } from '../calls/memory-seam.js';
+import { type AccountAssurance, type AccountRules, accountRulesOf } from './account-rules.js';
+
+/** Maximum characters per rendered account value. */
+export const ACCOUNT_VALUE_MAX_CHARS = 200;
+/** Maximum total characters for the account information memory part. */
+export const ACCOUNTS_MAX_CHARS = 2000;
+
+export const ACCOUNT_PART_HEADER = 'account information for this caller';
+export const UNVERIFIED_ACCOUNT_NOTICE =
+  'Caller is not verified at the required assurance level: account details must not be discussed on this call. Offer to take a message instead.';
+
+const ASSURANCE_RANK: Readonly<Record<ContactAssurance, number>> = Object.freeze({
+  claimed: 0,
+  carrier_attested: 1,
+  verified: 2,
+});
+
+/** True when `actual` assurance meets or exceeds the configured `floor`. */
+export function meetsAssurance(actual: ContactAssurance, floor: AccountAssurance): boolean {
+  return ASSURANCE_RANK[actual] >= ASSURANCE_RANK[floor];
+}
+
+export interface AccountSettings {
+  type?: unknown;
+  level?: unknown;
+  response_rules?: unknown;
+}
+
+export interface AccountsProviderDeps {
+  memory: Pick<MemoryCapability, 'get'>;
+  settings(): Promise<AccountSettings>;
+}
+
+export interface AccountsProvider {
+  /** True when the accounts block is configured and responding is enabled for this receptionist. */
+  isActive(): Promise<boolean>;
+  /**
+   * Returns the account context parts for `contact` (from the channel adapter only):
+   * - when assurance >= `min_assurance`: one `memory` part with allowed keys (if any exist)
+   * - when assurance < `min_assurance`: one `system_notice` part forbidding account discussion
+   * - when account answers are not active: empty array
+   */
+  contextFor(contact: ContactRef): Promise<readonly ContentPart[]>;
+}
+
+function activeAccountRules(settings: AccountSettings): AccountRules | undefined {
+  if (settings.type !== 'internal-call-centre') return undefined;
+  if (settings.level !== 'responding') return undefined;
+  const rules = settings.response_rules;
+  if (typeof rules !== 'object' || rules === null) return undefined;
+  if ((rules as Record<string, unknown>).may_respond !== true) return undefined;
+  const accounts = accountRulesOf(rules);
+  return accounts === undefined || accounts.keys.length === 0 ? undefined : accounts;
+}
+
+function renderValue(value: unknown): string {
+  const raw = typeof value === 'string' ? value : JSON.stringify(value);
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters from rendered account values
+  const cleaned = (raw ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned.length > ACCOUNT_VALUE_MAX_CHARS ? cleaned.slice(0, ACCOUNT_VALUE_MAX_CHARS) : cleaned;
+}
+
+export function createAccountsProvider(deps: AccountsProviderDeps): AccountsProvider {
+  const stored = async (): Promise<AccountSettings> => {
+    try {
+      return await deps.settings();
+    } catch {
+      return {};
+    }
+  };
+
+  return Object.freeze({
+    async isActive(): Promise<boolean> {
+      return activeAccountRules(await stored()) !== undefined;
+    },
+
+    async contextFor(contact: ContactRef): Promise<readonly ContentPart[]> {
+      const rules = activeAccountRules(await stored());
+      if (rules === undefined) return [];
+
+      if (!meetsAssurance(contact.assurance, rules.min_assurance)) {
+        return [
+          Object.freeze({
+            type: 'text' as const,
+            text: UNVERIFIED_ACCOUNT_NOTICE,
+            origin: 'system_notice' as const,
+          }),
+        ];
+      }
+
+      const lines: string[] = [ACCOUNT_PART_HEADER];
+      let total = ACCOUNT_PART_HEADER.length;
+
+      for (const key of rules.keys) {
+        const value = await deps.memory.get(key, { contact });
+        if (value === undefined) continue;
+        const rendered = renderValue(value);
+        const line = `${key}: ${rendered}`;
+        if (total + 1 + line.length > ACCOUNTS_MAX_CHARS) {
+          const remaining = ACCOUNTS_MAX_CHARS - total - 1;
+          if (remaining > 0) {
+            lines.push(line.slice(0, remaining));
+          }
+          break;
+        }
+        lines.push(line);
+        total += 1 + line.length;
+      }
+
+      if (lines.length === 1) return [];
+      return [memoryPart(lines.join('\n'))];
+    },
+  });
+}

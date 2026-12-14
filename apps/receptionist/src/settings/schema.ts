@@ -6,6 +6,7 @@
 // changes either of them (B5.24, B5.27); see the settings service and src/settings/safety.ts.
 import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
+import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 
 export const SETTINGS_VERSION = 1;
@@ -63,6 +64,10 @@ const responseRules = z
         });
       } else if (name === ANSWERS_BLOCK) {
         for (const issue of AnswerRulesSchema.safeParse(block).error?.issues ?? []) {
+          ctx.addIssue({ code: 'custom', path: [name, ...issue.path], message: issue.message });
+        }
+      } else if (name === ACCOUNTS_BLOCK) {
+        for (const issue of AccountRulesSchema.safeParse(block).error?.issues ?? []) {
           ctx.addIssue({ code: 'custom', path: [name, ...issue.path], message: issue.message });
         }
       }

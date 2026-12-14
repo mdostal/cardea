@@ -4,6 +4,7 @@
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
+import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
@@ -326,6 +327,8 @@ export type AnswerRulesShowResult =
       /** True when the level, `may_respond` and the rules together let it answer. */
       answering: boolean;
       answers: AnswerRules | null;
+      accounts: AccountRules | null;
+      accounts_note: string | null;
     }
   | { ok: false; reason: string };
 
@@ -344,6 +347,17 @@ export interface AnswerRuleSettings {
   setAnswerRules(
     home: HomePath,
     input: { slug: Slug; change: AnswerRulesChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  /** What an accounts rule change would widen; changes nothing. */
+  previewAccountRules(
+    home: HomePath,
+    input: { slug: Slug; change: AccountRulesChange },
+  ): Promise<{ ok: true; widens: readonly string[] } | { ok: false; reason: string }>;
+  /** Changes `response_rules.accounts` for an `internal-call-centre` receptionist. */
+  setAccountRules(
+    home: HomePath,
+    input: { slug: Slug; change: AccountRulesChange },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
 }

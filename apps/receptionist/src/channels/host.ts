@@ -12,13 +12,16 @@
 import {
   type Clock,
   type ContactRef,
+  type ContentPart,
   type ConversationLimits,
   type ConversationMonitor,
   type LlmAdapter,
   LlmError,
   type OutputGuard,
   type ScriptedLines,
+  type Turn,
 } from '@cardea/conversation';
+import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
@@ -30,6 +33,8 @@ import {
   isStated,
   type ScreeningPolicyHandle,
 } from '../screening/index.js';
+import type { TypeId } from '../settings/schema.js';
+import { behaviourOf } from '../types/behaviour.js';
 
 export type HostMode = 'screen' | 'message_only';
 
@@ -61,6 +66,10 @@ export interface ConversationHostDeps {
    * takes a message answers nothing.
    */
   answers?: AnswersProvider;
+  /** Per-caller account answers provider (src/answers/accounts-provider.ts) for `internal-call-centre`. */
+  accounts?: AccountsProvider;
+  /** Returns the receptionist's type id; consulted via `behaviourOf` to decide knowledge behaviour. */
+  receptionistType?(): Promise<TypeId>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   clock: Clock;
@@ -129,8 +138,34 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
-      const started = await deps.answers?.atStart();
-      const answering = mode === 'screen' ? started?.answering : undefined;
+      const type = deps.receptionistType === undefined ? undefined : await deps.receptionistType();
+      const knowledge = type === undefined ? 'public' : behaviourOf(type).knowledge;
+      const started = knowledge === 'none' ? undefined : await deps.answers?.atStart();
+      const publicAnswering = mode === 'screen' && knowledge !== 'none' ? started?.answering : undefined;
+      const accountsActive =
+        mode === 'screen' && knowledge === 'account' && deps.accounts !== undefined
+          ? await deps.accounts.isActive()
+          : false;
+      const answering: AnsweringRules | undefined =
+        publicAnswering === undefined && !accountsActive
+          ? undefined
+          : {
+              ...(publicAnswering === undefined ? {} : { whenUnknown: publicAnswering.whenUnknown }),
+              ...(accountsActive ? { accounts: true } : {}),
+            };
+      const contextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
+        knowledge === 'none' || answering === undefined
+          ? undefined
+          : async (turn: Turn): Promise<readonly ContentPart[]> => {
+              const parts: ContentPart[] = [];
+              if (accountsActive && deps.accounts !== undefined) {
+                parts.push(...(await deps.accounts.contextFor(contact)));
+              }
+              if (publicAnswering !== undefined && deps.answers !== undefined) {
+                parts.push(...(await deps.answers.context(turn)));
+              }
+              return parts;
+            };
       const policy = makePolicy(effective, answering);
       const rules = policy.rules();
       const sessionId = deps.newId();
@@ -161,7 +196,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           acceptFact: (_key, value, said) => isStated(value, said),
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),
-          ...(answering && deps.answers ? { context: deps.answers.context } : {}),
+          ...(contextHook === undefined ? {} : { context: contextHook }),
           monitor,
           scriptedLines: hostScriptedLines(config),
           protectedTexts: [rules.text],

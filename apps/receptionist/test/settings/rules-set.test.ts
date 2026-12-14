@@ -15,6 +15,7 @@ const prompt = { confirm: async () => true };
 
 async function surfaces() {
   const h = await settingsHome();
+  await h.run(['settings', 'set', 'studio', 'type', 'full'], prompt);
   const deps = { home: h.home, services: h.service as never };
   const approvals = createTerminalApprovals({ ...deps, ops: operations });
   const app = createOperatorServer({
@@ -126,6 +127,7 @@ describe('M5.45 settings.rules.set', () => {
 
   it('works from the command line, and says what callers hear', async () => {
     const h = await settingsHome();
+    await h.run(['settings', 'set', 'studio', 'type', 'full'], prompt);
     const set = ['settings', 'rules', 'set', 'studio', 'answers'];
     const shown: string[] = [];
     const person = {
