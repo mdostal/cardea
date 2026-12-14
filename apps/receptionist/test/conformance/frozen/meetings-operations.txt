@@ -1,0 +1,881 @@
+[
+  {
+    "name": "meetings.approve",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.decline",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.join",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "way_in": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "slug",
+        "way_in"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.joiners.add",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "admin"
+    ],
+    "mutates": true,
+    "approval": true,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^channel\\.[a-z0-9][a-z0-9_-]*$"
+        },
+        "settings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "slug",
+        "adapter"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receptionist",
+        "adapter",
+        "changed",
+        "revision",
+        "next"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.joiners.remove",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "admin"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": true,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^channel\\.[a-z0-9][a-z0-9_-]*$"
+        }
+      },
+      "required": [
+        "slug",
+        "adapter"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receptionist",
+        "adapter",
+        "changed",
+        "revision",
+        "next"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.leave",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "handed_over": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "held",
+            "scheduled",
+            "declined",
+            "joining",
+            "in_meeting",
+            "ended",
+            "missed",
+            "cancelled",
+            "skipped",
+            "failed"
+          ]
+        },
+        "changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.list",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "meetings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "invitation",
+                  "operator"
+                ]
+              },
+              "starts_at": {
+                "type": "string"
+              },
+              "ends_at": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "held",
+                  "scheduled",
+                  "declined",
+                  "joining",
+                  "in_meeting",
+                  "ended",
+                  "missed",
+                  "cancelled",
+                  "skipped",
+                  "failed"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "platform": {
+                "type": "string",
+                "enum": [
+                  "zoom",
+                  "google_meet",
+                  "teams",
+                  "webex",
+                  "unknown"
+                ]
+              },
+              "way_in": {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "dial_in",
+                  "both",
+                  "none"
+                ]
+              },
+              "joiner": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organiser": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "origin",
+              "starts_at",
+              "ends_at",
+              "state",
+              "reason",
+              "platform",
+              "way_in",
+              "joiner",
+              "title",
+              "organiser"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "meetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.open",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": false
+    },
+    "scopes": [
+      "read_sensitive"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "digits": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "link",
+        "number",
+        "digits"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.show",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "read"
+    ],
+    "mutates": false,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        }
+      },
+      "required": [
+        "slug",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "meeting": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string",
+              "enum": [
+                "invitation",
+                "operator"
+              ]
+            },
+            "starts_at": {
+              "type": "string"
+            },
+            "ends_at": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "held",
+                "scheduled",
+                "declined",
+                "joining",
+                "in_meeting",
+                "ended",
+                "missed",
+                "cancelled",
+                "skipped",
+                "failed"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "platform": {
+              "type": "string",
+              "enum": [
+                "zoom",
+                "google_meet",
+                "teams",
+                "webex",
+                "unknown"
+              ]
+            },
+            "way_in": {
+              "type": "string",
+              "enum": [
+                "link",
+                "dial_in",
+                "both",
+                "none"
+              ]
+            },
+            "joiner": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "organiser": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "link": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "held",
+                      "scheduled",
+                      "declined",
+                      "joining",
+                      "in_meeting",
+                      "ended",
+                      "missed",
+                      "cancelled",
+                      "skipped",
+                      "failed"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "reason",
+                  "at"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "origin",
+            "starts_at",
+            "ends_at",
+            "state",
+            "reason",
+            "platform",
+            "way_in",
+            "joiner",
+            "title",
+            "organiser",
+            "link",
+            "number",
+            "history"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "meeting"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "meetings.sync",
+    "surfaces": {
+      "cli": true,
+      "api": true,
+      "mcp": true
+    },
+    "scopes": [
+      "write"
+    ],
+    "mutates": true,
+    "approval": false,
+    "confirmed": false,
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "receptionist": {
+          "type": "string"
+        },
+        "read_at": {
+          "type": "string"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "meetings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "held",
+              "scheduled",
+              "declined",
+              "joining",
+              "in_meeting",
+              "ended",
+              "missed",
+              "cancelled",
+              "skipped",
+              "failed"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "required": [
+        "receptionist",
+        "read_at",
+        "complete",
+        "changed",
+        "meetings"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

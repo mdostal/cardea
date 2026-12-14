@@ -1,0 +1,43 @@
+export interface MeetingUtterance {
+  text: string;
+  speaker?: string;
+  kind?: 'speech' | 'chat';
+}
+
+export interface JoinRequest {
+  meetingId: string;
+  target: MeetingJoinTarget;
+  signal: AbortSignal;
+  onWaiting: () => void;
+}
+
+export interface MeetingRecorder {
+  start(meetingId: string): Promise<{ recordingId: string }>;
+  stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
+export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached: 'no' };
+
+export type PolicyReason = (typeof POLICY_REASONS)[number];
+
+onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
+
+close: fn<() => Promise<void>>(),
+
+onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
+
+speak: fn<(text: string) => Promise<void>>(),
+
+interrupt: fn<() => void>(),
+
+attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
+
+speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
+
+forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
+
+canJoin: fn<(target: MeetingJoinTarget) => boolean>(),
+
+join: fn<(req: JoinRequest) => Promise<JoinResult>>(),
+
+leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),

@@ -247,9 +247,10 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
 
   /** Ends a session once: the closing line if a limit ended it between turns, then the record. */
   function end(session: Session, how: EndHow): Promise<CallOutcome> {
-    session.ended ??= (async () => {
-      timers.clearTimeout(session.idle);
-      if (sessions.get(session.key) === session) sessions.delete(session.key);
+    if (session.ended !== undefined) return session.ended;
+    timers.clearTimeout(session.idle);
+    if (sessions.get(session.key) === session) sessions.delete(session.key);
+    session.ended = Promise.resolve().then(async () => {
       for (const pending of session.queue.splice(0)) {
         refs.delete(`${session.thread.id}\u0000${pending.messageRef}`);
         answered({ thread: session.thread, messageRef: pending.messageRef }, TEXT_LINES.unavailable);
@@ -259,7 +260,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         await deliver(session.thread, outcome.finalLine);
       }
       return session.live.finish(how);
-    })();
+    });
     track(session.ended).catch(failed);
     return session.ended;
   }

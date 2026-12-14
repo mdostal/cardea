@@ -1,6 +1,6 @@
 # Meetings
 
-The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today a receptionist with a [calendar](calendar.md) reads its invitations and [goes to the meetings by itself](#how-an-invitation-becomes-a-join), one with a phone number [joins them by dialling in](#joining-by-phone), and one with a [browser bot on your machine](#joining-by-link-with-a-browser-bot) or a [paid hosted bot](#joining-by-link-with-a-hosted-bot) joins them by their link. You can also send it into a meeting with `cardea meetings join`. An invitation that has only a link is not joined by a receptionist without such a bot.
+The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. [first-meeting.md](first-meeting.md) is the short walk from a fresh install to the first one; this page is the reference, and [handoff-epic-3.md](handoff-epic-3.md) lists what has not been tried with a real meeting service. A receptionist with a [calendar](calendar.md) reads its invitations and [goes to the meetings by itself](#how-an-invitation-becomes-a-join), one with a phone number [joins them by dialling in](#joining-by-phone), and one with a [browser bot on your machine](#joining-by-link-with-a-browser-bot) or a [paid hosted bot](#joining-by-link-with-a-hosted-bot) joins them by their link. You can also send it into a meeting with `cardea meetings join`. An invitation that has only a link is not joined by a receptionist without such a bot.
 
 ## Seeing and deciding meetings
 
@@ -112,7 +112,7 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 ### What is stored, and for how long
 
 - **Title and organiser are text from outside.** They come back under `untrusted` from the API and MCP, and are never model input, never in a log line and never in an event.
-- **The link and the digits** are in a table of their own. `list` and `show` give the platform and the last two digits of the number; only `meetings.open` returns the rest. They are deleted as soon as the meeting is over, declined, skipped, missed or cancelled, and they are left out of every backup, so a restored receptionist cannot join a meeting from its backup.
+- **The link and the digits** are in a table of their own. `list` and `show` give the platform and the last two digits of the number; only `meetings.open` returns the rest. They are deleted as soon as the meeting is over, declined, skipped, missed or cancelled, and they are left out of every backup, so a restored receptionist cannot join a meeting from its backup. What was deleted can stay readable in the database's write-ahead log, a file beside it with the same permissions, until later writes take its place; it is gone when `cardea start` is stopped.
 - **Nothing is encrypted at rest.** A meeting's title, its organiser and, until it is over, its link are in the receptionist's own database file, which only your user account can read. Use disk encryption if that is not enough.
 - **`meetings.keep_days`** after its end, a meeting is deleted with its history by the daily sweep (`cardea retention run`).
 - **Erasing a person** with `cardea contacts forget <slug> --email <address>` also deletes the meetings that address organised, with their links and history. The audit row holds counts only. The conversations the receptionist had in those meetings are with other people and are kept until those people are erased or the retention period ends.
@@ -306,7 +306,7 @@ Before anything is asked, Cardea says who will hear the meeting and what it cost
 It needs:
 
 - **A voice** (`cardea settings wizard studio tts`). The service does not speak; it plays what the receptionist's own voice says.
-- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already.
+- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already; a quick tunnel gets its address with the first `cardea start`.
 - **The right region.** An account belongs to one region. The default is `us-west-2`; for another one pass `--settings <file>` with `{"region": "eu-central-1"}` (or `us-east-1`, `ap-northeast-1`).
 
 `cardea doctor` says when the key, the voice or the public address is missing. It asks the service nothing. `cardea meetings joiners remove studio channel.meet-hosted` deletes both values.
@@ -337,7 +337,7 @@ It needs:
 
 ## Settings
 
-Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-calendar-contract-ics`, `j3-meetings-store-policy-ops`, `j3-meeting-join-contract`, `j3-dial-in-join`, `j3-invite-auto-join` and `j3-meeting-screening` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
+Each receptionist has its own meeting settings. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
 
 ```bash
 cardea settings show studio                                             # every key, with its value
@@ -347,27 +347,27 @@ cardea settings set studio meetings.sync_minutes 10
 
 A **protected** key widens what an invitation can do, what it can cost, or who hears the meeting. Only a person answering the prompt in a terminal changes one, in either direction. `--yes` does not apply, and over the operator API or MCP `settings.set` only creates a pending approval (see [control-surfaces.md](control-surfaces.md)).
 
-| Key | Default | What it may be | Protected | What it does | Acts from story |
-|---|---|---|---|---|---|
-| `meetings.auto_join` | `trusted_organisers` | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. | `j3-meetings-store-policy-ops` |
-| `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. | `j3-meetings-store-policy-ops` |
-| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). Other events are never stored. | `j3-calendar-contract-ics` |
-| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation. | `j3-calendar-contract-ics` |
-| `meetings.operator_address` | none | an email address, or `none` | no | The address people invite *you* with. When a meeting lists it, you are not fetched into it, and the receptionist speaks only when spoken to. | `j3-meeting-screening` |
-| `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. | `j3-meetings-store-policy-ops` |
-| `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. | `j3-meeting-join-contract` |
-| `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. | `j3-meeting-screening` |
-| `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. | `j3-meeting-screening` |
-| `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. | `j3-dial-in-join` |
-| `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. | `j3-dial-in-join` |
-| `meetings.sync_minutes` | 5 | 1 to 60 | no | How often the calendar is read. | `j3-invite-auto-join` |
-| `meetings.join_before_seconds` | 30 | 0 to 600 | no | How long before the start the receptionist joins. | `j3-invite-auto-join` |
-| `meetings.late_join_minutes` | 10 | 0 to 60 | no | How long after the start it still joins; after that the meeting is missed. | `j3-invite-auto-join` |
-| `meetings.admit_wait_seconds` | 300 | 30 to 900 | no | How long it waits to be let in. | `j3-meeting-join-contract` |
-| `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. | `j3-meeting-screening` |
-| `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. | `j3-meeting-screening` |
-| `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. | `j3-meetings-store-policy-ops` |
-| `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. | `j3-meetings-store-policy-ops` |
+| Key | Default | What it may be | Protected | What it does |
+|---|---|---|---|---|
+| `meetings.auto_join` | `trusted_organisers` | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. |
+| `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. |
+| `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). Other events are never stored. |
+| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation. |
+| `meetings.operator_address` | none | an email address, or `none` | no | The address people invite *you* with. When a meeting lists it, you are not fetched into it, and the receptionist speaks only when spoken to. |
+| `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. |
+| `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
+| `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
+| `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
+| `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
+| `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |
+| `meetings.sync_minutes` | 5 | 1 to 60 | no | How often the calendar is read. |
+| `meetings.join_before_seconds` | 30 | 0 to 600 | no | How long before the start the receptionist joins. |
+| `meetings.late_join_minutes` | 10 | 0 to 60 | no | How long after the start it still joins; after that the meeting is missed. |
+| `meetings.admit_wait_seconds` | 300 | 30 to 900 | no | How long it waits to be let in. |
+| `meetings.operator_wait_seconds` | 120 | 30 to 600 | no | How long it waits for you after asking you to join. |
+| `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. |
+| `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
+| `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
 
 The audit records a change of a setting with its value before and after. For `meetings.invite_address`, `meetings.operator_address` and `meetings.trusted_organisers` it records only that the key changed, never an address. Addresses are kept in lower case and must be plain ASCII, so an address that only looks like a trusted one is never taken for it.
 

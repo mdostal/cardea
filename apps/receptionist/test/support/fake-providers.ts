@@ -19,6 +19,7 @@ import type {
 } from '@cardea/conversation';
 import { vi } from 'vitest';
 import { CALENDAR_CALDAV_ID, calendarCaldavDescriptor } from '../../src/adapters/calendar/caldav/index.js';
+import { CALENDAR_GOOGLE_ID, calendarGoogleDescriptor } from '../../src/adapters/calendar/google/index.js';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/fetch.js';
 import { CALENDAR_ICS_FEED_ID, calendarIcsFeedDescriptor } from '../../src/adapters/calendar/ics-feed/index.js';
 import { ADAPTERS, openaiLlm } from '../../src/adapters/index.js';
@@ -81,6 +82,8 @@ export interface FakeInstall {
   ): Promise<CliRun>;
   /** Everything the runs printed and logged so far. */
   printed(): string;
+  /** What was logged of it. */
+  logged(): string;
   /** The services `cardea start` started, oldest first. */
   started: StartedService[];
   /** Every connection this install tried to open to anything but this machine; always empty. */
@@ -186,7 +189,7 @@ export interface FakeInstallOptions {
   joinerKinds?: JoinerKinds;
   /** The clock the service's meetings run on. */
   meetingsClock?: MeetingRunnerClock;
-  /** How the calendar adapters reach their fake server. */
+  /** How the calendar adapters reach their fake servers. */
   calendarFetch?: FetchLike;
 }
 
@@ -218,6 +221,9 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     }
     if (adapter.id === CALENDAR_CALDAV_ID && opts.calendarFetch !== undefined) {
       return calendarCaldavDescriptor({ fetchImpl: opts.calendarFetch });
+    }
+    if (adapter.id === CALENDAR_GOOGLE_ID && opts.calendarFetch !== undefined) {
+      return calendarGoogleDescriptor({ fetchImpl: opts.calendarFetch });
     }
     if (adapter.id === openaiLlm.id) return { ...openaiLlm, create: async () => model };
     return adapter;
@@ -259,6 +265,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
       current = 'generate' in model ? model : scriptedLlm(model);
     },
     printed: () => [...printed, ...logged].join(''),
+    logged: () => logged.join(''),
     answersFile(overrides = {}) {
       const file = join(scratch, 'answers.yaml');
       writeFileSync(file, answersText({ ...fullAnswers(scratch), ...overrides }), { mode: 0o600 });
