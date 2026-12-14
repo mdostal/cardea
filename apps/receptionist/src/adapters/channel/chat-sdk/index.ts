@@ -16,7 +16,18 @@ import type {
   RouteHandlers,
 } from '../../../contracts/index.js';
 import { verifySlackSignature } from '../slack/signature.js';
-import type { ChatSdkChannelOptions, ChatSdkChannelResult, SlackRawEvent, SlackTransport } from './types.js';
+import { sanitizeError } from './redact.js';
+import { createTelegramBoundaryChannel } from './telegram.js';
+import type {
+  ChatSdkChannelOptions,
+  ChatSdkChannelResult,
+  SlackChatSdkConfig,
+  SlackRawEvent,
+  SlackTransport,
+} from './types.js';
+
+export { redactSecrets } from './redact.js';
+export { TELEGRAM_IDENTITY, TELEGRAM_MAX_TEXT_LENGTH } from './telegram.js';
 
 export type {
   ChatSdkChannelOptions,
@@ -26,6 +37,9 @@ export type {
   SlackChatSdkConfig,
   SlackRawEvent,
   SlackTransport,
+  TelegramChatSdkConfig,
+  TelegramRawUpdate,
+  TelegramTransport,
 } from './types.js';
 
 /** Slack's per-message text cap (safe plain-text limit). */
@@ -34,24 +48,6 @@ const SLACK_MAX_TEXT_LENGTH = 4_000;
 const DEDUP_MAX = 10_000;
 /** Webhook timestamp replay window in seconds (5 minutes). */
 const SIGNATURE_WINDOW_SECONDS = 300;
-
-/** Scrubs any known secret values from an error message so tokens never leak into logs or errors. */
-export function redactSecrets(message: string, secrets: readonly (string | undefined)[]): string {
-  let out = message;
-  for (const secret of secrets) {
-    if (secret && secret.length >= 4) {
-      out = out.split(secret).join('[REDACTED]');
-    }
-  }
-  return out;
-}
-
-function sanitizeError(err: unknown, secrets: readonly (string | undefined)[]): Error {
-  const raw = err instanceof Error ? err.message : String(err);
-  const clean = new Error(redactSecrets(raw, secrets));
-  clean.name = err instanceof Error ? err.name : 'Error';
-  return clean;
-}
 
 /** Normalised external author id for Slack: workspace id and user id together. */
 export function slackExternalId(teamId: string, userId: string): string {
@@ -118,16 +114,20 @@ export function mapSlackEvent(
 
 /**
  * Builds the `MessageChannelParts` (and optional webhook `routeHandlers`) for a supported Chat SDK
- * platform. Currently supports `'slack'`; Telegram and Discord reuse this boundary in C4-08/C4-09.
+ * platform: `'slack'` or `'telegram'`. Discord reuses this boundary in C4-09.
  */
 export function createChatSdkChannel(options: ChatSdkChannelOptions): ChatSdkChannelResult {
-  if (options.platform !== 'slack') {
-    throw new Error(`Unsupported Chat SDK platform: ${String(options.platform)}`);
+  switch (options.platform) {
+    case 'slack':
+      return createSlackBoundaryChannel(options);
+    case 'telegram':
+      return createTelegramBoundaryChannel(options);
+    default:
+      throw new Error(`Unsupported Chat SDK platform: ${String((options as { platform: unknown }).platform)}`);
   }
-  return createSlackBoundaryChannel(options);
 }
 
-function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChannelResult {
+function createSlackBoundaryChannel(options: SlackChatSdkConfig): ChatSdkChannelResult {
   const secretList = [options.botToken, options.appToken, options.signingSecret, options.noticeDestination];
   const clock = options.clock ?? { now: () => Date.now() };
   const timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = (options.timers as {
