@@ -12,7 +12,7 @@ import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twi
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
-import { createNoticeDispatcher } from '../channels/notices.js';
+import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
@@ -69,6 +69,7 @@ import {
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
+import { createContactLinksServices } from './contact-links.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
@@ -85,6 +86,7 @@ import { createLiveSide, type LiveSide } from './live-side.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
+import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
@@ -243,6 +245,7 @@ export function instanceServices(
       settings: settingsServices,
       open: (home) => mechanism.open(home),
     }),
+    contactLinks: createContactLinksServices({ registry: mechanism.registry }),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -363,7 +366,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
   // The same bus and journal go to the receptionists that take calls here, so their conversations
   // are what the stream, the live list and the operator's live operations show and act on.
-  const live = createLiveSide({ bus, journal });
+  // Every notice to the operator goes through the dispatcher made below, once the channels exist.
+  let notices: NoticeDispatcher | undefined;
+  const pairing = createPairingSide({
+    home,
+    clock,
+    async enabled(slug) {
+      const { document } = await readReceptionistFile(home, slug, readSettings);
+      return document.identity?.self_pairing === true;
+    },
+    notify: async (slug, text) => notices?.tell(slug, text),
+    warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
+  });
+  const live = createLiveSide({ bus, journal, pairing });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
   const openedHome = (): HomeRuntime => {
@@ -469,7 +484,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // One notice per taken message, or per conversation that needs the operator, to every running
   // operator-only channel (channels plan 4.3). The caller's text only with `notices.include_summary`.
   let operatorUrl: string | undefined;
-  const notices =
+  notices =
     connected === undefined
       ? undefined
       : createNoticeDispatcher({

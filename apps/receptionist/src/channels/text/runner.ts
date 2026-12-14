@@ -20,6 +20,7 @@ import type {
 import type { ConversationEventBus } from '../../events/bus.js';
 import type { TextChannelNote } from '../../events/types.js';
 import { RecordingNotChosenError } from '../../recording/host.js';
+import type { TextPairing } from '../pairing.js';
 import { INBOUND_TEXT_CAP, type TextChannelLimits, textLimits } from './limits.js';
 import { TEXT_LINES } from './lines.js';
 import { cleanInbound, splitReply } from './text.js';
@@ -57,7 +58,12 @@ export interface TextRunnerDeps {
   /** Who the channel talks to, asked on every message; `operator_only` holds no conversation. */
   audience(): TextAudience;
   /** The contact id a session is keyed on, from the author's own id; identity by default (`c4-contact-identity-linking`). */
-  resolveContact?(aliasId: string): string;
+  resolveContact?(aliasId: string): string | Promise<string>;
+  /**
+   * Linking a chat account to a phone (channels plan 4.4). Absent, or with an identity that does not
+   * declare `selfPairing`, the words `link` and `unlink` are ordinary text.
+   */
+  pairing?: TextPairing;
   clock: { now(): number };
   timers?: TextTimers;
   /**
@@ -308,7 +314,6 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
   }
 
   async function begin(thread: ThreadRef, aliasId: string, key: string): Promise<Session | undefined> {
-    const contactId = resolveContact(aliasId);
     const daily = windowOf(perDay, aliasId);
     if (!within(daily, limits().sessionsPerDay, DAY_MS)) {
       await overLimit(daily, 'sessionsPerDay', aliasId, thread);
@@ -319,6 +324,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       return undefined;
     }
     if (host === undefined) return undefined;
+    const contactId = await resolveContact(aliasId);
     let live: LiveConversation;
     try {
       live = await host.begin({
@@ -349,6 +355,19 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       if (!session.running && !session.ended) void end(session, endedHow(session)).catch(() => {});
     });
     return session;
+  }
+
+  /** The answer to a message that is nothing but `link` or `unlink`, given outside the model; undefined for any other. */
+  async function pairingLine(text: string, aliasId: string, thread: ThreadRef): Promise<string | undefined> {
+    const { pairing } = deps;
+    const { kind, assurance, selfPairing } = parts.identity;
+    if (pairing === undefined || !selfPairing) return undefined;
+    const word = text.trim().toLowerCase();
+    if (word === 'unlink') return pairing.unlink(aliasId);
+    if (word !== 'link') return undefined;
+    return pairing.link({ aliasId, kind, attested: assurance === 'carrier_attested' }, async (line) => {
+      await deliver(thread, line);
+    });
   }
 
   async function take(event: InboundEvent): Promise<void> {
@@ -390,7 +409,9 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     }
     if (clean.text.length === 0 && event.attachments <= 0) return;
 
-    const aliasId = deriveContactId(deps.salt, parts.identity.kind, event.author.id);
+    const { identity } = parts;
+    const account = identity.normalise?.(event.author.id) ?? event.author.id;
+    const aliasId = deriveContactId(deps.salt, identity.kind, account);
     if (deps.audience() === 'operator_only') {
       note({ note: 'audience_refused', contactId: aliasId });
       return oncePerDay(`audience\u0000${aliasId}`, event.thread, TEXT_LINES.operatorOnly);
@@ -399,6 +420,9 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (!within(minute, limits().messagesPerMinute, MINUTE_MS)) {
       return overLimit(minute, 'messagesPerMinute', aliasId, event.thread);
     }
+
+    const line = event.attachments > 0 ? undefined : await pairingLine(clean.text, aliasId, event.thread);
+    if (line !== undefined) return void (await deliver(event.thread, line));
 
     const key = `${event.thread.id}\u0000${aliasId}`;
     const session = sessions.get(key) ?? (await begin(event.thread, aliasId, key));

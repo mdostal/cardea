@@ -447,8 +447,35 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   recordUiAudit?(home: HomePath, kind: UiAuditKind): Promise<void>;
   /** The connected text channels (channels plan 4.2); absent in a process built without them. */
   channels?: ChannelsServices;
+  /** The links between chat accounts and contacts (channels plan 4.4). */
+  contactLinks?: ContactLinksServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+}
+
+/** One link between an account on a text channel and a contact: derived ids, never an address. */
+export interface ContactLinkRow {
+  account: string;
+  contact: string;
+  kind: string;
+  linked_by: 'operator' | 'pairing';
+  linked_at: string;
+}
+
+export type ContactLinkChange = { ok: true; changed: boolean; link: ContactLinkRow } | { ok: false; reason: string };
+
+/**
+ * The functions behind the `contacts.identities` operations. Linking needs a person at the terminal, or
+ * the approval one gave there; the registry lets an unlink through only once it was confirmed.
+ */
+export interface ContactLinksServices {
+  list(home: HomePath, slug: Slug): Promise<{ ok: true; links: ContactLinkRow[] } | { ok: false; reason: string }>;
+  link(
+    home: HomePath,
+    input: { slug: Slug; phone?: string; email?: string; channel: string; externalId: string; approvalId?: string },
+    by: ChangeBy,
+  ): Promise<ContactLinkChange>;
+  unlink(home: HomePath, input: { slug: Slug; account: string }, by: ChangeBy): Promise<ContactLinkChange>;
 }
 
 /** Something the operator starts by hand, on their own machine, and how to tell that it runs. */
@@ -631,6 +658,8 @@ export interface OperationContext {
    * what a request from the API or MCP may name, such as a file, stays limited as it was for that surface.
    */
   readonly requestedVia?: OperationVia;
+  /** The approval this call runs under, when a person approved it at the terminal. */
+  readonly approvalId?: string;
   /** How the caller confirmed this call, when it did; a handler passes it on to the audit row. */
   readonly confirmedVia?: ConfirmedVia;
   /** The MCP clientInfo.name (sanitized, capped at 64 chars) when called over MCP. */

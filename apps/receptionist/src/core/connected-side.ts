@@ -107,6 +107,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
     async start(slugs) {
       for (const slug of slugs) {
         if (bySlug.has(slug)) continue;
+        const pairing = deps.live.pairing?.(slug);
         bySlug.set(
           slug,
           createConnectedChannels({
@@ -117,6 +118,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
               deps.runtime().access.scopeFor(slug, adapter),
             salt: () => salt(slug),
             bus: deps.live.bus,
+            ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact, pairing: pairing.text }),
             host: (entry) => (deps.host ?? ownHost)(slug, entry),
             warn: (error, message) => deps.warn(slug, error, message),
           }),

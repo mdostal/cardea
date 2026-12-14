@@ -6,6 +6,7 @@
 //
 // One receptionist never reaches another's calls (D10): events carry the receptionist's slug as their
 // scope, and an action is only ever tried on the runtimes that joined under the slug it names.
+import type { Pairing } from '../channels/pairing.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import type { LiveJournal } from '../events/journal.js';
 import { createLiveCalls } from '../events/live-calls.js';
@@ -40,11 +41,13 @@ export interface LiveSide {
   join(slug: Slug, receptionist: LiveReceptionist): () => void;
   /** The channel takes this receptionist's calls from now on; returns the function that says it no longer does. */
   hold(slug: Slug, channel: LiveChannel): () => void;
+  /** Linking chat accounts to phones: shared by a receptionist's text channels and its phone channel. */
+  pairing?(slug: Slug): Pairing;
 }
 
 export type LiveServices = Required<Pick<OperationServices, 'liveCalls' | 'recording' | 'takeover'>>;
 
-export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJournal }): LiveSide & {
+export function createLiveSide(deps: Pick<LiveSide, 'bus' | 'journal' | 'pairing'>): LiveSide & {
   readonly services: LiveServices;
   /** The channels that hold calls of this receptionist, and of no other (D10). */
   channels(slug: Slug): readonly LiveChannel[];
@@ -61,6 +64,7 @@ export function createLiveSide(deps: { bus: ConversationEventBus; journal: LiveJ
   return {
     bus: deps.bus,
     journal: deps.journal,
+    ...(deps.pairing === undefined ? {} : { pairing: deps.pairing }),
     join(slug, receptionist) {
       const held = joined.get(slug) ?? new Set();
       held.add(receptionist);

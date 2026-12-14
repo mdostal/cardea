@@ -165,7 +165,13 @@ export interface MessageChannelParts {
   readonly identity: {
     readonly kind: ContactIdKind;
     readonly assurance: 'claimed' | 'carrier_attested';
+    /** Whether the account is a person's, who may link it to their phone by a code; false for an agent. */
     readonly selfPairing: boolean;
+    /**
+     * The one spelling of an account id, when the platform allows several. The descriptor's `identity`
+     * has the same function, so an operator's command and a message derive the same contact id.
+     */
+    normalise?(externalId: string): string;
   };
   /** The platform's own cap on one message. */
   readonly limits: { readonly maxTextLength: number };
