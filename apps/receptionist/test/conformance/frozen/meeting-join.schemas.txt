@@ -1,0 +1,395 @@
+{
+  "AI_ASSISTANT_SUFFIX": "(AI assistant)",
+  "DIAL_DIGITS_PATTERN": "/^[0-9*#,w]{1,64}$/",
+  "FALLBACK_FAILURES": [
+    "unreachable",
+    "provider_error"
+  ],
+  "JoinFailureSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "unreachable",
+      "bad_target",
+      "provider_error"
+    ]
+  },
+  "JoinRefusalSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "not_admitted",
+      "locked",
+      "sign_in_required",
+      "number_not_allowed"
+    ]
+  },
+  "JoinResultSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "joined"
+          },
+          "media": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "onState": {},
+                  "close": {},
+                  "kind": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "onUtterance": {},
+                  "speak": {},
+                  "interrupt": {}
+                },
+                "required": [
+                  "onState",
+                  "close",
+                  "kind",
+                  "onUtterance",
+                  "speak",
+                  "interrupt"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "onState": {},
+                  "close": {},
+                  "kind": {
+                    "type": "string",
+                    "const": "runtime"
+                  },
+                  "attach": {},
+                  "speak": {},
+                  "forward": {}
+                },
+                "required": [
+                  "onState",
+                  "close",
+                  "kind",
+                  "attach"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "media"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "refused"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "not_admitted",
+              "locked",
+              "sign_in_required",
+              "number_not_allowed"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "const": "failed"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "unreachable",
+              "bad_target",
+              "provider_error"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    ]
+  },
+  "JoinerAbilitiesSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "can_wait": {
+        "type": "boolean"
+      },
+      "labels_speakers": {
+        "type": "boolean"
+      },
+      "reports_participants": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "can_wait",
+      "labels_speakers",
+      "reports_participants"
+    ],
+    "additionalProperties": false
+  },
+  "LeaveReasonSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "outcome",
+      "scheduled_end",
+      "max_minutes",
+      "silent",
+      "asked_to_leave",
+      "operator",
+      "handed_over",
+      "not_admitted",
+      "cancelled",
+      "drain",
+      "removed",
+      "ended",
+      "lost"
+    ]
+  },
+  "MeetingEndSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "removed",
+      "ended",
+      "lost"
+    ]
+  },
+  "MeetingJoinTargetSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "platform": {
+        "type": "string",
+        "enum": [
+          "zoom",
+          "google_meet",
+          "teams",
+          "webex",
+          "unknown"
+        ]
+      },
+      "link": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "dialIn": {
+        "type": "object",
+        "properties": {
+          "e164": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{6,14}$"
+          },
+          "digits": {
+            "type": "string",
+            "pattern": "^[0-9*#,w]{1,64}$"
+          }
+        },
+        "required": [
+          "e164",
+          "digits"
+        ],
+        "additionalProperties": false
+      },
+      "displayName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      }
+    },
+    "required": [
+      "platform",
+      "displayName"
+    ],
+    "additionalProperties": false
+  },
+  "MeetingJoinerSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "abilities": {
+        "type": "object",
+        "properties": {
+          "can_wait": {
+            "type": "boolean"
+          },
+          "labels_speakers": {
+            "type": "boolean"
+          },
+          "reports_participants": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_wait",
+          "labels_speakers",
+          "reports_participants"
+        ],
+        "additionalProperties": false
+      },
+      "canJoin": {},
+      "join": {},
+      "leave": {},
+      "recorder": {}
+    },
+    "required": [
+      "abilities",
+      "canJoin",
+      "join",
+      "leave"
+    ]
+  },
+  "MeetingMediaSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "onState": {},
+          "close": {},
+          "kind": {
+            "type": "string",
+            "const": "text"
+          },
+          "onUtterance": {},
+          "speak": {},
+          "interrupt": {}
+        },
+        "required": [
+          "onState",
+          "close",
+          "kind",
+          "onUtterance",
+          "speak",
+          "interrupt"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "onState": {},
+          "close": {},
+          "kind": {
+            "type": "string",
+            "const": "runtime"
+          },
+          "attach": {},
+          "speak": {},
+          "forward": {}
+        },
+        "required": [
+          "onState",
+          "close",
+          "kind",
+          "attach"
+        ]
+      }
+    ]
+  },
+  "MeetingPlatformSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "zoom",
+      "google_meet",
+      "teams",
+      "webex",
+      "unknown"
+    ]
+  },
+  "MeetingStateSignalSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "participant_joined",
+      "alone",
+      "removed",
+      "ended",
+      "lost"
+    ]
+  },
+  "POLICY_REASONS": [
+    "trusted_organiser",
+    "unknown_organiser",
+    "auto_join_off",
+    "no_way_in",
+    "number_not_allowed",
+    "daily_cap",
+    "busy",
+    "too_late",
+    "cancelled"
+  ],
+  "RuntimeMeetingMediaSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "onState": {},
+      "close": {},
+      "kind": {
+        "type": "string",
+        "const": "runtime"
+      },
+      "attach": {},
+      "speak": {},
+      "forward": {}
+    },
+    "required": [
+      "onState",
+      "close",
+      "kind",
+      "attach"
+    ]
+  },
+  "TextMeetingMediaSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "onState": {},
+      "close": {},
+      "kind": {
+        "type": "string",
+        "const": "text"
+      },
+      "onUtterance": {},
+      "speak": {},
+      "interrupt": {}
+    },
+    "required": [
+      "onState",
+      "close",
+      "kind",
+      "onUtterance",
+      "speak",
+      "interrupt"
+    ]
+  }
+}

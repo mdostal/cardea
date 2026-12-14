@@ -1,0 +1,16 @@
+export interface CalendarReader {
+  list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
+}
+
+export interface CalendarOption {
+  id: string;
+  name: string;
+}
+
+export interface CalendarDirectory {
+  calendars(signal: AbortSignal): Promise<CalendarOption[]>;
+}
+
+export interface CalendarGrant {
+  grant(show: (address: string, port: number) => void, signal: AbortSignal): Promise<Secret>;
+}

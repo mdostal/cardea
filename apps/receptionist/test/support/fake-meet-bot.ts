@@ -214,6 +214,16 @@ export function fakeMeetBot(): FakeMeetBot {
           res.end(value === undefined ? '' : JSON.stringify(value));
         };
         if (req.url === '/health') return json(200, { status: 'healthy' });
+        // The stream the bot sends its own messages over, such as "somebody finished speaking".
+        if (req.method === 'GET' && req.url === '/mcp/') {
+          res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+          res.flushHeaders();
+          const send = (message: JSONRPCMessage) =>
+            void res.write(`event: message\ndata: ${JSON.stringify(message)}\n\n`);
+          listeners.add(send);
+          res.on('close', () => void listeners.delete(send));
+          return;
+        }
         if (req.method !== 'POST' || req.url !== '/mcp/') return json(req.method === 'POST' ? 404 : 405);
         let body = '';
         for await (const chunk of req) body += chunk;

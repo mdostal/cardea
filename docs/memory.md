@@ -77,3 +77,19 @@ mem0 is not shipped: it needs a native module that does not install without runn
 ## Existing key-value records
 
 On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. A public entry the operator did not write is copied as an entry but is not something a caller can hear. Old `adapter_kv` rows are left in place for one release; the release after it deletes them.
+
+## Memory across channels
+
+Memory is keyed on the receptionist and the contact, never on a channel session, thread reference, message reference or adapter id. Both the phone channel and the text session runner resolve the incoming identity through `resolveContact` before starting a conversation (`host.begin`), so every channel reads and writes the same memory for a linked person.
+
+### What linking shares
+
+- **Contact memory going forward.** Once an identity on a text channel is linked to a phone contact (by operator approval or a pairing code), subsequent phone calls and text sessions read and write the same `last_call` and `call/<id>` notes under that contact id.
+- **Concurrent sessions.** If a phone call and a text session for the same contact run at the same time, both keep their own `call/<id>` note and `last_call` holds the note of whichever session finishes later.
+
+### What linking does not share
+
+- **Unlinked identities.** Two identities that are not linked see nothing of each other, regardless of what either says in conversation.
+- **Assurance.** Linking never raises what a session may read or write. A linked session with assurance `claimed` gets the same context as an unlinked `claimed` session and cannot read or write private contact memory (which requires `carrier_attested` or better).
+- **Other receptionists.** Links live in one receptionist's own SQLite file. A person linked in one receptionist is not linked in another, and no memory crosses between receptionists.
+- **History written before a link, or after unlink.** Linking does not move or copy notes written before the link was made. Once a link is removed, the next session on the unlinked identity begins under its own id and sees none of the former target's notes, which remain intact for the target.
