@@ -55,6 +55,9 @@ export function calendarSyncFinding(slug: string, state: CalendarSyncState | und
     message:
       `${slug}: calendar: not read since ${since} (${reason}). ${syncFailureText(reason)} ` +
       'Meetings it already knows are still joined; new, moved and cancelled ones are not seen.',
-    fix: `Check the calendar, then run cardea meetings sync ${slug}; to enter its address again, run cardea settings wizard ${slug} calendar.`,
+    fix:
+      reason === 'unauthorised'
+        ? `Make a new app password for the calendar account, then run cardea settings wizard ${slug} calendar to enter it.`
+        : `Check the calendar, then run cardea meetings sync ${slug}; to enter its address again, run cardea settings wizard ${slug} calendar.`,
   };
 }

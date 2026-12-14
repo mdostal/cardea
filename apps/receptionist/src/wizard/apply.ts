@@ -62,7 +62,7 @@ import {
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
-import { PRIVATE_CALENDAR_KEY, readCalendarOnce } from './calendar-read.js';
+import { allowsPrivateCalendar, readCalendarOnce } from './calendar-read.js';
 import {
   adapterChoiceKey,
   adapterFieldKey,
@@ -163,7 +163,7 @@ function text(error: unknown): string {
 
 /** Only a person at the prompt allows a calendar on this machine or a private network; a script's yes does not. */
 function privateCalendarProblem(answers: Answers, by: Pick<SetupBy, 'via' | 'confirmedVia'> | undefined) {
-  if (answers[PRIVATE_CALENDAR_KEY] !== true) return undefined;
+  if (!allowsPrivateCalendar(answers)) return undefined;
   if (by?.via === 'cli' && by.confirmedVia === 'prompt') return undefined;
   return 'a calendar address on this machine or a private network needs a person to confirm it in an interactive terminal.';
 }

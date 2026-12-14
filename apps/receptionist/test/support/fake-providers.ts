@@ -18,6 +18,7 @@ import type {
   TurnDecision,
 } from '@cardea/conversation';
 import { vi } from 'vitest';
+import { CALENDAR_CALDAV_ID, calendarCaldavDescriptor } from '../../src/adapters/calendar/caldav/index.js';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/fetch.js';
 import { CALENDAR_ICS_FEED_ID, calendarIcsFeedDescriptor } from '../../src/adapters/calendar/ics-feed/index.js';
 import { ADAPTERS, openaiLlm } from '../../src/adapters/index.js';
@@ -185,7 +186,7 @@ export interface FakeInstallOptions {
   joinerKinds?: JoinerKinds;
   /** The clock the service's meetings run on. */
   meetingsClock?: MeetingRunnerClock;
-  /** How the calendar-feed adapter reaches its fake server. */
+  /** How the calendar adapters reach their fake server. */
   calendarFetch?: FetchLike;
 }
 
@@ -214,6 +215,9 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     if (adapter.id === NUMBERS_TWILIO_ID) return numbersTwilioDescriptor({ httpClient: twilio });
     if (adapter.id === CALENDAR_ICS_FEED_ID && opts.calendarFetch !== undefined) {
       return calendarIcsFeedDescriptor({ fetchImpl: opts.calendarFetch });
+    }
+    if (adapter.id === CALENDAR_CALDAV_ID && opts.calendarFetch !== undefined) {
+      return calendarCaldavDescriptor({ fetchImpl: opts.calendarFetch });
     }
     if (adapter.id === openaiLlm.id) return { ...openaiLlm, create: async () => model };
     return adapter;

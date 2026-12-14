@@ -138,14 +138,16 @@ export const VERIFY_STEP: CoreWizardStep = {
 
 /**
  * The review page: one line per answered field of the plan, in plan order. A protected value is
- * shown as set or not set; its value is not in the answers and cannot be printed from here.
+ * shown as set or not set; its value is not in the answers and cannot be printed from here. One that is
+ * never asked is left out: it is settled after the review.
  */
 export function reviewLines(steps: readonly PlanStep[], answers: Answers): string[] {
   return steps.flatMap((step) =>
-    step.fields.map((field) => {
+    step.fields.flatMap((field) => {
       const value = answers[field.name];
-      if (field.kind === 'secret') return `${field.name}: ${value === '' || value === undefined ? 'not set' : 'set'}`;
-      return `${field.name}: ${value === undefined || value === '' ? '-' : String(value)}`;
+      const empty = value === undefined || value === '';
+      if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
+      return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
     }),
   );
 }

@@ -2,6 +2,7 @@
 // builds the registry from (R0.14, B4.14). An adapter is added by importing it here and naming it in
 // `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
 import type { AdapterDescriptor } from '@cardea/conversation';
+import { calendarCaldavDescriptor } from './calendar/caldav/descriptor.js';
 import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { anthropicLlm } from './llm/anthropic.js';
@@ -49,4 +50,5 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   livekitRuntimeDescriptor(),
   translationLlmDescriptor,
   calendarIcsFeedDescriptor(),
+  calendarCaldavDescriptor(),
 ]);
