@@ -40,5 +40,5 @@ describe('call list metric', () => {
     console.info(`ui.calls_list_render_ms median=${median.toFixed(2)} n=${COUNT} runs=${RUNS} target=${TARGET_MS}`);
     expect(times).toHaveLength(RUNS);
     if (ENFORCE) expect(median).toBeLessThan(TARGET_MS);
-  }, 30_000);
+  });
 });

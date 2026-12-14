@@ -20,7 +20,7 @@ afterEach(async () => {
   rig = undefined;
 });
 
-it('the grant starts only in the terminal', { timeout: 60_000 }, async () => {
+it('the grant starts only in the terminal', async () => {
   rig = await googleRig();
   const { setup, google } = rig;
   const calendar = async () => ((await setup.settings(SLUG)).adapters as Record<string, unknown>).calendar;

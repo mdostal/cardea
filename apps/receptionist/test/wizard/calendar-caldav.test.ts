@@ -34,7 +34,7 @@ afterEach(async () => {
 
 const typed = (server: string, calendar: string) => caldavReplies({ ...ACCOUNT, server, calendar });
 
-it('one chosen calendar, one window', { timeout: 60_000 }, async () => {
+it('one chosen calendar, one window', async () => {
   rig = await calendarRig();
   const { setup, server } = rig;
   server.setBehavior(caldavAccount(ACCOUNT));
@@ -85,7 +85,7 @@ it('one chosen calendar, one window', { timeout: 60_000 }, async () => {
   expect(server.requests[0]?.body).toMatch(/time-range\s+start="20261214T090000Z"\s+end="20261221T090000Z"/);
 });
 
-it('what cannot be used changes nothing', { timeout: 60_000 }, async () => {
+it('what cannot be used changes nothing', async () => {
   rig = await calendarRig();
   const { setup, server } = rig;
   server.setBehavior(caldavAccount(ACCOUNT));

@@ -42,7 +42,7 @@ function atTerminal(h: SetupHome, replies: Parameters<typeof scriptedPrompter>[0
   return { prompter, run };
 }
 
-it('a model key already stored is copied, and the receptionist speaks with it', { timeout: 60_000 }, async () => {
+it('a model key already stored is copied, and the receptionist speaks with it', async () => {
   const h = await withModel('llm.openai');
   // First setup said nothing about it.
   expect(await chosen(h)).toBeNull();
@@ -85,7 +85,7 @@ it('a model key already stored is copied, and the receptionist speaks with it', 
   for (const text of [done.out, prompter.shown.join('\n'), audits]) expect(text).not.toContain(SPEECH_KEY);
 });
 
-it('without a model key to copy, it says so, and a typed key works', { timeout: 60_000 }, async () => {
+it('without a model key to copy, it says so, and a typed key works', async () => {
   const h = await withModel(undefined);
   const copied = await atTerminal(h, { 'adapters.tts': VOICE.id, 'tts.openai.reuse_model_account': true }).run;
   expect(copied.code).toBe(1);
@@ -103,7 +103,7 @@ it('without a model key to copy, it says so, and a typed key works', { timeout: 
   expect(secretsEnv(h.home).split('\n')).toContain(line('tts.openai'));
 });
 
-it('a client of the API or MCP can only ask for it', { timeout: 60_000 }, async () => {
+it('a client of the API or MCP can only ask for it', async () => {
   const h = await withModel('llm.openai');
   const approvals = createTerminalApprovals({ home: h.home, ops: operations, services: h.services });
   for (const surface of ['api', 'mcp'] as const) {

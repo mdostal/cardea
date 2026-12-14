@@ -106,5 +106,5 @@ describe('the routes of a joiner (J3.102)', () => {
 
     await service.close();
     expect(bot.left).toBe(true);
-  }, 60_000);
+  });
 });

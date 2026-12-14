@@ -40,4 +40,4 @@ it('set up in the terminal only', async () => {
   } finally {
     await rig.close();
   }
-}, 60_000);
+});

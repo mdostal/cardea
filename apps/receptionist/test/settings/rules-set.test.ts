@@ -108,7 +108,7 @@ describe('M5.45 settings.rules.set', () => {
       [null, null, 'cli', 'prompt'],
       [null, null, 'api', null],
     ]);
-  }, 60_000);
+  });
 
   it('the approval is decided again on what is stored when it is applied', async () => {
     const s = await surfaces();

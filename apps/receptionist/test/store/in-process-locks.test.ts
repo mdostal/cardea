@@ -28,12 +28,10 @@ async function withTwo(use: (a: Store, b: Store, path: string) => Promise<void>)
 describe('writes of one process to one file', () => {
   it('two connections of one process never block each other', async () => {
     await withTwo(async (a, b) => {
-      let longestStall = 0;
-      let last = performance.now();
-      const heartbeat = setInterval(() => {
-        longestStall = Math.max(longestStall, performance.now() - last);
-        last = performance.now();
-      }, 5);
+      // SQLite waits for another connection's lock by blocking the thread, and the holder is on the same
+      // thread. With no wait allowed, a write that would have blocked fails here at once, however busy
+      // the host is.
+      for (const store of [a, b]) expect(await store.get('pragma busy_timeout = 0')).toEqual({ timeout: 0 });
       const transaction = (store: Store, who: string, n: number) =>
         store.transaction(async (tx) => {
           await tx.run('insert into t values (?, ?)', [who, n]);
@@ -46,10 +44,6 @@ describe('writes of one process to one file', () => {
         work.push(a.run('insert into t values (?, ?)', ['a1', n]), b.run('insert into t values (?, ?)', ['b1', n]));
       }
       await Promise.all(work);
-      clearInterval(heartbeat);
-      // SQLite's own wait would take its five seconds, and nothing else in the process would move. How
-      // long it all took says nothing: on a busy host the disk alone can take longer than that.
-      expect(longestStall).toBeLessThan(1500);
       const rows = await a.all('select who, count(*) as c from t group by who order by who');
       expect(rows).toEqual([
         { who: 'a', c: 20 },
@@ -73,9 +67,9 @@ describe('writes of one process to one file', () => {
 
   it("a write from inside another connection's transaction fails at once", async () => {
     await withTwo(async (a, b) => {
-      const started = performance.now();
       await a.transaction(async (tx) => {
         await tx.run("insert into t values ('a', 1)");
+        // Its own words: neither SQLite's nor those of a wait that was given up.
         const refused = /inside a transaction, another connection cannot write/;
         await expect(b.run("insert into t values ('b', 1)")).rejects.toThrow(refused);
         await expect(b.exec("insert into t values ('b', 1)")).rejects.toThrow(refused);
@@ -84,7 +78,6 @@ describe('writes of one process to one file', () => {
         await expect(a.run("insert into t values ('a', 2)")).rejects.toThrow(/use the handle it was given/);
         await expect(a.get('select 1')).rejects.toThrow(/use the handle it was given/);
       });
-      expect(performance.now() - started).toBeLessThan(1000);
       // The transaction was not harmed, and the refused connection works again.
       await b.run("insert into t values ('b', 2)");
       expect(await b.all('select who, n from t')).toEqual([

@@ -50,7 +50,7 @@ describe('connected channels run on the text session runner', () => {
     const calls = await h.run(['calls', 'list', SLUG, '--json']);
     expect(calls.out).toContain(CHAT);
     expect(calls.out).not.toContain('U-second');
-  }, 60_000);
+  });
 
   it('a pause a text channel allows never ends the conversation on an engine limit', () => {
     const idle = TEXT_LIMIT_MAXIMUMS.idleMinutes * 60_000;
