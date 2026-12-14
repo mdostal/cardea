@@ -94,6 +94,7 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
       'calendar.ics-feed',
       'calendar.caldav',
       'calendar.google',
+      'calendar.calendly',
     ]);
   });
 

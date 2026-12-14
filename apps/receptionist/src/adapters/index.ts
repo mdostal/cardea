@@ -3,6 +3,7 @@
 // `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { calendarCaldavDescriptor } from './calendar/caldav/descriptor.js';
+import { calendarCalendlyDescriptor } from './calendar/calendly/descriptor.js';
 import { calendarGoogleDescriptor } from './calendar/google/descriptor.js';
 import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { a2aChannelDescriptor } from './channel/a2a/descriptor.js';
@@ -63,6 +64,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarIcsFeedDescriptor(),
   calendarCaldavDescriptor(),
   calendarGoogleDescriptor(),
+  calendarCalendlyDescriptor(),
   meetBrowserDescriptor(),
   meetHostedUnwired,
   slackChannelDescriptor(),
