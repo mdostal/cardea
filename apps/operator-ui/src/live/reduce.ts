@@ -45,6 +45,9 @@ export interface LineTranslation {
   text: UntrustedText;
 }
 
+/** The runtime id of a conversation in a meeting (`apps/receptionist/src/core/meetings-live.ts`). */
+const MEETING_RUNTIME = 'meeting';
+
 /** The same pattern the server's language codes pass (`LANGUAGE_CODE`). */
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
@@ -109,6 +112,8 @@ export interface SessionInfo {
   controls: readonly string[];
   /** `message_only` after a failed forward: the call can only take a message, so it is not put through again. */
   mode?: 'screen' | 'message_only';
+  /** True when the conversation is held in a meeting (j3-meetings-ui). */
+  meeting?: boolean;
 }
 
 export interface SessionView {
@@ -199,6 +204,7 @@ function apply(view: SessionView, event: StreamEvent) {
       view.session.controls = Array.isArray(data.controls)
         ? data.controls.filter((c): c is string => typeof c === 'string')
         : [];
+      if (data.runtimeId === MEETING_RUNTIME) view.session.meeting = true;
       if (data.mode === 'screen' || data.mode === 'message_only') view.session.mode = data.mode;
       if (view.session.controls.includes('stop_recording')) view.recording ??= 'recording';
       if (data.recording === 'audio' || data.recording === 'transcript_only') view.recordingMode ??= data.recording;

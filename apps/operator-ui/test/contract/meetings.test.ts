@@ -1,0 +1,44 @@
+// The Meetings screen against the server: every state, reason and platform has its words, and the
+// settings the browser leaves to the terminal are the ones the server protects.
+import { describe, expect, it } from 'vitest';
+import { MeetingPlatformSchema } from '../../../receptionist/src/contracts/meeting.ts';
+import { MEETING_STATE_REASONS, MEETING_STATES } from '../../../receptionist/src/events/types.ts';
+import { MEETING_STORE_STATES } from '../../../receptionist/src/meetings/store.ts';
+import PROTECTED from '../../../receptionist/src/settings/protected.ts?raw';
+import { PLATFORMS, REASONS, reasonText, STATES, stateText } from '../../src/meetings/text';
+import { isTerminalOnly, JOINERS, terminalCommands } from '../../src/settings/meetings';
+
+describe('the words of the Meetings screen', () => {
+  it('cover every code of the server, and no other', () => {
+    expect(Object.keys(STATES).sort()).toEqual([...new Set([...MEETING_STORE_STATES, ...MEETING_STATES])].sort());
+    expect(Object.keys(PLATFORMS).sort()).toEqual([...MeetingPlatformSchema.options].sort());
+    expect(MEETING_STATE_REASONS.filter((reason) => !Object.hasOwn(REASONS, reason))).toEqual([]);
+  });
+
+  it('read differently where the same reason means something else', () => {
+    expect([reasonText('scheduled', 'operator'), reasonText('ended', 'operator')]).toEqual([
+      'you let it in',
+      'you had it leave',
+    ]);
+    expect(reasonText('held', null)).toBe('');
+    // A code of a newer server is still words.
+    expect(stateText('some_new_state')).not.toContain('_');
+  });
+});
+
+describe('the meeting settings left to the terminal', () => {
+  it('are the ones the server protects, and the joiners', () => {
+    const keys = [...PROTECTED.matchAll(/^ {2}'(meetings\.[a-z_.]+)': 'meetings',$/gm)].map((match) => match[1] ?? '');
+    expect(keys.length).toBeGreaterThan(5);
+    // `settings show` prints a list under one name; its command adds to it or removes from it.
+    const shown = [...new Set(keys.map((key) => key.replace(/\.(add|remove)$/, '')))];
+    for (const name of shown) expect(isTerminalOnly(name), name).toBe(true);
+    const named = [...shown, JOINERS].flatMap((name) => terminalCommands('front-desk', name));
+    const set = named.flatMap((command) => /^cardea settings set front-desk (\S+) ".+"$/.exec(command)?.[1] ?? []);
+    expect(set.sort()).toEqual(keys.sort());
+    expect(named).toHaveLength(keys.length + 1);
+    for (const open of ['meetings.listen', 'meetings.sync_minutes', 'meetings.max_minute', 'retention.days']) {
+      expect(isTerminalOnly(open), open).toBe(false);
+    }
+  });
+});
