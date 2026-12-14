@@ -3,8 +3,8 @@
 // Every booking adapter (`booking.calcom`, and later `booking.calendly`) adds one subject file
 // under `test/conformance/booking-adapters/` and passes this suite unchanged.
 import {
-  type BookingAdapter,
   BookedAppointmentSchema,
+  type BookingAdapter,
   BookingError,
   BookingEventTypeSchema,
   BookingLinkSchema,

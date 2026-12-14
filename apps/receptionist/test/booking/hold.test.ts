@@ -26,10 +26,7 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
       expect(op.surfaces.mcp).toBe(true);
     }
 
-    const server = await fakeCalcomBooking([
-      '2026-12-15T10:00:00.000Z',
-      '2026-12-15T11:00:00.000Z',
-    ]);
+    const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
     closers.push(() => server.close());
     const db = await openStore(':memory:');
     closers.push(async () => db.close());

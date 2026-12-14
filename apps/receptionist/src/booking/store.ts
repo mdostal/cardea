@@ -145,7 +145,11 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       return rows.map(toRecord);
     },
 
-    async markBooked(id: string, providerBookingId: string, now = new Date().toISOString()): Promise<StoredBooking | undefined> {
+    async markBooked(
+      id: string,
+      providerBookingId: string,
+      now = new Date().toISOString(),
+    ): Promise<StoredBooking | undefined> {
       const res = await store.run(
         `UPDATE booking_requests SET state = 'booked', provider_booking_id = ?, updated_at = ?
          WHERE id = ? AND state = 'requested'`,

@@ -94,7 +94,10 @@ describe('D4.15 only offered options and times', () => {
           handoff: 'Message.',
         },
       },
-      { sessionId: 'sess-bad-id', contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' } },
+      {
+        sessionId: 'sess-bad-id',
+        contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      },
     );
 
     const replies = await collectReplies(
@@ -139,7 +142,10 @@ describe('D4.15 only offered options and times', () => {
         onSelect: (id, state) => booking.onSelect(id, state),
         scriptedLines: { apology: 'Sorry.', limit: 'Limit.', refusal: 'Refused.', handoff: 'Message.' },
       },
-      { sessionId: 'sess-bad-time', contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' } },
+      {
+        sessionId: 'sess-bad-time',
+        contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      },
     );
 
     const replies = await collectReplies(

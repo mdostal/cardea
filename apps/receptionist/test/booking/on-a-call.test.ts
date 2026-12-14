@@ -24,7 +24,9 @@ function partyTurn(sessionId: string, text: string): Turn {
   };
 }
 
-function scriptedLlm(decisions: Array<{ say: string; action: unknown; facts?: Record<string, string | null> }>): LlmAdapter {
+function scriptedLlm(
+  decisions: Array<{ say: string; action: unknown; facts?: Record<string, string | null> }>,
+): LlmAdapter {
   let idx = 0;
   return {
     id: 'llm.scripted',
@@ -101,7 +103,10 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
     );
 
     const replies = await collectReplies(
-      conv.handler(partyTurn('sess-1', 'My name is Alex Example, I would like the first time.'), AbortSignal.timeout(5_000)),
+      conv.handler(
+        partyTurn('sess-1', 'My name is Alex Example, I would like the first time.'),
+        AbortSignal.timeout(5_000),
+      ),
     );
     expect(replies).toHaveLength(1);
     expect(replies[0]).toContain('You are booked for');

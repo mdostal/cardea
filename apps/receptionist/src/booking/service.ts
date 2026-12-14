@@ -2,9 +2,7 @@
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { BookingStore, StoredBooking } from './store.js';
 
-export type BookingActionResult =
-  | { ok: true; booking: StoredBooking }
-  | { ok: false; reason: string };
+export type BookingActionResult = { ok: true; booking: StoredBooking } | { ok: false; reason: string };
 
 export interface BookingService {
   list(limit?: number): Promise<StoredBooking[]>;

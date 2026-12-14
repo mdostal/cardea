@@ -4,6 +4,7 @@
 import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { approvalsListOperation } from './ops/approvals.js';
+import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsListOperation, callsShowOperation } from './ops/calls.js';
 import {
@@ -33,7 +34,6 @@ import {
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
-import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';

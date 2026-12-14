@@ -14,11 +14,7 @@ import {
   type ReplyEvent,
   systemNotice,
 } from '@cardea/conversation';
-import {
-  type BookingAdapter,
-  BookingError,
-  type BookingSlot,
-} from '../contracts/booking.js';
+import { type BookingAdapter, BookingError, type BookingSlot } from '../contracts/booking.js';
 import type { BookingSettings } from '../settings/schema.js';
 import {
   formatBookedLine,

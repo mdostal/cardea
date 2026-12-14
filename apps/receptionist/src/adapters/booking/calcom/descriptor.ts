@@ -12,7 +12,11 @@ import {
 } from './settings.js';
 
 const SECRETS = [
-  { name: BOOKING_CALCOM_API_KEY_SECRET, purpose: 'Cal.com API key for reading slots and creating bookings.', required: true },
+  {
+    name: BOOKING_CALCOM_API_KEY_SECRET,
+    purpose: 'Cal.com API key for reading slots and creating bookings.',
+    required: true,
+  },
 ] as const;
 
 const ACCOUNT_STEP: WizardStep = {
