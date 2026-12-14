@@ -87,7 +87,7 @@
 
 54. **D48 — Translation is an adapter capability (LOCKED 2026-12-12).** Live translation of the transcript for the operator, and optionally of the receptionist's replies to the caller, is a `translation` capability whose first adapter uses the receptionist's configured model. It is set up in the wizard, off by default, never delays a turn, and is not required for the first release.
 
-55. **D49 — Cal.com and Calendly are the core calendars (LOCKED 2026-12-14).** This replaces the calendar part of D33 and the answer to question Q1 of the meetings plan. People who use Cal.com or Calendly already have their other calendars gathered there, so those two are what Cardea ties into, for reading bookings and for offering times and booking on a call. They are built next, before any other new adapter. The feed address, CalDAV and Google stay as built. Nobody on this project builds a Microsoft or Apple adapter: the calendar contract, its conformance suite and `docs/adapters.md` let anyone who wants one contribute it.
+55. **D49 — Cal.com and Calendly are the core calendars (LOCKED 2026-12-14).** This replaces the calendar part of D33 and the answer to question Q1 of the meetings plan. People who use Cal.com or Calendly already have their other calendars gathered there, so those two are what Cardea ties into, for reading bookings and for offering times and booking on a call. They are built next, before any other new adapter. The feed address, CalDAV and Google stay as built. Nobody on this project builds a Microsoft or Apple adapter (D57 names one exception): the calendar contract, its conformance suite and `docs/adapters.md` let anyone who wants one contribute it.
 
 56. **D50 — It joins meetings from anyone, and an AI client may send it in but not take it out (LOCKED 2026-12-14).** This replaces the answers to Q2 and Q3 of the meetings plan. A new receptionist joins every invitation it selects, whoever sent it; the daily and length limits stay. An AI client that was given write access over MCP may release a held meeting and place a join. It may not leave, decline or dismiss a meeting: only the operator does that. Each of these is a setting.
 
@@ -102,6 +102,8 @@
 61. **D55 — Outreach is another product (LOCKED 2026-12-14).** This narrows D36. Finding people, campaigns and funnels are not part of Cardea. Cardea answers, helps, and can be asked to do something by such a product through its operations (D27).
 
 62. **D56 — Whoever runs an install links its identities (LOCKED 2026-12-14).** Cardea is open source: the person who set it up decides which phone number and chat account belong to the same contact. What a hosted version would do is for the wrapper product (D8). In general, where a behaviour could reasonably go either way it is a setting with a stated default.
+
+63. **D57 — Several calendars, kept from double-booking (BACKLOG, asked 2026-12-14).** The operator connects as many calendars as they have. A busy event in one puts a private block in the others, with a note only the operator can read, and the block follows its event. A receptionist is given one or more of those calendars, and receptionists for other purposes are started from templates and paused when not needed. One Microsoft work calendar is part of this, the single exception to D49. Planned as two epics after Cal.com and Calendly.
 
 ---
 
