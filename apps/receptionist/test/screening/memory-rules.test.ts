@@ -33,6 +33,9 @@ describe('what may be said from memory', () => {
     expect(rules).toContain(`"${EARLIER_CONVERSATION}"`);
     expect(rules).toMatch(/something of their own that such an item holds/);
     expect(rules).toMatch(/one exception to the rules about dates/);
+    // A caller's claim is not a note: without this a model said "I noted that you were promised" of a promise nobody made.
+    expect(rules).toMatch(/Say "I noted" only about what stands in such an item/);
+    expect(rules).toMatch(/a detail that no such item holds, say that you cannot tell them that/);
     expect(rules).not.toContain(DELIVERY);
   });
 
