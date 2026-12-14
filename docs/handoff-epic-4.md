@@ -58,9 +58,9 @@ Each was checked when its story was built: name, exact version, licence, and tha
 | Package | Version | Licence | Evidence |
 |---|---|---|---|
 | `chat`, `@chat-adapter/slack`, `@chat-adapter/state-memory` | 4.48.0 | MIT | Pull request 148 |
-| `@slack/socket-mode` | 2.0.7 | MIT | Pull request of PANT-2520 |
+| `@slack/socket-mode` | 2.0.7 | MIT | Pull request 163 |
 | `@chat-adapter/telegram` | 4.48.0 | MIT | Pull request 160 |
-| `@chat-adapter/discord` | 4.48.0 | MIT | Pull request of PANT-2418 |
+| `@chat-adapter/discord` | 4.48.0 | MIT | Pull request 162 |
 | `@a2a-js/sdk` | 1.3.0 | Apache-2.0 | Pull request 155 |
 
 The packages of the Chat SDK are pinned to one version and change together. Only `adapters/channel/chat-sdk/` may import them, and only `adapters/channel/a2a/` the A2A SDK; a boundary test holds both.
