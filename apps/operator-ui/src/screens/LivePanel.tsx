@@ -8,6 +8,8 @@
 //
 // Under the transcript sit the controls (`TakeoverBar`: say a line, take over, put through, end); the
 // outcome card takes their place when the call ends.
+//
+// A meeting is a call like any other here, with a bar above it that says so and leaves it (j3-meetings-ui).
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
@@ -15,6 +17,7 @@ import type { CallSummary } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript } from '../live/LiveTranscript';
+import { MeetingBar } from '../live/MeetingBar';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { RecordingToggle } from '../live/RecordingToggle';
 import { liveSessions, reduceEvents, selectSession } from '../live/reduce';
@@ -93,6 +96,7 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   return (
     <section aria-labelledby="screen-title" className="live-screen">
       <h1 id="screen-title">Live</h1>
+      {slug ? <MeetingBar key={`m-${slug}`} slug={slug} events={events} now={now} /> : null}
       {view ? (
         <div className="live" data-session={view.session.id}>
           <SessionSwitcher live={live} selected={view.session.id} onSelect={setChosen} />

@@ -72,6 +72,27 @@ async function steerTheCall(page: Page, sent: FakeServer['live'], problems: stri
   if (wide) problems.push('the live panel is wider than a phone');
 }
 
+/** Lets the held meeting in on the Meetings screen, which fits a narrow phone with its navigation. */
+async function decideAboutAMeeting(page: Page, problems: string[]) {
+  await page.getByRole('link', { name: 'Meetings' }).click();
+  const held = page.getByRole('region', { name: /^Held/ });
+  // What the invitation says is text, whatever it looks like.
+  await held.getByText('<b>Quarterly review</b> of the delivery plan').waitFor();
+  for (const width of [360, 400]) {
+    await page.setViewportSize({ width, height: 720 });
+    const wide = await page.evaluate(() => {
+      const nav = document.querySelector('.nav');
+      return document.documentElement.scrollWidth > window.innerWidth || (nav?.scrollWidth ?? 0) > window.innerWidth;
+    });
+    if (wide) problems.push(`the Meetings screen or the navigation is wider than ${width} px`);
+  }
+  await held.getByRole('button', { name: 'Approve' }).click();
+  const sheet = page.getByRole('alertdialog', { name: 'Let Cardea join this meeting?' });
+  await sheet.getByRole('button', { name: 'Approve' }).click();
+  await page.getByText('Approved: Cardea joins it at its start.').waitFor();
+  await held.getByText('Nothing waits for you.').waitFor();
+}
+
 async function main() {
   const browser = await launch();
   if (!browser) {
@@ -113,7 +134,7 @@ async function main() {
     const layout = await page.locator('.shell').getAttribute('data-layout');
     if (layout !== 'one-column') problems.push(`layout at 400 px is ${layout}`);
     const links = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents();
-    const expected = ['Live', 'Calls', 'Messages', 'Talk', 'Settings', 'Approvals'];
+    const expected = ['Live', 'Calls', 'Messages', 'Meetings', 'Talk', 'Settings', 'Approvals'];
     if (links.join() !== expected.join()) problems.push(`navigation is ${links.join(', ')}`);
 
     // Signed in, the switcher lists the receptionists with the session's token.
@@ -123,6 +144,8 @@ async function main() {
 
     await page.getByRole('link', { name: 'Calls' }).click();
     await page.getByRole('heading', { level: 1, name: 'Calls' }).waitFor();
+
+    await decideAboutAMeeting(page, problems);
 
     // From 900 px: two panes.
     await page.setViewportSize({ width: 1200, height: 800 });
@@ -136,7 +159,7 @@ async function main() {
 
   if (problems.length > 0) fail(problems.join('\n'));
   console.log(
-    'ui:e2e ok: sign-in, shell, live controls, navigation and layouts work under the CSP with no off-origin requests',
+    'ui:e2e ok: sign-in, shell, live controls, meetings, navigation and layouts work under the CSP with no off-origin requests',
   );
 }
 

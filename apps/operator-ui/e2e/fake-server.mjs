@@ -130,6 +130,48 @@ function liveOperation(calls, name, input) {
   return data({ session_id: call.sessionId });
 }
 
+/** Sample meetings of `front-desk`: one waits for the operator, one is coming up, one is over. */
+function sampleMeetings() {
+  const row = (id, inMinutes, state, reason, change = {}) => ({
+    id,
+    origin: 'invitation',
+    starts_at: new Date(Date.now() + inMinutes * 60_000).toISOString(),
+    ends_at: new Date(Date.now() + (inMinutes + 30) * 60_000).toISOString(),
+    state,
+    reason,
+    platform: 'google_meet',
+    way_in: 'both',
+    joiner: null,
+    ...change,
+  });
+  return [
+    row('0b6f0c8e-0000-4000-8000-000000000001', 45, 'held', 'unknown_organiser'),
+    row('0b6f0c8e-0000-4000-8000-000000000002', 180, 'scheduled', 'trusted_organiser', { platform: 'teams' }),
+    row('0b6f0c8e-0000-4000-8000-000000000003', -120, 'ended', 'outcome', { joiner: 'channel.meet-browser' }),
+  ];
+}
+
+/** Lists the sample meetings and lets one in, with its confirmation; returns `[status, body]`. */
+function meetingOperation(meetings, name, input) {
+  const rows = input.slug === 'front-desk' ? meetings : [];
+  if (name === 'meetings.list') {
+    const outside = (text) => ({ text, source: 'party', truncated: false });
+    const untrusted =
+      rows.length > 0 ? { 'meetings[0].title': outside('<b>Quarterly review</b> of the delivery plan') } : {};
+    return [200, { data: { meetings: rows }, untrusted }];
+  }
+  const meeting = rows.find(({ id }) => id === input.id);
+  if (name !== 'meetings.approve' || !meeting) {
+    return [404, { error: { code: 'not_found', message: 'Unknown operation.' } }];
+  }
+  const expected = `Have ${input.slug} join meeting ${input.id} at its start.`;
+  if (input.confirm !== expected) {
+    return [409, { error: { code: 'confirm_required', message: 'Confirmation required', confirm: expected } }];
+  }
+  Object.assign(meeting, { state: 'scheduled', reason: 'operator' });
+  return [200, { data: { id: meeting.id, state: 'scheduled', changed: true }, untrusted: {} }];
+}
+
 const OPERATIONS = {
   'receptionist.list': () => ({
     data: {
@@ -158,6 +200,7 @@ export async function startFakeServer(options = {}) {
   /** What the live controls sent, in order. @type {{ name: string; input: Record<string, unknown> }[]} */
   const live = [];
   const calls = liveCalls();
+  const meetings = sampleMeetings();
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
@@ -202,6 +245,11 @@ export async function startFakeServer(options = {}) {
         const input = JSON.parse(body);
         if (name !== 'calls.live.list') live.push({ name, input });
         return json(response, ...liveOperation(calls, name, input));
+      }
+      if (request.method === 'POST' && name.startsWith('meetings.')) {
+        let body = '';
+        for await (const chunk of request) body += chunk;
+        return json(response, ...meetingOperation(meetings, name, JSON.parse(body)));
       }
       const operation = request.method === 'POST' ? OPERATIONS[name] : undefined;
       if (!operation) return json(response, 404, { error: { code: 'not_found', message: 'Unknown operation.' } });

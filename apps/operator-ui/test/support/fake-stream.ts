@@ -14,8 +14,10 @@ export type Frame = StreamEvent | { reset: true } | { comment: string };
 export function encodeFrame(frame: Frame): string {
   if ('reset' in frame) return 'event: reset\ndata: {}\n\n';
   if ('comment' in frame) return `: ${frame.comment}\n\n`;
-  const { seq, type, data, untrusted, at, sessionId, channel, stored } = frame;
-  return `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify({ data, untrusted, at, sessionId, channel, stored })}\n\n`;
+  const { seq, type, data, untrusted, at, sessionId, meetingId, channel, stored } = frame;
+  // As the server sends it: a meeting state names its meeting and no session.
+  const of = meetingId === undefined ? { sessionId } : { meetingId };
+  return `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify({ data, untrusted, at, ...of, channel, stored })}\n\n`;
 }
 
 export interface StreamRequest {

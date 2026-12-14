@@ -1,7 +1,8 @@
 // The conversation event stream: `GET /api/v1/events/stream?slug=<slug>[&session=<id>]` read with
 // `@microsoft/fetch-event-source`, a fetch-based reader, so the bearer travels in the
 // `Authorization` header (an `EventSource` cannot send one). Frames are `id: <seq>`,
-// `event: <type>`, `data: { data, untrusted, at, sessionId }`; `event: reset` means the consumer fell
+// `event: <type>`, `data: { data, untrusted, at, sessionId }` (`meetingId` in place of `sessionId` on a
+// `meeting.state`); `event: reset` means the consumer fell
 // behind, so the stream reconnects at once with `Last-Event-ID` set to the highest `seq` it holds.
 //
 // `createEventStore` keeps what arrived: one entry per `seq`, in `seq` order, whatever order and
@@ -14,7 +15,9 @@ import type { Session } from './session';
 export interface StreamEvent {
   seq: number;
   type: string;
+  /** Empty on a `meeting.state`, which has a `meetingId`. */
   sessionId: string;
+  meetingId?: string;
   at: string;
   /** Ids, enums and counters only (trusted). */
   data: Record<string, unknown>;
@@ -73,6 +76,7 @@ export function parseFrame(id: string, type: string, payload: string): StreamEve
     data: isObject(body.data) ? body.data : {},
     untrusted: isObject(body.untrusted) ? (body.untrusted as Untrusted) : {},
   };
+  if (typeof body.meetingId === 'string') event.meetingId = body.meetingId;
   const channel = body.channel;
   if (isObject(channel) && typeof channel.id === 'string' && typeof channel.kind === 'string') {
     event.channel = { id: channel.id, kind: channel.kind };

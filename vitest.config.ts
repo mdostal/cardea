@@ -36,6 +36,8 @@ export default defineConfig({
       {
         // The browser app: components render in happy-dom, offline, against the fakes in test/support.
         plugins: [react()],
+        // For the contract tests, which start the server; no source of the app imports the engine.
+        resolve,
         test: {
           name: 'operator-ui',
           root: here('./apps/operator-ui'),

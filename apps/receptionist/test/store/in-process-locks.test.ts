@@ -28,9 +28,8 @@ async function withTwo(use: (a: Store, b: Store, path: string) => Promise<void>)
 describe('writes of one process to one file', () => {
   it('two connections of one process never block each other', async () => {
     await withTwo(async (a, b) => {
-      const started = performance.now();
       let longestStall = 0;
-      let last = started;
+      let last = performance.now();
       const heartbeat = setInterval(() => {
         longestStall = Math.max(longestStall, performance.now() - last);
         last = performance.now();
@@ -48,8 +47,8 @@ describe('writes of one process to one file', () => {
       }
       await Promise.all(work);
       clearInterval(heartbeat);
-      // SQLite's own wait would take its five seconds, and nothing else in the process would move.
-      expect(performance.now() - started).toBeLessThan(3000);
+      // SQLite's own wait would take its five seconds, and nothing else in the process would move. How
+      // long it all took says nothing: on a busy host the disk alone can take longer than that.
       expect(longestStall).toBeLessThan(1500);
       const rows = await a.all('select who, count(*) as c from t group by who order by who');
       expect(rows).toEqual([

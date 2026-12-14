@@ -40,6 +40,18 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'messages.list': 'run',
   'messages.show': 'run',
   'messages.mark_read': 'run',
+  // The Meetings screen and the meeting on the live panel. Approving lets one held meeting in; what
+  // widens an invitation's reach for good is a protected setting, which waits for the terminal.
+  'meetings.list': 'run',
+  'meetings.show': 'run',
+  'meetings.approve': 'run',
+  'meetings.decline': 'run',
+  'meetings.join': 'run',
+  'meetings.leave': 'run',
+  'meetings.open': 'run',
+  'meetings.sync': 'run',
+  // No screen offers it: the settings show the command. A browser that asks gets a pending approval.
+  'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.
   'settings.show': 'run',
   'settings.set': 'run',
