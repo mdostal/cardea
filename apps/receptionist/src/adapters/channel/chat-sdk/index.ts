@@ -3,6 +3,7 @@
 // It exposes `createChatSdkChannel` which builds `MessageChannelParts` (and optional webhook
 // `routeHandlers`) from a platform name, settings and secrets, and maps SDK/platform events to
 // Cardea's `InboundEvent`.
+import { createDiscordAdapter } from '@chat-adapter/discord';
 import { createSlackAdapter } from '@chat-adapter/slack';
 import { createMemoryState } from '@chat-adapter/state-memory';
 import { Chat } from 'chat';
@@ -16,13 +17,25 @@ import type {
   RouteHandlers,
 } from '../../../contracts/index.js';
 import { verifySlackSignature } from '../slack/signature.js';
-import type { ChatSdkChannelOptions, ChatSdkChannelResult, SlackRawEvent, SlackTransport } from './types.js';
+import type {
+  ChatSdkChannelOptions,
+  ChatSdkChannelResult,
+  DiscordChatSdkConfig,
+  DiscordRawEvent,
+  DiscordTransport,
+  SlackChatSdkConfig,
+  SlackRawEvent,
+  SlackTransport,
+} from './types.js';
 
 export type {
   ChatSdkChannelOptions,
   ChatSdkChannelResult,
   ChatSdkPlatform,
   ChatSdkTimers,
+  DiscordChatSdkConfig,
+  DiscordRawEvent,
+  DiscordTransport,
   SlackChatSdkConfig,
   SlackRawEvent,
   SlackTransport,
@@ -30,6 +43,13 @@ export type {
 
 /** Slack's per-message text cap (safe plain-text limit). */
 const SLACK_MAX_TEXT_LENGTH = 4_000;
+/** Discord's per-message text cap. */
+const DISCORD_MAX_TEXT_LENGTH = 2_000;
+/**
+ * Smallest set of Discord gateway intents that delivers direct messages and guild bot mentions
+ * (no privileged intents such as MessageContent, GuildMembers or GuildPresences).
+ */
+export const DISCORD_GATEWAY_INTENTS = Object.freeze(['DirectMessages', 'GuildMessages'] as const);
 /** Max remembered event ids for webhook/socket deduplication. */
 const DEDUP_MAX = 10_000;
 /** Webhook timestamp replay window in seconds (5 minutes). */
@@ -117,17 +137,63 @@ export function mapSlackEvent(
 }
 
 /**
- * Builds the `MessageChannelParts` (and optional webhook `routeHandlers`) for a supported Chat SDK
- * platform. Currently supports `'slack'`; Telegram and Discord reuse this boundary in C4-08/C4-09.
+ * How a Discord account is named: the numeric Discord user snowflake id.
  */
-export function createChatSdkChannel(options: ChatSdkChannelOptions): ChatSdkChannelResult {
-  if (options.platform !== 'slack') {
-    throw new Error(`Unsupported Chat SDK platform: ${String(options.platform)}`);
+export const DISCORD_IDENTITY: ChannelIdentity = Object.freeze({
+  kind: 'discord',
+  normalise: (externalId: string) => externalId.trim(),
+});
+
+/** Maps a raw Discord gateway event into a Cardea `InboundEvent`, or `undefined` if dropped. */
+export function mapDiscordEvent(event: DiscordRawEvent, botUserId: string): InboundEvent | undefined {
+  if (!event.channelId || !event.id) return undefined;
+
+  if (event.type === 'MESSAGE_DELETE') {
+    return { type: 'deleted', thread: { id: event.channelId }, messageRef: event.id };
   }
-  return createSlackBoundaryChannel(options);
+
+  if (event.type === 'MESSAGE_UPDATE') {
+    if (!event.author || event.author.bot || event.author.id === botUserId) return undefined;
+    return { type: 'edited', thread: { id: event.channelId }, messageRef: event.id };
+  }
+
+  // MESSAGE_CREATE: drop own messages and other bots before the runner.
+  if (!event.author || event.author.bot || event.author.id === botUserId) return undefined;
+
+  const direct = event.channelType === 'dm' || (!event.guildId && event.channelType !== 'group_dm');
+  const mention =
+    event.mentionsBot === true ||
+    (event.content?.includes(`<@${botUserId}>`) ?? false) ||
+    (event.content?.includes(`<@!${botUserId}>`) ?? false);
+  const attachments = Array.isArray(event.attachments) ? event.attachments.length : 0;
+
+  return {
+    type: 'message',
+    thread: { id: event.channelId },
+    author: { id: DISCORD_IDENTITY.normalise(event.author.id) },
+    text: event.content ?? '',
+    messageRef: event.id,
+    direct,
+    ...(direct ? {} : { mention }),
+    attachments,
+  };
 }
 
-function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChannelResult {
+/**
+ * Builds the `MessageChannelParts` (and optional webhook `routeHandlers`) for a supported Chat SDK
+ * platform. Supports `'slack'` and `'discord'`.
+ */
+export function createChatSdkChannel(options: ChatSdkChannelOptions): ChatSdkChannelResult {
+  if (options.platform === 'slack') {
+    return createSlackBoundaryChannel(options);
+  }
+  if (options.platform === 'discord') {
+    return createDiscordBoundaryChannel(options);
+  }
+  throw new Error(`Unsupported Chat SDK platform: ${String((options as { platform?: unknown }).platform)}`);
+}
+
+function createSlackBoundaryChannel(options: SlackChatSdkConfig): ChatSdkChannelResult {
   const secretList = [options.botToken, options.appToken, options.signingSecret, options.noticeDestination];
   const clock = options.clock ?? { now: () => Date.now() };
   const timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = (options.timers as {
@@ -417,6 +483,210 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
   return {
     parts,
     ...(routeHandlers ? { routeHandlers } : {}),
+    status: () => state,
+  };
+}
+
+function createDiscordBoundaryChannel(options: DiscordChatSdkConfig): ChatSdkChannelResult {
+  const secretList = [options.botToken, options.noticeDestination];
+  const timers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = (options.timers as {
+    setTimeout: typeof setTimeout;
+    clearTimeout: typeof clearTimeout;
+  }) ?? { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  const baseMs = options.reconnectBaseMs ?? 1_000;
+  const maxMs = options.reconnectMaxMs ?? 30_000;
+
+  let disposed = false;
+  let state: 'running' | 'reconnecting' | 'stopped' = 'stopped';
+  let activeSink: InboundSink | undefined;
+  let stopListen: (() => void) | undefined;
+  const seenEventIds = new Set<string>();
+
+  const rememberEventId = (key: string): boolean => {
+    if (seenEventIds.has(key)) return false;
+    seenEventIds.add(key);
+    if (seenEventIds.size > DEDUP_MAX) {
+      const oldest = seenEventIds.values().next().value;
+      if (oldest !== undefined) seenEventIds.delete(oldest);
+    }
+    return true;
+  };
+
+  let sdkChat: Chat | undefined;
+  let sdkDiscord: ReturnType<typeof createDiscordAdapter> | undefined;
+
+  const ensureSdk = () => {
+    if (sdkDiscord && sdkChat) return { sdkChat, sdkDiscord };
+    const noopLogger = {
+      child: () => noopLogger,
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    };
+    sdkDiscord = createDiscordAdapter({
+      botToken: options.botToken,
+      logger: noopLogger,
+    });
+    sdkChat = new Chat({
+      userName: 'cardea',
+      adapters: { discord: sdkDiscord },
+      state: createMemoryState(),
+      logger: noopLogger,
+    });
+    return { sdkChat, sdkDiscord };
+  };
+
+  const transport: DiscordTransport | undefined = options.transport;
+
+  const handleEvent = async (event: DiscordRawEvent): Promise<void> => {
+    if (disposed || !activeSink) return;
+    const dedupKey = `${event.type}:${event.id}`;
+    if (!rememberEventId(dedupKey)) return;
+    const botId = transport ? transport.botUserId() : (sdkDiscord?.botUserId ?? '');
+    const mapped = mapDiscordEvent(event, botId);
+    if (!mapped) return;
+    await activeSink(mapped);
+  };
+
+  const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
+    new Promise((resolve) => {
+      if (signal.aborted || disposed) {
+        resolve();
+        return;
+      }
+      const onAbort = () => {
+        timers.clearTimeout(handle);
+        resolve();
+      };
+      const handle = timers.setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+
+  const parts: MessageChannelParts = {
+    traits: { kind: 'message', features: ['text', 'threads', 'edits'] },
+    identity: { kind: DISCORD_IDENTITY.kind, assurance: 'carrier_attested', selfPairing: true },
+    limits: { maxTextLength: DISCORD_MAX_TEXT_LENGTH },
+
+    async listen(sink: InboundSink, signal: AbortSignal): Promise<void> {
+      if (disposed || signal.aborted) return;
+      activeSink = sink;
+      const localAbort = new AbortController();
+      const onOuterAbort = () => localAbort.abort();
+      signal.addEventListener('abort', onOuterAbort, { once: true });
+      stopListen = () => localAbort.abort();
+
+      try {
+        if (transport) {
+          let attempt = 0;
+          while (!localAbort.signal.aborted && !disposed) {
+            try {
+              const closed = new Promise<void>((resolve) => {
+                void transport
+                  .connectGateway(
+                    DISCORD_GATEWAY_INTENTS,
+                    async (ev) => {
+                      attempt = 0;
+                      await handleEvent(ev);
+                    },
+                    () => {
+                      resolve();
+                    },
+                    localAbort.signal,
+                  )
+                  .then(() => {
+                    state = 'running';
+                  })
+                  .catch((err) => {
+                    options.onError?.(sanitizeError(err, secretList));
+                    resolve();
+                  });
+                localAbort.signal.addEventListener('abort', () => resolve(), { once: true });
+              });
+              await closed;
+            } catch (err) {
+              options.onError?.(sanitizeError(err, secretList));
+            }
+            if (localAbort.signal.aborted || disposed) break;
+            state = 'reconnecting';
+            const delay = Math.min(baseMs * 2 ** attempt, maxMs);
+            attempt += 1;
+            await sleep(delay, localAbort.signal);
+          }
+          return;
+        }
+
+        // Production outbound gateway via @chat-adapter/discord
+        const { sdkChat: chat } = ensureSdk();
+        await chat.initialize();
+        state = 'running';
+        await new Promise<void>((resolve) => {
+          if (localAbort.signal.aborted || disposed) {
+            resolve();
+            return;
+          }
+          localAbort.signal.addEventListener('abort', () => resolve(), { once: true });
+        });
+      } catch (err) {
+        throw sanitizeError(err, secretList);
+      } finally {
+        state = 'stopped';
+        activeSink = undefined;
+        stopListen = undefined;
+        signal.removeEventListener('abort', onOuterAbort);
+      }
+    },
+
+    async deliver(to, text) {
+      try {
+        if (transport) {
+          const { id } = await transport.postMessage(to.id, text);
+          return { messageRef: id };
+        }
+        const { sdkDiscord: adapter } = ensureSdk();
+        const result = await adapter.postMessage(`discord:@me:${to.id}`, text);
+        return { messageRef: result.id };
+      } catch (err) {
+        throw sanitizeError(err, secretList);
+      }
+    },
+
+    ...(options.noticeDestination
+      ? {
+          async notify(notice: { text: string }): Promise<void> {
+            try {
+              if (transport) {
+                await transport.postMessage(options.noticeDestination!, notice.text);
+                return;
+              }
+              const { sdkDiscord: adapter } = ensureSdk();
+              await adapter.postMessage(`discord:@me:${options.noticeDestination!}`, notice.text);
+            } catch (err) {
+              throw sanitizeError(err, secretList);
+            }
+          },
+        }
+      : {}),
+
+    async dispose(): Promise<void> {
+      if (disposed) return;
+      disposed = true;
+      state = 'stopped';
+      stopListen?.();
+      activeSink = undefined;
+      try {
+        await transport?.disconnect?.();
+      } catch (err) {
+        options.onError?.(sanitizeError(err, secretList));
+      }
+    },
+  };
+
+  return {
+    parts,
     status: () => state,
   };
 }
