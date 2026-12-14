@@ -44,7 +44,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
         noteActivity: () => conversation.noteActivity(),
         noteExchange: (line: ExchangedLine) => conversation.noteExchange(line),
         finish(how: EndHow) {
-          finished ??= Promise.resolve().then(async () => {
+          finished ??= (async () => {
             if (!conversation.outcome() && how.by === 'caller_hung_up') conversation.end('caller_ended');
             return finishCall(
               { ...deps.finish, ...(memory ? { memory } : {}) },
@@ -58,7 +58,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
               },
               how,
             );
-          });
+          })();
           return finished;
         },
       });
