@@ -1,10 +1,18 @@
 // Bundled file-backed MCP memory server (D45, M5-07).
 // Speaks MCP JSON-RPC 2.0 over newline-delimited stdio with the eight reference knowledge-graph
 // tools: create_entities, create_relations, add_observations, delete_entities, delete_relations,
-// read_graph, search_nodes, open_nodes. Stores its graph in one JSON file (or in memory if no path).
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+// read_graph, search_nodes, open_nodes, and the three for earlier conversations (conversations.ts).
+// Stores everything in one JSON file (or in memory if no path).
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import {
+  type ConversationDelete,
+  type ConversationSearch,
+  isConversation,
+  type McpConversation,
+  searchConversations,
+} from './conversations.js';
 
 export interface McpEntity {
   name: string;
@@ -48,23 +56,33 @@ export interface BundledMemoryStore {
   readGraph(): McpGraphData;
   searchNodes(query: string): McpGraphData;
   openNodes(names: readonly string[]): McpGraphData;
+  /** Keeps one conversation, in place of one with the same scope and id. */
+  putConversation(conversation: McpConversation): void;
+  searchConversations(search: ConversationSearch): Omit<McpConversation, 'spoken'>[];
+  /** Returns how many were deleted. */
+  deleteConversations(which: ConversationDelete): number;
 }
 
-function loadGraph(filePath: string | undefined): McpGraphData {
-  if (filePath === undefined) return { entities: [], relations: [] };
+interface StoredMemory extends McpGraphData {
+  conversations: McpConversation[];
+}
+
+function loadGraph(filePath: string | undefined): StoredMemory {
+  if (filePath === undefined) return { entities: [], relations: [], conversations: [] };
   try {
     const raw = readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<McpGraphData>;
+    const parsed = JSON.parse(raw) as Partial<StoredMemory>;
     return {
       entities: Array.isArray(parsed.entities) ? parsed.entities : [],
       relations: Array.isArray(parsed.relations) ? parsed.relations : [],
+      conversations: Array.isArray(parsed.conversations) ? parsed.conversations.filter(isConversation) : [],
     };
   } catch {
-    return { entities: [], relations: [] };
+    return { entities: [], relations: [], conversations: [] };
   }
 }
 
-function saveGraph(filePath: string | undefined, graph: McpGraphData): void {
+function saveGraph(filePath: string | undefined, graph: StoredMemory): void {
   if (filePath === undefined) return;
   mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 });
   const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`;
@@ -72,13 +90,42 @@ function saveGraph(filePath: string | undefined, graph: McpGraphData): void {
   renameSync(tmp, filePath);
 }
 
+/** Changes whenever the file was written; the same as before means nobody else wrote it. */
+function fileState(filePath: string | undefined): string {
+  if (filePath === undefined) return '';
+  const found = statSync(filePath, { throwIfNoEntry: false, bigint: true });
+  return found === undefined ? '' : `${found.ino}:${found.mtimeNs}:${found.size}`;
+}
+
 /** In-memory or single-JSON-file store implementing the eight reference knowledge-graph operations. */
 export function createBundledMemoryStore(filePath?: string): BundledMemoryStore {
+  let seen = fileState(filePath);
   let graph = loadGraph(filePath);
 
-  const persist = () => saveGraph(filePath, graph);
+  const persist = () => {
+    saveGraph(filePath, graph);
+    seen = fileState(filePath);
+  };
 
-  return {
+  /**
+   * Each operation starts from the file as it is now: a command run beside the service has a server of its
+   * own on the same file, and the one that wrote last would otherwise take back what the other wrote.
+   */
+  const current = <T extends BundledMemoryStore>(store: T): T =>
+    Object.fromEntries(
+      Object.entries(store).map(([name, run]) => [
+        name,
+        (...args: unknown[]) => {
+          if (fileState(filePath) !== seen) {
+            seen = fileState(filePath);
+            graph = loadGraph(filePath);
+          }
+          return (run as (...args: unknown[]) => unknown)(...args);
+        },
+      ]),
+    ) as unknown as T;
+
+  return current<BundledMemoryStore>({
     createEntities(entities) {
       const created: McpEntity[] = [];
       for (const incoming of entities) {
@@ -138,6 +185,7 @@ export function createBundledMemoryStore(filePath?: string): BundledMemoryStore 
     deleteEntities(entityNames) {
       const names = new Set(entityNames);
       graph = {
+        ...graph,
         entities: graph.entities.filter((e) => !names.has(e.name)),
         relations: graph.relations.filter((r) => !names.has(r.from) && !names.has(r.to)),
       };
@@ -182,8 +230,32 @@ export function createBundledMemoryStore(filePath?: string): BundledMemoryStore 
       const relations = graph.relations.filter((r) => set.has(r.from) && set.has(r.to)).map((r) => ({ ...r }));
       return { entities, relations };
     },
-  };
+
+    putConversation({ scope, contact, id, day, text, spoken }) {
+      graph.conversations = graph.conversations.filter((one) => one.scope !== scope || one.id !== id);
+      graph.conversations.push({ scope, contact, id, day, text, spoken });
+      persist();
+    },
+
+    searchConversations: (search) => searchConversations(graph.conversations, search),
+
+    deleteConversations({ scope, contact, id }) {
+      if (contact === undefined && id === undefined) return 0;
+      const kept = graph.conversations.filter(
+        (one) =>
+          one.scope !== scope ||
+          (contact !== undefined && one.contact !== contact) ||
+          (id !== undefined && one.id !== id),
+      );
+      const deleted = graph.conversations.length - kept.length;
+      graph.conversations = kept;
+      if (deleted > 0) persist();
+      return deleted;
+    },
+  });
 }
+
+const text = { type: 'string' } as const;
 
 const TOOL_DEFINITIONS = [
   {
@@ -225,6 +297,33 @@ const TOOL_DEFINITIONS = [
     name: 'open_nodes',
     description: 'Open specific nodes by name.',
     inputSchema: { type: 'object', properties: { names: { type: 'array' } }, required: ['names'] },
+  },
+  {
+    name: 'put_conversation',
+    description: 'Keep one conversation of a contact, in place of one with the same id. `spoken` is what is searched.',
+    inputSchema: {
+      type: 'object',
+      properties: { scope: text, contact: text, id: text, day: text, text, spoken: text },
+      required: ['scope', 'contact', 'id', 'day', 'text', 'spoken'],
+    },
+  },
+  {
+    name: 'search_conversations',
+    description: "Search one contact's conversations for a question in plain words, best match first.",
+    inputSchema: {
+      type: 'object',
+      properties: { scope: text, contact: text, query: text, limit: { type: 'integer' }, exclude: text },
+      required: ['scope', 'contact', 'query'],
+    },
+  },
+  {
+    name: 'delete_conversations',
+    description: 'Delete one conversation by its id, or every conversation of a contact.',
+    inputSchema: {
+      type: 'object',
+      properties: { scope: text, contact: text, id: text },
+      required: ['scope'],
+    },
   },
 ] as const;
 
@@ -307,6 +406,39 @@ export function handleMemoryRpc(store: BundledMemoryStore, msg: JsonRpcRequest):
         case 'open_nodes':
           data = store.openNodes((Array.isArray(args.names) ? args.names : []) as string[]);
           break;
+        case 'put_conversation':
+          if (!isConversation(args)) throw new Error('put_conversation needs scope, contact, id, day, text and spoken');
+          store.putConversation(args);
+          data = { ok: true };
+          break;
+        case 'search_conversations': {
+          const { scope, contact, query, limit, exclude } = args;
+          if (typeof scope !== 'string' || typeof contact !== 'string' || typeof query !== 'string') {
+            throw new Error('search_conversations needs scope, contact and query');
+          }
+          data = {
+            passages: store.searchConversations({
+              scope,
+              contact,
+              query,
+              ...(typeof limit === 'number' ? { limit } : {}),
+              ...(typeof exclude === 'string' ? { exclude } : {}),
+            }),
+          };
+          break;
+        }
+        case 'delete_conversations': {
+          const { scope, contact, id } = args;
+          if (typeof scope !== 'string') throw new Error('delete_conversations needs scope');
+          data = {
+            deleted: store.deleteConversations({
+              scope,
+              ...(typeof contact === 'string' ? { contact } : {}),
+              ...(typeof id === 'string' ? { id } : {}),
+            }),
+          };
+          break;
+        }
         default:
           return {
             jsonrpc: '2.0',

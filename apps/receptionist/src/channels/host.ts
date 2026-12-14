@@ -25,6 +25,7 @@ import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
+import { type RecallDeps, startRecall } from '../calls/recall.js';
 import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -74,6 +75,8 @@ export interface ConversationHostDeps {
   mentionFirst?(): Promise<boolean>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
+  /** The search through a caller's earlier conversations, asked before each turn (calls/recall.ts). Absent: none. */
+  recall?: RecallDeps;
   clock: Clock;
   newId(): string;
   outcomeSink: OutcomeSink;
@@ -127,6 +130,12 @@ export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
     handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
   });
 }
+
+/** Everything the receptionist says in the same words in every conversation after its opening line. */
+export const fixedLinesOf = (config: ScreeningConfig): readonly string[] => [
+  ...Object.values(hostScriptedLines(config)),
+  ...Object.values(config.closingLines),
+];
 
 /** A summary model that always fails, so the summary is the deterministic template. */
 const noSummaryModel: LlmAdapter = Object.freeze({
@@ -193,6 +202,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const monitor = deps.monitorFactory(info);
       const guard = deps.guardFactory(info);
 
+      // A conversation is never refused for want of its memory.
+      const recall = await (deps.recall && startRecall(deps.recall, { sessionId, contact }).catch(() => undefined));
+
       const calls = createCallHost({
         engine: {
           rules,
@@ -207,6 +219,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),
           ...(contextHook === undefined ? {} : { context: contextHook }),
+          ...(recall === undefined ? {} : { rememberedContext: recall }),
           monitor,
           scriptedLines: hostScriptedLines(config),
           protectedTexts: [rules.text],

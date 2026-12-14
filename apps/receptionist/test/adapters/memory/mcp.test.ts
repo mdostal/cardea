@@ -2,7 +2,11 @@
 // (all ten original cases plus every case for the features it declares).
 import { createInMemoryStorage, type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
-import { createMcpMemoryAdapter, REFERENCE_MEMORY_TOOLS } from '../../../src/adapters/memory/mcp/index.js';
+import {
+  CONVERSATION_TOOLS,
+  createMcpMemoryAdapter,
+  REFERENCE_MEMORY_TOOLS,
+} from '../../../src/adapters/memory/mcp/index.js';
 import { createFixtureMcpMemoryServer } from '../../support/mcp-memory-fixture.js';
 
 vitest.describe('mcp adapter passes conformance', () => {
@@ -36,7 +40,7 @@ vitest.describe('mcp adapter passes conformance', () => {
             return createMcpMemoryAdapter({
               scopeId,
               client,
-              tools: REFERENCE_MEMORY_TOOLS,
+              tools: [...REFERENCE_MEMORY_TOOLS, ...CONVERSATION_TOOLS],
               storage: s.forAdapter('memory.mcp'),
             });
           },

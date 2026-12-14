@@ -243,6 +243,11 @@ export const EVENT_SCHEMAS = {
     }),
     untrusted: untrusted({}),
   },
+  'memory.skipped': {
+    // A turn was answered without a search of the caller's earlier conversations (m6-recall).
+    data: z.strictObject({ reason: z.enum(['late', 'failed']) }),
+    untrusted: untrusted({}),
+  },
   'session.ended': {
     data: z.strictObject({
       outcome: z.enum(['forwarded', 'message_taken', 'ended']),

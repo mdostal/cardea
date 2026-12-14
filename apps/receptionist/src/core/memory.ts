@@ -10,6 +10,7 @@ import {
   type Scope,
 } from '@cardea/conversation';
 import { guardedPublicReader } from '@cardea/conversation/public';
+import { NoConversationsError } from '../calls/memory-seam.js';
 
 export function createLiveMemory(resolver: Resolver) {
   const tails = new Map<string, Promise<void>>();
@@ -48,6 +49,14 @@ export function createLiveMemory(resolver: Resolver) {
           if (adapter.forget === undefined) throw new Error('This memory cannot erase one contact');
           return adapter.forget(contactId);
         }),
+      putConversation: (contact, input) =>
+        run(async (adapter) => {
+          if (adapter.putConversation === undefined) throw new NoConversationsError();
+          await adapter.putConversation(contact, input);
+        }),
+      recall: (contact, query, options) =>
+        run(async (adapter) => (await adapter.recall?.(contact, query, options)) ?? []),
+      removeConversation: (id) => run(async (adapter) => (await adapter.removeConversation?.(id)) ?? false),
       features: () => Object.freeze({ graph: false, search: false, erase: false, export: false }),
     };
     // The live memory declares no search, so its reader offers none.

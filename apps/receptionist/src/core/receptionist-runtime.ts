@@ -12,8 +12,9 @@ import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { createCardQueue } from '../calls/card-queue.js';
+import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
-import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
+import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
@@ -35,7 +36,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import { mentionFirstOf, type TypeId } from '../settings/schema.js';
+import { mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -318,8 +319,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
     const now = () => new Date(clock.now()).toISOString();
 
-    // After a call is written, its caller's card is updated. Nothing waits for it: an update that this
-    // process does not finish is done at the next start (core/caller-cards.ts).
+    // After a call is written, it can be searched and its caller's card is updated. Nothing waits for it:
+    // what this process does not finish is done at the next start (core/caller-cards.ts).
+    const index = createRecallIndex({
+      store,
+      receptionistId: store.receptionistId,
+      memory,
+      fixedLines: async () => fixedLinesOf(await source.load()),
+      warn,
+      signal: closing.signal,
+    });
     const cards = createCardQueue({
       store,
       receptionistId: store.receptionistId,
@@ -329,9 +338,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       signal: closing.signal,
     });
     const updates = new Set<Promise<void>>();
-    const cardAfter = (callId: string): void => {
-      const update = cards.run(callId).finally(() => updates.delete(update));
-      updates.add(update);
+    const rememberAfter = (callId: string): void => {
+      for (const work of [index.add(callId), cards.run(callId)]) {
+        const update = work.finally(() => updates.delete(update));
+        updates.add(update);
+      }
     };
 
     const takeoverOf = (live: LiveSide, output: OperatorOutput): TakeoverService =>
@@ -393,6 +404,19 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
         memory,
         mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
+        recall: {
+          memory,
+          last: (contact) => lastConversation(store, contact),
+          settings: async () => recallOf(await deps.settings.document(store)),
+          skipped: (sessionId, reason) =>
+            deps.live?.bus.publish({
+              scopeId: slug,
+              sessionId,
+              channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
+              type: 'memory.skipped',
+              data: { reason },
+            }),
+        },
         clock,
         newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
         outcomeSink,
@@ -426,7 +450,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return buildHost({
         async record(entry) {
           await stored.record(entry);
-          cardAfter(entry.sessionId);
+          rememberAfter(entry.sessionId);
           await deps.alsoRecord?.record(entry);
         },
       });
@@ -466,7 +490,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           facts,
           now,
           async onStored(entry) {
-            cardAfter(entry.sessionId);
+            rememberAfter(entry.sessionId);
             await alsoRecord?.record(entry);
           },
         },

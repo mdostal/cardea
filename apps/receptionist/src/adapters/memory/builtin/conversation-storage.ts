@@ -115,21 +115,16 @@ function dayOf(startedAt: string): string {
   return match !== null ? match[0] : trimmed.slice(0, 10);
 }
 
-/** Builds a safe FTS5 MATCH expression with stopwords and excluded words removed. */
+/**
+ * Builds a safe FTS5 MATCH expression with stopwords and excluded words removed. Empty when nothing else is
+ * left: it is asked on every turn, and "Yes, please." must not bring every earlier conversation along.
+ */
 export function buildConversationFtsQuery(query: string, excludedTokens: ReadonlySet<string> = new Set()): string {
-  const raw = extractTokens(query);
-  if (raw.length === 0) return '';
-  const filtered = raw.filter((token) => {
+  const tokens = extractTokens(query).filter((token) => {
     const lower = token.toLowerCase();
     return lower.length > 1 && !STOPWORDS.has(lower) && !excludedTokens.has(lower);
   });
-  const tokens = filtered.length > 0 ? filtered : raw;
   return tokens.map((token) => `"${token.replace(/"/g, '""')}"`).join(' OR ');
-}
-
-export interface SqliteConversationStorageOptions {
-  /** Receptionist's fixed lines (e.g. scripted apology/limit/refusal/handoff) to leave out of the search index. */
-  fixedLines?: readonly string[];
 }
 
 interface DbRecallRow {
@@ -139,20 +134,13 @@ interface DbRecallRow {
 }
 
 /** SQLite-backed `ConversationStorage` over one receptionist's migrated database. */
-export function createSqliteConversationStorage(
-  db: SqlStore,
-  opts: SqliteConversationStorageOptions = {},
-): ConversationStorage {
+export function createSqliteConversationStorage(db: SqlStore): ConversationStorage {
   let secureDeleteReady = false;
   const ensureSecureDelete = async (): Promise<void> => {
     if (secureDeleteReady) return;
     await db.exec('pragma secure_delete = on');
     secureDeleteReady = true;
   };
-
-  const fixedSet = new Set(
-    (opts.fixedLines ?? []).map((line) => line.trim().toLowerCase()).filter((line) => line.length > 0),
-  );
 
   const callerNameTokens = async (contactId: string): Promise<Set<string>> => {
     const tokens = new Set<string>();
@@ -170,9 +158,7 @@ export function createSqliteConversationStorage(
     async putConversation(contactId: string, input: ConversationRecordInput): Promise<void> {
       await ensureSecureDelete();
       const day = dayOf(input.startedAt);
-      const { text, spoken } = conversationTexts(
-        input.turns.filter((turn) => !fixedSet.has(turn.text.trim().toLowerCase())),
-      );
+      const { text, spoken } = conversationTexts(input.turns);
       const now = new Date().toISOString();
 
       await db.transaction(async (tx) => {

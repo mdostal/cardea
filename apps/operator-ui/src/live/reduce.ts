@@ -24,6 +24,7 @@ export const HANDLED_TYPES = [
   'takeover.state',
   'session.ended',
   'translation.ready',
+  'memory.skipped',
 ] as const;
 
 export type HandledType = (typeof HANDLED_TYPES)[number];
@@ -51,7 +52,7 @@ const MEETING_RUNTIME = 'meeting';
 /** The same pattern the server's language codes pass (`LANGUAGE_CODE`). */
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
-export type EventLineKind = 'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover';
+export type EventLineKind = 'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover' | 'memory';
 
 /** An inline event line. `code` and `detail` are trusted enums; `text.ts` turns them into words. */
 export interface EventLine {
@@ -330,6 +331,11 @@ function apply(view: SessionView, event: StreamEvent) {
         turns: num(data.turns),
         endedAt: time(event.at),
       };
+      return;
+    }
+    case 'memory.skipped': {
+      const reason = str(data.reason);
+      if (reason) view.lines.push({ ...base, kind: 'event', event: 'memory', code: 'skipped', reason });
       return;
     }
     case 'translation.ready': {
