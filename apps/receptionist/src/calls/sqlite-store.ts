@@ -215,6 +215,7 @@ export function createSqliteOutcomeSink(
         {
           callId: entry.sessionId,
           contactId: entry.contactId,
+          callerAssurance: entry.callerAssurance,
           outcome: entry.outcome,
           endedAt: deps.now(),
           facts: deps.facts(entry.sessionId),

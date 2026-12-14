@@ -26,6 +26,7 @@ export {
 } from './memory/contract.js';
 export {
   type ConversationStorage,
+  conversationTexts,
   createMemoryConversationStorage,
   createMemoryGraphStorage,
   type GraphStorage,

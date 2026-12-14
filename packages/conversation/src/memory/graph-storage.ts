@@ -3,6 +3,7 @@
 // free of SQLite (D22, M5.8).
 import type {
   ConversationRecordInput,
+  ConversationTurnInput,
   KnowledgeKeyKind,
   KnowledgePropValue,
   MemoryProvenance,
@@ -271,6 +272,27 @@ export interface ConversationStorage {
   forgetConversations(contactId: string): Promise<number>;
 }
 
+/** Who said a line in a recalled passage. */
+const SPEAKER_LABEL: Readonly<Record<ConversationTurnInput['role'], string>> = Object.freeze({
+  party: 'Caller',
+  assistant: 'Assistant',
+});
+
+/**
+ * The two texts a storage keeps for one conversation: `text` is what `recall` returns, one line per
+ * turn with who said it, and `spoken` is what is searched, the words alone. Line breaks inside a
+ * turn become spaces, so nobody can speak a line that looks like someone else's.
+ */
+export function conversationTexts(turns: readonly ConversationTurnInput[]): { text: string; spoken: string } {
+  const lines = turns
+    .map((turn) => ({ label: SPEAKER_LABEL[turn.role], said: turn.text.replace(/\s+/g, ' ').trim() }))
+    .filter((line) => line.said.length > 0);
+  return {
+    text: lines.map((line) => `${line.label}: ${line.said}`).join('\n'),
+    spoken: lines.map((line) => line.said).join('\n'),
+  };
+}
+
 /** In-memory `ConversationStorage` for tests and non-SQLite hosts. */
 export function createMemoryConversationStorage(): ConversationStorage {
   interface StoredConversation {
@@ -286,11 +308,8 @@ export function createMemoryConversationStorage(): ConversationStorage {
   return {
     async putConversation(contactId, input) {
       const day = dayOf(input.startedAt);
-      const text = input.turns
-        .map((t) => t.text.trim())
-        .filter((t) => t.length > 0)
-        .join('\n');
-      const tokens = new Set(tokenise(`${day} ${text}`));
+      const { text, spoken } = conversationTexts(input.turns);
+      const tokens = new Set(tokenise(`${day} ${spoken}`));
       conversations.set(input.conversationId, {
         contactId,
         conversationId: input.conversationId,

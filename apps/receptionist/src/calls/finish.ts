@@ -139,6 +139,7 @@ export async function finishCall(
   await deps.sink.record({
     sessionId: conversation.sessionId,
     contactId: conversation.contact.contactId,
+    callerAssurance: conversation.contact.assurance,
     outcome,
     ...(message ? { message } : {}),
     summary,
