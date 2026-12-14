@@ -7,10 +7,11 @@
 // - what is written is checked against what is stored at that moment: an erase that ran or started while
 //   the model was thinking wins, so a person who was erased stays erased.
 import type { ContactRef, LlmAdapter, MemoryCapability } from '@cardea/conversation';
-import { ERASE_PENDING_KEY } from '../data-handling/pending.js';
+import { isErased } from '../data-handling/pending.js';
 import type { Store } from '../store/sqlite.js';
 import { applyChanges, CARD_KEY, type CallerCard, EMPTY_CARD, readCard, withoutCalls } from './card.js';
 import { updateCard } from './card-update.js';
+import { inTurn } from './in-turn.js';
 import { LAST_CALL_KEY } from './memory-writer.js';
 import type { StoredTurn } from './records.js';
 
@@ -56,21 +57,9 @@ interface JobRow {
 
 type Outcome = 'done' | 'failed' | 'gone';
 
-/** The last update of each receptionist in this process: phone, chat and an operation wait for each other. */
-const running = new Map<string, Promise<unknown>>();
-
-function inTurn<T>(receptionistId: string, work: () => Promise<T>): Promise<T> {
-  const next = (running.get(receptionistId) ?? Promise.resolve()).then(work, work);
-  const settled = next.catch(() => undefined);
-  running.set(receptionistId, settled);
-  void settled.then(() => {
-    if (running.get(receptionistId) === settled) running.delete(receptionistId);
-  });
-  return next;
-}
-
-const VOUCHED = `c.caller_assurance in ('carrier_attested', 'verified')`;
-const HAS_TURNS = `exists (select 1 from call_turns t where t.call_id = c.id and t.role = 'party')`;
+/** SQL conditions on a call `c`: its caller was vouched for, and something the caller said is kept. */
+export const VOUCHED = `c.caller_assurance in ('carrier_attested', 'verified')`;
+export const HAS_TURNS = `exists (select 1 from call_turns t where t.call_id = c.id and t.role = 'party')`;
 const PRIVATE = { visibility: 'private', provenance: 'summary' } as const;
 
 export function createCardQueue(deps: CardQueueDeps): CardQueue {
@@ -80,12 +69,7 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
   const setState = (callId: string, state: string): Promise<unknown> =>
     store.run('update card_updates set state = ? where call_id = ?', [state, callId]);
 
-  /** True when the call, and so the person, was erased or is being erased now. */
-  const erased = async (job: JobRow): Promise<boolean> => {
-    if ((await store.get('select 1 as found from calls where id = ?', [job.call_id])) === undefined) return true;
-    const pending = await store.get<{ value: string }>('select value from meta where key = ?', [ERASE_PENDING_KEY]);
-    return pending?.value.includes(job.contact_id) ?? false; // A contact id is a hash: part of no other text.
-  };
+  const erased = (job: JobRow): Promise<boolean> => isErased(store, { id: job.call_id, contactId: job.contact_id });
 
   const contactOf = (job: Pick<JobRow, 'contact_id' | 'caller_assurance'>): ContactRef => ({
     contactId: job.contact_id,

@@ -4,7 +4,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { checkMcpMemoryServer, memoryMcp, REFERENCE_MEMORY_TOOLS } from '../../../src/adapters/memory/mcp/index.js';
+import {
+  CONVERSATION_TOOLS,
+  checkMcpMemoryServer,
+  memoryMcp,
+  REFERENCE_MEMORY_TOOLS,
+} from '../../../src/adapters/memory/mcp/index.js';
 import { createFixtureMcpMemoryServer } from '../../support/mcp-memory-fixture.js';
 
 describe('M5.52 MCP memory wizard', () => {
@@ -35,8 +40,8 @@ describe('M5.52 MCP memory wizard', () => {
     expect(ok.ok).toBe(true);
     if (ok.ok) {
       expect(ok.mode).toBe('bundled');
-      expect([...ok.tools].sort()).toEqual([...REFERENCE_MEMORY_TOOLS].sort());
-      expect(ok.features).toEqual({ graph: true, search: true, erase: true, export: true });
+      expect([...ok.tools].sort()).toEqual([...REFERENCE_MEMORY_TOOLS, ...CONVERSATION_TOOLS].sort());
+      expect(ok.features).toEqual({ graph: true, search: true, erase: true, export: true, conversations: true });
     }
 
     // Custom command that does not exist fails with a plain sentence.
