@@ -57,13 +57,15 @@ describe('M6.61 contact card page', () => {
     };
 
     const { container } = render(
-      createElement(ServicesProvider, {
-        services: services as never,
-        children: createElement(SelectionProvider, {
-          selection: { slug: 'front-desk', select: () => undefined },
-          children: createElement(ContactCardScreen, { contactId: 'contact_123456' } as never),
-        }),
-      }),
+      createElement(
+        ServicesProvider,
+        { services } as never,
+        createElement(
+          SelectionProvider,
+          { selection: { slug: 'front-desk', select: () => undefined } } as never,
+          createElement(ContactCardScreen, { contactId: 'contact_123456' } as never),
+        ),
+      ),
     );
 
     await waitFor(() => {
