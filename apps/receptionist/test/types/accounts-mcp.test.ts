@@ -24,12 +24,13 @@ describe('M5.67 internal-call-centre with memory.mcp', () => {
       delete: async (k) => {
         kv.delete(k);
       },
-      list: async (prefix) => [...kv.keys()].filter((k) => (prefix ? k.startsWith(prefix) : true)),
     };
+    const client = await fixture.connect();
     const mcpMemory = createMcpMemoryAdapter({
       scopeId: 'studio',
       storage,
-      client: await fixture.connect(),
+      client,
+      tools: await client.listTools(),
     });
 
     const salt = 'test-salt-mcp';

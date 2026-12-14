@@ -7,6 +7,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { openAccountMemory } from '../../src/core/account-memory.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
+import type { Slug } from '../../src/store/slug.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { onCleanup, settingsHome } from '../settings/helpers.js';
 
@@ -39,7 +40,7 @@ describe('M5.96 memory.account operations', () => {
       home: h.home,
       services: {
         ...h.service,
-        accountMemory: (home: typeof h.home, slug: string) => openAccountMemory(h.mechanism, home, slug),
+        accountMemory: (home: typeof h.home, slug: Slug) => openAccountMemory(h.mechanism, home, slug),
       } as never,
     };
     const approvals = createTerminalApprovals({ ...deps, ops: operations });

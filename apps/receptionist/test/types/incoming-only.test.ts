@@ -41,7 +41,7 @@ describe('M5.62 incoming-calls type', () => {
       updated_at: '2026-01-01T00:00:00.000Z',
     });
     const rawSettings = JSON.parse(
-      store.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'settings')?.value ?? '{}',
+      (await store.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', ['settings']))?.value ?? '{}',
     );
     rawSettings.type = 'incoming-calls';
     rawSettings.level = 'responding';
@@ -57,7 +57,10 @@ describe('M5.62 incoming-calls type', () => {
         never_say: [],
       },
     };
-    store.run('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', 'settings', JSON.stringify(rawSettings));
+    await store.run('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', [
+      'settings',
+      JSON.stringify(rawSettings),
+    ]);
     await stores.closeAll();
     await system.close();
 

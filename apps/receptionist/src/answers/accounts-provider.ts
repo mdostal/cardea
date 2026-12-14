@@ -3,9 +3,11 @@
 // the contact id and assurance from the channel adapter only (never from caller text).
 // Below `min_assurance`, adds a `system_notice` part stating the caller is not verified and account
 // details must not be discussed.
-import { type ContactAssurance, type ContactRef, type ContentPart, memoryPart } from '@cardea/conversation';
+import { type ContactRef, type ContentPart, memoryPart } from '@cardea/conversation';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type AccountAssurance, type AccountRules, accountRulesOf } from './account-rules.js';
+
+type ContactAssurance = ContactRef['assurance'];
 
 /** Maximum characters per rendered account value. */
 export const ACCOUNT_VALUE_MAX_CHARS = 200;

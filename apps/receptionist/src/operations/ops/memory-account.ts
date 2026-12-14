@@ -6,13 +6,14 @@ import { listFrom } from '../../answers/rules.js';
 import { untrusted } from '../../control/untrusted.js';
 import { CONTACT_IMPORT_MAX_BYTES } from '../../knowledge/contact-import/parse.js';
 import { KnowledgeRefusal } from '../../knowledge/service.js';
+import type { Slug } from '../../store/slug.js';
 import { OperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 
 async function withAccountMemory<T>(
   ctx: OperationContext,
-  slug: string,
+  slug: Slug,
   fn: (access: Awaited<ReturnType<NonNullable<OperationContext['services']['accountMemory']>>>) => Promise<T>,
 ): Promise<T> {
   if (ctx.services.accountMemory === undefined) {
@@ -81,7 +82,7 @@ const showOutput = z.strictObject({
   records: z.array(
     z.strictObject({
       key: z.string(),
-      value: untrusted(z.string(), { source: 'memory' }),
+      value: untrusted(z.string(), { source: 'operator' }),
     }),
   ),
 });

@@ -1,11 +1,11 @@
 // Test-only channel helper that presents a phone ContactRef with caller-chosen assurance
 // (`claimed` or `carrier_attested`), derived through `contactIdFor`. No production code path
 // can set assurance from a test flag.
-import type { ContactAssurance, ContactRef, Turn } from '@cardea/conversation';
+import type { ContactRef, Turn } from '@cardea/conversation';
 import type { HostedConversationHost } from '../../src/channels/host.js';
 import { contactIdFor } from '../../src/knowledge/contact-id.js';
 
-export function phoneTestContact(salt: string, phone: string, assurance: ContactAssurance): ContactRef {
+export function phoneTestContact(salt: string, phone: string, assurance: ContactRef['assurance']): ContactRef {
   return Object.freeze({
     contactId: contactIdFor(salt, 'phone', phone),
     assurance,
@@ -23,6 +23,8 @@ export async function runPhoneTurn(
   });
   const turn: Turn = {
     sessionId: live.sessionId,
+    contact,
+    modality: 'audio',
     parts: [{ type: 'text', text: callerText, origin: 'party' }],
   };
   let said = '';
