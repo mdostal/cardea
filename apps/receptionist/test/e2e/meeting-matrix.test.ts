@@ -49,7 +49,7 @@ describe('an invitation ends with a record (J3.119)', () => {
     expect(calls).toMatchObject([{ path: 'meeting', channel_id: JOINER_OF[way], leave_reason: 'outcome' }]);
     expect(h.tried()).toEqual({ dial_in: 0, browser: 0, hosted: 0, [way]: 1 });
 
-    expect((await h.states(OTHER_SLUG)).map(([state]) => state)).toEqual(['held']);
+    expect((await h.states(OTHER_SLUG)).map(([state]) => state)).toEqual(['scheduled']);
     expect((await h.api('calls.list', { slug: OTHER_SLUG })).body.data.calls).toEqual([]);
     expect((await h.api('meetings.list', { slug: SLUG })).body.data.meetings).toHaveLength(1);
   });

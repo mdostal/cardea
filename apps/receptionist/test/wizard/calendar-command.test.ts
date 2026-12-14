@@ -48,7 +48,13 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
     });
     expect(run.err).toBe('');
     expect(run.code).toBe(0);
-    expect(run.prompter.asked).toEqual(['adapters.calendar', FEED_FIELD, 'meetings.select', 'meetings.invite_address']);
+    expect(run.prompter.asked).toEqual([
+      'adapters.calendar',
+      FEED_FIELD,
+      'meetings.select',
+      'meetings.invite_address',
+      'meetings.opening_line',
+    ]);
 
     // Read once, as a test, while the address was held in memory only.
     expect(server.requestCount).toBe(1);
@@ -224,7 +230,12 @@ describe('the calendar setup command (J3.24, J3.25, J3.131)', { timeout: 120_000
       'meetings.invite_address': DESK,
     });
     expect(run.err).toBe('');
-    expect(run.prompter.asked).toEqual(['adapters.calendar', 'meetings.select', 'meetings.invite_address']);
+    expect(run.prompter.asked).toEqual([
+      'adapters.calendar',
+      'meetings.select',
+      'meetings.invite_address',
+      'meetings.opening_line',
+    ]);
     expect(await calendarOf(rig)).toEqual({ id: 'calendar.other', settings: {} });
     expect(await meetingsOf(rig)).toMatchObject({ invite_address: DESK });
 

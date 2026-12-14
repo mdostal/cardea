@@ -27,7 +27,7 @@ describe('meetings.sync (J3.77)', () => {
       const answer = await (h as CalendarHome).mcp.callTool('meetings.sync', { slug: SLUG });
       return (answer.structuredContent as { data: Record<string, unknown> }).data;
     };
-    const counts = { receptionist: SLUG, complete: true, meetings: { held: 1, scheduled: 1 } };
+    const counts = { receptionist: SLUG, complete: true, meetings: { scheduled: 2 } };
     for (const [index, ask] of [viaCli, viaApi, viaMcp].entries()) {
       h.clock.elapse(11_000);
       await h.quiet();
