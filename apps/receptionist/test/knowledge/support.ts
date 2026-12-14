@@ -18,10 +18,9 @@ export interface Knowledge {
   reader(): ReturnType<typeof publicKnowledgeFor>;
 }
 
-export async function knowledgeOf(slug = 'studio'): Promise<Knowledge> {
-  const fixture = await homeWith([slug]);
-  const store = await fixture.stores.get(fixture.slugs[slug] as Slug);
-  const memory = (await memoryBuiltin.create(
+/** The built-in memory over one receptionist's own file. */
+export async function builtinMemoryOf(store: ReceptionistStore, slug: string): Promise<MemoryCapability> {
+  return (await memoryBuiltin.create(
     {
       id: slug,
       displayName: slug,
@@ -31,6 +30,12 @@ export async function knowledgeOf(slug = 'studio'): Promise<Knowledge> {
     },
     {},
   )) as MemoryCapability;
+}
+
+export async function knowledgeOf(slug = 'studio'): Promise<Knowledge> {
+  const fixture = await homeWith([slug]);
+  const store = await fixture.stores.get(fixture.slugs[slug] as Slug);
+  const memory = await builtinMemoryOf(store, slug);
   return {
     fixture,
     store,

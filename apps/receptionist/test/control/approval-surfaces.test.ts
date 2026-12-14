@@ -38,6 +38,14 @@ describe('R0.18 approval-required surfaces', () => {
     expect(approvalRequiredList(operations)).toMatchInlineSnapshot(`
       [
         {
+          "operation": "a2a.peers.add",
+          "when": "always",
+        },
+        {
+          "operation": "a2a.peers.rotate",
+          "when": "always",
+        },
+        {
           "operation": "channels.audience",
           "when": "audience=guests",
         },

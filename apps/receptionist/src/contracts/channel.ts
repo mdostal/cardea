@@ -131,7 +131,8 @@ export interface ExternalAuthor {
  * with the receptionist alone; outside one, `mention` says the receptionist was addressed.
  * `attachments` is a count: the contract has no way to fetch a file. `edited` and `deleted` carry
  * no text; an edit's new text arrives as a `message` with the same `messageRef`, which replaces the
- * message while it is unanswered and changes nothing once it was answered.
+ * message while it is unanswered and changes nothing once it was answered. `left` says the author is
+ * done with the conversation: its session ends now and is recorded, as when a caller hangs up.
  */
 export type InboundEvent =
   | {
@@ -145,7 +146,8 @@ export type InboundEvent =
       attachments: number;
     }
   | { type: 'edited'; thread: ThreadRef; messageRef: string }
-  | { type: 'deleted'; thread: ThreadRef; messageRef: string };
+  | { type: 'deleted'; thread: ThreadRef; messageRef: string }
+  | { type: 'left'; thread: ThreadRef; author: ExternalAuthor };
 
 /** Where an adapter hands each inbound event; resolves once the runner has taken it. */
 export type InboundSink = (event: InboundEvent) => Promise<void>;
@@ -172,8 +174,18 @@ export interface MessageChannelParts {
   readonly limits: { readonly maxTextLength: number };
   /** Reports inbound events to `sink` until `signal` aborts or the adapter is disposed. */
   listen(sink: InboundSink, signal: AbortSignal): Promise<void>;
-  /** Posts one message, already past the output guard, to a thread. */
-  deliver(to: ThreadRef, text: string): Promise<{ messageRef: string }>;
+  /**
+   * Posts one message, already past the output guard, to a thread. `inReplyTo` is the reference of the
+   * message it answers; absent for a line nobody asked for (the operator's, or a limit that ended the
+   * session between two messages).
+   */
+  deliver(to: ThreadRef, text: string, inReplyTo?: string): Promise<{ messageRef: string }>;
+  /**
+   * The runner is finished with a message: everything it answers was delivered. `refused` is the fixed
+   * line that says why it got no turn, given even when the runner did not send it again. For a platform
+   * that answers a request, rather than posts to a thread.
+   */
+  answered?(to: ThreadRef, messageRef: string, refused?: string): void;
   /** Shows a line on a live session now, outside a model turn (ui-takeover-ops). Rejects when the session is not live. */
   send?(sessionId: string, text: string): Promise<void>;
   /** Shows or clears "is writing" on a thread; never any text. Present only with the `progress` feature. */

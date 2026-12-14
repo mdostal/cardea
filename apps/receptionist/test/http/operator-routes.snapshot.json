@@ -1,6 +1,10 @@
 [
   { "method": "GET", "url": "/api/v1/events/stream" },
   { "method": "GET", "url": "/api/v1/openapi.json" },
+  { "method": "POST", "url": "/api/v1/operations/a2a.peers.add" },
+  { "method": "POST", "url": "/api/v1/operations/a2a.peers.list" },
+  { "method": "POST", "url": "/api/v1/operations/a2a.peers.remove" },
+  { "method": "POST", "url": "/api/v1/operations/a2a.peers.rotate" },
   { "method": "POST", "url": "/api/v1/operations/adapters.check" },
   { "method": "POST", "url": "/api/v1/operations/adapters.list" },
   { "method": "POST", "url": "/api/v1/operations/adapters.show" },

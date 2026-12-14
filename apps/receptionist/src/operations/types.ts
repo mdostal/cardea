@@ -466,8 +466,41 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   channels?: ChannelsServices;
   /** The links between chat accounts and contacts (channels plan 4.4). */
   contactLinks?: ContactLinksServices;
+  /** The agents that may talk to a receptionist over A2A (channels plan 4.6). */
+  agentPeers?: AgentPeerServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+}
+
+/** One agent that may talk to a receptionist over A2A. `label` is text somebody typed. */
+export interface AgentPeerRow {
+  id: string;
+  label: string;
+  /** `waiting` has no token yet. */
+  state: 'active' | 'waiting' | 'removed';
+  created_at: string;
+  rotated_at: string | null;
+  removed_at: string | null;
+}
+
+export type AgentPeerChange = { ok: true; peer: AgentPeerRow } | { ok: false; reason: string };
+
+/**
+ * The functions behind the `a2a.peers` operations and the token command. Adding and rotating need a
+ * person at the terminal, or the approval one gave there. Only `makeToken` returns a token, once, and
+ * only `cardea a2a peers token` calls it.
+ */
+export interface AgentPeerServices {
+  /** The peers, and the public address of the card when there is one. */
+  list(home: HomePath, slug: Slug): Promise<{ peers: AgentPeerRow[]; card: string | null }>;
+  add(home: HomePath, input: { slug: Slug; label: string }, by: ChangeBy): Promise<AgentPeerChange>;
+  rotate(home: HomePath, input: { slug: Slug; peer: string }, by: ChangeBy): Promise<AgentPeerChange>;
+  remove(home: HomePath, input: { slug: Slug; peer: string }, by: ChangeBy): Promise<AgentPeerChange>;
+  makeToken(
+    home: HomePath,
+    input: { slug: Slug; peer: string },
+    by: ChangeBy,
+  ): Promise<{ ok: true; token: string; peer: AgentPeerRow } | { ok: false; reason: string }>;
 }
 
 /** One link between an account on a text channel and a contact: derived ids, never an address. */

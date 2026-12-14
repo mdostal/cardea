@@ -10,8 +10,10 @@
 // phone call. Nothing here reads what a party wrote.
 import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
+import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { HomePath } from '../home/resolve.js';
+import { createRouteBindings } from '../public/binding.js';
 import type { ChannelEntry } from '../settings/schema.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
@@ -38,6 +40,10 @@ export interface ConnectedSideDeps {
   /** How often the settings are read again; default 2 s. 0 turns the poll off. */
   pollMs?: number;
   warn(slug: string, error: unknown, message: string): void;
+  /** The other agents that may talk to a receptionist. */
+  peers?(slug: Slug): AgentPeers;
+  /** The install's public address as stored now. */
+  publicAddress?(): Promise<string | undefined>;
   /** Test seam: the host a channel's sessions begin on, in place of the receptionist's own. */
   host?(slug: Slug, entry: ChannelEntry): Promise<{ host: ConversationHost; close(): Promise<void> }>;
 }
@@ -97,6 +103,17 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
     }
   };
 
+  /** The public route of a channel that has one, made on its first start and the same after that. */
+  const bindRoute = async (slug: Slug, adapterId: string): Promise<void> => {
+    const system = await openSystemStore(deps.home);
+    try {
+      const row = await system.getReceptionist(slug);
+      if (row !== undefined) await createRouteBindings(system).bindRoute({ receptionistId: row.id }, adapterId);
+    } finally {
+      await system.close();
+    }
+  };
+
   const syncAll = async (): Promise<void> => {
     await Promise.all([...bySlug.values()].map((channels) => channels.sync()));
   };
@@ -119,6 +136,9 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
             salt: () => salt(slug),
             bus: deps.live.bus,
             ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact, pairing: pairing.text }),
+            ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
+            ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
+            bindRoute: (adapterId) => bindRoute(slug, adapterId),
             host: (entry) => (deps.host ?? ownHost)(slug, entry),
             warn: (error, message) => deps.warn(slug, error, message),
           }),

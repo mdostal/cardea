@@ -170,6 +170,10 @@ describe('a browser signed in with a pairing code', () => {
     };
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
+      'a2a.peers.add',
+      'a2a.peers.list',
+      'a2a.peers.remove',
+      'a2a.peers.rotate',
       'adapters.check',
       'adapters.list',
       'adapters.show',

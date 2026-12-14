@@ -160,7 +160,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // The connected text channels (channels plan 4.2) read the `channels` and `text` blocks, never `recording`,
     // and the join policy, the joiner list and who is expected in a meeting (meetings plan 4.7) read the `meetings` block only;
     // so do the phone wiring, for dialling into a meeting, the hosted bot's wiring, and the start hook, which asks
-    // whether a receptionist needs the public address for that bot.
+    // whether a receptionist needs the public address for that bot or for other agents. The check of the agent
+    // channel reads the `channels` block.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -173,6 +174,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('cli', 'services.ts'),
       join('core', 'account-memory.ts'),
       join('core', 'adapters.ts'),
+      join('core', 'agent-peers.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
