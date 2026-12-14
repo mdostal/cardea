@@ -80,6 +80,7 @@ describe('migration 0005 (UI.8)', () => {
         more_audio_recording_ids: null,
         meeting_id: null,
         leave_reason: null,
+        caller_assurance: 'carrier_attested',
       })),
     );
     expect(await store.all('select * from call_events')).toEqual([]);
