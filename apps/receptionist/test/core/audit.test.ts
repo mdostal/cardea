@@ -55,6 +55,8 @@ describe('audit (B2.5)', () => {
       ['counts_json', 'TEXT'],
       // The contact an account was linked to or unlinked from (0013_contact_links.sql).
       ['contact_id', 'TEXT'],
+      // What a request of another agent asked for (0014_a2a_peers.sql); a closed value.
+      ['method', 'TEXT'],
     ]);
 
     const rows = await store.all<Record<string, string>>('select * from audit_log');
@@ -83,6 +85,7 @@ describe('audit (B2.5)', () => {
         client: null,
         counts_json: null,
         contact_id: null,
+        method: null,
         token_id: null,
       },
     ]);

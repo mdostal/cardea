@@ -42,7 +42,7 @@ import type {
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import { storedPhoneWiring } from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
@@ -70,6 +70,7 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
+import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
@@ -250,6 +251,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
+    agentPeers: createAgentPeerServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -291,6 +293,8 @@ export function instanceServices(
             open: (h) => mechanism.open(h),
           })),
         );
+        // Other agents reach a receptionist at the public address only, with a token.
+        findings.push(...(await agentChannelFindings(home)));
         // Public knowledge is a copy of the entries; one that differs is dropped when it is read.
         findings.push(...(await publicKnowledgeFindings(home)));
       } catch (error) {
@@ -419,6 +423,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             return { channels: document.channels ?? [], text: textLimitsOf(document) };
           },
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
+          peers: (slug) => createAgentPeers(home, slug),
+          publicAddress: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
           warn: warnFor,
         });
   const meetings = createLiveMeetings({

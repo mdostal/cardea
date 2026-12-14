@@ -32,6 +32,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   // Narrowing only: widening to guests needs a person's approval, never a typed confirmation.
   'channels.audience': { slug: 'studio', adapter: 'channel.test-chat', audience: 'operator_only' },
   'channels.disconnect': { slug: 'studio', adapter: 'channel.test-chat' },
+  'a2a.peers.remove': { slug: 'studio', peer: 'peer_0123456789abcdef' },
   'contacts.identities.unlink': { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
   'meetings.approve': { slug: 'studio', id: 'meeting-1' },
   'meetings.decline': { slug: 'studio', id: 'meeting-1' },
@@ -106,6 +107,20 @@ function makeRecordingRegistry(op: AnyOperation) {
           revision: 2,
           lines: [],
           next: 'cardea channels list studio',
+        };
+      }
+      if (op.name === 'a2a.peers.remove') {
+        return {
+          receptionist: 'studio',
+          peer: {
+            id: 'peer_0123456789abcdef',
+            state: 'removed',
+            created_at: '2026-01-01T00:00:00.000Z',
+            rotated_at: null,
+            removed_at: '2026-01-01T00:00:00.000Z',
+          },
+          lines: [],
+          next: 'cardea a2a peers list studio',
         };
       }
       if (op.name === 'contacts.identities.unlink') {

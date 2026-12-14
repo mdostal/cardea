@@ -37,6 +37,12 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'prints a pairing code that grants a browser a session; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
+  // c4-a2a-exposure: the token of another agent, made and shown once.
+  {
+    command: 'a2a peers token',
+    reason:
+      "makes another agent's token and prints it once, at a terminal only; never exposed over API or MCP, like token show",
+  },
   { command: 'talk', reason: 'interactive terminal session, not a request/response operation' },
   // s1-phone-twilio: hidden. Since s1-wizard-e2e a call is set up by the wizard and served by `start`;
   // this stays as a development aid that needs no instance home.

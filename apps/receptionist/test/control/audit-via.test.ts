@@ -197,6 +197,51 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       statement: { erased: [], notErased: [], summary: '' },
     },
   },
+  'a2a.peers.add': {
+    input: { slug: 'studio', label: 'Example agent' },
+    output: {
+      receptionist: 'studio',
+      peer: {
+        id: 'peer_0123456789abcdef',
+        state: 'waiting',
+        created_at: '2026-01-01T00:00:00.000Z',
+        rotated_at: null,
+        removed_at: null,
+      },
+      lines: [],
+      next: 'cardea a2a peers list studio',
+    },
+  },
+  'a2a.peers.rotate': {
+    input: { slug: 'studio', peer: 'peer_0123456789abcdef' },
+    output: {
+      receptionist: 'studio',
+      peer: {
+        id: 'peer_0123456789abcdef',
+        state: 'waiting',
+        created_at: '2026-01-01T00:00:00.000Z',
+        rotated_at: null,
+        removed_at: null,
+      },
+      lines: [],
+      next: 'cardea a2a peers list studio',
+    },
+  },
+  'a2a.peers.remove': {
+    input: { slug: 'studio', peer: 'peer_0123456789abcdef' },
+    output: {
+      receptionist: 'studio',
+      peer: {
+        id: 'peer_0123456789abcdef',
+        state: 'removed',
+        created_at: '2026-01-01T00:00:00.000Z',
+        rotated_at: null,
+        removed_at: null,
+      },
+      lines: [],
+      next: 'cardea a2a peers list studio',
+    },
+  },
   'contacts.identities.link': {
     input: { slug: 'studio', phone: '+15555550123', channel: 'channel.test-chat', external_id: 'U0EXAMPLE' },
     output: {
