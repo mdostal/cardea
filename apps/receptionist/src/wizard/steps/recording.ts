@@ -15,8 +15,7 @@ export const MEETING_RECORDING_STEP_ID = 'meeting_recording';
 export const MEETING_RECORD_AUDIO_KEY = 'meetings.record_audio';
 
 /** Shown on the review page when meetings are set up with a joiner that cannot record audio. */
-export const MEETING_RECORDING_UNSUPPORTED_NOTE =
-  `${MEETING_RECORD_AUDIO_KEY}: not asked (the meeting joiner cannot record audio; transcript only).`;
+export const MEETING_RECORDING_UNSUPPORTED_NOTE = `${MEETING_RECORD_AUDIO_KEY}: not asked (the meeting joiner cannot record audio; transcript only).`;
 
 /** The consent and retention reminder, shown with the question. */
 export const RECORDING_REMINDER = [

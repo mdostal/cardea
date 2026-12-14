@@ -572,8 +572,7 @@ export function capabilityScope(
   const canRecord = joinerChoices(document, buildJoinerKinds).some((choice) =>
     AUDIO_CAPABLE_CHANNELS.includes(choice.id),
   );
-  const invitations =
-    capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
+  const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
   return {
     ok: true,
     scope: {
