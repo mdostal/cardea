@@ -104,7 +104,7 @@ export const SERVER_BINARY_STEP: WizardStep = {
   title: 'Local voice server',
   help: [
     `The voice page runs a LiveKit server (livekit-server ${LIVEKIT_SERVER_PINS.version}) on this machine, on loopback only.`,
-    'On Linux Cardea downloads the pinned release and checks its SHA-256. LiveKit publishes no macOS release, so',
+    'On Linux Cardea downloads the pinned release the first time the voice page starts and checks its SHA-256. LiveKit publishes no macOS release, so',
     'on macOS install livekit-server yourself and give its absolute path here.',
   ].join('\n'),
   fields: [
@@ -143,7 +143,6 @@ function executable(path: string): boolean {
 async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDescriptorOptions, 'rooms'>>) {
   const findings: DoctorFinding[] = [];
   const id = LIVEKIT_RUNTIME_ID;
-  // Nothing in this version downloads the server: the fix is what `cardea talk --voice` reads.
   const own = 'install livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path';
   const configured = ctx.env('CARDEA_LIVEKIT_SERVER') || (await opts.serverBinaryFor(ctx.scopeId));
   if (typeof configured === 'string' && configured !== '') {
@@ -167,15 +166,14 @@ async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDes
       });
     } else if (!existsSync(target)) {
       findings.push({
-        level: 'fail',
-        message: `${id}: the pinned livekit-server ${opts.pins.version} is not installed`,
-        fix: `For voice in a browser, put that release at ${target}, or ${own}.`,
+        level: 'note',
+        message: `${id}: the pinned livekit-server ${opts.pins.version} is not installed yet; cardea talk --voice downloads it the first time`,
       });
     } else if (sha256(readFileSync(target)) !== pin.binarySha256) {
       findings.push({
         level: 'fail',
         message: `${id}: the installed livekit-server does not match its pinned SHA-256`,
-        fix: `Put the ${opts.pins.version} release at ${target} again, or ${own}.`,
+        fix: `Run \`cardea talk ${ctx.scopeId} --voice\`, which downloads it again, or ${own}.`,
       });
     } else {
       findings.push({
