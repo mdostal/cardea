@@ -71,6 +71,9 @@ const CASES = [
   'export: yields every node, key and edge once',
   'graph: provenance comes from the writer role and cannot be overridden',
   'putForContact: returned by get to carrier_attested and refused to claimed',
+  'conversations: putConversation refuses claimed contact and recall returns nothing for claimed',
+  'conversations: two contacts with the same words never see each other',
+  'conversations: excludeConversation, removeConversation and forget',
   'disposes cleanly',
 ];
 

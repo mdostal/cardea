@@ -16,6 +16,7 @@ import type { ScopeStorage } from '../capabilities/scope.js';
 import {
   checkKey,
   checkPut,
+  type ConversationRecordInput,
   contactIdOf,
   type ExportRecord,
   type ForgetReport,
@@ -26,14 +27,23 @@ import {
   type MemoryEntry,
   type MemoryFeatures,
   type MemoryGetOptions,
+  MemoryRefusedError,
   type MemoryWriter,
   mayHoldPrivate,
+  type RecallOptions,
+  type RecallPassage,
   readProvenance,
   readVisibility,
   type SearchHit,
   writerProvenance,
 } from './contract.js';
-import { type GraphStorage, normaliseKey, type StoredEdgeRow, type StoredNodeRow } from './graph-storage.js';
+import {
+  type ConversationStorage,
+  type GraphStorage,
+  normaliseKey,
+  type StoredEdgeRow,
+  type StoredNodeRow,
+} from './graph-storage.js';
 import { KNOWLEDGE_NEIGHBOURS_MAX_DEPTH, KNOWLEDGE_SEARCH_MAX_LIMIT, validateNode } from './kinds.js';
 import {
   PUBLIC_SEARCH_MAX_LIMIT,
@@ -93,11 +103,14 @@ function hydrateEdge(row: StoredEdgeRow): KnowledgeEdge {
 export interface BuiltinMemoryOptions {
   /** Optional graph storage port; when provided, graph, search, erase and export are enabled. */
   graph?: GraphStorage;
+  /** Optional conversation storage port; when provided, the `conversations` feature is enabled. */
+  conversations?: ConversationStorage;
 }
 
-/** The memory of one scope over that scope's storage, with optional graph storage. */
+/** The memory of one scope over that scope's storage, with optional graph and conversation storage. */
 export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryOptions): MemoryCapability {
   const graphStorage = opts?.graph;
+  const conversationStorage = opts?.conversations;
 
   // Writes run one after another, so two puts cannot interleave on the indexes.
   let writes: Promise<void> = Promise.resolve();
@@ -216,6 +229,7 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     search: graphStorage !== undefined,
     erase: graphStorage !== undefined,
     export: graphStorage !== undefined,
+    conversations: conversationStorage !== undefined,
   });
 
   const makeGraph = (writer: MemoryWriter): KnowledgeGraph => {
@@ -399,8 +413,54 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
             if (kvKeys.length > 0) {
               await storage.delete(contactIndexKey(contactId));
             }
-            return Object.freeze({ contactId, nodesRemoved, keysRemoved, edgesRemoved, recordsRemoved });
+            const conversationsRemoved =
+              conversationStorage !== undefined ? await conversationStorage.forgetConversations(contactId) : undefined;
+            return Object.freeze({
+              contactId,
+              nodesRemoved,
+              keysRemoved,
+              edgesRemoved,
+              recordsRemoved,
+              ...(conversationsRemoved !== undefined ? { conversationsRemoved } : {}),
+            });
           });
+        };
+
+  const putConversation =
+    conversationStorage === undefined
+      ? undefined
+      : async (contact: Parameters<NonNullable<MemoryCapability['putConversation']>>[0], input: ConversationRecordInput): Promise<void> => {
+          const contactId = contactIdOf(contact);
+          if (contactId === undefined || !mayHoldPrivate(contact)) {
+            throw new MemoryRefusedError('assurance');
+          }
+          if (typeof input.conversationId !== 'string' || input.conversationId.length === 0) {
+            throw new TypeError('conversationId must be a non-empty string');
+          }
+          await serial(async () => {
+            await conversationStorage.putConversation(contactId, input);
+          });
+        };
+
+  const recall =
+    conversationStorage === undefined
+      ? undefined
+      : async (
+          contact: Parameters<NonNullable<MemoryCapability['recall']>>[0],
+          query: string,
+          recallOpts?: RecallOptions,
+        ): Promise<readonly RecallPassage[]> => {
+          const contactId = contactIdOf(contact);
+          if (contactId === undefined || !mayHoldPrivate(contact)) return Object.freeze([]);
+          return conversationStorage.recall(contactId, query, recallOpts);
+        };
+
+  const removeConversation =
+    conversationStorage === undefined
+      ? undefined
+      : async (conversationId: string): Promise<boolean> => {
+          if (typeof conversationId !== 'string' || conversationId.length === 0) return false;
+          return serial(() => conversationStorage.removeConversation(conversationId));
         };
 
   const exportAll =
@@ -475,6 +535,9 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     ...(graphStorage !== undefined ? { graph: makeGraph } : {}),
     ...(forget !== undefined ? { forget } : {}),
     ...(exportAll !== undefined ? { export: exportAll } : {}),
+    ...(putConversation !== undefined ? { putConversation } : {}),
+    ...(recall !== undefined ? { recall } : {}),
+    ...(removeConversation !== undefined ? { removeConversation } : {}),
   };
   return Object.freeze(memory);
 }

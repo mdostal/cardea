@@ -7,6 +7,7 @@ export interface MemoryFeatures {
   readonly search: boolean;
   readonly erase: boolean;
   readonly export: boolean;
+  readonly conversations?: boolean;
 }
 
 export type MemoryWriter = 'operator' | 'import' | 'system';
@@ -78,6 +79,30 @@ export interface ForgetReport {
   readonly keysRemoved: number;
   readonly edgesRemoved: number;
   readonly recordsRemoved: number;
+  readonly conversationsRemoved?: number;
+}
+
+export interface ConversationTurnInput {
+  readonly role: 'party' | 'assistant';
+  readonly text: string;
+}
+
+export interface ConversationRecordInput {
+  readonly conversationId: string;
+  readonly startedAt: string;
+  readonly channel: string;
+  readonly turns: readonly ConversationTurnInput[];
+}
+
+export interface RecallOptions {
+  readonly limit?: number;
+  readonly excludeConversation?: string;
+}
+
+export interface RecallPassage {
+  readonly conversationId: string;
+  readonly day: string;
+  readonly text: string;
 }
 
 export type ExportRecord =
@@ -111,6 +136,9 @@ export interface MemoryCapability {
   putForContact?(contactId: string, key: string, value: string): Promise<void>;
   forget?(contactId: string): Promise<ForgetReport>;
   export?(): AsyncIterable<ExportRecord>;
+  putConversation?(contact: ContactRef, input: ConversationRecordInput): Promise<void>;
+  recall?(contact: ContactRef, query: string, opts?: RecallOptions): Promise<readonly RecallPassage[]>;
+  removeConversation?(conversationId: string): Promise<boolean>;
 }
 
 export class MemoryRefusedError extends Error {

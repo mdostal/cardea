@@ -79,6 +79,8 @@ export type {
   TargetRef,
 } from './loop/types.js';
 export {
+  type ConversationRecordInput,
+  type ConversationTurnInput,
   type ExportRecord,
   type ForgetReport,
   type KnowledgeEdge,
@@ -98,6 +100,8 @@ export {
   type MemoryVisibility,
   type MemoryWriter,
   mayHoldPrivate,
+  type RecallOptions,
+  type RecallPassage,
   type SearchHit,
 } from './memory/contract.js';
 export { type MemoryPart, memoryPart, type ToolPart, toolPart } from './parts.js';
