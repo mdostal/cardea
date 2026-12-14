@@ -163,7 +163,7 @@ export function meetHostedDescriptor(
           if (!https(address)) {
             return no(
               'Cardea has no public address, so the service cannot send it what is said.',
-              `Run cardea settings wizard ${slug} phone and choose a public address, or set one of your own with cardea settings install set public_base_url.`,
+              `If you chose a public address already, run cardea start: a quick tunnel gets its address then. Otherwise run cardea settings wizard ${slug} phone, or set an address of your own with cardea settings install set public_base_url.`,
             );
           }
           if (depth === 'reachable') {

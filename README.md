@@ -99,7 +99,7 @@ On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs
 
 ## First run
 
-[`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits.
+[`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits. [`docs/first-meeting.md`](docs/first-meeting.md) goes on from there to the first meeting it joins from a calendar invitation.
 
 `cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
 
