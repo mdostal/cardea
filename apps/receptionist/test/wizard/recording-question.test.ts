@@ -27,8 +27,8 @@ import { applySpy, IDENTITY, scriptedPrompter, testAdapter, testRegistry } from 
 
 function calendarAndPhoneRegistry() {
   return testRegistry([
-    testAdapter('calendar.test', [{ id: 'setup', title: 'Calendar', fields: [] }], { capability: 'calendar' }),
-    testAdapter('channel.phone-twilio', [{ id: 'setup', title: 'Phone', fields: [] }], { capability: 'channel' }),
+    testAdapter('calendar.test', [{ id: 'setup', title: 'Calendar', fields: [] }]),
+    testAdapter('channel.phone-twilio', [{ id: 'setup', title: 'Phone', fields: [] }]),
   ]);
 }
 
@@ -43,7 +43,7 @@ function fakeRecorder(): { recorder: CallRecorder; started: number } {
         state.started += 1;
         return { recordingId: 'RE-test-1' };
       },
-      stop: async () => ({ confirmed: true }),
+      stop: async () => {},
     },
   };
 }
