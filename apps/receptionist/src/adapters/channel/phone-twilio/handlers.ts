@@ -47,7 +47,7 @@ import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-sp
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
 import { createMeetingLegs, type MeetingDialConfig, type MeetingLegs } from './meeting.js';
-import type { CallOwner, CallOwners } from './owners.js';
+import { type CallOwner, type CallOwners, createCallOwners } from './owners.js';
 import type { PhoneTwilioSettings } from './settings.js';
 import {
   type FormParams,
@@ -285,6 +285,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   const calls = new Map<string, Call>();
   const waitingSockets = new Set<{ socket: PublicSocket; deadline: number }>();
   let draining = false;
+  const owners = deps.owners ?? createCallOwners();
   let sweeper: unknown;
   let letRuntimeGo: (() => void) | undefined;
 
@@ -324,14 +325,14 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       done,
       release() {
         if (calls.get(callSid) === call) calls.delete(callSid);
-        deps.owners?.release(callSid, self);
+        owners.release(callSid, self);
         call.deadline = undefined;
         resolveDone();
         tend();
       },
     };
     calls.set(callSid, call);
-    deps.owners?.claim(callSid, self);
+    owners.claim(callSid, self);
     tend();
     return call;
   };
@@ -531,7 +532,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     const decoded = decodeInbound(setupText);
     if (decoded.ok && decoded.message.type === 'setup') {
       const { callSid } = decoded.message;
-      const owner = deps.owners?.of(callSid);
+      const owner = owners.of(callSid);
       if (owner !== undefined && owner !== self) return owner.relay(socket, setupText, hand);
       if (meetings.takeRelay(callSid, socket, setupText, hand)) return;
     }
@@ -882,8 +883,10 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     relayUrl,
     refusing: () => draining,
     changed: () => tend(),
-    claim: (key) => deps.owners?.claim(key, self),
-    unclaim: (key) => deps.owners?.release(key, self),
+    claim: (key) => owners.claim(key, self),
+    unclaim: (key) => owners.release(key, self),
+    ended: owners.ended,
+    hasEnded: owners.hasEnded,
     warn,
     ...(deps.reports === undefined ? {} : { reports: deps.reports }),
   });
@@ -906,12 +909,11 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
    * instance that checks it.
    */
   const ownerOf = (req: PublicRequest): CallOwner | undefined => {
-    if (deps.owners === undefined) return undefined;
     const query = new URLSearchParams(req.query);
     const named = query.get('leg') ?? query.get('call');
-    if (named !== null) return deps.owners.of(named);
+    if (named !== null) return owners.of(named);
     const callSid = req.rawBody === undefined ? undefined : formValue(parseFormBody(req.rawBody), 'CallSid');
-    return callSid === undefined ? undefined : deps.owners.of(callSid);
+    return callSid === undefined ? undefined : owners.of(callSid);
   };
   const owned =
     (suffix: string, handler: PublicHttpHandler): PublicHttpHandler =>

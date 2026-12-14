@@ -21,7 +21,10 @@
 //   log line, event or error.
 import type { Clock, ContactRef } from '@cardea/conversation';
 import {
+  DIAL_DIGITS_PATTERN,
   type ForwardTargetResolver,
+  type JoinRequest,
+  type JoinResult,
   type LeaveReason,
   type LiveConversation,
   type MeetingForward,
@@ -29,9 +32,6 @@ import {
   type MeetingJoinTarget,
   type MeetingMedia,
   type MeetingStateSignal,
-  DIAL_DIGITS_PATTERN,
-  type JoinRequest,
-  type JoinResult,
   type PublicRequest,
   type PublicResponse,
   type PublicSocket,
@@ -74,8 +74,6 @@ const BRIDGED_SECONDS = 4 * 60 * 60;
 /** Added to the carrier's own time limit, so it never ends a meeting before the receptionist does. */
 const LIMIT_MARGIN_SECONDS = 60;
 const TICK_MS = 500;
-/** Ids of legs that are over, so a late request of one gets a quiet end and not an error the meeting hears. */
-const REMEMBERED_LEGS = 64;
 
 const WS_POLICY_VIOLATION = 1008;
 const REFUSED: PublicResponse = Object.freeze({ status: 403 });
@@ -121,6 +119,9 @@ export interface MeetingLegsDeps {
   /** Says which keys (a leg id, a call id) this channel instance answers for. */
   claim(key: string): void;
   unclaim(key: string): void;
+  /** Remembers a leg that is over, for a request of it that comes late. */
+  ended(legId: string, callSid: string): void;
+  hasEnded(legId: string, callSid: string): boolean;
   warn(error: unknown, msg: string): void;
   reports?: PhoneCallReports;
 }
@@ -176,7 +177,12 @@ interface Leg {
 export interface MeetingLegs extends MeetingJoiner {
   readonly http: Readonly<Record<string, (req: PublicRequest) => Promise<PublicResponse>>>;
   /** Takes a relay socket whose first frame named a call of this table. False when it is none. */
-  takeRelay(callSid: string, socket: PublicSocket, setupText: string, hand: (cb: (text: string) => void) => void): boolean;
+  takeRelay(
+    callSid: string,
+    socket: PublicSocket,
+    setupText: string,
+    hand: (cb: (text: string) => void) => void,
+  ): boolean;
   active(): number;
   /** Resolves when every leg is over. */
   settled(): Promise<void>;
@@ -198,7 +204,6 @@ function tonesMs(tones: string): number {
 export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
   const { config, clock, runtime } = deps;
   const legs = new Map<string, Leg>();
-  const gone = new Map<string, string | undefined>();
   /** The legs in the table, and those whose call is just being ended. */
   const open = new Set<Leg>();
   const dialer = config === undefined ? undefined : createMeetingDialer(config.account);
@@ -254,11 +259,8 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
       legs.delete(leg.id);
       deps.unclaim(leg.id);
       if (leg.callSid !== undefined) deps.unclaim(leg.callSid);
-      gone.set(leg.id, leg.callSid);
-      for (const old of gone.keys()) {
-        if (gone.size <= REMEMBERED_LEGS) break;
-        gone.delete(old);
-      }
+      // A late request of it gets a quiet end, not an error the meeting would hear.
+      if (leg.callSid !== undefined) deps.ended(leg.id, leg.callSid);
       if (how.signal !== undefined) report(leg, how.signal);
       tend();
       const hung = how.hangUp ? hangUpCall(leg) : Promise.resolve();
@@ -448,7 +450,7 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     const id = new URLSearchParams(req.query).get('leg') ?? '';
     const sid = formValue(params, 'CallSid');
     const leg = legs.get(id);
-    if (leg === undefined) return sid !== undefined && gone.has(id) && gone.get(id) === sid ? 'gone' : undefined;
+    if (leg === undefined) return sid !== undefined && deps.hasEnded(id, sid) ? 'gone' : undefined;
     // The carrier can ask before its answer to the placing request was read: then the request names the call.
     if (leg.callSid === undefined && leg.phase === 'calling' && sid !== undefined && /^[\w-]{1,64}$/.test(sid)) {
       known(leg, sid);
@@ -530,9 +532,7 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     const { callSid } = leg;
     if (callSid !== undefined) {
       const limit = Math.ceil((clock.now() - leg.placedAt) / 1000) + BRIDGED_SECONDS;
-      dialer
-        ?.extend(callSid, limit)
-        .catch((error) => deps.warn(error, 'the time limit of a call was not raised'));
+      dialer?.extend(callSid, limit).catch((error) => deps.warn(error, 'the time limit of a call was not raised'));
     }
     // `over` is put in by the forward itself.
     leg.forward?.settle({ reached: 'yes', over: Promise.resolve() });
@@ -683,7 +683,7 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
           (callSid) => {
             if (leg.phase === 'over') leg.callSid ??= callSid;
             else if (leg.callSid === undefined) known(leg, callSid);
-            if (leg.phase === 'over') gone.set(leg.id, leg.callSid);
+            if (leg.phase === 'over') deps.ended(leg.id, leg.callSid ?? callSid);
           },
           (error) => {
             deps.warn(error, 'a call to a meeting could not be started');

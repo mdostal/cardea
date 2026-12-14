@@ -307,11 +307,20 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
       async function inMeeting(entry: OrderedJoiner, media: MeetingMedia): Promise<MeetingRunResult> {
         let conversation: LiveConversation;
+        /** Somebody in the meeting has said something; a joiner never passes on what a bridge says. */
+        let heard = false;
         const contact = meetingContact(deps.salt, request.source);
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
           const begun = await deps.host.begin({ channelSessionRef: meetingId, contact, mode: 'screen' });
-          conversation = { ...begun, openingLine: meetingAnnouncement(deps.receptionistName, deps.answersFor) };
+          conversation = {
+            ...begun,
+            openingLine: meetingAnnouncement(deps.receptionistName, deps.answersFor),
+            handler: (turn, signal) => {
+              heard = true;
+              return begun.handler(turn, signal);
+            },
+          };
           if (media.kind === 'text') {
             session = startTextSession({ media, conversation, contact, timers: deps.clock });
           }
@@ -338,6 +347,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         let asked: { targetId: string; reached: 'yes' | 'no'; messageAfter?: MessageAfterForward } | undefined;
         const endHow = (reason: LeaveReason): EndHow => {
           const how = endHowFor(reason);
+          // Nobody spoke: a limit that ended the conversation leaves no message from a machine.
+          if (!heard && how.by !== 'operator_ended' && live.outcome() !== undefined) {
+            return { by: 'engine', nobodySpoke: true };
+          }
           if (asked === undefined || (how.by === 'operator_ended' && asked.reached === 'no')) return how;
           const { targetId, reached, messageAfter } = asked;
           return {
@@ -361,7 +374,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             const canSpeak = !isMeetingEnd(reason);
             if (session !== undefined) {
               const current = session;
-              await current.end(endHowFor(reason), canSpeak ? meetingLeavingLine(deps.receptionistName) : undefined);
+              await current.end(endHow(reason), canSpeak ? meetingLeavingLine(deps.receptionistName) : undefined);
             } else {
               if (fallback !== undefined && asked !== undefined) {
                 const action = fallback.outcome()?.action;
