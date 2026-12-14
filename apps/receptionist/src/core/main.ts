@@ -73,6 +73,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
+import { hasWaitingCards, openCallerCards, startCardRetries } from './caller-cards.js';
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
@@ -241,6 +242,7 @@ export function instanceServices(
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
     accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
+    callerCards: (home, slug) => openCallerCards(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -653,6 +655,17 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
+  // A card update the last run did not finish is tried once more.
+  const cardRetries = startCardRetries({
+    receptionists: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+    waiting: (slug) => hasWaitingCards(home, slug),
+    open: (slug, signal) =>
+      openCallerCards(mechanism, home, slug, {
+        signal,
+        warn: (error, message) => logger.warn({ err: error, receptionist: slug }, message),
+      }),
+    log: logger,
+  });
 
   return {
     operatorUrl,
@@ -669,7 +682,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
-        await retention.stop();
+        await Promise.all([retention.stop(), cardRetries.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.

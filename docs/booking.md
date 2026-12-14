@@ -1,0 +1,60 @@
+# Booking an appointment on a call
+
+A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. This works on calls and in text channels, not in a meeting.
+
+It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own) and the event type callers may book.
+
+```sh
+cardea settings wizard <slug> booking                  # the Cal.com API key and address
+cardea settings set <slug> booking.event_type <id>     # nothing is offered until this is set
+```
+
+| Setting | Default | |
+| --- | --- | --- |
+| `booking.mode` | `hold` | `hold`: you approve each request. `book`: booked during the call. `off`: never offered |
+| `booking.event_type` | none | The id of the Cal.com event type |
+| `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
+| `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
+| `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
+
+`booking.mode` is approval-required: over the API or MCP a change only creates a pending approval.
+
+## What the caller hears
+
+1. The required screening questions come first. A caller who has not answered them cannot book; code checks that, not the model.
+2. Up to three free times, with the day. Only free times: nothing else on the calendar, and no other caller.
+3. After they pick one, the receptionist asks for an email address and reads it back letter by letter. It is used only after the caller's own yes. After a no, that address is never used.
+4. The result, as a fixed sentence: "You are booked for ..." or "I have requested ...".
+
+If the time was taken meanwhile, they hear that and two others. A caller without an email address is not turned away: the time is held for you, in `book` mode too.
+
+The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist takes a message as it would without booking.
+
+## Your side
+
+```sh
+cardea booking list <slug>
+cardea booking approve <slug> <id>
+cardea booking approve <slug> <id> --email <address>   # when the caller gave none
+cardea booking refuse <slug> <id>
+cardea booking cancel <slug> <id>                      # only a booking Cardea made
+```
+
+Approving twice books once. A request in the state `booking` had no clear answer from the provider, so the booking may exist there. Cardea does not try it again by itself: look in the calendar, then clear it with `refuse`.
+
+`contacts forget` erases a person's booking records here. It does not cancel the booking at the provider.
+
+## What the rules say
+
+With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets one more. Without booking the rules do not change.
+
+| Sentence | Why |
+| --- | --- |
+| Offer the listed times after the required questions, and do not take a message for it. The one exception to the rules about availability, schedule, dates and commitments | The other rules forbid giving availability, so without this the model says that it cannot make appointments |
+| Name only listed times, with the day | A time nobody offered cannot be kept. Code replaces a reply that names another one |
+| Pick with the action `select`, never say that something is booked, write the address under `email` | The result is known only after the provider answered, so code says it |
+| Without the list, say that no times can be seen and take a message | The provider may be slow or down |
+
+### Tried on real models
+
+Five invented conversations, three times each on gemini-3.5-flash, gpt-6-luna and claude-haiku-5-5, through the real conversation host with a fake provider (December 2026). All 45 went right: the second time booked after the address was confirmed, a corrected address, a caller without one, a time that was not free, and a caller who wanted no appointment. With the rules as they were before, none of the three models offered a time at all.

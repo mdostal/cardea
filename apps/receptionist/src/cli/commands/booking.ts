@@ -15,7 +15,13 @@ export function registerCommands(program: Command): void {
   const group = bookingListOperation.name.split('.')[0] ?? 'bookings';
   const booking = program.command(group).description('List, approve, refuse and cancel booking requests.');
   registerOperationCommand(booking, bookingListOperation, { name: 'list', arguments: [slug] });
-  registerOperationCommand(booking, bookingApproveOperation, { name: 'approve', arguments: [slug, id] });
+  registerOperationCommand(booking, bookingApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id],
+    options: [
+      { flags: '--email <address>', field: 'email', description: 'the address to book with, if the request has none' },
+    ],
+  });
   registerOperationCommand(booking, bookingRefuseOperation, { name: 'refuse', arguments: [slug, id] });
   registerOperationCommand(booking, bookingCancelOperation, { name: 'cancel', arguments: [slug, id] });
 }

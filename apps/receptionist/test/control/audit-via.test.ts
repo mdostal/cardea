@@ -502,6 +502,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
     output: { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', key: 'plan' },
   },
+  'memory.cards.build': {
+    input: { slug: 'studio', dry_run: true },
+    output: { receptionist: 'studio', dry_run: true, model_calls: 2, updated: 0, failed: 0 },
+  },
   'memory.account.import': {
     input: {
       slug: 'studio',

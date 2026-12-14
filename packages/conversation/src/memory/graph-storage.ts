@@ -1,7 +1,16 @@
 // The `GraphStorage` port and its in-memory implementation for tests and the
 // engine's own suite. Keeping storage behind this port keeps `@cardea/conversation`
 // free of SQLite (D22, M5.8).
-import type { KnowledgeKeyKind, KnowledgePropValue, MemoryProvenance, MemoryVisibility } from './contract.js';
+import type {
+  ConversationRecordInput,
+  ConversationTurnInput,
+  KnowledgeKeyKind,
+  KnowledgePropValue,
+  MemoryProvenance,
+  MemoryVisibility,
+  RecallOptions,
+  RecallPassage,
+} from './contract.js';
 import type { PublicKnowledgeReader } from './public-entry.js';
 
 /** Normalises a lookup key value by kind so different spellings match identically (M5.6). */
@@ -251,6 +260,98 @@ export function createMemoryGraphStorage(): MemoryGraphStorage {
           // Leave row as-is if rewritten string is not JSON.
         }
       }
+    },
+  };
+}
+
+/** Storage port for indexed conversations in `memory.builtin`. */
+export interface ConversationStorage {
+  putConversation(contactId: string, input: ConversationRecordInput): Promise<void>;
+  recall(contactId: string, query: string, opts?: RecallOptions): Promise<readonly RecallPassage[]>;
+  removeConversation(conversationId: string): Promise<boolean>;
+  forgetConversations(contactId: string): Promise<number>;
+}
+
+/** Who said a line in a recalled passage. */
+const SPEAKER_LABEL: Readonly<Record<ConversationTurnInput['role'], string>> = Object.freeze({
+  party: 'Caller',
+  assistant: 'Assistant',
+});
+
+/**
+ * The two texts a storage keeps for one conversation: `text` is what `recall` returns, one line per
+ * turn with who said it, and `spoken` is what is searched, the words alone. Line breaks inside a
+ * turn become spaces, so nobody can speak a line that looks like someone else's.
+ */
+export function conversationTexts(turns: readonly ConversationTurnInput[]): { text: string; spoken: string } {
+  const lines = turns
+    .map((turn) => ({ label: SPEAKER_LABEL[turn.role], said: turn.text.replace(/\s+/g, ' ').trim() }))
+    .filter((line) => line.said.length > 0);
+  return {
+    text: lines.map((line) => `${line.label}: ${line.said}`).join('\n'),
+    spoken: lines.map((line) => line.said).join('\n'),
+  };
+}
+
+/** In-memory `ConversationStorage` for tests and non-SQLite hosts. */
+export function createMemoryConversationStorage(): ConversationStorage {
+  interface StoredConversation {
+    contactId: string;
+    conversationId: string;
+    day: string;
+    text: string;
+    tokens: Set<string>;
+  }
+  const conversations = new Map<string, StoredConversation>();
+  const dayOf = (iso: string): string => iso.slice(0, 10);
+
+  return {
+    async putConversation(contactId, input) {
+      const day = dayOf(input.startedAt);
+      const { text, spoken } = conversationTexts(input.turns);
+      const tokens = new Set(tokenise(`${day} ${spoken}`));
+      conversations.set(input.conversationId, {
+        contactId,
+        conversationId: input.conversationId,
+        day,
+        text,
+        tokens,
+      });
+    },
+    async recall(contactId, query, opts = {}) {
+      const limit = Math.max(0, opts.limit ?? 5);
+      const queryTokens = tokenise(query);
+      if (queryTokens.length === 0 || limit === 0) return Object.freeze([]);
+      const scored: { passage: RecallPassage; score: number }[] = [];
+      for (const conv of conversations.values()) {
+        if (conv.contactId !== contactId) continue;
+        if (opts.excludeConversation !== undefined && conv.conversationId === opts.excludeConversation) continue;
+        let matched = 0;
+        for (const token of queryTokens) {
+          if (conv.tokens.has(token)) matched++;
+        }
+        if (matched > 0) {
+          scored.push({
+            passage: Object.freeze({ conversationId: conv.conversationId, day: conv.day, text: conv.text }),
+            score: matched / queryTokens.length,
+          });
+        }
+      }
+      scored.sort((a, b) => b.score - a.score || b.passage.day.localeCompare(a.passage.day));
+      return Object.freeze(scored.slice(0, limit).map((s) => s.passage));
+    },
+    async removeConversation(conversationId) {
+      return conversations.delete(conversationId);
+    },
+    async forgetConversations(contactId) {
+      let removed = 0;
+      for (const [id, conv] of conversations.entries()) {
+        if (conv.contactId === contactId) {
+          conversations.delete(id);
+          removed++;
+        }
+      }
+      return removed;
     },
   };
 }

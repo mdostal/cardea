@@ -9,6 +9,7 @@ import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
+import type { CallerCardsAccess } from '../core/caller-cards.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -460,6 +461,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
   /** Operator-side per-caller account memory (`memory.account.*`). Absent in a stub. */
   accountMemory?(home: HomePath, slug: Slug): Promise<AccountMemoryAccess>;
+  /** The cards of callers, for `memory.cards.build`. The caller closes it. Absent in a stub. */
+  callerCards?(home: HomePath, slug: Slug): Promise<CallerCardsAccess>;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
@@ -483,7 +486,12 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
 
 export interface BookingServices {
   list(home: HomePath, slug: string, limit?: number): Promise<readonly import('../booking/store.js').StoredBooking[]>;
-  approve(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
+  approve(
+    home: HomePath,
+    slug: string,
+    id: string,
+    email?: string,
+  ): Promise<import('../booking/service.js').BookingActionResult>;
   refuse(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
   cancel(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
 }

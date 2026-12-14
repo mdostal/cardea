@@ -1,7 +1,10 @@
-// The memory capability contract (R0.6, R0.8, D32, D42). Frozen: a change of
+// The memory capability contract (R0.6, R0.8, D32, D42, M6-01). Frozen: a change of
 // a type or a method here, or of a case of the conformance suite in
 // `@cardea/conversation/testing`, is a decision every adapter has to follow.
 // `test/memory/contract-snapshot.test.ts` holds the committed copy.
+// Version note (M6-01): added optional `conversations` feature (`putConversation`,
+// `recall`, `removeConversation`) and optional `conversationsRemoved` on `ForgetReport`.
+// Adapters without `conversations` keep passing without change.
 //
 // Rules every memory adapter keeps:
 // - Memory belongs to one scope (one receptionist). An instance reads and
@@ -33,6 +36,7 @@ export interface MemoryFeatures {
   readonly search: boolean;
   readonly erase: boolean;
   readonly export: boolean;
+  readonly conversations?: boolean;
 }
 
 /** The writer role passed to `graph(writer)`. Provenance is stamped from the role, never from caller input. */
@@ -125,6 +129,34 @@ export interface ForgetReport {
   readonly keysRemoved: number;
   readonly edgesRemoved: number;
   readonly recordsRemoved: number;
+  readonly conversationsRemoved?: number;
+}
+
+/** One kept turn of a conversation handed to `putConversation`. */
+export interface ConversationTurnInput {
+  readonly role: 'party' | 'assistant';
+  readonly text: string;
+}
+
+/** One conversation handed to `putConversation`. */
+export interface ConversationRecordInput {
+  readonly conversationId: string;
+  readonly startedAt: string;
+  readonly channel: string;
+  readonly turns: readonly ConversationTurnInput[];
+}
+
+/** Options for `recall`. */
+export interface RecallOptions {
+  readonly limit?: number;
+  readonly excludeConversation?: string;
+}
+
+/** One passage returned by `recall`: `text` has one line per turn, `Caller: …` or `Assistant: …`. */
+export interface RecallPassage {
+  readonly conversationId: string;
+  readonly day: string;
+  readonly text: string;
 }
 
 /** One record yielded by `export()`. */
@@ -173,6 +205,12 @@ export interface MemoryCapability {
   forget?(contactId: string): Promise<ForgetReport>;
   /** Streams every node, key and edge once; present when `features().export` is true. */
   export?(): AsyncIterable<ExportRecord>;
+  /** Indexes a conversation's kept turns for a contact; present when `features().conversations` is true. */
+  putConversation?(contact: ContactRef, input: ConversationRecordInput): Promise<void>;
+  /** Searches one contact's earlier conversations for passages matching `query`; present when `features().conversations` is true. */
+  recall?(contact: ContactRef, query: string, opts?: RecallOptions): Promise<readonly RecallPassage[]>;
+  /** Removes one conversation from the index; present when `features().conversations` is true. */
+  removeConversation?(conversationId: string): Promise<boolean>;
 }
 
 /** Thrown by `put` when the contract refuses a write; nothing was stored. */

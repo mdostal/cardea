@@ -49,6 +49,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
     file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Pro\n' },
     dry_run: false,
   },
+  'memory.cards.build': { slug: 'studio', dry_run: false },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -189,6 +190,9 @@ function makeRecordingRegistry(op: AnyOperation) {
           written: { count: 1, rows: [1] },
           skipped: { count: 0, rows: [], reasons: {} },
         };
+      }
+      if (op.name === 'memory.cards.build') {
+        return { receptionist: 'studio', dry_run: false, model_calls: 2, updated: 2, failed: 0 };
       }
       throw new Error(`Add sample output for ${op.name}`);
     },

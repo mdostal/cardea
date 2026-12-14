@@ -4,7 +4,8 @@
 // value; no script, `--yes`, API or MCP call can. The `settings.set` operation asks for that
 // confirmation and the settings service refuses a change made without it.
 
-export type ProtectedBlock = 'recording' | 'safety' | 'notices' | 'identity' | 'meetings' | 'booking_settings';
+export type ProtectedBlock =
+  'recording' | 'safety' | 'notices' | 'identity' | 'remembered' | 'meetings' | 'booking_settings';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -17,6 +18,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'notices.include_summary': 'notices',
   // Lets a person link their own chat account to their phone (channels plan 4.4).
   'identity.self_pairing': 'identity',
+  // A number can be shared: whoever picks it up would hear what somebody else called about.
+  'memory.mention_first': 'remembered',
   'meetings.auto_join': 'meetings',
   'meetings.trusted_organisers.add': 'meetings',
   'meetings.trusted_organisers.remove': 'meetings',
@@ -41,5 +44,5 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>
   Object.hasOwn(PROTECTED_SETTINGS, key) ? PROTECTED_SETTINGS[key] : undefined;
 
-/** True for a period after which stored data is deleted: a shorter one deletes sooner, so it needs a confirmation. */
+/** True for a setting of how long stored data is kept: a change that deletes sooner needs a confirmation. */
 export const isKeepPeriod = (key: string): boolean => key.startsWith('retention.') || key === 'meetings.keep_days';

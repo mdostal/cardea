@@ -58,12 +58,14 @@ export function formatOfferLine(
 }
 
 /** Fixed text reading back an email address letter by letter before using it for a booking. */
-export function formatEmailReadback(email: string): string {
+export function formatEmailReadback(email: string, again = false): string {
   const spelled = email
     .split('')
     .map((ch) => (ch === '@' ? 'at' : ch === '.' ? 'dot' : ch))
     .join(' ');
-  return `Just to confirm your email address: ${spelled}. Is that right?`;
+  return again
+    ? `Please say yes or no. I have ${spelled}. Is that your email address?`
+    : `Just to confirm your email address: ${spelled}. Is that right?`;
 }
 
 /** Extracts numeric clock times (e.g. "10:00 AM", "3:30 pm", "14:00", "2pm", "5 pm") from text. */

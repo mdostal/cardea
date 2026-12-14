@@ -69,17 +69,23 @@ export const bookingListOperation: Operation<typeof listInput, typeof listOutput
 const oneInput = z.strictObject({ slug: slugField, id: recordIdField });
 const oneOutput = z.strictObject({ booking: z.strictObject(bookingFields) });
 
-export const bookingApproveOperation: Operation<typeof oneInput, typeof oneOutput> = {
+const approveInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  email: z.email().max(254).optional().describe("the caller's email address, when the request has none"),
+});
+
+export const bookingApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
   name: 'booking.approve',
   description: 'Approve a held booking request and book it once with the configured booking adapter.',
-  input: oneInput,
+  input: approveInput,
   output: oneOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, id }) {
-    const res = await bookingServicesOf(ctx).approve(ctx.home, slug, id);
+  async handler(ctx, { slug, id, email }) {
+    const res = await bookingServicesOf(ctx).approve(ctx.home, slug, id, email);
     if (!res.ok) throw new RefusedOperationError(res.reason);
     return { booking: toRow(res.booking) };
   },

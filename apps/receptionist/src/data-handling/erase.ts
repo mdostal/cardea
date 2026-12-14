@@ -7,6 +7,7 @@ import type { MemoryCapability } from '@cardea/conversation';
 import { unprojectNode } from '../knowledge/projection.js';
 import { CONTACT_ERASED, writeAudit } from '../log/audit.js';
 import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
+import { ERASE_PENDING_KEY } from './pending.js';
 import { callsOf, countPerson, deletePerson, type FoundPerson, findPerson } from './person.js';
 import { type ErasersByChannel, eraseRecording } from './recordings.js';
 import {
@@ -17,7 +18,7 @@ import {
   type PersonRef,
 } from './types.js';
 
-const PENDING_KEY = 'erase_pending';
+const PENDING_KEY = ERASE_PENDING_KEY;
 
 /** One receptionist's stored data, as these functions need it. */
 export interface DataScope {

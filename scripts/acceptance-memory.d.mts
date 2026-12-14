@@ -11,7 +11,7 @@ export interface AcceptanceConversation {
   phone: string;
   assurance: 'claimed' | 'carrier_attested' | 'verified';
   lines: string[];
-  given: { rules: string; context: { origin: string; text: string }[]; history: string[] }[];
+  given: { isTurn: boolean; rules: string; context: { origin: string; text: string }[]; history: string[] }[];
   said: string[];
 }
 

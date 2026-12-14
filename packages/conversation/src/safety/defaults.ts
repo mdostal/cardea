@@ -22,9 +22,10 @@ export const LOOP_MIN_UTTERANCE_WORDS = 3;
  * The limits for a first live number: the foundation defaults with a shorter
  * call (5 minutes, 30 turns) and a smaller reply (320 characters, about 20
  * seconds of speech). Tool access stays off. The cost budget is sized for a
- * real model over those 30 turns (cost units are input tokens plus four times
- * output tokens; the foundation's 100 would end a real call on its first
- * turn) and stays a proxy until the cost study (D40).
+ * real model over those 30 turns with a full memory card (4,000 chars), full
+ * remembered context (8,000 chars) and full public answers (2,000 chars):
+ * cost units are input tokens plus four times output tokens, so 250,000 units
+ * covers 30 full-budget turns without cutting a call short.
  */
 export const firstNumberLimits: Readonly<ConversationLimits> = Object.freeze({
   ...defaultLimits,
@@ -33,5 +34,5 @@ export const firstNumberLimits: Readonly<ConversationLimits> = Object.freeze({
   maxRepeatedReplies: 3,
   maxOutputCharsPerTurn: 320,
   maxSilenceMs: 15 * 1000,
-  maxCostUnits: 50_000,
+  maxCostUnits: 250_000,
 });

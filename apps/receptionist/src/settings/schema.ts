@@ -117,8 +117,13 @@ const retention = z.strictObject({
   transcripts_days: days('transcripts_days'),
   contacts_days: days('contacts_days'),
   recordings_days: days('recordings_days'),
+  /** When a transcript is deleted, the lines of a caller's card that came only from it go too. Absent means no. */
+  card_follows_transcripts: z
+    .boolean({ error: () => 'retention.card_follows_transcripts must be true or false' })
+    .optional(),
 });
-export type RetentionSettings = z.infer<typeof retention>;
+/** The periods; `card_follows_transcripts` is not one. */
+export type RetentionSettings = Omit<z.infer<typeof retention>, 'card_follows_transcripts'>;
 
 const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
 
@@ -189,6 +194,9 @@ const notices = z.strictObject({ include_summary: flag('notices.include_summary'
 
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
+
+/** What is said from memory (m6-what-may-be-said). `mention_first` is a protected key. */
+const memory = z.strictObject({ mention_first: flag('memory.mention_first') });
 
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
@@ -359,6 +367,7 @@ export const settingsDocument = z.strictObject({
   text: text.optional(),
   notices: notices.optional(),
   identity: identity.optional(),
+  memory: memory.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
 });
@@ -366,6 +375,11 @@ export const settingsDocument = z.strictObject({
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export type AdapterChoice = z.infer<typeof adapterChoice>;
 export type ChannelEntry = z.infer<typeof channelEntry>;
+/** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
+export function mentionFirstOf(document: object): boolean {
+  return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;
+}
+
 export type TextLimits = { [K in TextLimitKey]: number };
 
 /** The text limits of a document, each stored value or its default. */
@@ -457,7 +471,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {
-  return document.retention ?? { transcripts_days: null, contacts_days: null, recordings_days: null };
+  const { transcripts_days = null, contacts_days = null, recordings_days = null } = document.retention ?? {};
+  return { transcripts_days, contacts_days, recordings_days };
 }
 
 /** The booking settings of a receptionist with every default filled in. */

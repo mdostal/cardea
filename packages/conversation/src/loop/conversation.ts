@@ -46,10 +46,13 @@ import type {
 } from './types.js';
 
 /** The most characters one memory value may bring into the model's context. */
-export const MEMORY_PART_MAX_CHARS = 2000;
+export const MEMORY_PART_MAX_CHARS = 4000;
 
 /** The most characters the `context` hook may bring into one model call, all its parts together. */
 export const CONTEXT_HOOK_MAX_CHARS = 2000;
+
+/** The most characters the `rememberedContext` hook may bring into one model call, all its parts together. */
+export const REMEMBERED_MAX_CHARS = 8000;
 
 /** How long one model call may take unless the config says otherwise; the adapter enforces it. */
 export const DEFAULT_MODEL_TIMEOUT_MS = 8000;
@@ -132,10 +135,20 @@ export interface ConversationConfig {
    * up to `CONTEXT_HOOK_MAX_CHARS` in total; any other part is dropped. A hook that fails adds nothing.
    */
   context?: (turn: Turn) => Promise<readonly ContentPart[]>;
+  /**
+   * Remembered caller context (earlier conversations and recalled passages) for this turn only,
+   * with its own `REMEMBERED_MAX_CHARS` budget separate from `context` (public answers / account records).
+   * Only text parts of origin `memory` are taken, in order, up to `REMEMBERED_MAX_CHARS`; trailing
+   * parts (passages first, then earlier conversations) are dropped when they do not fit. A hook
+   * that fails adds nothing.
+   */
+  rememberedContext?: (turn: Turn) => Promise<readonly ContentPart[]>;
   monitor?: ConversationMonitor;
   memory?: ConversationMemory;
   /** The memory keys read for this contact when the conversation starts. */
   memoryKeys?: readonly string[];
+  /** What a memory value is called in the model's context, by its key; the key itself when it is not here. */
+  memoryLabels?: Readonly<Record<string, string>>;
   scriptedLines: ScriptedLines;
   /** Texts the guard protects (for example the rules text); passed through for guards that use them. */
   protectedTexts?: readonly string[];
@@ -218,10 +231,10 @@ function withoutBlankFacts(decision: ModelDecision): unknown {
   return { ...decision, facts: Object.fromEntries(stated) };
 }
 
-function memoryText(key: string, value: unknown): string | undefined {
+function memoryText(label: string, value: unknown): string | undefined {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   if (typeof text !== 'string') return undefined;
-  return `${key}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
+  return `${label}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
 }
 
 /** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, within the budget. */
@@ -236,6 +249,21 @@ function hookParts(given: unknown): ContentPart[] {
     left -= part.text.length;
     // A fresh part with these fields only: what the hook keeps a reference to cannot change the input.
     kept.push(part.origin === 'memory' ? memoryPart(part.text) : systemNotice(part.text));
+  }
+  return kept;
+}
+
+/** Remembered parts for this turn: text of origin `memory` only, whole, within `REMEMBERED_MAX_CHARS`. */
+function rememberedHookParts(given: unknown): ContentPart[] {
+  if (!Array.isArray(given)) return [];
+  const kept: ContentPart[] = [];
+  let left = REMEMBERED_MAX_CHARS;
+  for (const part of given as (ContentPart | undefined)[]) {
+    if (part?.type !== 'text' || typeof part.text !== 'string') continue;
+    if (part.origin !== 'memory') continue;
+    if (part.text.length > left) continue;
+    left -= part.text.length;
+    kept.push(memoryPart(part.text));
   }
   return kept;
 }
@@ -269,7 +297,7 @@ export async function createConversation(
         continue; // A memory that cannot be read is left out; the conversation runs without it.
       }
       if (value === undefined) continue;
-      const text = memoryText(key, value);
+      const text = memoryText(cfg.memoryLabels?.[key] ?? key, value);
       if (text !== undefined) memoryParts.push(memoryPart(text));
     }
   }
@@ -445,8 +473,20 @@ export async function createConversation(
       }
       if (signal.aborted) return;
     }
+    let remembered: ContentPart[] = [];
+    if (cfg.rememberedContext) {
+      try {
+        const given = await abortable(cfg.rememberedContext(turn), signal);
+        if (given === ABORTED) return;
+        remembered = rememberedHookParts(given);
+      } catch {
+        // Nothing is added: the turn is answered without it.
+      }
+      if (signal.aborted) return;
+    }
     const context: ContentPart[] = [
       ...memoryParts,
+      ...remembered,
       ...added,
       targetsNotice,
       ...(progress === undefined ? [] : [systemNotice(progress)]),

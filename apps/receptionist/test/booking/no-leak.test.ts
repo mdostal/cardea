@@ -1,8 +1,8 @@
 // D4.17 — Given a caller who asks what else is on the calendar, for whom a time is blocked, or
 // for another caller's booking, When the receptionist answers, Then nothing but free times is said.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingSession, openBookingStore } from '../../src/booking/index.js';
-import { openStore } from '../../src/store/sqlite.js';
+import { createBookingSession } from '../../src/booking/index.js';
+import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
 describe('D4.17 no calendar or other-caller leak', () => {
@@ -19,9 +19,8 @@ describe('D4.17 no calendar or other-caller leak', () => {
       '2026-12-15T14:00:00.000Z',
     ]);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
 
     // Another caller has already booked a slot with a secret name & note.

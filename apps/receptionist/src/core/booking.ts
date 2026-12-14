@@ -41,7 +41,7 @@ export function createBookingServices(deps: BookingServicesDeps): BookingService
 
   return {
     list: (home, slug, limit) => withService(home, slug, (svc) => svc.list(limit)),
-    approve: (home, slug, id) => withService(home, slug, (svc) => svc.approve(id)),
+    approve: (home, slug, id, email) => withService(home, slug, (svc) => svc.approve(id, email)),
     refuse: (home, slug, id) => withService(home, slug, (svc) => svc.refuse(id)),
     cancel: (home, slug, id) => withService(home, slug, (svc) => svc.cancel(id)),
   };

@@ -1,10 +1,10 @@
 // D4.16 — Given the default mode (`hold`), When a caller picks a time, Then it is a request the
 // operator sees on the CLI, API, MCP and UI, approving it books it once, and refusing it books nothing.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingService, createBookingSession, openBookingStore } from '../../src/booking/index.js';
+import { createBookingService, createBookingSession } from '../../src/booking/index.js';
 import { BOOKING_OPERATIONS } from '../../src/operations/ops/booking.js';
 import { bookingOf } from '../../src/settings/schema.js';
-import { openStore } from '../../src/store/sqlite.js';
+import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
 describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
@@ -28,9 +28,8 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
 
     const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
     const service = createBookingService(store, adapter);
 
@@ -118,9 +117,8 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
   it('books only once under two concurrent approvals and returns a plain refusal on slot_taken', async () => {
     const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
     const service = createBookingService(store, adapter);
 

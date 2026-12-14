@@ -1,5 +1,4 @@
-// `cardea contacts forget`, `cardea memory export` and `cardea retention run`: thin wrappers over their
-// operations.
+// `cardea contacts forget`, `cardea memory …` and `cardea retention run`: thin wrappers over their operations.
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
@@ -12,6 +11,7 @@ import {
   memoryAccountSetOperation,
   memoryAccountShowOperation,
 } from '../../operations/ops/memory-account.js';
+import { memoryCardsBuildOperation } from '../../operations/ops/memory-cards.js';
 
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
 
@@ -77,6 +77,12 @@ export function registerCommands(program: Command): void {
       },
     ],
     options: [{ flags: '--dry-run', field: 'dry_run', description: 'show what would be written; write nothing' }],
+  });
+  const cards = memory.command('cards').description('The short card a receptionist keeps about each caller.');
+  registerOperationCommand(cards, memoryCardsBuildOperation, {
+    name: 'build',
+    arguments: [SLUG],
+    options: [{ flags: '--dry-run', field: 'dry_run', description: 'show how many model calls it takes; make none' }],
   });
   registerOperationCommand(
     group(program, retentionRunOperation, 'How long a receptionist keeps what it stores about callers.'),

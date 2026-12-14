@@ -280,6 +280,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^level$/, z.enum(['basic', 'responding'])],
   [/^response_rules\.may_respond$/, z.enum(BOOLEAN_VALUES)],
   [/^recording\.[a-z_]+$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
+  [/^retention\.card_follows_transcripts$/, z.enum(BOOLEAN_VALUES)],
   // A period in days, or not chosen: keep.
   [/^retention\.[a-z_]+$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
   [/^safety\.(rules_version|operator_segments)$/, rulesHash],
@@ -288,6 +289,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
+  [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
   [/^meetings\.auto_join$/, z.enum(['trusted_organisers', 'anyone', 'off'])],

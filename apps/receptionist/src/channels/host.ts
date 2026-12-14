@@ -71,6 +71,8 @@ export interface ConversationHostDeps {
   accounts?: AccountsProvider;
   /** Returns the receptionist's type id; consulted via `behaviourOf` to decide knowledge behaviour. */
   receptionistType?(): Promise<ReceptionistTypeId>;
+  /** `memory.mention_first` as stored now: whether it may speak of an earlier conversation first. Absent: it waits. */
+  mentionFirst?(): Promise<boolean>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   clock: Clock;
@@ -117,6 +119,9 @@ export interface HostedConversation extends LiveConversation {
 export interface HostedConversationHost extends ConversationHost {
   begin(init: { channelSessionRef: string; contact: ContactRef; mode?: HostMode }): Promise<HostedConversation>;
 }
+
+/** What a booking needs to know about the caller, also when no screening question asks for it. */
+const BOOKING_FACTS = ['name', 'email'] as const;
 
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
@@ -175,7 +180,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               }
               return parts;
             };
-      const policy = makePolicy(effective, answering);
+      const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
+      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
+      const policy = makePolicy(
+        effective,
+        mentionFirst || bookingSession !== undefined
+          ? { ...answering, mentionFirst, booking: bookingSession !== undefined }
+          : answering,
+      );
       const rules = policy.rules();
       const sessionId = deps.newId();
       // First: an unanswered recording question refuses the session before anything is built.
@@ -192,7 +204,6 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
       const monitor = deps.monitorFactory(info);
       const baseGuard = deps.guardFactory(info);
-      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
       const guard = bookingSession ? bookingSession.wrapGuard(baseGuard) : baseGuard;
       const combinedContextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
         contextHook === undefined && bookingSession === undefined
@@ -200,7 +211,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : async (turn: Turn): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (contextHook) parts.push(...(await contextHook(turn)));
-              if (bookingSession) parts.push(...bookingSession.contextParts());
+              if (bookingSession) {
+                bookingSession.heard(
+                  turn.parts
+                    .map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : ''))
+                    .join(' '),
+                );
+                parts.push(...bookingSession.contextParts());
+              }
               return parts;
             };
 
@@ -219,7 +237,12 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               }
             : {}),
           gate: policy.gate,
-          factKeys: effective.questions.map(({ id }) => id),
+          factKeys: [
+            ...new Set([
+              ...effective.questions.map(({ id }) => id),
+              ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+            ]),
+          ],
           acceptFact: (_key, value, said) => isStated(value, said),
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),

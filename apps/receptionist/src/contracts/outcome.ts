@@ -1,6 +1,6 @@
 // Call outcome contracts (s1-contracts, D35): how a call ended and what is
 // kept. Every caller-derived field is untrusted data.
-import type { GuardReasonCode } from '@cardea/conversation';
+import type { ContactRef, GuardReasonCode } from '@cardea/conversation';
 
 /** Why a call the operator ended is over; also the reason code its runtime session is terminated with. */
 export const OPERATOR_ENDED = 'operator_ended';
@@ -59,6 +59,8 @@ export interface OutcomeSink {
   record(entry: {
     sessionId: string;
     contactId: string;
+    /** How sure the channel was of who the contact is. */
+    callerAssurance: ContactRef['assurance'];
     outcome: CallOutcome;
     message?: MessageRecord;
     /** The post-call summary (untrusted data, provenance `summary`). */

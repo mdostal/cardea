@@ -1,5 +1,5 @@
 // Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
-// Schema is created by migration 0016_booking_requests.sql; kept in the receptionist's own SQLite
+// Schema is created by migration 0019_booking_requests.sql; kept in the receptionist's own SQLite
 // database so receptionists never share records (D10).
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
@@ -29,7 +29,7 @@ export interface NewBookingRecord {
   eventTypeId: string;
   slotStart: string;
   slotEnd?: string;
-  state: 'requested' | 'booked';
+  state: 'requested' | 'booking' | 'booked';
   providerBookingId?: string;
   attendeeName: string;
   attendeeEmail?: string;
@@ -38,27 +38,6 @@ export interface NewBookingRecord {
   note?: string;
   now?: string;
 }
-
-const FALLBACK_SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS booking_requests (
-  id TEXT PRIMARY KEY,
-  contact_id TEXT,
-  event_type_id TEXT NOT NULL,
-  slot_start TEXT NOT NULL,
-  slot_end TEXT,
-  state TEXT NOT NULL,
-  provider_booking_id TEXT,
-  attendee_name TEXT NOT NULL,
-  attendee_email TEXT,
-  attendee_phone TEXT,
-  attendee_time_zone TEXT NOT NULL,
-  note TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_booking_requests_created ON booking_requests(created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_booking_requests_contact ON booking_requests(contact_id);
-`;
 
 interface BookingRow {
   id: string;
@@ -96,24 +75,28 @@ function toRecord(row: BookingRow): StoredBooking {
   };
 }
 
+/** A provider is given ten seconds; a claim older than this is not being booked any more. */
+export const STUCK_AFTER_MS = 60_000;
+
 export interface BookingStore {
   create(record: NewBookingRecord): Promise<StoredBooking>;
   get(id: string): Promise<StoredBooking | undefined>;
   list(limit?: number): Promise<StoredBooking[]>;
   /** Atomically transitions `requested` -> `booking` so concurrent approvals never double-book. */
-  claimForBooking(id: string, now?: string): Promise<boolean>;
+  claimForBooking(id: string, email?: string, now?: string): Promise<boolean>;
   /** Transitions `booking` -> `booked` with the provider booking id. */
   finishBooking(id: string, providerBookingId: string, now?: string): Promise<StoredBooking | undefined>;
   /** Releases a `booking` claim back to `requested` when the provider call fails. */
   releaseBookingClaim(id: string, now?: string): Promise<void>;
+  /** Removes a claim whose time was taken: the caller is offered another one. */
+  dropClaim(id: string): Promise<void>;
+  /** Refuses a request, or a claim nobody has finished for `STUCK_AFTER_MS`. */
   markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
 }
 
 export async function openBookingStore(store: Store): Promise<BookingStore> {
-  await store.exec(FALLBACK_SCHEMA_SQL);
-
   const get = async (id: string): Promise<StoredBooking | undefined> => {
     const row = await store.get<BookingRow>('SELECT * FROM booking_requests WHERE id = ?', [id]);
     return row ? toRecord(row) : undefined;
@@ -160,11 +143,11 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       return rows.map(toRecord);
     },
 
-    async claimForBooking(id: string, now = new Date().toISOString()): Promise<boolean> {
+    async claimForBooking(id: string, email?: string, now = new Date().toISOString()): Promise<boolean> {
       const res = await store.run(
-        `UPDATE booking_requests SET state = 'booking', updated_at = ?
+        `UPDATE booking_requests SET state = 'booking', attendee_email = coalesce(?, attendee_email), updated_at = ?
          WHERE id = ? AND state = 'requested'`,
-        [now, id],
+        [email ?? null, now, id],
       );
       return res.changes === 1;
     },
@@ -191,11 +174,15 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       );
     },
 
+    async dropClaim(id: string): Promise<void> {
+      await store.run(`DELETE FROM booking_requests WHERE id = ? AND state = 'booking'`, [id]);
+    },
+
     async markRefused(id: string, now = new Date().toISOString()): Promise<StoredBooking | undefined> {
       const res = await store.run(
         `UPDATE booking_requests SET state = 'refused', updated_at = ?
-         WHERE id = ? AND state = 'requested'`,
-        [now, id],
+         WHERE id = ? AND (state = 'requested' OR (state = 'booking' AND updated_at <= ?))`,
+        [now, id, new Date(Date.parse(now) - STUCK_AFTER_MS).toISOString()],
       );
       if (res.changes === 0) return undefined;
       return get(id);

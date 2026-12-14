@@ -99,11 +99,20 @@ describe('R0.6 memory.builtin in the application', () => {
     const fixture = sqliteFixture();
     try {
       const mem = await fixture.open('suite-check', { sessionId: 'suite-1', channel: 'live' });
-      expect(mem.features()).toEqual({ graph: true, search: true, erase: true, export: true });
+      expect(mem.features()).toEqual({
+        graph: true,
+        search: true,
+        erase: true,
+        export: true,
+        conversations: true,
+      });
       expect(typeof mem.graph).toBe('function');
       expect(typeof mem.forget).toBe('function');
       expect(typeof mem.export).toBe('function');
       expect(typeof mem.public().search).toBe('function');
+      expect(typeof mem.putConversation).toBe('function');
+      expect(typeof mem.recall).toBe('function');
+      expect(typeof mem.removeConversation).toBe('function');
     } finally {
       await fixture.dispose();
     }

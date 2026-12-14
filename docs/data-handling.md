@@ -10,6 +10,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | --- | --- | --- |
 | Contact | knowledge graph in `cardea.db`, or the memory adapter you chose | name, phone numbers, email addresses, notes and the relation you set |
 | Remembered calls | `cardea.db`, or the memory adapter you chose | a short summary of earlier calls, keyed on the contact |
+| Card | `cardea.db`, or the memory adapter you chose | up to 40 short lines about one caller, written by the model from their calls: who they are, what they want, dates, promises ([memory.md](memory.md#one-card-for-each-caller)) |
 | Calls | `cardea.db` | times, channel, outcome, the model's summary |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
@@ -30,7 +31,7 @@ cardea contacts forget <slug> --contact <id>     # the id that calls show and me
 
 The command shows how much it found, then asks. It cannot be undone and `--yes` does not apply. Over the operator API and MCP it only creates a pending approval, which a person applies with `cardea approve <id>` after seeing the same counts.
 
-It erases the contact with its notes and interactions, remembered calls, calls with their transcripts and events, messages, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
+It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
 - **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
@@ -67,9 +68,17 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 
 | Setting | What is deleted | What stays |
 | --- | --- | --- |
-| `transcripts_days` | transcript, events and summary of calls that ended longer ago | the call with its times and outcome, messages, the short remembered summary of the contact |
+| `transcripts_days` | transcript, events and summary of calls that ended longer ago | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
 | `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does | every contact you gave another relation, and every contact with no relation stored |
+
+The card of a caller holds what was worth keeping from their calls, so it outlives the transcripts. To let its lines go with the transcripts they came from:
+
+```bash
+cardea settings set <slug> retention.card_follows_transcripts true
+```
+
+A line then goes when the transcript of every call that said it is deleted, and so does an earlier value from such a call. A line that a later call said again stays until that one is deleted too. Turning this on deletes data sooner, so it asks for confirmation, and over the operator API and MCP it needs an approval. `contacts forget` erases the card at once, whatever this setting says.
 
 ## What Cardea cannot erase
 

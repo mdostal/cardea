@@ -4,6 +4,7 @@
 import type { AdapterDescriptor, MemoryCapability, Registry } from '@cardea/conversation';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import { createCardQueue } from '../calls/card-queue.js';
 import { countForErase, type DataScope, erasePerson } from '../data-handling/erase.js';
 import { exportKnowledge } from '../data-handling/export.js';
 import type { ErasersByChannel } from '../data-handling/recordings.js';
@@ -84,7 +85,20 @@ export async function openDataHandling(
       exportKnowledge: (input) => exportKnowledge(home, scope, stores, input),
       async retention(opts, by) {
         const { document } = await readSettings(db);
-        return sweep(scope, retentionOf(document), meetingsOf(document).keep_days, opts, by);
+        const report = await sweep(scope, retentionOf(document), meetingsOf(document).keep_days, opts, by);
+        if (opts.dryRun || document.retention?.card_follows_transcripts !== true) return report;
+        const cards = createCardQueue({
+          store: db,
+          receptionistId: row.id,
+          memory: scope.memory,
+          llm: () => Promise.reject(new Error('taking lines off a card asks no model')),
+        });
+        const changed = await cards.expire();
+        if (changed === 0) return report;
+        return {
+          ...report,
+          notes: [...report.notes, `${changed} caller card(s) lost the lines that came only from deleted transcripts.`],
+        };
       },
       close: () => runtime.close(),
     };

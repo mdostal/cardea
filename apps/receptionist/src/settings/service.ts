@@ -94,6 +94,7 @@ import {
   type MeetingSettings,
   meetingNumberAllowed,
   meetingsOf,
+  mentionFirstOf,
   parseSettingsDocument,
   RETENTION_DAYS_MAX,
   type RetentionSettings,
@@ -355,7 +356,10 @@ const retentionDays = (field: keyof RetentionSettings): Settable<number | null> 
     return days <= RETENTION_DAYS_MAX ? days : INVALID;
   },
   read: (document) => retentionOf(document)[field],
-  write: (document, value) => ({ ...document, retention: { ...retentionOf(document), [field]: value } }),
+  write: (document, value) => ({
+    ...document,
+    retention: { ...retentionOf(document), ...document.retention, [field]: value },
+  }),
   raises: (from, to) => to !== null && (from === null || to < from),
 });
 
@@ -492,6 +496,17 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'retention.transcripts_days': retentionDays('transcripts_days'),
   'retention.contacts_days': retentionDays('contacts_days'),
   'retention.recordings_days': retentionDays('recordings_days'),
+  'retention.card_follows_transcripts': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.retention?.card_follows_transcripts ?? false,
+    write: (document, value) => ({
+      ...document,
+      retention: { ...retentionOf(document), card_follows_transcripts: value },
+    }),
+    // It deletes what is remembered sooner.
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
   'safety.rules_version': safetyChange('rules_version', {
     allowed: `${SHIPPED_RULES_VERSIONS.join(' or ')} (the rules versions this build ships)`,
     parse: (value, { safety }) => {
@@ -536,6 +551,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     parse: bool,
     read: (document) => document.identity?.self_pairing ?? false,
     write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  // Protected: whoever calls from a shared number would then hear what the last caller wanted.
+  'memory.mention_first': {
+    allowed: 'true or false',
+    parse: bool,
+    read: mentionFirstOf,
+    write: (document, value) => ({ ...document, memory: { mention_first: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
   'text.idle_minutes': textLimit('idle_minutes'),
@@ -748,6 +771,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
       setting: `retention.${field}`,
       value: days ?? 'keep',
     })),
+    {
+      setting: 'retention.card_follows_transcripts',
+      value: document.retention?.card_follows_transcripts ?? false,
+    },
     { setting: 'safety.rules_version', value: document.safety.rules_version },
     {
       setting: 'safety.rules_hash',
@@ -761,6 +788,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
         }))),
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
+    { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),

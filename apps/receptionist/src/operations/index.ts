@@ -37,6 +37,7 @@ import {
 import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
+import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import {
   numbersBindOperation,
@@ -123,6 +124,7 @@ export const ALL_OPERATIONS = [
   contactsImportOperation,
   ...RULES_OPERATIONS,
   ...MEMORY_ACCOUNT_OPERATIONS,
+  ...MEMORY_CARDS_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...BOOKING_OPERATIONS,
   meetingsSyncOperation,

@@ -60,6 +60,7 @@
   { "method": "POST", "url": "/api/v1/operations/memory.account.import" },
   { "method": "POST", "url": "/api/v1/operations/memory.account.set" },
   { "method": "POST", "url": "/api/v1/operations/memory.account.show" },
+  { "method": "POST", "url": "/api/v1/operations/memory.cards.build" },
   { "method": "POST", "url": "/api/v1/operations/memory.export" },
   { "method": "POST", "url": "/api/v1/operations/messages.list" },
   { "method": "POST", "url": "/api/v1/operations/messages.mark_read" },

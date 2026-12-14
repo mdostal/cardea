@@ -9,9 +9,9 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingSession, mentionsUnofferedTime, openBookingStore } from '../../src/booking/index.js';
+import { createBookingSession, mentionsUnofferedTime } from '../../src/booking/index.js';
 import { createActionGate } from '../../src/screening/gate.js';
-import { openStore } from '../../src/store/sqlite.js';
+import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
 function partyTurn(sessionId: string, text: string): Turn {
@@ -59,9 +59,8 @@ describe('D4.15 only offered options and times', () => {
   it('drops an unoffered optionId and replaces the line without booking anything', async () => {
     const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
 
     const booking = createBookingSession({
@@ -113,9 +112,8 @@ describe('D4.15 only offered options and times', () => {
   it('replaces a model reply that states a time not in the offered list', async () => {
     const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
 
     const booking = createBookingSession({

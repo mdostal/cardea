@@ -49,6 +49,7 @@ const RECORDING_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export interface CallWrite {
   callId: string;
   contactId: string;
+  callerAssurance?: 'claimed' | 'carrier_attested' | 'verified';
   outcome: CallOutcome;
   endedAt: string;
   facts: CallFacts;
@@ -138,6 +139,10 @@ export async function recordCall(
         call.memory ?? null,
       ],
     );
+    // Column of migration 0016; left at its default unless the caller passed an explicit assurance.
+    if (call.callerAssurance !== undefined && call.callerAssurance !== 'claimed') {
+      await tx.run('update calls set caller_assurance = ? where id = ?', [call.callerAssurance, call.callId]);
+    }
     // How the call was recorded (columns of migration 0006); left null for a call that does not say.
     const audioId =
       facts.audioRecordingId !== undefined && RECORDING_ID.test(facts.audioRecordingId) ? facts.audioRecordingId : null;
@@ -179,6 +184,15 @@ export async function recordCall(
         ]);
       }
     }
+    // The call goes on its caller's card after this (calls/card-queue.ts). Only what is kept, and only of a
+    // caller the carrier vouches for.
+    if (
+      call.callerAssurance !== undefined &&
+      call.callerAssurance !== 'claimed' &&
+      turns.some((t) => t.role === 'party')
+    ) {
+      await tx.run("insert into card_updates (call_id, state) values (?, 'waiting')", [call.callId]);
+    }
     if (call.message) await insertMessage(tx, call.message, call.callId);
     if (inTransaction) await inTransaction(tx, call.callId);
     await writeAudit(tx, {
@@ -210,6 +224,7 @@ export function createSqliteOutcomeSink(
         {
           callId: entry.sessionId,
           contactId: entry.contactId,
+          callerAssurance: entry.callerAssurance,
           outcome: entry.outcome,
           endedAt: deps.now(),
           facts: deps.facts(entry.sessionId),

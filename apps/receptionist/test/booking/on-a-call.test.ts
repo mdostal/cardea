@@ -10,8 +10,8 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingSession, openBookingStore } from '../../src/booking/index.js';
-import { openStore } from '../../src/store/sqlite.js';
+import { createBookingSession } from '../../src/booking/index.js';
+import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
 function partyTurn(sessionId: string, text: string): Turn {
@@ -65,9 +65,8 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
       '2026-12-15T14:00:00.000Z',
     ]);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
 
     const booking = createBookingSession({
@@ -125,9 +124,8 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
       '2026-12-15T14:00:00.000Z',
     ]);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
 
     const booking = createBookingSession({
@@ -181,9 +179,8 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
   it('reads back email letter by letter before booking and never sends contactId as phoneNumber', async () => {
     const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z']);
     closers.push(() => server.close());
-    const db = await openStore(':memory:');
+    const { db, store } = await bookingDb();
     closers.push(async () => db.close());
-    const store = await openBookingStore(db);
     const adapter = calcomBookingAdapter(server);
 
     const booking = createBookingSession({
@@ -216,6 +213,8 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
     expect(first.end).toBe(false);
     expect(first.say).toContain('a l e x at e x a m p l e dot c o m');
     expect(server.state.bookings.size).toBe(0);
+
+    booking.heard('Yes, that is right.');
 
     // Second select after confirmation books it, and never sends ct_internal_999 as phoneNumber.
     const second = await booking.onSelect(offers[0]!.optionId, baseState);
