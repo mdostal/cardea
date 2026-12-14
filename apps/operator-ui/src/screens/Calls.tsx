@@ -13,7 +13,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { liveSessions, reduceEvents, type SessionView } from '../live/reduce';
-import { clock } from '../live/text';
+import { channelText, clock } from '../live/text';
 import {
   duration,
   isToday,
@@ -55,7 +55,7 @@ function useLive(slug: string | null): SessionView[] {
 
 function LiveRow({ view, now }: { view: SessionView; now: Date }) {
   const start = view.session.startedAt;
-  const caller = view.session.caller;
+  const { caller, channel } = view.session;
   return (
     <li className="call-row live-row" data-live={view.session.id}>
       <Link href="/live" aria-label="Live call, open the live panel">
@@ -65,6 +65,7 @@ function LiveRow({ view, now }: { view: SessionView; now: Date }) {
           {caller ? (
             <UntrustedText inline text={caller.text} source={caller.source} truncated={caller.truncated} />
           ) : null}
+          {channel?.kind === 'message' ? <span className="small muted"> {channelText(channel)}</span> : null}
         </span>
         <span className="badge info">live</span>
         <span className="duration">{start === null ? '' : clock(now.getTime() - start)}</span>

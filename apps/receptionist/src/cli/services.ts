@@ -55,6 +55,8 @@ export interface CliSeams {
   logger?: Logger;
   /** The clock of the meetings, in place of this machine's. */
   meetingsClock?: MeetingRunnerClock;
+  /** How often the running service looks for a change of its text channels. */
+  channelsPollMs?: number;
 }
 
 const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) =>
@@ -113,6 +115,7 @@ export function cliStartService(
       ...(seams.hooks ? { hooks: seams.hooks } : {}),
       ...(seams.listen ? { config: seams.listen } : {}),
       ...(seams.meetingsClock ? { meetingsClock: seams.meetingsClock } : {}),
+      ...(seams.channelsPollMs === undefined ? {} : { channelsPollMs: seams.channelsPollMs }),
     });
   };
 }

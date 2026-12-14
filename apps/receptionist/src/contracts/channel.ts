@@ -112,6 +112,14 @@ export interface MessageKindChannel extends ChannelAdapterBase {
   send?(sessionId: string, text: string): Promise<void>;
 }
 
+/**
+ * The version of the message contract: everything from `ThreadRef` to `MessageChannelAdapter`. It is frozen
+ * (D24): Slack, Telegram, Discord and the agent channel were built against it and pass one suite. A change is
+ * a decision. It changes `test/contracts/frozen/message-channel.txt`, and this number when an adapter written
+ * against the old one would no longer fit.
+ */
+export const MESSAGE_CHANNEL_CONTRACT = 1;
+
 /** A conversation place on a text platform (a direct message or a thread). Opaque to the runner apart from its id. */
 export interface ThreadRef {
   readonly id: string;
@@ -157,8 +165,6 @@ export type InboundSink = (event: InboundEvent) => Promise<void>;
  * An adapter only translates: it drops its own and automated messages, reports the rest, and
  * delivers what it is given. It never sees the conversation host; `runTextChannel`
  * (`src/channels/text/runner.ts`) adds the one `run` and keeps every session rule.
- *
- * Unstable until the acceptance story of the channels epic freezes it.
  */
 export interface MessageChannelParts {
   /** `text`, and any of `threads`, `edits`, `progress`. */
@@ -196,7 +202,7 @@ export interface MessageChannelParts {
   dispose(): Promise<void>;
 }
 
-/** A text channel (kind `message`): the parts plus the runner's `run`. Platform code never writes `run`. Unstable. */
+/** A text channel (kind `message`): the parts plus the runner's `run`. Platform code never writes `run`. */
 export interface MessageChannelAdapter extends MessageChannelParts, MessageKindChannel {
   readonly traits: ChannelTraits & { kind: 'message' };
   send?(sessionId: string, text: string): Promise<void>;

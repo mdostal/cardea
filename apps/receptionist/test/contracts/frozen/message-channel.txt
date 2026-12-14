@@ -1,0 +1,63 @@
+export interface ChannelAdapterBase {
+  readonly traits: ChannelTraits;
+  run(host: ConversationHost, signal: AbortSignal): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+export interface MessageKindChannel extends ChannelAdapterBase {
+  readonly traits: ChannelTraits & { kind: 'message' };
+  send?(sessionId: string, text: string): Promise<void>;
+}
+
+export interface ThreadRef {
+  readonly id: string;
+}
+
+export interface ExternalAuthor {
+  readonly id: string;
+  readonly displayName?: string;
+}
+
+export type InboundEvent =
+  | {
+      type: 'message';
+      thread: ThreadRef;
+      author: ExternalAuthor;
+      text: string;
+      messageRef: string;
+      direct: boolean;
+      mention?: boolean;
+      attachments: number;
+    }
+  | { type: 'edited'; thread: ThreadRef; messageRef: string }
+  | { type: 'deleted'; thread: ThreadRef; messageRef: string }
+  | { type: 'left'; thread: ThreadRef; author: ExternalAuthor };
+
+export type InboundSink = (event: InboundEvent) => Promise<void>;
+
+export interface MessageChannelParts {
+  readonly traits: ChannelTraits & { kind: 'message' };
+  readonly identity: {
+    readonly kind: ContactIdKind;
+    readonly assurance: 'claimed' | 'carrier_attested';
+    readonly selfPairing: boolean;
+  };
+  readonly limits: { readonly maxTextLength: number };
+  listen(sink: InboundSink, signal: AbortSignal): Promise<void>;
+  deliver(to: ThreadRef, text: string, inReplyTo?: string): Promise<{ messageRef: string }>;
+  answered?(to: ThreadRef, messageRef: string, refused?: string): void;
+  send?(sessionId: string, text: string): Promise<void>;
+  progress?(to: ThreadRef, on: boolean): Promise<void>;
+  notify?(notice: { text: string }): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+export interface MessageChannelAdapter extends MessageChannelParts, MessageKindChannel {
+  readonly traits: ChannelTraits & { kind: 'message' };
+  send?(sessionId: string, text: string): Promise<void>;
+}
+
+export interface ChannelIdentity {
+  readonly kind: ContactIdKind;
+  normalise(externalId: string): string;
+}

@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { UntrustedText } from '../components/UntrustedText';
 import type { SessionView } from './reduce';
-import { clock, shortId, VERDICTS, words } from './text';
+import { channelText, clock, shortId, VERDICTS, words } from './text';
 
 export type Clock = () => number;
 
@@ -59,9 +59,7 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
       ) : null}
       <p className="small muted live-meta">
         <span>call {shortId(session.id)}</span>
-        {session.channel && !session.meeting ? (
-          <span> · {session.channel.kind === 'live' ? 'phone' : 'message'}</span>
-        ) : null}
+        {session.channel && !session.meeting ? <span> · {channelText(session.channel)}</span> : null}
         {/* While the call is live, RecordingToggle says it, with its control. */}
         {ended ? (
           <span>

@@ -88,12 +88,27 @@ cardea settings wizard <slug> phone
 
 It asks you to confirm at the terminal, because it may buy the number. It can be run as often as needed: a number already bought or already on the account is used and never bought twice. The operator API and the MCP surface cannot run it and cannot buy or bind a number; a setup that reaches Cardea through them keeps the phone path pending for you to finish at the terminal.
 
+## 5. Add a text channel
+
+The same receptionist can answer in Slack, Telegram or Discord. Telegram is the shortest: it needs one token and no public address. At a terminal:
+
+```sh
+cardea channels connect <slug> channel.telegram          # prints how to make the bot, then asks for its token
+cardea channels list <slug>                              # "running" while cardea start runs
+cardea channels audience <slug> channel.telegram guests  # let other people write to it
+```
+
+Until the last command the channel is for you only: it sends you a notice when a message was taken (if you gave your account number when you connected it), and anyone else who writes gets one fixed line. After it, whoever writes to the bot is screened like a caller. What they write and what comes of it is in `cardea calls list <slug>` and on the Live page, where you can take over. Use `channel.slack` or `channel.discord` for the other two.
+
+[channels.md](channels.md) has the rest: what each platform sees, the limits, and how a chat account and a phone number become one person. [a2a.md](a2a.md) is about letting another agent in.
+
 ## What each path records
 
 | How the caller reaches it | What is kept |
 | --- | --- |
 | Phone | The transcript, the outcome and any message on this machine. Audio, when you chose to record, is recorded and kept by your carrier under your own account, after an announcement to the caller. |
 | Terminal (`cardea talk`) or the Talk page | The transcript, the outcome and any message. No audio. |
+| A text channel | The transcript, the outcome and any message on this machine. The platform keeps its own copy of the chat. |
 | Voice in a browser (`cardea talk <slug> --voice`) | Transcript only: no audio is recorded or stored. |
 
 ## Known limits
