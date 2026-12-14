@@ -5,6 +5,7 @@
 import { createRulesProvider, type RulesProvider, rulesHash, type TrustedRules } from '@cardea/conversation';
 import type { ScreeningConfig } from '../contracts/index.js';
 import {
+  ACCOUNT_RULES_SUFFIX,
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   fixedRulesText,
@@ -43,12 +44,17 @@ export function createScreeningRulesProvider(
   return provide(config, version);
 }
 
-/** The rules of a receptionist that may answer questions from its public knowledge. */
+function answeringVersion(answering: AnsweringRules): string {
+  const base = answering.whenUnknown !== undefined ? ANSWERING_RULES_VERSION : RULES_VERSION;
+  return answering.accounts === true ? `${base}${ACCOUNT_RULES_SUFFIX}` : base;
+}
+
+/** The rules of a receptionist that may answer questions from its public knowledge and/or account records. */
 export function createAnsweringRulesProvider(
   config: ScreeningConfig,
   answering: AnsweringRules,
 ): ScreeningRulesProvider {
-  return provide(config, ANSWERING_RULES_VERSION, answering);
+  return provide(config, answeringVersion(answering), answering);
 }
 
 /** The rules in a meeting, with or without answering questions: a text and a version of their own. */
@@ -56,6 +62,6 @@ export function createMeetingRulesProvider(
   config: ScreeningConfig,
   answering?: AnsweringRules,
 ): ScreeningRulesProvider {
-  const version = answering === undefined ? RULES_VERSION : ANSWERING_RULES_VERSION;
+  const version = answering === undefined ? RULES_VERSION : answeringVersion(answering);
   return provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
 }

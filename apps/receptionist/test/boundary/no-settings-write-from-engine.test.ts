@@ -42,6 +42,7 @@ const WRITE_NAMES = [
   'setSetting',
   'setAdapter',
   'setAnswerRules',
+  'setAccountRules',
   'setInstallSetting',
 ];
 

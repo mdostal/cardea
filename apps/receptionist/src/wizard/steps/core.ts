@@ -21,6 +21,7 @@ export const TYPE_KEY = 'type';
 
 export const CALENDAR_CAPABILITY = 'calendar';
 export const CHANNEL_CAPABILITY = 'channel';
+export const MEMORY_CAPABILITY = 'memory';
 export const NUMBERS_CAPABILITY = 'numbers';
 export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
 

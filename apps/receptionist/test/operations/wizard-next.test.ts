@@ -67,6 +67,8 @@ function wizardServices(opts: { receptionists?: string[]; held?: string[] } = {}
     showAnswerRules: unused,
     previewAnswerRules: unused,
     setAnswerRules: unused,
+    previewAccountRules: unused,
+    setAccountRules: unused,
     wizard: {
       registry: testRegistry(),
       secretPresent: async (...args) => {

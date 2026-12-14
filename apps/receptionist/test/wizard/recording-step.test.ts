@@ -23,6 +23,7 @@ describe('R0.16 wizard recording step (B6.19)', () => {
       expect(stepIds.slice(stepIds.indexOf('forward_target'), stepIds.indexOf('reach') + 1)).toEqual([
         'forward_target',
         ...(type.level === 'responding' ? ['answers'] : []),
+        ...(type.id === 'internal-call-centre' ? ['accounts'] : []),
         'recording',
         'reach',
       ]);

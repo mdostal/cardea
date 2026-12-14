@@ -20,6 +20,9 @@ const SECRET_NAME = /token|secret|key|pass|credential/i;
  * the field); the token itself is never in the output.
  */
 const NOT_SECRET: Record<string, readonly string[]> = {
+  'settings.rules.show': ['keys'],
+  'memory.account.set': ['key'],
+  'memory.account.show': ['key'],
   'token.rotate': ['tokenId'],
   'receptionist.backup': ['requiredSecrets'],
   'receptionist.restore': ['requiredSecrets'],

@@ -70,3 +70,7 @@ The list is kept by code, after the model. A reply that holds a phrase, in any l
 - The search matches words, not meaning: "when do you close?" finds an entry only if it shares a word with it. Write the title the way callers ask. With no match the receptionist says it does not know.
 - The output guard still refuses a reply that repeats four words in a row of your segments or fit criteria, or holds a forward number, also when a public entry says the same.
 - Nothing checks that an answer says what the entry says. The rules demand it, and the never-say list catches the phrases you know of.
+
+## Account rules (`internal-call-centre`)
+
+An `internal-call-centre` receptionist can also configure `response_rules.accounts` (`min_assurance` and `keys`) via `cardea settings rules set <slug> accounts`. See [receptionist-types.md](receptionist-types.md) for the behaviour table, assurance floor rules, and `memory.account.*` commands.

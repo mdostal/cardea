@@ -5,6 +5,13 @@
 // stored, so the settings service decides it: here for the approval, and again as it writes.
 import { z } from 'zod';
 import {
+  ACCOUNT_ASSURANCES,
+  ACCOUNTS_BLOCK,
+  type AccountRulesChange,
+  accountKeySchema,
+  accountKeysSchema,
+} from '../../answers/account-rules.js';
+import {
   ANSWER_SOURCES,
   ANSWERS_BLOCK,
   type AnswerRulesChange,
@@ -42,6 +49,14 @@ const showOutput = z.strictObject({
       never_say: z.array(untrusted(z.string(), { source: 'operator' })),
     })
     .nullable(),
+  accounts: z
+    .strictObject({
+      version: z.number(),
+      min_assurance: z.string(),
+      keys: z.array(z.string()),
+    })
+    .nullable(),
+  accounts_note: z.string().nullable(),
   next: z.string(),
 });
 
@@ -57,7 +72,7 @@ function nextStep(slug: string, rules: { level: string; may_respond: boolean; an
 export const settingsRulesShowOperation: Operation<typeof showInput, typeof showOutput> = {
   name: 'settings.rules.show',
   description:
-    'Show the answer rules of a receptionist: from which public knowledge it may answer callers, how many entries at once, what it does when it does not know, what it must never say, and whether answering is on.',
+    'Show the answer rules of a receptionist: from which public knowledge it may answer callers, how many entries at once, what it does when it does not know, what it must never say, account rules (for internal-call-centre), and whether answering is on.',
   input: showInput,
   output: showOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -67,7 +82,7 @@ export const settingsRulesShowOperation: Operation<typeof showInput, typeof show
   async handler(ctx, { slug }) {
     const result = await ctx.services.showAnswerRules(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
-    const { receptionist, revision, level, may_respond, answering, answers } = result;
+    const { receptionist, revision, level, may_respond, answering, answers, accounts, accounts_note } = result;
     return {
       receptionist,
       revision,
@@ -76,20 +91,30 @@ export const settingsRulesShowOperation: Operation<typeof showInput, typeof show
       answering,
       answers:
         answers === null ? null : { ...answers, sources: [...answers.sources], never_say: [...answers.never_say] },
+      accounts: accounts === null ? null : { ...accounts, keys: [...accounts.keys] },
+      accounts_note,
       next: nextStep(receptionist, result),
     };
   },
 };
 
+const RULE_BLOCKS = [ANSWERS_BLOCK, ACCOUNTS_BLOCK] as const;
+
 const setInput = z.strictObject({
   slug: slugField,
-  block: z.literal(ANSWERS_BLOCK, { error: () => `the rule block to set is ${ANSWERS_BLOCK}` }),
+  block: z.enum(RULE_BLOCKS, { error: () => `the rule block to set is ${RULE_BLOCKS.join(' or ')}` }),
   sources: z.preprocess(listFrom(','), answerSources.optional()),
   max_entries_per_turn: z.preprocess(numberFrom, entriesPerTurn.optional()),
   when_unknown: z.enum(WHEN_UNKNOWN, { error: () => `when_unknown is ${WHEN_UNKNOWN.join(' or ')}` }).optional(),
   never_say: z.preprocess(listFrom(';'), neverSayList.optional()),
   never_say_add: neverSayPhrase.optional(),
   never_say_remove: neverSayPhrase.optional(),
+  min_assurance: z
+    .enum(ACCOUNT_ASSURANCES, { error: () => `min_assurance is ${ACCOUNT_ASSURANCES.join(' or ')}` })
+    .optional(),
+  keys: z.preprocess(listFrom(','), accountKeysSchema.optional()),
+  key_add: accountKeySchema.optional(),
+  key_remove: accountKeySchema.optional(),
 });
 type SetInput = z.infer<typeof setInput>;
 
@@ -101,12 +126,36 @@ const setOutput = z.strictObject({
   next: z.string(),
 });
 
-const changeOf = ({ slug: _slug, block: _block, ...change }: SetInput): AnswerRulesChange => change;
+const answerChangeOf = (input: SetInput): AnswerRulesChange => ({
+  sources: input.sources,
+  max_entries_per_turn: input.max_entries_per_turn,
+  when_unknown: input.when_unknown,
+  never_say: input.never_say,
+  never_say_add: input.never_say_add,
+  never_say_remove: input.never_say_remove,
+});
+
+const accountChangeOf = (input: SetInput): AccountRulesChange => ({
+  min_assurance: input.min_assurance,
+  keys: input.keys,
+  key_add: input.key_add,
+  key_remove: input.key_remove,
+});
 
 const listed = (items: readonly string[]): string => (items.length === 0 ? EMPTY_LIST : items.join(', '));
 
 /** What the call asks for, from its input alone: the approval and the confirmation show it. */
-function asked(change: AnswerRulesChange): string {
+function asked(input: SetInput): string {
+  if (input.block === ACCOUNTS_BLOCK) {
+    const change = accountChangeOf(input);
+    const parts: string[] = [];
+    if (change.min_assurance !== undefined) parts.push(`min_assurance ${change.min_assurance}`);
+    if (change.keys !== undefined) parts.push(`keys ${listed(change.keys)}`);
+    if (change.key_add !== undefined) parts.push(`add key ${change.key_add}`);
+    if (change.key_remove !== undefined) parts.push(`remove key ${change.key_remove}`);
+    return parts.length === 0 ? 'default account rules' : parts.join('; ');
+  }
+  const change = answerChangeOf(input);
   const parts: string[] = [];
   const quoted = (phrase: string) => JSON.stringify(phrase);
   if (change.sources !== undefined) parts.push(`answer from ${listed(change.sources)}`);
@@ -128,11 +177,11 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
   typedConfirmation: true,
 });
 
-/** Sets the answer rules of one receptionist. */
+/** Sets the answer or account rules of one receptionist. */
 export const settingsRulesSetOperation: Operation<typeof setInput, typeof setOutput> = {
   name: 'settings.rules.set',
   description:
-    'Set the answer rules of a receptionist (block: answers): sources (faq, offer, info), max_entries_per_turn (1 to 5), when_unknown (take_message or say_unknown), and the phrases it must never say (never_say for the whole list, never_say_add, never_say_remove). What is left out keeps its value. A change that lets callers hear more needs a person to approve it at the terminal: over the API and MCP it creates a pending approval. Any other change needs a confirmation.',
+    'Set the answer rules (block: answers) or account rules (block: accounts, for internal-call-centre) of a receptionist. What is left out keeps its value. A change that lets callers hear more needs a person to approve it at the terminal: over the API and MCP it creates a pending approval. Any other change needs a confirmation.',
   input: setInput,
   output: setOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -140,16 +189,22 @@ export const settingsRulesSetOperation: Operation<typeof setInput, typeof setOut
   scopes: ['write'],
   mutates: true,
   async approvalRequiredWhen(input, check) {
-    const result = await check?.services.previewAnswerRules(check.home, { slug: input.slug, change: changeOf(input) });
+    const result =
+      input.block === ACCOUNTS_BLOCK
+        ? await check?.services.previewAccountRules(check.home, { slug: input.slug, change: accountChangeOf(input) })
+        : await check?.services.previewAnswerRules(check.home, { slug: input.slug, change: answerChangeOf(input) });
     return result?.ok !== true || result.widens.length > 0;
   },
   approvalRequiredWhenLabel:
-    'it lets callers hear more: the first answer rules, another source, more entries, or a never-say phrase removed',
+    'it lets callers hear more: the first answer/account rules, another source/key, more entries, lower assurance floor, or a never-say phrase removed',
   confirm: {
     required: () => true,
-    describe: (input) => `Change the answer rules of ${input.slug}: ${asked(changeOf(input))}.`,
+    describe: (input) => `Change the ${input.block} rules of ${input.slug}: ${asked(input)}.`,
     async preview(ctx, input) {
-      const result = await ctx.services.previewAnswerRules(ctx.home, { slug: input.slug, change: changeOf(input) });
+      const result =
+        input.block === ACCOUNTS_BLOCK
+          ? await ctx.services.previewAccountRules(ctx.home, { slug: input.slug, change: accountChangeOf(input) })
+          : await ctx.services.previewAnswerRules(ctx.home, { slug: input.slug, change: answerChangeOf(input) });
       if (!result.ok) throw new OperationError(result.reason);
       return result.widens.length === 0
         ? 'Callers hear nothing new from this.'
@@ -159,11 +214,18 @@ export const settingsRulesSetOperation: Operation<typeof setInput, typeof setOut
     scriptable: true,
   },
   async handler(ctx, input) {
-    const result = await ctx.services.setAnswerRules(
-      ctx.home,
-      { slug: input.slug, change: changeOf(input) },
-      changedBy(ctx),
-    );
+    const result =
+      input.block === ACCOUNTS_BLOCK
+        ? await ctx.services.setAccountRules(
+            ctx.home,
+            { slug: input.slug, change: accountChangeOf(input) },
+            changedBy(ctx),
+          )
+        : await ctx.services.setAnswerRules(
+            ctx.home,
+            { slug: input.slug, change: answerChangeOf(input) },
+            changedBy(ctx),
+          );
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, setting, changed, revision } = result;
     return { receptionist, setting, changed, revision, next: `cardea settings rules show ${receptionist}` };
