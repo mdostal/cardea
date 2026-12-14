@@ -3,6 +3,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { cliServices } from '../../src/cli/services.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
@@ -17,9 +18,10 @@ const PHONE = '+12025550111';
 
 describe('destructive operations (M5.99)', () => {
   it('destructive operations wait for the terminal', async () => {
-    const h = await settingsHome();
+    const h = await settingsHome({ services: () => cliServices() });
+    const services = cliServices();
     expect((await h.run(['contacts', 'add', 'studio', '--name', 'Alex Example', '--phone', PHONE])).err).toBe('');
-    const deps = { home: h.home, services: h.service as never };
+    const deps = { home: h.home, services };
     const approvals = createTerminalApprovals({ ...deps, ops: operations });
     const app = createOperatorServer({
       version: 'test',
