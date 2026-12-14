@@ -7,16 +7,18 @@
 // "docs-check: <case>: <file>: missing \"<phrase>\"" for every miss,
 // "docs-check: <case>: <file>: forbidden \"<phrase>\"" for every forbidden hit and
 // "docs-check: stale string: <file>: \"<phrase>\"" for every stale string found.
-// Exit 0 when every case passes and no stale string remains, 1 otherwise.
+// "docs-check: unknown command: <file>: \"cardea <words>\"" for every command in the README or docs/
+// that the built program does not have (M5.89); that part is skipped with a notice before a build.
+// Exit 0 when every case passes, no stale string remains and every command exists, 1 otherwise.
 //
-//   node scripts/docs-check.mjs [repository-root]
+//   node scripts/docs-check.mjs [repository-root]   # another root: its commands are not checked
 //
 // F1b (f1-docs-reconcile) adds the required security statements and the stale
 // strings; F4 and F5 stories add the docs/adapters.md cases.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -314,6 +316,39 @@ export const CASES = [
     ],
   },
   {
+    // M5.89 (m5-acceptance-handoff): the README walks an operator from a file to an answered question.
+    name: 'README walks through giving a receptionist knowledge',
+    file: 'README.md',
+    section: 'Give your receptionist knowledge',
+    required: [
+      'public: true',
+      'cardea knowledge import studio knowledge.yaml',
+      'cardea knowledge public studio',
+      'cardea settings rules set studio answers',
+      'response_rules.may_respond true',
+      'cardea talk studio',
+    ],
+  },
+  {
+    // M5.89: docs/memory.md says what a swap of the memory adapter does and does not do.
+    name: 'memory.md describes using another memory system',
+    file: 'docs/memory.md',
+    section: 'Using another memory system',
+    required: ['memory.mcp', 'A swap copies nothing', 'never sent to the memory server', 'mem0 is not shipped'],
+  },
+  {
+    // M5.89: docs/response-rules.md names the switches and who may change them.
+    name: 'response-rules.md names the switches and who may change them',
+    file: 'docs/response-rules.md',
+    required: ['The four switches', 'never_say', 'cardea approve', 'when_unknown', 'a person at the terminal'],
+  },
+  {
+    // M5.89: docs/receptionist-types.md names the types and the limit on account answers.
+    name: 'receptionist-types.md names the three types and the assurance rule',
+    file: 'docs/receptionist-types.md',
+    required: ['`incoming-calls`', '`full`', '`internal-call-centre`', 'min_assurance', 'carrier_attested'],
+  },
+  {
     // M5-K (m5-knowledge-ops): docs/knowledge.md describes the file format, the two statement types and what public means.
     name: 'knowledge.md describes operator knowledge, statements and what public means',
     file: 'docs/knowledge.md',
@@ -434,10 +469,80 @@ export function check(root = defaultRoot, cases = CASES) {
   return problems;
 }
 
+/** The documents whose commands are checked: what an operator reads. */
+export const COMMAND_FILES = ['README.md', 'docs/*.md'];
+
+/**
+ * The commands a text names as code, fenced or inline: the words after `cardea` up to the first that is
+ * no plain word (`<slug>`, `--flag`, `…`). Prose is left alone.
+ */
+export function commandsIn(text) {
+  const code = [];
+  const prose = text.replace(/^[ \t]*(`{3,})[^\n]*\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm, (_all, _fence, body) => {
+    code.push(...body.split('\n').map((line) => line.replace(/(^|\s)#.*$/, '')));
+    return '';
+  });
+  code.push(...[...prose.matchAll(/`([^`\n]+)`/g)].map(([, inline]) => inline));
+  return code.flatMap((line) =>
+    [...line.matchAll(/(?:^|[\s;|&({])cardea((?: [a-z][a-z0-9-]*)+)(?=$|[^\w./:=@-])/g)].map(([, words]) =>
+      words
+        .trim()
+        .split(' ')
+        // `docker exec cardea cardea status`: the first is the container's name.
+        .filter((word, at) => at > 0 || word !== 'cardea'),
+    ),
+  );
+}
+
+/**
+ * Returns one problem per command that `program` (a commander program) does not have. A group named alone
+ * is fine; the words after a command are its arguments.
+ */
+export function checkCommands(root, program, patterns = COMMAND_FILES) {
+  const problems = new Set();
+  for (const file of staleFiles(root, patterns)) {
+    for (const words of commandsIn(readFileSync(join(root, file), 'utf8'))) {
+      let at = program;
+      for (const word of words) {
+        if (at.commands.length === 0) break;
+        const next = at.commands.find((one) => one.name() === word || one.aliases().includes(word));
+        if (next === undefined && word !== 'help')
+          problems.add(`unknown command: ${file}: "cardea ${words.join(' ')}"`);
+        if (next === undefined) break;
+        at = next;
+      }
+    }
+  }
+  return [...problems];
+}
+
+/** The built program, or undefined before `npm run build`. */
+async function builtProgram() {
+  const dist = join(defaultRoot, 'apps/receptionist/dist');
+  if (!existsSync(join(dist, 'cli/program.js'))) return undefined;
+  const load = (path) => import(pathToFileURL(join(dist, path)).href);
+  const [{ createProgram }, { operations }] = await Promise.all([load('cli/program.js'), load('operations/index.js')]);
+  const quiet = () => {};
+  return createProgram({
+    registry: operations,
+    services: {},
+    env: {},
+    stdout: quiet,
+    stderr: quiet,
+    setExitCode: quiet,
+  });
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? resolve(process.argv[2]) : defaultRoot;
-  const problems = [...check(root), ...checkStale(root)];
+  // Only for this repository: a copy of its documents has no program of its own.
+  const program = root === defaultRoot ? await builtProgram() : undefined;
+  if (program === undefined && root === defaultRoot)
+    process.stdout.write('docs-check: commands not checked; run npm run build first\n');
+  const commands = program === undefined ? [] : checkCommands(root, program);
+  const problems = [...check(root), ...checkStale(root), ...commands];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
-  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings\n`);
+  const known = program === undefined ? '' : ', every command exists';
+  process.stdout.write(`docs-check: ${CASES.length} case(s) ok, no stale strings${known}\n`);
 }

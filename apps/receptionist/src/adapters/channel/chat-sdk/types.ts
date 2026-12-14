@@ -3,7 +3,7 @@
 import type { Clock } from '@cardea/conversation';
 import type { MessageChannelParts, RouteHandlers } from '../../../contracts/index.js';
 
-export type ChatSdkPlatform = 'slack';
+export type ChatSdkPlatform = 'slack' | 'telegram';
 
 export interface ChatSdkTimers {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -81,7 +81,77 @@ export interface SlackChatSdkConfig {
   readonly onError?: (error: unknown) => void;
 }
 
-export type ChatSdkChannelOptions = SlackChatSdkConfig;
+/** A Telegram account as the Bot API sends it. The names are the person's own text: never identity. */
+export interface TelegramRawUser {
+  id: number;
+  is_bot?: boolean;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+}
+
+export interface TelegramRawChat {
+  id: number;
+  type: string;
+}
+
+export interface TelegramRawEntity {
+  type: string;
+  offset: number;
+  length: number;
+  user?: TelegramRawUser;
+}
+
+/** The parts of a Bot API message this channel reads. A file's own fields are never read. */
+export interface TelegramRawMessage {
+  message_id: number;
+  chat: TelegramRawChat;
+  from?: TelegramRawUser;
+  text?: string;
+  caption?: string;
+  entities?: readonly TelegramRawEntity[];
+  caption_entities?: readonly TelegramRawEntity[];
+  media_group_id?: string;
+  message_thread_id?: number;
+  is_topic_message?: boolean;
+}
+
+/** One update of the Bot API, of the kinds this channel asks for. */
+export interface TelegramRawUpdate {
+  update_id: number;
+  message?: TelegramRawMessage;
+  edited_message?: TelegramRawMessage;
+  my_chat_member?: {
+    chat: TelegramRawChat;
+    from: TelegramRawUser;
+    new_chat_member: { status: string };
+  };
+}
+
+/**
+ * Where the Bot API calls go. The fake in the tests answers them with no network; everything above it,
+ * the SDK's own polling loop included, is what runs against the platform.
+ */
+export interface TelegramTransport {
+  call(method: string, payload: Readonly<Record<string, unknown>>, signal?: AbortSignal): Promise<unknown>;
+}
+
+export interface TelegramChatSdkConfig {
+  readonly platform: 'telegram';
+  readonly botToken: string;
+  /** The chat operator notices go to: one in which the operator has started the bot. */
+  readonly noticeDestination?: string;
+  /** Optional fake transport for offline tests. */
+  readonly transport?: TelegramTransport;
+  /** Timers for the polling backoff and for waiting out a rate limit. */
+  readonly timers?: ChatSdkTimers;
+  /** First delay after a failed poll in ms (default 1000); it doubles up to 30 seconds. */
+  readonly reconnectBaseMs?: number;
+  /** Called when a non-fatal error occurs (never receives secrets). */
+  readonly onError?: (error: unknown) => void;
+}
+
+export type ChatSdkChannelOptions = SlackChatSdkConfig | TelegramChatSdkConfig;
 
 export interface ChatSdkChannelResult {
   readonly parts: MessageChannelParts;

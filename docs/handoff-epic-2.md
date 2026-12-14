@@ -40,7 +40,7 @@ These items are work the core still owes on top of the foundation, not things th
 - The wizard framework and the three-adapter extension proof.
 - The operations registry with the CLI, operator HTTP API and MCP surfaces and the parity test.
 - The guarded public reader (`guardedPublicReader`) and `PublicEntry` on the optional `@cardea/conversation/public` subpath.
-- The `memory` contract (unstable, keyed on contact) with `memory.builtin`.
+- The `memory` contract (keyed on contact; frozen since epic 5) with `memory.builtin`.
 - `Transport`, `Turn` and `Reply` types.
 - The empty public listener with its mount injection.
 - The container image (`Dockerfile`) and `scripts/container-check`.

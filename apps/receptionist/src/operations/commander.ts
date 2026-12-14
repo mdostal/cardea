@@ -432,6 +432,8 @@ export async function askTerminalSecrets(
   const fields = operation.terminalSecrets?.(input, runtime.services) ?? [];
   const secrets = new Map<string, Secret>();
   if (fields.length === 0 || runtime.isTerminal !== true || runtime.askSecret === undefined) return secrets;
+  const help = operation.terminalHelp?.(input, runtime.services);
+  if (help !== undefined) runtime.stdout(`\n${help}\n\n`);
   for (const field of fields) {
     const value = await runtime.askSecret(field);
     if (value === undefined) {

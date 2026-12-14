@@ -113,10 +113,12 @@ entries:
     body: Never quote a price; offer to take a message instead.
 ```
 
+A file like this, the settings that let callers hear it and the first test conversation are one walkthrough in the [README](../README.md#give-your-receptionist-knowledge).
+
 How an import works:
 
 - **The whole file is checked before anything is written.** An unknown field, a wrong type, a body over 4000 characters, a bad tag, a duplicated id, a public `policy`, more than 500 entries, YAML anchors or aliases, or a file over 2,000,000 characters refuses the whole file. The error names the file, the entry by number and id, and the field, for example `knowledge.yaml: entry 4 ("faq-4"): audience: is not a known field. Nothing was imported.`
-- **It is idempotent by id.** A new id is added, a changed entry is updated, and an entry that is the same is left alone. Running the same file twice changes nothing the second time. This is also how knowledge is refilled after a memory adapter swap.
+- **It is idempotent by id.** A new id is added, a changed entry is updated, and an entry that is the same is left alone. Running the same file twice changes nothing the second time. Nothing has to be imported again after a memory adapter swap: entries stay in the receptionist's own database whatever adapter is chosen.
 - **`--dry-run`** reports what would be added, updated, left alone, removed and made public, and writes nothing. It needs no approval.
 - **`--prune`** removes the entries an earlier import of a file with the same name held that this file no longer has. Entries added by hand or by another file are never pruned. Pruning is confirmed.
 - **A file that holds a public entry** is approval-required as a whole, as above; the approval shows the text of each public entry.
