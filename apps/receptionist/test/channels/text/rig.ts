@@ -14,11 +14,13 @@ import {
   type TextRunnerNote,
 } from '../../../src/channels/text/index.js';
 import { type ScriptedTextOptions, scriptedTextChannel } from '../../../src/channels/text/scripted.js';
+import type { MessageChannelParts } from '../../../src/contracts/index.js';
 import { createLiveSide } from '../../../src/core/live-side.js';
 import { createEventBus } from '../../../src/events/bus.js';
 import { composeEvents } from '../../../src/events/compose.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS } from '../../../src/events/journal.js';
 import type { ConversationEvent } from '../../../src/events/types.js';
+import type { HomePath } from '../../../src/home/resolve.js';
 import { operations } from '../../../src/operations/index.js';
 import type { OperationServices } from '../../../src/operations/types.js';
 import {
@@ -52,6 +54,10 @@ export interface TextRigOptions {
   /** The receptionist's recording default; `null` is the unanswered question. Default false. */
   audioDefault?: boolean | null;
   audience?: TextAudience;
+  /** A real adapter's parts in place of the scripted ones, on the rig's clock and home. */
+  parts?: (at: { time: ReturnType<typeof fakeTime>; home: HomePath; slug: Slug }) => MessageChannelParts;
+  /** The channel id the sessions are on; the scripted channel's by default. */
+  channelId?: string;
 }
 
 export async function textRig(opts: TextRigOptions = {}) {
@@ -59,6 +65,7 @@ export async function textRig(opts: TextRigOptions = {}) {
   const slug = f.slugs.studio as Slug;
   const store = await f.stores.get(slug);
   const time = fakeTime();
+  const channelId = opts.channelId ?? TEXT_CHANNEL_ID;
   const config = opts.config ?? baseConfig();
   const limits = opts.conversationLimits ?? firstNumberLimits;
   const model = watchedModel(opts.answer ?? (() => ({ say: 'Thank you, noted.', action: null })));
@@ -91,7 +98,7 @@ export async function textRig(opts: TextRigOptions = {}) {
   const recording = createHostRecording({
     receptionist: slug,
     policy: async () => ({ audioDefault: state.audioDefault, announce: true, perCallOverride: true }),
-    channelId: TEXT_CHANNEL_ID,
+    channelId,
     runtimeAudioRecording: false,
     sessions,
     callerStop: createRecordingControl({ sessions, reason: 'caller_request', audit }),
@@ -107,7 +114,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     return {
       ...UNKNOWN_CALL_FACTS,
       startedAt: begun?.startedAt ?? now(),
-      channelId: TEXT_CHANNEL_ID,
+      channelId,
       runtimeId: 'text',
       modelId: model.id,
       rulesHash: begun?.rulesHash ?? 'unknown',
@@ -119,6 +126,7 @@ export async function textRig(opts: TextRigOptions = {}) {
 
   const audience = { now: opts.audience ?? ('guests' as TextAudience) };
   const scripted = scriptedTextChannel(opts.adapter);
+  const parts = opts.parts?.({ time, home: f.home, slug }) ?? scripted.parts;
   // The takeover service reaches the thread through the running channel, built below.
   let channel: ReturnType<typeof runTextChannel> | undefined;
   const service = createTakeoverService({
@@ -145,7 +153,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     bus,
     meta: {
       scopeId: slug,
-      channel: { id: TEXT_CHANNEL_ID, kind: 'message' },
+      channel: { id: channelId, kind: 'message' },
       clock: time.clock,
       runtimeId: 'text',
       session: (_id, mode) => ({ controls: service.controls(mode) }),
@@ -174,18 +182,18 @@ export async function textRig(opts: TextRigOptions = {}) {
   });
   side.join(slug, { recording: createOperatorRecordingStop({ sessions, audit }) as never, takeover: service });
 
-  const watched: typeof scripted.parts = {
-    ...scripted.parts,
-    async deliver(to, text) {
+  const watched: MessageChannelParts = {
+    ...parts,
+    async deliver(to, text, inReplyTo) {
       timeline.push('deliver');
-      return scripted.parts.deliver(to, text);
+      return parts.deliver(to, text, inReplyTo);
     },
-    ...(scripted.parts.progress === undefined
+    ...(parts.progress === undefined
       ? {}
       : {
           async progress(to, on) {
             timeline.push(on ? 'progress.on' : 'progress.off');
-            return scripted.parts.progress?.(to, on);
+            return parts.progress?.(to, on);
           },
         }),
   };
@@ -195,7 +203,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     clock: time.clock,
     timers: time.timers,
     ...(opts.limits === undefined ? {} : { limits: opts.limits }),
-    events: { bus, scopeId: slug, channelId: TEXT_CHANNEL_ID },
+    events: { bus, scopeId: slug, channelId },
     onNote: (n) => void notes.push(n),
     onError: (e) => void errors.push(e),
   });
@@ -211,7 +219,9 @@ export async function textRig(opts: TextRigOptions = {}) {
   const text = channel;
 
   return {
+    home: f.home,
     slug,
+    store,
     time,
     model,
     events,
