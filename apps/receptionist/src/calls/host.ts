@@ -8,18 +8,22 @@
 // `composeEvents`); it adds channels, not post-call behaviour.
 import { type ContactRef, type ConversationConfig, createConversation, type ExchangedLine } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
+import { ABOUT_CALLER } from '../screening/memory-items.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { LAST_CALL_KEY } from './memory-writer.js';
 
 export interface CallHostDeps {
   /** The engine configuration, without memory: the host supplies a read-only view. */
-  engine: Omit<ConversationConfig, 'memory' | 'memoryKeys'>;
+  engine: Omit<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'>;
   /** The receptionist's memory. Only `finish` writes to it. */
   memory?: MemoryCapability;
   finish: Omit<FinishDeps, 'memory'>;
   newSessionId: () => string;
 }
+
+/** The note of the last call reaches the model under the name the fixed rules give it. */
+const MEMORY_LABELS = Object.freeze({ [LAST_CALL_KEY]: ABOUT_CALLER });
 
 export function createCallHost(deps: CallHostDeps): ConversationHost {
   const { memory } = deps;
@@ -30,7 +34,10 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
   return {
     async begin(init): Promise<LiveConversation> {
       const conversation = await createConversation(
-        { ...deps.engine, ...(readOnly ? { memory: readOnly, memoryKeys: [LAST_CALL_KEY] } : {}) },
+        {
+          ...deps.engine,
+          ...(readOnly ? { memory: readOnly, memoryKeys: [LAST_CALL_KEY], memoryLabels: MEMORY_LABELS } : {}),
+        },
         { sessionId: deps.newSessionId(), contact: init.contact },
       );
       let finished: Promise<CallOutcome> | undefined;

@@ -132,6 +132,8 @@ export interface ConversationConfig {
   memory?: ConversationMemory;
   /** The memory keys read for this contact when the conversation starts. */
   memoryKeys?: readonly string[];
+  /** What a memory value is called in the model's context, by its key; the key itself when it is not here. */
+  memoryLabels?: Readonly<Record<string, string>>;
   scriptedLines: ScriptedLines;
   /** Texts the guard protects (for example the rules text); passed through for guards that use them. */
   protectedTexts?: readonly string[];
@@ -214,10 +216,10 @@ function withoutBlankFacts(decision: ModelDecision): unknown {
   return { ...decision, facts: Object.fromEntries(stated) };
 }
 
-function memoryText(key: string, value: unknown): string | undefined {
+function memoryText(label: string, value: unknown): string | undefined {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   if (typeof text !== 'string') return undefined;
-  return `${key}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
+  return `${label}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
 }
 
 /** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, within the budget. */
@@ -280,7 +282,7 @@ export async function createConversation(
         continue; // A memory that cannot be read is left out; the conversation runs without it.
       }
       if (value === undefined) continue;
-      const text = memoryText(key, value);
+      const text = memoryText(cfg.memoryLabels?.[key] ?? key, value);
       if (text !== undefined) memoryParts.push(memoryPart(text));
     }
   }
