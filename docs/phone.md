@@ -55,6 +55,7 @@ A carrier account that is still on trial behaves differently, and the first call
 
 - A spoken trial notice plays before the receptionist answers, and the caller may have to press a key first.
 - Outgoing calls reach only numbers verified with the carrier, so a forward works only to a verified operator phone.
+- For the same reason a trial account cannot [dial into a meeting](meetings.md#joining-by-phone): the meeting's number is not one you can verify.
 - The carrier's speech features used here need its AI terms accepted on the account; until then the call is answered and then ends at once, before the receptionist says anything.
 
 None of these is a Cardea fault, and none needs a setting changed.

@@ -1,6 +1,6 @@
 # Meetings
 
-The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today the settings, the invitation parser, the store of meetings, the rules that decide what is joined, and the operations below exist. No adapter in this build joins a meeting yet, and no calendar is read yet, so `cardea meetings join` answers that nothing is set up to join. The dial-in channel, the browser joiner and the calendar adapters have their own stories and will add their own sections here.
+The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today a receptionist with a phone number [joins by dialling in](#joining-by-phone) when you ask it to with `cardea meetings join`. No calendar is read yet, so it joins nothing by itself, and no adapter in this build joins by link yet. The browser joiner and the calendar adapters have their own stories and will add their own sections here.
 
 ## Seeing and deciding meetings
 
@@ -69,9 +69,50 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 - **Erasing a person** with `cardea contacts forget <slug> --email <address>` also deletes the meetings that address organised, with their links and history. The audit row holds counts only. The conversations the receptionist had in those meetings are with other people and are kept until those people are erased or the retention period ends.
 - **A conversation in a meeting** is a call record like any other: `cardea calls list` gives it the path `meeting`, the meeting's id and why the receptionist left.
 
+## Joining by phone
+
+Most meeting services have a dial-in number. A receptionist that answers the phone can use it: it calls that number from its own number, sends the meeting id and the passcode as tones, and then talks and listens as on any call. There is nothing more to set up. It needs a number bought or taken over with a carrier account Cardea holds; `cardea doctor` says when it cannot dial in, and why.
+
+```bash
+cardea meetings join studio
+# The meeting link, or the number and digits: +1 646 555 0142,,0000000000#,,4815162342#
+```
+
+**What happens on the call**
+
+1. The number policy is checked once more, right before the call. The digits may only be `0-9`, `*`, `#` and pauses.
+2. The carrier places one call, with its own time limit: the longest meeting (`meetings.max_minutes`) plus the longest wait to be let in, plus a minute. The call ends then even if Cardea is no longer running.
+3. Once the bridge answers, the tones are sent. A comma is a pause of two seconds.
+4. After the last tone the receptionist stays silent for `meetings.dial_in.settle_seconds`. If the bridge says that the id or the passcode is wrong, the join fails as `bad_target`; if the meeting is locked, full or over, it is refused as `locked`. If the bridge says to wait for the host, the receptionist waits, at most `meetings.admit_wait_seconds`, until the bridge or somebody in the meeting speaks to it.
+5. Then it is in the meeting and says who it is: an AI assistant, and for whom.
+
+**What the bridge says is never an answer.** Bridges speak their own lines ("you are the only participant", "this meeting is being recorded"). Code compares what is heard with a fixed list of phrases per service; what matches is not passed on, so no model is asked and nothing is kept. If nobody says anything else, the receptionist leaves when it has been quiet for too long, and no message is stored.
+
+**Bringing you in.** When the conversation ends in putting somebody through, the meeting hears that you are being called, and your phone rings. You press 1 and are in the meeting, on the receptionist's line. The call then lasts until you hang up; no limit of the meeting ends it, and only the carrier's own limit of four hours applies. If you do not take it, the receptionist says so and takes a message, in the same meeting.
+
+**What to know before using it**
+
+- **It costs money**: a call to the bridge for as long as the receptionist is in the meeting, and a second one to your phone if you are brought in. `meetings.max_minutes`, `meetings.max_joins_per_day`, `meetings.dial_in.allowed_countries` and the number policy bound it.
+- **The meeting sees a phone number, not a name.** The spoken introduction says who it is.
+- **It cannot tell who speaks**, and it does not see who joins or leaves.
+- **The phrase lists are English** and were written from what the services are known to say; they have not been compared with a live bridge. A prompt that is missing from the list is taken for a person: the receptionist introduces itself to a machine, and leaves when it has been quiet for too long.
+- **A bridge that asks for a spoken name**, or asks for the digits later than the pauses allow, cannot be joined this way.
+- **Audio is not recorded** in a meeting, whatever is set for calls.
+
+A settings change during a meeting does not disturb it: the meeting stays with the channel that made the call, and the next caller gets the new settings.
+
+| What the carrier reports | Result of the join |
+|---|---|
+| Busy, no answer, rejected, or the line drops before the receptionist was let in | `failed`, `unreachable` |
+| The carrier does not place the call | `failed`, `provider_error` |
+| The bridge refuses the id or the passcode | `failed`, `bad_target` |
+| The meeting is locked, full or over | `refused`, `locked` |
+| The number is not allowed | `refused`, `number_not_allowed`; no call is placed |
+| Nobody let it in within `meetings.admit_wait_seconds` | `refused`, `not_admitted` |
+
 ## Settings
 
-Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-meetings-store-policy-ops` and `j3-meeting-join-contract` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
+Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-meetings-store-policy-ops`, `j3-meeting-join-contract` and `j3-dial-in-join` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
 
 ```bash
 cardea settings show studio                                             # every key, with its value
@@ -178,7 +219,7 @@ A dial-in is a number written with a leading `+` (with or without `tel:`), plus 
 
 A number without a labelled id is not used. Digits may only be `0-9`, `*`, `#` and `,`, from 1 to 64 characters.
 
-**Assumptions not yet checked against live bridges:** the pause mark and the Zoom and Webex templates come from the platforms' published invitation layouts. The dial-in channel story checks them against the carrier.
+**Assumptions not yet checked against live bridges:** the pause mark and the Zoom and Webex templates come from the platforms' published invitation layouts. A comma becomes two seconds of silence when the receptionist dials.
 
 **Known limits:**
 
@@ -247,7 +288,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
   - `waiting` is reported via `onWaiting()` while `join` is running; it is never a `JoinResult`.
 - **`MeetingMedia`**:
   - `kind: 'text'` (`TextMeetingMedia`): for joiners whose service transcribes and speaks (browser, hosted). Driven by the shared text session (`apps/receptionist/src/meetings/text-session.ts`).
-  - `kind: 'runtime'` (`RuntimeMeetingMedia`): for joiners with their own voice runtime (dial-in). Takes the `LiveConversation` once via `attach(conversation)`.
+  - `kind: 'runtime'` (`RuntimeMeetingMedia`): for joiners with their own voice runtime (dial-in). Takes the `LiveConversation` with the meeting's contact via `attach(conversation, contact)`. Where the way in can ring the operator it also has `forward(targetId)`, which answers `{ reached: 'yes', over }` (`over` resolves when the operator has left) or `{ reached: 'no' }`; after a `no` it takes a second conversation, which only takes a message.
 - **`LeaveReason`**: `outcome` | `scheduled_end` | `max_minutes` | `alone` | `silent` | `asked_to_leave` | `operator` | `removed` | `ended` | `handed_over` | `not_admitted` | `drain` | `cancelled`.
 
 ### The meeting runner
@@ -258,7 +299,8 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 2. Falls back to the next joiner **at most once**, and only on `failed` with `unreachable` or `provider_error`. Any `refused` or `failed: bad_target` is final.
 3. Bounds the wait to be admitted with `admit_wait_seconds`, aborting and calling `leave(meetingId, 'not_admitted')` on timeout.
 4. On `joined`, calls `ConversationHost.begin` (no model call) with a `meeting` contact (`assurance: 'claimed'`, derived per receptionist from the event UID or normalised link/number) and sets the fixed announcement as the opening line. If `begin` refuses, closes the media and leaves without speaking.
-5. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
+5. When the conversation's outcome is a forward and the media has `forward`, brings the operator in. While they are in the meeting nothing but the operator ends it. If they were not reached, begins a message-only conversation with a fixed line. The meeting has one record either way. A conversation in which nobody said a word is recorded as `ended`, without a message.
+6. Publishes `meeting.state` events under `meetingId` (never entering the live-call journal or live-call list), with `data` holding ids and enums only.
 
 ### Conformance suite and adding a joiner
 
