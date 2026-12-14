@@ -88,10 +88,14 @@ function makeSemanticEmbedder(model = 'embeddings.openai:text-embedding-3-small'
   };
 }
 
-const makeTurn = (text: string): Turn => ({
-  role: 'party',
+const makeTurn = (
+  text: string,
+  contact: ContactRef = { contactId: 'contact-alice', assurance: 'carrier_attested' },
+): Turn => ({
+  sessionId: 'sess-turn',
+  contact,
+  modality: 'text',
   parts: [{ type: 'text', text, origin: 'party' }],
-  at: '2026-09-10T10:00:00.000Z',
 });
 
 describe('M6.50 search by meaning finds reworded earlier calls', () => {
