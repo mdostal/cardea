@@ -4,7 +4,12 @@
 import type { ScreeningConfig, ScreeningPolicy } from '../contracts/index.js';
 import { createActionGate, type ScreeningGate, sanitiseFacts } from './gate.js';
 import { nextRequiredQuestion, progressNotice } from './progress.js';
-import { createAnsweringRulesProvider, createScreeningRulesProvider } from './provider.js';
+import {
+  createAnsweringRulesProvider,
+  createMeetingRulesProvider,
+  createScreeningRulesProvider,
+  type ScreeningRulesProvider,
+} from './provider.js';
 import type { AnsweringRules } from './rules-text.js';
 
 export interface ScreeningPolicyHandle extends ScreeningPolicy {
@@ -21,12 +26,31 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
 export function createScreeningPolicy(config: ScreeningConfig, answering?: AnsweringRules): ScreeningPolicyHandle {
   const provider =
     answering === undefined ? createScreeningRulesProvider(config) : createAnsweringRulesProvider(config, answering);
-  const messageOnly = `Hello, this is the automated assistant for ${config.receptionistName}. ${config.receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
+  const { receptionistName } = config;
+  const messageOnly = `Hello, this is the automated assistant for ${receptionistName}. ${receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
+  return policyOver(config, provider, (mode) => (mode === 'screen' ? config.greeting : messageOnly));
+}
+
+/**
+ * The policy in a meeting (j3-meeting-screening): the rules of `IN_A_MEETING`, and the fixed first line
+ * the meeting gives for each mode in place of the greeting. The gate and the questions are a call's.
+ */
+export function meetingScreeningPolicy(
+  openingLine: (mode: 'screen' | 'message_only') => string,
+): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
+  return (config, answering) => policyOver(config, createMeetingRulesProvider(config, answering), openingLine);
+}
+
+function policyOver(
+  config: ScreeningConfig,
+  provider: ScreeningRulesProvider,
+  openingLine: (mode: 'screen' | 'message_only') => string,
+): ScreeningPolicyHandle {
   return Object.freeze({
     rules: provider.rules,
     rulesHash: provider.rulesHash,
     gate: createActionGate(config),
-    openingLine: (mode: 'screen' | 'message_only') => (mode === 'screen' ? config.greeting : messageOnly),
+    openingLine,
     sanitiseFacts: (facts: Readonly<Record<string, unknown>>) => sanitiseFacts(config, facts),
     progressNotice: (facts: Readonly<Record<string, unknown>>) => progressNotice(config, facts),
     nextRequiredQuestion: (facts: Readonly<Record<string, unknown>>) => nextRequiredQuestion(config, facts),

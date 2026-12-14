@@ -44,6 +44,9 @@ export const STOP_NOTICES: Readonly<Record<RecordingChange['reason'], string>> =
   carrier_never_confirmed: 'the carrier never confirmed that the recording stopped',
 });
 
+/** The longest speaker label kept with a turn. */
+export const SPEAKER_MAX_CHARS = 200;
+
 /** The receptionist's recording question is unanswered, so no call goes live. */
 export class RecordingNotChosenError extends Error {
   override readonly name = 'RecordingNotChosenError';
@@ -73,11 +76,13 @@ export interface RecordingPath {
   runtimeAudioRecording: boolean;
   /** Whether a carrier recorder is wired. */
   hasRecorder: boolean;
+  /** A meeting's way in: what it can record does not depend on the channel it is on (j3-meeting-screening). */
+  meeting?: boolean;
 }
 
 /**
  * How a call on this path is recorded. Audio needs all of: the receptionist's default is on, the
- * runtime reports audio recording, the channel is a phone channel, and a recorder is wired.
+ * runtime reports audio recording, the channel is a phone channel or a meeting's, and a recorder is wired.
  * Anything else is a transcript only. An unanswered question is refused.
  */
 export function decideRecording(receptionist: string, policy: RecordingPolicy, path: RecordingPath): RecordingMode {
@@ -86,7 +91,7 @@ export function decideRecording(receptionist: string, policy: RecordingPolicy, p
     policy.audioDefault === true &&
     path.runtimeAudioRecording &&
     path.hasRecorder &&
-    AUDIO_CAPABLE_CHANNELS.includes(path.channelId);
+    (path.meeting === true || AUDIO_CAPABLE_CHANNELS.includes(path.channelId));
   return audio ? 'audio' : 'transcript_only';
 }
 
@@ -103,6 +108,11 @@ export interface HostRecordingDeps extends Omit<RecordingPath, 'hasRecorder'> {
   receptionist: string;
   /** The receptionist's recording policy, read as each session starts. */
   policy(): Promise<RecordingPolicy>;
+  /**
+   * The path's own opening line says what is recorded, as a meeting's does (`kept`): the announcement of
+   * a call is not put before it.
+   */
+  ownAnnouncement?: boolean;
   sessions: RecordingSessions;
   /** The control a caller's request reaches: built with reason `caller_request`. */
   callerStop: RecordingControl;
@@ -120,6 +130,8 @@ export interface SessionRecording {
   handler(inner: TurnHandler): TurnHandler;
   /** The session's opening line, announced when audio is recorded, and kept as the transcript's first line. */
   openingLine(line: string): string;
+  /** Who is speaking in the next turn, by the platform's label: kept with that turn, as untrusted text. */
+  noteSpeaker(label: string): void;
   /** The session is over: the carrier recording stops. Never rejects. */
   finish(): Promise<void>;
 }
@@ -129,6 +141,8 @@ export interface HostRecording {
   mode(): Promise<RecordingMode>;
   /** What a channel that speaks its own greeting must say first for a new call: the announcement, or nothing. */
   announcement(): Promise<string | undefined>;
+  /** What is being kept of a channel session now; undefined when no session of it is live. */
+  kept(channelSessionRef: string): { notes: boolean; audio: boolean } | undefined;
   /** Starts a carrier recording of a live session; undefined on a path where audio cannot be recorded. */
   audioStarter(sessionId: string): (() => Promise<AudioHandle>) | undefined;
   /** Starts a session's recording state; rejects with `RecordingNotChosenError` before anything is created. */
@@ -143,7 +157,9 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
   /** The channel's own reference of each live session. */
   const refs = new Map<string, string>();
   const canRecordAudio =
-    deps.recorder !== undefined && deps.runtimeAudioRecording && AUDIO_CAPABLE_CHANNELS.includes(deps.channelId);
+    deps.recorder !== undefined &&
+    deps.runtimeAudioRecording &&
+    (deps.meeting === true || AUDIO_CAPABLE_CHANNELS.includes(deps.channelId));
 
   const starter = (channelSessionRef: string, recorder: CallRecorder) => async (): Promise<AudioHandle> => {
     const { recordingId } = await recorder.start(channelSessionRef);
@@ -155,11 +171,19 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       channelId: deps.channelId,
       runtimeAudioRecording: deps.runtimeAudioRecording,
       hasRecorder: deps.recorder !== undefined,
+      ...(deps.meeting === undefined ? {} : { meeting: deps.meeting }),
     });
 
   return {
     mode,
     announcement: async () => announcedGreeting(await mode(), undefined),
+    kept(channelSessionRef) {
+      const owner = owners.get(channelSessionRef);
+      const state = owner === undefined ? undefined : sessions.state(owner);
+      if (owner === undefined || state === undefined) return undefined;
+      const notes = state === 'recording';
+      return { notes, audio: notes && sessions.mode(owner) === 'audio' };
+    },
     audioStarter(sessionId) {
       const ref = refs.get(sessionId);
       return canRecordAudio && deps.recorder !== undefined && ref !== undefined
@@ -176,6 +200,7 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
       refs.set(sessionId, channelSessionRef);
       const recorder = deps.recorder;
       let turns = 0;
+      let speaker: string | undefined;
       /** True while a turn is answered whose model calls carry the stop notice. */
       let notice: RecordingChange['reason'] | undefined;
 
@@ -190,7 +215,8 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         const said = turn.parts.map((part) => (part.type === 'text' ? part.text : '')).join(' ');
         let acknowledge = false;
         // The turn that asks to stop is kept; nothing after it is.
-        sessions.noteTurn(sessionId, 'party', said.trim());
+        sessions.noteTurn(sessionId, 'party', said.trim(), speaker);
+        speaker = undefined;
         // Asked once: after the caller's own stop there is nothing left that a second request could
         // stop. After the operator's, it still makes the stop final.
         if (!sessions.stoppedByCaller(sessionId) && detectStopRequest(said)) {
@@ -249,9 +275,17 @@ export function createHostRecording(deps: HostRecordingDeps): HostRecording {
         }),
         handler: (inner) => (turn, signal) => handle(inner, turn, signal),
         openingLine(line) {
-          const spoken = joins ? line : (announcedGreeting(sessions.mode(sessionId) ?? decided, line) ?? line);
+          const spoken =
+            joins || deps.ownAnnouncement === true
+              ? line
+              : (announcedGreeting(sessions.mode(sessionId) ?? decided, line) ?? line);
           sessions.noteTurn(sessionId, 'assistant', spoken);
           return spoken;
+        },
+        noteSpeaker(label) {
+          // A platform's text: one line of it, and not more than a name needs.
+          const plain = label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
+          speaker = plain === '' ? undefined : plain.slice(0, SPEAKER_MAX_CHARS);
         },
         async finish() {
           if (owners.get(channelSessionRef) === sessionId) owners.delete(channelSessionRef);

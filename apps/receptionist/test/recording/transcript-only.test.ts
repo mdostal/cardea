@@ -96,7 +96,7 @@ describe('S1.117 transcript-only paths', () => {
       browser_voice: 'Browser voice: transcript only.',
       terminal: 'Terminal: transcript only.',
       text: 'Text channels: transcript only.',
-      meeting: 'Meetings: transcript only.',
+      meeting: 'Meetings: transcript only, unless audio is turned on for meetings and the way in can record it.',
     });
     for (const line of Object.values(RECORDING_PATH_STATEMENTS)) {
       expect(RECORDING_PATHS_TEXT).toContain(line);

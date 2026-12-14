@@ -31,6 +31,7 @@ import {
   type MeetingJoiner,
   type MeetingJoinTarget,
   type MeetingMedia,
+  type MeetingRecorder,
   type MeetingStateSignal,
   type PublicRequest,
   type PublicResponse,
@@ -38,6 +39,7 @@ import {
 } from '../../../contracts/index.js';
 import { newOpaqueId } from '../../../log/audit.js';
 import { allowed } from '../../../meetings/invite/number-policy.js';
+import type { CallRecorder } from '../../../recording/host.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
@@ -94,6 +96,8 @@ export interface MeetingDialConfig {
   maxMinutes: number;
   admitWaitSeconds: number;
   settleSeconds: number;
+  /** The carrier's call recording, for a receptionist whose meetings are recorded. */
+  recorder?: Pick<CallRecorder, 'start' | 'stop'>;
 }
 
 export interface MeetingLegsDeps {
@@ -373,6 +377,19 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     }
   };
 
+  /** Says a line now; the last one ends the session, and the carrier then says it and asks what is next. */
+  const sayLine = async (leg: Leg, text: string, last: boolean): Promise<void> => {
+    const { sessionId } = leg;
+    if (leg.phase !== 'talking' || sessionId === undefined) throw new Error('nobody in the meeting can hear this now');
+    if (!last) {
+      const session = runtime.session(sessionId);
+      if (session === undefined) throw new Error('the call to the meeting is over');
+      session.speak(text);
+      return;
+    }
+    await runtime.terminate(sessionId, 'meeting_left', { speak: text });
+  };
+
   const attach = async (leg: Leg, conversation: LiveConversation, contact: ContactRef): Promise<void> => {
     const relay = leg.relay;
     if (leg.phase !== 'joined' || relay === undefined || !relay.socket.isOpen()) {
@@ -425,6 +442,7 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
         if (leg.signal !== undefined) cb(leg.signal);
       },
       attach: (conversation, contact) => attach(leg, conversation, contact),
+      speak: (text, opts) => sayLine(leg, text, opts?.last === true),
       forward: (targetId) => bringIn(leg, targetId),
       close: () => finish(leg, { hangUp: true }),
     };
@@ -694,7 +712,27 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     });
   };
 
+  /** Records the call a meeting is on. The call is remembered by its recording: it can end before the stop. */
+  const recorded = new Map<string, string>();
+  const recorder = config?.recorder;
+  const meetingRecorder: MeetingRecorder | undefined = recorder && {
+    async start(meetingId) {
+      const callSid = byMeeting(meetingId)?.callSid;
+      if (callSid === undefined) throw new Error('there is no call to this meeting to record');
+      const started = await recorder.start(callSid);
+      recorded.set(started.recordingId, callSid);
+      return started;
+    },
+    async stop(_meetingId, recordingId) {
+      const callSid = recorded.get(recordingId);
+      if (callSid === undefined) return;
+      await recorder.stop(callSid, recordingId);
+      recorded.delete(recordingId);
+    },
+  };
+
   return {
+    ...(meetingRecorder === undefined ? {} : { recorder: meetingRecorder }),
     abilities: Object.freeze({ can_wait: true, labels_speakers: false, reports_participants: false }),
     canJoin: (target) => config !== undefined && deps.ownNumber !== undefined && refusal(target) === undefined,
     join,
@@ -702,8 +740,9 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     async leave(meetingId: string, reason: LeaveReason) {
       const leg = byMeeting(meetingId);
       if (leg === undefined) return;
-      // The conversation ended by itself: its last words are still being spoken, and the carrier asks next.
-      if (reason === 'outcome' && (leg.phase === 'talking' || leg.phase === 'closing')) {
+      // The last words are still being spoken: the carrier asks what is next once they were.
+      const byItself = reason === 'outcome' || reason === 'asked_to_leave';
+      if (leg.phase === 'closing' || (byItself && leg.phase === 'talking')) {
         leg.phase = 'closing';
         within(leg, CLOSING_WINDOW_MS);
         await leg.done;

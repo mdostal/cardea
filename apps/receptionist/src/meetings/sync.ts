@@ -17,6 +17,7 @@ import {
   type CalendarReader,
 } from '../contracts/calendar.js';
 import { parseInvite } from './invite/parse.js';
+import { expectedPeople } from './people.js';
 import { decide } from './policy.js';
 import type { JoinRules } from './rules.js';
 import type { PublishMeeting } from './state-events.js';
@@ -144,6 +145,7 @@ export function createCalendarSync(deps: CalendarSyncDeps): CalendarSync {
         target,
         ...(usableOrganiser === undefined ? {} : { organiser: usableOrganiser }),
         ...(title === '' ? {} : { title }),
+        ...expectedPeople(event, rules.settings),
       },
       (day) =>
         decide(

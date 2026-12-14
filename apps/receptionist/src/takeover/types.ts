@@ -24,6 +24,7 @@ export const TAKEOVER_REFUSALS = Object.freeze({
   unknown_target: 'that is not the id of a configured forward target.',
   no_target: 'no forward target is configured.',
   message_only: 'a forward already failed on this call; it can only take a message now.',
+  forward_in_meeting: 'a meeting is not put through to anyone; join it yourself, or leave it handed over.',
   line_refused: 'the line was refused.',
 });
 export type TakeoverRefusal = keyof typeof TAKEOVER_REFUSALS;

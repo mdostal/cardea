@@ -40,6 +40,12 @@ export interface OperatorOutput {
   terminate(sessionId: string, reasonCode: string, opts?: { speak?: string }): Promise<void>;
   /** Puts the call through. Absent on a channel with no telephony: the forward is then simulated. */
   forwardNow?: NonNullable<LiveChannelAdapter['forwardNow']>;
+  /**
+   * Set where the conversation is held in a meeting: it is not put through, the people in it are told
+   * by these lines when an operator starts and stops speaking through the receptionist, and the last
+   * one closes it in place of the operator's own closing line (j3-meeting-screening).
+   */
+  readonly meeting?: { readonly taken: string; readonly released: string; readonly leaving: string };
 }
 
 /** The output of a call on a voice runtime; `channel` is the live channel the call came in on, once it is open. */
@@ -133,6 +139,11 @@ export interface TakeoverService extends TakeoverAccess {
    * history, the events and the transcript, in order with the operator's other actions.
    */
   announce<T>(sessionId: string, line: string, after: () => Promise<T>): Promise<T>;
+  /**
+   * Keeps a fixed line the channel has spoken itself in the history, the events and the transcript.
+   * False when the session is not held here any more.
+   */
+  noted(sessionId: string, line: string): boolean;
   /** Whether a line can be spoken outside a model turn on this path. */
   readonly speaks: boolean;
   /** True while the model must not answer: an operator holds the conversation, or it is ending. */
@@ -218,6 +229,17 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     await deps.audit?.({ sessionId, action, ...(by === undefined ? {} : { by }) });
   };
 
+  /** Tells the people in a meeting whom they are speaking to now. A line that cannot be said stops nothing. */
+  const tell = async (state: SessionState, line: string | undefined): Promise<void> => {
+    if (line === undefined) return;
+    try {
+      await output.speak(state.conversation.sessionId, line);
+      spoken(state, line, 'model');
+    } catch (error) {
+      warn(error, 'a fixed line could not be spoken');
+    }
+  };
+
   // --- going back to the model by itself -------------------------------------------
 
   const disarm = (state: SessionState): void => {
@@ -237,6 +259,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         if (state.mode !== 'operator') return;
         // A line went out while this waited its turn.
         if (clock.now() - state.activeAt < TAKEOVER_IDLE_MS) return arm(state);
+        await tell(state, output.meeting?.released);
         state.mode = 'model';
         publish(state, 'release', undefined);
         await audited(sessionId, 'release', undefined);
@@ -286,6 +309,12 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         }
       }),
 
+    noted(sessionId, line) {
+      const state = sessions.get(sessionId);
+      if (state !== undefined) spoken(state, line, 'model');
+      return state !== undefined;
+    },
+
     holds(sessionId) {
       const state = sessions.get(sessionId);
       return state !== undefined && (state.mode === 'operator' || state.leaving);
@@ -294,13 +323,13 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
 
     controls: (mode) => [
       ...(output.operatorSpeech ? (['say', 'take', 'release'] as const) : []),
-      ...(mode === 'screen' ? (['forward_now'] as const) : []),
+      ...(mode === 'screen' && output.meeting === undefined ? (['forward_now'] as const) : []),
       'end',
     ],
 
     async forwardTarget(sessionId) {
       const state = sessions.get(sessionId);
-      if (!steerable(state) || state.conversation.mode !== 'screen') return null;
+      if (!steerable(state) || state.conversation.mode !== 'screen' || output.meeting !== undefined) return null;
       // Settings that cannot be read now name no target; the live list must still show the call.
       const target = (await deps.screening().catch(() => undefined))?.forwardTargets[0];
       return target === undefined ? null : { id: target.id, label: target.label };
@@ -337,6 +366,8 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
         state.activeAt = clock.now();
         await state.conversation.abortReply();
         if (!steerable(state)) throw new TakeoverError('not_live');
+        await tell(state, output.meeting?.taken);
+        state.activeAt = clock.now();
         arm(state);
         publish(state, 'take', by);
         await audited(sessionId, 'take', by);
@@ -345,6 +376,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
     release: (sessionId, by) =>
       inOrder(sessionId, async (state) => {
         if (state.mode !== 'operator') throw new TakeoverError('not_taken');
+        await tell(state, output.meeting?.released);
         state.mode = 'model';
         disarm(state);
         publish(state, 'release', by);
@@ -353,6 +385,7 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
 
     forward: (sessionId, targetId, by) =>
       inOrder(sessionId, async (state) => {
+        if (output.meeting !== undefined) throw new TakeoverError('forward_in_meeting');
         if (state.conversation.mode === 'message_only') throw new TakeoverError('message_only');
         const { forwardTargets, closingLines } = await deps.screening();
         const target = targetId === undefined ? forwardTargets[0] : forwardTargets.find((t) => t.id === targetId);
@@ -396,14 +429,15 @@ export function createTakeoverService(deps: TakeoverServiceDeps): TakeoverServic
       publish(state, 'end', by);
       const row = audited(sessionId, 'end', by);
       row.catch(() => undefined);
-      let closingLine: string | undefined;
+      let closingLine = output.meeting?.leaving;
       try {
-        closingLine = (await deps.screening()).closingLines.limit;
+        closingLine ??= (await deps.screening()).closingLines.limit;
       } catch (error) {
         // Settings that cannot be read never keep a call up.
         warn(error, 'the closing line could not be read');
       }
-      if (closingLine !== undefined) spoken(state, closingLine, 'model');
+      // A meeting keeps it itself, once it was said (`noted`).
+      if (closingLine !== undefined && output.meeting === undefined) spoken(state, closingLine, 'model');
       try {
         await output.terminate(
           sessionId,

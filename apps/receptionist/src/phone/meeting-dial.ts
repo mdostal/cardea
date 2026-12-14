@@ -50,6 +50,7 @@ export async function storedMeetingDial(deps: {
   slug: Slug;
   runtime: HomeRuntime;
   account: StoredAccount | undefined;
+  recorder?: MeetingDialConfig['recorder'];
   document: SettingsDocument;
 }): Promise<MeetingDialConfig | undefined> {
   const { home, slug, runtime, account, document } = deps;
@@ -57,6 +58,7 @@ export async function storedMeetingDial(deps: {
   const meetings = meetingsOf(document);
   return {
     account,
+    ...(deps.recorder === undefined ? {} : { recorder: deps.recorder }),
     async routeId() {
       const receptionist = await runtime.access.receptionist(slug);
       if (receptionist === undefined) return undefined;

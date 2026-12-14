@@ -63,7 +63,7 @@ export interface RecordingSessions {
   state(sessionId: string): 'recording' | 'stopped' | undefined;
   mode(sessionId: string): RecordingMode | undefined;
   /** Keeps one line of the transcript; a no-op once recording stopped. */
-  noteTurn(sessionId: string, role: StoredTurn['role'], text: string): void;
+  noteTurn(sessionId: string, role: StoredTurn['role'], text: string, speaker?: string): void;
   /**
    * Starts the carrier recording for a session, once, unless recording already stopped. A start
    * that fails leaves the session transcript only. Resolves when the start settled; never rejects.
@@ -234,10 +234,10 @@ export function createRecordingSessions(
       return entry?.live ? entry.state : undefined;
     },
     mode: (sessionId) => entries.get(sessionId)?.mode,
-    noteTurn(sessionId, role, text) {
+    noteTurn(sessionId, role, text, speaker) {
       const entry = entries.get(sessionId);
       if (!entry?.live || entry.state !== 'recording' || text === '') return;
-      entry.turns.push({ idx: entry.turns.length, role, text });
+      entry.turns.push({ idx: entry.turns.length, role, text, ...(speaker === undefined ? {} : { speaker }) });
     },
     async startAudio(sessionId, start) {
       const entry = entries.get(sessionId);

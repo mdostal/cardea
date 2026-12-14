@@ -150,6 +150,7 @@ export const REFUSALS: Record<string, string> = {
   unknown_target: 'That forward target is no longer set up. Nothing was done.',
   no_target: 'No forward target is set up. Nothing was done.',
   message_only: 'A put-through already failed on this call; it can only take a message now.',
+  forward_in_meeting: 'A meeting is not put through. Join it yourself, then leave it handed over.',
   line_refused: 'The line was not spoken.',
 };
 
