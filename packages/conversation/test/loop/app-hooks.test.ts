@@ -1,6 +1,6 @@
 // PANT-2384: the application's hooks on facts, progress and turned-down forwards.
 import { describe, expect, it } from 'vitest';
-import { ModelDecisionSchema } from '../../src/loop/actions.js';
+import { modelDecisionSchema } from '../../src/loop/actions.js';
 import { LINES, replies, say, scriptedLlm, start, turn } from './support.js';
 
 const DESK = [{ id: 'desk', label: 'Desk' }];
@@ -55,11 +55,29 @@ describe('application hooks of the turn loop', () => {
     expect(told.outcome()?.action.type).toBe('take_message');
   });
 
+  it('records the facts of the named keys, and nothing for a key left null or left out', async () => {
+    const llm = scriptedLlm([
+      (req) => ({
+        value: req.schema.parse({ ...say('One.'), facts: { name: 'Alex', company: null, made_up: 'x' } }),
+        usage: { inputTokens: 1, outputTokens: 1 },
+        finishReason: 'stop',
+        model: 'scripted-1',
+      }),
+      { ...say('Two.'), facts: { name: null } as never },
+    ]);
+    const conversation = await start({ llm, factKeys: ['name', 'company', 'reason'] });
+    expect(replies(await turn(conversation, 'I am Alex'))).toEqual(['One.']);
+    expect(conversation.state().facts).toEqual({ name: 'Alex' });
+    // A later null says nothing new: the recorded answer stays.
+    expect(replies(await turn(conversation, 'Hello?'))).toEqual(['Two.']);
+    expect(conversation.state().facts).toEqual({ name: 'Alex' });
+  });
+
   it('asks the model to note facts, then decide, then speak', () => {
-    const value = { facts: {}, action: null, say: 'Hi.' };
-    expect(Object.keys(ModelDecisionSchema.parse({ say: 'Hi.', action: null, facts: {} }) as object)).toEqual(
-      Object.keys(value),
-    );
-    expect(ModelDecisionSchema.safeParse({ say: 'Hi.', action: null }).success).toBe(false);
+    for (const keys of [[], ['name']]) {
+      const schema = modelDecisionSchema(keys);
+      expect(Object.keys(schema.parse({ say: 'Hi.', action: null, facts: {} }))).toEqual(['facts', 'action', 'say']);
+      expect(schema.safeParse({ say: 'Hi.', action: null }).success).toBe(false);
+    }
   });
 });

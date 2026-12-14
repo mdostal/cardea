@@ -29,7 +29,8 @@ import {
   ActionSchema,
   DECISION_CAPS,
   type DecisionAction,
-  ModelDecisionSchema,
+  type ModelDecision,
+  modelDecisionSchema,
   type TurnDecision,
   TurnDecisionSchema,
 } from './actions.js';
@@ -86,6 +87,12 @@ export interface ConversationConfig {
   /** The only ids a forward may name. Labels reach the model as data. */
   allowedTargets: readonly TargetRef[];
   gate?: ActionGate;
+  /**
+   * The keys a fact may have, for example the ids of the application's questions. The model is asked
+   * for exactly these. Without them it may use any key, which a provider whose structured output has
+   * no open objects (Claude) cannot express: there no fact would ever be recorded.
+   */
+  factKeys?: readonly string[];
   /**
    * Whether a fact the model recorded was really stated by the other party, whose lines so far
    * (this turn included) are `said`. A fact it turns down is not recorded, so nothing downstream
@@ -189,6 +196,13 @@ function partyLine(turn: Turn): string {
     .join(' ');
 }
 
+/** The decision without the facts the model had nothing to say about. */
+function withoutBlankFacts(decision: ModelDecision): unknown {
+  if (typeof decision?.facts !== 'object' || decision.facts === null) return decision;
+  const stated = Object.entries(decision.facts).filter(([, value]) => value !== null && value !== undefined);
+  return { ...decision, facts: Object.fromEntries(stated) };
+}
+
 function memoryText(key: string, value: unknown): string | undefined {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   if (typeof text !== 'string') return undefined;
@@ -228,6 +242,7 @@ export async function createConversation(
   const guardContext: GuardContext = Object.freeze({ sessionId, contact, limits });
   const timeoutMs = cfg.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS;
   const session = new AbortController();
+  const schema = modelDecisionSchema(cfg.factKeys);
 
   const memoryParts: ContentPart[] = [];
   if (cfg.memory) {
@@ -431,7 +446,7 @@ export async function createConversation(
           cfg.llm.generate({
             input: buildModelInput(cfg.rules, parts),
             history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
-            schema: ModelDecisionSchema,
+            schema,
             maxOutputTokens: limits.maxTokensPerTurn,
             timeoutMs,
             signal,
@@ -441,7 +456,7 @@ export async function createConversation(
         );
         if (result === ABORTED || signal.aborted) return;
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
-        const parsed = TurnDecisionSchema.safeParse(result.value);
+        const parsed = TurnDecisionSchema.safeParse(withoutBlankFacts(result.value));
         if (!parsed.success) throw new LlmError('invalid_output', true, 'the answer did not match the decision schema');
         response = { ...result, value: parsed.data };
         failure = undefined;

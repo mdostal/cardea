@@ -199,6 +199,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           clock: deps.clock,
           allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
           gate: policy.gate,
+          factKeys: effective.questions.map(({ id }) => id),
           acceptFact: (_key, value, said) => isStated(value, said),
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),

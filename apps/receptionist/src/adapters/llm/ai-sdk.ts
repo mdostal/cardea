@@ -8,10 +8,12 @@
 // the pinned packages (ai 7.1.5):
 //   openai             Responses API `text.format: json_schema`; strict mode is off here and
 //                      for the compatible endpoint, because it needs every property required and
-//                      no open objects, and the engine's decision schema has optional fields and
-//                      a `facts` record (the SDK validates the answer against the schema either way)
+//                      the engine's decision schema has optional fields (the SDK validates the
+//                      answer against the schema either way)
 //   anthropic          `output_config.format`; `structuredOutputMode: 'outputFormat'` is pinned
-//                      below because the default `auto` falls back to a forced `json` tool
+//                      below because the default `auto` falls back to a forced `json` tool. It has no open
+//                      objects: a `z.record` is sent as an object that can hold nothing, so a
+//                      schema given to a model names its properties (PANT-2543)
 //   google             `responseMimeType: application/json` with `responseJsonSchema`
 //   openai-compatible  `response_format: json_schema`; needs `supportsStructuredOutputs: true`,
 //                      without it the provider sends `json_object` and drops the schema
