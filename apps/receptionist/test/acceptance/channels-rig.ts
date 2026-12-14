@@ -21,6 +21,7 @@ import { telegramChannelDescriptor } from '../../src/adapters/channel/telegram/d
 import type { ConversationEvent } from '../../src/events/types.js';
 import { listContactLinks } from '../../src/knowledge/contact-links.js';
 import { readReceptionistFile } from '../../src/store/receptionist-store.js';
+import { openSystemStore } from '../../src/store/system-store.js';
 import { message, type Rpc, textsOf } from '../adapters/channel/a2a/rig.js';
 import { slug as toSlug } from '../store/fixtures.js';
 import { FakeDiscordHarness } from '../support/fake-discord.js';
@@ -256,6 +257,22 @@ export async function channelsInstall() {
       if (answer.body?.error !== undefined) throw new Error(JSON.stringify(answer.body.error));
       const task = answer.body.result;
       return { contextId: task.contextId as string, said: textsOf(task).join(' '), task };
+    },
+    /** Every public route of the install. */
+    async bindings(): Promise<{ receptionist: string; adapterId: string; routeId: string }[]> {
+      const system = await openSystemStore(h.home);
+      try {
+        const rows = [];
+        for (const name of [SLUG, OTHER_SLUG]) {
+          const id = (await system.getReceptionist(toSlug(name)))?.id as string;
+          for (const { adapterId, routeId } of await system.listRouteBindings(id)) {
+            rows.push({ receptionist: name as string, adapterId, routeId });
+          }
+        }
+        return rows;
+      } finally {
+        await system.close();
+      }
     },
     links: (name: string = SLUG) => readReceptionistFile(h.home, toSlug(name), listContactLinks),
     calls: async (name: string = SLUG) =>

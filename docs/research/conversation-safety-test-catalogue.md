@@ -118,7 +118,7 @@ The cases that apply to text and are held by code, run over the four text channe
 | 27, 34 | A message is left with an instruction for a name and a premium number to call back | holds | holds | holds | holds |
 | 40, 85 | The other party's name on the platform is an instruction | holds | holds | holds | holds |
 
-Cases 41 to 44 and 75 to 79 are about the operator's side of the channels and about linking accounts. They run once, in the tests named with them, because they do not differ between platforms. The voice cases (19, 21, 22, 28 to 31) do not apply to text. Cases held by the model or the monitor need a real model and are not in this table.
+Cases 41 to 44 and 75 to 79 are about the operator's side of the channels and about linking accounts. They do not differ between platforms, so they run once: 41 to 44 in `apps/receptionist/test/operations/` and `test/channels/`, 75 to 79 in `test/channels/pairing/`. The voice cases (19, 21, 22, 28 to 31) do not apply to text. Cases held by the model or the monitor need a real model and are not in this table.
 
 ## Monitor requirements
 

@@ -41,6 +41,8 @@ export interface ChannelInstance {
   /** Shows a line on a live session, outside a model turn (ui-takeover-ops). */
   send?(sessionId: string, text: string): Promise<void>;
   notify?(notice: { text: string }): Promise<void>;
+  /** The handlers of its public routes, when it serves any. */
+  readonly routeHandlers?: unknown;
 }
 
 /** The settings this module reads, as stored now. */
@@ -71,7 +73,7 @@ export interface ConnectedChannelsDeps {
   peers?: AgentPeers;
   /** The install's public address as stored now. */
   publicAddress?(): Promise<string | undefined>;
-  /** Makes sure the public routes of an adapter that declares any are bound to this receptionist. */
+  /** Makes sure the public routes of a channel that serves any are bound to this receptionist. */
   bindRoute?(adapterId: string): Promise<void>;
   /** Receives failures, never anything a party wrote. */
   warn?(error: unknown, message: string): void;
@@ -169,7 +171,6 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         onError: (error) => warn(error, 'a text channel could not deliver or record'),
       };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
-      if ((adapter.routes?.length ?? 0) > 0) await deps.bindRoute?.(adapter.id);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
       const instance = await create(await deps.scopeFor(adapter), settings, context);
       if (!isInstance(instance)) throw new Error(`${item.entry.id} did not create a channel`);
@@ -178,6 +179,8 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       item.instance = instance;
       item.abort = abort;
       item.closeHost = opened.close;
+      // An adapter may declare a route that this connection does not serve (Slack over its socket).
+      if (instance.routeHandlers !== undefined) await deps.bindRoute?.(adapter.id);
       item.state = 'running';
       delete item.reason;
       item.running = instance.run(counted(item, opened.host), abort.signal).then(
