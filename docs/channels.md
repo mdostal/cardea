@@ -146,17 +146,19 @@ Platform code writes `MessageChannelParts` and nothing else. An adapter only tra
 | `identity` | `{ kind, assurance, selfPairing }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. `selfPairing` says the accounts are people's, who may link one to their phone by a code. A descriptor that also declares `identity: { kind, normalise }` lets an operator name an account in `contacts.identities.link`; `normalise` turns what they typed into the platform's own spelling. |
 | `limits.maxTextLength` | The platform's own cap on one message. |
 | `listen(sink, signal)` | Reports `InboundEvent`s to `sink` until `signal` aborts or the adapter is disposed. |
-| `deliver(thread, text)` | Posts one message to a thread. The text has already passed the output guard. |
+| `deliver(thread, text, inReplyTo?)` | Posts one message to a thread. The text has already passed the output guard. `inReplyTo` is the reference of the message it answers; it is absent for a line nobody asked for. |
+| `answered?(thread, messageRef, refused?)` | For a platform that owes an answer to each message: the runner is finished with this one. `refused` is the fixed line that says why it got no turn. |
 | `send?(sessionId, text)` | The operator's takeover line, shown now and outside a model turn. |
 | `progress?(thread, on)` | Shows or clears "is writing". It carries no text, and exists only with the `progress` feature. |
 | `notify?({ text })` | A notice to the operator's chosen destination. |
 | `dispose()` | Stops listening and lets go of the platform. It can be called more than once. |
 
-There are three kinds of `InboundEvent`:
+There are four kinds of `InboundEvent`:
 
 - `message`: carries thread, author, text, message reference, `direct`, optional `mention` and the attachment count.
 - `edited`: carries thread and message reference only. The edit's new text arrives as a `message` with the same reference.
 - `deleted`: carries thread and message reference only.
+- `left`: carries thread and author. The other party ended the conversation, so its session ends now.
 
 The author's `displayName` is untrusted data. It is never identity and never goes in the rules.
 
@@ -242,3 +244,7 @@ Run `cardea channels connect <slug> channel.slack`. The wizard prints a Slack ap
 - Contact identity is derived from the workspace id and user id with the receptionist's salt (`carrier_attested`); no raw workspace id, user id, display name or notice destination is written to the settings document or database.
 - Notice destination (`NOTICE_DESTINATION`) is stored in the receptionist's secret namespace. By default, notices carry no caller text unless `notices.include_summary` is enabled.
 - Outbound replies are capped at 4,000 characters per message and split at sentence boundaries by the runner. Files and links are never fetched.
+
+## Other agents (`channel.a2a`)
+
+`channel.a2a` lets another AI agent leave a message over the A2A protocol, with a token you make for it. It has its own page: [a2a.md](a2a.md).

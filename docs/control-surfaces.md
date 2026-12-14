@@ -271,6 +271,19 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
+## Other agents
+
+The agents that may talk to a receptionist over A2A ([a2a.md](a2a.md)). All four are on the CLI, the operator API and MCP; none is excluded. On MCP, `a2a.peers.list` is on every scope and the other three need `full`.
+
+| Operation | CLI | Class and scopes | Over the API and MCP |
+| --- | --- | --- | --- |
+| `a2a.peers.list` | `cardea a2a peers list <slug>` | read; `read` | Each agent: id, state (`active`, `waiting`, `removed`) and times, and the address of the public card. The label comes back in `untrusted` |
+| `a2a.peers.add` | `cardea a2a peers add <slug> <label>` | approval-required; `admin` | Only a pending approval (`202`). Once approved, the result holds the id and says that there is no token yet |
+| `a2a.peers.rotate` | `cardea a2a peers rotate <slug> <peer-id>` | approval-required; `admin` | Only a pending approval (`202`). Once approved, the old token no longer works |
+| `a2a.peers.remove` | `cardea a2a peers remove <slug> <peer-id>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description |
+
+No operation returns a token. `cardea a2a peers token <slug> <peer-id>` makes one and prints it once, in an interactive terminal only. It wraps no operation and is listed with its reason in `COMMAND_EXCLUSIONS` (`apps/receptionist/src/operations/exclusions.ts`), like `token show`.
+
 ## Meetings
 
 The meetings of a receptionist ([meetings.md](meetings.md)). All ten are on the CLI and the operator API. On MCP, `meetings.list` and `meetings.show` are on every scope, `meetings.sync`, `meetings.decline`, `meetings.leave` and the two `meetings.joiners` operations need `full`, and the other three are excluded (see [Exclusion list](#exclusion-list)).
@@ -334,11 +347,11 @@ Cardea keeps two separate Fastify instances so untrusted guest traffic never rea
   - `GET /api/v1/events/stream` (bearer-protected SSE event stream)
   - `POST /api/v1/operations/<name>` for every API-surface operation in the registry
   - `/mcp` only when `CARDEA_MCP_HTTP=1` (off by default)
-- **No A2A routes:** neither listener serves `/.well-known/agent-card.json` or any A2A path (404 on both; A2A is deferred to the channels epic, D30).
+- **A2A only under a receptionist's own route:** neither listener serves `/.well-known/agent-card.json` or any other root A2A path (404 on both), and the operator listener serves none at all. With `channel.a2a` connected, the public listener serves that receptionist's card and endpoint under `/hooks/<route>/` ([a2a.md](a2a.md)).
 
 ## Approval-required operations and `cardea approve`
 
-Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), linking a chat account to a phone contact (`contacts.identities.link`), letting people do that themselves (`identity.self_pairing`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
+Safety-critical operations belong to the `approval_required` class (D41): setting `response_rules.may_respond` to `true`, raising a receptionist's level to `responding`, changing an adapter, rotating a token, changing install settings, changing recording defaults or fixed conversation rules, connecting a text channel, letting a text channel answer guests, letting callers hear more in answers (`settings.rules.set`), putting the caller's words in notices (`notices.include_summary`), linking a chat account to a phone contact (`contacts.identities.link`), letting another agent in or giving it a new token (`a2a.peers.add`, `a2a.peers.rotate`), letting people do that themselves (`identity.self_pairing`), the protected meeting settings ([meetings.md](meetings.md)), and entering secrets.
 
 - Over the operator API and MCP, calling an `approval_required` operation never applies the change. It returns `202` with `{ "data": { "pending_approval": { "id", "summary", "expires_at" } }, "untrusted": {} }` and leaves state unchanged.
 - List pending changes with `cardea approvals list` (the operation `approvals.list`, which needs `read` and only reads) and apply one at an interactive terminal with `cardea approve <id>` (which requires a TTY and human confirmation).
@@ -379,7 +392,6 @@ The following are intentionally out of scope for the foundation control surfaces
 - An external approvals service behind `ApprovalsPort` (Consus in Pantheon mode).
 - A secure secret-input path over MCP (elicitation).
 - Per-token user names and token listing.
-- A2A exposure (the channels epic, D30).
 - Any UI beyond the separate operator live view (`apps/operator-ui`).
 
 

@@ -20,7 +20,9 @@ type OptionalKeys<T> = Exclude<keyof T, RequiredKeys<T>>;
 export type PartsRequired = Expect<
   Equal<RequiredKeys<MessageChannelParts>, 'traits' | 'identity' | 'limits' | 'listen' | 'deliver' | 'dispose'>
 >;
-export type PartsOptional = Expect<Equal<OptionalKeys<MessageChannelParts>, 'send' | 'progress' | 'notify' | 'answered'>>;
+export type PartsOptional = Expect<
+  Equal<OptionalKeys<MessageChannelParts>, 'send' | 'progress' | 'notify' | 'answered'>
+>;
 
 // The adapter is the parts plus the runner's `run`, and nothing else.
 export type AdapterRequired = Expect<
