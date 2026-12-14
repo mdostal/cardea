@@ -9,6 +9,9 @@ export interface SurfaceExclusion {
 
 const STEERED_BY_A_PERSON = 'a live call is steered by a person; an AI client can be misled by caller text';
 
+const WRITTEN_BY_ANYONE =
+  'an invitation is written by whoever sends it, and the MCP server hands out the confirmation text; a misled AI client could';
+
 export const EXCLUSIONS: readonly SurfaceExclusion[] = [
   {
     name: 'init',
@@ -105,5 +108,29 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       'No CLI command: it is the step `cardea receptionist remove` asks of the running service, which holds the live calls, and does nothing for a receptionist that is not already being removed.',
     why_not_mcp: 'It ends live calls; only an approved removal calls it, never an AI client.',
+  },
+  {
+    name: 'meetings.approve',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator approves a held meeting from the operator API and the CLI.',
+    why_not_mcp: `${WRITTEN_BY_ANYONE} release a held meeting`,
+  },
+  {
+    name: 'meetings.join',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator joins a meeting from the operator API and the CLI.',
+    why_not_mcp: `${WRITTEN_BY_ANYONE} place a paid call or walk into a meeting`,
+  },
+  {
+    name: 'meetings.open',
+    cli: true,
+    api: true,
+    mcp: false,
+    why_not_cli_or_api: 'Not excluded there: the operator opens a meeting from the operator API and the CLI.',
+    why_not_mcp: `${WRITTEN_BY_ANYONE} pass on the link or the code of a meeting`,
   },
 ];

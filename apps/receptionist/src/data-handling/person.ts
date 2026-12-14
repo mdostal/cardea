@@ -3,6 +3,7 @@
 // and then gives every other number stored for that person.
 import type { ExportRecord, KnowledgeNode, MemoryCapability } from '@cardea/conversation';
 import { contactIdFor } from '../knowledge/contact-id.js';
+import { deleteMeetings, organisedBy } from '../meetings/store.js';
 import type { Store } from '../store/sqlite.js';
 import { DataHandlingRefusal, type PersonCounts, type PersonRef } from './types.js';
 
@@ -13,6 +14,11 @@ export interface FoundPerson {
   nodeIds: string[];
   /** Nodes of this receptionist's own graph tables, with the notes that are about this person alone. */
   localNodeIds: string[];
+  /**
+   * Addresses whose meetings are erased too. Filled only when the operator named the person by email:
+   * an address somebody else's number led to, or one the retention sweep found, erases no meeting.
+   */
+  organisers: string[];
 }
 
 /** One person node as the sweep and the erase read it. */
@@ -107,9 +113,11 @@ export async function findPerson(
     nodeIds.add(person.node.id);
     for (const id of person.contactIds) contactIds.add(id);
   }
+  const organisers = ref.email === undefined ? [] : [ref.email, ...matched.flatMap((person) => person.emails)];
   return {
     contactIds: [...contactIds],
     nodeIds: [...nodeIds],
+    organisers: [...new Set(organisers)],
     localNodeIds: await localNodes(db, contactIds, deps.ownGraph ? nodeIds : []),
   };
 }
@@ -166,12 +174,14 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
   const calls = await callsOf(db, found.contactIds);
   const callIds = list(calls.map((call) => call.id));
   const messages = await messageIds(db, contacts, callIds);
+  const meetings = await organisedBy(db, found.organisers);
   const subjects = list([
     ...calls.map((call) => call.id),
     ...messages,
     ...found.contactIds,
     ...found.localNodeIds,
     ...found.nodeIds,
+    ...meetings,
   ]);
   return {
     people: found.nodeIds.length,
@@ -182,6 +192,7 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
     events: await countOf(db, `call_events where call_id in ${IN()}`, [callIds]),
     messages: messages.length,
     recordings: calls.reduce((n, call) => n + call.recordingIds.length, 0),
+    meetings: meetings.length,
     audit: await countOf(db, `audit_log where subject_id in ${IN()} or session_id in ${IN()}`, [subjects, subjects]),
   };
 }
@@ -222,12 +233,14 @@ export async function deletePerson(
   const contacts = list(found.contactIds);
   const callIds = list((await callsOf(tx, found.contactIds)).map((call) => call.id));
   const messages = await messageIds(tx, contacts, callIds);
+  const meetings = await organisedBy(tx, found.organisers);
   const subjects = list([
     ...(JSON.parse(callIds) as string[]),
     ...messages,
     ...found.contactIds,
     ...found.localNodeIds,
     ...found.nodeIds,
+    ...meetings,
   ]);
   const audit = await tx.run(`delete from audit_log where subject_id in ${IN()} or session_id in ${IN()}`, [
     subjects,
@@ -237,6 +250,7 @@ export async function deletePerson(
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
+  await deleteMeetings(tx, meetings);
 
   let knowledge = 0;
   const nodes = list(found.localNodeIds);
@@ -249,5 +263,14 @@ export async function deletePerson(
   await tx.run("insert into kg_fts(kg_fts) values('optimize')");
 
   const memory = (await tx.run(`delete from ${REMEMBERED}`, [contacts])).changes;
-  return { knowledge, memory, calls, turns, events, messages: messages.length, audit: audit.changes };
+  return {
+    knowledge,
+    memory,
+    calls,
+    turns,
+    events,
+    messages: messages.length,
+    meetings: meetings.length,
+    audit: audit.changes,
+  };
 }

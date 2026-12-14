@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { MigrationError, migrate } from './migrate.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
 import { openStore, openStoreForReading, type Store, StoreOpenError } from './sqlite.js';
-import { SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
+import { openSystemStore, SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
 
 export const RECEPTIONIST_DB = 'cardea.db';
 
@@ -223,5 +223,26 @@ export class ReceptionistStores {
     for (const handle of await Promise.allSettled(handles)) {
       if (handle.status === 'fulfilled') await handle.value.close();
     }
+  }
+}
+
+/** Opens one receptionist's file by itself, with the registry it is checked against; the caller closes both. */
+export async function openReceptionistFile(
+  home: HomePath,
+  slug: Slug,
+): Promise<{ store: ReceptionistStore; close(): Promise<void> }> {
+  const system = await openSystemStore(home);
+  try {
+    const store = await openReceptionistStore(home, slug, system);
+    return {
+      store,
+      async close() {
+        await store.close();
+        await system.close();
+      },
+    };
+  } catch (error) {
+    await system.close();
+    throw error;
   }
 }

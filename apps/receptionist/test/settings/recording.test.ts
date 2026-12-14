@@ -157,7 +157,8 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
     // services for the CLI and the running service), the create path (to seed a new receptionist) and
     // setup, which reads the type presets, hands its choices to the seed and reads the adapters of the
     // receptionist it made; the retention sweep reads its periods; settings.set imports only the protected keys. The one reader is the recording reader.
-    // The connected text channels (channels plan 4.2) read the `channels` and `text` blocks, never `recording`.
+    // The connected text channels (channels plan 4.2) read the `channels` and `text` blocks, never `recording`,
+    // and the join policy and the joiner list (meetings plan 4.7) read the `meetings` block only.
     const importers = outside
       .filter((file) =>
         collectModuleReferences(parseFile(file)).some(
@@ -175,9 +176,14 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'data-handling.ts'),
       join('core', 'init.ts'),
       join('core', 'main.ts'),
+      join('core', 'meetings-access.ts'),
+      join('core', 'meetings-live.ts'),
+      join('core', 'meetings.ts'),
       join('core', 'receptionist-runtime.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),
+      join('meetings', 'joiners.ts'),
+      join('meetings', 'policy.ts'),
       join('operations', 'ops', 'settings.ts'),
       READER,
       join('wizard', 'apply.ts'),

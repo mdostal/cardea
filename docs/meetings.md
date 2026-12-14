@@ -1,10 +1,77 @@
 # Meetings
 
-The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today the settings below and the invitation parser exist and nothing joins a meeting yet. Joining, the dial-in channel and the calendar adapters have their own stories and will add their own sections here.
+The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today the settings, the invitation parser, the store of meetings, the rules that decide what is joined, and the operations below exist. No adapter in this build joins a meeting yet, and no calendar is read yet, so `cardea meetings join` answers that nothing is set up to join. The dial-in channel, the browser joiner and the calendar adapters have their own stories and will add their own sections here.
+
+## Seeing and deciding meetings
+
+```bash
+cardea meetings list studio                     # coming up, held for you, in progress, over; and why
+cardea meetings show studio <id>                # one meeting, with every state it was in
+cardea meetings approve studio <id>             # join a held meeting at its start
+cardea meetings decline studio <id>             # keep out of it; its link is deleted
+cardea meetings join studio                     # join one now; the link or number is asked for
+cardea meetings leave studio <id>               # leave, or stop joining
+cardea meetings leave studio <id> --handed-over # leave because you are in it yourself now
+cardea meetings open studio <id>                # the link, or the number and digits, to join it yourself
+cardea meetings joiners add studio <adapter>    # a way to join by link; a person confirms and types its secrets
+cardea meetings joiners remove studio <adapter> # stop using it, and delete its secrets
+```
+
+Each is also on the operator API, and all but `approve`, `join` and `open` are MCP tools ([control-surfaces.md](control-surfaces.md#meetings)).
+
+- **Approving one meeting approves one meeting.** Each occurrence of a series has its own row and its own approval.
+- **A join by hand obeys the same limits as an invitation**: the same parser, the same number policy, the daily cap, and no overlap with another meeting. The link or the number and its digits are typed at the prompt or read with `--from <file>`, never given on the command line, which stays in the shell's history. The confirmation names the platform or the number, not the link or the digits.
+- **`join` and `leave` act in the running service** (`cardea start`), because it holds the meeting. With no service running they say so, exit with an error and store nothing.
+- **`leave` can be asked again.** The second time changes nothing.
+
+### Which invitations are joined
+
+The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). It reads the organiser's address, the times, the ways in, the settings and what the day already holds. It reads no title, no description and no display name, and no model takes part. Limits are checked first, in this order, so trust never widens them:
+
+| Answer | Reason | When |
+|---|---|---|
+| skip | `cancelled` | The organiser cancelled it |
+| skip | `no_way_in` | There is no link and no number, or none that this receptionist has a joiner for |
+| skip | `number_not_allowed` | The only way in is a number the number policy refuses |
+| skip | `too_late` | It started more than `meetings.late_join_minutes` ago, or is over |
+| skip | `busy` | It overlaps a meeting that is scheduled or in progress |
+| hold | `daily_cap` | The day already has `meetings.max_joins_per_day` joins |
+| hold | `auto_join_off` | `meetings.auto_join` is `off` |
+| join | `trusted_organiser` | The organiser's address is on `meetings.trusted_organisers` |
+| join | `unknown_organiser` | It is not, and `meetings.auto_join` is `anyone` |
+| hold | `unknown_organiser` | It is not: the default |
+
+**The organiser of an invitation is a claim.** A calendar entry does not prove who sent it, so anybody can write a trusted address into one. The list is a convenience for people you already expect invitations from. What bounds a forged one is the daily cap, the number policy, the announcement the receptionist opens with, and that it only knows what its own receptionist knows. Addresses are compared exactly: another case folding, a look-alike letter or a `+tag` is another address.
+
+### The states of a meeting
+
+| State | Means | Can move to |
+|---|---|---|
+| `held` | Waits for you | `held`, `scheduled`, `declined`, `missed`, `cancelled`, `skipped` |
+| `scheduled` | Is joined at its start | `held`, `declined`, `joining`, `missed`, `cancelled`, `skipped`, `failed` |
+| `joining` | Is being joined, or waits to be let in | `joining`, `in_meeting`, `ended`, `failed` |
+| `in_meeting` | The receptionist is in it | `ended`, `failed` |
+| `skipped` | Is not joined, for a reason of the table above | `skipped`, `held`, `scheduled`, `cancelled` |
+| `declined` | You said no | – |
+| `ended` | Is over | – |
+| `missed` | Its start went by | – |
+| `cancelled` | The organiser cancelled it | – |
+| `failed` | Could not be joined, or broke off | – |
+
+`held` and `skipped` are decided again when the invitation changes, and so is `scheduled`. Any other move throws and changes nothing. Every move is kept in the meeting's history with its reason and its time. A meeting left open when the service stopped is closed as `ended`, with the reason `lost`, at the next start.
+
+### What is stored, and for how long
+
+- **Title and organiser are text from outside.** They come back under `untrusted` from the API and MCP, and are never model input, never in a log line and never in an event.
+- **The link and the digits** are in a table of their own. `list` and `show` give the platform and the last two digits of the number; only `meetings.open` returns the rest. They are deleted as soon as the meeting is over, declined, skipped, missed or cancelled, and they are left out of every backup, so a restored receptionist cannot join a meeting from its backup.
+- **Nothing is encrypted at rest.** A meeting's title, its organiser and, until it is over, its link are in the receptionist's own database file, which only your user account can read. Use disk encryption if that is not enough.
+- **`meetings.keep_days`** after its end, a meeting is deleted with its history by the daily sweep (`cardea retention run`).
+- **Erasing a person** with `cardea contacts forget <slug> --email <address>` also deletes the meetings that address organised, with their links and history. The audit row holds counts only. The conversations the receptionist had in those meetings are with other people and are kept until those people are erased or the retention period ends.
+- **A conversation in a meeting** is a call record like any other: `cardea calls list` gives it the path `meeting`, the meeting's id and why the receptionist left.
 
 ## Settings
 
-Each receptionist has its own meeting settings. Nothing reads them yet: the last column says which story makes each one act. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
+Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-meetings-store-policy-ops` and `j3-meeting-join-contract` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
 
 ```bash
 cardea settings show studio                                             # every key, with its value

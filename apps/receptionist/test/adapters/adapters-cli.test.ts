@@ -448,7 +448,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       return Object.keys(json.properties ?? {}).some((field) => /adapter/i.test(field));
     }).map((operation) => operation.name);
     // The channels operations take a text channel's id and refuse an adapter of any other capability
-    // (test/settings/channels.test.ts); they can never name the secrets adapter.
+    // (test/settings/channels.test.ts); they can never name the secrets adapter. Nor can a meeting joiner.
     expect(taking).toEqual([
       'adapters.show',
       'settings.adapter',
@@ -456,7 +456,13 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'channels.connect',
       'channels.audience',
       'channels.disconnect',
+      'meetings.joiners.add',
+      'meetings.joiners.remove',
     ]);
+    for (const name of ['meetings.joiners.add', 'meetings.joiners.remove']) {
+      const named = (adapter: string) => operations.get(name)?.input.safeParse({ slug: 'studio', adapter }).success;
+      expect([named('secrets.local'), named('channel.example')], name).toEqual([false, true]);
+    }
     for (const name of ['settings.adapter', 'settings.wizard']) {
       expect(operations.get(name)?.scopes, name).toEqual(['admin']);
     }

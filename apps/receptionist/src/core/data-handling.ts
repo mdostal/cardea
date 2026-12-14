@@ -11,13 +11,17 @@ import { sweep } from '../data-handling/retention.js';
 import { type DataHandlingAccess, DataHandlingRefusal } from '../data-handling/types.js';
 import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
+import { countPastMeetings } from '../meetings/store.js';
 import { storedRecorder } from '../phone/stored.js';
-import { retentionOf } from '../settings/schema.js';
-import { readSettings, receptionistSettings } from '../settings/service.js';
+import { meetingsOf, retentionOf } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
+import { readReceptionistFile } from '../store/receptionist-store.js';
 import { containedReceptionistDir, type Slug } from '../store/slug.js';
 import { storeForScopeStorage } from '../store/storage.js';
 import type { HomeRuntime } from './adapters.js';
+
+const DAY_MS = 86_400_000;
 
 export interface DataHandlingDeps {
   open(home: HomePath): HomeRuntime;
@@ -78,7 +82,10 @@ export async function openDataHandling(
       count: async (person) => ({ ...(await countForErase(scope, person)), adapter: scope.adapterId }),
       forget: (person, by) => erasePerson(scope, person, by),
       exportKnowledge: (input) => exportKnowledge(home, scope, stores, input),
-      retention: async (opts, by) => sweep(scope, retentionOf((await readSettings(db)).document), opts, by),
+      async retention(opts, by) {
+        const { document } = await readSettings(db);
+        return sweep(scope, retentionOf(document), meetingsOf(document).keep_days, opts, by);
+      },
       close: () => runtime.close(),
     };
   } catch (error) {
@@ -87,14 +94,18 @@ export async function openDataHandling(
   }
 }
 
-/** True when a receptionist's stored settings set a retention period. Throws when they cannot be read. */
-export async function hasRetentionPeriod(home: HomePath, slug: Slug): Promise<boolean> {
-  const read = await receptionistSettings(home, slug);
-  if (!read.ok) throw new Error(read.reason);
-  return Object.values(retentionOf(read.settings.document)).some((days) => days !== null);
+/**
+ * True when a receptionist's stored settings set a retention period, or it has a meeting past
+ * `meetings.keep_days`. Throws when its file cannot be read.
+ */
+export function hasSomethingToExpire(home: HomePath, slug: Slug, now: Date = new Date()): Promise<boolean> {
+  return readReceptionistFile(home, slug, async (store) => {
+    const { document } = await readSettings(store);
+    if (Object.values(retentionOf(document)).some((days) => days !== null)) return true;
+    const cutoff = new Date(now.getTime() - meetingsOf(document).keep_days * DAY_MS);
+    return (await countPastMeetings(store, cutoff.toISOString())) > 0;
+  });
 }
-
-const DAY_MS = 86_400_000;
 
 export interface RetentionSchedule {
   /** Resolves when the sweep in progress, if any, has ended; none starts afterwards. */
@@ -103,11 +114,11 @@ export interface RetentionSchedule {
 
 /**
  * Sweeps every ready receptionist at once and then every day. One that fails is logged and the others go on.
- * A receptionist with no period set keeps everything, so its adapters are not opened.
+ * The adapters of a receptionist with nothing to expire are not opened.
  */
 export function startRetention(opts: {
   receptionists(): Promise<readonly { slug: string; state: string }[]>;
-  /** True when the receptionist has a retention period set. */
+  /** True when the receptionist may hold something past its period. */
   expires(slug: Slug): Promise<boolean>;
   open(slug: Slug): Promise<Pick<DataHandlingAccess, 'retention' | 'close'>>;
   log: Pick<Logger, 'info' | 'warn'>;
@@ -124,17 +135,18 @@ export function startRetention(opts: {
         if (!(await opts.expires(slug as Slug))) continue;
         const access = await opts.open(slug as Slug);
         try {
-          const { transcripts, recordings, contacts } = await access.retention(
+          const { transcripts, recordings, contacts, meetings } = await access.retention(
             { dryRun: false },
             { actor: 'system', via: 'cli' },
           );
-          if (transcripts.calls + recordings.deleted + contacts.people > 0) {
+          if (transcripts.calls + recordings.deleted + contacts.people + meetings.deleted > 0) {
             opts.log.info(
               {
                 receptionist: slug,
                 transcripts: transcripts.calls,
                 recordings: recordings.deleted,
                 contacts: contacts.people,
+                meetings: meetings.deleted,
               },
               'deleted what was older than the retention period',
             );

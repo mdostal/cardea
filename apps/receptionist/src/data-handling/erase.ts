@@ -51,9 +51,11 @@ export function assertCanErase(scope: Pick<DataScope, 'adapterId' | 'memory'>): 
   );
 }
 
-async function readPending(db: Store): Promise<FoundPerson | undefined> {
+type PendingPerson = Omit<FoundPerson, 'organisers'> & Partial<Pick<FoundPerson, 'organisers'>>;
+
+async function readPending(db: Store): Promise<PendingPerson | undefined> {
   const row = await db.get<{ value: string }>('select value from meta where key = ?', [PENDING_KEY]);
-  return row === undefined ? undefined : (JSON.parse(row.value) as FoundPerson);
+  return row === undefined ? undefined : (JSON.parse(row.value) as PendingPerson);
 }
 
 const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])];
@@ -66,6 +68,8 @@ async function withPending(db: Store, found: FoundPerson): Promise<FoundPerson> 
     contactIds: union(pending.contactIds, found.contactIds),
     nodeIds: union(pending.nodeIds, found.nodeIds),
     localNodeIds: union(pending.localNodeIds, found.localNodeIds),
+    // Absent in what an older version left behind.
+    organisers: union(pending.organisers ?? [], found.organisers),
   };
 }
 

@@ -78,7 +78,15 @@ export interface MeetingRunnerDeps {
   events: Pick<ConversationEventBus, 'publishMeeting'>;
   admitWaitSeconds?: number;
   log?: (entry: MeetingLogEntry) => void;
+  /**
+   * Called once, before the conversation is ended, with why the receptionist leaves: the conversation's
+   * record is written as it ends. A conversation that ends by itself is recorded before this is called.
+   */
+  onLeaving?: (meetingId: string, reason: LeaveReason) => void;
 }
+
+/** Why the run is stopped from outside: the operator, the operator taking over, or the service draining. */
+export type MeetingStop = Extract<LeaveReason, 'operator' | 'handed_over' | 'drain'>;
 
 /** What a run is asked to join. The display name is not the caller's to choose. */
 export type MeetingRunTarget = Omit<MeetingJoinTarget, 'displayName'> & { displayName?: string };
@@ -95,8 +103,11 @@ export type MeetingRunResult =
 
 export interface MeetingRun {
   readonly meetingId: string;
-  /** Leaves the meeting (the operator, or the service draining). Idempotent; resolves when it is done. */
-  leave(reason: 'operator' | 'drain'): Promise<MeetingRunResult>;
+  /**
+   * Leaves the meeting. Idempotent; resolves when it is done. An operator's stop of a join still under
+   * way ends with the reason `cancelled`.
+   */
+  leave(reason: MeetingStop): Promise<MeetingRunResult>;
   /** The text session, while one runs: operator takeover speaks through its `output`. */
   textSession(): TextSession | undefined;
   readonly done: Promise<MeetingRunResult>;
@@ -126,7 +137,7 @@ const isMeetingEnd = (value: string): value is MeetingEnd => MeetingEndSchema.sa
 
 /** How a leave reason ends the conversation's record. */
 function endHowFor(reason: LeaveReason): EndHow {
-  if (reason === 'operator') return { by: 'operator_ended' };
+  if (reason === 'operator' || reason === 'handed_over') return { by: 'operator_ended' };
   if (reason === 'outcome') return { by: 'engine' };
   return { by: 'caller_hung_up' };
 }
@@ -140,7 +151,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
     start(request) {
       const { meetingId } = request;
       const stopper = new AbortController();
-      let stopReason: 'operator' | 'drain' | undefined;
+      let stopReason: MeetingStop | undefined;
+      /** The reason of a run stopped before its conversation began. */
+      const stoppedJoin = (): LeaveReason => (stopReason === 'drain' ? 'drain' : 'cancelled');
       let session: TextSession | undefined;
       let leaving: Promise<MeetingRunResult> | undefined;
       let leaveNow: ((reason: LeaveReason) => Promise<MeetingRunResult>) | undefined;
@@ -217,7 +230,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           // Aborted: whatever the join still brings is let go of, and a media it opened is closed.
           void joining.then((late) => (late.state === 'joined' ? late.media.close() : undefined)).catch(() => {});
           if (settled !== STOPPED && settled.state === 'joined') void settled.media.close().catch(() => {});
-          return { state: 'stopped', reason: timedOut ? 'not_admitted' : (stopReason ?? 'cancelled') };
+          return { state: 'stopped', reason: timedOut ? 'not_admitted' : stoppedJoin() };
         } finally {
           deps.clock.clearTimeout(timer);
           stopper.signal.removeEventListener('abort', onStop);
@@ -297,7 +310,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           }
         } catch {
           // `begin` refused (or a leave came first): leave without a word.
-          const reason: LeaveReason = stopReason ?? 'cancelled';
+          const reason = stoppedJoin();
           await media.close().catch(() => {});
           await entry.joiner.leave(meetingId, reason).catch(() => {});
           if (stopReason === undefined) {
@@ -322,6 +335,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         const leave = (reason: LeaveReason): Promise<MeetingRunResult> => {
           if (result !== undefined) return result;
           result = (async () => {
+            deps.onLeaving?.(meetingId, reason);
             const canSpeak = !isMeetingEnd(reason);
             if (session !== undefined) {
               const current = session;

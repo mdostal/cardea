@@ -26,6 +26,7 @@ import { type CliSeams, cliOpenTalk, cliStartService, cliWiring } from '../../sr
 import type { StartedService } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { createLogger } from '../../src/log/logger.js';
+import type { JoinerKinds } from '../../src/meetings/joiners.js';
 import type { CliRuntime } from '../../src/operations/commander.js';
 import { operations } from '../../src/operations/index.js';
 import type { OperationServices } from '../../src/operations/types.js';
@@ -82,6 +83,19 @@ export interface FakeInstall {
   answersFile(overrides?: Record<string, string | boolean | undefined>): string;
   close(): Promise<void>;
 }
+
+/** The answers that leave the phone out of `fullAnswers`. */
+export const NO_PHONE: Readonly<Record<string, false | undefined>> = Object.freeze({
+  'reach.phone': false,
+  'numbers.twilio.ACCOUNT_SID_FILE': undefined,
+  'numbers.twilio.AUTH_TOKEN_FILE': undefined,
+  'numbers.twilio.number_choice': undefined,
+  'numbers.twilio.country': undefined,
+  'numbers.twilio.area_code': undefined,
+  'channel.phone-twilio.same_account_as_number': undefined,
+  'phone.buy': undefined,
+  'public_address.provider': undefined,
+});
 
 /** The answers of the full setup: a model, screening, a forward target, recording, a phone number. */
 export function fullAnswers(scratch: string): Record<string, string | boolean> {
@@ -162,6 +176,8 @@ export interface FakeInstallOptions {
   warm?(signal: AbortSignal): Promise<void>;
   /** More adapters in the registry (the channels tests' text channels). */
   adapters?: readonly AdapterDescriptor<string>[];
+  /** Which of them join meetings. */
+  joinerKinds?: JoinerKinds;
 }
 
 export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
@@ -193,6 +209,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
   destination.on('data', (chunk) => logged.push(String(chunk)));
   const seams: CliSeams = {
     adapters,
+    ...(opts.joinerKinds === undefined ? {} : { joinerKinds: opts.joinerKinds }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
       operator: { host: '127.0.0.1', port: 0 },

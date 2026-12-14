@@ -19,6 +19,7 @@ import { z } from 'zod';
 import type { HomePath } from '../home/resolve.js';
 import type { AuditActor } from '../log/audit.js';
 import { newOpaqueId } from '../log/audit.js';
+import { deleteAllTargets } from '../meetings/store.js';
 import type { OperationVia } from '../operations/types.js';
 import { readSettings } from '../settings/service.js';
 import { listMigrations, migrate } from '../store/migrate.js';
@@ -212,6 +213,8 @@ export async function backupReceptionist(
       let schemaVersion = '0000';
       let providerRecordingsCount = 0;
       try {
+        // Nothing here is encrypted at rest, so no meeting link or dial-in code goes into the copy.
+        await deleteAllTargets(copyStore);
         rowCounts = await collectRowCounts(copyStore);
         const mig = await copyStore.get<{ v: string | null }>('select max(version) as v from schema_migrations');
         schemaVersion = mig?.v ?? '0000';
@@ -235,6 +238,7 @@ export async function backupReceptionist(
         excluded: [
           'secrets.env',
           'secret values',
+          'meeting links and dial-in codes',
           'external memory data',
           'provider-held recordings',
           'phone number rentals',
