@@ -3,6 +3,7 @@ export {
   CALENDAR_ICS_FEED_ID,
   type CalendarIcsFeedOptions,
   calendarIcsFeedDescriptor,
+  ICS_FEED_PRIVATE_FIELD,
   ICS_FEED_SECRET_NAME,
   type IcsFeedSettings,
   IcsFeedSettingsSchema,

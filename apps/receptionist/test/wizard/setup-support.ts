@@ -129,12 +129,12 @@ export interface SetupHome {
   audit(slug: string): Promise<Record<string, unknown>[]>;
 }
 
-/** A home that does not exist yet, with the real setup services over the test registry and `extra` adapters. */
+/** A home that does not exist yet, with the real setup services over the test registry and `extra` adapters, which replace the build's own of the same id. */
 export function setupHome(extra: readonly AdapterDescriptor<string>[] = []): SetupHome {
   const home = join(process.env.CARDEA_HOME ?? '', 'instance') as HomePath;
   const mechanism = createAdapterMechanism({
     env: {},
-    adapters: [...ADAPTERS, NUMBERS_ALPHA, ...extra],
+    adapters: [...ADAPTERS.filter(({ id }) => !extra.some((own) => own.id === id)), NUMBERS_ALPHA, ...extra],
   });
   const faults = armedFaults();
   const services: OperationServices = {

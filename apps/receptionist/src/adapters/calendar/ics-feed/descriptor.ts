@@ -10,6 +10,8 @@ import type { FetchLike } from './fetch.js';
 
 export const CALENDAR_ICS_FEED_ID = 'calendar.ics-feed';
 export const ICS_FEED_SECRET_NAME = 'FEED_URL';
+/** Set only by a person at the prompt; see wizard/calendar-read.ts. */
+export const ICS_FEED_PRIVATE_FIELD = 'allowPrivate';
 
 export const IcsFeedSettingsSchema = z.strictObject({
   /** True only when the operator explicitly confirmed a private or loopback address in the wizard. */
@@ -25,7 +27,7 @@ const FEED_STEP: WizardStep = {
   help: [
     'Paste the private iCalendar (.ics) feed address for the calendar.',
     'The address is treated as a secret of this receptionist only and is never printed or logged.',
-    'It must use https. Private or loopback addresses are refused unless you confirm them here.',
+    'It must use https. An address on this machine or a private network is used only when you confirm it.',
   ].join('\n'),
   fields: [
     {
@@ -33,6 +35,12 @@ const FEED_STEP: WizardStep = {
       label: 'Private calendar feed address (https://...)',
       kind: 'secret',
       required: true,
+    },
+    {
+      name: ICS_FEED_PRIVATE_FIELD,
+      label: 'The address is on this machine or a private network',
+      kind: 'boolean',
+      required: false,
     },
   ],
 };
@@ -71,7 +79,7 @@ export function calendarIcsFeedDescriptor(opts: CalendarIcsFeedOptions = {}): Ad
           {
             level: 'fail',
             message: `${CALENDAR_ICS_FEED_ID}: feed address secret (${ICS_FEED_SECRET_NAME}) is missing.`,
-            fix: `Run the calendar setup wizard for ${ctx.scopeId} to store ${ICS_FEED_SECRET_NAME}.`,
+            fix: `Run cardea settings wizard ${ctx.scopeId} calendar to enter ${ICS_FEED_SECRET_NAME}.`,
           },
         ];
       }

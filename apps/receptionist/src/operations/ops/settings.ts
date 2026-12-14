@@ -6,12 +6,14 @@
 // No output holds a secret.
 import { z } from 'zod';
 import { isKeepPeriod, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import { PRIVATE_CALENDAR_KEY } from '../../wizard/calendar-read.js';
 import {
   ANSWERS_NEVER_SAY_KEY,
   ANSWERS_SECTION,
   ANSWERS_SOURCES_KEY,
   answeringEnabled,
 } from '../../wizard/steps/answers.js';
+import { INVITATIONS_SELECT_KEY, INVITE_ADDRESS_KEY } from '../../wizard/steps/calendar.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { ChangeBy, Operation, OperationContext, OperationSetup } from '../types.js';
 import { slugField } from './fields.js';
@@ -280,6 +282,21 @@ function answersAsked(input: Readonly<Record<string, unknown>>): string {
   return `it answers from ${named(ANSWERS_SOURCES_KEY, 'the kinds it has now, or every kind')}; never-say list: ${named(ANSWERS_NEVER_SAY_KEY, 'as it is now')}`;
 }
 
+/** What a calendar change would let in, as the request says it: which events count, and an address on a private network. */
+function calendarAsked(input: Readonly<Record<string, unknown>>): string {
+  const answers = wizardAnswers(input);
+  const address = answers[INVITE_ADDRESS_KEY];
+  const asked = [
+    ...(answers[INVITATIONS_SELECT_KEY] === 'every_event'
+      ? ['Every event on the calendar counts as an invitation.']
+      : typeof address === 'string'
+        ? [`Invitations are the events that invite ${JSON.stringify(address)}.`]
+        : []),
+    ...(answers[PRIVATE_CALENDAR_KEY] === true ? ['The calendar may be on this machine or a private network.'] : []),
+  ];
+  return asked.map((line) => ` ${line}`).join('');
+}
+
 const wizardSetup: OperationSetup = {
   wizard: 'capability',
   answers: wizardAnswers,
@@ -308,7 +325,7 @@ export const settingsWizardOperation: Operation<typeof wizardInput, typeof wizar
         ? `Finish the phone setup of ${slug}: this may buy the phone number the setup wizard was asked for, which the carrier charges monthly, and point its calls at this install.`
         : capability === ANSWERS_SECTION
           ? `Change what ${slug} answers callers: ${answersAsked(rest)}.`
-          : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.`,
+          : `Reconfigure the ${capability ?? 'chosen'} capability of ${slug}: a replaced adapter's data stays at rest where it is and is not read, and the new adapter receives all writes from now on.${calendarAsked(rest)}`,
     // Money and a carrier change: a person at the terminal agrees; --yes, the API and MCP cannot.
     scriptable: ({ capability }) => capability !== 'phone',
   },

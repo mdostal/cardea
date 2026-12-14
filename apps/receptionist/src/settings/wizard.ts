@@ -12,11 +12,12 @@ import type {
   SettingsWizardResult,
 } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
-import { type ApplyFaults, capabilityScope, type PlannedSecret, planCapability } from '../wizard/apply.js';
+import { type ApplyFaults, capabilityScope, type PlannedSecret, planCapability, tryCalendar } from '../wizard/apply.js';
 import { runWizard, type WizardApplyInput, type WizardScope } from '../wizard/runner.js';
 import type { SetupCore } from '../wizard/setup.js';
 import { ANSWERS_SECTION, answeringEnabled, answersChange } from '../wizard/steps/answers.js';
-import { createSettingsServices, receptionistSettings } from './service.js';
+import { CALENDAR_CAPABILITY } from '../wizard/steps/core.js';
+import { createSettingsServices, invitationsNeedAPerson, receptionistSettings } from './service.js';
 
 /** The scope of a `settings wizard` run on this receptionist, from its stored type and adapters. */
 async function scopeOf(
@@ -115,10 +116,18 @@ async function applyCapabilityWizard(
   slug: Slug,
   input: WizardApplyInput,
 ): Promise<SettingsWizardResult> {
-  const planned = planCapability(ctx.registry, scope, slug, input);
+  const planned = planCapability(ctx.registry, scope, slug, input, ctx.by);
   if (!planned.ok) return refused(`${planned.reason} Nothing was changed.`);
   const { home, faults } = ctx;
   const { capability } = scope;
+  if (capability === CALENDAR_CAPABILITY) {
+    // Both before a protected value is written: who may change what counts as an invitation, and whether
+    // the calendar can be read at all.
+    const person = await invitationsNeedAPerson(home, slug, planned.invitations, ctx.by);
+    if (!person.ok) return person;
+    const tried = await tryCalendar(ctx.registry, { slug, brand: slug }, planned.choice, planned.secrets);
+    if (!tried.ok) return refused(`${tried.reason} Nothing was changed.`);
+  }
   const backend = createLocalSecretBackend({ home, env: {} });
   const scrub = (message: string): string => {
     let out = message;
@@ -141,10 +150,16 @@ async function applyCapabilityWizard(
       written.push({ secret, before: before.get(secret) });
     }
     stage = `changing the ${capability} adapter`;
-    const { choice } = planned;
+    const { choice, invitations } = planned;
     const result = await ctx.settings.setAdapter(
       home,
-      { slug, capability, adapter: choice?.id ?? null, ...(choice ? { settings: choice.settings } : {}) },
+      {
+        slug,
+        capability,
+        adapter: choice?.id ?? null,
+        ...(choice ? { settings: choice.settings } : {}),
+        ...(invitations ? { invitations } : {}),
+      },
       ctx.by,
     );
     if (!result.ok) throw new Error(result.reason);

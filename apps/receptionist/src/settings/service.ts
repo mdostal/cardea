@@ -65,6 +65,7 @@ import {
   CHANNELS_MAX,
   type ChannelEntry,
   DIAL_IN_COUNTRIES_MAX,
+  type InvitationsChoice,
   JOIN_KINDS,
   JOINERS_MAX,
   LEVELS,
@@ -138,12 +139,35 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
   return Number(meta?.value ?? 0);
 }
 
+/** The document with setup's answer to which events are invitations, and the keys that answer changed. */
+function withInvitations(
+  document: SettingsDocument,
+  choice: InvitationsChoice | undefined,
+): { document: SettingsDocument; changed: ('meetings.select' | 'meetings.invite_address')[] } {
+  const now = meetingsOf(document);
+  const newSelect = choice !== undefined && choice.select !== now.select;
+  const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
+  if (!newSelect && !newAddress) return { document, changed: [] };
+  return {
+    document: withMeetings(document, {
+      ...(newSelect ? { select: choice.select } : {}),
+      ...(newAddress ? { invite_address: choice.invite_address } : {}),
+    }),
+    changed: [
+      ...(newSelect ? (['meetings.select'] as const) : []),
+      ...(newAddress ? (['meetings.invite_address'] as const) : []),
+    ],
+  };
+}
+
 /** What setup chose on top of the type preset. It is stored with the seed, in the same transaction. */
 export interface SeedChoices {
   /** The answer to the recording question. */
   recording?: { audio_default: boolean; announce: boolean };
   /** One entry per capability setup asked about: the adapter with its settings, or null for none. */
   adapters?: Readonly<Record<string, AdapterChoice | null>>;
+  /** Which events of the calendar are invitations. The audit rows name the keys and hold no address. */
+  invitations?: InvitationsChoice;
   /**
    * Rule blocks stored under `response_rules`, by name (for example `screening`). Each carries its
    * own `version`. The audit row names the block and holds none of it.
@@ -206,6 +230,9 @@ function withChoices(
       to: choice?.id ?? NO_ADAPTER,
     });
   }
+  const invites = withInvitations(document, choices.invitations);
+  document = invites.document;
+  for (const key of invites.changed) rows.push({ kind: SETTINGS_CHANGED, ...by, key });
   for (const [name, block] of Object.entries(choices.rules ?? {})) {
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
@@ -674,6 +701,22 @@ const refusedSettings = (adapterId: string, error: { issues: readonly { path: re
 const needsAPerson = (key: string): SettingsError =>
   new SettingsError(`changing ${key} needs a person to confirm it in an interactive terminal; nothing changed.`);
 
+const isPerson = (by: Pick<ChangeBy, 'via' | 'confirmedVia'>): boolean =>
+  by.via === 'cli' && by.confirmedVia === 'prompt';
+
+/** Whether this answer to which events are invitations may be stored by whoever runs the wizard; asked before anything is. */
+export async function invitationsNeedAPerson(
+  home: HomePath,
+  slug: Slug,
+  choice: InvitationsChoice | undefined,
+  by: ChangeBy,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const read = await receptionistSettings(home, slug);
+  if (!read.ok) return read;
+  const [key] = withInvitations(read.settings.document, choice).changed;
+  return key === undefined || isPerson(by) ? { ok: true } : { ok: false, reason: needsAPerson(key).message };
+}
+
 export interface SettingsCore {
   /** The adapter registry of this build, from the composition root. */
   registry: Registry;
@@ -681,11 +724,11 @@ export interface SettingsCore {
   osUser?: () => string;
 }
 
-/** A change of one receptionist's document: what to store and the one audit row that records it. */
+/** A change of one receptionist's document: what to store and the audit row, or rows, that record it. */
 interface Change {
   setting: string;
   next: SettingsDocument;
-  audit: (by: { receptionistId: string }) => AuditRow;
+  audit: (by: { receptionistId: string }) => AuditRow | AuditRow[];
 }
 
 export interface SettingsService extends SettingsServices, ChannelSettings, JoinerSettings, AnswerRuleSettings {}
@@ -731,7 +774,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           // The whole document is checked against the schema here; the one adapter a change names
           // was checked against the registry by its plan. Nothing is written when either fails.
           const revision = await writeSettings(tx, change.next);
-          await writeAudit(tx, change.audit({ receptionistId: store.receptionistId }));
+          for (const row of [change.audit({ receptionistId: store.receptionistId })].flat()) await writeAudit(tx, row);
           return { ok: true, receptionist: slug, setting: change.setting, changed: true, revision };
         }),
       ),
@@ -797,7 +840,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         };
       }),
 
-    setAdapter: (home, { slug, capability, adapter: adapterId, settings }, by) =>
+    setAdapter: (home, { slug, capability, adapter: adapterId, settings, invitations }, by) =>
       apply(home, slug, (current) => {
         const setting = `adapters.${capability}`;
         if (!registry.capabilities.includes(capability)) {
@@ -820,21 +863,37 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           next = { id: adapter.id, settings: parsed.data as Record<string, unknown> };
         }
         const before = current.adapters[capability] ?? null;
-        if (JSON.stringify(before) === JSON.stringify(next)) return { setting, next: null };
+        const invites = withInvitations(current, invitations);
+        const sameAdapter = JSON.stringify(before) === JSON.stringify(next);
+        if (sameAdapter && invites.changed.length === 0) return { setting, next: null };
+        const [key] = invites.changed;
+        if (key !== undefined && !isPerson(by)) throw needsAPerson(key);
         // Replacing an adapter leaves its data behind (B5.15): a person or --yes must have agreed.
         const replaces = before !== null && before.id !== next?.id;
         if (replaces && by.confirmedVia === undefined) throw needsConfirmation(`changing the ${capability} adapter`);
         return {
           setting,
-          next: { ...current, adapters: { ...current.adapters, [capability]: next } },
-          audit: ({ receptionistId }) => ({
-            kind: ADAPTER_CHANGED,
-            receptionistId,
-            ...madeBy(by, true),
-            capability,
-            from: before?.id ?? NO_ADAPTER,
-            to: next?.id ?? NO_ADAPTER,
-          }),
+          next: { ...invites.document, adapters: { ...current.adapters, [capability]: next } },
+          audit: ({ receptionistId }): AuditRow[] => [
+            ...(sameAdapter
+              ? []
+              : [
+                  {
+                    kind: ADAPTER_CHANGED as typeof ADAPTER_CHANGED,
+                    receptionistId,
+                    ...madeBy(by, true),
+                    capability,
+                    from: before?.id ?? NO_ADAPTER,
+                    to: next?.id ?? NO_ADAPTER,
+                  },
+                ]),
+            ...invites.changed.map((changed) => ({
+              kind: SETTINGS_CHANGED as typeof SETTINGS_CHANGED,
+              receptionistId,
+              ...madeBy(by, true),
+              key: changed,
+            })),
+          ],
         };
       }),
 

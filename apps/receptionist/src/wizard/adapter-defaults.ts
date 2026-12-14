@@ -8,6 +8,8 @@ import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
 
 export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string | boolean>>>> =
   Object.freeze({
+    // A person at the terminal is asked when the address calls for it (wizard/calendar-read.ts).
+    'calendar.ics-feed': Object.freeze({ allowPrivate: false }),
     'channel.phone-twilio': Object.freeze({
       // The operator presses a key before a caller is connected, so a voicemail never takes the call.
       whisperAccept: true,
@@ -31,3 +33,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       fetch_server: false,
     }),
   });
+
+/** Fields never asked as a question of their own: the default stands unless something else sets them. */
+export const ADAPTER_SILENT_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'calendar.ics-feed': Object.freeze(['allowPrivate']),
+});

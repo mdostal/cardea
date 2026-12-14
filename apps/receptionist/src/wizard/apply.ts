@@ -51,10 +51,18 @@ import {
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, SetupBy } from '../operations/types.js';
-import { type AdapterChoice, type SettingsDocument, TYPE_IDS, type TypeId } from '../settings/schema.js';
+import {
+  type AdapterChoice,
+  type InvitationsChoice,
+  meetingsOf,
+  type SettingsDocument,
+  TYPE_IDS,
+  type TypeId,
+} from '../settings/schema.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
+import { PRIVATE_CALENDAR_KEY, readCalendarOnce } from './calendar-read.js';
 import {
   adapterChoiceKey,
   adapterFieldKey,
@@ -72,7 +80,17 @@ import {
   answeringEnabled,
   answersChange,
 } from './steps/answers.js';
-import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY, TYPE_KEY, TYPE_PRESETS } from './steps/core.js';
+import { invitationsFrom } from './steps/calendar.js';
+import {
+  BLURB_KEY,
+  BRAND_KEY,
+  CALENDAR_CAPABILITY,
+  NUMBERS_CAPABILITY,
+  presetOf,
+  SLUG_KEY,
+  TYPE_KEY,
+  TYPE_PRESETS,
+} from './steps/core.js';
 import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
@@ -141,6 +159,35 @@ const refused = (reason: string): { ok: false; reason: string } => ({ ok: false,
 
 function text(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Only a person at the prompt allows a calendar on this machine or a private network; a script's yes does not. */
+function privateCalendarProblem(answers: Answers, by: Pick<SetupBy, 'via' | 'confirmedVia'> | undefined) {
+  if (answers[PRIVATE_CALENDAR_KEY] !== true) return undefined;
+  if (by?.via === 'cli' && by.confirmedVia === 'prompt') return undefined;
+  return 'a calendar address on this machine or a private network needs a person to confirm it in an interactive terminal.';
+}
+
+/** The protected values planned for one adapter, by the name it gave them. */
+const secretsOf = (adapterId: string, secrets: readonly PlannedSecret[]): ReadonlyMap<string, Secret> =>
+  new Map(
+    secrets
+      .filter(({ entry }) => entry.startsWith(`${adapterId}/`))
+      .map(({ entry, value }) => [entry.slice(adapterId.length + 1), value]),
+  );
+
+/**
+ * Reads the calendar a run chose once, before anything is stored, so an address that cannot be read is
+ * refused while the person is still there to correct it. Nothing is read when no calendar was chosen.
+ */
+export async function tryCalendar(
+  registry: Registry,
+  receptionist: { slug: string; brand: string },
+  choice: AdapterChoice | null | undefined,
+  secrets: readonly PlannedSecret[],
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (choice === null || choice === undefined) return { ok: true };
+  return readCalendarOnce(registry, receptionist, choice, secretsOf(choice.id, secrets));
 }
 
 /** What one chosen adapter gets: its settings from its own answers, and the protected values to store. */
@@ -242,6 +289,9 @@ export function planSetup(
   const stray = Object.keys(answers).find((key) => answers[key] !== undefined && !asked.has(key));
   if (stray !== undefined) return refused(`${stray} is not a question of this setup; remove it.`);
 
+  const unconfirmed = privateCalendarProblem(answers, by);
+  if (unconfirmed !== undefined) return refused(unconfirmed);
+
   const slug = parseSlug(String(answers[SLUG_KEY] ?? ''));
   if (!slug.ok) return refused(slug.reason);
   const brand = brandField.safeParse(answers[BRAND_KEY]);
@@ -328,6 +378,13 @@ export function planSetup(
     phone = intent.intent;
   }
 
+  const invitations = invitationsFrom(answers);
+  // What counts as an invitation is a protected setting, so it is never a remote client's to choose.
+  if (invitations !== undefined && by?.via !== 'cli') {
+    return refused(
+      `a calendar is set up at the terminal: leave it out here and run cardea settings wizard ${slug.slug} ${CALENDAR_CAPABILITY} afterwards.`,
+    );
+  }
   return {
     ok: true,
     receptionist: {
@@ -335,7 +392,7 @@ export function planSetup(
       brand: brand.data,
       blurb: blurb.data,
       type: type as TypeId,
-      choices: { ...(recording ? { recording } : {}), adapters, rules },
+      choices: { ...(recording ? { recording } : {}), adapters, ...(invitations ? { invitations } : {}), rules },
     },
     secrets,
     ...(phone === undefined ? {} : { phone }),
@@ -363,6 +420,14 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     }
     return out;
   };
+
+  const tried = await tryCalendar(
+    ctx.registry,
+    planned.receptionist,
+    planned.receptionist.choices?.adapters?.[CALENDAR_CAPABILITY],
+    planned.secrets,
+  );
+  if (!tried.ok) return refused(`${tried.reason} Nothing was created.`);
 
   let stage = 'removing an unfinished setup';
   let committed = false;
@@ -502,9 +567,13 @@ export function capabilityScope(
   const current = document.adapters[capability] ?? null;
   const keep = current === null ? (ask.required ? ask.default : NO_ADAPTER) : current.id;
   const { default: _, ...rest } = ask;
+  const invitations = capability === CALENDAR_CAPABILITY ? { invitations: meetingsOf(document) } : {};
   return {
     ok: true,
-    scope: { preset: { ...preset, asks: [keep === undefined ? rest : { ...rest, default: keep }] }, capability },
+    scope: {
+      preset: { ...preset, asks: [keep === undefined ? rest : { ...rest, default: keep }], ...invitations },
+      capability,
+    },
   };
 }
 
@@ -514,7 +583,10 @@ export function planCapability(
   scope: WizardScope,
   slug: Slug,
   input: WizardApplyInput,
-): { ok: true; choice: AdapterChoice | null; secrets: PlannedSecret[] } | { ok: false; reason: string } {
+  by?: Pick<SetupBy, 'via' | 'confirmedVia'>,
+):
+  | { ok: true; choice: AdapterChoice | null; secrets: PlannedSecret[]; invitations?: InvitationsChoice }
+  | { ok: false; reason: string } {
   const { answers } = input;
   const { capability, preset } = scope;
   const plan = buildWizardPlan(registry, preset, answers, capability);
@@ -531,5 +603,10 @@ export function planCapability(
   const adapter = registry.byCapability(capability).find((candidate) => candidate.id === chosen);
   if (adapter === undefined) return refused(`${adapterChoiceKey(capability)} names no adapter of this version.`);
   const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
-  return adapterSetup(adapter, slug, own, input);
+  const setup = adapterSetup(adapter, slug, own, input);
+  if (!setup.ok) return setup;
+  const unconfirmed = privateCalendarProblem(answers, by);
+  if (unconfirmed !== undefined) return refused(unconfirmed);
+  const invitations = invitationsFrom(answers);
+  return invitations === undefined ? setup : { ...setup, invitations };
 }

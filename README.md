@@ -377,6 +377,7 @@ cardea settings rules show studio                             # the answer rules
 cardea settings set studio recording.audio_default false      # true, false or unset
 cardea settings adapter studio memory none --yes              # <slug> <capability> <adapter-id|none>
 cardea settings wizard studio memory                          # the setup wizard's steps for one capability
+cardea settings wizard studio calendar                        # a calendar to find meeting invitations in (docs/calendar.md)
 cardea settings wizard studio memory --adapter memory.builtin --yes
 cardea settings install show
 cardea settings install set public_base_url https://cardea.example.com
