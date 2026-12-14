@@ -55,6 +55,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createSetupServices } from '../wizard/setup.js';
+import { openAccountMemory } from './account-memory.js';
 import {
   type AdapterCoreOptions,
   type ChooseAdapter,
@@ -78,7 +79,6 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
-import { openAccountMemory } from './account-memory.js';
 import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
