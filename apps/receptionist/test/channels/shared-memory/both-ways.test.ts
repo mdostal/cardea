@@ -16,7 +16,7 @@ describe('shared memory across voice and text (C4.72)', () => {
     await chat.write('Following up from my call about the invoice.');
     const textReq = r.model.requests[reqBeforeText];
     expect(textReq).toBeDefined();
-    expect(memoryTexts(textReq!).join('\n')).toContain('Tuesday delivery invoice');
+    expect(memoryTexts(textReq).join('\n')).toContain('Tuesday delivery invoice');
 
     // End the text session so it writes its own last_call note.
     await chat.idle();
@@ -29,7 +29,7 @@ describe('shared memory across voice and text (C4.72)', () => {
 
     const callReq = r.model.requests[reqBeforeSecondCall];
     expect(callReq).toBeDefined();
-    expect(memoryTexts(callReq!).join('\n')).toContain('Following up from my call about the invoice');
+    expect(memoryTexts(callReq).join('\n')).toContain('Following up from my call about the invoice');
     expect(r.errors).toEqual([]);
   });
 });

@@ -18,7 +18,7 @@ describe('receptionist isolation for links and memory (C4.76)', () => {
 
     const reqA = r.model.requests.length;
     await chatA.write('Checking in on receptionist A.');
-    expect(memoryTexts(r.model.requests[reqA]!).join('\n')).toContain('Private note written in receptionist A');
+    expect(memoryTexts(r.model.requests[reqA]).join('\n')).toContain('Private note written in receptionist A');
     await chatA.idle();
 
     // Same person in receptionist B (both phone and text) sees nothing written in A.
@@ -26,12 +26,12 @@ describe('receptionist isolation for links and memory (C4.76)', () => {
     const callB = await r.call({ name: 'annex' });
     await callB.say('Calling receptionist B.');
     await callB.hangUp();
-    expect(memoryTexts(r.model.requests[reqBPhone]!)).toEqual([]);
+    expect(memoryTexts(r.model.requests[reqBPhone])).toEqual([]);
 
     const reqBChat = r.model.requests.length;
     await chatB.write('Writing to receptionist B.');
     await chatB.idle();
-    expect(memoryTexts(r.model.requests[reqBChat]!)).toEqual([]);
+    expect(memoryTexts(r.model.requests[reqBChat])).toEqual([]);
 
     expect(r.errors).toEqual([]);
   });

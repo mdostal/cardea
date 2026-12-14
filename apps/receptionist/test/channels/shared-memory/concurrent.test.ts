@@ -41,7 +41,9 @@ describe('concurrent voice and text sessions for one contact (C4.78)', () => {
     expect(lastCall?.summary).toContain('Concurrent text note beta');
     expect(lastCall?.callId).not.toBe(call.sessionId);
 
-    const textNote = (await memory.get(callMemoryKey(lastCall!.callId), { contact })) as RememberedCall | undefined;
+    const textNote = (await memory.get(callMemoryKey(lastCall?.callId ?? ''), { contact })) as
+      | RememberedCall
+      | undefined;
     expect(textNote).toBeDefined();
     expect(textNote?.summary).toContain('Concurrent text note beta');
     expect(r.errors).toEqual([]);

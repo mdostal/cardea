@@ -18,7 +18,7 @@ describe('unlinking stops sharing immediately (C4.77)', () => {
     // First text session sees the target's note and begins under targetId.
     const reqFirst = r.model.requests.length;
     await chat.write('First text while linked.');
-    expect(memoryTexts(r.model.requests[reqFirst]!).join('\n')).toContain('Target note before unlink');
+    expect(memoryTexts(r.model.requests[reqFirst]).join('\n')).toContain('Target note before unlink');
     expect(r.begun.at(-1)?.contactId).toBe(targetId);
     await chat.idle();
 
@@ -29,7 +29,7 @@ describe('unlinking stops sharing immediately (C4.77)', () => {
     const reqSecond = r.model.requests.length;
     await chat.write('Second text after unlink.');
     expect(r.begun.at(-1)?.contactId).toBe(aliasId);
-    expect(memoryTexts(r.model.requests[reqSecond]!)).toEqual([]);
+    expect(memoryTexts(r.model.requests[reqSecond])).toEqual([]);
     await chat.idle();
 
     // All of the former target's notes are still present for the target.

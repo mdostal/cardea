@@ -39,7 +39,8 @@ const WORDS =
     .map((word) => `${word[0]?.toUpperCase()}${word.slice(1)}`);
 
 /** Every `origin: "memory"` text part sent to the model in a request. */
-export function memoryTexts(req: LlmRequest<TurnDecision>): string[] {
+export function memoryTexts(req: LlmRequest<TurnDecision> | undefined): string[] {
+  if (req === undefined) throw new Error('expected a model request');
   const out: string[] = [];
   for (const part of req.input.context) {
     if (part.type === 'text' && part.origin === 'memory') out.push(part.text);
@@ -87,7 +88,10 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
   const live = createLiveSide({ bus, journal, pairing: side });
 
   let answered = 0;
-  const baseModel = watchedModel(() => ({ say: `${WORDS[answered++ % WORDS.length]} noted, thank you.`, action: null }));
+  const baseModel = watchedModel(() => ({
+    say: `${WORDS[answered++ % WORDS.length]} noted, thank you.`,
+    action: null,
+  }));
   const model = {
     id: baseModel.id,
     get requests() {

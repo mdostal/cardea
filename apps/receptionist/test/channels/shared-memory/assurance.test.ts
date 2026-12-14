@@ -24,14 +24,14 @@ describe('assurance is never raised by a link (C4.75)', () => {
     const claimedCall = await r.call({ assurance: 'claimed' });
     await claimedCall.say('Claimed phone call trying to read or write.');
     await claimedCall.hangUp();
-    const unlinkedMemory = memoryTexts(r.model.requests[reqBeforeUnlinked]!);
+    const unlinkedMemory = memoryTexts(r.model.requests[reqBeforeUnlinked]);
 
     // 2. Linked claimed session on the scripted text adapter.
     const claimedChat = await r.chat({ adapter: { assurance: 'claimed' } });
     const reqBeforeLinked = r.model.requests.length;
     await claimedChat.write('Claimed linked text trying to read or write.');
     await claimedChat.idle();
-    const linkedMemory = memoryTexts(r.model.requests[reqBeforeLinked]!);
+    const linkedMemory = memoryTexts(r.model.requests[reqBeforeLinked]);
 
     // Identical context (neither sees private memory) and no private write happened.
     expect(linkedMemory).toEqual(unlinkedMemory);

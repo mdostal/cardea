@@ -16,7 +16,7 @@ describe('unlinked identities share nothing (C4.73)', () => {
     await chat.write('Secret chat topic beta.');
     const textReq = r.model.requests[reqBeforeText];
     expect(textReq).toBeDefined();
-    expect(memoryTexts(textReq!)).toEqual([]);
+    expect(memoryTexts(textReq)).toEqual([]);
     await chat.idle();
 
     // Subsequent call sees its own prior note, never the text session's note.
@@ -27,7 +27,7 @@ describe('unlinked identities share nothing (C4.73)', () => {
 
     const callReq = r.model.requests[reqBeforeSecondCall];
     expect(callReq).toBeDefined();
-    const callMemory = memoryTexts(callReq!).join('\n');
+    const callMemory = memoryTexts(callReq).join('\n');
     expect(callMemory).toContain('Secret phone topic alpha');
     expect(callMemory).not.toContain('Secret chat topic beta');
     expect(r.errors).toEqual([]);
