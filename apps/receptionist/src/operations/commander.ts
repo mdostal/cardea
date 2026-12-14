@@ -108,6 +108,8 @@ export interface CommandArgumentSpec {
    * name and its content), so the operation never opens a path on the machine that runs it.
    */
   read?: 'text-file';
+  /** Maximum file size in bytes when `read` is `text-file` (default 4 MB). */
+  maxBytes?: number;
 }
 
 /** An input field read from an option, e.g. `--brand <name>`. */
@@ -236,7 +238,7 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
     try {
       (spec.arguments ?? []).forEach((arg, i) => {
         if (args[i] !== undefined)
-          input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i]) : args[i];
+          input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i], arg.maxBytes) : args[i];
       });
       for (const { option, field, read } of options) {
         const value = opts[option.attributeName() as keyof typeof opts];
@@ -351,12 +353,12 @@ export function registerProcessCommand(
 const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024;
 
 /** The base name and UTF-8 content of the file `flag` names; a failure names the flag, never the content. */
-function textFile(flag: string, path: unknown): { name: string; text: string } {
+function textFile(flag: string, path: unknown, maxBytes = TEXT_FILE_MAX_BYTES): { name: string; text: string } {
   const file = String(path);
   let text: string;
   try {
-    if (statSync(file).size > TEXT_FILE_MAX_BYTES) {
-      throw new OperationError(`${flag}: ${file} is larger than ${TEXT_FILE_MAX_BYTES} bytes`);
+    if (statSync(file).size > maxBytes) {
+      throw new OperationError(`${flag}: ${file} is larger than ${maxBytes} bytes`);
     }
     text = readFileSync(file, 'utf8');
   } catch (error) {

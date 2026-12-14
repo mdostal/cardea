@@ -28,6 +28,8 @@ export interface CalendarRig {
     argv: string[],
     replies: Replies,
     confirm?: boolean | boolean[],
+    /** Sees the lines the wizard says, as it says them. */
+    onSay?: (lines: readonly string[]) => void,
   ): Promise<{ out: string; err: string; code: number; prompter: ScriptedPrompter; questions: string[] }>;
   close(): Promise<void>;
 }
@@ -51,8 +53,13 @@ export async function calendarRig(extra: readonly AdapterDescriptor<string>[] = 
     setup,
     server,
     secretsAtRead,
-    async atTerminal(argv, replies, confirm = true) {
+    async atTerminal(argv, replies, confirm = true, onSay) {
       const prompter = scriptedPrompter(replies);
+      const { say } = prompter;
+      prompter.say = (lines) => {
+        say(lines);
+        onSay?.(lines);
+      };
       const questions: string[] = [];
       const answers = Array.isArray(confirm) ? [...confirm] : undefined;
       prompter.confirm = async (question) => {

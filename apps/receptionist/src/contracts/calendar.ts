@@ -3,6 +3,7 @@
 // Read only: no write method exists on this contract. Cardea never accepts, declines, creates or
 // edits calendar events. Every text field (`summary`, `description`, `location`, `organiser`,
 // `attendees`) is untrusted data from outside.
+import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 
 /** Status of one calendar event occurrence. */
@@ -92,7 +93,7 @@ const ERROR_MESSAGES: Record<CalendarErrorReason, string> = {
   unreachable: 'Calendar server could not be reached.',
   aborted: 'Calendar read was aborted.',
   missing_secret: 'Calendar secret is not configured.',
-  unauthorised: 'Calendar server refused the user name or the password.',
+  unauthorised: 'Calendar server refused the account, or the permission Cardea was given.',
   provider_error: 'Calendar server answered with an error.',
 };
 
@@ -131,6 +132,35 @@ export interface CalendarDirectory {
   calendars(signal: AbortSignal): Promise<CalendarOption[]>;
 }
 export const CALENDAR_CHOICE_FIELD = 'CALENDAR';
+
+/**
+ * What a reader that needs the permission of an account offers, so that setup can ask for it. Only the
+ * wizard in a terminal calls it. The adapter takes the result in a protected field named `CALENDAR_GRANT_FIELD`.
+ */
+export interface CalendarGrant {
+  /**
+   * Waits on this machine for the person's yes. `show` gets the address they open, once. Throws
+   * `CalendarGrantError` when the permission was not given.
+   */
+  grant(show: (address: string, port: number) => void, signal: AbortSignal): Promise<Secret>;
+}
+export const CALENDAR_GRANT_FIELD = 'REFRESH_TOKEN';
+
+const GRANT_PROBLEMS = {
+  refused: 'the permission was not given in the browser.',
+  wrong_reply: 'a reply came that does not belong to this request.',
+  too_late: 'nobody answered in the browser in time.',
+  not_enough: 'the permission to read events was left out; tick it when the browser asks.',
+  no_listener: 'Cardea could not listen on this machine for the answer of the browser.',
+} as const;
+
+/** Why a permission was not obtained: a fixed sentence, nothing the browser or the provider sent. */
+export class CalendarGrantError extends Error {
+  constructor(readonly problem: keyof typeof GRANT_PROBLEMS) {
+    super(GRANT_PROBLEMS[problem]);
+    this.name = 'CalendarGrantError';
+  }
+}
 
 /** Method names that would indicate a write capability on a calendar reader. */
 export const FORBIDDEN_CALENDAR_WRITE_METHODS: readonly string[] = Object.freeze([

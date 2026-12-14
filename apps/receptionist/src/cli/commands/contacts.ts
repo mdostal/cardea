@@ -8,6 +8,7 @@ import {
   contactsLinkOperation,
   contactsShowOperation,
 } from '../../operations/ops/contacts.js';
+import { contactsImportOperation } from '../../operations/ops/contacts-import.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const email = { flags: '--email <email>', field: 'email', description: 'the email address' } as const;
@@ -54,6 +55,28 @@ export function registerCommands(program: Command): void {
       { flags: '--org-name <name>', field: 'org_name', description: 'works_at: the organization, by name' },
       { flags: '--valid-from <date>', field: 'valid_from', description: 'YYYY-MM-DD the relation began' },
       { flags: '--valid-to <date>', field: 'valid_to', description: 'YYYY-MM-DD the relation ended' },
+    ],
+  });
+  registerOperationCommand(contacts, contactsImportOperation, {
+    name: 'import',
+    arguments: [
+      slugArg,
+      {
+        name: 'file',
+        field: 'file',
+        description: 'a CSV or vCard (.vcf) file (at most 10 MB, 20,000 rows)',
+        read: 'text-file',
+        maxBytes: 10 * 1024 * 1024,
+      },
+    ],
+    options: [
+      { flags: '--format <format>', field: 'format', description: 'csv or vcard (default: from file name)' },
+      {
+        flags: '--map <mapping>',
+        field: 'map',
+        description: 'CSV column mapping: name=...,email=...,phone=...,org=...',
+      },
+      { flags: '--dry-run', field: 'dry_run', description: 'show what would change; write nothing' },
     ],
   });
 }

@@ -131,11 +131,22 @@ Contacts are the people and organizations the operator knows. They live in the r
 | `cardea contacts show <slug> (--email \| --phone \| --domain)` | Shows one contact with its keys and relations |
 | `cardea contacts find <slug> [--email] [--phone] [--domain] [--name <words>]` | Finds contacts by a key or by words in the name |
 | `cardea contacts link <slug> <rel> (--email \| --phone) [--value <value>] [--org-domain \| --org-name] [--valid-from YYYY-MM-DD] [--valid-to YYYY-MM-DD]` | Links a person to the operator or to an organization |
+| `cardea contacts import <slug> <file> [--format csv\|vcard] [--map name=...,email=...,phone=...,org=...] [--dry-run] [--yes]` | Imports people and organizations from a CSV or vCard file; confirmed |
 
 - A person is always named by email or phone number, never by an internal id. A phone number resolves to the receptionist's salted contact id, so an incoming call from that number finds the same person.
 - `<rel>` is `works_at` (with `--org-domain` or `--org-name`) or `relates_to_operator`, whose `--value` is one of `client`, `past_client`, `partner`, `colleague`, `vendor`, `friend`, `imported` or `unknown`. Anything else is refused.
 - `--valid-from` and `--valid-to` bound a relation in time. `contacts show` gives each relation a `status` of `current`, `ended` or `future` for today, so a past client from 2021 to 2023 is shown as ended.
 - **When the memory adapter has no graph**, every contacts operation is refused with `not supported by <adapter id>` and nothing is changed. Knowledge entries still work, because they always live in the built-in store.
+
+### Importing contacts
+
+`cardea contacts import <slug> <file>` loads people and organizations from a CSV (RFC 4180 quoting, UTF-8, optional byte-order mark, header row) or vCard 3.0 / 4.0 file (`FN`, `N`, `EMAIL`, `TEL`, `ORG`, with folded lines; other properties are ignored).
+
+- **Columns**: CSV headers are matched case-insensitively (`name`/`full name`, `email`/`e-mail`, `phone`/`telephone`/`tel`, `org`/`organization`/`organisation`/`company`). Use `--map name=...,email=...,phone=...,org=...` to map custom column names.
+- **Limits**: files are capped at 10 MB, 20,000 rows, and 16 KB per row. Any file over a limit is refused before anything is written. The whole import runs in one transaction.
+- **Dry run and report**: `--dry-run` writes nothing and prints the same report as a real run: counts and the first 20 row numbers of added, updated, skipped (with reasons), conflicts and dropped values. No contact text is written to the report or logs.
+- **Duplicates and conflicts**: a row whose email or phone matches an existing person fills in missing fields only and never overwrites an existing name or relation. A row whose email and phone match two different existing people is reported as a conflict and skipped; `same_as` is never created automatically.
+- **What an import does not do**: every imported contact is private, stamped with provenance `external`, and linked with `relates_to_operator` set to `imported`. An import never gives a caller any screening privilege, never fast-tracks a stranger, never makes anything sayable to callers, and never changes an operator-set relation.
 
 ## Outside text is marked
 

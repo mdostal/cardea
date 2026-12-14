@@ -102,9 +102,7 @@ it('what cannot be used changes nothing', { timeout: 60_000 }, async () => {
     ...typed(origin, '1. Private'),
     [caldavField('PASSWORD')]: 'another-password',
   });
-  expect(wrong.err).toMatch(
-    /could not be listed: Calendar server refused the user name or the password.*Nothing was changed/,
-  );
+  expect(wrong.err).toMatch(/could not be listed: Calendar server refused the account.*Nothing was changed/);
   server.setBehavior(caldavAccount({ ...ACCOUNT, calendars: ACCOUNT.calendars.slice(3) }));
   const none = await rig.atTerminal(CALENDAR_WIZARD, typed(origin, '1. Private'));
   expect(none.err).toMatch(/no calendar that holds events.*Nothing was changed/);
