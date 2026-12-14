@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Secret } from '@cardea/conversation';
+import type { Secret } from '@cardea/conversation';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   CALENDAR_ICS_FEED_ID,
@@ -13,7 +13,8 @@ import {
 import { initInstance } from '../../../src/core/init.js';
 import { createAdapterMechanism, instanceServices } from '../../../src/core/main.js';
 import type { HomePath } from '../../../src/home/resolve.js';
-import { runCalendarIcsWizardStep, type CalendarWizardPrompter } from '../../../src/wizard/steps/calendar.js';
+import type { Slug } from '../../../src/store/slug.js';
+import { type CalendarWizardPrompter, runCalendarIcsWizardStep } from '../../../src/wizard/steps/calendar.js';
 import { startFakeCalendarServer } from '../../support/fake-calendar.js';
 
 const scratch: string[] = [];
@@ -30,10 +31,11 @@ describe('calendar.ics-feed secret hygiene (J3.25)', () => {
     scratch.push(home);
 
     try {
+      const slug = 'desk' as Slug;
       const mechanism = createAdapterMechanism();
-      const services = instanceServices(mechanism);
+      const services = instanceServices(process.env, mechanism);
       await initInstance(home, {
-        slug: 'desk',
+        slug,
         brand: 'Example Desk',
         blurb: 'Screens calls and meetings',
       });
@@ -46,20 +48,20 @@ describe('calendar.ics-feed secret hygiene (J3.25)', () => {
         select: async () => 'attendee' as never,
       };
       const wizResult = await runCalendarIcsWizardStep({
-        slug: 'desk',
+        slug,
         prompter,
         storeSecret: async (name, value) => void storedSecrets.set(name, value),
         setAdapter: async (settings) => {
           await services.setAdapter(
             home,
-            { slug: 'desk', capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
+            { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
         },
         setSetting: async (key, value) => {
           await services.setSetting(
             home,
-            { slug: 'desk', key, value },
+            { slug, key, value },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
         },
@@ -70,7 +72,7 @@ describe('calendar.ics-feed secret hygiene (J3.25)', () => {
       expect(storedSecrets.get(ICS_FEED_SECRET_NAME)?.reveal()).toContain(marker);
       // ...and NOT in wizard result or settings document.
       expect(JSON.stringify(wizResult)).not.toContain(marker);
-      const settings = await services.showSettings(home, 'desk');
+      const settings = await services.showSettings(home, slug);
       expect(JSON.stringify(settings)).not.toContain(marker);
 
       // Successful read: no marker in result.

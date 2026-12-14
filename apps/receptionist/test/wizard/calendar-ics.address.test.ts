@@ -10,7 +10,8 @@ import { createAdapterMechanism, instanceServices } from '../../src/core/main.js
 import type { HomePath } from '../../src/home/resolve.js';
 import { meetingsOf } from '../../src/settings/schema.js';
 import { receptionistSettings } from '../../src/settings/service.js';
-import { runCalendarIcsWizardStep, type CalendarWizardPrompter } from '../../src/wizard/steps/calendar.js';
+import type { Slug } from '../../src/store/slug.js';
+import { type CalendarWizardPrompter, runCalendarIcsWizardStep } from '../../src/wizard/steps/calendar.js';
 import { startFakeCalendarServer } from '../support/fake-calendar.js';
 
 const scratch: string[] = [];
@@ -22,10 +23,11 @@ describe('calendar wizard invitation address (J3.131)', () => {
   it('the wizard alone is enough to find an invitation', async () => {
     const home = mkdtempSync(join(tmpdir(), 'cardea-cal-addr-')) as HomePath;
     scratch.push(home);
+    const slug = 'desk' as Slug;
     const mechanism = createAdapterMechanism();
-    const services = instanceServices(mechanism);
+    const services = instanceServices(process.env, mechanism);
     await initInstance(home, {
-      slug: 'desk',
+      slug,
       brand: 'Example Desk',
       blurb: 'Screens calls and meetings',
     });
@@ -33,8 +35,8 @@ describe('calendar wizard invitation address (J3.131)', () => {
     // 1. With calendar adapter set and select: attendee (default) but no invite_address, doctor fails and names the fix command.
     await services.setAdapter(
       home,
-      { slug: 'desk', capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings: {} },
-      { via: 'cli', actor: 'operator' },
+      { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings: {} },
+      { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
     );
     const beforeFindings = await mechanism.doctor(home);
     const missingAddress = beforeFindings.find(
@@ -53,20 +55,20 @@ describe('calendar wizard invitation address (J3.131)', () => {
         select: async () => 'attendee' as never,
       };
       await runCalendarIcsWizardStep({
-        slug: 'desk',
+        slug,
         prompter,
         storeSecret: async () => {},
         setAdapter: async (settings) => {
           await services.setAdapter(
             home,
-            { slug: 'desk', capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
+            { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
         },
         setSetting: async (key, value) => {
           const applied = await services.setSetting(
             home,
-            { slug: 'desk', key, value },
+            { slug, key, value },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
           expect(applied.ok).toBe(true);
@@ -74,7 +76,7 @@ describe('calendar wizard invitation address (J3.131)', () => {
         fetchImpl: server.fetchImpl,
       });
 
-      const show = await receptionistSettings(home, 'desk');
+      const show = await receptionistSettings(home, slug);
       expect(show.ok).toBe(true);
       if (show.ok) {
         const meetings = meetingsOf(show.settings.document);

@@ -53,14 +53,7 @@ function wallClockToUtcMs(
   });
   const parts = formatter.formatToParts(new Date(guessUtc));
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? '0');
-  const renderedAsUtc = Date.UTC(
-    get('year'),
-    get('month') - 1,
-    get('day'),
-    get('hour'),
-    get('minute'),
-    get('second'),
-  );
+  const renderedAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
   const offsetMs = renderedAsUtc - guessUtc;
   return guessUtc - offsetMs;
 }
@@ -97,7 +90,10 @@ function tzidParam(prop: ICAL.Property | null | undefined): string | undefined {
 }
 
 function stripMailto(raw: string): string {
-  return raw.trim().replace(/^mailto:/i, '').trim();
+  return raw
+    .trim()
+    .replace(/^mailto:/i, '')
+    .trim();
 }
 
 function mapStatus(raw: string | null | undefined): CalendarEventStatus {

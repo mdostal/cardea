@@ -30,12 +30,7 @@ describe('calendar.ics-feed malformed handling (J3.23)', () => {
             'SUMMARY:Good one',
             'END:VEVENT',
           ].join('\r\n'),
-          [
-            'BEGIN:VEVENT',
-            'UID:bad-2@example.com',
-            'SUMMARY:Missing start date',
-            'END:VEVENT',
-          ].join('\r\n'),
+          ['BEGIN:VEVENT', 'UID:bad-2@example.com', 'SUMMARY:Missing start date', 'END:VEVENT'].join('\r\n'),
           [
             'BEGIN:VEVENT',
             'UID:good-3@example.com',

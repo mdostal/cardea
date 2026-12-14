@@ -7,7 +7,10 @@ import { CalendarReadError } from '../../../contracts/calendar.js';
 
 /** Returns true if `hostname` is a loopback, link-local, RFC1918 private or `.local` host. */
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
-  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const host = hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   if (host === '' || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
     return true;
   }

@@ -14,17 +14,18 @@ export interface CalendarSelectOptions {
 
 /** Normalises a calendar/email address for case-insensitive comparison. */
 export function normaliseCalendarAddress(raw: string): string {
-  return raw.trim().replace(/^mailto:/i, '').trim().toLowerCase();
+  return raw
+    .trim()
+    .replace(/^mailto:/i, '')
+    .trim()
+    .toLowerCase();
 }
 
 /**
  * Filters calendar events down to invitations for this receptionist.
  * Pure, silent: never logs, stores or mutates events. Unselected events are dropped immediately.
  */
-export function selectInvitations(
-  events: readonly CalendarEvent[],
-  options: CalendarSelectOptions,
-): CalendarEvent[] {
+export function selectInvitations(events: readonly CalendarEvent[], options: CalendarSelectOptions): CalendarEvent[] {
   if (options.select === 'every_event') {
     return [...events];
   }

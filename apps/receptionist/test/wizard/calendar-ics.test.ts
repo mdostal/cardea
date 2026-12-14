@@ -14,7 +14,8 @@ import { createAdapterMechanism, instanceServices } from '../../src/core/main.js
 import type { HomePath } from '../../src/home/resolve.js';
 import { settingsAdapterOperation } from '../../src/operations/ops/settings.js';
 import { receptionistSettings } from '../../src/settings/service.js';
-import { runCalendarIcsWizardStep, type CalendarWizardPrompter } from '../../src/wizard/steps/calendar.js';
+import type { Slug } from '../../src/store/slug.js';
+import { type CalendarWizardPrompter, runCalendarIcsWizardStep } from '../../src/wizard/steps/calendar.js';
 import { startFakeCalendarServer } from '../support/fake-calendar.js';
 
 const scratch: string[] = [];
@@ -31,17 +32,18 @@ function makeHome(): HomePath {
 describe('calendar.ics-feed terminal setup (J3.24)', () => {
   it('set up in the terminal only', async () => {
     const home = makeHome();
+    const slug = 'desk' as Slug;
     const mechanism = createAdapterMechanism();
-    const services = instanceServices(mechanism);
+    const services = instanceServices(process.env, mechanism);
     await initInstance(home, {
-      slug: 'desk',
+      slug,
       brand: 'Example Desk',
       blurb: 'Screens calls and meetings',
     });
 
     // API and MCP calls to `settings.adapter` for `calendar` create a pending approval and leave adapter unchanged.
-    const approvals = createTerminalApprovals({ home });
-    const input = { slug: 'desk', capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID };
+    const approvals = createTerminalApprovals({ home, ops: [], services });
+    const input = { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID };
 
     const apiResult = await gateApprovalRequired({
       op: settingsAdapterOperation,
@@ -61,7 +63,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
     expect(mcpResult.gated).toBe(true);
     if (mcpResult.gated) expect(mcpResult.payload.data.pending_approval.id).toBeTruthy();
 
-    const beforeShow = await receptionistSettings(home, 'desk');
+    const beforeShow = await receptionistSettings(home, slug);
     expect(beforeShow.ok).toBe(true);
     if (beforeShow.ok) {
       expect(beforeShow.settings.document.adapters.calendar).toBeNull();
@@ -79,7 +81,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
       // Private/loopback address is refused when not confirmed.
       await expect(
         runCalendarIcsWizardStep({
-          slug: 'desk',
+          slug,
           prompter: refusedPrompter,
           storeSecret: async (name, value) => void secrets.set(name, value),
           setAdapter: async () => {},
@@ -97,13 +99,13 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
         select: async () => 'attendee' as never,
       };
       const result = await runCalendarIcsWizardStep({
-        slug: 'desk',
+        slug,
         prompter: confirmedPrompter,
         storeSecret: async (name, value) => void secrets.set(name, value),
         setAdapter: async (settings) => {
           const applied = await services.setAdapter(
             home,
-            { slug: 'desk', capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
+            { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
           expect(applied.ok).toBe(true);
@@ -111,7 +113,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
         setSetting: async (key, value) => {
           const applied = await services.setSetting(
             home,
-            { slug: 'desk', key, value },
+            { slug, key, value },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
           expect(applied.ok).toBe(true);
@@ -123,7 +125,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
       expect(result.allowPrivate).toBe(true);
       expect(secrets.get(ICS_FEED_SECRET_NAME)?.reveal()).toBe(server.url);
 
-      const afterShow = await receptionistSettings(home, 'desk');
+      const afterShow = await receptionistSettings(home, slug);
       expect(afterShow.ok).toBe(true);
       if (afterShow.ok) {
         expect(afterShow.settings.document.adapters.calendar?.id).toBe(CALENDAR_ICS_FEED_ID);

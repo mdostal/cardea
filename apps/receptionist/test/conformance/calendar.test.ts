@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
 import { CALENDAR_ICS_FEED_ID } from '../../src/adapters/calendar/ics-feed/index.js';
-import {
-  calendarConformance,
-  type CalendarReaderSubjectFile,
-} from './calendar.suite.js';
+import { type CalendarReaderSubjectFile, calendarConformance } from './calendar.suite.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'calendar-readers');
 const SUBJECTS: CalendarReaderSubjectFile[] = [];

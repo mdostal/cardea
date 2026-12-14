@@ -22,8 +22,10 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../adapters/calendar/ics-feed/index.js';
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { CalendarReadError } from '../contracts/calendar.js';
 import { writeAudit } from '../log/audit.js';
 import type { Logger } from '../log/logger.js';
 import type {
@@ -33,18 +35,12 @@ import type {
   AdapterListEntry,
   AdapterServices,
 } from '../operations/types.js';
+import { meetingsOf } from '../settings/schema.js';
+import { receptionistSettings } from '../settings/service.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage, linkScopeStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
-import {
-  CALENDAR_ICS_FEED_ID,
-  ICS_FEED_SECRET_NAME,
-  parseFeedUrl,
-} from '../adapters/calendar/ics-feed/index.js';
-import { CalendarReadError } from '../contracts/calendar.js';
-import { meetingsOf } from '../settings/schema.js';
-import { receptionistSettings } from '../settings/service.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
 import { memorySelfTest } from './memory.js';
 import { scopeFor as scopeDir } from './scopes.js';

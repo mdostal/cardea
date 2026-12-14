@@ -16,8 +16,8 @@ import {
   ICS_FEED_SECRET_NAME,
   parseFeedUrl,
 } from '../../adapters/calendar/ics-feed/index.js';
-import { CalendarReadError } from '../../contracts/calendar.js';
 import type { CalendarSelectMode } from '../../calendar/select.js';
+import { CalendarReadError } from '../../contracts/calendar.js';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -43,17 +43,20 @@ export async function askInvitationSelection(
   prompter: CalendarWizardPrompter,
   opts: { defaultAddress?: string } = {},
 ): Promise<InvitationSelectionAnswer> {
-  const mode = await prompter.select<CalendarSelectMode>('Which calendar events are invitations for this receptionist?', [
-    { value: 'attendee', label: 'Only events that invite a specific address (recommended)' },
-    { value: 'every_event', label: 'Every event on this calendar (dedicated receptionist calendar)' },
-  ]);
+  const mode = await prompter.select<CalendarSelectMode>(
+    'Which calendar events are invitations for this receptionist?',
+    [
+      { value: 'attendee', label: 'Only events that invite a specific address (recommended)' },
+      { value: 'every_event', label: 'Every event on this calendar (dedicated receptionist calendar)' },
+    ],
+  );
   if (mode === 'every_event') {
     return { select: 'every_event' };
   }
   const address = (
     await prompter.text('Address that meeting invitations are sent to (e.g. desk@example.com):', opts.defaultAddress)
   ).trim();
-  if (!address || !address.includes('@')) {
+  if (!address?.includes('@')) {
     throw new Error('A valid invitation email address is required when meetings.select is attendee.');
   }
   return { select: 'attendee', inviteAddress: address };

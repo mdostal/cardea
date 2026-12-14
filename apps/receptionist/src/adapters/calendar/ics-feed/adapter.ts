@@ -6,8 +6,8 @@
 import type { Secret } from '@cardea/conversation';
 import {
   type CalendarListResult,
-  type CalendarReader,
   CalendarReadError,
+  type CalendarReader,
   type CalendarWindow,
 } from '../../../contracts/calendar.js';
 import { type FetchLike, fetchIcsFeed } from './fetch.js';

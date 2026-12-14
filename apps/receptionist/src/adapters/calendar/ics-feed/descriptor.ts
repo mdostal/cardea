@@ -28,7 +28,12 @@ const FEED_STEP: WizardStep = {
     'It must use https. Private or loopback addresses are refused unless you confirm them here.',
   ].join('\n'),
   fields: [
-    { name: ICS_FEED_SECRET_NAME, label: 'Private calendar feed address (https://...)', kind: 'secret', required: true },
+    {
+      name: ICS_FEED_SECRET_NAME,
+      label: 'Private calendar feed address (https://...)',
+      kind: 'secret',
+      required: true,
+    },
   ],
 };
 

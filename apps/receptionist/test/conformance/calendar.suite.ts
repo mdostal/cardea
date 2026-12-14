@@ -3,8 +3,8 @@
 // Every calendar adapter (`calendar.ics-feed`, `calendar.caldav`, `calendar.google`) adds one
 // subject file under `test/conformance/calendar-readers/` and passes this suite unchanged.
 import {
-  type CalendarReader,
   CalendarListResultSchema,
+  type CalendarReader,
   findCalendarWriteMethod,
 } from '../../src/contracts/calendar.js';
 
