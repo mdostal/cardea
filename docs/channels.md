@@ -17,7 +17,16 @@ cardea channels list studio
 - A new channel starts for the operator only (`operator_only`): it talks to you and nobody else until you widen it.
 - The settings file holds the adapter's own non-secret settings. The stored entry is `{ id, settings, audience }`; at most eight entries, one per adapter.
 
-`cardea start` starts every connected channel of a ready receptionist beside its phone channel. A channel that fails to start is reported and the others run: `cardea status` lists each channel with its state (`running`, `failed` with the reason, or `not_started`), and `cardea doctor` names the one that did not start. While the service runs, it reads the settings again every two seconds, so a channel connected, widened, narrowed or disconnected from another terminal starts, changes or stops without a restart. When the service stops, every channel is stopped once.
+`cardea start` starts every connected channel of a ready receptionist beside its phone channel. A channel that fails to start is reported and the others run: `cardea channels list` and `cardea status` show the state of each, and `cardea doctor` names one that is not running and what to do. While the service runs, it reads the settings again every two seconds, so a channel connected, widened, narrowed or disconnected from another terminal starts, changes or stops without a restart. When the service stops, every channel is stopped once.
+
+| State | Meaning |
+|---|---|
+| `running` | Connected to the platform |
+| `connecting` | Not connected, with the platform's last answer as the reason. It keeps trying, up to 30 seconds apart. A token that is wrong or was revoked shows here: disconnect the channel and connect it again |
+| `failed` | It did not start, or it ended by itself, with the reason |
+| `not_started` | No service runs on this home |
+
+The channels run inside `cardea start`. The commands ask it for these states, so they need no restart to follow.
 
 ## Audiences
 
@@ -138,7 +147,7 @@ A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a pho
 
 ### What an adapter writes
 
-Platform code writes `MessageChannelParts` and nothing else. An adapter only translates: it drops its own messages and automated ones, reports everything else, and delivers what it is given. It never sees the conversation host. `create` signs in and throws when it cannot, so the channel is shown as `failed` with the reason.
+Platform code writes `MessageChannelParts` and nothing else. An adapter only translates: it drops its own messages and automated ones, reports everything else, and delivers what it is given. It never sees the conversation host. `create` throws when it cannot work at all, for example without its secret, and the channel is shown as `failed` with the reason. An adapter that keeps a connection also puts a `status()` of `running`, `reconnecting` or `stopped` on what `create` returns, and reports each refusal through `onError`: that is what an operator sees as `connecting`, with the reason.
 
 | Member | What it is |
 |---|---|

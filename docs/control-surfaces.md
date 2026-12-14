@@ -262,7 +262,7 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 
 | Operation | CLI | Class and scopes | Over the API and MCP |
 | --- | --- | --- | --- |
-| `channels.list` | `cardea channels list <slug>` | read; `read` | Each channel: adapter id, kind, audience, state (`running`, `failed` with the reason, `not_started`) and today's conversations. A label the channel reported is outside data and comes back in `untrusted` |
+| `channels.list` | `cardea channels list <slug>` | read; `read` | Each channel: adapter id, kind, audience, state (`running`, `connecting` or `failed` with the reason, `not_started`) and today's conversations. A label the channel reported is outside data and comes back in `untrusted` |
 | `channels.connect` | `cardea channels connect <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). The secrets are typed at the terminal when a person runs `cardea approve <id>`; no payload carries them. The channel starts for the operator only |
 | `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
 | `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |

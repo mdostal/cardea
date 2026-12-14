@@ -30,6 +30,8 @@ Also checked over the whole run: nothing the platforms gave us, no agent's token
 - **Slack in socket mode opened a public route it never used.** The channel needs no address, and [channels.md](channels.md#modes) says so. A public route is now made only for a channel that takes requests.
 - **The live view did not say which text channel a conversation was on.** It does now, and so does the top line of the call list.
 
+Found right after it: a channel whose sign-in the platform refused was shown as `running`, and the commands said `not_started` of every channel, because the channels run in another process (PANT-2522). Both now say what the service sees.
+
 One more was found while the adapters were built: Slack's socket mode, and the first version of Discord, reported `running` and dropped every message (PANT-2520). Their tests had replaced the platform's own client. Both now have a test that runs that client against a server on loopback.
 
 ## Adapters that passed

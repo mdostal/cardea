@@ -95,6 +95,7 @@ import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
+import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
@@ -467,23 +468,15 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           async receptionistStatus(h) {
             const rows = await baseServices.receptionistStatus(h);
             if (h !== home) return rows;
-            const views = new Map(connected.views().map((v) => [v.slug, v.channels]));
+            const views = new Map(channelRows(connected).map((view) => [view.slug, view.channels]));
             return rows.map((row) => {
               const channels = views.get(row.slug);
-              if (channels === undefined || channels.length === 0) return row;
-              return {
-                ...row,
-                channels: channels.map(({ id, state, reason }) => ({
-                  adapter: id,
-                  state,
-                  ...(reason === undefined ? {} : { reason }),
-                })),
-              };
+              return channels === undefined || channels.length === 0 ? row : { ...row, channels };
             });
           },
           async doctor(h) {
             const findings = await baseServices.doctor(h);
-            if (h === home) findings.push(...channelFindings(connected));
+            if (h === home) findings.push(...channelFindings(channelRows(connected)));
             return findings;
           },
         }),
@@ -897,21 +890,13 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   };
 }
 
-/** A connected channel that did not start, as a doctor finding with its reason. */
-function channelFindings(connected: ConnectedSide): DoctorFinding[] {
-  const findings: DoctorFinding[] = [];
-  for (const { slug, channels } of connected.views()) {
-    for (const channel of channels) {
-      if (channel.state === 'running') {
-        findings.push({ level: 'ok', message: `${slug} ${channel.id}: running for ${channel.audience}.` });
-      } else if (channel.state === 'failed') {
-        findings.push({
-          level: 'fail',
-          message: `${slug} ${channel.id}: did not start: ${channel.reason ?? 'unknown reason'}`,
-          fix: `Fix the cause named above, or run cardea channels disconnect ${slug} ${channel.id}.`,
-        });
-      }
-    }
-  }
-  return findings;
-}
+/** The connected channels as `status` and `doctor` show them. */
+const channelRows = (connected: ConnectedSide) =>
+  connected.views().map(({ slug, channels }) => ({
+    slug: slug as string,
+    channels: channels.map(({ id, state, reason }) => ({
+      adapter: id,
+      state,
+      ...(reason === undefined ? {} : { reason }),
+    })),
+  }));

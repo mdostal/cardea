@@ -115,6 +115,7 @@ export function createDiscordBoundaryChannel(options: DiscordChatSdkConfig): Cha
       const stopped = AbortSignal.any([signal, disposal.signal]);
       const end = new Promise<void>((resolve) => stopped.addEventListener('abort', () => resolve(), { once: true }));
       let attempt = 0;
+      if (!stopped.aborted) state = 'reconnecting';
       while (!stopped.aborted) {
         let closed = () => {};
         const dropped = new Promise<void>((resolve) => {

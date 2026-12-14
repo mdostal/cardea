@@ -78,6 +78,11 @@ export class FakeDiscordHarness {
     },
   };
 
+  /** Refuses the next connections with this error, or accepts them again. */
+  refuse(error?: Error): void {
+    this.failConnect = error;
+  }
+
   /** Simulates a gateway close (C4.89). */
   closeGateway(reason = 'gateway_closed'): void {
     const close = this.onClose;

@@ -64,7 +64,7 @@ const rowSchema = z.strictObject({
   adapter: z.string(),
   kind: z.enum(['message', 'live']),
   audience: z.enum(['operator_only', 'guests']),
-  state: z.enum(['running', 'failed', 'not_started']),
+  state: z.enum(['running', 'connecting', 'failed', 'not_started']),
   reason: z.string().nullable(),
   sessions_today: z.number().int(),
   label: untrusted(z.string(), { source: 'party' }).nullable(),
