@@ -9,7 +9,7 @@ Every API-enabled operation is mounted at `POST /api/v1/operations/<name>` on th
 Every surface uses the same fixed error body, with a fixed message built from code and never from outside text:
 
 ```json
-{ "error": { "code": "unauthorized | forbidden | confirm_required | invalid_input | rate_limited | unsupported_surface", "message": "..." } }
+{ "error": { "code": "unauthorized | forbidden | confirm_required | invalid_input | rate_limited | unsupported_surface | internal_error", "message": "..." } }
 ```
 
 Example workflow (header files keep tokens out of shell history and process listings):

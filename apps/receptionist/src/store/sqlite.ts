@@ -1,8 +1,9 @@
 // The only file in the repository that imports node:sqlite (D13). The module's stability label may
 // still change and a later Node may rename it; keeping the import here makes that a one-file change.
 // `openSqlite` is the sync driver proof; `openStore` is the Promise-returning Store everything else uses.
-import { closeSync, constants as fsConstants, lstatSync, openSync } from 'node:fs';
+import { closeSync, constants as fsConstants, lstatSync, openSync, statSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue, type StatementSync, constants as sqliteConstants } from 'node:sqlite';
+import { type FileLock, lockFor, StoreLockError } from './file-lock.js';
 
 export interface SqliteHandle {
   /** From `select sqlite_version()`. */
@@ -47,7 +48,9 @@ export function hasSqliteFts5(): boolean {
 /**
  * One SQLite file behind a Promise API. The driver is synchronous and runs inline, so a later move
  * to a worker thread does not change callers. Calls on a Store are serialised: while a transaction
- * runs, other calls on the same Store wait for it to end.
+ * runs, other calls on the same Store wait for it to end. Writes and transactions also wait for those of
+ * every other Store of this process on the same file (file-lock.ts); reads do not. Inside a transaction
+ * only its own handle can write to that file: any other write to it fails at once.
  */
 export interface Store {
   exec(sql: string): Promise<void>;
@@ -98,7 +101,7 @@ export async function openStore(path: string, opts: { applicationId?: number } =
     db.close();
     throw error;
   }
-  return wrap(db, new Serial(), { open: true }, 0);
+  return rootStore(db, path);
 }
 
 /**
@@ -117,7 +120,7 @@ export async function openStoreForReading(path: string, opts: { applicationId: n
     db.close();
     throw error;
   }
-  return wrap(db, new Serial(), { open: true }, 0);
+  return rootStore(db, path);
 }
 
 /** Creates the file with mode 0600 if it does not exist; refuses a symlink or non-file. True when created. */
@@ -158,6 +161,27 @@ function checkApplicationId(db: DatabaseSync, path: string, expected: number, cr
   }
 }
 
+/** True for a failure of the database itself, as opposed to a refusal by the code that uses it. */
+export function isStoreFailure(error: unknown): boolean {
+  return error instanceof StoreLockError || (error as { code?: unknown } | null)?.code === 'ERR_SQLITE_ERROR';
+}
+
+/** The Store callers hold, on the lock its file shares with every other connection of this process. */
+function rootStore(db: DatabaseSync, path: string): Store {
+  // By the file and not its name: a name can be written in several ways, or be given to another file.
+  const { dev, ino } = path === ':memory:' ? { dev: 0, ino: 0 } : statSync(path);
+  memoryStores += path === ':memory:' ? 1 : 0;
+  const { lock, release } = lockFor(path === ':memory:' ? `memory:${memoryStores}` : `${dev}:${ino}`, BUSY_TIMEOUT_MS);
+  return wrap(db, { serial: new Serial(), lock, release }, { open: true }, 0);
+}
+let memoryStores = 0;
+
+/** What a statement given to `get` or `all` does: what is not plainly a read waits its turn as a write. */
+function kindOf(sql: string): 'read' | 'write' {
+  if (/^\s*(select|pragma|explain)\b/i.test(sql)) return 'read';
+  return /^\s*with\b/i.test(sql) && !/\b(insert|update|delete|replace)\b/i.test(sql) ? 'read' : 'write';
+}
+
 /** A promise chain that runs one task at a time. */
 class Serial {
   private tail: Promise<unknown> = Promise.resolve();
@@ -171,21 +195,43 @@ class Serial {
 
 const bind = (params: unknown[] | undefined) => (params ?? []) as SQLInputValue[];
 
+/** What the calls on one connection wait for. */
+interface Queue {
+  serial: Serial;
+  lock: FileLock;
+  release(): void;
+}
+
 /**
- * `depth` 0 is the Store callers hold: its calls queue on `serial`. Depth 1 and deeper are the
- * handles passed to transaction callbacks: they run inside the queued task, and a nested
- * transaction becomes a savepoint. A transaction handle stops working once its transaction ends.
+ * `depth` 0 is the Store callers hold: its calls queue on `serial`, and its writes then on the file.
+ * Depth 1 and deeper are the handles passed to transaction callbacks: they run inside the queued task,
+ * and a nested transaction becomes a savepoint. A transaction handle stops working once its transaction ends.
  */
-function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth: number): Store {
+function wrap(db: DatabaseSync, queue: Queue, state: { open: boolean }, depth: number): Store {
+  const { serial, lock } = queue;
   const live = () => {
     if (!state.open) throw new Error('this store or transaction is closed');
   };
-  const call = <T>(task: () => T): Promise<T> => {
+  /** Why a call on the Store itself cannot wait here: the transaction it would wait for is waiting for it. */
+  const stuck = (): StoreLockError | undefined => {
+    const holder = lock.holder();
+    if (holder === undefined) return undefined;
+    return new StoreLockError(
+      holder.db === db
+        ? 'inside a transaction, use the handle it was given and not the store'
+        : 'inside a transaction, another connection cannot write to the same file',
+    );
+  };
+  const call = <T>(task: () => T, kind: 'read' | 'write' = 'read'): Promise<T> => {
+    const checked = (): T => {
+      live();
+      return task();
+    };
     if (depth === 0) {
-      return serial.run(() => {
-        live();
-        return task();
-      });
+      const holder = lock.holder();
+      if (holder === undefined) return serial.run(kind === 'write' ? () => lock.write(checked) : checked);
+      if (kind === 'write' || holder.db === db) return Promise.reject(stuck());
+      // A read beside the transaction it is asked from: what is queued before it waits for that transaction.
     }
     try {
       live();
@@ -196,10 +242,11 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
   };
 
   return {
-    exec: (sql) => call(() => void db.exec(sql)),
-    get: <T>(sql: string, params?: unknown[]) => call(() => db.prepare(sql).get(...bind(params)) as T | undefined),
-    all: <T>(sql: string, params?: unknown[]) => call(() => db.prepare(sql).all(...bind(params)) as T[]),
-    run: (sql, params) => call(() => ({ changes: Number(db.prepare(sql).run(...bind(params)).changes) })),
+    exec: (sql) => call(() => void db.exec(sql), 'write'),
+    get: <T>(sql: string, params?: unknown[]) =>
+      call(() => db.prepare(sql).get(...bind(params)) as T | undefined, kindOf(sql)),
+    all: <T>(sql: string, params?: unknown[]) => call(() => db.prepare(sql).all(...bind(params)) as T[], kindOf(sql)),
+    run: (sql, params) => call(() => ({ changes: Number(db.prepare(sql).run(...bind(params)).changes) }), 'write'),
     transaction: <T>(fn: (tx: Store) => Promise<T>) => {
       const body = async () => {
         live();
@@ -207,7 +254,7 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
         db.exec(depth === 0 ? 'begin immediate' : `savepoint ${savepoint}`);
         const txState = { open: true };
         try {
-          const result = await fn(wrap(db, serial, txState, depth + 1));
+          const result = await fn(wrap(db, queue, txState, depth + 1));
           db.exec(depth === 0 ? 'commit' : `release ${savepoint}`);
           return result;
         } catch (error) {
@@ -221,7 +268,9 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
           txState.open = false;
         }
       };
-      return depth === 0 ? serial.run(body) : body();
+      if (depth > 0) return body();
+      const refused = stuck();
+      return refused === undefined ? serial.run(() => lock.transaction(db, body)) : Promise.reject(refused);
     },
     vacuumInto: (destPath) =>
       call(() => {
@@ -246,6 +295,7 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
         if (depth !== 0) throw new Error('close the store, not a transaction handle');
         state.open = false;
         db.close();
+        queue.release();
       }),
   };
 }
@@ -256,7 +306,8 @@ function wrap(db: DatabaseSync, serial: Serial, state: { open: boolean }, depth:
  */
 export async function clearWriteAheadLog(db: Store): Promise<boolean> {
   // SQLite waits without giving the process a turn, so it waits briefly and the pauses are ours.
-  await db.exec('pragma busy_timeout = 50');
+  // Asked with `get`, so that it does not queue as a write would.
+  await db.get('pragma busy_timeout = 50');
   try {
     for (let attempt = 0; attempt < 10; attempt++) {
       const row = await db.get<{ busy: number }>('pragma wal_checkpoint(truncate)');
@@ -265,6 +316,6 @@ export async function clearWriteAheadLog(db: Store): Promise<boolean> {
     }
     return false;
   } finally {
-    await db.exec(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    await db.get(`pragma busy_timeout = ${BUSY_TIMEOUT_MS}`);
   }
 }
