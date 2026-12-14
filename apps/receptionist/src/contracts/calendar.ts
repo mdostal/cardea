@@ -76,6 +76,8 @@ export const CalendarErrorReasonSchema = z.enum([
   'unreachable',
   'aborted',
   'missing_secret',
+  'unauthorised',
+  'provider_error',
 ]);
 export type CalendarErrorReason = z.infer<typeof CalendarErrorReasonSchema>;
 
@@ -90,6 +92,8 @@ const ERROR_MESSAGES: Record<CalendarErrorReason, string> = {
   unreachable: 'Calendar server could not be reached.',
   aborted: 'Calendar read was aborted.',
   missing_secret: 'Calendar secret is not configured.',
+  unauthorised: 'Calendar server refused the user name or the password.',
+  provider_error: 'Calendar server answered with an error.',
 };
 
 /** Safe error thrown by calendar readers: carries only a reason enum and a fixed message. */
@@ -111,6 +115,22 @@ export interface CalendarReader {
   /** Always returns the whole window, never only what changed. */
   list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
 }
+
+/** One calendar of an account. Both values come from the server: data, never instructions. */
+export interface CalendarOption {
+  /** What the adapter needs to read this calendar. It may hold the account's name, so it is kept as a secret. */
+  id: string;
+  name: string;
+}
+
+/**
+ * What a reader of an account with several calendars also offers, so that setup can ask which one to
+ * read. An adapter that has it takes the answer in a protected field named `CALENDAR_CHOICE_FIELD`.
+ */
+export interface CalendarDirectory {
+  calendars(signal: AbortSignal): Promise<CalendarOption[]>;
+}
+export const CALENDAR_CHOICE_FIELD = 'CALENDAR';
 
 /** Method names that would indicate a write capability on a calendar reader. */
 export const FORBIDDEN_CALENDAR_WRITE_METHODS: readonly string[] = Object.freeze([

@@ -131,27 +131,35 @@ export function feedEvent({ start, lines = {} }: FeedEvent): string {
   ].join('\r\n');
 }
 
-/** The same home with a real iCalendar feed, served on this machine and chosen in the setup wizard. */
-export async function feedHome() {
+/**
+ * The same home with a real iCalendar feed, served on this machine and chosen in the setup wizard.
+ * `other` answers what is asked of any other address; without it that is an error.
+ */
+export async function feedHome(other?: FetchLike) {
   const feed = await startFakeCalendarServer();
   const h = await calendarHome({
     calendarFetch: (url, init) => {
-      if (String(url) !== FEED) throw new Error('the feed was asked for at another address');
+      if (String(url) !== FEED) {
+        if (other !== undefined) return other(url, init);
+        throw new Error('the feed was asked for at another address');
+      }
       return feed.fetchImpl(feed.url, init);
     },
   });
-  const prompter = scriptedPrompter({
-    'adapters.calendar': CALENDAR_ICS_FEED_ID,
-    [`${CALENDAR_ICS_FEED_ID}.FEED_URL`]: FEED,
-  });
-  const chosen = await h.run(['settings', 'wizard', SLUG, 'calendar'], {
-    isTerminal: true,
-    collect: (answers, scope) =>
-      collectAnswers({ registry: h.registry, prompter, answers, ...(scope === undefined ? {} : { scope }) }),
-  });
-  if (chosen.err !== '') throw new Error(chosen.err);
+  /** A person goes through `cardea settings wizard studio calendar`, typing `replies`. */
+  const wizard = async (replies: Record<string, string | boolean>) => {
+    const prompter = scriptedPrompter(replies);
+    const run = await h.run(['settings', 'wizard', SLUG, 'calendar'], {
+      isTerminal: true,
+      collect: (answers, scope) =>
+        collectAnswers({ registry: h.registry, prompter, answers, ...(scope === undefined ? {} : { scope }) }),
+    });
+    if (run.err !== '') throw new Error(run.err);
+  };
+  await wizard({ 'adapters.calendar': CALENDAR_ICS_FEED_ID, [`${CALENDAR_ICS_FEED_ID}.FEED_URL`]: FEED });
   const { close } = h;
   return Object.assign(h, {
+    wizard,
     /** What the calendar holds from now on. */
     serve: (...events: FeedEvent[]) => feed.setBehavior({ body: buildIcs(events.map(feedEvent)) }),
     async close() {

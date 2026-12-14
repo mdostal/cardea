@@ -6,7 +6,7 @@
 // No output holds a secret.
 import { z } from 'zod';
 import { isKeepPeriod, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
-import { PRIVATE_CALENDAR_KEY } from '../../wizard/calendar-read.js';
+import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
   ANSWERS_NEVER_SAY_KEY,
   ANSWERS_SECTION,
@@ -292,7 +292,7 @@ function calendarAsked(input: Readonly<Record<string, unknown>>): string {
       : typeof address === 'string'
         ? [`Invitations are the events that invite ${JSON.stringify(address)}.`]
         : []),
-    ...(answers[PRIVATE_CALENDAR_KEY] === true ? ['The calendar may be on this machine or a private network.'] : []),
+    ...(allowsPrivateCalendar(answers) ? ['The calendar may be on this machine or a private network.'] : []),
   ];
   return asked.map((line) => ` ${line}`).join('');
 }
