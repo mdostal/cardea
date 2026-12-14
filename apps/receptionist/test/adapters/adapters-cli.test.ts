@@ -68,7 +68,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(11);
+    expect(capabilities).toHaveLength(12);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -183,7 +183,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'translation',
       'embeddings',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(11);
+    expect(new Set(CAPABILITY_IDS).size).toBe(12);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);
