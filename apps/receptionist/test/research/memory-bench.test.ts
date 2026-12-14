@@ -1,0 +1,104 @@
+// M6.40: the memory test of scripts/research runs whole with a fake model, so that it does not rot.
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { LlmRequest } from '@cardea/conversation';
+import * as engine from '@cardea/conversation';
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { CALLERS_FILE, historyOf, MODULES, runBench } from '../../../../scripts/research/memory-bench.mjs';
+import * as adapters from '../../src/adapters/index.js';
+import * as memoryWriter from '../../src/calls/memory-writer.js';
+import * as sqliteStore from '../../src/calls/sqlite-store.js';
+import * as program from '../../src/cli/program.js';
+import * as services from '../../src/cli/services.js';
+import * as main from '../../src/core/main.js';
+import * as contactId from '../../src/knowledge/contact-id.js';
+import * as operations from '../../src/operations/index.js';
+import * as contactSalt from '../../src/store/contact-salt.js';
+import * as storage from '../../src/store/storage.js';
+
+const modules = {
+  adapters,
+  contactId,
+  contactSalt,
+  main,
+  memoryWriter,
+  operations,
+  program,
+  services,
+  sqliteStore,
+  storage,
+};
+const data = JSON.parse(readFileSync(CALLERS_FILE, 'utf8'));
+const out = mkdtempSync(join(tmpdir(), 'cardea-bench-test-'));
+afterAll(() => rmSync(out, { recursive: true, force: true }));
+
+const textOf = (req: LlmRequest<unknown>, origin: string): string =>
+  req.input.context.flatMap((part) => (part.type === 'text' && part.origin === origin ? [part.text] : [])).join('\n');
+
+/** Writes one line about the assistant on the card, repeats a reference it is given, and judges by the words. */
+const fake = {
+  id: 'llm.openai-compatible',
+  async generate(req: LlmRequest<unknown>) {
+    const remembered = textOf(req, 'memory');
+    const assistant = /ask for my assistant, (\w+)/.exec(textOf(req, 'party'))?.[1];
+    const line = { op: 'add', line: 0, kind: 'contact', name: 'assistant', by: 'the caller', on: '' };
+    const answer = /Right answer: (.*)/.exec(textOf(req, 'system_notice'))?.[1];
+    const known = [/assistant[^.]*?([A-Z]\w+)\b/.exec(remembered)?.[1], ...(remembered.match(/[A-E]\d{4}/g) ?? [])];
+    const value = [
+      { changes: assistant === undefined ? [] : [{ ...line, value: assistant }] },
+      { right: answer !== undefined && textOf(req, 'party').includes(answer) },
+      { say: `I noted ${known.filter(Boolean).slice(0, 8).join(', ')}.`, action: null, facts: {} },
+    ].find((one) => req.schema.safeParse(one).success);
+    return { value, usage: { inputTokens: 100, outputTokens: 10 }, finishReason: 'stop', model: 'fake' };
+  },
+};
+
+describe('the memory bench (M6.40)', () => {
+  it('has five callers with 40 calls, some of them long, and 45 questions in two wordings', () => {
+    expect(Object.keys(modules).sort()).toEqual(Object.keys(MODULES).sort());
+    const all = data.callers.map((_: unknown, index: number) => historyOf(data, index));
+    for (const { calls } of all) {
+      expect(calls).toHaveLength(40);
+      const sizes = calls.map(({ turns }: { turns: { text: string }[] }) => turns.map((t) => t.text).join('').length);
+      expect(sizes.filter((size: number) => size > 4000)).toHaveLength(data.long_calls.length);
+    }
+    const questions = all.flatMap((one: ReturnType<typeof historyOf>) => one.questions);
+    expect(questions.filter(({ words }: { words: string }) => words === 'other')).toHaveLength(45);
+    expect(questions).toHaveLength(90);
+  });
+
+  it('runs on two callers and writes the table and the JSON without network', async () => {
+    const written = await runBench({
+      modules,
+      engine,
+      z,
+      data: { ...data, callers: data.callers.slice(0, 2) },
+      answers: [
+        'adapters.llm: llm.openai-compatible',
+        'llm.openai-compatible.baseUrl: "http://127.0.0.1:9/v1"',
+        'llm.openai-compatible.model: llama3.2',
+      ],
+      adapters: adapters.ADAPTERS.map((adapter) =>
+        adapter.id === fake.id ? { ...adapter, create: async () => fake } : adapter,
+      ),
+      sets: 1,
+      price: [1, 2],
+      out,
+    });
+    const [set] = written.sets;
+    expect(set?.rows).toHaveLength(36);
+    expect(set?.numbers).toMatchObject({ card_updates: { done: 80 }, tokens: { cards: { calls: 80, input: 8000 } } });
+    const right = set?.rows.filter((row) => row.right) ?? [];
+    // From the card, and from the search of the earlier calls.
+    expect(right.some((row) => row.kind === 'early')).toBe(true);
+    expect(right.some((row) => row.kind === 'detail')).toBe(true);
+    expect(right.every((row) => row.given)).toBe(true);
+    expect(set?.rows.some((row) => !row.right)).toBe(true);
+
+    expect(readdirSync(out).sort()).toEqual(['results.json', 'results.md']);
+    expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(36);
+    expect(readFileSync(join(out, 'results.md'), 'utf8')).toMatch(/\| Right, in other words \| \d+\/18 /);
+  }, 60_000);
+});
