@@ -62,7 +62,10 @@ function activeAccountRules(settings: AccountSettings): AccountRules | undefined
 
 function renderValue(value: unknown): string {
   const raw = typeof value === 'string' ? value : JSON.stringify(value);
-  const cleaned = (raw ?? '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = (raw ?? '')
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return cleaned.length > ACCOUNT_VALUE_MAX_CHARS ? cleaned.slice(0, ACCOUNT_VALUE_MAX_CHARS) : cleaned;
 }
 
