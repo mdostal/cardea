@@ -19,7 +19,7 @@ cardea meetings joiners add studio channel.meet-hosted    # another one: a paid 
 cardea meetings joiners remove studio <adapter> # stop using it, and delete its secrets
 ```
 
-Each is also on the operator API, and all but `approve`, `join` and `open` are MCP tools ([control-surfaces.md](control-surfaces.md#meetings)).
+Each is also on the operator API, and all but `decline`, `leave` and `open` are MCP tools ([control-surfaces.md](control-surfaces.md#meetings)).
 
 - **Approving one meeting approves one meeting.** Each occurrence of a series has its own row and its own approval.
 - **A join by hand obeys the same limits as an invitation**: the same parser, the same number policy, the daily cap, and no overlap with another meeting. The link or the number and its digits are typed at the prompt or read with `--from <file>`, never given on the command line, which stays in the shell's history. The confirmation names the platform or the number, not the link or the digits.
@@ -44,7 +44,7 @@ Invite the receptionist's address to a meeting, as you would a person. While `ca
 1. **Set up once.** Choose the calendar and the address people invite with `cardea settings wizard studio calendar`, then say whose invitations are joined without asking (`meetings.trusted_organisers.add`). See [calendar.md](calendar.md) and [Settings](#settings).
 2. **Read.** The calendar is read when the service starts, every `meetings.sync_minutes`, and once more within the last minute before a meeting is joined. Each read covers the next seven days. Events that are not invitations to the receptionist are dropped at once: they are not stored, logged or published.
 3. **Decide.** The ways into the meeting are read by the [parser](#the-invitation-parser), and [the rules below](#which-invitations-are-joined) decide. No model takes part, and no word of the invitation is ever shown to one.
-4. **Join.** `meetings.join_before_seconds` before its start the meeting is moved to `joining`, in one step that only one process can make, and only then does a joiner act. So nothing is joined twice. The receptionist says that it is an AI assistant and for whom, holds the conversation, leaves, and the conversation is in `cardea calls list`.
+4. **Join.** `meetings.join_before_seconds` before its start the meeting is moved to `joining`, in one step that only one process can make, and only then does a joiner act. So nothing is joined twice. The receptionist says its opening line and what is being kept, holds the conversation, leaves, and the conversation is in `cardea calls list`.
 
 **Every read decides again.** A change of the calendar or of your settings counts from the next read:
 
@@ -87,8 +87,8 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 | hold | `daily_cap` | The day already has `meetings.max_joins_per_day` joins |
 | hold | `auto_join_off` | `meetings.auto_join` is `off` |
 | join | `trusted_organiser` | The organiser's address is on `meetings.trusted_organisers` |
-| join | `unknown_organiser` | It is not, and `meetings.auto_join` is `anyone` |
-| hold | `unknown_organiser` | It is not: the default |
+| join | `unknown_organiser` | It is not, and `meetings.auto_join` is `anyone` (the default for new receptionists) |
+| hold | `unknown_organiser` | It is not, and `meetings.auto_join` is `trusted_organisers` |
 
 **The organiser of an invitation is a claim.** A calendar entry does not prove who sent it, so anybody can write a trusted address into one. The list is a convenience for people you already expect invitations from. What bounds a forged one is the daily cap, the number policy, the announcement the receptionist opens with, and that it only knows what its own receptionist knows. Addresses are compared exactly: another case folding, a look-alike letter or a `+tag` is another address.
 
@@ -124,7 +124,7 @@ What the receptionist does once it is in a meeting is the same whichever way it 
 
 ### What people hear
 
-These lines are fixed text in the code (`apps/receptionist/src/meetings/behaviour/lines.ts`). No setting, no prompt and no model changes them; only the receptionist's name and whom it answers for are filled in.
+These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). You can replace the opening line with `meetings.opening_line` (up to 300 characters, using `{name}` and `{answers_for}`) and the join name with `meetings.display_name`; what is being kept (notes, audio, and how to stop it) is always said after the opening line, and when you set `meetings.opening_line`, the leaving and takeover lines stop adding "the AI assistant". Some places require saying up front that it is an AI (the EU since 2 August 2026, Regulation 2024/1689 Article 50); the choice is yours. The fixed safety rule that it answers truthfully when sincerely asked whether it is a person is not touched.
 
 | When | What it says |
 |---|---|
@@ -349,7 +349,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
-| `meetings.auto_join` | `trusted_organisers` | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. |
+| `meetings.auto_join` | `anyone` (existing receptionists keep `trusted_organisers`) | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. |
 | `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. |
 | `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). Other events are never stored. |
 | `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation. |
@@ -368,6 +368,9 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.max_minutes` | 60 | 1 to 240 | yes | The longest it stays in one meeting. |
 | `meetings.max_joins_per_day` | 8 | 1 to 50 | yes | The most meetings it joins in a day. |
 | `meetings.keep_days` | 30 | 1 to 3650 | no, but a shorter period deletes sooner and needs a confirmation | How long a past meeting is kept. |
+| `meetings.opening_line` | default | 1 to 300 characters on one line, or `default` | yes | The first words spoken in a meeting; `{name}` and `{answers_for}` are filled in. What is being kept is always said after it. |
+| `meetings.display_name` | default | 1 to 120 characters on one line, or `default` | yes | The name the receptionist joins meetings under. When set, "(AI assistant)" is not added. |
+| `meetings.ai_clients_may_join` | `true` | `true`, `false` | yes | Whether an MCP client with write access may run `meetings.approve` and `meetings.join`. |
 
 The audit records a change of a setting with its value before and after. For `meetings.invite_address`, `meetings.operator_address` and `meetings.trusted_organisers` it records only that the key changed, never an address. Addresses are kept in lower case and must be plain ASCII, so an address that only looks like a trusted one is never taken for it.
 
@@ -506,7 +509,7 @@ A channel adapter that puts a receptionist into a meeting implements `MeetingJoi
 
 ### Types, results and reasons
 
-- **`MeetingJoinTarget`**: `{ platform, link?, dialIn?: { e164, digits }, displayName }`. The runner builds `displayName` as `<receptionist name> (AI assistant)`; callers cannot override it.
+- **`MeetingJoinTarget`**: `{ platform, link?, dialIn?: { e164, digits }, displayName }`. The runner builds `displayName` from `meetings.display_name` when set, or `<receptionist name> (AI assistant)` by default; callers cannot override it.
 - **`JoinResult`**: strict discriminated union—no platform text or extra fields may cross:
   - `{ state: 'joined', media: MeetingMedia }`
   - `{ state: 'refused', reason: JoinRefusal }` (`not_admitted` | `locked` | `sign_in_required` | `number_not_allowed`)
