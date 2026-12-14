@@ -1,7 +1,7 @@
 id: d4-calendar-calcom
 epic: cardea-s4-daily-use
 title: 'Calendar adapter: Cal.com'
-status: pending
+status: done
 complexity: medium
 methodology: bdd
 depends_on: []

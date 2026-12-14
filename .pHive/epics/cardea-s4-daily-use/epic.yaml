@@ -1,6 +1,6 @@
 name: cardea-s4-daily-use
 title: "Ready for daily use: Cal.com and Calendly, booking on a call, and the defaults the operator chose"
-status: planned
+status: in_progress   # d4-calendar-calcom and d4-calendar-calendly merged 2026-12-14
 target_codebase: .
 methodology: bdd
 depends_on_epic: cardea-s2-meetings
@@ -22,7 +22,10 @@ grill:
   - {challenge: "Joining from anyone lets a stranger spend the operator's money.", answer: "The limits per day and per meeting stay, and both are settings."}
   - {challenge: "Not saying it is an AI could break a law where the operator works.", answer: "The wizard says so in one sentence; it still answers truthfully when asked (D52)."}
   - {challenge: "Yes as the recording default records people who did not agree.", answer: "The notice cannot be turned off, 'stop recording' works, and silence in setup turns nothing on."}
+operator_questions:
+  - {id: Q1, question: "When a fitting caller picks a time, does it book at once or wait for approval?", recommended: "Wait for approval first, then switch booking.mode to book. Decided: pending"}
 deferred:
+  - "Several calendars kept from double-booking, and an assistant for each: their own epics (D57)"
   - "Mnemosyne as a receptionist's memory: needs forgetting a person, exact lookup and separation first (D53)"
   - "LinkedIn and Gmail adapters: after the study (D54)"
   - "Moving or cancelling a booking on a caller's request"
