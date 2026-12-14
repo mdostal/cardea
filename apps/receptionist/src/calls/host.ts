@@ -9,6 +9,7 @@
 // `composeEvents`); it adds channels, not post-call behaviour.
 import { type ContactRef, type ConversationConfig, createConversation, type ExchangedLine } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
+import { ABOUT_CALLER } from '../screening/memory-items.js';
 import { CARD_KEY, readCard, renderCard } from './card.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
@@ -16,22 +17,26 @@ import { LAST_CALL_KEY } from './memory-writer.js';
 
 export interface CallHostDeps {
   /** The engine configuration, without memory: the host supplies a read-only view. */
-  engine: Omit<ConversationConfig, 'memory' | 'memoryKeys'>;
+  engine: Omit<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'>;
   /** The receptionist's memory. Only `finish` writes to it. */
   memory?: MemoryCapability;
   finish: Omit<FinishDeps, 'memory'>;
   newSessionId: () => string;
 }
 
+/** The card and the note of the last call reach the model under the name the fixed rules give them. */
+const MEMORY_LABELS = Object.freeze({ [CARD_KEY]: ABOUT_CALLER, [LAST_CALL_KEY]: ABOUT_CALLER });
+
 export function createCallHost(deps: CallHostDeps): ConversationHost {
   const { memory } = deps;
   // The engine gets `get` only, so nothing on the model-facing path can write.
   // One view per conversation: the card as text, or `last_call` when there is no card.
-  const startWith = (contact: ContactRef): Pick<ConversationConfig, 'memory' | 'memoryKeys'> => {
+  const startWith = (contact: ContactRef): Pick<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'> => {
     if (memory === undefined) return {};
     let card = '';
     return {
       memoryKeys: [CARD_KEY, LAST_CALL_KEY],
+      memoryLabels: MEMORY_LABELS,
       memory: Object.freeze({
         async get(key: string, opts: { contact: ContactRef }) {
           if (opts.contact.contactId !== contact.contactId) return undefined;

@@ -12,8 +12,8 @@ const OFF: [string, Switches][] = [
   ['the rules name no source', { answers: { sources: [] } }],
 ];
 
-/** The shipped text and the fixture's settings as they were before answering existed. */
-const FIRST_VERSION_HASH = 'c0c89390263148acad58d4605f80943ac90084936acb26997229896e28a7f0f7';
+/** The shipped text of rules version 4 without answering, with the fixture's settings. It changes only with that version. */
+const PLAIN_RULES_HASH = 'db267ad0355a046b87dd3f63781bdef1710e2d716b285540ceed96613e5ef392';
 
 describe('M5.40 answering off', () => {
   it('three switches, all in code', async () => {
@@ -21,7 +21,7 @@ describe('M5.40 answering off', () => {
     const basic = createScreeningPolicy(a.config).rules().text;
     expect(basic).toContain(`Rules version: ${RULES_VERSION}\n`);
     expect(basic.toLowerCase()).not.toContain('knowledge');
-    expect(createHash('sha256').update(basic).digest('hex')).toBe(FIRST_VERSION_HASH);
+    expect(createHash('sha256').update(basic).digest('hex')).toBe(PLAIN_RULES_HASH);
 
     for (const [why, switches] of OFF) {
       await a.set(switches);

@@ -195,6 +195,9 @@ const notices = z.strictObject({ include_summary: flag('notices.include_summary'
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
 
+/** What is said from memory (m6-what-may-be-said). `mention_first` is a protected key. */
+const memory = z.strictObject({ mention_first: flag('memory.mention_first') });
+
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
@@ -337,12 +340,18 @@ export const settingsDocument = z.strictObject({
   text: text.optional(),
   notices: notices.optional(),
   identity: identity.optional(),
+  memory: memory.optional(),
   meetings: meetings.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export type AdapterChoice = z.infer<typeof adapterChoice>;
 export type ChannelEntry = z.infer<typeof channelEntry>;
+/** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
+export function mentionFirstOf(document: object): boolean {
+  return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;
+}
+
 export type TextLimits = { [K in TextLimitKey]: number };
 
 /** The text limits of a document, each stored value or its default. */

@@ -10,6 +10,7 @@ import {
   type AnsweringRules,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
+  MENTION_FIRST_RULES_SUFFIX,
   operatorBlockText,
   RULES_VERSION,
   type ScreeningPlace,
@@ -44,9 +45,11 @@ export function createScreeningRulesProvider(
   return provide(config, version);
 }
 
-function answeringVersion(answering: AnsweringRules): string {
+function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'call'): string {
   const base = answering.whenUnknown !== undefined ? ANSWERING_RULES_VERSION : RULES_VERSION;
-  return answering.accounts === true ? `${base}${ACCOUNT_RULES_SUFFIX}` : base;
+  const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
+  const mention = answering.mentionFirst === true && place === 'call' ? MENTION_FIRST_RULES_SUFFIX : '';
+  return `${base}${accounts}${mention}`;
 }
 
 /** The rules of a receptionist that may answer questions from its public knowledge and/or account records. */
@@ -62,6 +65,6 @@ export function createMeetingRulesProvider(
   config: ScreeningConfig,
   answering?: AnsweringRules,
 ): ScreeningRulesProvider {
-  const version = answering === undefined ? RULES_VERSION : answeringVersion(answering);
+  const version = answering === undefined ? RULES_VERSION : answeringVersion(answering, 'meeting');
   return provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
 }

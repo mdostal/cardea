@@ -38,6 +38,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'safety.operator_segments            none',
         'notices.include_summary             false',
         'identity.self_pairing               false',
+        'memory.mention_first                false',
         'text.idle_minutes                   30',
         'text.messages_per_minute            20',
         'text.sessions_per_contact_day       10',
