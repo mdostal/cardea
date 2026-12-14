@@ -18,7 +18,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `channel` | application | How a conversation reaches the other party. | none (one on paper, below) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech` |
-| `calendar` | application | Reading and writing a calendar. | none |
+| `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.ics-feed` |
 | `email` | application | Sending and reading mail. | none |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.

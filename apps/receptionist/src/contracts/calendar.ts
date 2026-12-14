@@ -1,0 +1,152 @@
+// The read half of the `calendar` capability contract (j3-calendar-contract-ics, plan section 4.5, D17, D24).
+//
+// Read only: no write method exists on this contract. Cardea never accepts, declines, creates or
+// edits calendar events. Every text field (`summary`, `description`, `location`, `organiser`,
+// `attendees`) is untrusted data from outside.
+import { z } from 'zod';
+
+/** Status of one calendar event occurrence. */
+export const CalendarEventStatusSchema = z.enum(['confirmed', 'tentative', 'cancelled']);
+export type CalendarEventStatus = z.infer<typeof CalendarEventStatusSchema>;
+
+/** An email or calendar address on an event (untrusted data). */
+export const CalendarAddressSchema = z.strictObject({
+  address: z.string().min(1),
+});
+export type CalendarAddress = z.infer<typeof CalendarAddressSchema>;
+
+/** Structured conference entry where the provider supplies one (untrusted data). */
+export const CalendarConferenceEntrySchema = z.strictObject({
+  kind: z.enum(['link', 'phone']),
+  value: z.string().min(1),
+  digits: z.string().min(1).optional(),
+});
+export type CalendarConferenceEntry = z.infer<typeof CalendarConferenceEntrySchema>;
+
+/** Untrusted text fields of a calendar event. */
+export const CalendarEventTextSchema = z.strictObject({
+  summary: z.string(),
+  description: z.string(),
+  location: z.string(),
+});
+export type CalendarEventText = z.infer<typeof CalendarEventTextSchema>;
+
+/** One calendar event occurrence. `uid` + `originalStart` name one occurrence, also after it moved. */
+export const CalendarEventSchema = z.strictObject({
+  uid: z.string().min(1),
+  originalStart: z.iso.datetime(),
+  start: z.iso.datetime(),
+  end: z.iso.datetime(),
+  status: CalendarEventStatusSchema,
+  sequence: z.number().int().min(0),
+  organiser: CalendarAddressSchema.optional(),
+  attendees: z.array(CalendarAddressSchema),
+  text: CalendarEventTextSchema,
+  conference: z.array(CalendarConferenceEntrySchema).optional(),
+});
+export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
+
+/** A closed time window of UTC instants for `CalendarReader.list`. */
+export const CalendarWindowSchema = z.strictObject({
+  from: z.iso.datetime(),
+  to: z.iso.datetime(),
+});
+export type CalendarWindow = z.infer<typeof CalendarWindowSchema>;
+
+/** Result of `CalendarReader.list`: always the whole window, never only what changed. */
+export const CalendarListResultSchema = z.strictObject({
+  events: z.array(CalendarEventSchema),
+  complete: z.boolean(),
+  skipped: z.number().int().min(0),
+});
+export type CalendarListResult = z.infer<typeof CalendarListResultSchema>;
+
+/**
+ * Failure reasons a `CalendarReader` may throw via `CalendarReadError`.
+ * Fixed enum only: no response body, URL or secret text ever enters the error.
+ */
+export const CalendarErrorReasonSchema = z.enum([
+  'timeout',
+  'size_cap',
+  'redirect_blocked',
+  'insecure_url',
+  'private_address',
+  'invalid_calendar',
+  'http_error',
+  'unreachable',
+  'aborted',
+  'missing_secret',
+]);
+export type CalendarErrorReason = z.infer<typeof CalendarErrorReasonSchema>;
+
+const ERROR_MESSAGES: Record<CalendarErrorReason, string> = {
+  timeout: 'Calendar read timed out.',
+  size_cap: 'Calendar response exceeded the size cap.',
+  redirect_blocked: 'Calendar redirect to another host was refused.',
+  insecure_url: 'Calendar address must use https.',
+  private_address: 'Calendar address points to a private or loopback host.',
+  invalid_calendar: 'Calendar response could not be parsed as a calendar.',
+  http_error: 'Calendar server returned an HTTP error.',
+  unreachable: 'Calendar server could not be reached.',
+  aborted: 'Calendar read was aborted.',
+  missing_secret: 'Calendar secret is not configured.',
+};
+
+/** Safe error thrown by calendar readers: carries only a reason enum and a fixed message. */
+export class CalendarReadError extends Error {
+  readonly reason: CalendarErrorReason;
+
+  constructor(reason: CalendarErrorReason) {
+    super(ERROR_MESSAGES[reason]);
+    this.name = 'CalendarReadError';
+    this.reason = reason;
+  }
+}
+
+/**
+ * The read-only calendar contract (plan section 4.5).
+ * No write method exists on this interface.
+ */
+export interface CalendarReader {
+  /** Always returns the whole window, never only what changed. */
+  list(window: CalendarWindow, signal: AbortSignal): Promise<CalendarListResult>;
+}
+
+/** Method names that would indicate a write capability on a calendar reader. */
+export const FORBIDDEN_CALENDAR_WRITE_METHODS: readonly string[] = Object.freeze([
+  'create',
+  'createEvent',
+  'update',
+  'updateEvent',
+  'delete',
+  'deleteEvent',
+  'remove',
+  'removeEvent',
+  'accept',
+  'decline',
+  'tentative',
+  'respond',
+  'rsvp',
+  'patch',
+  'put',
+  'post',
+  'write',
+  'insert',
+  'cancel',
+]);
+
+/** Returns the first forbidden write method name found on `reader`, or `undefined` if read-only. */
+export function findCalendarWriteMethod(reader: unknown): string | undefined {
+  if (typeof reader !== 'object' || reader === null) return undefined;
+  const proto = Object.getPrototypeOf(reader) as object | null;
+  const keys = new Set<string>([
+    ...Object.keys(reader),
+    ...(proto && proto !== Object.prototype ? Object.getOwnPropertyNames(proto) : []),
+  ]);
+  for (const name of FORBIDDEN_CALENDAR_WRITE_METHODS) {
+    if (keys.has(name) && typeof (reader as Record<string, unknown>)[name] === 'function') {
+      return name;
+    }
+  }
+  return undefined;
+}

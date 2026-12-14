@@ -22,8 +22,10 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../adapters/calendar/ics-feed/index.js';
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { CalendarReadError } from '../contracts/calendar.js';
 import { writeAudit } from '../log/audit.js';
 import type { Logger } from '../log/logger.js';
 import type {
@@ -33,6 +35,8 @@ import type {
   AdapterListEntry,
   AdapterServices,
 } from '../operations/types.js';
+import { meetingsOf } from '../settings/schema.js';
+import { receptionistSettings } from '../settings/service.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage, linkScopeStorage } from '../store/storage.js';
@@ -288,7 +292,53 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
           continue;
         }
         try {
-          targets.push(runtime.access.doctorTarget(row, adapter));
+          const target = runtime.access.doctorTarget(row, adapter);
+          targets.push(target);
+          if (capability === 'calendar') {
+            // Offline calendar checks (J3.26, J3.131): address well-formed and invite_address set when select is attendee.
+            if (adapter.id === CALENDAR_ICS_FEED_ID) {
+              const scopedSecrets = createScopedSecrets({
+                scopeId: row.slug,
+                adapterId: adapter.id,
+                specs: adapter.secrets,
+                backend: target.backend,
+              });
+              const rawSecret = (await scopedSecrets.get(ICS_FEED_SECRET_NAME))?.reveal();
+              if (rawSecret) {
+                try {
+                  parseFeedUrl(rawSecret, {
+                    allowPrivate: Boolean((choice.settings as Record<string, unknown> | undefined)?.allowPrivate),
+                  });
+                } catch (err) {
+                  const reason = err instanceof CalendarReadError ? err.reason : 'insecure_url';
+                  findings.push({
+                    receptionist: row.slug,
+                    adapter: adapter.id,
+                    level: 'fail',
+                    message: `${adapter.id}: stored feed address is not well formed (${reason}).`,
+                    fix: `Run the calendar setup wizard for ${row.slug} to store a valid https feed address.`,
+                  });
+                }
+              }
+            }
+            try {
+              const stored = await receptionistSettings(home, row.slug);
+              if (stored.ok) {
+                const meetings = meetingsOf(stored.settings.document);
+                if (meetings.select === 'attendee' && !meetings.invite_address) {
+                  findings.push({
+                    receptionist: row.slug,
+                    adapter: adapter.id,
+                    level: 'fail',
+                    message: `${adapter.id}: meetings.select is 'attendee' but meetings.invite_address is not set.`,
+                    fix: `Run cardea settings set ${row.slug} meetings.invite_address <address> (or set meetings.select every_event).`,
+                  });
+                }
+              }
+            } catch {
+              // Settings file check is handled elsewhere; never throw from doctor.
+            }
+          }
         } catch (error) {
           findings.push({
             receptionist: row.slug,
