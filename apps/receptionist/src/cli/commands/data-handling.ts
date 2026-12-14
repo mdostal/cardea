@@ -61,7 +61,7 @@ export function registerCommands(program: Command): void {
     arguments: [SLUG],
     options: [
       { flags: '--phone <number>', field: 'phone', description: 'the caller phone number' },
-      { flags: '--keys <keys>', field: 'keys', description: 'comma-separated account keys to read' },
+      { flags: '--fields <names>', field: 'keys', description: 'comma-separated account keys to read' },
     ],
   });
   registerOperationCommand(account, memoryAccountImportOperation, {

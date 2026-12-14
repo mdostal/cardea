@@ -88,12 +88,12 @@ export function registerCommands(program: Command): void {
         description: 'accounts: minimum caller assurance (carrier_attested or verified)',
       },
       {
-        flags: '--keys <keys>',
+        flags: '--fields <names>',
         field: 'keys',
         description: 'accounts: allowed account keys (comma-separated, up to 20), or none',
       },
-      { flags: '--key-add <key>', field: 'key_add', description: 'accounts: add one allowed account key' },
-      { flags: '--key-remove <key>', field: 'key_remove', description: 'accounts: remove one allowed account key' },
+      { flags: '--add-field <name>', field: 'key_add', description: 'accounts: add one allowed account key' },
+      { flags: '--remove-field <name>', field: 'key_remove', description: 'accounts: remove one allowed account key' },
     ],
   });
 
