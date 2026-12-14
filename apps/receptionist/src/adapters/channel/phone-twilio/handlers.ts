@@ -34,6 +34,7 @@ import {
   type LiveConversation,
   type MessageAfterForward,
   OPERATOR_ENDED,
+  type PublicHttpHandler,
   type PublicRequest,
   type PublicResponse,
   type PublicSocket,
@@ -45,6 +46,8 @@ import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
 import type { RelayEnd, RelayLog, RelaySocket, RelayTimers } from '../../voice-runtime/carrier-speech/session.js';
+import { createMeetingLegs, type MeetingDialConfig, type MeetingLegs } from './meeting.js';
+import type { CallOwner, CallOwners } from './owners.js';
 import type { PhoneTwilioSettings } from './settings.js';
 import {
   type FormParams,
@@ -191,6 +194,10 @@ export interface PhoneCallDeps {
   /** Receives failures, never request content. */
   log?: RelayLog;
   reports?: PhoneCallReports;
+  /** What joining a meeting by its dial-in number needs; absent, the channel joins none. */
+  meetings?: MeetingDialConfig;
+  /** The calls of this receptionist's other channel instances, shared by all of them. */
+  owners?: CallOwners;
 }
 
 type Phase = 'answered' | 'talking' | 'handoff' | 'dialing' | 'bridged' | 'fallback_wait' | 'fallback' | 'ending';
@@ -227,9 +234,11 @@ interface Call {
 
 export interface PhoneCalls {
   readonly routeHandlers: RouteHandlers;
+  /** Joining meetings by their dial-in number. */
+  readonly meetings: Pick<MeetingLegs, 'abilities' | 'canJoin' | 'join' | 'leave'>;
   forward: LiveChannelAdapter['forward'];
   forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
-  /** Calls in the table now. */
+  /** Calls in the table now, and calls to meetings. */
   activeCalls(): number;
   /** Refuses new calls from now on and returns at once; the calls in the table go on. */
   refuse(): void;
@@ -277,6 +286,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
   const waitingSockets = new Set<{ socket: PublicSocket; deadline: number }>();
   let draining = false;
   let sweeper: unknown;
+  let letRuntimeGo: (() => void) | undefined;
 
   const warn = (error: unknown, msg: string): void => {
     log.warn({ err: error instanceof Error ? error.message : String(error) }, msg);
@@ -291,6 +301,13 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     } else if (!busy && sweeper !== undefined) {
       deps.timers.clearInterval(sweeper);
       sweeper = undefined;
+    }
+    // While a call is up the speech runtime must take its next session, also when it is being replaced.
+    const inUse = calls.size > 0 || meetings.active() > 0;
+    if (inUse && letRuntimeGo === undefined) letRuntimeGo = runtime.hold();
+    else if (!inUse && letRuntimeGo !== undefined) {
+      letRuntimeGo();
+      letRuntimeGo = undefined;
     }
   };
 
@@ -307,12 +324,14 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
       done,
       release() {
         if (calls.get(callSid) === call) calls.delete(callSid);
+        deps.owners?.release(callSid, self);
         call.deadline = undefined;
         resolveDone();
         tend();
       },
     };
     calls.set(callSid, call);
+    deps.owners?.claim(callSid, self);
     tend();
     return call;
   };
@@ -510,6 +529,12 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     hand: (deliver: (text: string) => void) => void,
   ): Promise<void> => {
     const decoded = decodeInbound(setupText);
+    if (decoded.ok && decoded.message.type === 'setup') {
+      const { callSid } = decoded.message;
+      const owner = deps.owners?.of(callSid);
+      if (owner !== undefined && owner !== self) return owner.relay(socket, setupText, hand);
+      if (meetings.takeRelay(callSid, socket, setupText, hand)) return;
+    }
     const call = decoded.ok && decoded.message.type === 'setup' ? calls.get(decoded.message.callSid) : undefined;
     const host = deps.host();
     if (call === undefined || host === undefined || (call.phase !== 'answered' && call.phase !== 'fallback_wait')) {
@@ -839,25 +864,80 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     return startFallback(call, auth.base, req.routeId, PHONE_ROUTES.dialResult);
   };
 
+  // --- meetings ----------------------------------------------------------------
+
+  const meetings = createMeetingLegs({
+    config: deps.meetings,
+    ownNumber: settings.numberE164,
+    whisperAccept: settings.whisperAccept,
+    runtime,
+    forwardTargets: deps.forwardTargets,
+    clock,
+    timers: deps.timers,
+    ...(deps.language === undefined ? {} : { language: deps.language }),
+    interruptible,
+    authenticate,
+    publicBase: async () => httpsBase(await deps.publicBaseUrl().catch(() => undefined)),
+    hookUrl,
+    relayUrl,
+    refusing: () => draining,
+    changed: () => tend(),
+    claim: (key) => deps.owners?.claim(key, self),
+    unclaim: (key) => deps.owners?.release(key, self),
+    warn,
+    ...(deps.reports === undefined ? {} : { reports: deps.reports }),
+  });
+
+  // --- whose call it is ----------------------------------------------------------
+
+  const http: Readonly<Record<string, PublicHttpHandler>> = Object.freeze({
+    [PHONE_ROUTES.voice]: voice,
+    [PHONE_ROUTES.action]: action,
+    [PHONE_ROUTES.whisper]: whisper,
+    [PHONE_ROUTES.dialResult]: dialResult,
+    ...meetings.http,
+  });
+  const self: CallOwner = {
+    http: async (suffix, req) => (await http[suffix]?.(req)) ?? REFUSED,
+    relay: startSession,
+  };
+  /**
+   * The call a request says it is about: read before the request is checked, and used only to find the
+   * instance that checks it.
+   */
+  const ownerOf = (req: PublicRequest): CallOwner | undefined => {
+    if (deps.owners === undefined) return undefined;
+    const query = new URLSearchParams(req.query);
+    const named = query.get('leg') ?? query.get('call');
+    if (named !== null) return deps.owners.of(named);
+    const callSid = req.rawBody === undefined ? undefined : formValue(parseFormBody(req.rawBody), 'CallSid');
+    return callSid === undefined ? undefined : deps.owners.of(callSid);
+  };
+  const owned =
+    (suffix: string, handler: PublicHttpHandler): PublicHttpHandler =>
+    (req) => {
+      const owner = ownerOf(req);
+      return owner === undefined || owner === self ? handler(req) : owner.http(suffix, req);
+    };
+
   // --- lifecycle -------------------------------------------------------------
 
   const settled = async (): Promise<void> => {
     while (calls.size > 0) await Promise.all([...calls.values()].map((call) => call.done));
+    await meetings.settled();
   };
 
   return {
     routeHandlers: Object.freeze({
-      http: Object.freeze({
-        [PHONE_ROUTES.voice]: voice,
-        [PHONE_ROUTES.action]: action,
-        [PHONE_ROUTES.whisper]: whisper,
-        [PHONE_ROUTES.dialResult]: dialResult,
-      }),
+      http: Object.freeze(
+        Object.fromEntries(Object.entries(http).map(([suffix, handler]) => [suffix, owned(suffix, handler)])),
+      ),
       ws: Object.freeze({ [PHONE_ROUTES.relay]: relay }),
     }),
     forward,
     forwardNow,
-    activeCalls: () => calls.size,
+    meetings,
+    activeCalls: () => calls.size + meetings.active(),
     refuse() {
       draining = true;
     },
@@ -881,6 +961,7 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
           void expire(call).catch((error) => warn(error, 'releasing a call failed'));
         }
       }
+      await meetings.stop();
       await settled();
     },
   };

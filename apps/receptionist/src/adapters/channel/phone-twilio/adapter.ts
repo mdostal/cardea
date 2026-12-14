@@ -2,20 +2,26 @@
 // carrier does the speech; Cardea answers its webhooks, runs each call through the conversation host
 // and the carrier-speech runtime, and forwards with a cold dial or takes a message.
 //
-// The carrier pulls every step from a webhook, so the channel never calls the carrier's API: a
-// forward is the TwiML returned to the `action` webhook. `forward()` is that same step for a caller
+// The carrier pulls every step of an answered call from a webhook, so the channel calls nobody's API
+// for one: a forward is the TwiML returned to the `action` webhook. The one call it places itself is to
+// a meeting's dial-in number (meeting.ts, j3-dial-in-join), when the meeting runner asks it to join. `forward()` is that same step for a caller
 // in core: it marks the session's call as dialling and resolves when the operator accepted (`yes`)
 // or the dial failed (`no`).
-import type { ConversationHost, LiveChannelAdapter, RoutedAdapterInstance } from '../../../contracts/index.js';
+import type {
+  ConversationHost,
+  LiveChannelAdapter,
+  MeetingJoiner,
+  RoutedAdapterInstance,
+} from '../../../contracts/index.js';
 import { createPhoneCalls, type PhoneCallDeps } from './handlers.js';
 
 export const PHONE_TWILIO_ID = 'channel.phone-twilio';
 
 export type PhoneTwilioDeps = Omit<PhoneCallDeps, 'host'>;
 
-export interface PhoneTwilioChannel extends LiveChannelAdapter, RoutedAdapterInstance {
+export interface PhoneTwilioChannel extends LiveChannelAdapter, RoutedAdapterInstance, MeetingJoiner {
   forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
-  /** Calls this receptionist has in progress. */
+  /** Calls this receptionist has in progress, calls to meetings included. */
   activeCalls(): number;
   /** Refuses new calls from now on, without waiting; the calls in progress go on (a removal's drain). */
   refuse(): void;
@@ -28,9 +34,13 @@ export function createPhoneTwilioChannel(deps: PhoneTwilioDeps): PhoneTwilioChan
   const calls = createPhoneCalls({ ...deps, host: () => host });
 
   return {
-    traits: Object.freeze({ kind: 'live', features: Object.freeze(['audio', 'dtmf'] as const) }),
+    traits: Object.freeze({ kind: 'live', features: Object.freeze(['audio', 'dtmf', 'can_join_meeting'] as const) }),
     routeHandlers: calls.routeHandlers,
     forward: calls.forward,
+    abilities: calls.meetings.abilities,
+    canJoin: calls.meetings.canJoin,
+    join: calls.meetings.join,
+    leave: calls.meetings.leave,
     forwardNow: calls.forwardNow,
     activeCalls: calls.activeCalls,
     refuse: calls.refuse,
