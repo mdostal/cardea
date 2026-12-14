@@ -47,7 +47,7 @@ describe('channel.discord wizard and doctor', () => {
       scopeId: 'studio',
       displayName: 'Studio',
       dir: '/nonexistent',
-      env: {},
+      env: () => undefined,
       hasSecret: async () => false,
     });
     expect(missingFindings.some((f) => f.level === 'fail' && f.message.includes(DISCORD_SECRETS.BOT_TOKEN))).toBe(true);
@@ -60,7 +60,7 @@ describe('channel.discord wizard and doctor', () => {
       scopeId: 'studio',
       displayName: 'Studio',
       dir: '/nonexistent',
-      env: {},
+      env: () => undefined,
       hasSecret: async () => true,
     });
     expect(okFindings.every((f) => f.level === 'ok')).toBe(true);
