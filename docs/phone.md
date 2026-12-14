@@ -39,6 +39,10 @@ A receptionist takes at most `maxConcurrentCalls` calls at once (default 3, at m
 
 Every caller is a `claimed` contact unless the carrier itself reports that the calling number was verified at the highest level (`StirVerstat` = `TN-Validation-Passed-A`) on a signature-checked request; then the contact is `carrier_attested`. Many calls carry no such report, and those stay `claimed`. Memory is only kept for contacts above `claimed`.
 
+## Turn limits and model cost
+
+A phone call is capped at 30 turns, 5 minutes, and `maxCostUnits: 250,000` (where cost units are input tokens plus four times output tokens). That budget is sized so a 30-turn call with a full caller card (4,000 characters), full remembered context (8,000 characters) and full public answers (2,000 characters) finishes without hitting the cost limit. At typical small-model rates (around $0.15–$0.30 per million input tokens and $0.60–$1.20 per million output tokens), a full 30-turn call at the top of that budget costs roughly $0.04–$0.08 in model tokens (or around $0.75–$0.85 on a mid-tier model).
+
 ## Settings
 
 | Setting | Default | Meaning |

@@ -60,6 +60,7 @@ export {
   DEFAULT_MODEL_TIMEOUT_MS,
   type ExchangedLine,
   MEMORY_PART_MAX_CHARS,
+  REMEMBERED_MAX_CHARS,
   type ScriptedLines,
 } from './loop/conversation.js';
 export {
