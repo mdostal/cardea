@@ -19,7 +19,7 @@ export {
   sanitiseFacts,
 } from './gate.js';
 export { createScreeningPolicy, type ScreeningPolicyHandle } from './policy.js';
-export { createScreeningRulesProvider, type ScreeningRulesProvider } from './provider.js';
-export { RULES_VERSION } from './rules-text.js';
+export { createAnsweringRulesProvider, createScreeningRulesProvider, type ScreeningRulesProvider } from './provider.js';
+export { ANSWERING_RULES_VERSION, type AnsweringRules, RULES_VERSION } from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
 export { isStated } from './stated.js';

@@ -4,6 +4,7 @@
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
+import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
@@ -124,6 +125,13 @@ export type CreateResult = ({ ok: true; slug: Slug; recovered: boolean } & Setup
  * One setup run as an operation hands it over: the answers document (identity, type, recording,
  * adapter choices and the chosen adapters' own fields, keyed like the wizard's plan) and who runs it.
  */
+/** Who runs setup. `confirmedVia` is `prompt` only when a person confirmed the review at the terminal. */
+export interface SetupBy {
+  actor: AuditActor;
+  via: OperationVia;
+  confirmedVia?: ConfirmedVia;
+}
+
 export interface SetupRequest {
   answers: Answers;
   /**
@@ -131,7 +139,7 @@ export interface SetupRequest {
    * of the answers, and an API or MCP call has none.
    */
   secrets?: ReadonlyMap<string, Secret>;
-  by: { actor: AuditActor; via: OperationVia };
+  by: SetupBy;
 }
 
 export interface ReceptionistSummary {
@@ -297,6 +305,39 @@ export interface SettingsServices {
   setInstallSetting(home: HomePath, input: { key: string; value: string }, by: ChangeBy): Promise<InstallSetResult>;
 }
 
+/** The answer rules of one receptionist (`response_rules.answers`) and the switches beside them. */
+export type AnswerRulesShowResult =
+  | {
+      ok: true;
+      receptionist: Slug;
+      revision: number;
+      level: string;
+      may_respond: boolean;
+      /** True when the level, `may_respond` and the rules together let it answer. */
+      answering: boolean;
+      answers: AnswerRules | null;
+    }
+  | { ok: false; reason: string };
+
+/** The settings half of the `settings.rules` operations (memory and rules plan 4.12). */
+export interface AnswerRuleSettings {
+  showAnswerRules(home: HomePath, slug: Slug): Promise<AnswerRulesShowResult>;
+  /** What the change would let a caller hear that they cannot hear now; changes nothing. */
+  previewAnswerRules(
+    home: HomePath,
+    input: { slug: Slug; change: AnswerRulesChange },
+  ): Promise<{ ok: true; widens: readonly string[] } | { ok: false; reason: string }>;
+  /**
+   * Changes the answer rules. One that lets a caller hear more needs a person at an interactive
+   * terminal; any other needs a confirmation. The audit row names the block and holds none of it.
+   */
+  setAnswerRules(
+    home: HomePath,
+    input: { slug: Slug; change: AnswerRulesChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+}
+
 /** The operator's stop of one receptionist's live recordings (s1-recording-minimum). */
 export interface RecordingStopAccess {
   /** `not_live` for a session this receptionist does not have live (a finished call, or another receptionist's). Rejects with a `RecordingStopError` while the carrier has not confirmed. */
@@ -317,7 +358,7 @@ export interface RecordingAccess extends RecordingStopAccess {
  * so a handler never imports `core/` and tests can pass stubs. Failures that name a fix come back as
  * `{ ok: false, reason }`; the reason must never hold a secret.
  */
-export interface OperationServices extends AdapterServices, SettingsServices {
+export interface OperationServices extends AdapterServices, SettingsServices, AnswerRuleSettings {
   /** Runs the setup wizard on the answers, with no terminal, and creates what the instance is missing. */
   initInstance(home: HomePath, request: SetupRequest): Promise<InitResult>;
   /** Runs the setup wizard on the answers, with no terminal, and adds the receptionist they describe. */
@@ -624,6 +665,9 @@ export interface OperationConfirm<I> {
   scriptable: boolean | ((input: I) => boolean);
 }
 
+/** What `approvalRequiredWhen` may read: the same services a handler has, for this home. */
+export type ApprovalCheck = Pick<OperationContext, 'home' | 'services'>;
+
 export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   /** Dotted and unique, e.g. `receptionist.add`. */
   name: string;
@@ -636,8 +680,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
   /** The input field that names the receptionist; a token limited to other receptionists is refused. */
   slugArg?: string;
   class?: 'approval_required';
-  /** Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys. */
-  approvalRequiredWhen?: (input: z.infer<I>) => boolean;
+  /**
+   * Conditional membership in the `approval_required` class, e.g. `settings.set` for protected keys.
+   * Where that depends on what is stored, it reads it through `check`; a throw counts as required.
+   */
+  approvalRequiredWhen?: (input: z.infer<I>, check?: ApprovalCheck) => boolean | Promise<boolean>;
   /** Human-readable description of `approvalRequiredWhen` for `approvalRequiredList`. */
   approvalRequiredWhenLabel?: string;
   /** Optional override for the per-operation output byte cap (defaults to DEFAULT_OUTPUT_BYTE_CAP). */

@@ -78,6 +78,7 @@ export function operationToMcpTool(
           input: parsedForGate,
           surface: 'mcp',
           approvals,
+          check: { home: deps.home, services: deps.services },
         });
         if (gated.gated) {
           return {

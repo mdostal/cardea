@@ -31,11 +31,10 @@ describe('R0.15 settings: audit (B5.4, B5.16)', () => {
     await h.run(['settings', 'set', 'studio', 'type', 'full']);
     await h.run(['settings', 'adapter', 'studio', 'memory', 'memory.other', '--yes']);
     // A rule block and adapter settings are setting values: the row names the key and holds none of them.
-    await h.service.setRuleBlock(
-      h.home,
-      { slug: slug('studio'), name: 'screening', block: { version: 1, note: canary } },
-      CLI,
-    );
+    const answers = { slug: slug('studio'), change: { never_say: [canary] } };
+    expect(await h.service.setAnswerRules(h.home, answers, { ...CLI, confirmedVia: 'prompt' })).toMatchObject({
+      ok: true,
+    });
     // A refused change and a change to the value already stored write no row.
     await h.run(['settings', 'set', 'studio', 'level', 'nonsense']);
     await h.run(['settings', 'set', 'studio', 'level', 'responding', '--yes']);
@@ -57,7 +56,7 @@ describe('R0.15 settings: audit (B5.4, B5.16)', () => {
         to_value: 'memory.other',
         confirmed_via: 'yes-flag',
       }),
-      row({ setting_key: 'response_rules.screening' }),
+      row({ setting_key: 'response_rules.answers', confirmed_via: 'prompt' }),
     ]);
 
     // Nothing in the whole audit table holds the value, in any column.

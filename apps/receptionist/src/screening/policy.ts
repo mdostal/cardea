@@ -4,7 +4,8 @@
 import type { ScreeningConfig, ScreeningPolicy } from '../contracts/index.js';
 import { createActionGate, type ScreeningGate, sanitiseFacts } from './gate.js';
 import { nextRequiredQuestion, progressNotice } from './progress.js';
-import { createScreeningRulesProvider } from './provider.js';
+import { createAnsweringRulesProvider, createScreeningRulesProvider } from './provider.js';
+import type { AnsweringRules } from './rules-text.js';
 
 export interface ScreeningPolicyHandle extends ScreeningPolicy {
   gate: ScreeningGate;
@@ -16,8 +17,10 @@ export interface ScreeningPolicyHandle extends ScreeningPolicy {
   nextRequiredQuestion(facts: Readonly<Record<string, unknown>>): string | undefined;
 }
 
-export function createScreeningPolicy(config: ScreeningConfig): ScreeningPolicyHandle {
-  const provider = createScreeningRulesProvider(config);
+/** `answering` adds the rules for answering questions; without it the text is the one of a receptionist that does not. */
+export function createScreeningPolicy(config: ScreeningConfig, answering?: AnsweringRules): ScreeningPolicyHandle {
+  const provider =
+    answering === undefined ? createScreeningRulesProvider(config) : createAnsweringRulesProvider(config, answering);
   const messageOnly = `Hello, this is the automated assistant for ${config.receptionistName}. ${config.receptionistName} is not taking calls right now, but I can take a message. May I have your name?`;
   return Object.freeze({
     rules: provider.rules,

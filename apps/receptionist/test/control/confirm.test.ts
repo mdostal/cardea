@@ -20,6 +20,7 @@ const CONFIRM_OPS: readonly AnyOperation[] = operations.operations.filter(
 /** Sample inputs that trigger `op.confirm.required(input) === true` for each confirm-declaring op. */
 const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'settings.set': { slug: 'studio', key: 'level', value: 'responding' },
+  'settings.rules.set': { slug: 'studio', block: 'answers', never_say_add: 'home address' },
   'calls.recording.stop': { slug: 'studio', session_id: 'call-1' },
   'calls.recording.start': { slug: 'studio', session_id: 'call-1' },
   'calls.live.take': { slug: 'studio', session_id: 'call-1' },
@@ -68,6 +69,15 @@ function makeRecordingRegistry(op: AnyOperation) {
           changed: true,
           revision: 2,
           next: 'cardea settings show studio',
+        };
+      }
+      if (op.name === 'settings.rules.set') {
+        return {
+          receptionist: 'studio',
+          setting: 'response_rules.answers',
+          changed: true,
+          revision: 2,
+          next: 'cardea settings rules show studio',
         };
       }
       if (op.name === 'calls.recording.stop') {

@@ -47,7 +47,12 @@ export function notesOf(result: SetupNotes): {
 export function setupRequest(ctx: OperationContext, answers: Answers): SetupRequest {
   return {
     answers,
-    by: { actor: ctx.actor, via: ctx.via },
+    by: {
+      actor: ctx.actor,
+      via: ctx.via,
+      // Approving a request from the API or MCP is not reading the review: it does not count as one.
+      ...(ctx.confirmedVia !== undefined && ctx.requestedVia === undefined ? { confirmedVia: ctx.confirmedVia } : {}),
+    },
     ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
   };
 }

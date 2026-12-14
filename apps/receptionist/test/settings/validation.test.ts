@@ -94,9 +94,14 @@ describe('R0.15 settings: validation (B5.2)', () => {
     });
     expect(JSON.stringify(extra)).not.toContain('value-0000');
 
-    // A rule block without its own version is rejected by the document schema.
-    const block = await h.service.setRuleBlock(h.home, { slug: slug('studio'), name: 'screening', block: {} }, CLI);
-    expect(block).toEqual({ ok: false, reason: expect.stringContaining('response_rules.screening') });
+    // Answer rules the document schema rejects: the key is named, the phrase is not.
+    const rules = await h.service.setAnswerRules(
+      h.home,
+      { slug: slug('studio'), change: { never_say: ['x0'] } },
+      { ...CLI, confirmedVia: 'prompt' },
+    );
+    expect(rules).toEqual({ ok: false, reason: expect.stringContaining('response_rules.answers.never_say') });
+    expect(JSON.stringify(rules)).not.toContain('x0');
 
     expect(await snapshot(h)).toEqual(before);
 

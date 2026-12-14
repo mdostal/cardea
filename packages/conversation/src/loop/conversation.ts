@@ -47,6 +47,9 @@ import type {
 /** The most characters one memory value may bring into the model's context. */
 export const MEMORY_PART_MAX_CHARS = 2000;
 
+/** The most characters the `context` hook may bring into one model call, all its parts together. */
+export const CONTEXT_HOOK_MAX_CHARS = 2000;
+
 /** How long one model call may take unless the config says otherwise; the adapter enforces it. */
 export const DEFAULT_MODEL_TIMEOUT_MS = 8000;
 
@@ -101,6 +104,12 @@ export interface ConversationConfig {
    * the application's word, so caller text in it would lose its `party` origin.
    */
   progressNotice?: (state: Readonly<ConversationState>) => string | undefined;
+  /**
+   * What the application adds to the model's context for this turn only, asked once per turn before
+   * the model. The parts are data: only text parts of origin `memory` or `system_notice` are taken,
+   * up to `CONTEXT_HOOK_MAX_CHARS` in total; any other part is dropped. A hook that fails adds nothing.
+   */
+  context?: (turn: Turn) => Promise<readonly ContentPart[]>;
   monitor?: ConversationMonitor;
   memory?: ConversationMemory;
   /** The memory keys read for this contact when the conversation starts. */
@@ -184,6 +193,22 @@ function memoryText(key: string, value: unknown): string | undefined {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   if (typeof text !== 'string') return undefined;
   return `${key}: ${text}`.slice(0, MEMORY_PART_MAX_CHARS);
+}
+
+/** The hook's parts the turn may use: text of origin `memory` or `system_notice`, whole, within the budget. */
+function hookParts(given: unknown): ContentPart[] {
+  if (!Array.isArray(given)) return [];
+  const kept: ContentPart[] = [];
+  let left = CONTEXT_HOOK_MAX_CHARS;
+  for (const part of given as (ContentPart | undefined)[]) {
+    if (part?.type !== 'text' || typeof part.text !== 'string') continue;
+    if (part.origin !== 'memory' && part.origin !== 'system_notice') continue;
+    if (part.text.length > left) continue;
+    left -= part.text.length;
+    // A fresh part with these fields only: what the hook keeps a reference to cannot change the input.
+    kept.push(part.origin === 'memory' ? memoryPart(part.text) : systemNotice(part.text));
+  }
+  return kept;
 }
 
 /**
@@ -379,8 +404,20 @@ export async function createConversation(
 
     // 2. Ask the model: rules as configured, then memory, the target ids and this turn's party parts as data.
     const progress = cfg.progressNotice?.(state());
+    let added: ContentPart[] = [];
+    if (cfg.context) {
+      try {
+        const given = await abortable(cfg.context(turn), signal);
+        if (given === ABORTED) return;
+        added = hookParts(given);
+      } catch {
+        // Nothing is added: the turn is answered without it.
+      }
+      if (signal.aborted) return;
+    }
     const context: ContentPart[] = [
       ...memoryParts,
+      ...added,
       targetsNotice,
       ...(progress === undefined ? [] : [systemNotice(progress)]),
       ...turn.parts,

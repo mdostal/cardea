@@ -9,6 +9,7 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { ADAPTER_FIELD_DEFAULTS } from './adapter-defaults.js';
+import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
   APPLY_STEP,
   CHANNEL_CAPABILITY,
@@ -84,6 +85,8 @@ export interface TypePreset {
   asks: readonly CapabilityAsk[];
   /** A type that takes calls records them or not by an explicit choice (B6.19). */
   records: boolean;
+  /** What the answering step lists and keeps, for a receptionist that exists. */
+  answers?: AnswersAsk;
 }
 
 export interface WizardPlan {
@@ -267,6 +270,17 @@ function resolve(
   ]) {
     reach.adapterSteps.push(...(reachSteps.get(capability) ?? []));
   }
+  // Asked of a type that may respond; the second step only once answering is chosen.
+  const answering =
+    preset.level !== 'responding'
+      ? []
+      : [
+          coreStep(answersStep(preset.answers)),
+          ...(answeringEnabled(answers) ? [coreStep(answersRulesStep(preset.answers))] : []),
+        ];
+  if (only === ANSWERS_SECTION) {
+    return { steps: [...answering, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable };
+  }
   // One capability reconfigured on its own: its choice and its adapter's steps, then review and apply.
   if (only !== undefined) {
     return {
@@ -296,6 +310,7 @@ function resolve(
       ...before.adapterSteps,
       coreStep(SCREENING_STEP),
       coreStep(FORWARD_TARGET_STEP),
+      ...answering,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
       coreStep(REACH_STEP),
       ...browserVoiceSteps,
@@ -354,8 +369,8 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
 /**
  * Builds the plan for these answers. The order is: identity, type; the adapter choice of every
  * capability the type asks about that is not part of how people reach the receptionist, then those
- * adapters' own steps (the model's among them); screening; the forward target; recording, for a
- * type that records; how people reach it; the browser voice steps when that was chosen; the choices
+ * adapters' own steps (the model's among them); screening; the forward target; answering callers'
+ * questions, for a type that may respond; recording, for a type that records; how people reach it; the browser voice steps when that was chosen; the choices
  * and steps of the channel, numbers and voice runtime adapters; the number and the public address
  * when the phone path was chosen; review, apply, verify. A path not chosen adds no step. A step
  * with nothing to answer is never `next`: review, apply and verify are carried out by the runner

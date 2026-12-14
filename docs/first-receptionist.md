@@ -38,7 +38,7 @@ The wizard asks, in this order. Enter takes the answer shown in brackets.
 
 When the phone path was chosen and no number was named, the wizard then checks the carrier account with the key you just typed (held in memory, not stored yet), lists the numbers on offer with the monthly price exactly as the carrier reports it, and buys the one you pick only after you type it back. A number typed back wrongly buys nothing and creates nothing.
 
-Setup does not change `response_rules.may_respond`: it stays `false`, and no flag, `--yes` or answers file can set it.
+Setup does not change `response_rules.may_respond`: it stays `false`, and no flag, `--yes` or answers file can set it. For a type that may respond, setup also asks whether it may answer callers' questions; that stays off until you turn `may_respond` on as well ([response-rules.md](response-rules.md)).
 
 Then check it:
 

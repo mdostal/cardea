@@ -17,7 +17,7 @@ An entry has:
 
 Every entry is stamped with provenance `operator`: the operator wrote it. Entries always live in the receptionist's own built-in store, whichever memory adapter it uses for contacts.
 
-A `policy` steers the receptionist and is never read out, so a policy can never be public. Offers, FAQs and info can.
+A `policy` steers the receptionist and is never read out, so a policy can never be public. Offers, FAQs and info can. Whether a receptionist answers callers from its public entries, and from which kinds, is set in its answer rules: [response-rules.md](response-rules.md).
 
 ## Experience and network statements
 

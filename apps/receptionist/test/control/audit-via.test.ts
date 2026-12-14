@@ -59,6 +59,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea settings show studio',
     },
   },
+  'settings.rules.set': {
+    input: { slug: 'studio', block: 'answers', never_say_add: 'home address' },
+    output: {
+      receptionist: 'studio',
+      setting: 'response_rules.answers',
+      changed: true,
+      revision: 2,
+      next: 'cardea settings rules show studio',
+    },
+  },
   'settings.adapter': {
     input: { slug: 'studio', capability: 'memory', adapter: 'memory.builtin' },
     output: {

@@ -5,12 +5,14 @@
 //
 // Three more things live here and are wired into the composition root by a later story: the chooser
 // (for a slug, the adapters to resolve and the settings revision), the start check that blocks only
-// the receptionist whose stored settings name an adapter this build does not have, and the write of
-// a rule block inside `response_rules`.
+// the receptionist whose stored settings name an adapter this build does not have, and the answer
+// rules inside `response_rules`, whose widening needs a person (D41).
 import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { isAnswering } from '../answers/provider.js';
+import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
 import { isChannel } from '../channels/kind.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
@@ -19,6 +21,7 @@ import {
   type AuditActor,
   type AuditRow,
   type AuditSurface,
+  type ConfirmedVia,
   NO_ADAPTER,
   recordsValue,
   SETTINGS_CHANGED,
@@ -26,6 +29,7 @@ import {
 } from '../log/audit.js';
 import { redact } from '../log/redact.js';
 import type {
+  AnswerRuleSettings,
   ChangeBy,
   ChannelSettings,
   JoinerSettings,
@@ -95,6 +99,8 @@ const CREDENTIAL_FIELD = /key|token|secret|pass|credential|authorization/i;
 
 const REDACTED = '[redacted]';
 
+const ANSWERS_SETTING = `response_rules.${ANSWERS_BLOCK}`;
+
 /** The settings of one receptionist as stored, with the revision a running service compares. */
 export interface StoredSettings {
   document: SettingsDocument;
@@ -144,7 +150,7 @@ export interface SeedChoices {
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
   /** Who chose, for the audit rows of these values. */
-  by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string };
+  by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
 
 export interface SeedInput {
@@ -168,6 +174,7 @@ function withChoices(
     receptionistId,
     ...(choices.by?.surface ? { surface: choices.by.surface } : {}),
     ...(choices.by?.osUser ? { osUser: choices.by.osUser } : {}),
+    ...(choices.by?.confirmedVia ? { confirmedVia: choices.by.confirmedVia } : {}),
   } as const;
   const rows: AuditRow[] = [];
   let document = preset;
@@ -681,18 +688,7 @@ interface Change {
   audit: (by: { receptionistId: string }) => AuditRow;
 }
 
-export interface SettingsService extends SettingsServices, ChannelSettings, JoinerSettings {
-  /**
-   * Stores one rule block under `response_rules` (for example `screening`). The block must carry
-   * its own `version`; the other keys of the document are left as they are (B5.7). The audit row
-   * names the block and holds none of it.
-   */
-  setRuleBlock(
-    home: HomePath,
-    input: { slug: Slug; name: string; block: Record<string, unknown> },
-    by: ChangeBy,
-  ): Promise<SettingsChangeResult>;
-}
+export interface SettingsService extends SettingsServices, ChannelSettings, JoinerSettings, AnswerRuleSettings {}
 
 /** The functions behind the `settings` operations. */
 export function createSettingsServices(core: SettingsCore): SettingsService {
@@ -951,23 +947,49 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         return changed([...joiners, added], NO_ADAPTER, adapterId);
       }),
 
-    setRuleBlock: (home, { slug, name, block }, by) =>
+    showAnswerRules: (home, slug) =>
+      guarded(() =>
+        withReceptionist(home, slug, async (store) => {
+          const { document, revision } = await readSettings(store);
+          const { may_respond } = document.response_rules;
+          const answers = answerRulesOf(document.response_rules) ?? null;
+          return {
+            ok: true as const,
+            receptionist: slug,
+            revision,
+            level: document.level,
+            may_respond,
+            answering: isAnswering(document),
+            answers,
+          };
+        }),
+      ),
+
+    previewAnswerRules: (home, { slug, change }) =>
+      guarded(() =>
+        withReceptionist(home, slug, async (store) => {
+          const before = answerRulesOf((await readSettings(store)).document.response_rules);
+          return { ok: true as const, widens: widenedAnswers(before, changedAnswerRules(before, change)) };
+        }),
+      ),
+
+    setAnswerRules: (home, { slug, change }, by) =>
       apply(home, slug, (current) => {
-        if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') {
-          throw new SettingsError(
-            'a rule block name is lower case letters, digits and _, and not version or may_respond',
-          );
-        }
-        const setting = `response_rules.${name}`;
-        if (JSON.stringify(current.response_rules[name]) === JSON.stringify(block)) return { setting, next: null };
+        const before = answerRulesOf(current.response_rules);
+        const after = changedAnswerRules(before, change);
+        if (JSON.stringify(before) === JSON.stringify(after)) return { setting: ANSWERS_SETTING, next: null };
+        // Decided on what is stored now, inside the transaction, whatever the approval saw before.
+        const widens = widenedAnswers(before, after).length > 0;
+        if (widens && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(ANSWERS_SETTING);
+        if (!confirmedOn(by)) throw needsConfirmation(`changing ${ANSWERS_SETTING}`);
         return {
-          setting,
-          next: { ...current, response_rules: { ...current.response_rules, [name]: block } },
+          setting: ANSWERS_SETTING,
+          next: { ...current, response_rules: { ...current.response_rules, [ANSWERS_BLOCK]: after } },
           audit: ({ receptionistId }) => ({
             kind: SETTINGS_CHANGED,
             receptionistId,
-            ...madeBy(by, false),
-            key: setting,
+            ...madeBy(by, true),
+            key: ANSWERS_SETTING,
           }),
         };
       }),

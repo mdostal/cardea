@@ -19,11 +19,17 @@ import {
   type OutputGuard,
   type ScriptedLines,
 } from '@cardea/conversation';
+import type { AnswersProvider } from '../answers/provider.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import type { HostRecording } from '../recording/host.js';
-import { createScreeningPolicy, isStated, type ScreeningPolicyHandle } from '../screening/index.js';
+import {
+  type AnsweringRules,
+  createScreeningPolicy,
+  isStated,
+  type ScreeningPolicyHandle,
+} from '../screening/index.js';
 
 export type HostMode = 'screen' | 'message_only';
 
@@ -36,6 +42,8 @@ export interface HostSessionInfo {
   rulesText: string;
   /** The receptionist's screening config as loaded for this session, targets included whatever the mode. */
   config: ScreeningConfig;
+  /** Phrases the operator never wants said (`response_rules.answers.never_say`). */
+  neverSay: readonly string[];
 }
 
 /** Everything the host needs; each session reads the config and builds its policy afresh. */
@@ -46,7 +54,13 @@ export interface ConversationHostDeps {
   /** The model for the post-call summary; defaults to none, which gives the template summary. */
   summaryLlm?(): Promise<LlmAdapter>;
   /** Builds the screening policy from a config; defaults to `createScreeningPolicy`. */
-  policy?: (config: ScreeningConfig) => ScreeningPolicyHandle;
+  policy?: (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle;
+  /**
+   * Answers from the receptionist's public knowledge (src/answers/provider.ts). Absent, or with
+   * answering off as the session starts, no knowledge enters the conversation. A session that only
+   * takes a message answers nothing.
+   */
+  answers?: AnswersProvider;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   clock: Clock;
@@ -115,13 +129,22 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
-      const policy = makePolicy(effective);
+      const started = await deps.answers?.atStart();
+      const answering = mode === 'screen' ? started?.answering : undefined;
+      const policy = makePolicy(effective, answering);
       const rules = policy.rules();
       const sessionId = deps.newId();
       // First: an unanswered recording question refuses the session before anything is built.
       const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
       const llm = await deps.llm();
-      const info: HostSessionInfo = Object.freeze({ sessionId, contact, mode, rulesText: rules.text, config });
+      const info: HostSessionInfo = Object.freeze({
+        sessionId,
+        contact,
+        mode,
+        rulesText: rules.text,
+        config,
+        neverSay: started?.neverSay ?? [],
+      });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
       const monitor = deps.monitorFactory(info);
       const guard = deps.guardFactory(info);
@@ -138,6 +161,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           acceptFact: (_key, value, said) => isStated(value, said),
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),
+          ...(answering && deps.answers ? { context: deps.answers.context } : {}),
           monitor,
           scriptedLines: hostScriptedLines(config),
           protectedTexts: [rules.text],

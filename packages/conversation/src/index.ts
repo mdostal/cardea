@@ -52,6 +52,7 @@ export {
   TurnDecisionSchema,
 } from './loop/actions.js';
 export {
+  CONTEXT_HOOK_MAX_CHARS,
   type Conversation,
   type ConversationConfig,
   type ConversationMemory,

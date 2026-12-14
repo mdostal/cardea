@@ -41,7 +41,7 @@ const WRITE_NAMES = [
   'writeSettings',
   'setSetting',
   'setAdapter',
-  'setRuleBlock',
+  'setAnswerRules',
   'setInstallSetting',
 ];
 

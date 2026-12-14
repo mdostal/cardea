@@ -1,0 +1,117 @@
+// Answers from public knowledge (memory and rules plan 4.6, D19, D38): on each turn, code looks up
+// the caller's words in the public knowledge and adds what it finds to the model's context as data.
+// The model gets no search tool, so it cannot be talked into looking anything up. Only the public
+// reader is asked; nothing else the receptionist stores is reachable from here.
+//
+// Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
+// block. With one of them off no knowledge is added, whatever the rules text says.
+import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
+import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
+import { type AnswerRules, answerRulesOf, type WhenUnknown } from './rules.js';
+
+/** The most of a caller's turn that is looked up. */
+export const QUERY_MAX_CHARS = 300;
+/** The most knowledge one turn may bring into the context. */
+export const ANSWERS_MAX_CHARS = 2000;
+
+/** What the provider needs of the settings document; anything else in it is not looked at. */
+export interface AnswerSettings {
+  level?: unknown;
+  response_rules?: unknown;
+}
+
+export interface AnswersDeps {
+  publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'search'>;
+  /** The settings as stored now. A read that fails answers nothing. */
+  settings(): Promise<AnswerSettings>;
+}
+
+/** What one conversation needs to know about answering, read as it starts. */
+export interface AnswersAtStart {
+  /** Set when answering is on: what to do with a question the knowledge does not answer. */
+  answering?: { whenUnknown: WhenUnknown };
+  /** Phrases no reply may hold, whether or not answering is on. */
+  neverSay: readonly string[];
+}
+
+export interface AnswersProvider {
+  atStart(): Promise<AnswersAtStart>;
+  /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
+  context(turn: Turn): Promise<readonly ContentPart[]>;
+}
+
+/** The block, when all three switches are on and it names a kind. */
+function activeRules(settings: AnswerSettings): AnswerRules | undefined {
+  if (settings.level !== 'responding') return undefined;
+  const { response_rules: rules } = settings;
+  if (typeof rules !== 'object' || rules === null) return undefined;
+  if ((rules as Record<string, unknown>).may_respond !== true) return undefined;
+  const answers = answerRulesOf(rules);
+  return answers === undefined || answers.sources.length === 0 ? undefined : answers;
+}
+
+/**
+ * Words that say nothing about the subject of a question. The search matches any word, so without
+ * this "what are your…" would find every entry that holds "your".
+ */
+const COMMON_WORDS: ReadonlySet<string> = new Set(
+  (
+    'a about am an and any are as at be been but by can could did do does for from get got had has have hello hi how i if ' +
+    'in is it its just know like me my need no not of ok okay on one or our please so some tell thank thanks that the ' +
+    'their them then there these they this to us want was we were what when where which who why will with would yes you your'
+  ).split(' '),
+);
+
+/** True when the stored settings let the receptionist answer callers. */
+export const isAnswering = (settings: AnswerSettings): boolean => activeRules(settings) !== undefined;
+
+/** The caller's latest words as plain search words; empty when they name no subject. */
+export function searchWords(turn: Turn): string {
+  const said = turn.parts
+    .map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : ''))
+    .join(' ')
+    .slice(0, QUERY_MAX_CHARS);
+  return (said.match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !COMMON_WORDS.has(word.toLowerCase())).join(' ');
+}
+
+/** One entry as the model sees it: data, in a `memory` part the rules text names. */
+export const knowledgeText = (entry: Pick<PublicEntry, 'title' | 'body'>): string =>
+  `knowledge entry: ${entry.title}\n${entry.body}`;
+
+export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
+  const stored = async (): Promise<AnswerSettings> => {
+    try {
+      return await deps.settings();
+    } catch {
+      return {};
+    }
+  };
+  return Object.freeze({
+    async atStart() {
+      // Read without the catch above: a conversation whose never-say list cannot be read does not start.
+      const settings = await deps.settings();
+      const active = activeRules(settings);
+      return Object.freeze({
+        ...(active === undefined ? {} : { answering: Object.freeze({ whenUnknown: active.when_unknown }) }),
+        neverSay: Object.freeze([...(answerRulesOf(settings.response_rules)?.never_say ?? [])]),
+      });
+    },
+    async context(turn: Turn) {
+      const rules = activeRules(await stored());
+      if (rules === undefined) return [];
+      const words = searchWords(turn);
+      if (words === '') return [];
+      const found = await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT });
+      const parts: ContentPart[] = [];
+      let left = ANSWERS_MAX_CHARS;
+      for (const entry of found) {
+        if (parts.length >= rules.max_entries_per_turn || left <= 0) break;
+        if (!(rules.sources as readonly string[]).includes(entry.kind)) continue;
+        const text = knowledgeText(entry).slice(0, left);
+        left -= text.length;
+        parts.push(memoryPart(text));
+      }
+      return parts;
+    },
+  });
+}

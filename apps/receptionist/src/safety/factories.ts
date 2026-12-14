@@ -4,7 +4,8 @@
 //   from the rules provider;
 // - confidential texts: the operator's segments and fit criteria;
 // - forbidden strings: the registered secrets, the number table and the
-//   internal names (provider, model) the operator's setup uses.
+//   internal names (provider, model) the operator's setup uses, and the
+//   operator's own never-say list.
 // Nothing here is read from the model, the caller or memory.
 import {
   type Clock,
@@ -74,13 +75,19 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
     config: ScreeningConfig,
     rulesTexts: readonly string[],
     maxOutputChars: number,
+    neverSay: readonly string[] = [],
   ): Omit<OutputGuardOptions, 'sink'> => ({
     protectedTexts: [
       ...rulesTexts,
       ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
     ],
     confidentialTexts: confidentialTexts(config),
-    forbiddenSubstrings: [...(deps.secrets?.() ?? []), ...numbersOf(config), ...(deps.internalNames?.() ?? [])],
+    forbiddenSubstrings: [
+      ...(deps.secrets?.() ?? []),
+      ...numbersOf(config),
+      ...(deps.internalNames?.() ?? []),
+      ...neverSay,
+    ],
     maxOutputChars,
     lines: { refusal: hostScriptedLines(config).refusal },
   });
@@ -88,7 +95,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
   return Object.freeze({
     guardFactory: (info: HostSessionInfo) =>
       createOutputGuard({
-        ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn),
+        ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn, info.neverSay),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),
     monitorFactory: (_info: HostSessionInfo) =>

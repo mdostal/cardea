@@ -37,6 +37,7 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
 import {
   createReceptionist,
   discardUnfinished,
@@ -48,9 +49,8 @@ import {
   unfinishedSetups,
 } from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
-import type { AuditActor } from '../log/audit.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
-import type { InitItem, OperationVia } from '../operations/types.js';
+import type { InitItem, SetupBy } from '../operations/types.js';
 import { type AdapterChoice, type SettingsDocument, TYPE_IDS, type TypeId } from '../settings/schema.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
@@ -65,6 +65,13 @@ import {
   SECRET_PROVIDED,
 } from './plan.js';
 import type { WizardApplyInput, WizardScope } from './runner.js';
+import {
+  ANSWERS_ENABLED_KEY,
+  ANSWERS_SECTION,
+  type AnswersAsk,
+  answeringEnabled,
+  answersChange,
+} from './steps/answers.js';
 import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY, TYPE_KEY, TYPE_PRESETS } from './steps/core.js';
 import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
@@ -87,7 +94,7 @@ export interface ApplyContext {
   /** `init` creates what the instance is missing and its first receptionist; `add` adds a receptionist. */
   mode: 'init' | 'add';
   /** Who runs setup and through which surface, for the audit rows of the choices. */
-  by: { actor: AuditActor; via: OperationVia };
+  by: SetupBy;
   faults?: ApplyFaults;
   /** The OS account recorded with the choices. Test seam; production reads it from the OS. */
   osUser?: () => string;
@@ -224,6 +231,7 @@ function adapterSetup(
 export function planSetup(
   registry: Registry,
   input: WizardApplyInput,
+  by?: SetupBy,
 ): ({ ok: true } & PlannedSetup) | { ok: false; reason: string } {
   const { answers } = input;
   const preset = presetOf(answers);
@@ -289,6 +297,14 @@ export function planSetup(
   // Browser voice beside another active runtime: its settings are held in a rule block and its key
   // under its own adapter id, so `voice_runtime` stays the phone's runtime (the documented fallback).
   const rules: Record<string, Record<string, unknown>> = { screening };
+  if (answeringEnabled(answers)) {
+    if (!(by?.via === 'cli' && by.confirmedVia === 'prompt')) {
+      return refused(
+        `${ANSWERS_ENABLED_KEY} lets callers hear your public knowledge, so a person confirms it at the terminal: leave it off here and run cardea settings rules set ${slug.slug} answers afterwards.`,
+      );
+    }
+    rules[ANSWERS_BLOCK] = changedAnswerRules(undefined, answersChange(answers));
+  }
   const localVoice = localVoiceAdapter(registry, answers);
   if (localVoice !== undefined) {
     const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(localVoice.id, '')));
@@ -331,7 +347,7 @@ export function planSetup(
  * failure nothing of this run remains and the reason names the step that failed. See the file comment.
  */
 export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): Promise<ApplyResult> {
-  const planned = planSetup(ctx.registry, input);
+  const planned = planSetup(ctx.registry, input, ctx.by);
   if (!planned.ok) return refused(`${planned.reason} Nothing was created.`);
   const { home, faults } = ctx;
   const { slug } = planned.receptionist;
@@ -368,7 +384,12 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       ...planned.receptionist,
       choices: {
         ...planned.receptionist.choices,
-        by: { actor: ctx.by.actor, surface: ctx.by.via, osUser: (ctx.osUser ?? osUserName)() },
+        by: {
+          actor: ctx.by.actor,
+          surface: ctx.by.via,
+          osUser: (ctx.osUser ?? osUserName)(),
+          ...(ctx.by.confirmedVia ? { confirmedVia: ctx.by.confirmedVia } : {}),
+        },
       },
       // Only the values that are new are named: one that was there before is put back, never deleted.
       ...(planned.secrets.length > 0
@@ -443,10 +464,16 @@ export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<stri
 // with one audit row, under its confirmation rule (B5.15). When the change is refused or fails, the
 // values this run wrote are put back as they were, and nothing else was touched.
 
-/** What the type of a receptionist lets the wizard reconfigure: the capabilities it asks about that have an adapter. */
+/**
+ * What the type of a receptionist lets the wizard reconfigure: the capabilities it asks about that
+ * have an adapter, and, at level `responding`, what it answers callers.
+ */
 export function reconfigurable(registry: Registry, document: SettingsDocument): string[] {
   const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
-  return preset.asks.filter((ask) => registry.byCapability(ask.capability).length > 0).map((ask) => ask.capability);
+  const capabilities = preset.asks
+    .filter((ask) => registry.byCapability(ask.capability).length > 0)
+    .map((ask) => ask.capability);
+  return document.level === 'responding' ? [...capabilities, ANSWERS_SECTION] : capabilities;
 }
 
 /**
@@ -458,6 +485,7 @@ export function capabilityScope(
   registry: Registry,
   document: SettingsDocument,
   capability: string,
+  sayable: AnswersAsk['sayable'] = [],
 ): { ok: true; scope: WizardScope } | { ok: false; reason: string } {
   const choices = reconfigurable(registry, document);
   if (!choices.includes(capability)) {
@@ -465,6 +493,10 @@ export function capabilityScope(
     return refused(`${named} cannot be reconfigured by the wizard; choose one of: ${choices.join(', ')}.`);
   }
   const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
+  if (capability === ANSWERS_SECTION) {
+    const answers = { sayable, rules: answerRulesOf(document.response_rules) };
+    return { ok: true, scope: { preset: { ...preset, level: document.level, asks: [], answers }, capability } };
+  }
   const ask = preset.asks.find((candidate) => candidate.capability === capability);
   if (ask === undefined) return refused(`${capability} cannot be reconfigured by the wizard.`);
   const current = document.adapters[capability] ?? null;

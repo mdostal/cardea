@@ -38,6 +38,7 @@ import {
   tunnelStatusOperation,
 } from './ops/numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import { RULES_OPERATIONS } from './ops/rules.js';
 import {
   settingsAdapterOperation,
   settingsInstallSetOperation,
@@ -110,6 +111,7 @@ export const ALL_OPERATIONS = [
   talkVoiceOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...CONTACTS_OPERATIONS,
+  ...RULES_OPERATIONS,
   ...MEETINGS_OPERATIONS,
 ] as const;
 
