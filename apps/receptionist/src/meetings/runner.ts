@@ -8,6 +8,8 @@
 // 3. on `joined`, calls `ConversationHost.begin` with the meeting's contact; the opening line is the
 //    fixed announcement, spoken by code. When `begin` refuses, the joiner leaves without a word;
 // 4. runs the conversation through the shared text session, or hands it once to the joiner's runtime;
+//    When the outcome is to put somebody through and the way in can ring them, it asks the operator into
+//    the meeting; if nobody takes it, a second conversation takes a message, and both are one record;
 // 5. on a leave (operator, drain, the conversation's outcome, or the joiner reporting the end), says
 //    one fixed leaving line where it still can, finishes the session and calls `leave`;
 // 6. publishes a `meeting.state` and writes the store at each change.
@@ -15,7 +17,7 @@
 // Trust rules: a join result is validated, so platform text never gets in; events, store rows and
 // log entries hold ids and enums only, never the link, the dial-in digits or a speaker label. The
 // display name is built here, `<receptionist name> (AI assistant)`; a caller cannot pass another.
-import type { ConversationHost, EndHow, LiveConversation } from '../contracts/channel.js';
+import type { ConversationHost, EndHow, LiveConversation, MessageAfterForward } from '../contracts/channel.js';
 import {
   AI_ASSISTANT_SUFFIX,
   FALLBACK_FAILURES,
@@ -126,6 +128,11 @@ export function meetingDisplayName(receptionistName: string): string {
 /** The fixed announcement, spoken by code before anyone is heard: an AI assistant, and whom it answers for. */
 export function meetingAnnouncement(receptionistName: string, answersFor: string): string {
   return `Hello, this is ${receptionistName}, an AI assistant answering for ${answersFor}. I keep notes of this conversation.`;
+}
+
+/** The fixed line said when the operator could not be reached: the meeting can still leave a message. */
+export function meetingForwardFailedLine(answersFor: string): string {
+  return `Sorry, I could not reach ${answersFor} to join this meeting. I can take a message instead. What would you like me to pass on?`;
 }
 
 /** The fixed line said before leaving, where the receptionist can still speak. */
@@ -300,9 +307,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
 
       async function inMeeting(entry: OrderedJoiner, media: MeetingMedia): Promise<MeetingRunResult> {
         let conversation: LiveConversation;
+        const contact = meetingContact(deps.salt, request.source);
         try {
           if (stopper.signal.aborted) throw new Error('stopped before the conversation began');
-          const contact = meetingContact(deps.salt, request.source);
           const begun = await deps.host.begin({ channelSessionRef: meetingId, contact, mode: 'screen' });
           conversation = { ...begun, openingLine: meetingAnnouncement(deps.receptionistName, deps.answersFor) };
           if (media.kind === 'text') {
@@ -327,6 +334,21 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
         publish('in_meeting', { joinerId: entry.id });
         await store('in_meeting', { joinerId: entry.id });
 
+        /** The operator was asked into the meeting: what came of it, for the conversation's record. */
+        let asked: { targetId: string; reached: 'yes' | 'no'; messageAfter?: MessageAfterForward } | undefined;
+        const endHow = (reason: LeaveReason): EndHow => {
+          const how = endHowFor(reason);
+          if (asked === undefined || (how.by === 'operator_ended' && asked.reached === 'no')) return how;
+          const { targetId, reached, messageAfter } = asked;
+          return {
+            by: 'forward_result',
+            result: { targetId, mode: 'cold', reached },
+            ...(messageAfter === undefined ? {} : { messageAfter }),
+          };
+        };
+        /** The conversation that only takes a message, after a forward nobody took. It is never finished itself. */
+        let fallback: LiveConversation | undefined;
+
         let result: Promise<MeetingRunResult> | undefined;
         let settle: (p: Promise<MeetingRunResult>) => void = () => {};
         const left = new Promise<MeetingRunResult>((resolve) => {
@@ -341,7 +363,12 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               const current = session;
               await current.end(endHowFor(reason), canSpeak ? meetingLeavingLine(deps.receptionistName) : undefined);
             } else {
-              await live.finish(endHowFor(reason)).catch(() => undefined);
+              if (fallback !== undefined && asked !== undefined) {
+                const action = fallback.outcome()?.action;
+                if (action?.type === 'take_message') asked.messageAfter = action.message;
+                fallback.discard?.(endHowFor(reason));
+              }
+              await live.finish(endHow(reason)).catch(() => undefined);
             }
             await entry.joiner.leave(meetingId, reason).catch(() => {});
             await media.close().catch(() => {});
@@ -366,9 +393,38 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             () => leave('outcome'),
           );
         } else if (media.kind === 'runtime') {
-          live.signal.addEventListener('abort', () => void leave('outcome'), { once: true });
+          const ringOperator = async (targetId: string): Promise<void> => {
+            asked = { targetId, reached: 'no' };
+            const came = await media.forward?.(targetId);
+            if (result !== undefined) return;
+            if (came?.reached === 'yes') {
+              asked.reached = 'yes';
+              // The operator is in the meeting on this way in: it ends when they leave, and not before.
+              await came.over;
+              void leave('handed_over');
+              return;
+            }
+            const begun = await deps.host.begin({ channelSessionRef: meetingId, contact, mode: 'message_only' });
+            fallback = { ...begun, openingLine: meetingForwardFailedLine(deps.answersFor) };
+            if (result !== undefined) {
+              fallback.discard?.();
+              return;
+            }
+            fallback.signal.addEventListener('abort', () => void leave('outcome'), { once: true });
+            await media.attach(fallback, contact);
+          };
+          live.signal.addEventListener(
+            'abort',
+            () => {
+              const action = live.outcome()?.action;
+              if (result === undefined && action?.type === 'forward' && media.forward !== undefined) {
+                ringOperator(action.targetId).catch(() => leave('lost'));
+              } else void leave('outcome');
+            },
+            { once: true },
+          );
           try {
-            await media.attach(live);
+            await media.attach(live, contact);
           } catch {
             return leave('lost');
           }

@@ -392,7 +392,7 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     leg.sessionId = sessionId;
     leg.end = undefined;
     void session.done.then((end) => sessionEnded(leg, end));
-    if (openingLine !== undefined && openingLine !== '') await runtime.speak(sessionId, openingLine);
+    if (openingLine !== undefined && openingLine !== '') session.speak(openingLine);
   };
 
   const bringIn = (leg: Leg, targetId: string): Promise<MeetingForward> => {
@@ -530,7 +530,9 @@ export function createMeetingLegs(deps: MeetingLegsDeps): MeetingLegs {
     const { callSid } = leg;
     if (callSid !== undefined) {
       const limit = Math.ceil((clock.now() - leg.placedAt) / 1000) + BRIDGED_SECONDS;
-      void dialer?.extend(callSid, limit).catch((error) => deps.warn(error, 'the time limit of a call was not raised'));
+      dialer
+        ?.extend(callSid, limit)
+        .catch((error) => deps.warn(error, 'the time limit of a call was not raised'));
     }
     // `over` is put in by the forward itself.
     leg.forward?.settle({ reached: 'yes', over: Promise.resolve() });
