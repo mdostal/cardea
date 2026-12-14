@@ -12,7 +12,7 @@ import {
   type CalendarReader,
   type CalendarWindow,
 } from '../../../contracts/calendar.js';
-import { type FetchFeedOptions, fetchIcsFeed } from '../ics-feed/index.js';
+import { type FetchIcsOptions, type FetchIcsResult, fetchIcsFeed } from '../ics-feed/index.js';
 import { BookingsPageSchema, bookingToEvent } from './bookings.js';
 import { CALCOM_API_VERSION, type CalcomSettings, parseCalcomBaseUrl } from './settings.js';
 
@@ -21,7 +21,7 @@ const PAGE_SIZE = 100;
 /** Hard cap on pages per window read. */
 const MAX_PAGES = 20;
 
-export type CalcomLimits = Pick<FetchFeedOptions, 'timeoutMs' | 'maxBytes' | 'fetchImpl'>;
+export type CalcomLimits = Pick<FetchIcsOptions, 'timeoutMs' | 'maxBytes' | 'fetchImpl'>;
 
 export interface CalcomReaderOptions extends CalcomLimits {
   settings: CalcomSettings;
@@ -40,10 +40,11 @@ function bookingsUrl(base: URL, window: CalendarWindow, cursor: string | undefin
   return url;
 }
 
-function parseBookingsPage(body: string) {
+function parseBookingsPage(result: FetchIcsResult) {
+  if (result.truncated) throw new CalendarReadError('size_cap');
   let raw: unknown;
   try {
-    raw = JSON.parse(body);
+    raw = JSON.parse(result.text);
   } catch {
     throw new CalendarReadError('provider_error');
   }
@@ -69,7 +70,6 @@ export function createCalcomReader(options: CalcomReaderOptions): CalendarReader
     };
     const body = await fetchIcsFeed(url, {
       ...limits,
-      allowPrivate: settings.allowPrivate,
       signal,
       statusReason,
       maxRedirects: 0,
