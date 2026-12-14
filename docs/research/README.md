@@ -8,5 +8,6 @@ Committed research studies that back the decisions in `docs/deep-dive/02-decisio
 | [conversation-safety-test-catalogue.md](conversation-safety-test-catalogue.md) | The 37-case adversarial test catalogue, the monitor requirements, the three-layer defence and how the catalogue is run against every runtime and model pair | D38, D41, D42 |
 | [email-presentation-study.md](email-presentation-study.md) | How an assistant should present itself in email: disclosure, signature wording and mailbox, from published sources and a simulated panel; the operator's decision is pending | D36 |
 | [memory-study.md](memory-study.md) | What a receptionist should remember with: mem0, Graphiti, Hindsight, a card per caller and Mnemosyne with layers, tried on invented callers; the operator's decision is pending | D53 |
+| [linkedin-gmail-channels.md](linkedin-gmail-channels.md) | LinkedIn and Gmail as channels: the ways in, what each costs and risks, staying out of another tool's conversations; the operator's decision is pending | D54, D55 |
 
-Further studies will be added here: meeting bots and channels.
+Further studies will be added here: meeting bots.
