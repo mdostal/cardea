@@ -16,6 +16,7 @@ import { memoryMcp } from './memory/mcp/index.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
+import { openaiSpeech } from './tts/openai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
 
@@ -46,6 +47,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   anthropicLlm,
   googleLlm,
   openaiCompatibleLlm,
+  openaiSpeech,
   numbersTwilioDescriptor(),
   phoneTwilioUnwired,
   carrierSpeechDescriptor,

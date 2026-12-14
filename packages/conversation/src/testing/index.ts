@@ -34,3 +34,4 @@ export {
   testScope,
   toyAdapter,
 } from './test-adapters.js';
+export { ttsConformance } from './tts-conformance.js';

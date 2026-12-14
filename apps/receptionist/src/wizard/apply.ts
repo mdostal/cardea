@@ -32,7 +32,7 @@ import {
   assertSecretValue,
   parseSecretKey,
   type Registry,
-  type Secret,
+  Secret,
   type SecretKey,
   secretKey,
 } from '@cardea/conversation';
@@ -255,10 +255,9 @@ function adapterSetup(
       // A value typed for this adapter itself wins over a copy.
       if (secrets.some((secret) => secret.entry === `${adapter.id}/${copy.name}`)) continue;
       // A value typed once for another adapter and stored again under this one's own name.
-      const value = input.secrets.get(copy.from);
-      if (value === undefined || input.answers[copy.from] !== SECRET_PROVIDED) {
-        return refused(`${adapter.id} uses ${copy.from}, which was not given.`);
-      }
+      const typed = input.answers[copy.from] === SECRET_PROVIDED ? input.secrets.get(copy.from) : undefined;
+      const value = typed ?? input.held?.get(copy.from);
+      if (value === undefined) return refused(`${adapter.id} uses ${copy.from}, which was not given.`);
       const stored = store(copy.name, adapterFieldKey(adapter.id, copy.name), value);
       if (!stored.ok) return stored;
     }
@@ -576,6 +575,33 @@ export function capabilityScope(
       capability,
     },
   };
+}
+
+/**
+ * The stored values these answers ask to copy from another adapter of the same receptionist: a yes to
+ * "copy the model key" given after the model was set up. One that is not stored is left out.
+ */
+export async function heldForCopies(
+  slug: Slug,
+  capability: string,
+  answers: Answers,
+  read: (key: SecretKey) => Promise<string | undefined>,
+): Promise<ReadonlyMap<string, Secret>> {
+  const held = new Map<string, Secret>();
+  const chosen = String(answers[adapterChoiceKey(capability)] ?? '');
+  const prefix = adapterFieldKey(chosen, '');
+  const own = Object.fromEntries(
+    Object.entries(answers)
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, value]) => [key.slice(prefix.length), value]),
+  );
+  const translated = ADAPTER_ANSWERS[chosen]?.(own);
+  for (const { from } of (translated?.ok && translated.copies) || []) {
+    const at = from.lastIndexOf('.');
+    const value = await read(secretKey(slug, from.slice(0, at), from.slice(at + 1)));
+    if (value !== undefined) held.set(from, Secret.of(value));
+  }
+  return held;
 }
 
 /** Works out, from complete answers of one capability's steps, the adapter choice and the values to store. Pure. */

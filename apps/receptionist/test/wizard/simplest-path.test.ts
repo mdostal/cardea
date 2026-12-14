@@ -25,7 +25,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
         'receptionist: studio',
         'created: home, registry, operator token, receptionist',
         'existed: none',
-        'unavailable: stt, tts, email',
+        'unavailable: stt, email',
         'problems: none',
         'Next: cardea receptionist list',
         '',
