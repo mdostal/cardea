@@ -171,11 +171,25 @@ export async function sweep(
     notes.push('Some recordings past their period are still held by the provider; their ids stay with the calls.');
   }
 
+  for (const callId of transcripts) {
+    await scope.memory.removeConversation?.(callId);
+  }
+
   await db.transaction(async (tx) => {
     const ids = JSON.stringify(transcripts);
     await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
     await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
     await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
+    if (transcripts.length > 0) {
+      await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [
+        ids,
+      ]);
+      await tx.run(
+        'delete from memory_conversations_fts where conversation_id in (select value from json_each(?))',
+        [ids],
+      );
+      await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
+    }
     await purgePastMeetings(tx, meetingsBefore);
     await writeAudit(tx, {
       kind: RETENTION_SWEPT,

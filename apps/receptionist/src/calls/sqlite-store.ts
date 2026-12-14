@@ -49,6 +49,7 @@ const RECORDING_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export interface CallWrite {
   callId: string;
   contactId: string;
+  callerAssurance?: 'claimed' | 'carrier_attested' | 'verified';
   outcome: CallOutcome;
   endedAt: string;
   facts: CallFacts;
@@ -115,14 +116,17 @@ export async function recordCall(
 ): Promise<void> {
   const facts = call.facts;
   const turns = keptTurns(facts);
+  const assurance =
+    call.callerAssurance ?? (call.memory === 'remembered' ? 'carrier_attested' : 'claimed');
   await store.transaction(async (tx) => {
     await tx.run(
-      `insert into calls (id, contact_id, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
+      `insert into calls (id, contact_id, caller_assurance, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
          outcome_kind, outcome_json, counters_json, recording_state, transcript_stopped_at_turn, summary, memory_note)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         call.callId,
         call.contactId,
+        assurance,
         facts.startedAt || call.endedAt,
         call.endedAt,
         facts.channelId,

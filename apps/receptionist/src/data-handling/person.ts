@@ -269,6 +269,9 @@ export async function deletePerson(
   await tx.run(`delete from kg_fts where node_id in ${IN()}`, [nodes]);
   // Merges the index into one segment, so no deleted word stays in an older one.
   await tx.run("insert into kg_fts(kg_fts) values('optimize')");
+  await tx.run(`delete from memory_conversations where contact_id in ${IN()}`, [contacts]);
+  await tx.run(`delete from memory_conversations_fts where contact_id in ${IN()}`, [contacts]);
+  await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
 
   const memory = (await tx.run(`delete from ${REMEMBERED}`, [contacts])).changes;
   return {
