@@ -437,6 +437,31 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', name: 'Sam Example', email: 'sam@example.com' },
     output: { contact: CONTACT, created: true, adapter: 'memory.builtin' },
   },
+  'contacts.card.set': {
+    input: { slug: 'studio', phone: '+15550101', kind: 'other', name: 'note', value: 'prefers morning' },
+    output: {
+      receptionist: 'studio',
+      contact_id: 'ct_000000000000000000000000',
+      line: {
+        id: 1,
+        kind: 'other',
+        name: 'note',
+        value: 'prefers morning',
+        by: 'operator',
+        provenance: 'operator',
+        at: '2026-03-01T10:00:00Z',
+        calls: [],
+        on: null,
+        done: null,
+        before: [],
+      },
+      created: true,
+    },
+  },
+  'contacts.card.remove': {
+    input: { slug: 'studio', phone: '+15550101', line: 1 },
+    output: { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', line: 1, removed: true },
+  },
   'contacts.link': {
     input: { slug: 'studio', email: 'sam@example.com', rel: 'relates_to_operator', value: 'client' },
     output: { contact: CONTACT },

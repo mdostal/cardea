@@ -246,6 +246,78 @@ export interface MeetingActed {
   changed: boolean;
 }
 
+export type CardKind = 'identity' | 'contact' | 'preference' | 'project' | 'date' | 'promise' | 'other';
+export type CardProvenance = 'model' | 'operator';
+
+export interface CardLineEarlier {
+  value?: string;
+  at: string;
+  call: string;
+}
+
+/** One line of a caller's card; `name`, `value`, `by` and `before[].value` arrive in `untrusted`. */
+export interface CardLineView {
+  id: number;
+  kind: CardKind;
+  name?: string;
+  value?: string;
+  by?: string;
+  provenance: CardProvenance;
+  at: string;
+  calls: string[];
+  on: string | null;
+  done: string | null;
+  before: CardLineEarlier[];
+}
+
+export interface CardConversationView {
+  id: string;
+  started_at: string;
+  ended_at: string;
+  summary?: string | null;
+}
+
+export interface ContactCardRef {
+  slug: string;
+  phone?: string;
+  email?: string;
+  contact?: string;
+}
+
+export interface ContactCardShowOutput {
+  receptionist: string;
+  contact_id: string;
+  lines: CardLineView[];
+  conversations: CardConversationView[];
+}
+
+export interface ContactCardSetInput extends ContactCardRef {
+  line?: number;
+  kind?: CardKind;
+  name?: string;
+  value: string;
+  on?: string;
+  done?: string;
+}
+
+export interface ContactCardSetOutput {
+  receptionist: string;
+  contact_id: string;
+  line: CardLineView;
+  created: boolean;
+}
+
+export interface ContactCardRemoveInput extends ContactCardRef {
+  line: number;
+}
+
+export interface ContactCardRemoveOutput {
+  receptionist: string;
+  contact_id: string;
+  line: number;
+  removed: boolean;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
@@ -318,6 +390,9 @@ export interface Operations {
   };
   'talk.end': { input: { session_id: string }; output: { session_id: string; outcome: TalkOutcome } };
   'talk.voice': { input: { slug: string }; output: { configured: boolean } };
+  'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
+  'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
+  'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
 }
 
 /**

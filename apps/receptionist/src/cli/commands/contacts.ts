@@ -8,6 +8,11 @@ import {
   contactsLinkOperation,
   contactsShowOperation,
 } from '../../operations/ops/contacts.js';
+import {
+  contactsCardRemoveOperation,
+  contactsCardSetOperation,
+  contactsCardShowOperation,
+} from '../../operations/ops/contacts-card.js';
 import { contactsImportOperation } from '../../operations/ops/contacts-import.js';
 import {
   contactsIdentitiesLinkOperation,
@@ -79,6 +84,43 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(identities, contactsIdentitiesUnlinkOperation, {
     name: 'unlink',
     arguments: [slugArg, { name: 'account', field: 'account', description: 'the account id that list shows' }],
+  });
+  const contactOpt = {
+    flags: '--contact <id>',
+    field: 'contact',
+    description: 'the contact id, as cardea calls show prints it',
+  } as const;
+  const card = contacts
+    .command('card')
+    .description('See, correct, add or remove lines on the card remembered about a caller.');
+  registerOperationCommand(card, contactsCardShowOperation, {
+    name: 'show',
+    arguments: [slugArg],
+    options: [phone, email, contactOpt],
+  });
+  registerOperationCommand(card, contactsCardSetOperation, {
+    name: 'set',
+    arguments: [slugArg],
+    options: [
+      phone,
+      email,
+      contactOpt,
+      { flags: '--line <id>', field: 'line', description: 'existing line id to correct' },
+      {
+        flags: '--kind <kind>',
+        field: 'kind',
+        description: 'identity, contact, preference, project, date, promise or other',
+      },
+      { flags: '--name <name>', field: 'name', description: 'short subject of the line' },
+      { flags: '--value <value>', field: 'value', description: 'what is remembered' },
+      { flags: '--on <date>', field: 'on', description: 'YYYY-MM-DD when the line is about one day' },
+      { flags: '--done <date>', field: 'done', description: 'when the promise or project was finished' },
+    ],
+  });
+  registerOperationCommand(card, contactsCardRemoveOperation, {
+    name: 'remove',
+    arguments: [slugArg],
+    options: [phone, email, contactOpt, { flags: '--line <id>', field: 'line', description: 'line id to remove' }],
   });
   registerOperationCommand(contacts, contactsImportOperation, {
     name: 'import',
