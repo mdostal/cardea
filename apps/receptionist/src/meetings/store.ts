@@ -139,20 +139,28 @@ const wayInText = ({ link, dialIn }: MeetingTarget): StoredMeeting['wayIn'] => {
 /** One form for every stored time, so times compare as text. */
 const iso = (time: string): string => new Date(time).toISOString();
 
+/** The policy's decision, or the operator's own: they asked to join now. */
+export type MeetingDecision = PolicyDecision | { act: 'join'; reason: 'operator' };
+
 const STATE_OF = { join: 'scheduled', hold: 'held', skip: 'skipped' } as const;
-const decidedState = (decision: PolicyDecision): MeetingStoreState =>
+const decidedState = (decision: MeetingDecision): MeetingStoreState =>
   decision.reason === 'cancelled' ? 'cancelled' : STATE_OF[decision.act];
 
 /** Decides a meeting given what else is on its day; the store runs it inside the writing transaction. */
-export type DecideMeeting = (day: PolicyDay) => PolicyDecision;
+export type DecideMeeting = (day: PolicyDay) => MeetingDecision;
 
 export interface MeetingStore extends MeetingStorePort {
   /**
    * Stores an occurrence, once however often it is given. A new one is decided. A known one is decided
    * again when its times, organiser or way in changed, so an approval never carries over to a changed
    * invitation; one that was declined, joined or is over stays as it is. An older sequence changes nothing.
+   * `within` runs for a new one, in the same transaction, before it commits.
    */
-  put(occurrence: MeetingOccurrence, decide: DecideMeeting): Promise<{ id: string; state: MeetingStoreState }>;
+  put(
+    occurrence: MeetingOccurrence,
+    decide: DecideMeeting,
+    within?: (tx: Store, id: string) => Promise<void>,
+  ): Promise<{ id: string; state: MeetingStoreState }>;
   get(id: string): Promise<StoredMeeting | undefined>;
   /** Upcoming first by start, newest start on top. */
   list(limit: number): Promise<StoredMeeting[]>;
@@ -282,7 +290,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
       });
     },
 
-    put: (given, decide) =>
+    put: (given, decide, within) =>
       db.transaction(async (tx) => {
         const next = {
           ...given,
@@ -317,6 +325,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           );
           await writeTarget(tx, id, next.target);
           await appendState(tx, id, state, decision.reason, at);
+          await within?.(tx, id);
           return { id, state };
         }
 

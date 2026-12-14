@@ -29,6 +29,7 @@ import {
   receptionistRemoveOperation,
   receptionistRestoreOperation,
 } from './ops/lifecycle.js';
+import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import {
   numbersBindOperation,
@@ -109,6 +110,7 @@ export const ALL_OPERATIONS = [
   talkVoiceOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...CONTACTS_OPERATIONS,
+  ...MEETINGS_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

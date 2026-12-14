@@ -32,26 +32,25 @@ const channelsOf = (services: OperationServices): ChannelsServices => {
   return services.channels;
 };
 
-const adapterField = z
+/** The id of a channel adapter. */
+export const channelAdapterField = z
   .string()
   .max(64)
-  .regex(
-    /^channel\.[a-z0-9][a-z0-9_-]*$/,
-    'a text channel adapter id looks like channel.example; run cardea adapters list',
-  );
+  .regex(/^channel\.[a-z0-9][a-z0-9_-]*$/, 'a channel adapter id looks like channel.example; run cardea adapters list');
 
 /** A settings key that names a secret, or looks like it holds one, is never accepted in a payload. */
 const SECRET_LIKE = /(token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|signing)/i;
 const SETTING_KEY = /^[a-z][a-z0-9_]{0,47}$/;
 
-const settingsField = z
+/** The settings of an adapter being added: small values only, and nothing that names a secret. */
+export const adapterSettingsField = z
   .record(z.string(), z.union([z.string().max(256), z.number(), z.boolean()]))
   .superRefine((settings, ctx) => {
     const keys = Object.keys(settings);
-    if (keys.length > 16) ctx.addIssue({ code: 'custom', message: 'at most 16 channel settings' });
+    if (keys.length > 16) ctx.addIssue({ code: 'custom', message: 'at most 16 settings' });
     for (const key of keys) {
       if (!SETTING_KEY.test(key)) {
-        ctx.addIssue({ code: 'custom', message: 'a channel setting name is lower case letters, digits and _' });
+        ctx.addIssue({ code: 'custom', message: 'a setting name is lower case letters, digits and _' });
       } else if (SECRET_LIKE.test(key)) {
         ctx.addIssue({
           code: 'custom',
@@ -118,7 +117,11 @@ const changed = (result: Awaited<ReturnType<ChannelsServices['connect']>>) => {
   return { receptionist, adapter, changed: didChange, revision, lines, next: `cardea channels list ${receptionist}` };
 };
 
-const connectInput = z.strictObject({ slug: slugField, adapter: adapterField, settings: settingsField.optional() });
+const connectInput = z.strictObject({
+  slug: slugField,
+  adapter: channelAdapterField,
+  settings: adapterSettingsField.optional(),
+});
 
 /** Connects one text channel to one receptionist, for the operator only. */
 export const channelsConnectOperation: Operation<typeof connectInput, typeof changeOutput> = {
@@ -152,7 +155,7 @@ export const channelsConnectOperation: Operation<typeof connectInput, typeof cha
 
 const audienceInput = z.strictObject({
   slug: slugField,
-  adapter: adapterField,
+  adapter: channelAdapterField,
   audience: z.enum(['operator_only', 'guests']),
 });
 
@@ -183,7 +186,7 @@ export const channelsAudienceOperation: Operation<typeof audienceInput, typeof c
   },
 };
 
-const disconnectInput = z.strictObject({ slug: slugField, adapter: adapterField });
+const disconnectInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
 
 /** Disconnects one text channel: its open sessions finish, then its entry, secrets and route go. */
 export const channelsDisconnectOperation: Operation<typeof disconnectInput, typeof changeOutput> = {

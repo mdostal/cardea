@@ -1,0 +1,336 @@
+// The meetings operations (meetings plan 4.10): what a receptionist is invited to, and what the
+// operator decides about it.
+//
+// - Title and organiser are text from outside: they come back only under `untrusted`. The way in is
+//   shown as its platform and the last digits of its number. `meetings.open` alone returns it, needs
+//   `read_sensitive`, and marks it as outside text too.
+// - `meetings.join` takes the link, or the number and digits, in one text. The confirmation names the
+//   platform or the number only; on the CLI the text is typed at the prompt or read from a file.
+// - `meetings.approve`, `meetings.join` and `meetings.open` are not MCP tools: src/control/exclusions.ts.
+// - `meetings.joiners.add` waits for a person, who types the joiner's secrets at the terminal (D41).
+import { z } from 'zod';
+import { MeetingPlatformSchema } from '../../contracts/meeting.js';
+import { untrusted } from '../../control/untrusted.js';
+import { MEETING_STORE_STATES, type StoredMeeting } from '../../meetings/store.js';
+import { HAND_JOIN_MAX, type HandWay, handJoinConfirmation, maskedWay, readHandJoin } from '../../meetings/ways.js';
+import { RefusedOperationError } from '../registry.js';
+import type {
+  ChangeBy,
+  MeetingActionResult,
+  MeetingsServices,
+  Operation,
+  OperationContext,
+  SettingsChangeResult,
+} from '../types.js';
+import { adapterSettingsField, channelAdapterField } from './channels.js';
+import { slugField } from './fields.js';
+import { limitField, recordIdField } from './records.js';
+
+/** Who makes the change; the registry let it through only once its confirmation was given. */
+const changedBy = (ctx: OperationContext): ChangeBy => ({
+  actor: ctx.actor,
+  via: ctx.via,
+  typedConfirmation: true,
+  ...(ctx.confirmedVia ? { confirmedVia: ctx.confirmedVia } : {}),
+  ...(ctx.client ? { client: ctx.client } : {}),
+  ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
+});
+
+const meetingsOf = (ctx: OperationContext): MeetingsServices => {
+  if (ctx.services.meetings === undefined) {
+    throw new RefusedOperationError('Meetings are not available in this build.');
+  }
+  return ctx.services.meetings;
+};
+
+const outside = () => untrusted(z.string(), { source: 'party' }).nullable();
+
+const meetingFields = {
+  id: z.string(),
+  origin: z.enum(['invitation', 'operator']),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  state: z.enum(MEETING_STORE_STATES),
+  /** Why it is in that state; docs/meetings.md lists the reasons. */
+  reason: z.string().nullable(),
+  platform: MeetingPlatformSchema,
+  way_in: z.enum(['link', 'dial_in', 'both', 'none']),
+  /** The joiner that was tried last. */
+  joiner: z.string().nullable(),
+  title: outside(),
+  organiser: outside(),
+};
+
+const row = (meeting: StoredMeeting) => ({
+  id: meeting.id,
+  origin: meeting.origin,
+  starts_at: meeting.startsAt,
+  ends_at: meeting.endsAt,
+  state: meeting.state,
+  reason: meeting.reason,
+  platform: meeting.platform,
+  way_in: meeting.wayIn,
+  joiner: meeting.joinerId,
+  title: meeting.title ?? null,
+  organiser: meeting.organiser ?? null,
+});
+
+const listInput = z.strictObject({ slug: slugField, limit: limitField });
+const listOutput = z.strictObject({ meetings: z.array(z.strictObject(meetingFields)) });
+
+/** Lists one receptionist's meetings, the latest start first. */
+export const meetingsListOperation: Operation<typeof listInput, typeof listOutput> = {
+  name: 'meetings.list',
+  description:
+    "List a receptionist's meetings, the latest start first: what is coming up, held for you, in progress, joined, missed or skipped, and why. Title and organiser come back under untrusted.",
+  input: listInput,
+  output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug, limit }) {
+    return { meetings: (await meetingsOf(ctx).list(ctx.home, slug, limit)).map(row) };
+  },
+};
+
+const noSuchMeeting = (slug: string) =>
+  new RefusedOperationError(`There is no such meeting for ${slug}; run cardea meetings list ${slug}.`);
+
+const oneInput = z.strictObject({ slug: slugField, id: recordIdField });
+const showOutput = z.strictObject({
+  meeting: z.strictObject({
+    ...meetingFields,
+    /** The way in, masked; null once it is deleted. */
+    link: z.string().nullable(),
+    number: z.string().nullable(),
+    history: z.array(
+      z.strictObject({ state: z.enum(MEETING_STORE_STATES), reason: z.string().nullable(), at: z.string() }),
+    ),
+  }),
+});
+
+/** Shows one meeting with every state it was in. */
+export const meetingsShowOperation: Operation<typeof oneInput, typeof showOutput> = {
+  name: 'meetings.show',
+  description:
+    'Show one meeting with every state it was in and why. Its link and number are shown only masked; title and organiser come back under untrusted.',
+  input: oneInput,
+  output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug, id }) {
+    const found = await meetingsOf(ctx).show(ctx.home, slug, id);
+    if (found === undefined) throw noSuchMeeting(slug);
+    const { meeting, history, target } = found;
+    return { meeting: { ...row(meeting), ...maskedWay(meeting.platform, target), history } };
+  },
+};
+
+const openOutput = z.strictObject({ id: z.string(), link: outside(), number: outside(), digits: outside() });
+
+/** Returns the way into one meeting, for the operator to join it themselves. */
+export const meetingsOpenOperation: Operation<typeof oneInput, typeof openOutput> = {
+  name: 'meetings.open',
+  description:
+    "Return one meeting's link, or its number and digits, so that you can join it yourself. They are gone once the meeting is over or will not be joined.",
+  input: oneInput,
+  output: openOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  mutates: false,
+  async handler(ctx, { slug, id }) {
+    const found = await meetingsOf(ctx).show(ctx.home, slug, id);
+    if (found === undefined) throw noSuchMeeting(slug);
+    const { link, dialIn } = found.target ?? {};
+    return { id, link: link ?? null, number: dialIn?.e164 ?? null, digits: dialIn?.digits ?? null };
+  },
+};
+
+const actionOutput = z.strictObject({
+  id: z.string(),
+  state: z.enum(MEETING_STORE_STATES),
+  changed: z.boolean(),
+});
+
+const acted = (result: MeetingActionResult) => {
+  if (!result.ok) throw new RefusedOperationError(result.reason);
+  const { id, state, changed } = result;
+  return { id, state, changed };
+};
+
+/** Releases one held meeting, so it is joined at its start. */
+export const meetingsApproveOperation: Operation<typeof oneInput, typeof actionOutput> = {
+  name: 'meetings.approve',
+  description:
+    'Approve one held meeting: the receptionist joins it at its start. It approves no other occurrence of a series, and the limits on joining still apply.',
+  input: oneInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, id }) => `Have ${slug} join meeting ${id} at its start.`,
+    scriptable: true,
+  },
+  async handler(ctx, { slug, id }) {
+    return acted(await meetingsOf(ctx).approve(ctx.home, slug, id, changedBy(ctx)));
+  },
+};
+
+/** Marks one held or scheduled meeting not to be joined. */
+export const meetingsDeclineOperation: Operation<typeof oneInput, typeof actionOutput> = {
+  name: 'meetings.decline',
+  description:
+    'Decline one held or scheduled meeting: the receptionist does not join it, and its link is deleted. Nobody is told.',
+  input: oneInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, id }) => `Keep ${slug} out of meeting ${id}. This cannot be taken back.`,
+    scriptable: true,
+  },
+  async handler(ctx, { slug, id }) {
+    return acted(await meetingsOf(ctx).decline(ctx.home, slug, id, changedBy(ctx)));
+  },
+};
+
+const wayInField = z
+  .string()
+  .max(HAND_JOIN_MAX, `at most ${HAND_JOIN_MAX} characters`)
+  .refine(
+    (text) => readHandJoin(text) !== undefined,
+    'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +15555550142,,0000000000#',
+  );
+const joinInput = z.strictObject({ slug: slugField, way_in: wayInField });
+
+/** Joins a meeting now. */
+export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
+  name: 'meetings.join',
+  description:
+    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation, and the receptionist says that it is an AI assistant.',
+  input: joinInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: false },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, way_in }) => handJoinConfirmation(slug, readHandJoin(way_in)),
+    scriptable: true,
+  },
+  async handler(ctx, { slug, way_in }) {
+    // The field's own check found one.
+    const wanted = { text: way_in, way: readHandJoin(way_in) as HandWay };
+    return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
+  },
+};
+
+const leaveInput = z.strictObject({ ...oneInput.shape, handed_over: z.boolean().default(false) });
+
+/** Leaves a meeting in progress, or stops a join under way. */
+export const meetingsLeaveOperation: Operation<typeof leaveInput, typeof actionOutput> = {
+  name: 'meetings.leave',
+  description:
+    'Leave a meeting in progress, or stop joining one. It needs the running service. Say handed_over when you are in the meeting yourself now. Asking again changes nothing.',
+  input: leaveInput,
+  output: actionOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, handed_over }) {
+    const { typedConfirmation: _none, ...by } = changedBy(ctx);
+    return acted(await meetingsOf(ctx).leave(ctx.home, slug, { id, handedOver: handed_over }, by));
+  },
+};
+
+const joinerOutput = z.strictObject({
+  receptionist: z.string(),
+  adapter: z.string(),
+  changed: z.boolean(),
+  revision: z.number(),
+  next: z.string(),
+});
+
+const joinerChanged = (adapter: string, result: SettingsChangeResult) => {
+  if (!result.ok) throw new RefusedOperationError(result.reason);
+  const { receptionist, changed, revision } = result;
+  return { receptionist, adapter, changed, revision, next: `cardea settings show ${receptionist}` };
+};
+
+const addInput = z.strictObject({
+  slug: slugField,
+  adapter: channelAdapterField,
+  settings: adapterSettingsField.optional(),
+});
+
+/** Adds one way to join meetings by their link. */
+export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof joinerOutput> = {
+  name: 'meetings.joiners.add',
+  description:
+    'Add a way to join meetings by their link. Its secrets are typed at the terminal: over the API and MCP this creates a pending approval, and the person who approves it with cardea approve types them. Never send a secret in the request.',
+  input: addInput,
+  output: joinerOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, adapter }) =>
+      `Let ${slug} join meetings through ${adapter}, which then hears what is said in them. You type its secrets next, at this terminal.`,
+    scriptable: false,
+  },
+  terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
+  async handler(ctx, { slug, adapter, settings }) {
+    const { typedConfirmation: _none, ...by } = changedBy(ctx);
+    const wanted = { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() };
+    return joinerChanged(adapter, await meetingsOf(ctx).addJoiner(ctx.home, wanted, by));
+  },
+};
+
+const removeInput = z.strictObject({ slug: slugField, adapter: channelAdapterField });
+
+/** Removes one way to join meetings by their link, with its secrets. */
+export const meetingsJoinersRemoveOperation: Operation<typeof removeInput, typeof joinerOutput> = {
+  name: 'meetings.joiners.remove',
+  description: 'Remove a way to join meetings by their link, and delete its secrets. A meeting it is in now goes on.',
+  input: removeInput,
+  output: joinerOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['admin'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, adapter }) => `Stop ${slug} joining meetings through ${adapter}, and delete its secrets.`,
+    scriptable: true,
+  },
+  async handler(ctx, { slug, adapter }) {
+    return joinerChanged(adapter, await meetingsOf(ctx).removeJoiner(ctx.home, { slug, adapter }, changedBy(ctx)));
+  },
+};
+
+export const MEETINGS_OPERATIONS = [
+  meetingsListOperation,
+  meetingsShowOperation,
+  meetingsApproveOperation,
+  meetingsDeclineOperation,
+  meetingsJoinOperation,
+  meetingsLeaveOperation,
+  meetingsOpenOperation,
+  meetingsJoinersAddOperation,
+  meetingsJoinersRemoveOperation,
+] as const;

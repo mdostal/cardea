@@ -31,10 +31,9 @@ import { createSafetyFactories } from '../safety/factories.js';
 import type { ScreeningSetup } from '../screening/index.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
-import { ReceptionistStores } from '../store/receptionist-store.js';
+import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
-import { openSystemStore } from '../store/system-store.js';
 import { withTakeover } from '../takeover/host-wrapper.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
@@ -63,6 +62,11 @@ export interface ReceptionistRuntimeDeps {
   runtime: HomeRuntime;
   registry: Registry;
   settings: Pick<StoredSettingsAccess, 'document'>;
+  /**
+   * The receptionist's file, already open: conversations are then written through this connection, which
+   * the caller closes after this. Without it the runtime opens its own.
+   */
+  store?: ReceptionistStore;
   /** The path the conversations arrive on, for the recording decision and the call record. */
   path: {
     channelId: string;
@@ -122,14 +126,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
   const { home, slug, runtime, registry } = deps;
   const clock = deps.clock ?? { now: () => Date.now() };
   const warn = deps.warn ?? (() => {});
-  const system = await openSystemStore(home);
-  const stores = new ReceptionistStores(home, system);
-  const close = async (): Promise<void> => {
-    await stores.closeAll();
-    await system.close();
-  };
+  const { store, close } =
+    deps.store === undefined
+      ? await openReceptionistFile(home, slug)
+      : { store: deps.store, close: async (): Promise<void> => {} };
   try {
-    const store = await stores.get(slug);
     const salt = await ensureContactSalt(store);
     const source = settingsConfigSource({
       readSettings: () => deps.settings.document(store),
