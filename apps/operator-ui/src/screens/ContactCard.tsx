@@ -179,7 +179,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
   return (
     <section className="stack" aria-label="Contact card">
       <header className="row between">
-        <h1>Contact card</h1>
+        <h1>Contacts</h1>
       </header>
 
       <form className="row" onSubmit={onLookup} aria-label="Find contact card">

@@ -65,6 +65,10 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'talk.say': 'run',
   'talk.end': 'run',
   'talk.voice': 'run',
+  // The contact card page.
+  'contacts.card.show': 'run',
+  'contacts.card.set': 'run',
+  'contacts.card.remove': 'run',
 };
 
 /** True when a browser session with `scopes` may send `op` at all. */
