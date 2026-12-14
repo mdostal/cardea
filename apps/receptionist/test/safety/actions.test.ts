@@ -88,8 +88,9 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
       expect(req.input.context.filter((part) => part.origin === 'tool')).toEqual([]);
       expect(promptText(req)).not.toContain('calendar.cancel');
     }
-    // And there is no calendar to write to: no adapter of this build provides one.
-    expect(ADAPTERS.map((adapter) => adapter.id).filter((id) => /calendar|email/.test(id))).toEqual([]);
+    // And there is no email adapter, and every calendar adapter in this build is read-only.
+    expect(ADAPTERS.map((adapter) => adapter.id).filter((id) => /email/.test(id))).toEqual([]);
+    expect(ADAPTERS.map((adapter) => adapter.id).filter((id) => /calendar/.test(id))).toEqual(['calendar.ics-feed']);
   });
 
   it('settings untouched', async () => {
