@@ -4,7 +4,7 @@
 // value; no script, `--yes`, API or MCP call can. The `settings.set` operation asks for that
 // confirmation and the settings service refuses a change made without it.
 
-export type ProtectedBlock = 'recording' | 'safety' | 'notices' | 'identity' | 'meetings';
+export type ProtectedBlock = 'recording' | 'safety' | 'notices' | 'identity' | 'meetings' | 'booking';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -30,6 +30,11 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.opening_line': 'meetings',
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
+  'booking.mode': 'booking',
+  'booking.event_type': 'booking',
+  'booking.days_ahead': 'booking',
+  'booking.daily_limit': 'booking',
+  'booking.time_zone': 'booking',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

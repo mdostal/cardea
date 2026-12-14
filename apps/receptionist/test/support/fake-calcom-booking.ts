@@ -185,7 +185,7 @@ export function calcomBookingAdapter(server: FakeCalcomBookingServer): BookingAd
   };
   return createCalcomBookingAdapter({
     settings: { baseUrl: server.url, allowPrivate: true },
-    apiKey: async () => new Secret(server.apiKey),
+    apiKey: async () => Secret.of(server.apiKey),
     fetchImpl,
   });
 }

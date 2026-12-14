@@ -1,0 +1,187 @@
+// Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
+// Kept in the receptionist's own SQLite database so receptionists never share records (D10).
+import { randomUUID } from 'node:crypto';
+import type { Store } from '../store/sqlite.js';
+
+export const BOOKING_STATES = ['requested', 'booked', 'refused', 'cancelled'] as const;
+export type BookingState = (typeof BOOKING_STATES)[number];
+
+export interface StoredBooking {
+  id: string;
+  eventTypeId: string;
+  slotStart: string;
+  slotEnd: string | null;
+  state: BookingState;
+  providerBookingId: string | null;
+  attendeeName: string;
+  attendeeEmail: string | null;
+  attendeePhone: string | null;
+  attendeeTimeZone: string;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewBookingRecord {
+  eventTypeId: string;
+  slotStart: string;
+  slotEnd?: string;
+  state: 'requested' | 'booked';
+  providerBookingId?: string;
+  attendeeName: string;
+  attendeeEmail?: string;
+  attendeePhone?: string;
+  attendeeTimeZone: string;
+  note?: string;
+  now?: string;
+}
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS booking_requests (
+  id TEXT PRIMARY KEY,
+  event_type_id TEXT NOT NULL,
+  slot_start TEXT NOT NULL,
+  slot_end TEXT,
+  state TEXT NOT NULL,
+  provider_booking_id TEXT,
+  attendee_name TEXT NOT NULL,
+  attendee_email TEXT,
+  attendee_phone TEXT,
+  attendee_time_zone TEXT NOT NULL,
+  note TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_booking_requests_created ON booking_requests(created_at DESC);
+`;
+
+interface BookingRow {
+  id: string;
+  event_type_id: string;
+  slot_start: string;
+  slot_end: string | null;
+  state: string;
+  provider_booking_id: string | null;
+  attendee_name: string;
+  attendee_email: string | null;
+  attendee_phone: string | null;
+  attendee_time_zone: string;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function toRecord(row: BookingRow): StoredBooking {
+  return {
+    id: row.id,
+    eventTypeId: row.event_type_id,
+    slotStart: row.slot_start,
+    slotEnd: row.slot_end,
+    state: row.state as BookingState,
+    providerBookingId: row.provider_booking_id,
+    attendeeName: row.attendee_name,
+    attendeeEmail: row.attendee_email,
+    attendeePhone: row.attendee_phone,
+    attendeeTimeZone: row.attendee_time_zone,
+    note: row.note,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export interface BookingStore {
+  create(record: NewBookingRecord): Promise<StoredBooking>;
+  get(id: string): Promise<StoredBooking | undefined>;
+  list(limit?: number): Promise<StoredBooking[]>;
+  markBooked(id: string, providerBookingId: string, now?: string): Promise<StoredBooking | undefined>;
+  markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
+  markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
+  countBookedOnDay(utcDatePrefix: string): Promise<number>;
+}
+
+export async function openBookingStore(store: Store): Promise<BookingStore> {
+  await store.exec(SCHEMA_SQL);
+
+  const get = async (id: string): Promise<StoredBooking | undefined> => {
+    const row = await store.get<BookingRow>('SELECT * FROM booking_requests WHERE id = ?', [id]);
+    return row ? toRecord(row) : undefined;
+  };
+
+  return {
+    async create(record: NewBookingRecord): Promise<StoredBooking> {
+      const id = `bk_${randomUUID().slice(0, 12)}`;
+      const now = record.now ?? new Date().toISOString();
+      await store.run(
+        `INSERT INTO booking_requests (
+          id, event_type_id, slot_start, slot_end, state, provider_booking_id,
+          attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          record.eventTypeId,
+          record.slotStart,
+          record.slotEnd ?? null,
+          record.state,
+          record.providerBookingId ?? null,
+          record.attendeeName,
+          record.attendeeEmail ?? null,
+          record.attendeePhone ?? null,
+          record.attendeeTimeZone,
+          record.note ?? null,
+          now,
+          now,
+        ],
+      );
+      return (await get(id))!;
+    },
+
+    get,
+
+    async list(limit = 50): Promise<StoredBooking[]> {
+      const rows = await store.all<BookingRow>('SELECT * FROM booking_requests ORDER BY created_at DESC LIMIT ?', [
+        limit,
+      ]);
+      return rows.map(toRecord);
+    },
+
+    async markBooked(id: string, providerBookingId: string, now = new Date().toISOString()): Promise<StoredBooking | undefined> {
+      const res = await store.run(
+        `UPDATE booking_requests SET state = 'booked', provider_booking_id = ?, updated_at = ?
+         WHERE id = ? AND state = 'requested'`,
+        [providerBookingId, now, id],
+      );
+      if (res.changes === 0) return undefined;
+      return get(id);
+    },
+
+    async markRefused(id: string, now = new Date().toISOString()): Promise<StoredBooking | undefined> {
+      const res = await store.run(
+        `UPDATE booking_requests SET state = 'refused', updated_at = ?
+         WHERE id = ? AND state = 'requested'`,
+        [now, id],
+      );
+      if (res.changes === 0) return undefined;
+      return get(id);
+    },
+
+    async markCancelled(id: string, now = new Date().toISOString()): Promise<StoredBooking | undefined> {
+      const res = await store.run(
+        `UPDATE booking_requests SET state = 'cancelled', updated_at = ?
+         WHERE id = ? AND state = 'booked'`,
+        [now, id],
+      );
+      if (res.changes === 0) return undefined;
+      return get(id);
+    },
+
+    async countBookedOnDay(utcDatePrefix: string): Promise<number> {
+      const row = await store.get<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM booking_requests
+         WHERE state = 'booked' AND created_at LIKE ?`,
+        [`${utcDatePrefix}%`],
+      );
+      return row?.count ?? 0;
+    },
+  };
+}

@@ -71,6 +71,11 @@ import {
 import {
   type AdapterChoice,
   AUTO_JOIN,
+  BOOKING_DAILY_LIMIT_MAX,
+  BOOKING_DAYS_AHEAD_MAX,
+  BOOKING_MODES,
+  type BookingMode,
+  bookingOf,
   CHANNELS_MAX,
   type ChannelEntry,
   DIAL_IN_COUNTRIES_MAX,
@@ -600,7 +605,68 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(
     (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [`meetings.${key}`, meetingNumber(key)]),
   ),
+  'booking.mode': {
+    allowed: BOOKING_MODES.join(', '),
+    parse: oneOf(BOOKING_MODES),
+    read: (document) => bookingOf(document).mode,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, mode: value } }),
+  } satisfies Settable<BookingMode>,
+  'booking.event_type': {
+    allowed: 'an event type id (1 to 128 characters)',
+    parse: (value) => {
+      const trimmed = value.trim();
+      return trimmed.length >= 1 && trimmed.length <= 128 ? trimmed : INVALID;
+    },
+    read: (document) => bookingOf(document).event_type ?? '',
+    write: (document, value) => ({ ...document, booking: { ...document.booking, event_type: value } }),
+  } satisfies Settable<string>,
+  'booking.days_ahead': {
+    allowed: `a whole number from 1 to ${BOOKING_DAYS_AHEAD_MAX}`,
+    parse: (value) => {
+      if (!/^\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return Number.isSafeInteger(n) && n >= 1 && n <= BOOKING_DAYS_AHEAD_MAX ? n : INVALID;
+    },
+    read: (document) => bookingOf(document).days_ahead,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, days_ahead: value } }),
+  } satisfies Settable<number>,
+  'booking.daily_limit': {
+    allowed: `a whole number from 1 to ${BOOKING_DAILY_LIMIT_MAX}`,
+    parse: (value) => {
+      if (!/^\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return Number.isSafeInteger(n) && n >= 1 && n <= BOOKING_DAILY_LIMIT_MAX ? n : INVALID;
+    },
+    read: (document) => bookingOf(document).daily_limit,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, daily_limit: value } }),
+  } satisfies Settable<number>,
+  'booking.time_zone': {
+    allowed: 'an IANA time zone name (for example UTC or America/New_York)',
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed.length < 1 || trimmed.length > 80) return INVALID;
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: trimmed });
+        return trimmed;
+      } catch {
+        return INVALID;
+      }
+    },
+    read: (document) => bookingOf(document).time_zone,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
+  } satisfies Settable<string>,
 });
+
+function bookingRows(document: SettingsDocument): SettingsView['settings'] {
+  const b = bookingOf(document);
+  return [
+    { setting: 'booking.mode', value: b.mode },
+    { setting: 'booking.event_type', value: b.event_type ?? 'none' },
+    { setting: 'booking.days_ahead', value: b.days_ahead },
+    { setting: 'booking.daily_limit', value: b.daily_limit },
+    { setting: 'booking.time_zone', value: b.time_zone },
+  ];
+}
 
 /** The rows of the meetings block: every key, set or not. A joiner is shown by its id, never its settings. */
 function meetingRows(document: SettingsDocument): SettingsView['settings'] {
@@ -699,6 +765,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
     ...meetingRows(document),
+    ...bookingRows(document),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {
