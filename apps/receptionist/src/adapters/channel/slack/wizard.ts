@@ -53,13 +53,10 @@ export const SLACK_WIZARD_STEP: WizardStep = {
   fields: [
     {
       name: 'mode',
-      label: 'Connection mode',
-      kind: 'select',
+      label: 'Connection mode (socket = outbound only, webhook = signed HTTP events)',
+      kind: 'choice',
       required: true,
-      choices: [
-        { value: 'socket', label: 'Socket mode (default, outbound only, no public address)' },
-        { value: 'webhook', label: 'Webhook mode (signed HTTP events on public listener)' },
-      ],
+      choices: ['socket', 'webhook'],
     },
     {
       name: SLACK_SECRETS.BOT_TOKEN,
@@ -87,30 +84,24 @@ export const SLACK_WIZARD_STEP: WizardStep = {
     },
   ],
   check(answers) {
+    const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
     const mode = answers.mode === 'webhook' ? 'webhook' : 'socket';
-    const botToken = typeof answers[SLACK_SECRETS.BOT_TOKEN] === 'string' ? answers[SLACK_SECRETS.BOT_TOKEN].trim() : '';
+    const botToken = str(answers[SLACK_SECRETS.BOT_TOKEN]);
     if (!isValidBotToken(botToken)) {
       return 'Bot token must start with xoxb- and be at least 15 characters.';
     }
     if (mode === 'socket') {
-      const appToken =
-        typeof answers[SLACK_SECRETS.APP_TOKEN] === 'string' ? answers[SLACK_SECRETS.APP_TOKEN].trim() : '';
+      const appToken = str(answers[SLACK_SECRETS.APP_TOKEN]);
       if (!isValidAppToken(appToken)) {
         return 'Socket mode requires an app-level token starting with xapp-.';
       }
     } else {
-      const signingSecret =
-        typeof answers[SLACK_SECRETS.SIGNING_SECRET] === 'string'
-          ? answers[SLACK_SECRETS.SIGNING_SECRET].trim()
-          : '';
+      const signingSecret = str(answers[SLACK_SECRETS.SIGNING_SECRET]);
       if (!isValidSigningSecret(signingSecret)) {
         return 'Webhook mode requires a signing secret (16 to 128 alphanumeric characters).';
       }
     }
-    const dest =
-      typeof answers[SLACK_SECRETS.NOTICE_DESTINATION] === 'string'
-        ? answers[SLACK_SECRETS.NOTICE_DESTINATION].trim()
-        : '';
+    const dest = str(answers[SLACK_SECRETS.NOTICE_DESTINATION]);
     if (dest !== '' && !isValidNoticeDestination(dest)) {
       return 'Notice destination must be a Slack channel or DM id (e.g. C01234567 or D01234567).';
     }

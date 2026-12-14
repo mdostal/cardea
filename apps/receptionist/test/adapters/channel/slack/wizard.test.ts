@@ -49,17 +49,16 @@ describe('channel.slack wizard and doctor', () => {
     const scope = memoryScope('studio', {});
     await scope.secrets.set(SLACK_SECRETS.BOT_TOKEN, Secret.of(answers[SLACK_SECRETS.BOT_TOKEN]));
     await scope.secrets.set(SLACK_SECRETS.APP_TOKEN, Secret.of(answers[SLACK_SECRETS.APP_TOKEN]));
-    await scope.secrets.set(
-      SLACK_SECRETS.NOTICE_DESTINATION,
-      Secret.of(answers[SLACK_SECRETS.NOTICE_DESTINATION]),
-    );
+    await scope.secrets.set(SLACK_SECRETS.NOTICE_DESTINATION, Secret.of(answers[SLACK_SECRETS.NOTICE_DESTINATION]));
     expect((await scope.secrets.get(SLACK_SECRETS.BOT_TOKEN))?.reveal()).toBe(answers[SLACK_SECRETS.BOT_TOKEN]);
     expect((await scope.secrets.get(SLACK_SECRETS.APP_TOKEN))?.reveal()).toBe(answers[SLACK_SECRETS.APP_TOKEN]);
 
     // With no token, offline doctor reports what is missing without a network call.
     const findingsMissing = await desc.doctor!({
       scopeId: 'studio',
-      settings: { mode: 'socket' },
+      displayName: 'Studio',
+      dir: '/tmp/unused-studio',
+      env: () => undefined,
       hasSecret: async () => false,
     });
     expect(findingsMissing.some((f) => f.level === 'fail' && f.message.includes(SLACK_SECRETS.BOT_TOKEN))).toBe(true);
@@ -68,7 +67,9 @@ describe('channel.slack wizard and doctor', () => {
     // With tokens set, doctor reports ok.
     const findingsOk = await desc.doctor!({
       scopeId: 'studio',
-      settings: { mode: 'socket' },
+      displayName: 'Studio',
+      dir: '/tmp/unused-studio',
+      env: () => undefined,
       hasSecret: async (name) => name === SLACK_SECRETS.BOT_TOKEN || name === SLACK_SECRETS.APP_TOKEN,
     });
     expect(findingsOk.filter((f) => f.level === 'fail')).toHaveLength(0);

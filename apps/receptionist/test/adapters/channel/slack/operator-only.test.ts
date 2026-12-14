@@ -18,14 +18,18 @@ describe('channel.slack operator_only', () => {
       [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-op-app-token',
       [SLACK_SECRETS.NOTICE_DESTINATION]: noticeDest,
     });
-    const channel = await desc.create(scope, { mode: 'socket' }, {
-      salt: 'salt-op',
-      audience: () => 'operator_only',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      resolveContact: (id) => id,
-      onError: () => {},
-    });
+    const channel = await desc.create(
+      scope,
+      { mode: 'socket' },
+      {
+        salt: 'salt-op',
+        audience: () => 'operator_only',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: () => {},
+      },
+    );
 
     const bus = createEventBus({ clock: { now: () => 1_700_000_000_000 } });
     const notices = createNoticeDispatcher({

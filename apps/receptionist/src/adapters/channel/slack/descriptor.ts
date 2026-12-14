@@ -6,11 +6,7 @@ import type { DoctorFinding, RouteTemplate, Scope } from '@cardea/conversation';
 import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter, RoutedAdapterInstance } from '../../../contracts/index.js';
-import {
-  type ChatSdkTimers,
-  createChatSdkChannel,
-  type SlackTransport,
-} from '../chat-sdk/index.js';
+import { type ChatSdkTimers, createChatSdkChannel, type SlackTransport } from '../chat-sdk/index.js';
 import { SLACK_CHANNEL_ID, SLACK_SECRETS, SlackSettingsSchema } from './settings.js';
 import { SLACK_WIZARD_STEP } from './wizard.js';
 
@@ -38,8 +34,12 @@ export type SlackChannelInstance = MessageChannelAdapter &
     status(): 'running' | 'reconnecting' | 'stopped';
   };
 
+export type SlackChannelDescriptor = Omit<MessageChannelDescriptor<'channel'>, 'create'> & {
+  create(scope: Scope, settings: unknown, context?: ChannelContext): Promise<SlackChannelInstance>;
+};
+
 /** Builds the `channel.slack` adapter descriptor. */
-export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): MessageChannelDescriptor<'channel'> {
+export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): SlackChannelDescriptor {
   return {
     descriptorVersion: 1,
     id: SLACK_CHANNEL_ID,
@@ -95,7 +95,7 @@ export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): Messa
         });
       }
 
-      const mode = (ctx.settings as { mode?: string } | undefined)?.mode === 'webhook' ? 'webhook' : 'socket';
+      const mode = (ctx as { settings?: { mode?: string } }).settings?.mode === 'webhook' ? 'webhook' : 'socket';
       if (mode === 'socket') {
         if (await ctx.hasSecret(SLACK_SECRETS.APP_TOKEN)) {
           findings.push({
@@ -169,7 +169,7 @@ export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): Messa
       });
 
       const runnerDeps = context ?? {
-        salt: scope.scopeId,
+        salt: scope.id,
         audience: () => 'operator_only' as const,
         clock: { now: () => Date.now() },
       };

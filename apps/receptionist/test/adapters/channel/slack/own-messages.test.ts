@@ -13,14 +13,18 @@ describe('channel.slack own and bot messages', () => {
       [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-bot-filter-token',
       [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-bot-filter-app',
     });
-    const channel = await desc.create(scope, { mode: 'socket' }, {
-      salt: 'salt-bots',
-      audience: () => 'guests',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      resolveContact: (id) => id,
-      onError: () => {},
-    });
+    const channel = await desc.create(
+      scope,
+      { mode: 'socket' },
+      {
+        salt: 'salt-bots',
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: () => {},
+      },
+    );
 
     const { host, sessions } = scriptedHost({ replies: ['Should never be sent'] });
     const stop = new AbortController();

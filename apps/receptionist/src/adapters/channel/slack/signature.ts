@@ -14,10 +14,7 @@ export interface VerifySlackSignatureInput {
 
 /** Computes a Slack `v0=...` signature over raw bytes. */
 export function signSlackPayload(signingSecret: string, timestamp: string, rawBody: Buffer): string {
-  const digest = createHmac('sha256', signingSecret)
-    .update(`v0:${timestamp}:`, 'utf8')
-    .update(rawBody)
-    .digest('hex');
+  const digest = createHmac('sha256', signingSecret).update(`v0:${timestamp}:`, 'utf8').update(rawBody).digest('hex');
   return `v0=${digest}`;
 }
 

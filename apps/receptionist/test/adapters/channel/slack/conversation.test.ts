@@ -14,14 +14,18 @@ describe('channel.slack conversation', () => {
       [SLACK_SECRETS.BOT_TOKEN]: 'xoxb-fake-conv-bot-token',
       [SLACK_SECRETS.APP_TOKEN]: 'xapp-1-fake-conv-app-token',
     });
-    const channel = await desc.create(scope, { mode: 'socket' }, {
-      salt: 'salt-conv',
-      audience: () => 'guests',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      resolveContact: (id) => id,
-      onError: () => {},
-    });
+    const channel = await desc.create(
+      scope,
+      { mode: 'socket' },
+      {
+        salt: 'salt-conv',
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: () => {},
+      },
+    );
 
     const { host, sessions } = scriptedHost({
       onTurn: (_text, idx) => {

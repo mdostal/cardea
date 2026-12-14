@@ -19,15 +19,19 @@ describe('channel.slack takeover', () => {
     const events: ConversationEvent[] = [];
     bus.subscribeAll((ev) => events.push(ev));
 
-    const channel = await desc.create(scope, { mode: 'socket' }, {
-      salt: 'salt-takeover',
-      audience: () => 'guests',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      events: { bus, scopeId: 'studio', channelId: 'channel.slack' },
-      resolveContact: (id) => id,
-      onError: () => {},
-    });
+    const channel = await desc.create(
+      scope,
+      { mode: 'socket' },
+      {
+        salt: 'salt-takeover',
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        events: { bus, scopeId: 'studio', channelId: 'channel.slack' },
+        resolveContact: (id) => id,
+        onError: () => {},
+      },
+    );
 
     const { host, sessions } = scriptedHost({ replies: ['Receptionist greeting.'] });
     const stop = new AbortController();

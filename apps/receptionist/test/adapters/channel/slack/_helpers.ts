@@ -1,5 +1,5 @@
 // Shared test helpers for `channel.slack` acceptance tests (zero network).
-import { Secret, type Scope } from '@cardea/conversation';
+import { type Scope, Secret } from '@cardea/conversation';
 import type { ConversationHost, LiveConversation } from '../../../../src/contracts/index.js';
 import type { ConversationEvent } from '../../../../src/events/index.js';
 
@@ -45,12 +45,14 @@ export interface RecordedSession {
   finished?: string;
 }
 
-export function scriptedHost(opts: {
-  replies?: string[];
-  onTurn?: (text: string, turnIndex: number) => { reply: string; finish?: boolean };
-  events?: ConversationEvent[];
-  channelId?: string;
-} = {}): { host: ConversationHost; sessions: RecordedSession[]; liveSessions: Map<string, LiveConversation> } {
+export function scriptedHost(
+  opts: {
+    replies?: string[];
+    onTurn?: (text: string, turnIndex: number) => { reply: string; finish?: boolean };
+    events?: ConversationEvent[];
+    channelId?: string;
+  } = {},
+): { host: ConversationHost; sessions: RecordedSession[]; liveSessions: Map<string, LiveConversation> } {
   const sessions: RecordedSession[] = [];
   const liveSessions = new Map<string, LiveConversation>();
   let seq = 0;

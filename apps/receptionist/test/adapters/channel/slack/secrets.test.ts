@@ -27,14 +27,18 @@ describe('channel.slack secrets isolation', () => {
       [SLACK_SECRETS.BOT_TOKEN]: botToken,
       [SLACK_SECRETS.APP_TOKEN]: appToken,
     });
-    const ch1 = await desc1.create(scope1, { mode: 'socket' }, {
-      salt: 'salt-sec',
-      audience: () => 'guests',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      resolveContact: (id) => id,
-      onError: (e) => capturedErrors.push(e instanceof Error ? e.message : String(e)),
-    });
+    const ch1 = await desc1.create(
+      scope1,
+      { mode: 'socket' },
+      {
+        salt: 'salt-sec',
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: (e) => capturedErrors.push(e instanceof Error ? e.message : String(e)),
+      },
+    );
     const stop1 = new AbortController();
     const run1 = ch1.run(scriptedHost().host, stop1.signal);
     await flushTicks();
@@ -54,14 +58,18 @@ describe('channel.slack secrets isolation', () => {
       [SLACK_SECRETS.SIGNING_SECRET]: signingSecret,
       [SLACK_SECRETS.NOTICE_DESTINATION]: noticeDest,
     });
-    const ch2 = await desc2.create(scope2, { mode: 'webhook' }, {
-      salt: 'salt-sec',
-      audience: () => 'guests',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      resolveContact: (id) => id,
-      onError: (e) => capturedErrors.push(e instanceof Error ? e.message : String(e)),
-    });
+    const ch2 = await desc2.create(
+      scope2,
+      { mode: 'webhook' },
+      {
+        salt: 'salt-sec',
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: (e) => capturedErrors.push(e instanceof Error ? e.message : String(e)),
+      },
+    );
 
     await ch2.deliver({ id: 'D0SEC1' }, 'hello').catch((e: unknown) => {
       capturedErrors.push(e instanceof Error ? e.message : String(e));

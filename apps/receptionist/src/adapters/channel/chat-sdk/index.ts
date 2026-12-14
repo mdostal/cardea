@@ -6,7 +6,14 @@
 import { createSlackAdapter } from '@chat-adapter/slack';
 import { createMemoryState } from '@chat-adapter/state-memory';
 import { Chat } from 'chat';
-import type { InboundEvent, InboundSink, MessageChannelParts, PublicRequest, PublicResponse, RouteHandlers } from '../../../contracts/index.js';
+import type {
+  InboundEvent,
+  InboundSink,
+  MessageChannelParts,
+  PublicRequest,
+  PublicResponse,
+  RouteHandlers,
+} from '../../../contracts/index.js';
 import { verifySlackSignature } from '../slack/signature.js';
 import type { ChatSdkChannelOptions, ChatSdkChannelResult, SlackRawEvent, SlackTransport } from './types.js';
 
@@ -51,7 +58,11 @@ export function slackExternalId(teamId: string, userId: string): string {
 }
 
 /** Maps a raw Slack event envelope into a Cardea `InboundEvent`, or `undefined` if dropped. */
-export function mapSlackEvent(envelope: SlackRawEvent, botUserId: string, defaultTeamId: string): InboundEvent | undefined {
+export function mapSlackEvent(
+  envelope: SlackRawEvent,
+  botUserId: string,
+  defaultTeamId: string,
+): InboundEvent | undefined {
   const ev = envelope.event;
   if (!ev || (ev.type !== 'message' && ev.type !== 'app_mention')) return undefined;
   const channel = ev.channel;
@@ -223,16 +234,15 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
           while (!localAbort.signal.aborted && !disposed) {
             try {
               const closed = new Promise<void>((resolve) => {
-                void transport
-                  .connectSocket!(
-                    async (env) => {
-                      await handleEnvelope(env);
-                    },
-                    () => {
-                      resolve();
-                    },
-                    localAbort.signal,
-                  )
+                void transport.connectSocket!(
+                  async (env) => {
+                    await handleEnvelope(env);
+                  },
+                  () => {
+                    resolve();
+                  },
+                  localAbort.signal,
+                )
                   .then(() => {
                     attempt = 0;
                     state = 'running';
@@ -329,7 +339,11 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
     const handleWebhook = async (req: PublicRequest): Promise<PublicResponse> => {
       const rawBody = req.rawBody;
       if (!rawBody) {
-        return { status: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'missing body' }) };
+        return {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ error: 'missing body' }),
+        };
       }
       const sigHeader = req.headers['x-slack-signature'];
       const tsHeader = req.headers['x-slack-request-timestamp'];
@@ -349,14 +363,22 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
           maxAgeSeconds: SIGNATURE_WINDOW_SECONDS,
         })
       ) {
-        return { status: 401, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'unauthorized' }) };
+        return {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ error: 'unauthorized' }),
+        };
       }
 
       let payload: Record<string, unknown>;
       try {
         payload = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
       } catch {
-        return { status: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'invalid json' }) };
+        return {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ error: 'invalid json' }),
+        };
       }
 
       // Slack URL verification challenge

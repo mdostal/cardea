@@ -19,14 +19,18 @@ describe('channel.slack modes', () => {
       [SLACK_SECRETS.BOT_TOKEN]: BOT_TOKEN,
       [SLACK_SECRETS.APP_TOKEN]: APP_TOKEN,
     });
-    const socketChannel = await socketDesc.create(socketScope, {}, {
-      salt: 'salt-socket',
-      audience: () => 'guests',
-      limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
-      clock: { now: () => 1_700_000_000_000 },
-      resolveContact: (id) => id,
-      onError: () => {},
-    });
+    const socketChannel = await socketDesc.create(
+      socketScope,
+      {},
+      {
+        salt: 'salt-socket',
+        audience: () => 'guests',
+        limits: () => ({ idleMinutes: 30, messagesPerMinute: 20, sessionsPerDay: 10, connectionSessionsPerDay: 200 }),
+        clock: { now: () => 1_700_000_000_000 },
+        resolveContact: (id) => id,
+        onError: () => {},
+      },
+    );
     expect(socketChannel.routeHandlers).toBeUndefined();
 
     const { host: socketHost } = scriptedHost();
