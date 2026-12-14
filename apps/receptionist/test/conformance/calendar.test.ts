@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
+import { CALENDAR_CALDAV_ID } from '../../src/adapters/calendar/caldav/index.js';
 import { CALENDAR_ICS_FEED_ID } from '../../src/adapters/calendar/ics-feed/index.js';
 import { type CalendarReaderSubjectFile, calendarConformance } from './calendar.suite.js';
 
@@ -36,11 +37,18 @@ async function runSuite(subject: CalendarReaderSubjectFile): Promise<{ failed: s
   return { failed };
 }
 
-describe('calendar reader conformance (J3.18)', () => {
+describe('calendar reader conformance (J3.18, J3.52)', () => {
   it('feed adapter passes the suite', async () => {
     const feedSubject = SUBJECTS.find((s) => s.id === CALENDAR_ICS_FEED_ID);
     expect(feedSubject).toBeDefined();
     const { failed } = await runSuite(feedSubject as CalendarReaderSubjectFile);
+    expect(failed).toEqual([]);
+  });
+
+  it('CalDAV adapter passes the suite', async () => {
+    const caldav = SUBJECTS.find((s) => s.id === CALENDAR_CALDAV_ID);
+    expect(caldav).toBeDefined();
+    const { failed } = await runSuite(caldav as CalendarReaderSubjectFile);
     expect(failed).toEqual([]);
   });
 });
