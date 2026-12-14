@@ -195,8 +195,32 @@ const notices = z.strictObject({ include_summary: flag('notices.include_summary'
 /** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
 const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
 
-/** What is said from memory (m6-what-may-be-said). `mention_first` is a protected key. */
-const memory = z.strictObject({ mention_first: flag('memory.mention_first') });
+/**
+ * The numbers of the search through a caller's earlier conversations (m6-recall): how much of them one
+ * turn brings along, how much of the last one, both in characters and 0 for nothing, and how long a turn
+ * waits for the search.
+ */
+export const RECALL_LIMITS = {
+  recall_max_chars: { default: 6000, min: 0, max: 8000 },
+  last_call_max_chars: { default: 2000, min: 0, max: 8000 },
+  recall_wait_ms: { default: 150, min: 50, max: 1000 },
+} as const;
+export type RecallKey = keyof typeof RECALL_LIMITS;
+export type RecallSettings = Record<RecallKey, number>;
+
+const recallNumber = (key: RecallKey) => {
+  const { min, max } = RECALL_LIMITS[key];
+  const error = `memory.${key} must be a whole number from ${min} to ${max}`;
+  return z.number({ error }).int(error).min(min, error).max(max, error).optional();
+};
+
+/** What is remembered of earlier conversations, and what is said of it. `mention_first` is a protected key. */
+const memory = z.strictObject({
+  mention_first: flag('memory.mention_first').optional(),
+  recall_max_chars: recallNumber('recall_max_chars'),
+  last_call_max_chars: recallNumber('last_call_max_chars'),
+  recall_wait_ms: recallNumber('recall_wait_ms'),
+});
 
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
@@ -378,6 +402,16 @@ export type ChannelEntry = z.infer<typeof channelEntry>;
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 export function mentionFirstOf(document: object): boolean {
   return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;
+}
+
+/** The numbers of the search through earlier conversations; the default for each one that is not set. */
+export function recallOf(document: object): RecallSettings {
+  const stored = (document as { memory?: Partial<RecallSettings> }).memory;
+  return {
+    recall_max_chars: stored?.recall_max_chars ?? RECALL_LIMITS.recall_max_chars.default,
+    last_call_max_chars: stored?.last_call_max_chars ?? RECALL_LIMITS.last_call_max_chars.default,
+    recall_wait_ms: stored?.recall_wait_ms ?? RECALL_LIMITS.recall_wait_ms.default,
+  };
 }
 
 export type TextLimits = { [K in TextLimitKey]: number };

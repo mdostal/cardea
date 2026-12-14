@@ -73,7 +73,7 @@ import {
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
-import { hasWaitingCards, openCallerCards, startCardRetries } from './caller-cards.js';
+import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
@@ -655,10 +655,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
-  // A card update the last run did not finish is tried once more.
+  // What the last run did not finish: calls that cannot be searched yet, and card updates.
   const cardRetries = startCardRetries({
     receptionists: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
-    waiting: (slug) => hasWaitingCards(home, slug),
+    waiting: (slug) => hasWaitingMemory(home, slug),
     open: (slug, signal) =>
       openCallerCards(mechanism, home, slug, {
         signal,

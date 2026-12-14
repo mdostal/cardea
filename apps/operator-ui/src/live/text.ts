@@ -105,6 +105,10 @@ export function eventLineText(line: EventLine): string {
       return line.reason === 'idle'
         ? 'handed back to Cardea after two minutes without a line'
         : 'operator handed back to Cardea';
+    case 'memory':
+      return line.reason === 'late'
+        ? 'answered without earlier conversations: the search took too long'
+        : 'answered without earlier conversations: the search failed';
   }
 }
 

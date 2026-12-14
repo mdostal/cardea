@@ -105,7 +105,7 @@ const protectedChange = (key: string): string | undefined => {
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists). Raising the level or letting it respond needs a confirmation; any recording, safety, notices, identity or memory change, and any change of which meetings are joined, how, at what cost or with audio recorded, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists). Raising the level or letting it respond needs a confirmation; any recording, safety, notices or identity change, memory.mention_first, and any change of which meetings are joined, how, at what cost or with audio recorded, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -115,7 +115,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   approvalRequiredWhen: ({ key, value }) =>
     RAISES[key]?.value === value || protectedChange(key) !== undefined || mayShorten(key, value),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | identity.* | memory.* | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value || protectedChange(key) !== undefined || mayShorten(key, value),

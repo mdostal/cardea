@@ -96,9 +96,12 @@ import {
   meetingsOf,
   mentionFirstOf,
   parseSettingsDocument,
+  RECALL_LIMITS,
   RETENTION_DAYS_MAX,
+  type RecallKey,
   type RetentionSettings,
   RULE_BLOCK_NAME,
+  recallOf,
   retentionOf,
   type SettingsDocument,
   SettingsError,
@@ -385,6 +388,17 @@ const textLimit = (key: TextLimitKey): Settable<number> => ({
   write: (document, value) => ({ ...document, text: { ...document.text, [key]: value } }),
 });
 
+/** A number of the search through earlier conversations (m6-recall). */
+const recallNumber = (key: RecallKey): Settable<number> => ({
+  allowed: `a whole number from ${RECALL_LIMITS[key].min} to ${RECALL_LIMITS[key].max}`,
+  parse: (value) => {
+    const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
+    return n >= RECALL_LIMITS[key].min && n <= RECALL_LIMITS[key].max ? n : INVALID;
+  },
+  read: (document) => recallOf(document)[key],
+  write: (document, value) => ({ ...document, memory: { ...document.memory, [key]: value } }),
+});
+
 /** The document with some meeting keys changed; only what was set is stored. */
 const withMeetings = (
   document: SettingsDocument,
@@ -558,9 +572,12 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     allowed: 'true or false',
     parse: bool,
     read: mentionFirstOf,
-    write: (document, value) => ({ ...document, memory: { mention_first: value } }),
+    write: (document, value) => ({ ...document, memory: { ...document.memory, mention_first: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  'memory.recall_max_chars': recallNumber('recall_max_chars'),
+  'memory.last_call_max_chars': recallNumber('last_call_max_chars'),
+  'memory.recall_wait_ms': recallNumber('recall_wait_ms'),
   'text.idle_minutes': textLimit('idle_minutes'),
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
@@ -789,6 +806,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
+    ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),

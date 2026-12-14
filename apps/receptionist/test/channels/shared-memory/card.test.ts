@@ -24,8 +24,9 @@ describe('a card made by the phone path', () => {
     const before = r.model.requests.length;
     await chat.write('Hello, me again.');
     const remembered = memoryTexts(r.model.requests[before]);
-    expect(remembered).toHaveLength(1);
+    expect(remembered).toHaveLength(2); // The card, then the call itself, which is short.
     expect(remembered[0]).toContain('project, desk: a walnut desk (the caller, ');
+    expect(remembered[1]).toContain('Caller: I ordered a desk.');
     expect(r.errors).toEqual([]);
   });
 });

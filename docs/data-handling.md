@@ -68,7 +68,7 @@ A period is 1 to 3650 days. Setting one asks for confirmation, because it delete
 
 | Setting | What is deleted | What stays |
 | --- | --- | --- |
-| `transcripts_days` | transcript, events and summary of calls that ended longer ago | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
+| `transcripts_days` | transcript, events and summary of calls that ended longer ago, also from the search of earlier conversations | the call with its times and outcome, messages, the short remembered summary of the contact and their card |
 | `recordings_days` | local recordings, and recordings at a carrier that offers deletion | the id of a recording the carrier still holds |
 | `contacts_days` | contacts with the relation `imported` or `unknown` and no call, message or interaction in the period, erased as `contacts forget` does | every contact you gave another relation, and every contact with no relation stored |
 

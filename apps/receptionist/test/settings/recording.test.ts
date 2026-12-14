@@ -175,6 +175,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'account-memory.ts'),
       join('core', 'adapters.ts'),
       join('core', 'agent-peers.ts'),
+      join('core', 'caller-cards.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),

@@ -28,6 +28,14 @@ export { MemoryRefusedError, mayHoldPrivate };
 /** The memory contract as the post-call code uses it. Only post-call code holds a handle with `put`. */
 export type MemoryCapability = Pick<EngineMemoryCapability, 'put' | 'get'>;
 
+/** The part of it that keeps and searches earlier conversations, each method when the adapter has it. */
+export type ConversationMemory = Pick<EngineMemoryCapability, 'putConversation' | 'recall' | 'removeConversation'>;
+
+/** The chosen memory cannot search earlier conversations; nothing was stored and nothing is wrong. */
+export class NoConversationsError extends Error {
+  override readonly name = 'NoConversationsError';
+}
+
 /** One stored entry, as the in-memory implementation keeps it. */
 export interface StoredMemoryEntry {
   key: string;

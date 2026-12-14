@@ -2,7 +2,13 @@
 // one or more real receptionists backed by `memory.builtin`, real `contact_links`,
 // `openReceptionistRuntime`, the scripted text adapter and a scripted live phone
 // path. Uses placeholder names, invented ids and the fictional number range only.
-import { type ContactRef, firstNumberLimits, type LlmRequest, type TurnDecision } from '@cardea/conversation';
+import {
+  type ContactRef,
+  firstNumberLimits,
+  type LlmRequest,
+  type MemoryCapability,
+  type TurnDecision,
+} from '@cardea/conversation';
 import type { CardChange } from '../../../src/calls/card.js';
 import { runTextChannel } from '../../../src/channels/text/index.js';
 import { type ScriptedTextOptions, scriptedTextChannel } from '../../../src/channels/text/scripted.js';
@@ -49,7 +55,11 @@ export function memoryTexts(req: LlmRequest<TurnDecision> | undefined): string[]
   return out;
 }
 
-export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
+export async function sharedMemoryRig(
+  names: readonly string[] = ['studio'],
+  /** Changes the memory the conversations get, for a test that makes it slow or fail. */
+  memoryAs: (memory: MemoryCapability) => MemoryCapability = (memory) => memory,
+) {
   const h = await channelsHome([{ id: CHAT, opts: { identity: CHAT_IDENTITY } }]);
   onCleanup(() => h.close());
 
@@ -130,6 +140,7 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
   };
   const opened = h.mechanism.open(h.home);
   onCleanup(() => opened.close());
+  const runtime = { ...opened, memory: (name: string) => memoryAs(opened.memory(name)) };
 
   const runtimes = new Map<
     string,
@@ -149,7 +160,7 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
     const chat = await openReceptionistRuntime({
       home: h.home,
       slug: s,
-      runtime: opened,
+      runtime,
       registry: h.mechanism.registry,
       settings: storedSettings,
       path: { channelId: CHAT, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
@@ -162,7 +173,7 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
     const phone = await openReceptionistRuntime({
       home: h.home,
       slug: s,
-      runtime: opened,
+      runtime,
       registry: h.mechanism.registry,
       settings: storedSettings,
       path: { channelId: PHONE_CHANNEL, runtimeId: 'test', runtimeAudioRecording: false },
@@ -200,6 +211,7 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
     slugs,
     time,
     model,
+    bus,
     cards,
     errors,
     begun,

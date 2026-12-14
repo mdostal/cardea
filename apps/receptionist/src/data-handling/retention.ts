@@ -3,6 +3,8 @@
 // outcome), its recordings, and contacts nobody gave a relation to that have been idle for the period.
 // Meetings are the exception: they always have a period, `meetings.keep_days`.
 // The plan is made first and then carried out, so a dry run reports what a run would delete.
+import { inTurn } from '../calls/in-turn.js';
+import { indexLine } from '../calls/recall-index.js';
 import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
 import { countPastMeetings, purgePastMeetings } from '../meetings/store.js';
 import { clearWriteAheadLog } from '../store/sqlite.js';
@@ -172,37 +174,39 @@ export async function sweep(
     notes.push('Some recordings past their period are still held by the provider; their ids stay with the calls.');
   }
 
-  for (const callId of transcripts) {
-    await scope.memory.removeConversation?.(callId);
-  }
-
-  await db.transaction(async (tx) => {
-    const ids = JSON.stringify(transcripts);
-    await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
-    await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
-    await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
-    if (transcripts.length > 0) {
-      await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [ids]);
-      await tx.run('delete from memory_conversations_fts where conversation_id in (select value from json_each(?))', [
-        ids,
-      ]);
-      await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
-    }
-    await purgePastMeetings(tx, meetingsBefore);
-    await writeAudit(tx, {
-      kind: RETENTION_SWEPT,
-      receptionistId: scope.receptionistId,
-      at: now.toISOString(),
-      ...by,
-      counts: {
-        calls: report.transcripts.calls,
-        turns: report.transcripts.turns,
-        events: report.transcripts.events,
-        recordings_deleted: report.recordings.deleted,
-        recordings_held: report.recordings.held,
-        people: report.contacts.people,
-        meetings: report.meetings.deleted,
-      },
+  // Not while a call is being handed to the memory's search: it would be put back after this.
+  await inTurn(indexLine(scope.receptionistId), async () => {
+    for (const callId of transcripts) await scope.memory.removeConversation?.(callId);
+    await db.transaction(async (tx) => {
+      const ids = JSON.stringify(transcripts);
+      await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
+      await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
+      await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
+      if (transcripts.length > 0) {
+        await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [
+          ids,
+        ]);
+        await tx.run('delete from memory_conversations_fts where conversation_id in (select value from json_each(?))', [
+          ids,
+        ]);
+        await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
+      }
+      await purgePastMeetings(tx, meetingsBefore);
+      await writeAudit(tx, {
+        kind: RETENTION_SWEPT,
+        receptionistId: scope.receptionistId,
+        at: now.toISOString(),
+        ...by,
+        counts: {
+          calls: report.transcripts.calls,
+          turns: report.transcripts.turns,
+          events: report.transcripts.events,
+          recordings_deleted: report.recordings.deleted,
+          recordings_held: report.recordings.held,
+          people: report.contacts.people,
+          meetings: report.meetings.deleted,
+        },
+      });
     });
   });
   if (!(await clearWriteAheadLog(db))) notes.push(NOTES.busy);

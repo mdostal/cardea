@@ -37,6 +37,7 @@ export {
   type McpToolCallResult,
   type McpToolInfo,
 } from './client.js';
+export { CONVERSATION_TOOLS, type ConversationTool, type McpConversation } from './conversations.js';
 export {
   checkMcpMemoryServer,
   createMemoryMcpDescriptor,

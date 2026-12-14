@@ -17,7 +17,6 @@ import { moveKvToGraph } from './move-kv.js';
 export {
   buildConversationFtsQuery,
   createSqliteConversationStorage,
-  type SqliteConversationStorageOptions,
 } from './conversation-storage.js';
 export { createSqliteGraphStorage, quoteFtsQuery, type SqliteGraphStorage, type SqlStore } from './graph-storage.js';
 export { KV_MOVE_MARKER_KEY, type MoveKvResult, moveKvToGraph } from './move-kv.js';

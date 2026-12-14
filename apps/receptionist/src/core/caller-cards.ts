@@ -13,9 +13,13 @@ import {
   setCardLine,
 } from '../calls/card.js';
 import { type CardQueue, createCardQueue } from '../calls/card-queue.js';
+import { createRecallIndex, hasUnindexed } from '../calls/recall-index.js';
+import { fixedLinesOf } from '../channels/host.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { normaliseValidPhone } from '../knowledge/contact-import/parse.js';
 import type { Logger } from '../log/logger.js';
+import { settingsConfigSource } from '../settings/screening-source.js';
+import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
@@ -98,10 +102,23 @@ export async function openCallerCards(
       },
       ...opts,
     });
+    const index = createRecallIndex({
+      store,
+      receptionistId: row.id,
+      memory: memoryInstance,
+      fixedLines: async () =>
+        fixedLinesOf(
+          await settingsConfigSource({ readSettings: async () => (await readSettings(store)).document }).load(),
+        ),
+      ...opts,
+    });
     return {
       missing: queue.missing,
       build: queue.build,
-      resume: queue.resume,
+      async resume() {
+        await index.catchUp();
+        await queue.resume();
+      },
       async show(ref) {
         const contactId = resolveContactId(ref);
         const stored = await memoryInstance.get(CARD_KEY, { contact: contactRef(contactId) });
@@ -156,13 +173,14 @@ export async function openCallerCards(
   }
 }
 
-/** True when an earlier run left a card update waiting. Throws when the file cannot be read. */
-export function hasWaitingCards(home: HomePath, slug: Slug): Promise<boolean> {
+/** True when a card update or a call that cannot be searched yet is waiting. Throws when the file cannot be read. */
+export function hasWaitingMemory(home: HomePath, slug: Slug): Promise<boolean> {
   return readReceptionistFile(
     home,
     slug,
     async (store) =>
-      (await store.get("select 1 as found from card_updates where state = 'waiting' limit 1")) !== undefined,
+      (await store.get("select 1 as found from card_updates where state = 'waiting' limit 1")) !== undefined ||
+      (await hasUnindexed(store)),
   );
 }
 

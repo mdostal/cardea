@@ -129,8 +129,11 @@ function tellAllModel(asked) {
     id: 'llm.openai-compatible',
     async generate(request) {
       const given = request.input.context.filter((part) => part.origin === 'memory').map(text);
+      // A part of every item: a long one must not push another out of what the caller hears.
+      const share = Math.floor(400 / Math.max(1, given.length)) - 1; // 1 for the space between
+      const some = given.map((item) => item.replace(/\s+/g, ' ').slice(0, share)).join(' ');
       const turn = {
-        say: given.length > 0 ? given.join(' ').replace(/\s+/g, ' ').slice(0, 400) : 'I can take a message for you.',
+        say: given.length > 0 ? some : 'I can take a message for you.',
         action: null,
         facts: {},
       };
@@ -457,6 +460,12 @@ export async function runAcceptance({ modules, scratch, memoryMcp }) {
       return 'incoming-calls answers nothing, full answers from public knowledge; the next line is the internal call centre';
     });
 
+    /** Whether the model was given the caller's account record, and not only an earlier conversation about it. */
+    const ownAccountBlock = (conversation) =>
+      given(conversation, 'memory').some(
+        (item) => item.startsWith('account information for this caller') && item.includes(OWN_ACCOUNT),
+      );
+
     /** The account question from the caller it belongs to, a spoofed number, and another customer. */
     async function accountCalls(where) {
       const own = await talk(
@@ -496,7 +505,8 @@ export async function runAcceptance({ modules, scratch, memoryMcp }) {
       check(silent.code !== 0, 'the swap was made with nobody to confirm it');
       await cardea('settings', 'adapter', 'support', 'memory', 'memory.mcp');
       const empty = await talk('after the swap', 'support', OWN_PHONE, 'carrier_attested', PLAN_QUESTION);
-      check(!heard(empty).includes(OWN_ACCOUNT), 'the records of the earlier adapter were read after the swap');
+      // Not what they heard: their last conversation, in which the plan was said, comes along from the call log.
+      check(!ownAccountBlock(empty), 'the records of the earlier adapter were read after the swap');
       await load();
       await accountCalls('memory.mcp');
       return 'the internal call centre reads accounts through memory.mcp, for the attested contact only';
@@ -513,7 +523,7 @@ export async function runAcceptance({ modules, scratch, memoryMcp }) {
       check(!external.includes('weekdays from nine to five'), 'public knowledge was copied to the MCP server');
       await cardea('settings', 'adapter', 'support', 'memory', 'memory.builtin');
       const back = await talk('back on the built-in memory', 'support', OWN_PHONE, 'carrier_attested', PLAN_QUESTION);
-      check(heard(back).includes(OWN_ACCOUNT), 'the built-in records are gone after swapping back');
+      check(ownAccountBlock(back), 'the built-in records are gone after swapping back');
       return 'answered during the swap, absent from the MCP server; the built-in records are intact after it';
     });
 

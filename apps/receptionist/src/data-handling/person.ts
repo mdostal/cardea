@@ -258,6 +258,7 @@ export async function deletePerson(
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from card_updates where call_id in ${IN()}`, [callIds]);
+  await tx.run(`delete from conversation_index where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
   await deleteMeetings(tx, meetings);
   for (const id of found.contactIds) await removeForContact(tx, id);

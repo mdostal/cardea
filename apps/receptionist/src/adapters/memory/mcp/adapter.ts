@@ -8,6 +8,7 @@
 // - Outages never break a call: reads return nothing and up to 100 writes are queued in `adapter_kv`.
 import {
   type ContactRef,
+  type ConversationRecordInput,
   type ExportRecord,
   type ForgetReport,
   type KnowledgeEdge,
@@ -27,10 +28,12 @@ import {
   type MemoryVisibility,
   type MemoryWriter,
   mayHoldPrivate,
+  type RecallOptions,
+  type RecallPassage,
   type ScopeStorage,
   type SearchHit,
 } from '@cardea/conversation';
-import { type PublicKnowledgeReader, writerProvenance } from '@cardea/conversation/public';
+import { conversationTexts, type PublicKnowledgeReader, writerProvenance } from '@cardea/conversation/public';
 import type { McpEntity, McpGraphData, McpRelation, ReferenceMemoryTool } from './bundled-server.js';
 import {
   MCP_DEFAULT_TIMEOUT_MS,
@@ -38,6 +41,7 @@ import {
   type McpClientHandle,
   McpResultTooLargeError,
 } from './client.js';
+import { CONVERSATION_TOOLS, type ConversationDelete, type ConversationTool, readPassages } from './conversations.js';
 
 const MEMORY_KEY_MAX_CHARS = 256;
 
@@ -45,7 +49,9 @@ export const MCP_WRITE_QUEUE_MAX = 100;
 export const MCP_QUEUE_STORAGE_KEY = 'mcp_write_queue';
 export const MCP_DROPPED_STORAGE_KEY = 'mcp_write_dropped';
 
-export type McpToolMap = Partial<Record<ReferenceMemoryTool, string>>;
+/** A tool the adapter calls, under the name Cardea gives it. */
+type McpTool = ReferenceMemoryTool | ConversationTool;
+export type McpToolMap = Partial<Record<McpTool, string>>;
 
 export interface McpAuditEvent {
   readonly kind: 'outage' | 'queue_drop' | 'oversized';
@@ -152,15 +158,15 @@ function checkPut(
   return { json, contactId, visibility, provenance };
 }
 
-/** Resolves a reference tool name through `toolMap`, returning the configured server tool name. */
-export function resolveToolName(tool: ReferenceMemoryTool, toolMap?: McpToolMap): string {
+/** Resolves a tool name through `toolMap`, returning the configured server tool name. */
+export function resolveToolName(tool: McpTool, toolMap?: McpToolMap): string {
   return toolMap?.[tool] ?? tool;
 }
 
 /** Computes `MemoryFeatures` from the tool names listed by an MCP server. */
 export function detectMcpFeatures(listedTools: readonly string[], toolMap?: McpToolMap): MemoryFeatures {
   const available = new Set(listedTools);
-  const has = (t: ReferenceMemoryTool) => available.has(resolveToolName(t, toolMap));
+  const has = (t: McpTool) => available.has(resolveToolName(t, toolMap));
 
   const graph =
     has('create_entities') &&
@@ -176,7 +182,13 @@ export function detectMcpFeatures(listedTools: readonly string[], toolMap?: McpT
   const erase = has('delete_entities') && (has('read_graph') || has('open_nodes'));
   const exportFeat = has('read_graph');
 
-  return { graph, search, erase, export: exportFeat };
+  return {
+    graph,
+    search,
+    erase,
+    export: exportFeat,
+    ...(CONVERSATION_TOOLS.every(has) ? { conversations: true } : {}),
+  };
 }
 
 function kvEntityName(scopeId: string, contactId: string | undefined, key: string): string {
@@ -375,7 +387,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
   const scopePrefix = `${scopeId}/`;
   const kvPrefix = `${scopeId}/kv/`;
   const features = detectMcpFeatures(opts.tools, toolMap);
-  const tool = (t: ReferenceMemoryTool) => resolveToolName(t, toolMap);
+  const tool = (t: McpTool) => resolveToolName(t, toolMap);
 
   let inOutage = false;
 
@@ -815,7 +827,72 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
     };
   }
 
+  /**
+   * Keeps one conversation. Unlike `put` it is not queued while the server is down: the caller is told, and
+   * the words stay only where they already are until it is tried again.
+   */
+  async function putConversation(contact: ContactRef, input: ConversationRecordInput): Promise<void> {
+    const contactId = contactIdOf(contact);
+    if (contactId === undefined || !mayHoldPrivate(contact)) throw new MemoryRefusedError('assurance');
+    await flushQueue(); // An erase that waits comes first.
+    const { text, spoken } = conversationTexts(input.turns);
+    const res = await client.callTool(
+      tool('put_conversation'),
+      { scope: scopeId, contact: contactId, id: input.conversationId, day: input.startedAt.slice(0, 10), text, spoken },
+      timeoutMs,
+    );
+    if (res.isError) throw new Error('the MCP memory server did not keep the conversation');
+  }
+
+  /** Throws when the server does not answer, so the host can say that nothing was searched. */
+  async function recall(
+    contact: ContactRef,
+    query: string,
+    opts: RecallOptions = {},
+  ): Promise<readonly RecallPassage[]> {
+    const contactId = contactIdOf(contact);
+    if (contactId === undefined || !mayHoldPrivate(contact) || query.trim() === '' || opts.limit === 0) return [];
+    await flushQueue();
+    const owner = { scope: scopeId, contact: contactId };
+    const res = await client.callTool(
+      tool('search_conversations'),
+      {
+        ...owner,
+        query,
+        ...(opts.limit === undefined ? {} : { limit: opts.limit }),
+        ...(opts.excludeConversation === undefined ? {} : { exclude: opts.excludeConversation }),
+      },
+      timeoutMs,
+    );
+    if (res.isError) throw new Error('the MCP memory server could not search');
+    return readPassages(res.text, owner)
+      .filter(({ id }) => id !== opts.excludeConversation)
+      .map(({ id, day, text }) => ({ conversationId: id, day, text }));
+  }
+
+  /** Deletes now, or first thing when the server is back. Returns how many went, 0 when it waits. */
+  async function deleteConversations(which: Omit<ConversationDelete, 'scope'>): Promise<number> {
+    const args = { scope: scopeId, ...which };
+    await flushQueue();
+    try {
+      const res = await client.callTool(tool('delete_conversations'), args, timeoutMs);
+      if (res.isError) throw new Error('MCP server returned tool error');
+      const deleted = (JSON.parse(res.text) as { deleted?: unknown }).deleted;
+      return typeof deleted === 'number' ? deleted : 0;
+    } catch {
+      await enqueueWrite({ tool: tool('delete_conversations'), args });
+      return 0;
+    }
+  }
+
   async function forget(contactId: string): Promise<ForgetReport> {
+    const conversationsRemoved =
+      features.conversations === true ? await deleteConversations({ contact: contactId }) : 0;
+    const report = await forgetRecords(contactId);
+    return features.conversations === true ? { ...report, conversationsRemoved } : report;
+  }
+
+  async function forgetRecords(contactId: string): Promise<ForgetReport> {
     const data = await callRead(tool('read_graph'), {}, 'mcp.forget');
     if (data === undefined) {
       return { contactId, nodesRemoved: 0, keysRemoved: 0, edgesRemoved: 0, recordsRemoved: 0 };
@@ -886,6 +963,9 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
     ...(features.graph ? { graph: buildGraph } : {}),
     ...(features.erase ? { forget } : {}),
     ...(features.export ? { export: exportRecords } : {}),
+    ...(features.conversations === true
+      ? { putConversation, recall, removeConversation: async (id: string) => (await deleteConversations({ id })) > 0 }
+      : {}),
     flushQueue,
     queueStats: () => readMcpQueueStats(storage),
     close: () => client.close(),
