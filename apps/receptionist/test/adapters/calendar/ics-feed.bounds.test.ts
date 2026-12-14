@@ -2,7 +2,6 @@
 import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createIcsFeedReader } from '../../../src/adapters/calendar/ics-feed/index.js';
-import { CalendarReadError } from '../../../src/contracts/calendar.js';
 import { startFakeCalendarServer } from '../../support/fake-calendar.js';
 
 const WINDOW = { from: '2026-12-14T00:00:00.000Z', to: '2026-12-21T00:00:00.000Z' };
