@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readOperatorToken } from '../../src/home/token.js';
 import { STOP_ACKNOWLEDGEMENT } from '../../src/recording/host.js';
 import { signInBrowser } from '../support/browser-session.js';
-import { FORWARD_LABEL, FORWARD_NUMBER, fakeInstall, SLUG } from '../support/fake-providers.js';
+import { FORWARD_LABEL, FORWARD_NUMBER, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 import { type LivePhone, livePhone, OTHER_SLUG, until } from '../support/live-phone.js';
 
 let phone: LivePhone | undefined;
@@ -66,18 +66,7 @@ describe('a typed test conversation in the running service', () => {
     // No public listener is asked for, so it would start only for a receptionist with a phone.
     const h = fakeInstall({ publicListener: false });
     try {
-      const noPhone = {
-        'reach.phone': false,
-        'numbers.twilio.ACCOUNT_SID_FILE': undefined,
-        'numbers.twilio.AUTH_TOKEN_FILE': undefined,
-        'numbers.twilio.number_choice': undefined,
-        'numbers.twilio.country': undefined,
-        'numbers.twilio.area_code': undefined,
-        'channel.phone-twilio.same_account_as_number': undefined,
-        'phone.buy': undefined,
-        'public_address.provider': undefined,
-      };
-      expect((await h.run(['init', '--answers', h.answersFile(noPhone)])).err).toBe('');
+      expect((await h.run(['init', '--answers', h.answersFile(NO_PHONE)])).err).toBe('');
       expect((await h.run(['start'])).err).toBe('');
       const running = h.started[0];
       expect(running?.publicUrl).toBeUndefined();

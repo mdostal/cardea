@@ -13,6 +13,7 @@ import { isSupportedCountry } from 'libphonenumber-js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
+import { isChannel } from '../channels/kind.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import {
@@ -31,6 +32,7 @@ import type {
   AnswerRuleSettings,
   ChangeBy,
   ChannelSettings,
+  JoinerSettings,
   SettingsChangeResult,
   SettingsServices,
   SettingsView,
@@ -64,6 +66,7 @@ import {
   type ChannelEntry,
   DIAL_IN_COUNTRIES_MAX,
   JOIN_KINDS,
+  JOINERS_MAX,
   LEVELS,
   MEETING_ADDRESS,
   MEETING_LISTEN,
@@ -662,6 +665,12 @@ const confirmedOn = (by: ChangeBy): boolean => by.confirmedVia !== undefined || 
 const needsConfirmation = (what: string): SettingsError =>
   new SettingsError(`${what} needs a confirmation from a person or --yes; nothing changed.`);
 
+/** Names the settings an adapter refused, never their values. */
+const refusedSettings = (adapterId: string, error: { issues: readonly { path: readonly PropertyKey[] }[] }): string => {
+  const fields = [...new Set(error.issues.map((issue) => issue.path.join('.') || '(settings)'))];
+  return `${adapterId} does not accept these settings; missing or not valid: ${fields.join(', ')}.`;
+};
+
 const needsAPerson = (key: string): SettingsError =>
   new SettingsError(`changing ${key} needs a person to confirm it in an interactive terminal; nothing changed.`);
 
@@ -679,7 +688,7 @@ interface Change {
   audit: (by: { receptionistId: string }) => AuditRow;
 }
 
-export interface SettingsService extends SettingsServices, ChannelSettings, AnswerRuleSettings {}
+export interface SettingsService extends SettingsServices, ChannelSettings, JoinerSettings, AnswerRuleSettings {}
 
 /** The functions behind the `settings` operations. */
 export function createSettingsServices(core: SettingsCore): SettingsService {
@@ -806,10 +815,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           }
           const parsed = adapter.settingsSchema.safeParse(settings ?? {});
           if (!parsed.success) {
-            const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.') || '(settings)'))];
-            throw new SettingsError(
-              `${adapter.id} does not accept these settings; missing or not valid: ${fields.join(', ')}. The setup wizard asks for them.`,
-            );
+            throw new SettingsError(`${refusedSettings(adapter.id, parsed.error)} The setup wizard asks for them.`);
           }
           next = { id: adapter.id, settings: parsed.data as Record<string, unknown> };
         }
@@ -897,6 +903,48 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           next: { ...current, channels: channels.filter((_, at) => at !== index) },
           audit: audited('channels', adapterId, NO_ADAPTER, true),
         };
+      }),
+
+    setJoiner: (home, { slug, adapter: adapterId, change }, by) =>
+      apply(home, slug, (current) => {
+        const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
+        const setting = 'meetings.joiners';
+        const joiners = meetingsOf(current).joiners;
+        const held = joiners.some((joiner) => joiner.id === adapterId);
+        const changed = (next: readonly AdapterChoice[], from: string, to: string): Change => ({
+          setting,
+          next: withMeetings(current, { joiners: [...next] }),
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, true),
+            key: setting,
+            from,
+            to,
+          }),
+        });
+        if (change.kind === 'remove') {
+          if (!held) throw new SettingsError(`${named} is not a meeting joiner of ${slug}`);
+          if (!confirmedOn(by)) throw needsConfirmation(`removing ${named}`);
+          return changed(
+            joiners.filter((joiner) => joiner.id !== adapterId),
+            adapterId,
+            NO_ADAPTER,
+          );
+        }
+        if (!(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(setting);
+        if (held) throw new SettingsError(`${named} is already a joiner of ${slug}; remove it first to add it again`);
+        if (joiners.length >= JOINERS_MAX) {
+          throw new SettingsError(`a receptionist has at most ${JOINERS_MAX} meeting joiners`);
+        }
+        const adapter = registry.get(adapterId);
+        if (adapter === undefined || !isChannel(adapter)) {
+          throw new SettingsError(`${named} is not a channel adapter; run cardea adapters list`);
+        }
+        const parsed = adapter.settingsSchema.safeParse(change.settings);
+        if (!parsed.success) throw new SettingsError(refusedSettings(adapter.id, parsed.error));
+        const added = { id: adapterId, settings: parsed.data as Record<string, unknown> };
+        return changed([...joiners, added], NO_ADAPTER, adapterId);
       }),
 
     showAnswerRules: (home, slug) =>

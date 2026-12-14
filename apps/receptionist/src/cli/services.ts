@@ -16,6 +16,7 @@ import {
 import type { StartHook } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
+import type { JoinerKinds } from '../meetings/joiners.js';
 import type { CliRuntime } from '../operations/commander.js';
 import type { OperationServices } from '../operations/types.js';
 import type { ScreeningSettingsDocument } from '../settings/screening-source.js';
@@ -44,6 +45,8 @@ export const storedSettings: StoredSettingsAccess = {
 export interface CliSeams {
   /** The adapter list to build the registry from, in place of this build's. */
   adapters?: readonly AdapterDescriptor<string>[];
+  /** Which of those adapters join meetings, in place of this build's list. */
+  joinerKinds?: JoinerKinds;
   /** The start hooks to run, in place of this build's. */
   hooks?: readonly StartHook[];
   /** Where to listen, in place of what the environment says. */
@@ -56,6 +59,7 @@ const mechanismFor = (env: NodeJS.ProcessEnv, seams: CliSeams, logger?: Logger) 
     env,
     stored: storedSettings,
     ...(seams.adapters ? { adapters: seams.adapters } : {}),
+    ...(seams.joinerKinds ? { joinerKinds: seams.joinerKinds } : {}),
     ...(logger ? { logger } : {}),
   });
 

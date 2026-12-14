@@ -1,0 +1,205 @@
+// The functions behind the `meetings` operations (meetings plan 4.10). Reading a receptionist's meetings
+// and deciding about one work on its own file, in whatever process asked. Joining and leaving happen in
+// the running service: there `live` does them, and from any other process they are sent to it over the
+// operator API. With no service running the command says so, and nothing is stored.
+import type { Registry } from '@cardea/conversation';
+import { askService } from '../home/ask-service.js';
+import type { HomePath } from '../home/resolve.js';
+import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
+import {
+  createMeetingStore,
+  MEETING_STORE_STATES,
+  type MeetingStore,
+  type MeetingStoreState,
+} from '../meetings/store.js';
+import { handJoinConfirmation } from '../meetings/ways.js';
+import type {
+  ChangeBy,
+  JoinerSettings,
+  MeetingActionResult,
+  MeetingsServices,
+  SettingsChangeResult,
+} from '../operations/types.js';
+import { meetingsOf } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
+import type { Slug } from '../store/slug.js';
+import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
+import type { HomeRuntime } from './adapters.js';
+import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import type { LiveMeetings } from './meetings-live.js';
+
+export interface MeetingsServicesDeps {
+  registry: Registry;
+  settings: JoinerSettings;
+  kinds: JoinerKinds;
+  /** Opens a home for its secrets; the caller's mechanism. */
+  open(home: HomePath): HomeRuntime;
+  /** The meetings of this process, when it is the running service. */
+  live?: LiveMeetings;
+  now?: () => number;
+}
+
+/** Leaving says a last line and writes the record first. */
+const SERVICE_ANSWER_MS = 60_000;
+
+const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
+
+export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServices {
+  const { registry, kinds } = deps;
+  const now = deps.now ?? Date.now;
+
+  const reading = <T>(home: HomePath, slug: Slug, read: (meetings: MeetingStore) => Promise<T>): Promise<T> =>
+    withReceptionistFile(home, slug, (store) => read(createMeetingStore(store, now)));
+
+  /** Runs one decision of the operator; a refusal leaves everything as it was. */
+  const deciding = async (
+    home: HomePath,
+    slug: Slug,
+    run: (meetings: MeetingStore, store: ReceptionistStore) => Promise<{ state: MeetingStoreState; changed: boolean }>,
+    id: string,
+  ): Promise<MeetingActionResult> => {
+    try {
+      return await withReceptionistFile(home, slug, async (store) => ({
+        ok: true,
+        id,
+        ...(await run(createMeetingStore(store, now), store)),
+      }));
+    } catch (error) {
+      if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
+      throw error;
+    }
+  };
+
+  const found = async (meetings: MeetingStore, slug: Slug, id: string) => {
+    const meeting = await meetings.get(id);
+    if (meeting === undefined) {
+      throw new MeetingRefusal(`There is no such meeting for ${slug}; run cardea meetings list ${slug}.`);
+    }
+    return meeting;
+  };
+
+  /** Asks the running service of `home`, from another process. */
+  const forwarded = async (
+    home: HomePath,
+    operation: string,
+    body: Record<string, unknown>,
+  ): Promise<MeetingActionResult> => {
+    const answer = await askService(home, operation, body, SERVICE_ANSWER_MS).catch(() => 'silent' as const);
+    if (answer === 'silent') {
+      return { ok: false, reason: 'The running Cardea service did not answer; run cardea meetings list to see.' };
+    }
+    if (answer === undefined) {
+      return {
+        ok: false,
+        reason: 'Cardea is not running, and only the running service joins and leaves meetings; run cardea start.',
+      };
+    }
+    if (!answer.ok) return answer;
+    const { id, state, changed } = answer.data;
+    const known = MEETING_STORE_STATES.find((name) => name === state);
+    if (typeof id !== 'string' || known === undefined) {
+      return { ok: false, reason: 'The running Cardea service gave an answer this version does not know.' };
+    }
+    return { ok: true, id, state: known, changed: changed === true };
+  };
+
+  const liveOf = (home: HomePath): LiveMeetings | undefined => (deps.live?.home === home ? deps.live : undefined);
+
+  return {
+    list: (home, slug, limit) => reading(home, slug, (meetings) => meetings.list(limit)),
+
+    show: (home, slug, id) =>
+      reading(home, slug, async (meetings) => {
+        const meeting = await meetings.get(id);
+        if (meeting === undefined) return undefined;
+        return { meeting, history: await meetings.history(id), target: await meetings.target(id) };
+      }),
+
+    approve: (home, slug, id, by) =>
+      deciding(
+        home,
+        slug,
+        async (meetings, store) => {
+          const meeting = await found(meetings, slug, id);
+          if (meeting.state === 'scheduled') return { state: meeting.state, changed: false };
+          if (meeting.state !== 'held') {
+            throw new MeetingRefusal(`Only a held meeting can be approved; this one is ${meeting.state}.`);
+          }
+          const { document } = await readSettings(store);
+          const way = { platform: meeting.platform, ...(await meetings.target(id)) };
+          const approved = await meetings.move(id, 'scheduled', { reason: 'operator' }, async (tx) => {
+            // Read in the same transaction, so two approvals cannot both take the last place of a day.
+            const day = await createMeetingStore(tx, now).day(meeting);
+            const times = { startsAt: Date.parse(meeting.startsAt), endsAt: Date.parse(meeting.endsAt) };
+            assertJoinable({ ...times, way }, document, usableWays(document, kinds), day, now());
+            await auditMeeting(tx, store.receptionistId, 'approve', id, by);
+          });
+          return { state: approved.state, changed: true };
+        },
+        id,
+      ),
+
+    decline: (home, slug, id, by) =>
+      deciding(
+        home,
+        slug,
+        async (meetings, store) => {
+          const meeting = await found(meetings, slug, id);
+          if (meeting.state === 'declined') return { state: meeting.state, changed: false };
+          if (meeting.state !== 'held' && meeting.state !== 'scheduled') {
+            throw new MeetingRefusal(
+              `Only a held or scheduled meeting can be declined; this one is ${meeting.state}. ` +
+                `To leave a meeting in progress, run cardea meetings leave ${slug}.`,
+            );
+          }
+          const declined = await meetings.move(id, 'declined', { reason: 'operator' }, (tx) =>
+            auditMeeting(tx, store.receptionistId, 'decline', id, by),
+          );
+          return { state: declined.state, changed: true };
+        },
+        id,
+      ),
+
+    async join(home, slug, wanted, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.join(slug, wanted, by);
+      // The service asks for the confirmation the operator gave here, in the same words.
+      const confirm = handJoinConfirmation(slug, wanted.way);
+      return forwarded(home, 'meetings.join', { slug, way_in: wanted.text, confirm });
+    },
+
+    async leave(home, slug, meeting, by) {
+      const live = liveOf(home);
+      if (live !== undefined) return live.leave(slug, meeting, by);
+      return forwarded(home, 'meetings.leave', { slug, id: meeting.id, handed_over: meeting.handedOver });
+    },
+
+    secretFields: (adapter) => terminalSecretFields(linkJoiner(registry, kinds, adapter)),
+
+    async addJoiner(home, { slug, adapter, settings, secrets }, by: ChangeBy): Promise<SettingsChangeResult> {
+      const descriptor = linkJoiner(registry, kinds, adapter);
+      if (descriptor === undefined) return { ok: false, reason: NOT_A_JOINER };
+      if (!(by.via === 'cli' && by.confirmedVia === 'prompt')) {
+        return {
+          ok: false,
+          reason: 'adding a meeting joiner needs a person to confirm it in an interactive terminal; nothing changed.',
+        };
+      }
+      const missing = missingSecrets(descriptor, secrets);
+      if (missing !== undefined) return { ok: false, reason: missing };
+      const change = () => deps.settings.setJoiner(home, { slug, adapter, change: { kind: 'add', settings } }, by);
+      // One that is there already keeps the secrets it runs with: the change is refused as it is.
+      const { document } = await withReceptionistFile(home, slug, readSettings);
+      if (meetingsOf(document).joiners.some(({ id }) => id === adapter)) return change();
+      return storedWith(deps.open, home, { slug, adapter: descriptor, typed: secrets }, change);
+    },
+
+    async removeJoiner(home, { slug, adapter }, by): Promise<SettingsChangeResult> {
+      const result = await deps.settings.setJoiner(home, { slug, adapter, change: { kind: 'remove' } }, by);
+      const descriptor = registry.get(adapter);
+      if (result.ok && descriptor !== undefined) await deleteSecrets(deps.open, home, slug, descriptor);
+      return result;
+    },
+  };
+}

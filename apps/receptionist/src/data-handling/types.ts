@@ -29,6 +29,8 @@ export interface PersonCounts {
   events: number;
   messages: number;
   recordings: number;
+  /** Meetings this person organised, when they were named by email. */
+  meetings: number;
   audit: number;
 }
 
@@ -79,6 +81,8 @@ export interface RetentionReport {
   transcripts: { calls: number; turns: number; events: number };
   recordings: RecordingCounts & { due: number };
   contacts: { people: number; calls: number; messages: number };
+  /** Meetings that ended longer ago than `keep_days`, which always has a value. */
+  meetings: { keep_days: number; deleted: number };
   notes: string[];
 }
 

@@ -1,6 +1,7 @@
 // The stored calls and messages of one receptionist as its readers see them (s1-call-records-ops).
 // Declared here, beside the store that writes them, so the call path never imports the operations
 // layer (B5.27); `operations/types.ts` re-exports them for the operation handlers.
+import type { LeaveReason } from '../contracts/meeting.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
@@ -42,6 +43,24 @@ export interface StoredCall {
   summary: string | null;
   memory: string | null;
   messageId: string | null;
+  /** The meeting the conversation was held in; null for every other call. */
+  meetingId: string | null;
+  /** Why the receptionist left that meeting. */
+  leaveReason: LeaveReason | null;
+}
+
+/** How a conversation reached the receptionist. */
+export const CALL_PATHS = ['phone', 'browser_voice', 'terminal', 'meeting'] as const;
+export type CallPath = (typeof CALL_PATHS)[number];
+
+/** The path of a stored call; null for a typed conversation in a text channel or on the Talk page. */
+export function callPathOf(call: Pick<StoredCall, 'channelId' | 'runtimeId' | 'meetingId'>): CallPath | null {
+  // A meeting joined by its dial-in number runs on the phone channel and is a meeting all the same.
+  if (call.meetingId !== null) return 'meeting';
+  if (call.channelId.startsWith('channel.phone-')) return 'phone';
+  if (call.channelId === 'channel.console') return 'terminal';
+  if (call.channelId === 'channel.local' && call.runtimeId !== 'text') return 'browser_voice';
+  return null;
 }
 
 export interface StoredTurn {

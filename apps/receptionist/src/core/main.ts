@@ -24,6 +24,7 @@ import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
+import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import { operations } from '../operations/index.js';
 import type {
   AdapterServices,
@@ -64,7 +65,7 @@ import {
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
-import { hasRetentionPeriod, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
+import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
   coreServices,
@@ -77,6 +78,8 @@ import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
+import { createMeetingsServices } from './meetings.js';
+import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
@@ -234,6 +237,13 @@ export function instanceServices(
       settings: settingsServices,
       open: (home) => mechanism.open(home),
     }),
+    // Without the running side: joining and leaving are asked of the running service.
+    meetings: createMeetingsServices({
+      registry: mechanism.registry,
+      settings: settingsServices,
+      kinds: mechanism.joinerKinds,
+      open: (home) => mechanism.open(home),
+    }),
     recordUiAudit,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -370,11 +380,26 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
           warn: warnFor,
         });
+  const meetings = createLiveMeetings({
+    home,
+    registry: mechanism.registry,
+    runtime: openedHome,
+    live,
+    kinds: mechanism.joinerKinds,
+    warn: warnFor,
+  });
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
     ...baseServices,
     ...live.services,
     ...(talk === undefined ? {} : { talk }),
+    meetings: createMeetingsServices({
+      registry: mechanism.registry,
+      settings: createSettingsServices({ registry: mechanism.registry }),
+      kinds: mechanism.joinerKinds,
+      open: (h) => mechanism.open(h),
+      live: meetings,
+    }),
     ...(connected === undefined
       ? {}
       : {
@@ -461,7 +486,9 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   let closing: Promise<void> | undefined;
   try {
     // One channel that cannot start is reported with its reason; the phone and the rest still run.
-    await connected?.start(receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug));
+    const ready = receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug);
+    await connected?.start(ready);
+    await meetings.start(ready);
     let mount: ((app: FastifyInstance) => void) | undefined;
     if (config.public !== undefined) {
       const open = openedHome();
@@ -550,6 +577,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     streams.dispose();
     await talk?.dispose().catch(() => undefined);
     notices?.close();
+    await meetings.close().catch(() => undefined);
     await connected?.close().catch(() => undefined);
     live.close();
     journal.close();
@@ -561,7 +589,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // What is older than a receptionist's retention period is deleted now and once a day.
   const retention: RetentionSchedule = startRetention({
     receptionists: () => receptionistStatus(home),
-    expires: (slug) => hasRetentionPeriod(home, slug),
+    expires: (slug) => hasSomethingToExpire(home, slug),
     open: (slug) => openDataHandling(mechanism, home, slug),
     log: logger,
   });
@@ -586,6 +614,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.
         await talk?.dispose();
+        // Every meeting is left, and its conversation recorded, while the phone channel is still there.
+        await meetings.close();
         // Each connected channel's signal is aborted once; its open sessions finish and are recorded,
         // and the notices of their outcomes are sent before the channels go.
         await notices?.settled();
@@ -658,6 +688,8 @@ export interface AdapterMechanismOptions {
   capabilities?: readonly string[];
   adapters?: readonly AdapterDescriptor<string>[];
   choose?: ChooseAdapter;
+  /** Which adapters join meetings, and how; this build's list by default. */
+  joinerKinds?: JoinerKinds;
   /**
    * Reads each receptionist's stored settings: its adapter choice then comes from its own settings
    * document, and its phone channel is wired to them. `cli/services.ts` supplies it. Without it the
@@ -669,6 +701,8 @@ export interface AdapterMechanismOptions {
 /** The adapter mechanism of one process: one registry, and one resolver per opened home. */
 export interface AdapterMechanism {
   readonly registry: Registry;
+  /** Which adapters of the registry join meetings. */
+  readonly joinerKinds: JoinerKinds;
   /** How receptionists' stored settings are read; absent in a process built without them. */
   readonly stored?: StoredSettingsAccess;
   /** The functions behind the `adapters` operations; merge them into the operation services. */
@@ -760,6 +794,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wizard: WizardServices = { registry, secretPresent: (home, key) => secretHeld(home, env, key) };
   return {
     registry,
+    joinerKinds: opts.joinerKinds ?? buildJoinerKinds,
     ...(stored === undefined ? {} : { stored }),
     services: { ...createAdapterServices(core), wizard },
     open,

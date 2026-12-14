@@ -9,7 +9,7 @@
 // then removes the entry, its secrets and its route binding. A process that is not the running
 // service (a CLI call while `cardea start` runs elsewhere) changes the settings only; the running
 // service reads them again within seconds and starts or stops the channel itself.
-import type { AdapterDescriptor, Registry, Secret } from '@cardea/conversation';
+import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { channelKindOf } from '../channels/kind.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
@@ -23,6 +23,7 @@ import type {
 } from '../operations/types.js';
 import { receptionistSettings } from '../settings/service.js';
 import { openSystemStore } from '../store/system-store.js';
+import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ConnectedChannels } from './connected-channels.js';
 
@@ -51,30 +52,11 @@ function messageAdapter(registry: Registry, id: string): AdapterDescriptor<strin
 
 /** The secret fields of a text channel adapter, labelled from its wizard step where it names them. */
 export function channelSecretFields(registry: Registry, adapterId: string): TerminalSecretField[] {
-  const adapter = messageAdapter(registry, adapterId);
-  if (adapter === undefined) return [];
-  const labels = new Map<string, string>();
-  for (const step of adapter.wizardSteps ?? []) {
-    for (const field of step.fields) if (field.kind === 'secret') labels.set(field.name, field.label);
-  }
-  return (adapter.secrets ?? []).map((secret) => ({
-    name: secret.name,
-    label: labels.get(secret.name) ?? secret.name,
-    required: secret.required,
-  }));
+  return terminalSecretFields(messageAdapter(registry, adapterId));
 }
 
 export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServices {
   const { registry } = deps;
-
-  const withHome = async <T>(home: HomePath, run: (opened: HomeRuntime) => Promise<T>): Promise<T> => {
-    const opened = deps.open(home);
-    try {
-      return await run(opened);
-    } finally {
-      await opened.close();
-    }
-  };
 
   const changed = (
     result: Awaited<ReturnType<ChannelSettings['setChannel']>>,
@@ -130,34 +112,15 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
           reason: 'connecting a channel needs a person to confirm it in an interactive terminal; nothing changed.',
         };
       }
-      const missing = channelSecretFields(registry, adapter).filter(
-        (field) => field.required && secrets.get(field.name) === undefined,
-      );
-      if (missing.length > 0) {
-        return {
-          ok: false,
-          reason: `${missing.map((field) => field.name).join(', ')} must be typed at the terminal; nothing changed.`,
-        };
-      }
-      // The token first, then the entry: a running service that reads the entry finds its secret.
-      const stored = await withHome(home, async (opened) => {
-        const scoped = opened.access.secretsFor(slug, descriptor);
-        const written: string[] = [];
-        for (const [name, value] of secrets) {
-          if (!(descriptor.secrets ?? []).some((secret) => secret.name === name)) continue;
-          await scoped.set(name, value as Secret);
-          written.push(name);
-        }
-        return written;
-      });
-      const result = await deps.settings.setChannel(home, { slug, adapter, change: { kind: 'connect', settings } }, by);
-      if (!result.ok || !result.changed) {
-        // Nothing connected: the secrets typed for it are not kept.
-        await withHome(home, async (opened) => {
-          const scoped = opened.access.secretsFor(slug, descriptor);
-          for (const name of stored) await scoped.delete(name);
-        });
-      }
+      const missing = missingSecrets(descriptor, secrets);
+      if (missing !== undefined) return { ok: false, reason: missing };
+      const change = () => deps.settings.setChannel(home, { slug, adapter, change: { kind: 'connect', settings } }, by);
+      // One that is already connected keeps the token it runs with: the change is refused as it is.
+      const current = await receptionistSettings(home, slug);
+      const held = current.ok && (current.settings.document.channels ?? []).some((entry) => entry.id === adapter);
+      const result = held
+        ? await change()
+        : await storedWith(deps.open, home, { slug, adapter: descriptor, typed: secrets }, change);
       await deps.running?.(home, slug)?.sync();
       return changed(result, adapter, [`${adapter} connected to ${slug} for the operator only.`]);
     },
@@ -188,12 +151,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       const result = await deps.settings.setChannel(home, { slug, adapter, change: { kind: 'disconnect' } }, by);
       if (!result.ok || !result.changed) return changed(result, adapter, []);
       const descriptor = registry.get(adapter);
-      await withHome(home, async (opened) => {
-        if (descriptor !== undefined) {
-          const scoped = opened.access.secretsFor(slug, descriptor);
-          for (const secret of descriptor.secrets ?? []) await scoped.delete(secret.name);
-        }
-      });
+      if (descriptor !== undefined) await deleteSecrets(deps.open, home, slug, descriptor);
       const system = await openSystemStore(home);
       try {
         const row = await system.getReceptionist(slug);

@@ -1,8 +1,10 @@
 // The retention sweep (plan section 4.9). Everything is kept until the operator sets a period. Then
 // what is older is deleted: the words of a call (its turns, events and summary; the row keeps the
 // outcome), its recordings, and contacts nobody gave a relation to that have been idle for the period.
+// Meetings are the exception: they always have a period, `meetings.keep_days`.
 // The plan is made first and then carried out, so a dry run reports what a run would delete.
 import { RETENTION_SWEPT, writeAudit } from '../log/audit.js';
+import { countPastMeetings, purgePastMeetings } from '../meetings/store.js';
 import { clearWriteAheadLog } from '../store/sqlite.js';
 import { type DataScope, eraseFound, NOTES } from './erase.js';
 import {
@@ -55,7 +57,7 @@ async function idlePeople(scope: DataScope, cutoff: string): Promise<FoundPerson
     const [first] = contactIds;
     const found =
       first === undefined
-        ? { contactIds: [], nodeIds: [node.id], localNodeIds: scope.ownGraph ? [node.id] : [] }
+        ? { contactIds: [], nodeIds: [node.id], localNodeIds: scope.ownGraph ? [node.id] : [], organisers: [] }
         : await findPerson(scope.db, scope, { contact: first });
     idle.push(found);
   }
@@ -66,6 +68,7 @@ async function idlePeople(scope: DataScope, cutoff: string): Promise<FoundPerson
 export async function sweep(
   scope: DataScope,
   periods: RetentionPeriods,
+  meetingsKeepDays: number,
   opts: { dryRun: boolean },
   by: DataHandlingBy,
 ): Promise<RetentionReport> {
@@ -78,11 +81,14 @@ export async function sweep(
     transcripts: { calls: 0, turns: 0, events: 0 },
     recordings: { due: 0, deleted: 0, held: 0 },
     contacts: { people: 0, calls: 0, messages: 0 },
+    meetings: { keep_days: meetingsKeepDays, deleted: 0 },
     notes,
   };
+  const meetingsBefore = before(now, meetingsKeepDays);
+  report.meetings.deleted = await countPastMeetings(db, meetingsBefore);
   if (Object.values(periods).every((days) => days === null)) {
-    notes.push('No retention period is set, so everything is kept.');
-    return report;
+    notes.push('No retention period is set, so everything but past meetings is kept.');
+    if (report.meetings.deleted === 0) return report;
   }
 
   let people: FoundPerson[] = [];
@@ -170,6 +176,7 @@ export async function sweep(
     await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
     await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
     await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
+    await purgePastMeetings(tx, meetingsBefore);
     await writeAudit(tx, {
       kind: RETENTION_SWEPT,
       receptionistId: scope.receptionistId,
@@ -182,6 +189,7 @@ export async function sweep(
         recordings_deleted: report.recordings.deleted,
         recordings_held: report.recordings.held,
         people: report.contacts.people,
+        meetings: report.meetings.deleted,
       },
     });
   });

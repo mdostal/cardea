@@ -62,6 +62,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "public=true",
         },
         {
+          "operation": "meetings.joiners.add",
+          "when": "always",
+        },
+        {
           "operation": "memory.export",
           "when": "always",
         },

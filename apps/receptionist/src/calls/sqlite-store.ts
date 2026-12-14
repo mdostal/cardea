@@ -4,7 +4,14 @@
 // live, so the audio path never waits on the disk. Only `messages.read_at` changes afterwards.
 // Caller-derived columns are untrusted data; this module stores and returns them as text and
 // never interprets them.
-import type { CallMemoryNote, CallOutcome, MessageRecord, MessageStorePort, OutcomeSink } from '../contracts/index.js';
+import type {
+  CallMemoryNote,
+  CallOutcome,
+  LeaveReason,
+  MessageRecord,
+  MessageStorePort,
+  OutcomeSink,
+} from '../contracts/index.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
@@ -30,6 +37,8 @@ export interface CallFacts {
   audioRecordingId?: string;
   /** The ids of further recordings of the same call, one for each time the operator started it again. */
   moreAudioRecordingIds?: readonly string[];
+  /** The meeting the conversation was held in, and why the receptionist left it. */
+  meeting?: { id: string; leaveReason: LeaveReason };
   turns: readonly StoredTurn[];
 }
 
@@ -146,6 +155,14 @@ export async function recordCall(
         call.callId,
       ]);
     }
+    // Columns of migration 0011; null for every call that is not a meeting.
+    if (facts.meeting !== undefined) {
+      await tx.run('update calls set meeting_id = ?, leave_reason = ? where id = ?', [
+        facts.meeting.id,
+        facts.meeting.leaveReason,
+        call.callId,
+      ]);
+    }
     for (const turn of turns) {
       await tx.run('insert into call_turns (call_id, idx, role, text) values (?, ?, ?, ?)', [
         call.callId,
@@ -230,6 +247,8 @@ interface CallRow {
   recording_mode: 'audio' | 'transcript_only' | null;
   audio_recording_id: string | null;
   more_audio_recording_ids: string | null;
+  meeting_id: string | null;
+  leave_reason: LeaveReason | null;
   message_id: string | null;
 }
 
@@ -238,6 +257,7 @@ const MESSAGE_COLUMNS =
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
   c.rules_hash, c.outcome_json, c.counters_json, c.recording_state, c.transcript_stopped_at_turn, c.summary,
   c.memory_note, c.recording_mode, c.audio_recording_id, c.more_audio_recording_ids,
+  c.meeting_id, c.leave_reason,
   (select m.id from messages m where m.call_id = c.id limit 1) as message_id from calls c`;
 
 const toStoredMessage = (row: MessageRow): StoredMessage => ({
@@ -273,6 +293,8 @@ const toStoredCall = (row: CallRow): StoredCall => ({
   summary: row.summary,
   memory: row.memory_note,
   messageId: row.message_id,
+  meetingId: row.meeting_id,
+  leaveReason: row.leave_reason,
 });
 
 const toMessageRecord = (m: StoredMessage): MessageRecord => ({
