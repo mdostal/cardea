@@ -62,9 +62,10 @@ describe('S1.76 the public listener and its limits', () => {
       expect(text()).not.toContain('public listener enabled');
       await off.close();
     }
-    // Of the adapters of this build, the phone channel declares routes (s1-wizard-e2e).
+    // Of the adapters of this build, the phone and Slack channels declare routes.
     expect(routedAdapters(createAdapterMechanism({ env: {} }).registry).map((adapter) => adapter.adapterId)).toEqual([
       'channel.phone-twilio',
+      'channel.slack',
     ]);
 
     // One adapter declares routes: the listener starts, and a bound id reaches its receptionist.

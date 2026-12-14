@@ -12,7 +12,14 @@ import type {
   SettingsWizardResult,
 } from '../operations/types.js';
 import type { Slug } from '../store/slug.js';
-import { type ApplyFaults, capabilityScope, type PlannedSecret, planCapability, tryCalendar } from '../wizard/apply.js';
+import {
+  type ApplyFaults,
+  capabilityScope,
+  heldForCopies,
+  type PlannedSecret,
+  planCapability,
+  tryCalendar,
+} from '../wizard/apply.js';
 import { runWizard, type WizardApplyInput, type WizardScope } from '../wizard/runner.js';
 import type { SetupCore } from '../wizard/setup.js';
 import { ANSWERS_SECTION, answeringEnabled, answersChange } from '../wizard/steps/answers.js';
@@ -116,10 +123,17 @@ async function applyCapabilityWizard(
   slug: Slug,
   input: WizardApplyInput,
 ): Promise<SettingsWizardResult> {
-  const planned = planCapability(ctx.registry, scope, slug, input, ctx.by);
-  if (!planned.ok) return refused(`${planned.reason} Nothing was changed.`);
   const { home, faults } = ctx;
   const { capability } = scope;
+  const backend = createLocalSecretBackend({ home, env: {} });
+  let held: WizardApplyInput['held'];
+  try {
+    held = await heldForCopies(slug, capability, input.answers, (key) => backend.read(key));
+  } catch (error) {
+    return refused(`reading secrets.env failed (${text(error)}). Nothing was changed.`);
+  }
+  const planned = planCapability(ctx.registry, scope, slug, { ...input, held }, ctx.by);
+  if (!planned.ok) return refused(`${planned.reason} Nothing was changed.`);
   if (capability === CALENDAR_CAPABILITY) {
     // Both before a protected value is written: who may change what counts as an invitation, and whether
     // the calendar can be read at all.
@@ -128,7 +142,6 @@ async function applyCapabilityWizard(
     const tried = await tryCalendar(ctx.registry, { slug, brand: slug }, planned.choice, planned.secrets);
     if (!tried.ok) return refused(`${tried.reason} Nothing was changed.`);
   }
-  const backend = createLocalSecretBackend({ home, env: {} });
   const scrub = (message: string): string => {
     let out = message;
     for (const { value } of planned.secrets) {

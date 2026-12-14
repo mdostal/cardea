@@ -146,6 +146,16 @@ export { runTurnWithSession, type SessionContext } from './session.js';
 export type { Transport } from './transport.js';
 export type { NoToolsMarker } from './trust/no-tools.js';
 export { composeRules, FIXED_RULES, type FixedRules } from './trust/rules-default.js';
+export {
+  SPEECH_FORMATS,
+  type SpeechAudio,
+  type SpeechFormat,
+  type SpeechRequest,
+  speechFormatOf,
+  type TtsAdapter,
+  TtsError,
+  type TtsErrorKind,
+} from './tts.js';
 export type {
   ChannelFeature,
   ChannelKind,

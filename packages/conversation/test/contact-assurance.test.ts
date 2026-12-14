@@ -46,8 +46,10 @@ describe('contact assurance (B4.35)', () => {
       'RESERVED_OPERATOR_TOKEN_NAME',
       'ROUTE_SUFFIX_GRAMMAR',
       'SECRET_ENV_PREFIX',
+      'SPEECH_FORMATS',
       'Secret',
       'TERMINATE_DEADLINE_MS',
+      'TtsError',
       'TurnDecisionSchema',
       'adapterStorageKey',
       'assertSecretValue',
@@ -84,6 +86,7 @@ describe('contact assurance (B4.35)', () => {
       'rulesHash',
       'runTurnWithSession',
       'secretKey',
+      'speechFormatOf',
       'systemNotice',
       'toolPart',
       'validateLimits',
@@ -105,6 +108,7 @@ describe('contact assurance (B4.35)', () => {
       'spySecrets',
       'testScope',
       'toyAdapter',
+      'ttsConformance',
     ]);
 
     const names = [...Object.keys(engine), ...Object.keys(testing)];

@@ -7,6 +7,7 @@ import { calendarGoogleDescriptor } from './calendar/google/descriptor.js';
 import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
+import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -16,6 +17,7 @@ import { memoryMcp } from './memory/mcp/index.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
+import { openaiSpeech } from './tts/openai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
 
@@ -46,6 +48,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   anthropicLlm,
   googleLlm,
   openaiCompatibleLlm,
+  openaiSpeech,
   numbersTwilioDescriptor(),
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
@@ -55,4 +58,5 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCaldavDescriptor(),
   calendarGoogleDescriptor(),
   meetBrowserDescriptor(),
+  slackChannelDescriptor(),
 ]);

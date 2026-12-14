@@ -10,8 +10,12 @@ import type { Answers } from '@cardea/conversation';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
 import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
+
+/** The answers key of the key an OpenAI model was given. */
+const OPENAI_MODEL_KEY = `llm.openai.${LLM_KEY_SECRET}`;
 
 export type TranslatedSettings =
   | {
@@ -70,11 +74,16 @@ const livekit: AdapterAnswers = (own) => {
   return {
     ok: true,
     settings: { stt: { provider }, tts: { provider, ...voice }, serverBinary: path },
-    ...(own.reuse_model_for_speech === true
-      ? { copies: [{ name: SPEECH_KEY_SECRET, from: `llm.openai.${LLM_KEY_SECRET}` }] }
-      : {}),
+    ...(own.reuse_model_for_speech === true ? { copies: [{ name: SPEECH_KEY_SECRET, from: OPENAI_MODEL_KEY }] } : {}),
   };
 };
+
+/** The speech adapter asks whether to copy the model's key, which is not a setting. */
+const openaiSpeech: AdapterAnswers = ({ [REUSE_FIELD]: reuse, ...settings }) => ({
+  ok: true,
+  settings,
+  ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: OPENAI_MODEL_KEY }] } : {}),
+});
 
 export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
   'llm.openai': llm,
@@ -84,4 +93,5 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   'channel.phone-twilio': phoneTwilio,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
+  [TTS_OPENAI_ID]: openaiSpeech,
 });
