@@ -1,6 +1,6 @@
 // M5.55: `@modelcontextprotocol/client` (and `@modelcontextprotocol/sdk`) is imported in one
-// application file only (`apps/receptionist/src/adapters/memory/mcp/client.ts`), and the engine
-// keeps no MCP dependency.
+// application file per adapter that speaks MCP (the memory adapter's wrapper, and the browser
+// joiner's, j3-browser-join), and the engine keeps no MCP dependency.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
@@ -17,8 +17,11 @@ import {
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
-/** The one application file allowed to import the MCP client SDK (M5.55, D33). */
-const WRAPPER = ['adapters', 'memory', 'mcp', 'client.ts'].join(sep);
+/** The application files allowed to import the MCP client SDK (M5.55, J3.99, D33). */
+const WRAPPERS = [
+  ['adapters', 'channel', 'meet-browser', 'client.ts'].join(sep),
+  ['adapters', 'memory', 'mcp', 'client.ts'].join(sep),
+];
 
 const isMcpClientSdk = (specifier: string) =>
   specifier === '@modelcontextprotocol/client' ||
@@ -43,7 +46,7 @@ afterAll(() => {
 
 describe('MCP client SDK boundary (M5.55)', () => {
   it('one file imports the MCP client SDK', () => {
-    expect(clientSdkImporters(appSrc)).toEqual([WRAPPER]);
+    expect(clientSdkImporters(appSrc)).toEqual(WRAPPERS);
 
     const engine = readJson(join(repoRoot, 'packages', 'conversation', 'package.json'));
     const lockfile = readJson(join(repoRoot, 'package-lock.json'));

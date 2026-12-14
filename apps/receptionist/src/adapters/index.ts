@@ -3,6 +3,7 @@
 // `ADAPTERS`: nothing is discovered on disk, loaded by path or named by the environment.
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
+import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
@@ -49,4 +50,5 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   livekitRuntimeDescriptor(),
   translationLlmDescriptor,
   calendarIcsFeedDescriptor(),
+  meetBrowserDescriptor(),
 ]);

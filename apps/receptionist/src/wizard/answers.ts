@@ -24,6 +24,7 @@ import {
   NO_ADAPTER,
   type PlanField,
   SECRET_PROVIDED,
+  setupAdapters,
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
 import { IDENTITY_STEP, isSetupCapability, presetOf, TYPE_STEP } from './steps/core.js';
@@ -120,7 +121,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
   }
   // Protected values always go to the local secrets file: `secrets` is not a choice setup offers.
   for (const capability of registry.capabilities.filter(isSetupCapability)) {
-    const adapters = registry.byCapability(capability);
+    const adapters = setupAdapters(registry, capability);
     if (adapters.length === 0) continue;
     // Every adapter and "none": whether a type requires the capability is checked by the run.
     const name = adapterChoiceKey(capability);
