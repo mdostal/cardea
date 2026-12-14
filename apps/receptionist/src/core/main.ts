@@ -82,7 +82,7 @@ import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
-import { calendarDoctorFindings, createMeetingsServices } from './meetings.js';
+import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
@@ -276,6 +276,14 @@ export function instanceServices(
         );
         // A calendar that cannot be read hides new, moved and cancelled meetings.
         findings.push(...(await calendarDoctorFindings(home)));
+        // A way into meetings that runs beside Cardea has to be there before a meeting starts.
+        findings.push(
+          ...(await joinerDoctorFindings(home, {
+            registry: mechanism.registry,
+            kinds: mechanism.joinerKinds,
+            open: (h) => mechanism.open(h),
+          })),
+        );
         // Public knowledge is a copy of the entries; one that differs is dropped when it is read.
         findings.push(...(await publicKnowledgeFindings(home)));
       } catch (error) {

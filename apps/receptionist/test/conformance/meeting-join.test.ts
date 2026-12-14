@@ -152,6 +152,14 @@ describe('meeting join conformance (J3)', () => {
     expect(names).not.toContain(MEETING_JOIN_CASES.participants);
   });
 
+  it('browser joiner passes the suite', async () => {
+    const browser = SUBJECTS.find((subject) => subject.id === 'channel.meet-browser') as MeetingJoinSubjectFile;
+    expect(browser.abilities).toEqual({ can_wait: true, labels_speakers: true, reports_participants: true });
+    const { names, failed } = await runSuite(browser);
+    expect(failed).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));
+  });
+
   it('abort and leave are safe to repeat', async () => {
     for (const subject of SUBJECTS) {
       const { failed } = await runSuite(subject);

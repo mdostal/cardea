@@ -451,6 +451,13 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetings?: MeetingsServices;
 }
 
+/** Something the operator starts by hand, on their own machine, and how to tell that it runs. */
+export interface TerminalSetup {
+  /** What to read and run. */
+  text: string;
+  test(): Promise<{ ok: true } | { ok: false; reason: string }>;
+}
+
 /** One protected value a person types at the terminal for an operation; never a value, only its name. */
 export interface TerminalSecretField {
   name: string;
@@ -599,6 +606,11 @@ export interface MeetingsServices {
   sync(home: HomePath, slug: Slug): Promise<MeetingSyncResult>;
   /** The secret fields of a link joiner's wizard step; empty for anything else. */
   secretFields(adapter: string): readonly TerminalSecretField[];
+  /** What a person starts before this joiner can be added; undefined when there is nothing to start. */
+  joinerSetup(
+    home: HomePath,
+    input: { slug: Slug; adapter: string; settings: Record<string, unknown> },
+  ): Promise<TerminalSetup | undefined>;
   addJoiner(
     home: HomePath,
     input: { slug: Slug; adapter: string; settings: Record<string, unknown>; secrets: ReadonlyMap<string, Secret> },
@@ -728,6 +740,11 @@ export interface Operation<I extends ZodTypeAny, O extends ZodTypeAny> {
    * them. Empty, or undefined, when the input needs none.
    */
   terminalSecrets?(input: z.infer<I>, services: OperationServices): readonly TerminalSecretField[];
+  /**
+   * What the person at the terminal has to start by hand before this call applies: shown after the
+   * confirmation, by the CLI and by `cardea approve`, until its test succeeds or they stop.
+   */
+  terminalSetup?(home: HomePath, input: z.infer<I>, services: OperationServices): Promise<TerminalSetup | undefined>;
   handler(ctx: OperationContext, input: z.infer<I>): Promise<z.infer<O>>;
 }
 

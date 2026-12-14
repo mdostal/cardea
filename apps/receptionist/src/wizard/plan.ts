@@ -8,6 +8,7 @@
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import { asksForAddress, type InvitationsAsk, invitationsStep, inviteAddressStep } from './steps/calendar.js';
@@ -165,6 +166,11 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   return { view, check: (answers) => step.check?.(adapterAnswers(adapter.id, answers)) };
 }
 
+/** The adapters setup offers for `capability`. One that only joins meetings is not a way to be reached. */
+export function setupAdapters(registry: Registry, capability: string): readonly AdapterDescriptor<string>[] {
+  return registry.byCapability(capability).filter((adapter) => !joinsByLinkOnly(adapter.id));
+}
+
 function choiceStep(
   ask: CapabilityAsk,
   adapters: readonly AdapterDescriptor<string>[],
@@ -241,7 +247,7 @@ function resolve(
   let needsPublicAddress = false;
   for (const ask of preset.asks) {
     if (only !== undefined && ask.capability !== only) continue;
-    const adapters = registry.byCapability(ask.capability);
+    const adapters = setupAdapters(registry, ask.capability);
     if (adapters.length === 0) {
       unavailable.push(ask.capability);
       continue;

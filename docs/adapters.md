@@ -15,7 +15,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
 | `tts` | engine | Text to speech. | none |
-| `channel` | application | How a conversation reaches the other party. | none (one on paper, below) |
+| `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser` (meetings only) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech` |
 | `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.ics-feed` |
@@ -486,3 +486,14 @@ The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` 
 - **Data lives in the external system and is not copied.** Swapping a receptionist to `memory.mcp` (`cardea settings adapter <slug> memory memory.mcp`) does not migrate or mirror existing data: new per-contact call summaries, contacts, and account records are written to the MCP server while earlier built-in data stays at rest in Cardea’s database. Public knowledge always stays in Cardea’s own database — `memory.mcp`’s `public()` reader is always empty, so external text never reaches callers as public knowledge. To load or refill public knowledge, use `cardea knowledge import`.
 - **Trust and outage behaviour.** Every entity is prefixed with `<scopeId>/`; foreign entities are ignored, malformed envelopes are treated as absent and private, and responses are capped at 256 KB and 500 entities per call. During an outage or timeout, reads return nothing and up to 100 writes are queued in the receptionist’s `adapter_kv` (surviving restarts); beyond 100 the oldest write is dropped, counted, and audited with no memory text. `cardea doctor` reports the queued and dropped counts.
 
+## Channel: `channel.meet-browser`
+
+Joins a meeting by its link through a browser bot on the operator's machine (j3-browser-join, D29, D33): [joinly](https://github.com/joinly-ai/joinly) 0.5.4 (MIT), a separate service the operator starts with one printed command. What the operator sees is in [meetings.md](meetings.md#joining-by-link-with-a-browser-bot).
+
+- **Only meetings.** It is added with `cardea meetings joiners add` and is never offered, or accepted, as the channel people call.
+- **Only this machine.** `loopback_url` (default `http://127.0.0.1:8765`) must be an `http` address of the loopback interface without a path. Every request passes one function that refuses any other address and follows no redirect.
+- **The wire.** MCP over HTTP through `@modelcontextprotocol/client` (`2.5.0`, Apache-2.0), imported in `apps/receptionist/src/adapters/channel/meet-browser/client.ts` only. One connection is one meeting and one browser. It calls `join_meeting`, `leave_meeting`, `speak_text` and `get_participants`, reads `transcript://live`, and calls nothing else the bot offers.
+- **No secret.** The bot's interface takes none.
+- **Trust.** The bot's text is matched against fixed patterns and dropped; a result is an enum. A speaker's name is an untrusted label of at most 120 characters, an utterance is at most 4,000.
+- **Doctor.** `cardea doctor` asks `/health` on the loopback address and nothing beyond this machine. It opens no browser.
+- **Contract suite.** `apps/receptionist/test/conformance/meeting-join.suite.ts`, over `apps/receptionist/test/support/fake-meet-bot.ts`.
