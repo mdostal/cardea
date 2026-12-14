@@ -118,6 +118,7 @@ export function hostWithOutcomeSink(
           await sink?.record({
             sessionId: conversation.sessionId,
             contactId: init.contact.contactId,
+            callerAssurance: init.contact.assurance,
             outcome,
             message: message?.(conversation.sessionId, outcome),
           });

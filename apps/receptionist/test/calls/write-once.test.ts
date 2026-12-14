@@ -45,6 +45,7 @@ describe('write once', () => {
     expect(outcome.kind).toBe('message_taken');
     expect(sink.entries).toHaveLength(1);
     expect(sink.entries[0]?.outcome).toEqual(outcome);
+    expect(sink.entries[0]?.callerAssurance).toBe('carrier_attested');
     expect(sink.entries[0]?.memory).toBe('remembered');
     expect(memory.puts.map((p) => p.key)).toEqual(['call/session-w', 'last_call']);
   });

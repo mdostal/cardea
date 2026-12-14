@@ -110,6 +110,7 @@ function endOfCallRecorder(deps: RecordCallsDeps): { sink: OutcomeSink; wrap(hos
       {
         callId: entry.sessionId,
         contactId: entry.contactId,
+        callerAssurance: entry.callerAssurance,
         outcome: entry.outcome,
         endedAt,
         facts: deps.facts(entry.sessionId),

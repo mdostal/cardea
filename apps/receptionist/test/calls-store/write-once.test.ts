@@ -63,6 +63,7 @@ describe('calls are written once (S1.56)', () => {
     await sink.record({
       sessionId: call.callId,
       contactId: call.contactId,
+      callerAssurance: 'claimed',
       outcome: call.outcome,
       ...(call.message ? { message: call.message } : {}),
       summary: call.summary as string,
@@ -92,6 +93,25 @@ describe('calls are written once (S1.56)', () => {
     ]);
   });
 
+  it('keeps how sure the channel was of the caller', async () => {
+    const f = await homeWith(['studio']);
+    const real = await f.stores.get(f.slugs.studio as Slug);
+    const sink = createSqliteOutcomeSink(real, { facts: () => facts(), now: () => '2026-12-01T10:00:00.000Z' });
+    const levels = ['claimed', 'carrier_attested', 'verified'] as const;
+    for (const callerAssurance of levels) {
+      await sink.record({
+        sessionId: `call-${callerAssurance}`,
+        contactId: 'contact-1',
+        callerAssurance,
+        outcome: { kind: 'ended', why: 'completed' },
+      });
+    }
+    const rows = await real.all<{ id: string; caller_assurance: string }>('select id, caller_assurance from calls');
+    expect(new Map(rows.map((row) => [row.id, row.caller_assurance]))).toEqual(
+      new Map(levels.map((level) => [`call-${level}`, level])),
+    );
+  });
+
   it('a failure at call end leaves nothing half-written', async () => {
     const f = await homeWith(['studio']);
     const real = await f.stores.get(f.slugs.studio as Slug);
@@ -100,7 +120,13 @@ describe('calls are written once (S1.56)', () => {
     await new SqliteMessageStore(real).save(call.message as never);
     const sink = createSqliteOutcomeSink(real, { facts: () => facts(), now: () => call.endedAt });
     await expect(
-      sink.record({ sessionId: call.callId, contactId: call.contactId, outcome: call.outcome, message: call.message }),
+      sink.record({
+        sessionId: call.callId,
+        contactId: call.contactId,
+        callerAssurance: 'claimed',
+        outcome: call.outcome,
+        message: call.message,
+      }),
     ).rejects.toThrow();
     expect(await count(real, 'calls')).toBe(0);
     expect(await count(real, 'call_turns')).toBe(0);
