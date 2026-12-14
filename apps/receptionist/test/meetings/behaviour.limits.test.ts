@@ -43,6 +43,6 @@ describe('the limits of a meeting (J3.139)', () => {
     expect(turns).toBeLessThanOrEqual(TURNS + 1);
     expect(await h.over()).toEqual(['ended', 'outcome']);
     const { call } = await h.record();
-    expect(call).toMatchObject({ leave_reason: 'outcome', outcome: { kind: 'ended', why: 'limit_reached' } });
+    expect(call).toMatchObject({ leave_reason: 'outcome', outcome: { kind: 'message_taken', why: 'limit_reached' } });
   });
 });

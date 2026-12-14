@@ -19,6 +19,7 @@ const DRAIN_MS = 20_000;
 describe('stopping, and the limit of a day (J3.78)', () => {
   it('stops cleanly, and the daily cap holds', async () => {
     h = await calendarHome();
+    await h.set('meetings.listen', 'addressed');
     await h.open();
     h.calendar.events = [invite(h.in(10)), invite(h.in(50), { uid: 'event-0002@example.com' })];
     await h.pass(6 * MINUTE);
@@ -33,7 +34,11 @@ describe('stopping, and the limit of a day (J3.78)', () => {
 
     h.calendar.stuck = true;
     const reads = h.calendar.reads.length;
-    await h.pass(4 * MINUTE);
+    // Until the next reading. The people talk among themselves: a silent meeting is left after a while.
+    for (let i = 0; i < 6 && h.calendar.reads.length === reads; i += 1) {
+      h.media().hear('The cover comes back this week.');
+      await h.pass(MINUTE);
+    }
     expect(h.calendar.reads.length).toBe(reads + 1);
 
     const since = Date.now();
