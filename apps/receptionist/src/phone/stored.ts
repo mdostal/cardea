@@ -8,7 +8,7 @@ import { type ConversationLimits, firstNumberLimits, type Registry } from '@card
 import { PHONE_TWILIO_ID, type PhoneTwilioChannel } from '../adapters/channel/phone-twilio/adapter.js';
 import type { PhoneTwilioWiring } from '../adapters/channel/phone-twilio/descriptor.js';
 import type { PhoneCallReports } from '../adapters/channel/phone-twilio/handlers.js';
-import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES, twilioHttpClientOf } from '../adapters/numbers/twilio/descriptor.js';
+import type { CallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import { CarrierSpeechSettingsSchema } from '../adapters/voice-runtime/carrier-speech/descriptor.js';
 import {
   CARRIER_SPEECH_RUNTIME_ID,
@@ -27,9 +27,13 @@ import type { HomePath } from '../home/resolve.js';
 import type { Logger } from '../log/logger.js';
 import type { CallRecorder } from '../recording/host.js';
 import { createTwilioRecorder } from '../recording/twilio-recorder.js';
+import type { SettingsDocument } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
+import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
+import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */
@@ -49,6 +53,8 @@ export interface StoredPhoneDeps {
   log?: Logger;
   /** The running service's live side: calls show up in its live list, and the operator can act on them. */
   live?: LiveSide;
+  /** Shared by the channel instances of one receptionist, so a call stays with the one that has it. */
+  owners?: CallOwners;
   /** Test seam. */
   limits?: ConversationLimits;
 }
@@ -73,23 +79,21 @@ function phoneReports(bus: ConversationEventBus): PhoneCallReports {
   };
 }
 
+async function storedDocument(home: HomePath, slug: Slug): Promise<SettingsDocument> {
+  const { store, close } = await openReceptionistFile(home, slug);
+  try {
+    return (await readSettings(store)).document;
+  } finally {
+    await close();
+  }
+}
+
 /** The carrier's recorder over a receptionist's stored account; undefined when its numbers are on no carrier that records. */
 export async function storedRecorder(
   deps: Pick<StoredPhoneDeps, 'slug' | 'runtime' | 'registry'>,
 ): Promise<CallRecorder | undefined> {
-  const { slug, runtime, registry } = deps;
-  const numbers = registry.get(NUMBERS_TWILIO_ID);
-  const usesTwilioNumbers = (await runtime.choose(slug, 'numbers'))?.adapterId === NUMBERS_TWILIO_ID;
-  if (numbers === undefined || !usesTwilioNumbers) return undefined;
-  return createTwilioRecorder({
-    ...(twilioHttpClientOf(numbers) === undefined ? {} : { httpClient: twilioHttpClientOf(numbers) }),
-    async credentials() {
-      const scoped = runtime.access.secretsFor(slug, numbers);
-      const accountSid = await scoped.get(TWILIO_SECRET_NAMES.accountSid);
-      const authToken = await scoped.get(TWILIO_SECRET_NAMES.authToken);
-      return accountSid === undefined || authToken === undefined ? undefined : { accountSid, authToken };
-    },
-  });
+  const account = await storedTwilioAccount(deps.slug, deps.runtime, deps.registry);
+  return account === undefined ? undefined : createTwilioRecorder(account);
 }
 
 /**
@@ -113,7 +117,16 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
   };
 
   // The carrier records the call under the operator's own account, with the account the number is on.
-  const recorder = await storedRecorder({ slug, runtime, registry });
+  const account = await storedTwilioAccount(slug, runtime, registry);
+  const recorder = account === undefined ? undefined : createTwilioRecorder(account);
+  // The same account places the call of a dial-in join.
+  const meetings = await storedMeetingDial({
+    home,
+    slug,
+    runtime,
+    account,
+    document: await storedDocument(home, slug),
+  });
 
   const clock = { now: () => Date.now() };
   // The channel is opened over this wiring, so the operator's output gets to know it afterwards.
@@ -159,6 +172,8 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
       log: { warn: (fields, message) => deps.log?.warn({ ...fields, receptionist: slug }, message) },
     }),
     ...(deps.live === undefined ? {} : { reports: phoneReports(deps.live.bus) }),
+    ...(meetings === undefined ? {} : { meetings }),
+    ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,
     opened: (opened) => {
       channel = opened;

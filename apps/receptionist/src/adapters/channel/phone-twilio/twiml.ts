@@ -31,11 +31,17 @@ export interface ConnectRelayInput {
   /** Whether the caller may talk over a reply. */
   interruptible: boolean;
   parameters: { mode: RelayMode };
+  /**
+   * Tones sent to the other end before the relay opens (a meeting's id and passcode): `0-9`, `*`, `#`,
+   * `w` for half a second and `W` for one (https://www.twilio.com/docs/voice/twiml/play, 2026-12-13).
+   */
+  tones?: string;
 }
 
 /** `<Connect><ConversationRelay>`: the carrier opens the relay socket and turns speech into text turns. */
 export function connectRelay(input: ConnectRelayInput): string {
   const response = new VoiceResponse();
+  if (input.tones !== undefined) response.play({ digits: input.tones });
   const connect = response.connect({ action: input.actionUrl, method: 'POST' });
   const welcome = [input.recordingAnnouncement, input.greeting]
     .filter((line): line is string => line !== undefined && line.trim() !== '')
@@ -73,6 +79,8 @@ export interface DialOperatorInput {
   resultUrl: string;
   /** How long the operator's phone rings, 5 to 600 seconds. */
   timeoutSeconds: number;
+  /** Fixed words for whoever is on the line already, before the operator's phone rings. */
+  before?: string;
 }
 
 /**
@@ -81,6 +89,7 @@ export interface DialOperatorInput {
  */
 export function dialOperator(input: DialOperatorInput): string {
   const response = new VoiceResponse();
+  if (input.before !== undefined) response.say(input.before);
   const dial = response.dial({
     answerOnBridge: true,
     action: input.resultUrl,

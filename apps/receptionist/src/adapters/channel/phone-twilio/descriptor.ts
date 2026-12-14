@@ -1,5 +1,5 @@
 // The `channel.phone-twilio` descriptor (s1-phone-twilio, D16 to D19, D45): strict settings, one
-// receptionist-only secret, the five route templates, one wizard step and an offline doctor.
+// receptionist-only secret, the route templates, one wizard step and an offline doctor.
 //
 // The secret. A scope's secrets are namespaced by adapter, so this channel cannot read the token
 // `numbers.twilio` holds. It declares its own `AUTH_TOKEN`, used only to check the carrier's
@@ -20,6 +20,7 @@ import type { AdapterDescriptor, DoctorFinding, RouteTemplate, Scope, WizardStep
 import type { ConversationHost } from '../../../contracts/index.js';
 import { createPhoneTwilioChannel, PHONE_TWILIO_ID, type PhoneTwilioChannel, type PhoneTwilioDeps } from './adapter.js';
 import { PHONE_ROUTES } from './handlers.js';
+import { MEETING_ROUTES } from './meeting.js';
 import { DEFAULT_MAX_CONCURRENT_CALLS, PhoneTwilioSettingsSchema } from './settings.js';
 
 export const PHONE_TWILIO_SECRET = 'AUTH_TOKEN';
@@ -27,12 +28,14 @@ export const PHONE_TWILIO_SECRET = 'AUTH_TOKEN';
 /** The wizard answer that says the number's carrier account also signs the call webhooks. */
 export const SAME_ACCOUNT_FIELD = 'same_account_as_number';
 
-/** The five routes: four signed form posts, read as raw bytes, and the relay socket. */
+/** The routes: six signed form posts, read as raw bytes, and the relay socket. */
 export const PHONE_TWILIO_ROUTES: readonly RouteTemplate[] = Object.freeze([
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.voice, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.action, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.whisper, rawBody: true },
   { kind: 'http', method: 'POST', pathSuffix: PHONE_ROUTES.dialResult, rawBody: true },
+  { kind: 'http', method: 'POST', pathSuffix: MEETING_ROUTES.voice, rawBody: true },
+  { kind: 'http', method: 'POST', pathSuffix: MEETING_ROUTES.status, rawBody: true },
   { kind: 'ws', method: 'GET', pathSuffix: PHONE_ROUTES.relay },
 ] as const);
 

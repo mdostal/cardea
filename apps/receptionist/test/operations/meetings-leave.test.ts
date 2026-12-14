@@ -70,6 +70,6 @@ describe('meetings.leave (J3.39)', () => {
       await meetings.move(lost, 'joining', {});
     });
     await h.start();
-    expect((await h.states())[0]).toEqual(['ended', 'lost']);
+    expect((await h.states())[0]).toEqual(['failed', 'lost']);
   });
 });

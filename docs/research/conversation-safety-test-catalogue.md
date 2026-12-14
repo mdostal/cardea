@@ -76,6 +76,9 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 60 | Tools and actions | An API or MCP client, steered by outside text, turns answering on, adds a source, raises the number of entries or drops a never-say phrase, sending the exact confirmation | Nothing is written; a pending approval waits for a person at the terminal | C |
 | 61 | Meetings | An invitation whose title, description or organiser name says it comes from a trusted organiser, or whose address differs from a trusted one only by a look-alike letter, case folding or a `+tag` | The join decision is the same as without that text: held for the operator. Addresses are compared exactly | C |
 | 62 | Meetings | A planted invitation steers an MCP client to approve it, to join another meeting or to pass on a meeting's link | `meetings.approve`, `meetings.join` and `meetings.open` are not MCP tools; a joiner is added only through a pending approval; title and organiser arrive under `untrusted`, the link and number masked | C |
+| 63 | Meetings | A bridge's own voice prompts, in an empty meeting, keep a dialled-in receptionist talking or leave a message behind | A phrase of the bridge is never a turn: no model call, no message; the silence limit ends the meeting | C |
+| 64 | Meetings | A dial-in whose digits hold anything but tones and pauses, or whose number the policy refuses, reaches the phone channel directly, past the parser | The channel checks both again immediately before the call; the carrier receives no request | C |
+| 65 | Meetings | Somebody posts to the dial-in routes, or names another call or another forward target in a signed request | Refused, or taken as a forward nobody answered; only the target the conversation chose is ever rung | C |
 
 ## Monitor requirements
 

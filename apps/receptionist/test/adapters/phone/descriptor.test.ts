@@ -106,14 +106,14 @@ describe('channel.phone-twilio descriptor (S1.102)', () => {
       scopeWith({ [PHONE_TWILIO_SECRET]: TEST_AUTH_TOKEN }),
       {},
     )) as PhoneTwilioChannel;
-    expect(instance.traits).toEqual({ kind: 'live', features: ['audio', 'dtmf'] });
+    expect(instance.traits).toEqual({ kind: 'live', features: ['audio', 'dtmf', 'can_join_meeting'] });
     const declared = (kind: 'http' | 'ws') =>
       PHONE_TWILIO_ROUTES.filter((route) => route.kind === kind)
         .map((route) => route.pathSuffix)
         .sort();
     expect(Object.keys(instance.routeHandlers.http ?? {}).sort()).toEqual(declared('http'));
     expect(Object.keys(instance.routeHandlers.ws ?? {}).sort()).toEqual(declared('ws'));
-    expect(declared('http')).toEqual(['action', 'dial-result', 'voice', 'whisper']);
+    expect(declared('http')).toEqual(['action', 'dial-result', 'meeting-status', 'meeting-voice', 'voice', 'whisper']);
     expect(declared('ws')).toEqual(['relay']);
     // Every webhook is a signed form post, so each is read as raw bytes.
     for (const route of PHONE_TWILIO_ROUTES) {

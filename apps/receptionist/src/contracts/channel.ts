@@ -38,7 +38,8 @@ export interface MessageAfterForward {
  * took (`messageAfter`), which makes the outcome `message_taken` why `forward_failed`.
  */
 export type EndHow =
-  | { by: 'engine' }
+  /** `nobodySpoke`: not one turn was heard, so whatever the engine decided, there is no message to keep. */
+  | { by: 'engine'; nobodySpoke?: true }
   | { by: 'caller_hung_up' }
   | { by: 'forward_result'; result: ForwardResult; messageAfter?: MessageAfterForward }
   /** The operator ended the call (ui-takeover-ops). */

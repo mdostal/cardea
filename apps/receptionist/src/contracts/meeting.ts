@@ -8,6 +8,7 @@
 // - A speaker label is untrusted text from the platform: it is data, never an instruction.
 // - Only the meeting runner calls a joiner, and a joiner never calls the conversation host.
 // - `waiting` is a state reported through `onWaiting` while `join` is open, never a result.
+import type { ContactRef } from '@cardea/conversation';
 import { z } from 'zod';
 import type { LiveConversation } from './channel.js';
 
@@ -100,11 +101,25 @@ export const TextMeetingMediaSchema = z.object({
   interrupt: fn<() => void>(),
 });
 
-/** A voice runtime of its own (dial-in): takes the conversation once and runs it. */
+/**
+ * What came of asking the operator into the meeting. `over` resolves when they have left again; the
+ * receptionist's own way into the meeting ends with them.
+ */
+export type MeetingForward = { reached: 'yes'; over: Promise<void> } | { reached: 'no' };
+
+/**
+ * A voice runtime of its own (dial-in): takes a conversation, says its opening line and runs it. After a
+ * `forward` that reached nobody it takes a second one, which only takes a message.
+ */
 export const RuntimeMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('runtime'),
-  attach: fn<(conversation: LiveConversation) => Promise<void>>(),
+  attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
+  /**
+   * Brings the operator into the meeting on this way in, by a configured target's id (never a number).
+   * Called once the conversation's outcome is that forward. Absent where the way in cannot.
+   */
+  forward: fn<(targetId: string) => Promise<MeetingForward>>().optional(),
 });
 
 /** What was said and what happens in the meeting, once joined. */

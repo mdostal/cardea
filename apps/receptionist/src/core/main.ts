@@ -8,7 +8,9 @@ import {
 } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
+import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
+import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher } from '../channels/notices.js';
 import { createApiPlugin } from '../control/api/plugin.js';
@@ -34,6 +36,7 @@ import type {
   UiAuditKind,
   WizardServices,
 } from '../operations/types.js';
+import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
 import { storedPhoneWiring } from '../phone/stored.js';
@@ -265,6 +268,12 @@ export function instanceServices(
         findings.push(...(await recordingDoctorFindings(home)));
         // A phone path whose number was never found, bought or bound cannot take a call.
         findings.push(...(await phoneDoctorFindings(home)));
+        // Dialling into meetings needs the number and its carrier account; a note says which is missing.
+        findings.push(
+          ...(await meetingDialDoctorFindings(home, (slug, secret) =>
+            secretHeld(home, env, { slug, adapterId: NUMBERS_TWILIO_ID, name: TWILIO_SECRET_NAMES[secret] }),
+          )),
+        );
         // A calendar that cannot be read hides new, moved and cancelled meetings.
         findings.push(...(await calendarDoctorFindings(home)));
         // Public knowledge is a copy of the entries; one that differs is dropped when it is read.
@@ -735,6 +744,15 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const stored = opts.stored;
   /** The home and the open runtime each scope was made for, so a wired adapter reads its own home. */
   const made = new WeakMap<object, { home: HomePath; runtime: HomeRuntime; live?: LiveSide }>();
+  /** Per open home: which of a receptionist's phone channels has a call, across a settings change. */
+  const callOwners = new WeakMap<HomeRuntime, Map<string, CallOwners>>();
+  const ownersOf = (runtime: HomeRuntime, slug: string): CallOwners => {
+    const bySlug = callOwners.get(runtime) ?? new Map<string, CallOwners>();
+    callOwners.set(runtime, bySlug);
+    const owners = bySlug.get(slug) ?? createCallOwners();
+    bySlug.set(slug, owners);
+    return owners;
+  };
   const wiredPhone = phoneTwilioDescriptor(async (scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
@@ -748,6 +766,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       runtime: origin.runtime,
       registry,
       settings: stored,
+      owners: ownersOf(origin.runtime, scope.id),
       ...(opts.logger ? { log: opts.logger } : {}),
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
