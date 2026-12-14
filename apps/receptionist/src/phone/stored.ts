@@ -125,6 +125,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     slug,
     runtime,
     account,
+    ...(recorder === undefined ? {} : { recorder }),
     document: await storedDocument(home, slug),
   });
 

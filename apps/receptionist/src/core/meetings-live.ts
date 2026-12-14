@@ -9,8 +9,12 @@
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
+import { forwardReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
+import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
+import { SILENT_MS } from '../meetings/behaviour/leave-rules.js';
+import { meetingLeavingLine, meetingTakeoverLines } from '../meetings/behaviour/lines.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, openJoiners } from '../meetings/joiners.js';
 import {
@@ -78,13 +82,21 @@ const processClock: MeetingRunnerClock = {
 
 const MINUTE = 60_000;
 
-/** A meeting's own limits (meetings plan 4.9): a call's would end every meeting early. */
+/**
+ * A meeting's own limits (meetings plan 4.9, D42): a call's would end every meeting early. Only what is
+ * said to the receptionist is a turn. The time in the meeting and the silence are ended by the leave rules
+ * (behaviour/leave-rules.ts), each with its reason; the engine's own limits end them a little later, so a
+ * conversation is bounded whoever holds it.
+ */
 export function meetingLimits(maxMinutes: number): ConversationLimits {
+  const maxTurns = maxMinutes * 2;
   return {
     ...firstNumberLimits,
-    maxDurationMs: maxMinutes * MINUTE,
-    maxTurns: maxMinutes * 2,
-    maxSilenceMs: 5 * MINUTE,
+    maxDurationMs: maxMinutes * MINUTE + MINUTE,
+    maxTurns,
+    maxSilenceMs: SILENT_MS + MINUTE,
+    // The budget of a call grows with the turns there can be.
+    maxCostUnits: Math.ceil((firstNumberLimits.maxCostUnits * maxTurns) / firstNumberLimits.maxTurns),
   };
 }
 
@@ -110,6 +122,14 @@ interface Opened {
   joiners: readonly OrderedJoiner[];
   /** Closes what was opened, the newest first; more can be added to it. */
   opened: (() => Promise<void>)[];
+}
+
+/** The meeting to walk into, and what its invitation says about it; a join by hand has no invitation. */
+interface Entering {
+  id: string;
+  source: MeetingSource;
+  target: HandWay;
+  expected?: { scheduledEnd: number; otherAttendees?: number; operatorAttends: boolean };
 }
 
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
@@ -252,7 +272,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   const enter = async (
     slug: Slug,
     { store, meetings, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
-    { id, source, target }: { id: string; source: MeetingSource; target: HandWay },
+    { id, source, target, expected }: Entering,
   ): Promise<StoredMeetingRunState> => {
     const runtime = deps.runtime();
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
@@ -279,9 +299,20 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       },
     };
     let conversation: Promise<ReceptionistRuntime> | undefined;
+    let held: ReceptionistRuntime | undefined;
+    const names = { receptionistName, answersFor };
+    const behaviour = createMeetingBehaviour({
+      names,
+      clock,
+      listen: settings.listen,
+      kept: () => held?.recording.kept(id),
+      ...(expected?.otherAttendees === undefined ? {} : { otherAttendees: expected.otherAttendees }),
+      operatorAttends: expected?.operatorAttends === true,
+    });
     opened.push(async () => (await conversation)?.close());
     const host: ConversationHost = {
       async begin(init) {
+        const recorder = joiners.find((one) => one.id === joinerId)?.joiner.recorder;
         conversation ??= openReceptionistRuntime({
           home,
           slug,
@@ -294,14 +325,29 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           path: {
             channelId: joinerId,
             runtimeId: 'meeting',
-            runtimeAudioRecording: false,
-            meeting: () => ({ id, leaveReason }),
+            runtimeAudioRecording: recorder !== undefined,
+            meeting: {
+              facts: () => ({ id, leaveReason }),
+              recordAudio: settings.record_audio,
+              mayForward: expected?.operatorAttends !== true,
+              openingLine: (mode) => behaviour.openingLine(mode),
+              wrap: (inner) => behaviour.wrap(inner),
+            },
           },
+          ...(recorder === undefined ? {} : { recorder }),
           limits: meetingLimits(settings.max_minutes),
+          clock,
           warn,
           live,
+          operator: {
+            operatorSpeech: run.speaks(),
+            speak: (sessionId, text) => run.output.speak(sessionId, text),
+            terminate: (sessionId, reasonCode) => run.output.terminate(sessionId, reasonCode),
+            meeting: { ...meetingTakeoverLines(names), leaving: meetingLeavingLine(receptionistName) },
+          },
         });
-        return (await conversation).host.begin(init);
+        held = await conversation;
+        return held.host.begin(init);
       },
     };
     const run = createMeetingRunner({
@@ -315,10 +361,21 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       host,
       events: live.bus,
       admitWaitSeconds: settings.admit_wait_seconds,
+      operatorWaitSeconds: settings.operator_wait_seconds,
+      maxMinutes: settings.max_minutes,
+      onSaid: (sessionId, line) => held?.noteSaid(sessionId, line),
+      holds: (sessionId) => held?.holds(sessionId) ?? false,
+      forwards: forwardReports(live.bus),
       onLeaving: (_id, reason) => {
         leaveReason = reason;
       },
-    }).start({ meetingId: id, source, target });
+    }).start({
+      meetingId: id,
+      source,
+      target,
+      behaviour,
+      ...(expected === undefined ? {} : { scheduledEnd: expected.scheduledEnd }),
+    });
 
     // A removal of the receptionist waits for the meeting, then ends it, as it does for a call.
     const release = live.hold(slug, {
@@ -351,7 +408,16 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     try {
       if (closing !== undefined) throw new MeetingRefusal('The service is stopping.');
       from = await openFor(slug);
-      await enter(slug, from, { id, source: { eventUid }, target: { platform, ...target } });
+      await enter(slug, from, {
+        id,
+        source: { eventUid },
+        target: { platform, ...target },
+        expected: {
+          scheduledEnd: Date.parse(meeting.endsAt),
+          ...(meeting.otherAttendees === undefined ? {} : { otherAttendees: meeting.otherAttendees }),
+          operatorAttends: meeting.operatorAttends === true,
+        },
+      });
     } catch (error) {
       if (from !== undefined) await closeAll(slug, from.opened);
       deps.warn(slug, error, 'a meeting that was due could not be joined');

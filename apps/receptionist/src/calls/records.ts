@@ -67,6 +67,8 @@ export interface StoredTurn {
   idx: number;
   role: 'party' | 'assistant' | 'operator';
   text: string;
+  /** Who a meeting service said was speaking: its own text, untrusted, for the operator only. */
+  speaker?: string;
 }
 
 /** One receptionist's calls and messages, read from its own database file only (D10). */

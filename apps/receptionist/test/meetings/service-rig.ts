@@ -29,6 +29,8 @@ export interface CalendarHomeOptions {
   calendar?: CalendarDouble;
   /** How the feed adapter reaches its fake server; then no calendar is chosen here. */
   calendarFetch?: FetchLike;
+  /** The way in by link can record the audio of a meeting. */
+  linkRecords?: boolean;
 }
 
 export async function calendarHome(opts: CalendarHomeOptions = {}) {
@@ -38,6 +40,7 @@ export async function calendarHome(opts: CalendarHomeOptions = {}) {
   const h = await meetingsHome({
     meetingsClock: clock,
     adapters: [calendar.adapter],
+    linkRecords: opts.linkRecords === true,
     ...(opts.calendarFetch === undefined ? {} : { calendarFetch: opts.calendarFetch }),
   });
   const set = (key: string, value: string, name = SLUG) => h.must(['settings', 'set', name, key, value], person);

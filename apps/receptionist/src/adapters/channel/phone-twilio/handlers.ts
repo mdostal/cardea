@@ -235,7 +235,7 @@ interface Call {
 export interface PhoneCalls {
   readonly routeHandlers: RouteHandlers;
   /** Joining meetings by their dial-in number. */
-  readonly meetings: Pick<MeetingLegs, 'abilities' | 'canJoin' | 'join' | 'leave'>;
+  readonly meetings: Pick<MeetingLegs, 'abilities' | 'canJoin' | 'join' | 'leave' | 'recorder'>;
   forward: LiveChannelAdapter['forward'];
   forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
   /** Calls in the table now, and calls to meetings. */

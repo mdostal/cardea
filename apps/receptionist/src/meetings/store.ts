@@ -68,6 +68,10 @@ export interface MeetingOccurrence {
   target: MeetingTarget;
   organiser?: string;
   title?: string;
+  /** How many people besides the receptionist the invitation names; absent when nobody knows. */
+  otherAttendees?: number;
+  /** The invitation names the operator, so they are expected in the meeting. */
+  operatorAttends?: boolean;
 }
 
 export interface StoredMeeting extends Omit<MeetingOccurrence, 'target'> {
@@ -110,10 +114,12 @@ interface Row {
   joiner_id: string | null;
   organiser: string | null;
   title: string | null;
+  other_attendees: number | null;
+  operator_attends: number;
 }
 
 const COLUMNS =
-  'id, origin, event_uid, original_start, sequence, starts_at, ends_at, state, reason, platform, way_in, joiner_id, organiser, title';
+  'id, origin, event_uid, original_start, sequence, starts_at, ends_at, state, reason, platform, way_in, joiner_id, organiser, title, other_attendees, operator_attends';
 
 const toMeeting = (row: Row): StoredMeeting => ({
   id: row.id,
@@ -130,6 +136,8 @@ const toMeeting = (row: Row): StoredMeeting => ({
   joinerId: row.joiner_id,
   ...(row.organiser === null ? {} : { organiser: row.organiser }),
   ...(row.title === null ? {} : { title: row.title }),
+  ...(row.other_attendees === null ? {} : { otherAttendees: Number(row.other_attendees) }),
+  ...(Number(row.operator_attends) === 1 ? { operatorAttends: true } : {}),
 });
 
 const wayInText = ({ link, dialIn }: MeetingTarget): StoredMeeting['wayIn'] => {
@@ -338,6 +346,8 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           wayInText(next.target),
           next.organiser ?? null,
           next.title ?? null,
+          next.otherAttendees ?? null,
+          next.operatorAttends === true ? 1 : 0,
           at,
         ];
         if (known === undefined) {
@@ -346,8 +356,9 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           const state = decidedState(decision);
           await tx.run(
             `insert into meetings (id, origin, event_uid, original_start, state, reason, created_at,
-               sequence, starts_at, ends_at, platform, way_in, organiser, title, updated_at)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               sequence, starts_at, ends_at, platform, way_in, organiser, title, other_attendees,
+               operator_attends, updated_at)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [id, next.origin, next.eventUid, next.originalStart, state, decision.reason, at, ...facts],
           );
           await writeTarget(tx, id, next.target);
@@ -373,7 +384,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           (state !== 'skipped' && !sameTarget(await readTarget(tx, id), next.target));
         await tx.run(
           `update meetings set sequence = ?, starts_at = ?, ends_at = ?, platform = ?, way_in = ?,
-             organiser = ?, title = ?, updated_at = ? where id = ?`,
+             organiser = ?, title = ?, other_attendees = ?, operator_attends = ?, updated_at = ? where id = ?`,
           [...facts, id],
         );
         // Unchanged, the operator's approval stands, and one whose start went by is the scheduler's to

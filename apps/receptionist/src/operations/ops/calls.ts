@@ -101,6 +101,8 @@ const showOutput = z.strictObject({
           idx: z.number().int(),
           role: z.enum(['party', 'assistant', 'operator']),
           text: untrusted(z.string(), { source: 'party' }),
+          /** Who a meeting service said was speaking; absent or null where none did. */
+          speaker: untrusted(z.string().nullable(), { source: 'party' }).optional(),
         }),
       )
       .nullable(),

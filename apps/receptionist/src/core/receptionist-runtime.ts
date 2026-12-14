@@ -12,7 +12,7 @@ import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/co
 import { createAnswersProvider } from '../answers/provider.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
-import type { OutcomeSink } from '../contracts/index.js';
+import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { publicKnowledgeFor } from '../knowledge/public-knowledge.js';
@@ -30,7 +30,7 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
-import type { ScreeningSetup } from '../screening/index.js';
+import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -57,6 +57,20 @@ export class ReceptionistNotReadyError extends Error {
   override readonly name = 'ReceptionistNotReadyError';
 }
 
+/** What a conversation held in a meeting does differently from a call (j3-meeting-screening). */
+export interface MeetingPath {
+  /** The meeting in the call record, read when the conversation ends. */
+  facts(): NonNullable<CallFacts['meeting']>;
+  /** `meetings.record_audio`: the meeting's own choice, in place of the default for calls. */
+  recordAudio: boolean;
+  /** False when the operator is in the meeting themselves: nobody is fetched, and the outcome is a message. */
+  mayForward: boolean;
+  /** The fixed first line of a conversation; it says what is being recorded. */
+  openingLine(mode: 'screen' | 'message_only'): string;
+  /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
+  wrap(host: ConversationHost): ConversationHost;
+}
+
 export interface ReceptionistRuntimeDeps {
   home: HomePath;
   slug: Slug;
@@ -78,8 +92,8 @@ export interface ReceptionistRuntimeDeps {
     runtimeAudioRecording: boolean;
     /** What the caller really hears first, given the host's opening line; the line itself when absent. */
     opening?: HostEventMeta['opening'];
-    /** The meeting the conversation is held in, read when it ends; absent on every other path. */
-    meeting?(): NonNullable<CallFacts['meeting']>;
+    /** The meeting the conversation is held in; absent on every other path. */
+    meeting?: MeetingPath;
   };
   /** The carrier's call recording, on a path that has one. */
   recorder?: CallRecorder;
@@ -110,6 +124,10 @@ export interface ReceptionistRuntime {
   readonly recording: HostRecording;
   /** The operator's stop and start of a live session's recording. */
   readonly operatorRecording: RecordingAccess;
+  /** Keeps a fixed line the channel said outside a turn: in the transcript, the events and the history. */
+  noteSaid(sessionId: string, line: string): void;
+  /** True while an operator speaks with the other side, not the model. */
+  holds(sessionId: string): boolean;
   /** Whether a model-written text holds anything the guard protects, for a printed field. */
   withholds(text: string): boolean;
   close(): Promise<void>;
@@ -137,9 +155,11 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const source = settingsConfigSource({
       readSettings: () => deps.settings.document(store),
     });
+    const meeting = deps.path.meeting;
     const screening = async (): Promise<ScreeningSetup> => {
       try {
-        return await source.load();
+        const setup = await source.load();
+        return meeting?.mayForward === false ? { ...setup, forwardTargets: [] } : setup;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,
@@ -228,9 +248,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       });
     };
     const reported = onChange === undefined ? {} : { onChange };
+    const callPolicy = recordingPolicyOf(store);
     const recording = createHostRecording({
       receptionist: slug,
-      policy: recordingPolicyOf(store),
+      async policy() {
+        const chosen = await callPolicy();
+        // An unanswered question still refuses every conversation, a meeting's too.
+        return meeting === undefined || chosen.audioDefault === null
+          ? chosen
+          : { ...chosen, audioDefault: meeting.recordAudio };
+      },
+      ...(meeting === undefined ? {} : { meeting: true, ownAnnouncement: true }),
       channelId: deps.path.channelId,
       runtimeAudioRecording: deps.path.runtimeAudioRecording,
       sessions,
@@ -254,7 +282,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         runtimeId: deps.path.runtimeId,
         modelId: begun?.modelId ?? modelId,
         rulesHash: begun?.rulesHash ?? 'unknown',
-        ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting() }),
+        ...(deps.path.meeting === undefined ? {} : { meeting: deps.path.meeting.facts() }),
         ...(kept === undefined
           ? { recordingState: 'off' as const }
           : {
@@ -302,6 +330,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
 
     const takeover = deps.live && deps.operator ? takeoverOf(deps.live, deps.operator) : undefined;
 
+    /** What steers a conversation from outside the model: the operator, and in a meeting its own rules. */
+    const steered = (inner: ConversationHost): ConversationHost => {
+      const held = takeover === undefined ? inner : withTakeover(inner, takeover);
+      return meeting?.wrap(held) ?? held;
+    };
+
     let nextId = 0;
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
@@ -332,7 +366,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         },
         monitorFactory: safety.monitorFactory,
         limits: deps.limits,
-        ...(takeover === undefined ? {} : { wrapEngine: (inner) => withTakeover(inner, takeover) }),
+        ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
+        ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
       });
 
     /** Without a live side: each outcome goes straight to the receptionist's file. */
@@ -412,6 +447,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       },
       recording,
       operatorRecording,
+      noteSaid(sessionId, line) {
+        if (takeover?.noted(sessionId, line) !== true) sessions.noteTurn(sessionId, 'assistant', line);
+      },
+      holds: (sessionId) => takeover?.holds(sessionId) ?? false,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
       async close() {
         closing.abort();

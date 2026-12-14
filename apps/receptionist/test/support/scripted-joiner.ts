@@ -32,6 +32,8 @@ export interface ScriptedTextMedia extends TextMeetingMedia {
   readonly closes: number;
   /** Someone in the meeting says something. */
   hear(text: string, speaker?: string): void;
+  /** Someone writes a line in the meeting's chat. */
+  chat(text: string, speaker?: string): void;
   /** The meeting reports a state. */
   signal(state: MeetingStateSignal): void;
   /** When set, `speak` stays open until `interrupt` or `release`. */
@@ -43,8 +45,12 @@ export interface ScriptedTextMedia extends TextMeetingMedia {
 /** A media with its own voice runtime (dial-in): it takes the conversation through `attach`. */
 export interface ScriptedRuntimeMedia extends RuntimeMeetingMedia {
   readonly attached: LiveConversation[];
+  /** What the receptionist said, in order: opening lines, replies and lines outside a turn. */
+  readonly spoken: string[];
   readonly closes: number;
   signal(state: MeetingStateSignal): void;
+  /** Someone in the meeting says something; resolves when the turn is answered. */
+  hear(text: string): Promise<void>;
 }
 
 export interface ScriptedJoiner extends MeetingJoiner {
@@ -59,6 +65,8 @@ export interface ScriptedJoiner extends MeetingJoiner {
   readonly effectiveLeaves: number;
   /** The media of the last joined meeting. */
   readonly media: (ScriptedTextMedia | ScriptedRuntimeMedia)[];
+  /** What the recorder was asked, when the joiner has one. */
+  readonly recordings: { started: string[]; stopped: string[] };
   /** Sets what the next joins do, in order; the last step repeats. */
   script(...steps: ScriptedJoinStep[]): void;
   /** Lets a held join in. */
@@ -111,6 +119,9 @@ export function scriptedTextMedia(): ScriptedTextMedia {
       if (closed) return;
       for (const cb of [...utter]) cb(speaker === undefined ? { text } : { text, speaker });
     },
+    chat(text, speaker) {
+      for (const cb of [...utter]) cb({ text, kind: 'chat', ...(speaker === undefined ? {} : { speaker }) });
+    },
     signal(state) {
       for (const cb of [...states]) cb(state);
     },
@@ -123,10 +134,30 @@ export function scriptedRuntimeMedia(): ScriptedRuntimeMedia {
   const media: ScriptedRuntimeMedia = {
     kind: 'runtime',
     attached: [],
+    spoken: [],
     closes: 0,
     onState: (cb) => void states.push(cb),
     async attach(conversation) {
       media.attached.push(conversation);
+      if (conversation.openingLine !== undefined) media.spoken.push(conversation.openingLine);
+    },
+    async speak(text) {
+      media.spoken.push(text);
+    },
+    async hear(text) {
+      if (media.closes > 0) return;
+      const conversation = media.attached.at(-1);
+      if (conversation === undefined) throw new Error('no conversation is attached');
+      const turn = {
+        sessionId: conversation.sessionId,
+        contact: { contactId: 'meeting:test-contact', assurance: 'claimed' as const },
+        modality: 'text' as const,
+        parts: [{ type: 'text' as const, text, origin: 'party' as const }],
+      };
+      for await (const event of conversation.handler(turn, new AbortController().signal)) {
+        if (event.type !== 'reply') continue;
+        media.spoken.push(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''));
+      }
     },
     async close() {
       (media as { closes: number }).closes += 1;
@@ -144,6 +175,8 @@ export interface ScriptedJoinerOptions {
   steps?: ScriptedJoinStep[];
   /** The kind of media a `joined` step opens by default. */
   media?: 'text' | 'runtime';
+  /** The way in can record the audio of a meeting. */
+  records?: boolean;
 }
 
 export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner {
@@ -166,6 +199,20 @@ export function scriptedJoiner(opts: ScriptedJoinerOptions = {}): ScriptedJoiner
     accepts: true,
     leaveCalls: [],
     media: [],
+    recordings: { started: [], stopped: [] },
+    ...(opts.records !== true
+      ? {}
+      : {
+          recorder: {
+            async start(meetingId) {
+              joiner.recordings.started.push(meetingId);
+              return { recordingId: `RE${String(joiner.recordings.started.length).padStart(4, '0')}` };
+            },
+            async stop(_meetingId, recordingId) {
+              joiner.recordings.stopped.push(recordingId);
+            },
+          },
+        }),
     get platformCalls() {
       return counts.platform;
     },

@@ -105,6 +105,7 @@ describe('caller text is untrusted data (S1.57)', () => {
     expect(paths('calls.show')).toEqual([
       { path: 'call.summary', source: 'summary' },
       { path: 'call.transcript[].text', source: 'party' },
+      { path: 'call.transcript[].speaker', source: 'party' },
     ]);
     expect(paths('messages.mark_read')).toEqual([]);
   });
