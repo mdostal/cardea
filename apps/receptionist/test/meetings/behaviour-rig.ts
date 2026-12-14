@@ -71,6 +71,7 @@ export async function behaviourHome(opts: MeetingOptions = {}) {
     async arrive() {
       const before = h.link.media.length;
       for (let i = 0; i < 4 && h.link.media.length === before; i += 1) await h.pass(15_000);
+      if (h.link.media.length === before) throw new Error('the receptionist did not join');
       for (let i = 0; i < 100 && (spoken().length === 0 || (await h.states())[0]?.[0] !== 'in_meeting'); i += 1) {
         await h.quiet();
       }

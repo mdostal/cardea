@@ -145,6 +145,7 @@ export function scriptedRuntimeMedia(): ScriptedRuntimeMedia {
       media.spoken.push(text);
     },
     async hear(text) {
+      if (media.closes > 0) return;
       const conversation = media.attached.at(-1);
       if (conversation === undefined) throw new Error('no conversation is attached');
       const turn = {

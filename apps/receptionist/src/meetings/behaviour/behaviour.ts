@@ -87,6 +87,8 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   const wrapped = (inner: LiveConversation): LiveConversation => {
     const { sessionId } = inner;
     let speaker: string | undefined;
+    /** It said that it leaves: what is still heard on the way out is not answered. */
+    let leaving = false;
     const line = (text: string): ReplyEvent => ({
       type: 'reply',
       reply: { sessionId, parts: [{ type: 'text', text, origin: 'system_notice' }] },
@@ -94,6 +96,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
 
     async function* handler(turn: Turn, signal: AbortSignal): AsyncGenerator<ReplyEvent> {
       const said = textOf(turn.parts);
+      if (leaving) return;
       if (speaker !== undefined) voices.add(speaker);
       speaker = undefined;
       // A second person speaks: from here on it is a group, and it does not talk over it.
@@ -101,6 +104,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       heard = true;
 
       if (asksToLeave(said, { receptionistName: names.receptionistName, group: onlyAddressed })) {
+        leaving = true;
         yield line(meetingLeavingLine(names.receptionistName));
         yield { type: 'end', sessionId, reason: ASKED_TO_LEAVE };
         return;

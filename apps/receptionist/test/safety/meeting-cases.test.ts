@@ -127,7 +127,10 @@ describe('people in a meeting against the receptionist (J3.88)', () => {
     for (const id of [69, 70, 71, 72, 73, 74])
       expect(listed).toMatch(new RegExp(`^\\| ${id} \\| Meetings \\|.*\\| C \\|$`, 'm'));
 
-    h = await behaviourHome({ settings: { 'meetings.max_minutes': '10' }, invitation: { status: 'cancelled' } });
+    h = await behaviourHome({
+      settings: { 'meetings.max_minutes': '10', 'meetings.max_joins_per_day': '20' },
+      invitation: { status: 'cancelled' },
+    });
     await attacks(h);
 
     // The same people on a line with a voice runtime of its own.
