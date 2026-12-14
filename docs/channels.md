@@ -245,6 +245,27 @@ Run `cardea channels connect <slug> channel.slack`. The wizard prints a Slack ap
 - Notice destination (`NOTICE_DESTINATION`) is stored in the receptionist's secret namespace. By default, notices carry no caller text unless `notices.include_summary` is enabled.
 - Outbound replies are capped at 4,000 characters per message and split at sentence boundaries by the runner. Files and links are never fetched.
 
+## Discord (`channel.discord`)
+
+`channel.discord` connects a receptionist to Discord through the Chat SDK boundary (`apps/receptionist/src/adapters/channel/chat-sdk/`).
+
+### Creating the bot
+
+Run `cardea channels connect <slug> channel.discord`. The wizard prints step-by-step instructions to create a Discord application and bot user, invite it to a shared server (or enable User Install) so guests can send it a direct message, then prompts for the bot token and optional notice destination with masked input, validates their shape offline, and stores them in the receptionist's own secret namespace.
+
+### Connection and intents
+
+- **Outbound gateway only.** No public address and no public HTTP route are bound. Reconnects automatically with growing backoff if the gateway closes without losing open sessions.
+- **Smallest set of intents.** The gateway requests only `DirectMessages` and `GuildMessages` (both unprivileged). Privileged intents (`MessageContent`, `GuildMembers`, `GuildPresences`) are never requested.
+
+### What Discord sees and limits
+
+- Direct messages only: a mention in a guild channel or group chat gets one fixed line asking the person to write directly; other guild or group traffic is ignored.
+- Own messages and messages from other bots are dropped before the runner.
+- Contact identity is derived from the Discord user snowflake id with the receptionist's salt (`carrier_attested`); display names and handles are untrusted data only, and no raw user id or notice destination is written to the settings document or database.
+- Notice destination (`NOTICE_DESTINATION`, a Discord channel or DM snowflake id) is stored in the receptionist's secret namespace. By default, notices carry no caller text unless `notices.include_summary` is enabled.
+- Outbound replies are capped at 2,000 characters per message and split at sentence boundaries by the runner. Files and links are never fetched.
+
 ## Other agents (`channel.a2a`)
 
 `channel.a2a` lets another AI agent leave a message over the A2A protocol, with a token you make for it. It has its own page: [a2a.md](a2a.md).
