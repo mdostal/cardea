@@ -26,7 +26,7 @@ describe('calendar.ics-feed secret hygiene (J3.25)', () => {
   it('the feed address is a secret', async () => {
     const marker = 'SECRET-FEED-TOKEN-774411';
     const server = await startFakeCalendarServer();
-    const markedUrl = `https://127.0.0.1:${server.port}/feed/${marker}/calendar.ics`;
+    const markedUrl = `https://127.0.0.1:${server.port}/feed/${marker}`;
     const home = mkdtempSync(join(tmpdir(), 'cardea-cal-sec-')) as HomePath;
     scratch.push(home);
 
