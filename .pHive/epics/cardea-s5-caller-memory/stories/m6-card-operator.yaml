@@ -1,0 +1,43 @@
+id: m6-card-operator
+epic: cardea-s5-caller-memory
+title: See and correct what is remembered about a caller
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- m6-caller-card
+wave: M6-W2
+action_id: M6-07
+description: |
+  WHAT. The operator sees the card of a caller and the conversations each line comes from, corrects a line, adds one or removes one. WHY. The card is written by a model from what a caller said. The person it answers for must be able to see it and put it right.
+
+  IN SCOPE.
+  - `contacts.card.show`, `contacts.card.set` and `contacts.card.remove` as operations on the CLI, the API and MCP. Over MCP the text of the card is in `untrusted`.
+  - A contact page in `apps/operator-ui` with the card, its sources and the last conversations. Caller text is text, never HTML.
+  - A line the operator wrote has the provenance `operator`. The model never changes or drops it; a caller who says something else adds a line next to it.
+  - An organisation, an offer or a rule for the public stays where it is today ([knowledge.md]): nothing on a card becomes something the receptionist tells others.
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.60 — Given a line the operator corrected, When later calls contradict it, Then it stays and the claim is a separate
+  line. Test: `apps/receptionist/test/calls/card-operator.test.ts`'
+- 'M6.61 — Given a card with markup in it, When the page shows it, Then it is shown as text. Test: `apps/operator-ui/test/contact-card.test.ts`'
+- 'M6.62 — Given the three operations, When the parity test runs, Then each is on every surface or has a written exclusion.
+  Test: `apps/receptionist/test/control/parity.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/operations/index.ts
+  - apps/receptionist/src/control/untrusted.ts
+  - apps/operator-ui/src/
+  - docs/operator-ui.md
+design_decisions:
+- 'Correcting is not approval-required (D41): it changes what is known, not what the receptionist may do.'
+risks: []
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)

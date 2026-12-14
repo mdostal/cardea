@@ -1,0 +1,51 @@
+id: m6-mnemosyne-adapter
+epic: cardea-s5-caller-memory
+title: Mnemosyne as the memory of a receptionist
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- m6-caller-card
+- m6-recall
+- m6-memory-bench
+wave: M6-W3
+action_id: M6-08
+description: |
+  WHAT. The adapter `memory.mnemosyne`: the cards, the conversations and the search live in a space of Mnemosyne that belongs to this receptionist. WHY. The operator wants one memory for everything, and its layers (words, meaning, files, links between people) grow there without a change in Cardea.
+
+  NEEDS FIRST, in Mnemosyne (its own tickets): spaces with their own key, exact records per person, forgetting a person in every layer with a report, search within one person, all on a local store.
+
+  IN SCOPE.
+  - The adapter implements the contract with `recall`, `erase` and `export`, and passes the same conformance suite with no exception.
+  - The wizard finds a running Mnemosyne on this machine and suggests it; it makes the space and keeps its key in the secret store. Without one the built-in memory stays the suggestion (D9).
+  - It is the only memory in use while it is chosen. `cardea memory move <slug> --to memory.mnemosyne` copies the cards and conversations, checks the counts, and leaves the old ones until the operator erases them.
+  - When Mnemosyne does not answer, a call goes on without memory and the writes wait in a queue in `cardea.db`. The doctor says so.
+  - Public knowledge is never sent there.
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.70 — Given a space per receptionist, When one asks with its own key, Then nothing of another space can be read, by
+  any method. Test: `apps/receptionist/test/adapters/memory/mnemosyne.test.ts`'
+- 'M6.71 — Given a person in every layer, When they are forgotten, Then the report has a count for each layer and no search
+  finds them. Test: `apps/receptionist/test/adapters/memory/mnemosyne.test.ts`'
+- 'M6.72 — Given a Mnemosyne that stops in a call, When the call goes on and ends, Then the caller notices nothing and the
+  card arrives once it is back. Test: `apps/receptionist/test/adapters/memory/mnemosyne-outage.test.ts`'
+- 'M6.73 — Given the memory bench, When it runs on this adapter, Then it is no worse than the built-in memory by more than
+  two questions. Evidence: the JSON file in the pull request.'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/memory/mcp/
+  - packages/conversation/src/memory/contract.ts
+  - docs/memory.md
+design_decisions:
+- Cardea asks for what it needs by a small contract. Which layers answer is for Mnemosyne to decide.
+risks:
+- Until forgetting works in every layer this adapter must not be offered.
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)

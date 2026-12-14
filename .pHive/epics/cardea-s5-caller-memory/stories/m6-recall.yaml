@@ -1,0 +1,50 @@
+id: m6-recall
+epic: cardea-s5-caller-memory
+title: Find the right earlier conversation while the caller is talking
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- m6-contract
+wave: M6-W1
+action_id: M6-03
+description: |
+  WHAT. After each conversation its kept turns go to the memory adapter, and before each turn of a later one the receptionist is given what fits from them. WHY. A card holds what matters most; a caller may still ask about a detail from months ago.
+
+  IN SCOPE.
+  - `finish` hands the kept turns of a vouched-for call to `putConversation`. Calls kept from before are added once, in the background, at the first start after the update.
+  - Before each model turn the host asks `recall` with what the caller just said, for as many passages as fit 6,000 characters, and adds them after the card within the budget of m6-contract. The last conversation in full is added once, when it fits. The numbers are settings.
+  - The search has 150 ms, measured by the host because the engine's hook has no limit of its own. When it is late or fails the turn goes on without it, and the live view shows that it was skipped.
+  - `memory.mcp` declares the feature when its server offers matching tools; the bundled server does.
+  - Text channels use the same path.
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.20 — Given 40 earlier calls and a question about the third, When the caller asks, Then the passage of the third call
+  is among the memory parts of that turn. Test: `apps/receptionist/test/calls/recall.test.ts`'
+- 'M6.21 — Given an adapter that answers after a second, When the caller speaks, Then the reply starts without it and the
+  live view has one event that says so. Test: `apps/receptionist/test/calls/recall.test.ts`'
+- 'M6.22 — Given a call whose transcript was not kept, was stopped half way, was erased or deleted by retention, When the
+  contact calls, Then nothing that is gone is found. Test: `apps/receptionist/test/calls/recall-erase.test.ts`'
+- 'M6.23 — Given calls from before this version, When the service starts twice, Then each vouched-for one is searchable
+  once. Test: `apps/receptionist/test/calls/recall.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/calls/finish.ts
+  - apps/receptionist/src/calls/host.ts
+  - apps/receptionist/src/channels/host.ts
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/receptionist/src/adapters/memory/mcp/
+  - docs/memory.md
+  - docs/adapters.md
+design_decisions:
+- The search runs in code on every turn, not as a tool the model may forget to call.
+risks: []
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)

@@ -1,0 +1,948 @@
+{
+ "date": "2026-12-14",
+ "note": "Invented callers. first_run_not_comparable holds the first run over 40 calls: mem0 and Hindsight had tighter limits than their defaults and mem0 was not told the day of a call, so it must not be used to compare them with the others. own_defaults and same_text are the comparison.",
+ "short_history": {
+  "transcripts": {
+   "right": {
+    "fact": "80/80",
+    "changed": "20/20",
+    "cross": "10/10"
+   },
+   "write_ms": 14,
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "model_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "usd_per_call": 0.0
+  },
+  "card": {
+   "right": {
+    "fact": "70/80",
+    "changed": "16/20",
+    "cross": "10/10"
+   },
+   "write_ms": 837,
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "model_calls": 60,
+   "tokens_in": 17386,
+   "tokens_out": 8680,
+   "usd_per_call": 0.00045
+  },
+  "mem0": {
+   "right": {
+    "fact": "70/80",
+    "changed": "18/20",
+    "cross": "10/10"
+   },
+   "write_ms": 1006,
+   "read_ms": 34,
+   "read_p90_ms": 45,
+   "model_calls": 60,
+   "tokens_in": 505805,
+   "tokens_out": 7330,
+   "usd_per_call": 0.00283
+  },
+  "graphiti": {
+   "right": {
+    "fact": "58/80",
+    "changed": "11/20",
+    "cross": "10/10"
+   },
+   "write_ms": 6529,
+   "read_ms": 221,
+   "read_p90_ms": 267,
+   "model_calls": 491,
+   "tokens_in": 1063824,
+   "tokens_out": 70107,
+   "usd_per_call": 0.00824
+  },
+  "hindsight": {
+   "right": {
+    "fact": "77/80",
+    "changed": "20/20",
+    "cross": "10/10"
+   },
+   "write_ms": 1419,
+   "read_ms": 292,
+   "read_p90_ms": 578,
+   "model_calls": 60,
+   "tokens_in": 167111,
+   "tokens_out": 19679,
+   "usd_per_call": 0.00166
+  }
+ },
+ "first_run_not_comparable": {
+  "all-40-calls": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "20/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 11240
+  },
+  "card-plus-last-5-plus-word-search": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "20/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 3312
+  },
+  "card": {
+   "right": {
+    "early": "17/20",
+    "changed": "5/5",
+    "detail": "2/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 1242,
+   "write_ms": 1041,
+   "usd_per_call": 0.00123
+  },
+  "hindsight": {
+   "right": {
+    "early": "15/20",
+    "changed": "5/5",
+    "detail": "19/20"
+   },
+   "read_ms": 3490,
+   "read_p90_ms": 4403,
+   "context_chars": 1514,
+   "write_ms": 1641,
+   "usd_per_call": 0.00185
+  },
+  "last-5-calls": {
+   "right": {
+    "early": "5/20",
+    "changed": "0/5",
+    "detail": "5/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 1395
+  },
+  "last-5-plus-word-search": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "20/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 2062
+  },
+  "mem0": {
+   "right": {
+    "early": "15/20",
+    "changed": "5/5",
+    "detail": "20/20"
+   },
+   "read_ms": 41,
+   "read_p90_ms": 46,
+   "context_chars": 1144,
+   "write_ms": 934,
+   "usd_per_call": 0.00292
+  },
+  "rp-all40-1": {
+   "right": {
+    "early": "19/20",
+    "changed": "5/5",
+    "detail": "16/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 11240
+  },
+  "rp-all40-2": {
+   "right": {
+    "early": "19/20",
+    "changed": "5/5",
+    "detail": "16/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 11240
+  },
+  "rp-card-last5-mem0-1": {
+   "right": {
+    "early": "20/20",
+    "changed": "4/5",
+    "detail": "8/20"
+   },
+   "read_ms": 45,
+   "read_p90_ms": 60,
+   "context_chars": 4870
+  },
+  "rp-card-last5-mem0-2": {
+   "right": {
+    "early": "19/20",
+    "changed": "4/5",
+    "detail": "8/20"
+   },
+   "read_ms": 45,
+   "read_p90_ms": 58,
+   "context_chars": 4870
+  },
+  "rp-card-last5-own-search-1": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "13/20"
+   },
+   "read_ms": 9,
+   "read_p90_ms": 11,
+   "context_chars": 5231
+  },
+  "rp-card-last5-own-search-2": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "12/20"
+   },
+   "read_ms": 9,
+   "read_p90_ms": 9,
+   "context_chars": 5231
+  },
+  "rp-card-last5-own-search-3": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "11/20"
+   },
+   "read_ms": 9,
+   "read_p90_ms": 11,
+   "context_chars": 5231
+  },
+  "rp-mem0-1": {
+   "right": {
+    "early": "15/20",
+    "changed": "0/5",
+    "detail": "5/20"
+   },
+   "read_ms": 43,
+   "read_p90_ms": 52,
+   "context_chars": 1160
+  },
+  "rp-mem0-2": {
+   "right": {
+    "early": "15/20",
+    "changed": "0/5",
+    "detail": "5/20"
+   },
+   "read_ms": 44,
+   "read_p90_ms": 62,
+   "context_chars": 1160
+  },
+  "rw-all-40": {
+   "right": {
+    "early": "18/20",
+    "changed": "5/5",
+    "detail": "15/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 11240
+  },
+  "rw-card-plus-last-5-plus-both": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "13/20"
+   },
+   "read_ms": 10,
+   "read_p90_ms": 12,
+   "context_chars": 4209
+  },
+  "rw-card-plus-last-5-plus-expanded-plus-meaning": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "16/20"
+   },
+   "read_ms": 589,
+   "read_p90_ms": 679,
+   "context_chars": 4398
+  },
+  "rw-card-plus-last-5-plus-expanded": {
+   "right": {
+    "early": "20/20",
+    "changed": "5/5",
+    "detail": "10/20"
+   },
+   "read_ms": 572,
+   "read_p90_ms": 661,
+   "context_chars": 3589
+  },
+  "rw-card-plus-last-5-plus-word": {
+   "right": {
+    "early": "19/20",
+    "changed": "5/5",
+    "detail": "6/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 3194
+  },
+  "rw-card": {
+   "right": {
+    "early": "18/20",
+    "changed": "5/5",
+    "detail": "1/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 1266
+  },
+  "rw-hindsight": {
+   "right": {
+    "early": "13/20",
+    "changed": "0/5",
+    "detail": "17/20"
+   },
+   "read_ms": 4912,
+   "read_p90_ms": 7190,
+   "context_chars": 1359
+  },
+  "rw-last-5-plus-both": {
+   "right": {
+    "early": "13/20",
+    "changed": "2/5",
+    "detail": "10/20"
+   },
+   "read_ms": 12,
+   "read_p90_ms": 32,
+   "context_chars": 2935
+  },
+  "rw-last-5-plus-expanded-words": {
+   "right": {
+    "early": "14/20",
+    "changed": "3/5",
+    "detail": "6/20"
+   },
+   "read_ms": 541,
+   "read_p90_ms": 619,
+   "context_chars": 2316
+  },
+  "rw-last-5-plus-hindsight": {
+   "right": {
+    "early": "13/20",
+    "changed": "0/5",
+    "detail": "11/20"
+   },
+   "read_ms": 2013,
+   "read_p90_ms": 2347,
+   "context_chars": 2774
+  },
+  "rw-last-5-plus-meaning-search": {
+   "right": {
+    "early": "11/20",
+    "changed": "2/5",
+    "detail": "11/20"
+   },
+   "read_ms": 17,
+   "read_p90_ms": 24,
+   "context_chars": 2633
+  },
+  "rw-last-5-plus-mem0": {
+   "right": {
+    "early": "13/20",
+    "changed": "0/5",
+    "detail": "6/20"
+   },
+   "read_ms": 97,
+   "read_p90_ms": 123,
+   "context_chars": 2574
+  },
+  "rw-last-5-plus-word-search": {
+   "right": {
+    "early": "10/20",
+    "changed": "0/5",
+    "detail": "2/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 1920
+  },
+  "rw-mem0": {
+   "right": {
+    "early": "16/20",
+    "changed": "0/5",
+    "detail": "5/20"
+   },
+   "read_ms": 72,
+   "read_p90_ms": 112,
+   "context_chars": 1160
+  },
+  "today-last-call-note": {
+   "right": {
+    "early": "5/20",
+    "changed": "0/5",
+    "detail": "0/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 185,
+   "write_ms": 557,
+   "usd_per_call": 0.00015
+  },
+  "rp-card-last5-mem0-3": {
+   "right": {
+    "early": "19/20",
+    "changed": "4/5",
+    "detail": "9/20"
+   },
+   "read_ms": 48,
+   "read_p90_ms": 61,
+   "context_chars": 4870
+  },
+  "rp-mem0-3": {
+   "right": {
+    "early": "15/20",
+    "changed": "0/5",
+    "detail": "5/20"
+   },
+   "read_ms": 46,
+   "read_p90_ms": 57,
+   "context_chars": 1160
+  },
+  "rp-all40-3": {
+   "right": {
+    "early": "19/20",
+    "changed": "5/5",
+    "detail": "16/20"
+   },
+   "read_ms": 0,
+   "read_p90_ms": 0,
+   "context_chars": 11240
+  }
+ },
+ "own_defaults": {
+  "card|a": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 4
+   },
+   "total": 29,
+   "ctx": 1669,
+   "gold_in_ctx": 33
+  },
+  "card+own|a": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 10
+   },
+   "total": 34,
+   "ctx": 3380,
+   "gold_in_ctx": 41
+  },
+  "card+own-2000|a": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 10
+   },
+   "total": 35,
+   "ctx": 3265,
+   "gold_in_ctx": 41
+  },
+  "card+last5+own|a": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 11
+   },
+   "total": 35,
+   "ctx": 4604,
+   "gold_in_ctx": 42
+  },
+  "card+last1+own|a": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 11
+   },
+   "total": 36,
+   "ctx": 3660,
+   "gold_in_ctx": 41
+  },
+  "card+mem0|a": {
+   "right": {
+    "early": 19,
+    "changed": 3,
+    "detail": 17
+   },
+   "total": 39,
+   "ctx": 4929,
+   "gold_in_ctx": 44
+  },
+  "card+last5+mem0|a": {
+   "right": {
+    "early": 19,
+    "changed": 3,
+    "detail": 16
+   },
+   "total": 38,
+   "ctx": 6325,
+   "gold_in_ctx": 44
+  },
+  "card+hindsight|a": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 18
+   },
+   "total": 43,
+   "ctx": 19961,
+   "gold_in_ctx": 45
+  },
+  "card+last5+hindsight|a": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 16
+   },
+   "total": 41,
+   "ctx": 21356,
+   "gold_in_ctx": 45
+  },
+  "mem0|a": {
+   "right": {
+    "early": 15,
+    "changed": 1,
+    "detail": 18
+   },
+   "total": 34,
+   "ctx": 3241,
+   "gold_in_ctx": 32
+  },
+  "hindsight|a": {
+   "right": {
+    "early": 18,
+    "changed": 4,
+    "detail": 20
+   },
+   "total": 42,
+   "ctx": 18272,
+   "gold_in_ctx": 38
+  },
+  "own|a": {
+   "right": {
+    "early": 13,
+    "changed": 1,
+    "detail": 12
+   },
+   "total": 26,
+   "ctx": 1711,
+   "gold_in_ctx": 31
+  },
+  "all40|a": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 15
+   },
+   "total": 40,
+   "ctx": 11240,
+   "gold_in_ctx": 45
+  },
+  "card|b": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 5
+   },
+   "total": 29,
+   "ctx": 1410,
+   "gold_in_ctx": 32
+  },
+  "card+own|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 13
+   },
+   "total": 38,
+   "ctx": 3120,
+   "gold_in_ctx": 42
+  },
+  "card+own-2000|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 14
+   },
+   "total": 39,
+   "ctx": 3005,
+   "gold_in_ctx": 42
+  },
+  "card+last5+own|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 12
+   },
+   "total": 37,
+   "ctx": 4345,
+   "gold_in_ctx": 42
+  },
+  "card+last1+own|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 11
+   },
+   "total": 36,
+   "ctx": 3400,
+   "gold_in_ctx": 42
+  },
+  "card+mem0|b": {
+   "right": {
+    "early": 18,
+    "changed": 3,
+    "detail": 16
+   },
+   "total": 37,
+   "ctx": 4670,
+   "gold_in_ctx": 44
+  },
+  "card+last5+mem0|b": {
+   "right": {
+    "early": 19,
+    "changed": 4,
+    "detail": 15
+   },
+   "total": 38,
+   "ctx": 6065,
+   "gold_in_ctx": 44
+  },
+  "card+hindsight|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 19
+   },
+   "total": 44,
+   "ctx": 19701,
+   "gold_in_ctx": 45
+  },
+  "card+last5+hindsight|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 17
+   },
+   "total": 42,
+   "ctx": 21096,
+   "gold_in_ctx": 45
+  },
+  "mem0|b": {
+   "right": {
+    "early": 16,
+    "changed": 1,
+    "detail": 18
+   },
+   "total": 35,
+   "ctx": 3241,
+   "gold_in_ctx": 32
+  },
+  "hindsight|b": {
+   "right": {
+    "early": 18,
+    "changed": 4,
+    "detail": 20
+   },
+   "total": 42,
+   "ctx": 18272,
+   "gold_in_ctx": 38
+  },
+  "own|b": {
+   "right": {
+    "early": 12,
+    "changed": 2,
+    "detail": 10
+   },
+   "total": 24,
+   "ctx": 1711,
+   "gold_in_ctx": 31
+  },
+  "all40|b": {
+   "right": {
+    "early": 20,
+    "changed": 5,
+    "detail": 14
+   },
+   "total": 39,
+   "ctx": 11240,
+   "gold_in_ctx": 45
+  }
+ },
+ "same_text": {
+  "card+own|3000|card a|run 1": {
+   "right": {
+    "early": 18,
+    "changed": 4,
+    "detail": 12
+   },
+   "total": 34,
+   "ctx": 4511,
+   "gold_in_ctx": 42
+  },
+  "card+own|3000|card a|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 3,
+    "detail": 12
+   },
+   "total": 34,
+   "ctx": 4511,
+   "gold_in_ctx": 42
+  },
+  "card+mem0|3000|card a|run 1": {
+   "right": {
+    "early": 18,
+    "changed": 3,
+    "detail": 17
+   },
+   "total": 38,
+   "ctx": 4580,
+   "gold_in_ctx": 44
+  },
+  "card+mem0|3000|card a|run 2": {
+   "right": {
+    "early": 18,
+    "changed": 4,
+    "detail": 15
+   },
+   "total": 37,
+   "ctx": 4580,
+   "gold_in_ctx": 44
+  },
+  "card+hindsight|3000|card a|run 1": {
+   "right": {
+    "early": 18,
+    "changed": 3,
+    "detail": 18
+   },
+   "total": 39,
+   "ctx": 4591,
+   "gold_in_ctx": 45
+  },
+  "card+hindsight|3000|card a|run 2": {
+   "right": {
+    "early": 18,
+    "changed": 4,
+    "detail": 18
+   },
+   "total": 40,
+   "ctx": 4591,
+   "gold_in_ctx": 45
+  },
+  "card+own|6000|card a|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 17
+   },
+   "total": 41,
+   "ctx": 7538,
+   "gold_in_ctx": 45
+  },
+  "card+own|6000|card a|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 17
+   },
+   "total": 41,
+   "ctx": 7538,
+   "gold_in_ctx": 45
+  },
+  "card+mem0|6000|card a|run 1": {
+   "right": {
+    "early": 18,
+    "changed": 3,
+    "detail": 17
+   },
+   "total": 38,
+   "ctx": 4927,
+   "gold_in_ctx": 44
+  },
+  "card+mem0|6000|card a|run 2": {
+   "right": {
+    "early": 18,
+    "changed": 2,
+    "detail": 17
+   },
+   "total": 37,
+   "ctx": 4927,
+   "gold_in_ctx": 44
+  },
+  "card+hindsight|6000|card a|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 17
+   },
+   "total": 41,
+   "ctx": 7576,
+   "gold_in_ctx": 45
+  },
+  "card+hindsight|6000|card a|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 4,
+    "detail": 19
+   },
+   "total": 42,
+   "ctx": 7576,
+   "gold_in_ctx": 45
+  },
+  "card+own|3000|card b|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 4,
+    "detail": 12
+   },
+   "total": 35,
+   "ctx": 4251,
+   "gold_in_ctx": 43
+  },
+  "card+own|3000|card b|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 3,
+    "detail": 13
+   },
+   "total": 35,
+   "ctx": 4251,
+   "gold_in_ctx": 43
+  },
+  "card+mem0|3000|card b|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 3,
+    "detail": 16
+   },
+   "total": 38,
+   "ctx": 4320,
+   "gold_in_ctx": 44
+  },
+  "card+mem0|3000|card b|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 2,
+    "detail": 17
+   },
+   "total": 38,
+   "ctx": 4320,
+   "gold_in_ctx": 44
+  },
+  "card+hindsight|3000|card b|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 4,
+    "detail": 18
+   },
+   "total": 41,
+   "ctx": 4332,
+   "gold_in_ctx": 45
+  },
+  "card+hindsight|3000|card b|run 2": {
+   "right": {
+    "early": 18,
+    "changed": 2,
+    "detail": 18
+   },
+   "total": 38,
+   "ctx": 4332,
+   "gold_in_ctx": 45
+  },
+  "card+own|6000|card b|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 15
+   },
+   "total": 39,
+   "ctx": 7278,
+   "gold_in_ctx": 45
+  },
+  "card+own|6000|card b|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 14
+   },
+   "total": 38,
+   "ctx": 7278,
+   "gold_in_ctx": 45
+  },
+  "card+mem0|6000|card b|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 3,
+    "detail": 17
+   },
+   "total": 39,
+   "ctx": 4668,
+   "gold_in_ctx": 44
+  },
+  "card+mem0|6000|card b|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 2,
+    "detail": 16
+   },
+   "total": 37,
+   "ctx": 4668,
+   "gold_in_ctx": 44
+  },
+  "card+hindsight|6000|card b|run 1": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 19
+   },
+   "total": 43,
+   "ctx": 7317,
+   "gold_in_ctx": 45
+  },
+  "card+hindsight|6000|card b|run 2": {
+   "right": {
+    "early": 19,
+    "changed": 5,
+    "detail": 19
+   },
+   "total": 43,
+   "ctx": 7317,
+   "gold_in_ctx": 45
+  }
+ },
+ "lookup_ms": {
+  "mem0": {
+   "median": 49,
+   "p90": 66
+  },
+  "hindsight": {
+   "median": 2070,
+   "p90": 2450
+  }
+ },
+ "usd_per_call": {
+  "mem0": 0.00302,
+  "hindsight": 0.00185,
+  "card": [
+   0.00142,
+   0.00124
+  ]
+ }
+}

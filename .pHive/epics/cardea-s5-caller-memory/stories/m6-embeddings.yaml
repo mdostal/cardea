@@ -1,0 +1,48 @@
+id: m6-embeddings
+epic: cardea-s5-caller-memory
+title: Search by meaning, with the vectors beside the transcripts
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- m6-recall
+wave: M6-W2
+action_id: M6-06
+description: |
+  WHAT. A capability `embeddings` (text in, numbers out) and its use in `recall`. WHY. Words alone fail when the caller uses others: in the study the last calls with a search by words got 45 of 45 in the callers' own words and 12 of 45 reworded, and search by meaning brought it back up.
+
+  IN SCOPE.
+  - The capability with adapters `embeddings.google`, `embeddings.openai` and `embeddings.openai-compatible`; the last one covers a local Ollama. They reuse the key of the model adapter of the same provider. The wizard offers the one that fits the chosen model and says what is sent where; "words only" is a choice.
+  - A transcript is cut into passages of a few turns and embedded after the call. The vectors are in `cardea.db` in a table keyed on contact and conversation. The comparison runs in the process over that contact's own rows: one caller has hundreds, not millions. No vector database and no native module.
+  - `recall` joins the results of both searches, without duplicates.
+  - Another model makes the old vectors unusable: they are made again in the background, and until then words are used.
+  - Erasing and retention delete the vectors in the same transaction as the transcript.
+
+  MEMORY RULES. Memory is read and written only for a contact whose number the carrier vouches for, and only that contact's own; a call that was not vouched for is never indexed, searched or used for a card, also when the same number calls properly later. It reaches the model as a part with `origin: "memory"`, never as rules. Nothing of it is in a log line, and `contacts forget` removes it. One receptionist never reads another's (D10).
+
+  SHARED RULES. Text from outside (what a caller said, a card or a search result made from it, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Only m6-contract changes the conformance suite; every adapter passes it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'M6.50 — Given an earlier call about a printer proof, When the caller asks about the test print, Then that call is found,
+  and words alone do not find it. Test: `apps/receptionist/test/calls/recall-meaning.test.ts`'
+- 'M6.51 — Given a provider that is down, When a caller asks, Then words are searched and the call goes on. Test: `apps/receptionist/test/calls/recall-meaning.test.ts`'
+- 'M6.52 — Given a contact that is erased, When the database file is read byte by byte, Then no vector row of it is left.
+  Test: `apps/receptionist/test/data-handling/erase-vectors.test.ts`'
+- 'M6.53 — Given each adapter, When the shared suite runs against its fake server, Then it passes. Test: `apps/receptionist/test/adapters/embeddings/conformance.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/capabilities/ids.ts
+  - apps/receptionist/src/capabilities.ts
+  - apps/receptionist/src/adapters/llm/
+  - apps/receptionist/src/calls/sqlite-store.ts
+  - apps/receptionist/src/data-handling/erase.ts
+  - docs/adapters.md
+design_decisions:
+- 'Vectors are derived data: they can be deleted and made again.'
+risks:
+- An embedding of a sentence is personal data like the sentence; it is kept and erased with it.
+references:
+- docs/research/memory-study.md
+- docs/memory.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D53)
