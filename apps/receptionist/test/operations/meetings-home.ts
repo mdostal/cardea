@@ -88,7 +88,12 @@ export async function meetingsHome(opts: FakeInstallOptions = {}) {
   const install = fakeInstall({
     publicListener: false,
     ...opts,
-    adapters: [joinerAdapter(LINK_JOINER, link), joinerAdapter(SPARE_JOINER, spare), joinerAdapter(DIAL_JOINER, dial)],
+    adapters: [
+      joinerAdapter(LINK_JOINER, link),
+      joinerAdapter(SPARE_JOINER, spare),
+      joinerAdapter(DIAL_JOINER, dial),
+      ...(opts.adapters ?? []),
+    ],
     joinerKinds: (id) => KINDS[id],
   });
   const { home, services } = install;

@@ -1,7 +1,8 @@
-// Joining and leaving meetings in the running service (j3-meetings-store-policy-ops, meetings plan 4.2,
-// 4.10). A join by hand obeys the limits of the join policy: it is stored only when none stops it, then
-// the runner walks in with the receptionist's own joiners, and the conversation is held by the
-// receptionist's own host, guard, memory and limits, like a phone call. What it writes about one
+// Joining and leaving meetings in the running service (j3-meetings-store-policy-ops, j3-invite-auto-join,
+// meetings plan 4.2, 4.10). A join by hand obeys the limits of the join policy: it is stored only when
+// none stops it. An invitation is joined by the receptionist's own calendar loop (meetings-watch.ts).
+// Either way the runner walks in with the receptionist's own joiners, and the conversation is held by
+// the receptionist's own host, guard, memory and limits, like a phone call. What it writes about one
 // meeting, the meeting's states and the conversation's record, goes through one connection.
 //
 // One receptionist's meetings only (D10): a meeting is left by the slug it was joined under.
@@ -12,13 +13,20 @@ import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
 import type { MeetingSource } from '../meetings/contact.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, openJoiners } from '../meetings/joiners.js';
-import { createMeetingRunner, type MeetingRun, type MeetingRunnerClock } from '../meetings/runner.js';
-import { createMeetingStore } from '../meetings/store.js';
+import {
+  createMeetingRunner,
+  type MeetingRun,
+  type MeetingRunnerClock,
+  type OrderedJoiner,
+} from '../meetings/runner.js';
+import { meetingPublisher } from '../meetings/state-events.js';
+import { createMeetingStore, type MeetingStore, type MeetingTarget, type StoredMeeting } from '../meetings/store.js';
 import type { MeetingStorePort, StoredMeetingRunState } from '../meetings/store-port.js';
+import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type { ChangeBy, HandJoin, MeetingActionResult } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
-import { meetingsOf } from '../settings/schema.js';
+import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -27,6 +35,7 @@ import type { Slug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
+import { type MeetingWatch, openMeetingWatch } from './meetings-watch.js';
 import { openReceptionistRuntime, type ReceptionistRuntime } from './receptionist-runtime.js';
 
 export interface LiveMeetingsDeps {
@@ -43,8 +52,16 @@ export interface LiveMeetingsDeps {
 
 export interface LiveMeetings {
   readonly home: HomePath;
-  /** Closes what a service that stopped without warning left open in these receptionists' files. */
+  /**
+   * Closes what a service that stopped without warning left open in these receptionists' files, as
+   * `failed` and `lost`, and tells each joiner to leave. Nothing is joined again: nobody knows what the
+   * meeting heard.
+   */
   start(slugs: readonly Slug[]): Promise<void>;
+  /** Reads these receptionists' calendars from now on and joins what is due. Call it once calls can come in. */
+  watch(slugs: readonly Slug[]): Promise<void>;
+  /** Reads one receptionist's calendar now; `stopped` when this service does not watch it. */
+  sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
@@ -81,6 +98,20 @@ interface Live {
   finished: Promise<void>;
 }
 
+/** What one meeting needs to be joined, opened from the receptionist's own file and settings. */
+interface Opened {
+  store: ReceptionistStore;
+  meetings: MeetingStore;
+  document: SettingsDocument;
+  settings: MeetingSettings;
+  receptionistName: string;
+  answersFor: string;
+  salt: string;
+  joiners: readonly OrderedJoiner[];
+  /** Closes what was opened, the newest first; more can be added to it. */
+  opened: (() => Promise<void>)[];
+}
+
 const sourceOf = ({ link, dialIn }: HandWay): MeetingSource => {
   if (link !== undefined) return { manual: { link } };
   if (dialIn !== undefined) return { manual: dialIn };
@@ -92,21 +123,45 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   const clock = deps.clock ?? processClock;
   const runs = new Map<string, Live>();
   const starting = new Set<Promise<unknown>>();
+  const watches = new Map<Slug, MeetingWatch>();
   let closing: Promise<void> | undefined;
 
-  const begin = async (slug: Slug, { way: given }: HandJoin, by: ChangeBy): Promise<MeetingActionResult> => {
+  const openedJoiners = (
+    slug: Slug,
+    runtime: HomeRuntime,
+    document: SettingsDocument,
+    warn: (error: unknown, message: string) => void,
+  ) =>
+    openJoiners(joinerChoices(document, deps.kinds), {
+      async create({ id, settings: chosen }) {
+        const adapter = registry.get(id);
+        if (adapter === undefined) throw new Error(`${id} is not in this build`);
+        return adapter.create(await runtime.access.scopeFor(slug, adapter), adapter.settingsSchema.parse(chosen));
+      },
+      async phone() {
+        const phone = await runtime.resolver.get(slug, 'channel');
+        if (!phone.ok) throw new Error(phone.reason);
+        return phone.instance;
+      },
+      warn,
+    });
+
+  /** Closes what a meeting opened, the newest first. */
+  const closeAll = async (slug: Slug, opened: (() => Promise<void>)[]): Promise<void> => {
+    for (const close of opened.splice(0).reverse()) {
+      await close().catch((error: unknown) => deps.warn(slug, error, 'something opened for a meeting failed to close'));
+    }
+  };
+
+  /** Opens what a meeting needs, or refuses with everything closed again. */
+  const openFor = async (slug: Slug): Promise<Opened> => {
     const runtime = deps.runtime();
     const row = await runtime.access.receptionist(slug);
     if (row === undefined) throw new MeetingRefusal(`No receptionist ${slug}; see cardea receptionist list.`);
     if (row.state !== 'ready') throw new MeetingRefusal(`${slug} is ${row.state}; run cardea doctor.`);
 
     const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
-    const opened: (() => Promise<void>)[] = [];
-    const closeAll = async (): Promise<void> => {
-      for (const close of opened.splice(0).reverse()) {
-        await close().catch((error: unknown) => warn(error, 'something opened for a meeting failed to close'));
-      }
-    };
+    const opened: Opened['opened'] = [];
     try {
       const file = await openReceptionistFile(home, slug);
       opened.push(file.close);
@@ -128,28 +183,34 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
           throw new MeetingRefusal(`${slug} has no usable screening rules; run the setup wizard for it.`);
         });
       const salt = await ensureContactSalt(store);
-
-      const joiners = await openJoiners(joinerChoices(document, deps.kinds), {
-        async create({ id, settings: chosen }) {
-          const adapter = registry.get(id);
-          if (adapter === undefined) throw new Error(`${id} is not in this build`);
-          return adapter.create(await runtime.access.scopeFor(slug, adapter), adapter.settingsSchema.parse(chosen));
-        },
-        async phone() {
-          const phone = await runtime.resolver.get(slug, 'channel');
-          if (!phone.ok) throw new Error(phone.reason);
-          return phone.instance;
-        },
-        warn,
-      });
+      const joiners = await openedJoiners(slug, runtime, document, warn);
       opened.push(joiners.close);
+      return {
+        store,
+        meetings: createMeetingStore(store, () => clock.now()),
+        document,
+        settings,
+        receptionistName,
+        answersFor: row.brand,
+        salt,
+        joiners: joiners.joiners,
+        opened,
+      };
+    } catch (error) {
+      await closeAll(slug, opened);
+      throw error;
+    }
+  };
 
-      const meetings = createMeetingStore(store, () => clock.now());
+  const begin = async (slug: Slug, { way: given }: HandJoin, by: ChangeBy): Promise<MeetingActionResult> => {
+    const from = await openFor(slug);
+    const { store, meetings, document, settings, joiners, opened } = from;
+    try {
       const startsAt = clock.now();
       const endsAt = startsAt + settings.max_minutes * MINUTE;
       const ways = {
-        link: joiners.joiners.some(({ id }) => deps.kinds(id) !== 'dial_in'),
-        dialIn: joiners.joiners.some(({ id }) => deps.kinds(id) === 'dial_in'),
+        link: joiners.some(({ id }) => deps.kinds(id) !== 'dial_in'),
+        dialIn: joiners.some(({ id }) => deps.kinds(id) === 'dial_in'),
       };
       // Only what the number policy allows is stored and handed to a joiner.
       const { platform, link, dialIn } = withinPolicy(given, dialInCountries(document));
@@ -175,90 +236,141 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         },
         (tx, meetingId) => auditMeeting(tx, store.receptionistId, 'join', meetingId, by),
       );
-
-      // Which joiner the runner is using, and why it leaves: the conversation's record has both.
-      let joinerId = joiners.joiners[0]?.id ?? 'channel.meeting';
-      let leaveReason: LeaveReason = 'outcome';
-      let entered: (state: StoredMeetingRunState) => void = () => {};
-      const first = new Promise<StoredMeetingRunState>((resolve) => {
-        entered = resolve;
-      });
-      const port: MeetingStorePort = {
-        async record(state) {
-          joinerId = state.joinerId ?? joinerId;
-          try {
-            await meetings.record(state);
-          } catch (error) {
-            warn(error, 'a state of a meeting could not be stored');
-          } finally {
-            entered(state.state);
-          }
-        },
+      return {
+        ok: true,
+        id,
+        state: await enter(slug, from, { id, source: sourceOf(way), target: way }),
+        changed: true,
       };
-      let conversation: Promise<ReceptionistRuntime> | undefined;
-      opened.push(async () => (await conversation)?.close());
-      const host: ConversationHost = {
-        async begin(init) {
-          conversation ??= openReceptionistRuntime({
-            home,
-            slug,
-            runtime,
-            registry,
-            settings: {
-              document: async (own) => (await readSettings(own)).document as unknown as ScreeningSettingsDocument,
-            },
-            store,
-            path: {
-              channelId: joinerId,
-              runtimeId: 'meeting',
-              runtimeAudioRecording: false,
-              meeting: () => ({ id, leaveReason }),
-            },
-            limits: meetingLimits(settings.max_minutes),
-            warn,
-            live,
-          });
-          return (await conversation).host.begin(init);
-        },
-      };
-      const run = createMeetingRunner({
-        scopeId: slug,
-        receptionistName,
-        answersFor: row.brand,
-        salt,
-        joiners: joiners.joiners,
-        clock,
-        store: port,
-        host,
-        events: live.bus,
-        admitWaitSeconds: settings.admit_wait_seconds,
-        onLeaving: (_id, reason) => {
-          leaveReason = reason;
-        },
-      }).start({ meetingId: id, source: sourceOf(way), target: way });
-
-      // A removal of the receptionist waits for the meeting, then ends it, as it does for a call.
-      const release = live.hold(slug, {
-        // Every join asks the registry first, which says the receptionist is being removed.
-        refuse: () => {},
-        activeCalls: () => (runs.has(id) ? 1 : 0),
-        async stop() {
-          void run.leave('drain');
-          await finished;
-        },
-      });
-      const finished = run.done
-        .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
-        .then(async () => {
-          await closeAll();
-          runs.delete(id);
-          release();
-        });
-      runs.set(id, { slug, run, store, leaving: false, finished });
-      return { ok: true, id, state: await first, changed: true };
     } catch (error) {
-      await closeAll();
+      await closeAll(slug, opened);
       throw error;
+    }
+  };
+
+  /** Walks into a stored meeting; resolves with its first state, and the run goes on. */
+  const enter = async (
+    slug: Slug,
+    { store, meetings, settings, receptionistName, answersFor, salt, joiners, opened }: Opened,
+    { id, source, target }: { id: string; source: MeetingSource; target: HandWay },
+  ): Promise<StoredMeetingRunState> => {
+    const runtime = deps.runtime();
+    const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+
+    // Which joiner the runner is using, and why it leaves: the conversation's record has both.
+    let joinerId = joiners[0]?.id ?? 'channel.meeting';
+    let leaveReason: LeaveReason = 'outcome';
+    let inside = false;
+    let entered: (state: StoredMeetingRunState) => void = () => {};
+    const first = new Promise<StoredMeetingRunState>((resolve) => {
+      entered = resolve;
+    });
+    const port: MeetingStorePort = {
+      async record(state) {
+        joinerId = state.joinerId ?? joinerId;
+        inside ||= state.state === 'in_meeting';
+        try {
+          await meetings.record(state);
+        } catch (error) {
+          warn(error, 'a state of a meeting could not be stored');
+        } finally {
+          entered(state.state);
+        }
+      },
+    };
+    let conversation: Promise<ReceptionistRuntime> | undefined;
+    opened.push(async () => (await conversation)?.close());
+    const host: ConversationHost = {
+      async begin(init) {
+        conversation ??= openReceptionistRuntime({
+          home,
+          slug,
+          runtime,
+          registry,
+          settings: {
+            document: async (own) => (await readSettings(own)).document as unknown as ScreeningSettingsDocument,
+          },
+          store,
+          path: {
+            channelId: joinerId,
+            runtimeId: 'meeting',
+            runtimeAudioRecording: false,
+            meeting: () => ({ id, leaveReason }),
+          },
+          limits: meetingLimits(settings.max_minutes),
+          warn,
+          live,
+        });
+        return (await conversation).host.begin(init);
+      },
+    };
+    const run = createMeetingRunner({
+      scopeId: slug,
+      receptionistName,
+      answersFor,
+      salt,
+      joiners,
+      clock,
+      store: port,
+      host,
+      events: live.bus,
+      admitWaitSeconds: settings.admit_wait_seconds,
+      onLeaving: (_id, reason) => {
+        leaveReason = reason;
+      },
+    }).start({ meetingId: id, source, target });
+
+    // A removal of the receptionist waits for the meeting, then ends it, as it does for a call.
+    const release = live.hold(slug, {
+      // Every join asks the registry first, which says the receptionist is being removed. A meeting it
+      // is in goes on for now; one it still waits for at the door is let go at once.
+      refuse() {
+        if (!inside) void run.leave('drain');
+      },
+      activeCalls: () => (runs.has(id) ? 1 : 0),
+      async stop() {
+        void run.leave('drain');
+        await finished;
+      },
+    });
+    const finished = run.done
+      .catch((error: unknown) => warn(error, 'a meeting ended with a failure'))
+      .then(async () => {
+        await closeAll(slug, opened);
+        runs.delete(id);
+        release();
+      });
+    runs.set(id, { slug, run, store, leaving: false, finished });
+    return first;
+  };
+
+  /** Joins an invitation the calendar loop moved to `joining`. What fails before the door fails the meeting. */
+  const enterInvitation = async (slug: Slug, meeting: StoredMeeting, target: MeetingTarget): Promise<void> => {
+    const { id, platform, eventUid } = meeting;
+    let from: Opened | undefined;
+    try {
+      if (closing !== undefined) throw new MeetingRefusal('The service is stopping.');
+      from = await openFor(slug);
+      await enter(slug, from, { id, source: { eventUid }, target: { platform, ...target } });
+    } catch (error) {
+      if (from !== undefined) await closeAll(slug, from.opened);
+      deps.warn(slug, error, 'a meeting that was due could not be joined');
+      const [to, reason] =
+        closing === undefined ? (['failed', 'provider_error'] as const) : (['ended', 'drain'] as const);
+      const failed = await withReceptionistFile(home, slug, (store) =>
+        createMeetingStore(store, () => clock.now()).move(id, to, { reason }),
+      );
+      meetingPublisher(slug, live.bus)(failed);
+    }
+  };
+
+  /** Counts a join until it stands, so that a service that stops waits for it. */
+  const counted = async <T>(started: Promise<T>): Promise<T> => {
+    starting.add(started);
+    try {
+      return await started;
+    } finally {
+      starting.delete(started);
     }
   };
 
@@ -268,24 +380,71 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     async start(slugs) {
       for (const slug of slugs) {
         try {
-          await withReceptionistFile(home, slug, (store) => createMeetingStore(store).closeAbandoned());
+          await withReceptionistFile(home, slug, async (store) => {
+            const lost = await createMeetingStore(store, () => clock.now()).closeAbandoned();
+            if (lost.length === 0) return;
+            lost.forEach(meetingPublisher(slug, live.bus));
+            const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+            const { document } = await readSettings(store);
+            const joiners = await openedJoiners(slug, deps.runtime(), document, warn);
+            for (const { id, joinerId } of lost) {
+              const used = joiners.joiners.find((one) => one.id === joinerId);
+              await used?.joiner
+                .leave(id, 'lost')
+                .catch((error: unknown) => warn(error, 'a lost meeting was not left'));
+            }
+            await joiners.close();
+          });
         } catch (error) {
           deps.warn(slug, error, 'the meetings left open by an earlier run could not be closed');
         }
       }
     },
 
+    async watch(slugs) {
+      for (const slug of slugs) {
+        if (closing !== undefined || watches.has(slug)) continue;
+        const warn = (error: unknown, message: string) => deps.warn(slug, error, message);
+        try {
+          const watch = await openMeetingWatch({
+            home,
+            slug,
+            runtime: deps.runtime,
+            kinds: deps.kinds,
+            bus: live.bus,
+            clock,
+            warn,
+            join(meeting, target) {
+              void counted(enterInvitation(slug, meeting, target)).catch((error: unknown) =>
+                warn(error, 'a meeting that was not joined could not be recorded'),
+              );
+            },
+          });
+          watches.set(slug, watch);
+          // A receptionist that is being removed reads no calendar and joins nothing more.
+          const stop = async () => {
+            watches.delete(slug);
+            await watch.stop();
+            release();
+          };
+          const release = live.hold(slug, { refuse: () => void stop(), activeCalls: () => 0, stop });
+        } catch (error) {
+          warn(error, 'the calendar of this receptionist is not watched');
+        }
+      }
+    },
+
+    async sync(slug) {
+      return (await watches.get(slug)?.sync()) ?? { ok: false, reason: 'stopped' };
+    },
+
     async join(slug, wanted, by) {
       if (closing !== undefined) return { ok: false, reason: 'The service is stopping; nothing was joined.' };
-      const started = begin(slug, wanted, by);
-      starting.add(started);
       try {
-        return await started;
+        return await counted(begin(slug, wanted, by));
       } catch (error) {
         if (error instanceof MeetingRefusal) return { ok: false, reason: error.message };
         throw error;
-      } finally {
-        starting.delete(started);
       }
     },
 
@@ -306,6 +465,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
 
     close() {
       closing ??= (async () => {
+        await Promise.all([...watches.values()].map((watch) => watch.stop()));
         await Promise.allSettled(starting);
         await Promise.all(
           [...runs.values()].map(async ({ run, finished }) => {

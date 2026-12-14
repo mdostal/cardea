@@ -8,20 +8,8 @@
 //   itself, because nothing here can read it.
 // - The limits come first and apply to every join: one the operator approved and one they asked for by
 //   hand too.
+import type { PolicyReason } from '../contracts/meeting.js';
 import type { MeetingSettings } from '../settings/schema.js';
-
-export const POLICY_REASONS = [
-  'trusted_organiser',
-  'unknown_organiser',
-  'auto_join_off',
-  'no_way_in',
-  'number_not_allowed',
-  'daily_cap',
-  'busy',
-  'too_late',
-  'cancelled',
-] as const;
-export type PolicyReason = (typeof POLICY_REASONS)[number];
 
 /** Reasons the receptionist cannot or may not join; the policy then never answers `join`. */
 export type LimitReason = Extract<

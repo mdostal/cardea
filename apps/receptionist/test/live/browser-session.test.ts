@@ -201,6 +201,7 @@ describe('a browser signed in with a pairing code', () => {
       'meetings.list',
       'meetings.open',
       'meetings.show',
+      'meetings.sync',
       'memory.export',
       'numbers.bind',
       'numbers.buy',

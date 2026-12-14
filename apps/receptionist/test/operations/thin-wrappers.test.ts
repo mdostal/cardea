@@ -191,6 +191,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
     expect(wrapped).toEqual({
       'meetings list': 'meetings.list',
+      'meetings sync': 'meetings.sync',
       'meetings show': 'meetings.show',
       'meetings approve': 'meetings.approve',
       'meetings decline': 'meetings.decline',

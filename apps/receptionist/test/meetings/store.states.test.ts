@@ -17,8 +17,8 @@ const DOCUMENTED: Record<MeetingStoreState, MeetingStoreState[]> = {
   skipped: ['skipped', 'held', 'scheduled', 'cancelled'],
   declined: [],
   ended: [],
-  missed: [],
-  cancelled: [],
+  missed: ['held', 'scheduled'],
+  cancelled: ['held', 'scheduled'],
   failed: [],
 };
 
@@ -93,9 +93,9 @@ describe('meeting states (J3.29)', () => {
     const { id } = await store.put(occurrence(), join);
     await store.move(id, 'joining', { joinerId: 'channel.example' });
     const { id: waiting } = await store.put(occurrence({ eventUid: 'event-0002@example.com' }), join);
-    expect(await store.closeAbandoned()).toBe(1);
-    expect(await store.get(id)).toMatchObject({ state: 'ended', reason: 'lost', joinerId: 'channel.example' });
+    expect((await store.closeAbandoned()).map((one) => one.id)).toEqual([id]);
+    expect(await store.get(id)).toMatchObject({ state: 'failed', reason: 'lost', joinerId: 'channel.example' });
     expect(await store.get(waiting)).toMatchObject({ state: 'scheduled' });
-    expect(await store.closeAbandoned()).toBe(0);
+    expect(await store.closeAbandoned()).toEqual([]);
   });
 });

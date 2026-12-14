@@ -270,12 +270,13 @@ A change made with an exact `confirm` over the API or MCP is recorded as typed (
 
 ## Meetings
 
-The meetings of a receptionist ([meetings.md](meetings.md)). All nine are on the CLI and the operator API. On MCP, `meetings.list` and `meetings.show` are on every scope, `meetings.decline`, `meetings.leave` and the two `meetings.joiners` operations need `full`, and the other three are excluded (see [Exclusion list](#exclusion-list)).
+The meetings of a receptionist ([meetings.md](meetings.md)). All ten are on the CLI and the operator API. On MCP, `meetings.list` and `meetings.show` are on every scope, `meetings.sync`, `meetings.decline`, `meetings.leave` and the two `meetings.joiners` operations need `full`, and the other three are excluded (see [Exclusion list](#exclusion-list)).
 
 | Operation | CLI | Class and scopes | Over the API and MCP |
 | --- | --- | --- | --- |
 | `meetings.list` | `cardea meetings list <slug>` | read; `read` | Each meeting: times, state, reason, platform and way in. Title and organiser are outside data and come back in `untrusted` |
 | `meetings.show` | `cardea meetings show <slug> <id>` | read; `read` | The same with the history of its states. The link and the number are masked |
+| `meetings.sync` | `cardea meetings sync <slug>` | plain; `write` | Reads the calendar now, in the service that serves the API, and returns when it was read, whether it was complete and how many meetings are in each state. No word of an invitation is in the answer. Asked again within ten seconds, it returns the same answer without reading |
 | `meetings.open` | `cardea meetings open <slug> <id>` | read; `read_sensitive`; not on MCP | The link, or the number and digits, in `untrusted`; null once they are deleted |
 | `meetings.approve` | `cardea meetings approve <slug> <id>` | confirmed (`--yes` on the CLI); `write`; not on MCP | Runs with `confirm` equal to its description |
 | `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write` | Runs with `confirm` equal to its description; the link is deleted |

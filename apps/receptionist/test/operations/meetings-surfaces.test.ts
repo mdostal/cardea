@@ -1,4 +1,4 @@
-// J3.38: the nine meetings operations are on the CLI and the operator API, each in its class of
+// J3.38: the ten meetings operations are on the CLI and the operator API, each in its class of
 // meetings plan 4.10. Approving, joining and opening are not MCP tools, each for a written reason.
 import { describe, expect, it } from 'vitest';
 import { EXCLUSIONS } from '../../src/control/exclusions.js';
@@ -23,6 +23,7 @@ const PLAN = [
   ['meetings.open', 'read', 'read_sensitive', false, ONE],
   ['meetings.joiners.add', 'approval_required', 'admin', true, JOINER],
   ['meetings.joiners.remove', 'confirmed', 'admin', true, JOINER],
+  ['meetings.sync', 'plain', 'write', true, { slug: 'studio' }],
 ] as const;
 
 const classOf = (name: string, input: Record<string, unknown>): string => {

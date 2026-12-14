@@ -21,6 +21,10 @@ Cardea reads a receptionist's calendar to find meeting invitations. The `calenda
 
 Both `meetings.select` and `meetings.invite_address` are protected settings and require a person in the terminal to change.
 
+## When it is read
+
+The running service reads the calendar of each receptionist every `meetings.sync_minutes` and shortly before each join; `cardea meetings sync <slug>` reads it now. What follows from a read, and what happens when one fails, is in [meetings.md](meetings.md#how-an-invitation-becomes-a-join). `cardea doctor` and `cardea status` show a calendar that cannot be read, with the fixed reason and since when, and never the address.
+
 ## The `calendar.ics-feed` adapter
 
 `calendar.ics-feed` reads a private iCalendar (`.ics`) feed address over HTTPS. No app registration or OAuth flow is required.

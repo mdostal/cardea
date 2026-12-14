@@ -1,11 +1,12 @@
 # Meetings
 
-The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today a receptionist with a phone number [joins by dialling in](#joining-by-phone) when you ask it to with `cardea meetings join`. No calendar is read yet, so it joins nothing by itself, and no adapter in this build joins by link yet. The browser joiner and the calendar adapters have their own stories and will add their own sections here.
+The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today a receptionist with a [calendar](calendar.md) reads its invitations and [goes to the meetings by itself](#how-an-invitation-becomes-a-join), and one with a phone number [joins them by dialling in](#joining-by-phone). You can also send it into a meeting with `cardea meetings join`. No adapter in this build joins by link yet, so an invitation that has only a link is not joined. The browser joiner has its own story and will add its own section here.
 
 ## Seeing and deciding meetings
 
 ```bash
 cardea meetings list studio                     # coming up, held for you, in progress, over; and why
+cardea meetings sync studio                     # read the calendar now, without waiting for the next time
 cardea meetings show studio <id>                # one meeting, with every state it was in
 cardea meetings approve studio <id>             # join a held meeting at its start
 cardea meetings decline studio <id>             # keep out of it; its link is deleted
@@ -21,8 +22,44 @@ Each is also on the operator API, and all but `approve`, `join` and `open` are M
 
 - **Approving one meeting approves one meeting.** Each occurrence of a series has its own row and its own approval.
 - **A join by hand obeys the same limits as an invitation**: the same parser, the same number policy, the daily cap, and no overlap with another meeting. The link or the number and its digits are typed at the prompt or read with `--from <file>`, never given on the command line, which stays in the shell's history. The confirmation names the platform or the number, not the link or the digits.
-- **`join` and `leave` act in the running service** (`cardea start`), because it holds the meeting. With no service running they say so, exit with an error and store nothing.
+- **`join`, `leave` and `sync` act in the running service** (`cardea start`), because it holds the meeting and reads the calendar. With no service running they say so, exit with an error and store nothing.
 - **`leave` can be asked again.** The second time changes nothing.
+
+## How an invitation becomes a join
+
+Invite the receptionist's address to a meeting, as you would a person. While `cardea start` runs, each receptionist that has a calendar does the rest, with no public address and nobody at the terminal:
+
+1. **Set up once.** Choose the calendar with `cardea settings wizard studio calendar`, then say which address people invite (`meetings.invite_address`) and whose invitations are joined without asking (`meetings.trusted_organisers.add`). See [calendar.md](calendar.md) and [Settings](#settings).
+2. **Read.** The calendar is read when the service starts, every `meetings.sync_minutes`, and once more within the last minute before a meeting is joined. Each read covers the next seven days. Events that are not invitations to the receptionist are dropped at once: they are not stored, logged or published.
+3. **Decide.** The ways into the meeting are read by the [parser](#the-invitation-parser), and [the rules below](#which-invitations-are-joined) decide. No model takes part, and no word of the invitation is ever shown to one.
+4. **Join.** `meetings.join_before_seconds` before its start the meeting is moved to `joining`, in one step that only one process can make, and only then does a joiner act. So nothing is joined twice. The receptionist says that it is an AI assistant and for whom, holds the conversation, leaves, and the conversation is in `cardea calls list`.
+
+**Every read decides again.** A change of the calendar or of your settings counts from the next read:
+
+| What changed | What happens |
+|---|---|
+| The time | It is joined at the new time |
+| The organiser, the link or the number | It is another invitation as far as trust goes: it is decided again, and a meeting you had approved is held for you again |
+| It was cancelled, or is gone from the calendar | It is `cancelled` and not joined |
+| A cancelled one is back, or a missed one is moved to a later time | It is decided like a new one |
+| You trusted the organiser, or took the trust back | It is scheduled, or held |
+| Only the title or the description | Nothing; your approval stands |
+
+What you decided yourself is not decided again: a declined meeting stays declined, and an approved one stays approved until its time, its organiser or its way in changes. A meeting in progress is never broken off by the calendar.
+
+**One meeting at a time.** If a meeting runs over into the next one, the next one waits until `meetings.late_join_minutes` after its start, and is then missed.
+
+**A held meeting that nobody approved** is `missed` at its start, and keeps the reason it was held for.
+
+**When the calendar cannot be read**, nothing is cancelled: the meetings already known are joined on time. Cardea tries again after 30 seconds, then after twice as long each time, up to 15 minutes. `cardea doctor` and `cardea status` say since when and why, until a read works again. A read that succeeds but leaves something out (an entry that cannot be understood, or more than 500 invitations) cancels nothing either.
+
+**When Cardea was off**, the calendar is read first, then a meeting that began less than `meetings.late_join_minutes` ago is joined late and an older one is `missed`. If the process died in a meeting, that meeting is `failed` with the reason `lost` at the next start, its joiner is told to leave, and it is not joined again: nobody knows what the meeting heard. You can join it by hand.
+
+**When Cardea stops**, a read under way is ended and the receptionist says that it is leaving, leaves and writes the record.
+
+**When a receptionist is removed**, its calendar is no longer read and a join that waits at the door is let go at once.
+
+Every change is a `meeting.state` event with the meeting's id, its state and a fixed reason. An invitation that is not joined for a reason of the table below is published as `cancelled` with that reason.
 
 ### Which invitations are joined
 
@@ -54,11 +91,11 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 | `skipped` | Is not joined, for a reason of the table above | `skipped`, `held`, `scheduled`, `cancelled` |
 | `declined` | You said no | – |
 | `ended` | Is over | – |
-| `missed` | Its start went by | – |
-| `cancelled` | The organiser cancelled it | – |
+| `missed` | Its start went by | `held`, `scheduled`, when it was moved to a later time |
+| `cancelled` | It was cancelled, or is gone from the calendar | `held`, `scheduled`, when it is back |
 | `failed` | Could not be joined, or broke off | – |
 
-`held` and `skipped` are decided again when the invitation changes, and so is `scheduled`. Any other move throws and changes nothing. Every move is kept in the meeting's history with its reason and its time. A meeting left open when the service stopped is closed as `ended`, with the reason `lost`, at the next start.
+`held`, `skipped` and `scheduled` are decided again at every read of the calendar. Any other move throws and changes nothing. Every move is kept in the meeting's history with its reason and its time. A meeting left open by a service that died is closed as `failed`, with the reason `lost`, at the next start.
 
 ### What is stored, and for how long
 
@@ -112,7 +149,7 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 
 ## Settings
 
-Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-meetings-store-policy-ops`, `j3-meeting-join-contract` and `j3-dial-in-join` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
+Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-calendar-contract-ics`, `j3-meetings-store-policy-ops`, `j3-meeting-join-contract`, `j3-dial-in-join` and `j3-invite-auto-join` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
 
 ```bash
 cardea settings show studio                                             # every key, with its value
@@ -127,7 +164,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.auto_join` | `trusted_organisers` | `trusted_organisers`, `anyone`, `off` | yes | Which invitations are joined with no person involved. The others are held for you. | `j3-meetings-store-policy-ops` |
 | `meetings.trusted_organisers` | none | up to 100 email addresses, changed with `meetings.trusted_organisers.add` and `.remove` | yes | The organisers whose invitations are joined by themselves. | `j3-meetings-store-policy-ops` |
 | `meetings.select` | `attendee` | `attendee`, `every_event` | yes | Which calendar events are invitations: those that list `meetings.invite_address`, or every event (for a calendar that is the receptionist's own). Other events are never stored. | `j3-calendar-contract-ics` |
-| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. The calendar's setup step asks for it. | `j3-calendar-contract-ics` |
+| `meetings.invite_address` | none | an email address, or `none` | yes | The address people invite. Without it, and with `meetings.select` on `attendee`, no event is an invitation. | `j3-calendar-contract-ics` |
 | `meetings.joiners` | none | not typed: added with its own questions and secrets by `meetings.joiners.add` | – | The ways to join a meeting by its link. | `j3-meetings-store-policy-ops` |
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. | `j3-meeting-join-contract` |
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. | `j3-meeting-screening` |

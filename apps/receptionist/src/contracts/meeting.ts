@@ -162,3 +162,17 @@ export const MeetingJoinerSchema = z.object({
   leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
 });
 export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;
+
+/** Why the join policy joins by itself, holds or keeps out of a meeting (meetings plan 4.7). */
+export const POLICY_REASONS = [
+  'trusted_organiser',
+  'unknown_organiser',
+  'auto_join_off',
+  'no_way_in',
+  'number_not_allowed',
+  'daily_cap',
+  'busy',
+  'too_late',
+  'cancelled',
+] as const;
+export type PolicyReason = (typeof POLICY_REASONS)[number];
