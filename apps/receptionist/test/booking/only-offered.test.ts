@@ -172,7 +172,7 @@ describe('D4.15 only offered options and times', () => {
   it('screening gate blocks select when a required question is unanswered', () => {
     const gate = createActionGate({
       receptionistName: 'Studio',
-      openingLine: 'Hello',
+      greeting: 'Hello',
       fitCriteria: ['fit'],
       questions: [{ id: 'name', ask: 'What is your name?', required: true }],
       forwardTargets: [],
