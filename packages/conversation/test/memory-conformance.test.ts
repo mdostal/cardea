@@ -344,7 +344,18 @@ describe('R0.8 memory conformance', () => {
     expectTypeOf<Parameters<MemoryCapability['entry']>>().toEqualTypeOf<[key: string, opts?: MemoryGetOptions]>();
     expectTypeOf<Parameters<MemoryCapability['public']>>().toEqualTypeOf<[]>();
     expectTypeOf<keyof MemoryCapability>().toEqualTypeOf<
-      'put' | 'get' | 'entry' | 'public' | 'features' | 'graph' | 'putForContact' | 'forget' | 'export'
+      | 'put'
+      | 'get'
+      | 'entry'
+      | 'public'
+      | 'features'
+      | 'graph'
+      | 'putForContact'
+      | 'forget'
+      | 'export'
+      | 'putConversation'
+      | 'recall'
+      | 'removeConversation'
     >();
 
     const memory = createTestMemory(createInMemoryStorage().forAdapter('memory.test'));

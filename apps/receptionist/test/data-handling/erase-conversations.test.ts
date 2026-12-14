@@ -57,7 +57,7 @@ describe('M6.04 erasing a contact removes conversation words from db and WAL', (
           memory,
           ownGraph: true,
           salt,
-          erasers: new Map(),
+          erasers: () => undefined,
           now: () => new Date('2026-09-02T10:00:00.000Z'),
         },
         { phone },
