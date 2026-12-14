@@ -32,6 +32,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'retention.transcripts_days          keep',
         'retention.contacts_days             keep',
         'retention.recordings_days           keep',
+        'retention.card_follows_transcripts  false',
         'safety.rules_version                1',
         `safety.rules_hash                   ${composeRules(FIXED_RULES, []).hash}`,
         'safety.operator_segments            none',

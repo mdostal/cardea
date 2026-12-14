@@ -117,8 +117,13 @@ const retention = z.strictObject({
   transcripts_days: days('transcripts_days'),
   contacts_days: days('contacts_days'),
   recordings_days: days('recordings_days'),
+  /** When a transcript is deleted, the lines of a caller's card that came only from it go too. Absent means no. */
+  card_follows_transcripts: z
+    .boolean({ error: () => 'retention.card_follows_transcripts must be true or false' })
+    .optional(),
 });
-export type RetentionSettings = z.infer<typeof retention>;
+/** The periods; `card_follows_transcripts` is not one. */
+export type RetentionSettings = Omit<z.infer<typeof retention>, 'card_follows_transcripts'>;
 
 const adapterChoice = z.strictObject({ id: adapterId, settings: z.record(z.string(), z.unknown()) });
 
@@ -438,7 +443,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
 
 /** The retention periods of a document; every one is null, keep, unless the operator set it. */
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {
-  return document.retention ?? { transcripts_days: null, contacts_days: null, recordings_days: null };
+  const { transcripts_days = null, contacts_days = null, recordings_days = null } = document.retention ?? {};
+  return { transcripts_days, contacts_days, recordings_days };
 }
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */

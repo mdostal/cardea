@@ -42,6 +42,12 @@ export function createLiveMemory(resolver: Resolver) {
         list: () => run((adapter) => adapter.public().list()),
         get: (id) => run((adapter) => adapter.public().get(id)),
       }),
+      // Everything that erases refuses an adapter that cannot (data-handling/erase.ts), so this one can.
+      forget: (contactId) =>
+        run(async (adapter) => {
+          if (adapter.forget === undefined) throw new Error('This memory cannot erase one contact');
+          return adapter.forget(contactId);
+        }),
       features: () => Object.freeze({ graph: false, search: false, erase: false, export: false }),
     };
     // The live memory declares no search, so its reader offers none.

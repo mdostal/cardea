@@ -128,20 +128,22 @@ function tellAllModel(asked) {
   return {
     id: 'llm.openai-compatible',
     async generate(request) {
-      asked.push({
-        rules: request.input.rules.text,
-        context: request.input.context.map((part) => ({ origin: part.origin, text: text(part) })),
-        history: request.history.map((line) => line.text),
-      });
       const given = request.input.context.filter((part) => part.origin === 'memory').map(text);
       const turn = {
         say: given.length > 0 ? given.join(' ').replace(/\s+/g, ' ').slice(0, 400) : 'I can take a message for you.',
         action: null,
         facts: {},
       };
-      const value = [turn, { summary: 'The caller asked a question.' }].find(
-        (one) => request.schema.safeParse(one).success,
-      );
+      const isTurn = request.schema.safeParse(turn).success;
+      asked.push({
+        // False for what is asked after the conversation: the summary and the caller's card.
+        isTurn,
+        rules: request.input.rules.text,
+        context: request.input.context.map((part) => ({ origin: part.origin, text: text(part) })),
+        history: request.history.map((line) => line.text),
+      });
+      const after = [{ summary: 'The caller asked a question.' }, { changes: [] }];
+      const value = [turn, ...after].find((one) => request.schema.safeParse(one).success);
       if (value === undefined) throw new Error('the fake model was asked for something it does not know');
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'fake' };
     },
@@ -289,8 +291,11 @@ export async function runAcceptance({ modules, scratch, memoryMcp }) {
     return conversation;
   }
   const heard = (conversation) => conversation.said.join('\n');
+  /** What the model was given of one origin while the caller was there. */
   const given = (conversation, origin) =>
-    conversation.given.flatMap((one) => one.context.filter((part) => part.origin === origin).map((part) => part.text));
+    conversation.given
+      .filter(({ isTurn }) => isTurn)
+      .flatMap((one) => one.context.filter((part) => part.origin === origin).map((part) => part.text));
 
   const lines = [];
   async function item(title, prove) {

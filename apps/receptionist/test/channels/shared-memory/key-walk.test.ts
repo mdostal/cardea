@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CHAT } from '../harness.js';
 import { PHONE_CHANNEL, sharedMemoryRig } from './rig.js';
 
+// A whole part of a key: a message ref is as short as `m1`, and a random id may hold those two characters.
+const wholePart = (token: string): RegExp =>
+  new RegExp(`(?<![A-Za-z0-9])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
+
 describe('key walk across a mixed run (C4.74)', () => {
   it('memory is never keyed on a session', async () => {
     const r = await sharedMemoryRig();
@@ -38,7 +42,7 @@ describe('key walk across a mixed run (C4.74)', () => {
 
     for (const key of allKeys) {
       for (const token of forbidden) {
-        expect(key, `memory key "${key}" must not contain "${token}"`).not.toContain(token);
+        expect(key, `memory key "${key}" must not contain "${token}"`).not.toMatch(wholePart(token));
       }
     }
     expect(r.errors).toEqual([]);

@@ -351,7 +351,10 @@ const retentionDays = (field: keyof RetentionSettings): Settable<number | null> 
     return days <= RETENTION_DAYS_MAX ? days : INVALID;
   },
   read: (document) => retentionOf(document)[field],
-  write: (document, value) => ({ ...document, retention: { ...retentionOf(document), [field]: value } }),
+  write: (document, value) => ({
+    ...document,
+    retention: { ...retentionOf(document), ...document.retention, [field]: value },
+  }),
   raises: (from, to) => to !== null && (from === null || to < from),
 });
 
@@ -488,6 +491,17 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   'retention.transcripts_days': retentionDays('transcripts_days'),
   'retention.contacts_days': retentionDays('contacts_days'),
   'retention.recordings_days': retentionDays('recordings_days'),
+  'retention.card_follows_transcripts': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.retention?.card_follows_transcripts ?? false,
+    write: (document, value) => ({
+      ...document,
+      retention: { ...retentionOf(document), card_follows_transcripts: value },
+    }),
+    // It deletes what is remembered sooner.
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
   'safety.rules_version': safetyChange('rules_version', {
     allowed: `${SHIPPED_RULES_VERSIONS.join(' or ')} (the rules versions this build ships)`,
     parse: (value, { safety }) => {
@@ -691,6 +705,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
       setting: `retention.${field}`,
       value: days ?? 'keep',
     })),
+    {
+      setting: 'retention.card_follows_transcripts',
+      value: document.retention?.card_follows_transcripts ?? false,
+    },
     { setting: 'safety.rules_version', value: document.safety.rules_version },
     {
       setting: 'safety.rules_hash',

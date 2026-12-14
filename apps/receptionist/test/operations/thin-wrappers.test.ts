@@ -321,6 +321,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       ['memory account set', 'memory.account.set'],
       ['memory account show', 'memory.account.show'],
       ['memory account import', 'memory.account.import'],
+      ['memory cards build', 'memory.cards.build'],
       ['retention run', 'retention.run'],
     ]);
     const surfaces = { cli: true, api: true, mcp: true };

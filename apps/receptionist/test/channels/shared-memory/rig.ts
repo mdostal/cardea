@@ -3,6 +3,7 @@
 // `openReceptionistRuntime`, the scripted text adapter and a scripted live phone
 // path. Uses placeholder names, invented ids and the fictional number range only.
 import { type ContactRef, firstNumberLimits, type LlmRequest, type TurnDecision } from '@cardea/conversation';
+import type { CardChange } from '../../../src/calls/card.js';
 import { runTextChannel } from '../../../src/channels/text/index.js';
 import { type ScriptedTextOptions, scriptedTextChannel } from '../../../src/channels/text/scripted.js';
 import { storedSettings } from '../../../src/cli/services.js';
@@ -87,6 +88,9 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock: time.clock });
   const live = createLiveSide({ bus, journal, pairing: side });
 
+  /** What the next card update proposes. */
+  const cards: { next: CardChange[] } = { next: [] };
+
   let answered = 0;
   const baseModel = watchedModel(() => ({
     say: `${WORDS[answered++ % WORDS.length]} noted, thank you.`,
@@ -103,6 +107,15 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
         .map((p) => (p.type === 'text' ? p.text : ''))
         .join(' ')
         .trim();
+      // The card update after a call (M6-02). Most of these tests are about `last_call`, so the card stays empty.
+      if (req.schema.safeParse({ changes: [] }).success) {
+        return {
+          value: { changes: cards.next.splice(0) } as T,
+          usage: { inputTokens: 1, outputTokens: 1 },
+          finishReason: 'stop' as const,
+          model: 'scripted',
+        };
+      }
       const summaryCandidate = { summary: partyText || 'Caller spoke with receptionist.' };
       if (req.schema.safeParse(summaryCandidate).success) {
         return {
@@ -187,6 +200,7 @@ export async function sharedMemoryRig(names: readonly string[] = ['studio']) {
     slugs,
     time,
     model,
+    cards,
     errors,
     begun,
     memory: (name = 'studio') => opened.memory(slugs[name] as Slug),
