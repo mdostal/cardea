@@ -14,8 +14,8 @@ import {
 const appSrc = fileURLToPath(new URL('../../src', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 
-/** The one application file allowed to import the AI SDK (s1-llm-ai-sdk, D33). */
-const WRAPPER = ['adapters', 'llm', 'ai-sdk.ts'].join(sep);
+/** The application files allowed to import the AI SDK: one for the models, one for speech (D33). */
+const WRAPPERS = [['adapters', 'llm', 'ai-sdk.ts'].join(sep), ['adapters', 'tts', 'ai-sdk-speech.ts'].join(sep)];
 
 const isSdk = (specifier: string) =>
   specifier === 'ai' || specifier.startsWith('ai/') || specifier.startsWith('@ai-sdk/');
@@ -37,15 +37,15 @@ afterAll(() => {
 });
 
 describe('AI SDK boundary', () => {
-  it('one file imports the SDK', () => {
-    expect(sdkImporters(appSrc)).toEqual([WRAPPER]);
+  it('only the two wrappers import the SDK', () => {
+    expect(sdkImporters(appSrc)).toEqual(WRAPPERS);
 
     // The engine still lists only the zod peer: the SDK stays in the application.
     const engine = readJson(join(repoRoot, 'packages', 'conversation', 'package.json'));
     const lockfile = readJson(join(repoRoot, 'package-lock.json'));
     expect(engineDependencyFindings(engine, lockfile)).toEqual([]);
 
-    // The scan sees a planted second importer, in any import form.
+    // The scan sees a planted further importer, in any import form.
     for (const planted of [
       "import { generateText } from 'ai';\nexport { generateText };\n",
       "export { createOpenAI } from '@ai-sdk/openai';\n",

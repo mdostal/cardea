@@ -3,8 +3,9 @@
 // by adapter id and by the name the adapter gave the field. A field that decides about money (which
 // number, whether to buy) has none: it must be answered.
 //
-// Plain data: the only import is the list of suggested model names.
+// Plain data: the only imports are the adapters' own names and lists.
 import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
+import { REUSE_FIELD, SPEECH_MODELS, SPEECH_VOICES, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 
 export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string | boolean>>>> =
   Object.freeze({
@@ -22,6 +23,12 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'llm.google': Object.freeze({ model: MODEL_SUGGESTIONS.google.default }),
     'llm.openai-compatible': Object.freeze({ model: MODEL_SUGGESTIONS['openai-compatible'].default }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
+    // Copying a key is an explicit yes.
+    [TTS_OPENAI_ID]: Object.freeze({
+      model: SPEECH_MODELS[0],
+      voice: SPEECH_VOICES[0],
+      [REUSE_FIELD]: false,
+    }),
     // The receptionist greets as the call is answered, and a caller may talk over a reply.
     'voice_runtime.carrier_speech': Object.freeze({ greetingMode: 'welcome', interruptible: true }),
     // Browser voice: OpenAI speech with its default voice. Copying the model key and downloading the

@@ -14,7 +14,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `memory` | engine | What a receptionist remembers about a contact. | `memory.builtin`, `memory.mcp` |
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
-| `tts` | engine | Text to speech. | none |
+| `tts` | engine | Text to speech, as finished audio. | `tts.openai` |
 | `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser` (meetings only) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech` |
@@ -447,7 +447,7 @@ The channel binds each socket with `bindSocket(sessionId, socket)` and then call
 
 ## LLM adapters
 
-Four `llm` adapters ship in the application, all through the Vercel AI SDK behind the engine's `LlmAdapter` (D29, D33): `llm.openai`, `llm.anthropic`, `llm.google` and `llm.openai-compatible` (a local model server or any endpoint that speaks the OpenAI chat completions API). `apps/receptionist/src/adapters/llm/ai-sdk.ts` is the only file that imports `ai` or an `@ai-sdk/*` package; a boundary test holds that.
+Four `llm` adapters ship in the application, all through the Vercel AI SDK behind the engine's `LlmAdapter` (D29, D33): `llm.openai`, `llm.anthropic`, `llm.google` and `llm.openai-compatible` (a local model server or any endpoint that speaks the OpenAI chat completions API). `apps/receptionist/src/adapters/llm/ai-sdk.ts` and, for speech, `apps/receptionist/src/adapters/tts/ai-sdk-speech.ts` are the only files that import `ai` or an `@ai-sdk/*` package; a boundary test holds that.
 
 - Setup. The wizard asks for the model (a short suggested list, default first, or "other" to type any name) and the API key, which is stored in the receptionist's secrets and never in settings. Moving aliases such as `gemini-flash-latest` are not suggested because an alias can start pointing at a different model between calls and may not support turning hidden reasoning off, though an operator can still type one. The compatible adapter first asks for the endpoint address: `https`, or plain `http` only on a loopback host (`localhost`, `127.0.0.1`, `::1`), with no user name or password in it. Its key is optional.
 - Structured output, no tools. Every call asks for the engine's decision schema as a JSON-schema response format; no provider is offered a tool or a tool choice (D38). The answer is parsed against the schema before it is returned.
@@ -456,6 +456,16 @@ Four `llm` adapters ship in the application, all through the Vercel AI SDK behin
 - Failures. Every failure is an `LlmError`: `auth` (no key, 401 or 403), `rate_limit` (429), `unavailable` (5xx or no connection), `timeout` (no answer in time, or the call was cancelled) and `invalid_output` (an answer that does not match the schema). Messages never carry the key, the request or the provider's own text.
 - Loading a local model. A model server on this machine drops a model nobody used for a while and needs seconds to load it again, more than a caller should wait. For an endpoint on a loopback address, Cardea asks for one token on a fixed prompt when `cardea start` runs for a receptionist with a phone, and again as each conversation begins, while the greeting is spoken. Nothing waits for the answer, and nothing of a conversation is in it. An endpoint elsewhere is never asked: the call could cost money and there is nothing to load.
 - Doctor. It checks only that the key is set, with no network call, and says how to fix a missing one.
+
+## Speech out: `tts.openai`
+
+The `tts` capability turns one text into finished audio (`packages/conversation/src/tts.ts`). It is for a channel whose service only plays a file. Phone calls (`voice_runtime.carrier_speech`) and the browser voice page (`voice_runtime.livekit`) keep their own speech and do not use it, so a receptionist needs no `tts` adapter until such a channel is added. No channel in this version uses it yet.
+
+- **The contract.** `speak({ text, format, timeoutMs, signal })` gives the whole audio in the format asked for, `mp3` or `wav`. The adapter names its `formats` and its longest text (`maxChars`). It throws `TtsError` only, with a fixed `kind` and a message that quotes no key, no text and nothing the provider wrote. Every adapter passes `ttsConformance` from `@cardea/conversation/testing`.
+- **The adapter.** `tts.openai` uses OpenAI's speech models through the Vercel AI SDK and gives MP3 and WAV, up to 2,000 characters for each text. What is spoken is sent to OpenAI, which charges for it.
+- **Failures.** A text that is empty or too long is refused before any request. A server error, a rate limit or a lost connection is tried again twice within the time limit; a rejected key or a refused request is not. Ending the signal ends the request. An answer that is not audio in the format asked for is an error.
+- **Setting it up.** `cardea settings wizard <slug> tts` asks for the model, the voice and whether to copy the key of the receptionist's OpenAI model; without one it asks for a key. First setup does not ask about it. Over the API and MCP the choice waits for an approval.
+- **Other providers.** Google's models (`@ai-sdk/google` 4.0.139) give WAV or raw samples and no MP3; Anthropic's package and the OpenAI-compatible one have no speech. An adapter for a provider without MP3 names the formats it has, and a channel that needs MP3 then refuses it.
 
 ## Numbers: `numbers.twilio`
 

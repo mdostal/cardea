@@ -24,6 +24,12 @@ export const CHANNEL_CAPABILITY = 'channel';
 export const NUMBERS_CAPABILITY = 'numbers';
 export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
 
+/**
+ * Not asked while a receptionist is set up: only an adapter added later needs a voice of its own, and
+ * the question would look as if phone calls did. A script may answer it, and `settings wizard` asks it.
+ */
+export const ASKED_LATER: readonly string[] = Object.freeze(['tts']);
+
 /** Whether setup asks about `capability`: protected values always go to the local secrets file. */
 export function isSetupCapability(capability: string): boolean {
   return capability !== 'secrets';

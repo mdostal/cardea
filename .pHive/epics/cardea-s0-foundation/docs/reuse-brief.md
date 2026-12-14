@@ -53,7 +53,7 @@ Distilled from four research notes written on 2026-12-11 (voice and telephony, m
   - LangChain.js (heavy, graph oriented), Mastra (heavy, ee directories under another licence), LlamaIndex.TS (archived), LiteLLM (a Python proxy service
   - offered only as an OpenAI-compatible endpoint the operator runs), the Claude Agent SDK (licence not OSS-clean for an MIT project), TanStack AI (viable, smaller ecosystem).
 - **Unknowns and unverified:**
-  - AI SDK speech (TTS) function stability.
+  - AI SDK speech: checked for PANT-2511 (2026-12-14). `generateSpeech` is a stable export of `ai` 7.1.5 and is used by `tts.openai` with `@ai-sdk/openai` 4.0.134 (both Apache-2.0, already dependencies). `@ai-sdk/google` 4.0.139 gives WAV or raw samples only; MP3 from it would need an encoder, and none was added.
   - Whether the Ollama community providers match AI SDK 7's provider spec.
   - Streaming TTS and streaming Parakeet latency on CPU (UNVERIFIED). Moonshine's licence is NOASSERTION: check before use.
 - **Sources:**

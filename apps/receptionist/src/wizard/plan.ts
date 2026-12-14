@@ -14,6 +14,7 @@ import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, a
 import { asksForAddress, type InvitationsAsk, invitationsStep, inviteAddressStep } from './steps/calendar.js';
 import {
   APPLY_STEP,
+  ASKED_LATER,
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   IDENTITY_STEP,
@@ -180,6 +181,8 @@ function choiceStep(
    * it is not asked again, and a script may still set it.
    */
   reach?: { adapter: string; chosen: boolean },
+  /** Set where the question is left for `settings wizard`: its default stands unless a script answers. */
+  later = false,
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const field: PlanField = {
@@ -196,6 +199,7 @@ function choiceStep(
   // Not asked when the phone path was chosen, or when the phone path's adapter is all there is to
   // choose from: the answer to "how people reach it" already said it.
   if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
+  if (later && field.default !== undefined) field.silent = true;
   return {
     view: {
       id: adapterChoiceKey(ask.capability),
@@ -255,7 +259,12 @@ function resolve(
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
     const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
     group.choices.push(
-      choiceStep(ask, adapters, phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone }),
+      choiceStep(
+        ask,
+        adapters,
+        phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
+        only === undefined && ASKED_LATER.includes(ask.capability),
+      ),
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
     if (chosen === undefined) continue;

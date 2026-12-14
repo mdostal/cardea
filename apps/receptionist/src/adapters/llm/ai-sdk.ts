@@ -1,4 +1,5 @@
-// The one file that imports the Vercel AI SDK (s1-llm-ai-sdk, D29, D33). The
+// The models' wrapper around the Vercel AI SDK (s1-llm-ai-sdk, D29, D33); speech has its own
+// (`../tts/ai-sdk-speech.ts`), and no other file imports the SDK. The
 // engine and the rest of the application see only the engine's `LlmAdapter`.
 //
 // Structured output, never tools (D38, B5.13): the call is `generateText` with
@@ -126,7 +127,7 @@ function warmOver(id: string, model: LanguageModel): (signal: AbortSignal) => Pr
         const abortSignal = AbortSignal.any([signal, deadline]);
         await generateText({ model, prompt: 'Hello', maxOutputTokens: 1, maxRetries: 0, abortSignal });
       } catch (error) {
-        throw toLlmError(id, classify(error, signal, deadline));
+        throw toLlmError(id, classifySdkError(error, signal, deadline));
       } finally {
         running = undefined;
       }
@@ -164,7 +165,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
           providerOptions,
         });
       } catch (error) {
-        throw toLlmError(id, classify(error, req.signal, deadline));
+        throw toLlmError(id, classifySdkError(error, req.signal, deadline));
       }
       if (req.signal.aborted) throw toLlmError(id, { type: 'aborted' });
       // The SDK has parsed against the schema already; parsing again keeps the contract
@@ -173,7 +174,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
       try {
         parsed = req.schema.safeParse(result.output);
       } catch (error) {
-        throw toLlmError(id, classify(error, req.signal, deadline));
+        throw toLlmError(id, classifySdkError(error, req.signal, deadline));
       }
       if (!parsed.success) throw toLlmError(id, { type: 'invalid_output' });
       return {
@@ -193,7 +194,7 @@ function finishReasonOf(reason: FinishReason): LlmResponse<unknown>['finishReaso
 }
 
 /** Turns whatever the SDK threw into a failure with no provider text in it. */
-function classify(error: unknown, callerSignal: AbortSignal, deadline: AbortSignal): LlmFailure {
+export function classifySdkError(error: unknown, callerSignal: AbortSignal, deadline: AbortSignal): LlmFailure {
   if (callerSignal.aborted) return { type: 'aborted' };
   if (deadline.aborted) return { type: 'timeout' };
   const cause = RetryError.isInstance(error) ? error.lastError : error;

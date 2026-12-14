@@ -26,6 +26,8 @@ import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines } from './steps/co
 export interface WizardApplyInput {
   answers: Answers;
   secrets: ReadonlyMap<string, Secret>;
+  /** Values the receptionist already has stored that an answer asks to copy, by the key they were asked under. */
+  held?: ReadonlyMap<string, Secret>;
 }
 
 /** The result of `apply`. A failure names the step that failed; nothing may remain after one. */
