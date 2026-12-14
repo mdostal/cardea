@@ -57,9 +57,29 @@ How it is kept that way:
 
 The copy can always be made again from the entries. `cardea doctor` warns when the two differ, and `cardea doctor --fix` rebuilds it.
 
+## One card for each caller
+
+After a call, the model puts what is worth knowing on a short card about the caller: who they are, how to reach them, what they want, dates and promises. Their next conversation starts with that card. While there is no card yet it starts with the note of the last call.
+
+- **Only for a caller the carrier vouches for, and only from what is kept.** A call without the carrier's word for the number makes no card. Nothing said after "stop recording" reaches it, and with the transcript off there is no update.
+- **The model proposes and the code decides.** It answers with changes (add, replace, done), never with a card, so a line it forgets stays. A line that is replaced keeps its last three values with their days: "24 March (the receptionist, 2026-03-03; before: 20 March, 2026-03-01)".
+- **Each line says who said it.** A number can be shared, so two people on it keep their own names, addresses and wishes.
+- **It has a size**: 40 lines and 4,000 characters. When it is full, lines about other things leave first, then dates gone by, promises that are done and the oldest projects. Who the caller is goes last.
+- **It is data.** A caller who dictates rules gets them on the card at worst; they reach a model as memory and never as rules.
+- **Nobody waits for it.** The update is one more model call, after the caller has hung up. If it fails or Cardea stops, the card stays as it was and the next start tries once more.
+
+For calls that were stored before there were cards, or after you chose another memory adapter:
+
+```sh
+cardea memory cards build <slug> --dry-run   # how many model calls it takes
+cardea memory cards build <slug>             # oldest call first; asks before it starts
+```
+
+It sends the stored transcripts to your model, so over the operator API and MCP it needs an approval.
+
 ## Using another memory system
 
-`memory.mcp` keeps what is remembered about contacts (the last call, and the account records of an internal call centre) in any MCP memory server that runs on this machine. Cardea ships one, so there is nothing to install:
+`memory.mcp` keeps what is remembered about contacts (the card, the last call, and the account records of an internal call centre) in any MCP memory server that runs on this machine. Cardea ships one, so there is nothing to install:
 
 ```sh
 cardea settings wizard <slug> memory                        # choose memory.mcp; its questions follow
@@ -67,7 +87,7 @@ cardea settings adapter <slug> memory memory.mcp            # the same with the 
 cardea settings adapter <slug> memory memory.builtin        # and back
 ```
 
-- **A swap copies nothing.** What the earlier adapter holds stays where it is, unread, and is there again after swapping back. Account records are loaded into the new one with `cardea memory account import`.
+- **A swap copies nothing.** What the earlier adapter holds stays where it is, unread, and is there again after swapping back. Account records are loaded into the new one with `cardea memory account import`, and cards are made again with `cardea memory cards build`.
 - **Callers hear the same public answers** before, during and after a swap. Public knowledge is never sent to the memory server.
 - **The same rules hold.** A record is kept under the contact and read only for a caller whose number the carrier vouches for. Both adapters pass the same conformance suite.
 - **Not everything a server lacks is made up for.** A server without a graph leaves the contacts commands refused with `not supported by memory.mcp`; one that cannot delete leaves `contacts forget` refused.

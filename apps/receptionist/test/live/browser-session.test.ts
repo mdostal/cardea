@@ -204,6 +204,7 @@ describe('a browser signed in with a pairing code', () => {
       'memory.account.import',
       'memory.account.set',
       'memory.account.show',
+      'memory.cards.build',
       'memory.export',
       'numbers.bind',
       'numbers.buy',

@@ -184,6 +184,15 @@ export async function recordCall(
         ]);
       }
     }
+    // The call goes on its caller's card after this (calls/card-queue.ts). Only what is kept, and only of a
+    // caller the carrier vouches for.
+    if (
+      call.callerAssurance !== undefined &&
+      call.callerAssurance !== 'claimed' &&
+      turns.some((t) => t.role === 'party')
+    ) {
+      await tx.run("insert into card_updates (call_id, state) values (?, 'waiting')", [call.callId]);
+    }
     if (call.message) await insertMessage(tx, call.message, call.callId);
     if (inTransaction) await inTransaction(tx, call.callId);
     await writeAudit(tx, {

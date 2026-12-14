@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
+import { createCardQueue } from '../calls/card-queue.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
@@ -317,6 +318,22 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     };
     const now = () => new Date(clock.now()).toISOString();
 
+    // After a call is written, its caller's card is updated. Nothing waits for it: an update that this
+    // process does not finish is done at the next start (core/caller-cards.ts).
+    const cards = createCardQueue({
+      store,
+      receptionistId: store.receptionistId,
+      memory,
+      llm: storedModel,
+      warn,
+      signal: closing.signal,
+    });
+    const updates = new Set<Promise<void>>();
+    const cardAfter = (callId: string): void => {
+      const update = cards.run(callId).finally(() => updates.delete(update));
+      updates.add(update);
+    };
+
     const takeoverOf = (live: LiveSide, output: OperatorOutput): TakeoverService =>
       createTakeoverService({
         output,
@@ -408,6 +425,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return buildHost({
         async record(entry) {
           await stored.record(entry);
+          cardAfter(entry.sessionId);
           await deps.alsoRecord?.record(entry);
         },
       });
@@ -446,7 +464,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           journal: live.journal,
           facts,
           now,
-          ...(alsoRecord === undefined ? {} : { onStored: (entry) => alsoRecord.record(entry) }),
+          async onStored(entry) {
+            cardAfter(entry.sessionId);
+            await alsoRecord?.record(entry);
+          },
         },
       });
       // The event decorators pass on every member they do not act on, so a session is still a hosted one.
@@ -488,6 +509,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       async close() {
         closing.abort();
         leave?.();
+        await Promise.all(updates);
         await close();
       },
     };

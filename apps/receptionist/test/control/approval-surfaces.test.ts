@@ -86,6 +86,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "writes a per-caller account record",
         },
         {
+          "operation": "memory.cards.build",
+          "when": "dry_run is false (sends stored calls to the model)",
+        },
+        {
           "operation": "memory.export",
           "when": "always",
         },
@@ -115,7 +119,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | identity.* | retention.*=<days> | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}",
+          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | identity.* | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}",
         },
         {
           "operation": "settings.wizard",

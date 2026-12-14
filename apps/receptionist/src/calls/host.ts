@@ -1,6 +1,7 @@
 // The engine-backed `ConversationHost` (s1-call-outcomes). It starts one
 // engine conversation per channel session, gives the engine a read-only view
-// of the receptionist's memory with `last_call` as its memory key, and
+// of the receptionist's memory with the caller's card as its memory key, or
+// `last_call` for a caller who has no card yet, and
 // finishes each call through `finishCall`, once. Writes happen only in
 // `finish`, after the call; the turn path writes nothing (B5.26).
 //
@@ -8,6 +9,7 @@
 // `composeEvents`); it adds channels, not post-call behaviour.
 import { type ContactRef, type ConversationConfig, createConversation, type ExchangedLine } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
+import { CARD_KEY, readCard, renderCard } from './card.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { LAST_CALL_KEY } from './memory-writer.js';
@@ -24,13 +26,26 @@ export interface CallHostDeps {
 export function createCallHost(deps: CallHostDeps): ConversationHost {
   const { memory } = deps;
   // The engine gets `get` only, so nothing on the model-facing path can write.
-  const readOnly = memory
-    ? Object.freeze({ get: (key: string, opts: { contact: ContactRef }) => memory.get(key, opts) })
-    : undefined;
+  // One view per conversation: the card as text, or `last_call` when there is no card.
+  const startWith = (contact: ContactRef): Pick<ConversationConfig, 'memory' | 'memoryKeys'> => {
+    if (memory === undefined) return {};
+    let card = '';
+    return {
+      memoryKeys: [CARD_KEY, LAST_CALL_KEY],
+      memory: Object.freeze({
+        async get(key: string, opts: { contact: ContactRef }) {
+          if (opts.contact.contactId !== contact.contactId) return undefined;
+          if (key === LAST_CALL_KEY) return card === '' ? memory.get(key, opts) : undefined;
+          card = renderCard(readCard(await memory.get(key, opts)) ?? { v: 1, lines: [] });
+          return card === '' ? undefined : card;
+        },
+      }),
+    };
+  };
   return {
     async begin(init): Promise<LiveConversation> {
       const conversation = await createConversation(
-        { ...deps.engine, ...(readOnly ? { memory: readOnly, memoryKeys: [LAST_CALL_KEY] } : {}) },
+        { ...deps.engine, ...startWith(init.contact) },
         { sessionId: deps.newSessionId(), contact: init.contact },
       );
       let finished: Promise<CallOutcome> | undefined;

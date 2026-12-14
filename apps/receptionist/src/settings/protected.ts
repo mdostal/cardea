@@ -36,5 +36,5 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
 export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>
   Object.hasOwn(PROTECTED_SETTINGS, key) ? PROTECTED_SETTINGS[key] : undefined;
 
-/** True for a period after which stored data is deleted: a shorter one deletes sooner, so it needs a confirmation. */
+/** True for a setting of how long stored data is kept: a change that deletes sooner needs a confirmation. */
 export const isKeepPeriod = (key: string): boolean => key.startsWith('retention.') || key === 'meetings.keep_days';
