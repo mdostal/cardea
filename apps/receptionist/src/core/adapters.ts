@@ -42,6 +42,7 @@ import { ReceptionistStores } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { createSqliteScopeStorage, hasAdapterStorage, linkScopeStorage } from '../store/storage.js';
 import { INSTANCE_DB, openSystemStore, type ReceptionistRow, type SystemStore } from '../store/system-store.js';
+import { chooseAdapterCommand, chooseCapabilityCommand } from './adapter-choice.js';
 import { type AdapterDoctorTarget, type AdapterFinding, allAdapterFindings, inspectAdapter } from './doctor.js';
 import { memorySelfTest } from './memory.js';
 import { scopeFor as scopeDir } from './scopes.js';
@@ -456,13 +457,23 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
         const registered = registry.byCapability(capability);
         const choice = await chosen(choose, INSTALL_SCOPE, capability);
         const active = registered.find((adapter) => adapter.id === choice?.adapterId)?.id;
-        if (registered.length === 0) adapters.push({ capability, adapter: null, title: null, state: 'unavailable' });
+        if (registered.length === 0)
+          adapters.push({ capability, adapter: null, title: null, state: 'unavailable', choose: null });
         for (const adapter of registered) {
+          const choose = adapter.id === active ? null : chooseAdapterCommand(adapter);
           adapters.push({
             capability,
             adapter: adapter.id,
             title: adapter.title,
-            state: active === undefined ? 'unavailable' : adapter.id === active ? 'active' : 'alternative',
+            state:
+              adapter.id === active
+                ? 'active'
+                : active !== undefined
+                  ? 'alternative'
+                  : choose === null
+                    ? 'unavailable'
+                    : 'choosable',
+            choose,
           });
         }
       }
@@ -494,7 +505,14 @@ export function createAdapterServices(core: AdapterCoreOptions): AdapterServices
 
         const choice = await chosen(runtime.choose, receptionist, capability);
         if (choice === null) {
-          return { ok: true, receptionist, capability, adapter: null, probe: 'skipped', findings: [] };
+          const none = { ok: true, receptionist, capability, adapter: null, probe: 'skipped' } as const;
+          if (registry.byCapability(capability).length === 0) return { ...none, noneInBuild: true, findings: [] };
+          const choose = chooseCapabilityCommand(capability, receptionist);
+          const findings: AdapterCheckFinding[] =
+            choose === null
+              ? []
+              : [{ level: 'note', message: `${receptionist} has no ${capability} adapter`, fix: `Run ${choose}` }];
+          return { ...none, findings };
         }
         const adapter = registry.get(choice.adapterId);
         if (adapter === undefined || adapter.capability !== capability) {

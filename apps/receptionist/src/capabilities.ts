@@ -24,5 +24,11 @@ export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
 
 export type CapabilityId = EngineCapabilityId | ApplicationCapabilityId;
 
-/** What `adapters list` says of a capability no receptionist can use yet. */
+/** What the operator reads of a capability this build has no adapter for. */
 export const NOT_AVAILABLE = 'not available in this version';
+
+/** What `adapters list` says of an adapter that is nobody's default and can be chosen. */
+export const CAN_BE_CHOSEN = 'can be chosen';
+
+/** What `adapters check` says of a capability the receptionist has no adapter for, when the build has one. */
+export const NOT_SET = 'not set for this receptionist';

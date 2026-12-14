@@ -447,7 +447,7 @@ The migrations behind this are `src/store/migrations/receptionist/0003_settings.
 
 ### Adapters
 
-Every outside capability sits behind an adapter. There are ten capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar` and `email` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
+Every outside capability sits behind an adapter. There are eleven capability ids: the engine declares `secrets`, `memory`, `llm`, `stt` and `tts`, and the application reserves `channel`, `numbers`, `voice_runtime`, `calendar`, `email` and `translation` (`apps/receptionist/src/capabilities.ts`). The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`; `apps/receptionist/src/core/main.ts` builds the registry and the resolver from it and is the only module that does.
 
 [`docs/adapters.md`](docs/adapters.md) is the contract for adapter authors: the capabilities, the descriptor, the scope and its secrets, the key grammar, the lifetime rule, the conformance harness and the limits. Adapters are trusted in-process code, and there are no adapters outside this repository.
 
@@ -458,15 +458,15 @@ Three limits an operator must know about adapter secrets (`secrets.local`):
 - A secret passed as an environment variable shows in `/proc/<pid>/environ` and in `docker inspect`.
 
 ```sh
-cardea adapters list                   # the ten capabilities, each with its adapters
+cardea adapters list                   # the eleven capabilities, each with its adapters
 cardea adapters show secrets.local     # settings fields, declared names, wizard steps, doctor
 cardea adapters check studio secrets   # <slug> <capability>: the doctor findings and a probe round trip
 cardea doctor                          # includes the adapter findings and each install-default use
 ```
 
-- `adapters list` prints one row per adapter under its capability. `active` is the adapter in use, `alternative` is one registered beside it, and "not available in this version" stands beside a capability with no adapter, and for now also beside an adapter that is nobody's default, such as a model or a phone channel, although the wizard and `settings adapter` can choose it. `cardea settings show <slug>` says what one receptionist uses.
+- `adapters list` prints one row per adapter under its capability, with a state and the command that chooses it. `active` is what a new install uses (`secrets.local` and `memory.builtin`), `alternative` is one registered beside it, `can be chosen` is one that no receptionist uses until you choose it, and "not available in this version" means this build has no adapter for that capability (`stt` and `email`). What one receptionist uses is in `settings show`. `secrets` is always `secrets.local`; no command or setting changes that.
 - `adapters show <adapter>` prints what the adapter declares: its settings fields, the names and purposes of the secrets it uses, its wizard steps and its doctor check. It never prints a value.
-- `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability with no adapter is reported as "not available in this version" and is not an error; a failing finding exits non-zero and names the fix.
+- `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability that receptionist has no adapter for is reported as "not set for this receptionist" with the command that sets it, and one this build has no adapter for as "not available in this version"; neither is an error. A failing finding exits non-zero and names the fix.
 - Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.
 
 The adapter part of `doctor` is `createAdapterMechanism().doctor(home)` in `apps/receptionist/src/core/main.ts`; `cardea doctor` prints its findings after the instance checks of `runDoctor` (`apps/receptionist/src/core/doctor.ts`), each prefixed with the receptionist's slug.
