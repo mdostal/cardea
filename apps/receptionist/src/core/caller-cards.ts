@@ -1,10 +1,22 @@
 // Opens the callers' cards of one receptionist outside a conversation (M6-02): `cardea memory cards build`,
 // and the updates an earlier run left waiting, which the service finishes once at start. It uses the
 // receptionist's own model, memory adapter and file, as its conversations do.
-import type { AdapterDescriptor, LlmAdapter, MemoryCapability } from '@cardea/conversation';
+import type { AdapterDescriptor, ContactRef, LlmAdapter, MemoryCapability } from '@cardea/conversation';
 import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import {
+  CARD_KEY,
+  type CardLine,
+  EMPTY_CARD,
+  type OperatorLineInput,
+  readCard,
+  removeCardLine,
+  setCardLine,
+} from '../calls/card.js';
 import { type CardQueue, createCardQueue } from '../calls/card-queue.js';
+import { contactIdFor } from '../knowledge/contact-id.js';
+import { normaliseValidPhone } from '../knowledge/contact-import/parse.js';
 import type { Logger } from '../log/logger.js';
+import { ensureContactSalt } from '../store/contact-salt.js';
 import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import { storeForScopeStorage } from '../store/storage.js';
@@ -15,7 +27,29 @@ export class CallerCardsError extends Error {
   override readonly name = 'CallerCardsError';
 }
 
+export interface CardContactRef {
+  phone?: string | undefined;
+  email?: string | undefined;
+  contact?: string | undefined;
+}
+
+export interface CardConversationSummary {
+  id: string;
+  started_at: string;
+  ended_at: string;
+  summary: string | null;
+}
+
+export interface CallerCardView {
+  contactId: string;
+  lines: readonly CardLine[];
+  conversations: readonly CardConversationSummary[];
+}
+
 export interface CallerCardsAccess extends Pick<CardQueue, 'missing' | 'build' | 'resume'> {
+  show(ref: CardContactRef): Promise<CallerCardView>;
+  set(ref: CardContactRef, input: OperatorLineInput): Promise<{ contactId: string; line: CardLine; created: boolean }>;
+  remove(ref: CardContactRef, lineId: number): Promise<{ contactId: string; removed: boolean }>;
   close(): Promise<void>;
 }
 
@@ -40,10 +74,23 @@ export async function openCallerCards(
     if (!memory.ok) {
       throw new CallerCardsError(`Memory is not available: ${memory.reason}. Nothing was changed.`);
     }
+    const memoryInstance = memory.instance as MemoryCapability;
+    const contactSalt = await ensureContactSalt(store);
+    const resolveContactId = (ref: CardContactRef): string => {
+      if (ref.contact !== undefined) return ref.contact;
+      if (ref.phone !== undefined) {
+        const normalised = normaliseValidPhone(ref.phone);
+        if (normalised === null) throw new CallerCardsError('Invalid phone number.');
+        return contactIdFor(contactSalt, 'phone', normalised);
+      }
+      if (ref.email !== undefined) return contactIdFor(contactSalt, 'email', ref.email);
+      throw new CallerCardsError('Name the contact by --phone, --email or --contact.');
+    };
+    const contactRef = (contactId: string): ContactRef => ({ contactId, assurance: 'verified' });
     const queue = createCardQueue({
       store,
       receptionistId: row.id,
-      memory: memory.instance as MemoryCapability,
+      memory: memoryInstance,
       async llm() {
         const model = await runtime.resolver.get(slug, 'llm');
         if (!model.ok) throw new CallerCardsError(`${slug} has no usable model: ${model.reason}.`);
@@ -51,7 +98,58 @@ export async function openCallerCards(
       },
       ...opts,
     });
-    return { missing: queue.missing, build: queue.build, resume: queue.resume, close: () => runtime.close() };
+    return {
+      missing: queue.missing,
+      build: queue.build,
+      resume: queue.resume,
+      async show(ref) {
+        const contactId = resolveContactId(ref);
+        const stored = await memoryInstance.get(CARD_KEY, { contact: contactRef(contactId) });
+        const card = readCard(stored) ?? EMPTY_CARD;
+        const conversations = await store.all<CardConversationSummary>(
+          `select id, started_at, ended_at, summary from calls
+            where contact_id = ? and caller_assurance in ('carrier_attested', 'verified')
+            order by ended_at desc, id desc limit 20`,
+          [contactId],
+        );
+        return { contactId, lines: card.lines, conversations };
+      },
+      async set(ref, input) {
+        const contactId = resolveContactId(ref);
+        const contact = contactRef(contactId);
+        const stored = await memoryInstance.get(CARD_KEY, { contact });
+        const current = readCard(stored) ?? EMPTY_CARD;
+        const result = setCardLine(current, input, new Date().toISOString());
+        if (result === undefined) {
+          if (input.line !== undefined) {
+            throw new CallerCardsError(`Line ${input.line} does not exist on this card.`);
+          }
+          throw new CallerCardsError('A new card line needs kind, name and value.');
+        }
+        await memoryInstance.put(CARD_KEY, result.card, {
+          contact,
+          visibility: 'private',
+          provenance: 'operator',
+        });
+        return { contactId, line: result.line, created: input.line === undefined };
+      },
+      async remove(ref, lineId) {
+        const contactId = resolveContactId(ref);
+        const contact = contactRef(contactId);
+        const stored = await memoryInstance.get(CARD_KEY, { contact });
+        const current = readCard(stored) ?? EMPTY_CARD;
+        const result = removeCardLine(current, lineId);
+        if (result.removed) {
+          await memoryInstance.put(CARD_KEY, result.card, {
+            contact,
+            visibility: 'private',
+            provenance: 'operator',
+          });
+        }
+        return { contactId, removed: result.removed };
+      },
+      close: () => runtime.close(),
+    };
   } catch (error) {
     await runtime.close();
     throw error;

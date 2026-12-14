@@ -14,6 +14,9 @@ export const CARD_KEY = 'card';
 export const CARD_KINDS = ['identity', 'contact', 'preference', 'project', 'date', 'promise', 'other'] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
+export const CARD_PROVENANCES = ['model', 'operator'] as const;
+export type CardProvenance = (typeof CARD_PROVENANCES)[number];
+
 /** The most lines a card holds. */
 export const CARD_MAX_LINES = 40;
 
@@ -49,12 +52,16 @@ const cardLine = z.strictObject({
   done: z.string().optional(),
   /** What it said before, newest first. */
   before: z.array(earlier).optional(),
+  /** Who wrote the line; omitted on cards written before operator edits existed. */
+  provenance: z.enum(CARD_PROVENANCES).optional(),
 });
 
 const callerCard = z.strictObject({ v: z.literal(1), lines: z.array(cardLine) });
 
 export type CardLine = z.infer<typeof cardLine>;
 export type CallerCard = z.infer<typeof callerCard>;
+
+export const isOperatorLine = (line: Pick<CardLine, 'provenance'>): boolean => line.provenance === 'operator';
 
 export const EMPTY_CARD: CallerCard = Object.freeze({ v: 1, lines: [] });
 
@@ -96,7 +103,8 @@ function targetOf(lines: readonly CardLine[], change: CardChange, name: string):
   // A number of a line of another kind is a slip of the model, not a correction.
   if (numbered !== undefined && (change.kind === undefined || change.kind === numbered.kind)) return numbered;
   if (change.kind === undefined) return undefined;
-  const named = lines.filter((line) => line.kind === change.kind && same(line.name, name));
+  const modelLines = lines.filter((line) => !isOperatorLine(line));
+  const named = modelLines.filter((line) => line.kind === change.kind && same(line.name, name));
   if (change.op === 'add' && !ONE_AT_A_TIME.has(change.kind)) {
     return named.find((line) => same(line.value, cleanText(change.value, VALUE_MAX) ?? ''));
   }
@@ -138,12 +146,48 @@ export function applyChanges(card: CallerCard, changes: readonly CardChange[], s
     const name = cleanText(change.name, NAME_MAX) ?? '';
     const target = targetOf(lines, change, name);
     if (target !== undefined) {
+      if (isOperatorLine(target)) {
+        // The model never changes or drops an operator line; a contradicting claim becomes a separate line.
+        if (change.op === 'done') continue;
+        const value = cleanText(change.value, VALUE_MAX);
+        if (value === undefined || same(value, target.value)) continue;
+        const claimKind = change.kind ?? target.kind;
+        const claimName = name === '' ? target.name : name;
+        const existingModel = lines.find(
+          (line) => !isOperatorLine(line) && line.kind === claimKind && same(line.name, claimName),
+        );
+        if (existingModel !== undefined) {
+          const next = changed(existingModel, { ...change, op: 'replace', kind: claimKind, name: claimName }, source);
+          lines = lines.map((line) => (line.id === existingModel.id ? next : line));
+        } else {
+          lines.push({
+            id: lines.reduce((max, line) => Math.max(max, line.id), 0) + 1,
+            kind: claimKind,
+            name: claimName,
+            value,
+            by: cleanText(change.by, BY_MAX) ?? 'the caller',
+            at: source.endedAt,
+            calls: [source.id],
+            provenance: 'model',
+            ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
+          });
+        }
+        continue;
+      }
       const next = changed(target, change, source);
       lines = lines.map((line) => (line.id === target.id ? next : line));
       continue;
     }
     const value = cleanText(change.value, VALUE_MAX);
     if (change.op === 'done' || change.kind === undefined || name === '' || value === undefined) continue;
+    // Do not duplicate an identical operator line.
+    if (
+      lines.some(
+        (line) => isOperatorLine(line) && line.kind === change.kind && same(line.name, name) && same(line.value, value),
+      )
+    ) {
+      continue;
+    }
     lines.push({
       id: lines.reduce((max, line) => Math.max(max, line.id), 0) + 1,
       kind: change.kind,
@@ -152,6 +196,7 @@ export function applyChanges(card: CallerCard, changes: readonly CardChange[], s
       by: cleanText(change.by, BY_MAX) ?? 'the caller',
       at: source.endedAt,
       calls: [source.id],
+      provenance: 'model',
       ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
     });
   }
@@ -178,22 +223,28 @@ function rank(line: CardLine, today: string): number {
   }
 }
 
-/** Takes lines off until the card is within its limits. */
+/** Takes lines off until the card is within its limits. Operator lines are never dropped. */
 export function fitCard(card: CallerCard, today: string): CallerCard {
   const lines = [...card.lines];
   while (lines.length > CARD_MAX_LINES || renderCard({ v: 1, lines }).length > CARD_MAX_CHARS) {
-    let out = 0;
+    let out = -1;
     for (const [i, line] of lines.entries()) {
+      if (isOperatorLine(line)) continue;
+      if (out === -1) {
+        out = i;
+        continue;
+      }
       const worst = lines[out] as CardLine;
       const by = rank(line, today) - rank(worst, today);
       if (by < 0 || (by === 0 && line.at < worst.at)) out = i;
     }
+    if (out === -1) break;
     lines.splice(out, 1);
   }
   return { v: 1, lines };
 }
 
-/** The card without what only these calls said; undefined when nothing of it changes. */
+/** The card without what only these calls said; undefined when nothing of it changes. Operator lines stay. */
 export function withoutCalls(card: CallerCard, calls: ReadonlySet<string>): CallerCard | undefined {
   let touched = false;
   const lines: CardLine[] = [];
@@ -205,11 +256,86 @@ export function withoutCalls(card: CallerCard, calls: ReadonlySet<string>): Call
       continue;
     }
     touched = true;
-    if (left.length === 0) continue;
+    if (left.length === 0 && !isOperatorLine(line)) continue;
     const { before: _before, ...rest } = line;
     lines.push({ ...rest, calls: left, ...(before === undefined || before.length === 0 ? {} : { before }) });
   }
   return touched ? { v: 1, lines } : undefined;
+}
+
+export interface OperatorLineInput {
+  line?: number | undefined;
+  kind?: CardKind | undefined;
+  name?: string | undefined;
+  value: string;
+  on?: string | undefined;
+  done?: string | undefined;
+}
+
+/**
+ * Adds a new operator line or corrects an existing one. Returns `{ card, line }` or `undefined` when
+ * `input.line` does not exist or required fields are blank after cleaning.
+ */
+export function setCardLine(
+  card: CallerCard,
+  input: OperatorLineInput,
+  nowIso: string,
+): { card: CallerCard; line: CardLine } | undefined {
+  const value = cleanText(input.value, VALUE_MAX);
+  if (value === undefined) return undefined;
+  const lines = [...card.lines];
+  if (input.line !== undefined) {
+    const idx = lines.findIndex((l) => l.id === input.line);
+    if (idx === -1) return undefined;
+    const existing = lines[idx] as CardLine;
+    const name = input.name !== undefined ? cleanText(input.name, NAME_MAX) : existing.name;
+    if (name === undefined || name === '') return undefined;
+    const { on: _on, done: _done, before: existingBefore, ...rest } = existing;
+    const nextBefore = same(value, existing.value)
+      ? existingBefore
+      : keepBefore([
+          { value: existing.value, at: existing.at, call: existing.calls[0] ?? '' },
+          ...(existingBefore ?? []),
+        ]);
+    const on = input.on !== undefined ? (isoDay.test(input.on) ? input.on : undefined) : existing.on;
+    const done = input.done !== undefined ? input.done : existing.done;
+    const updated: CardLine = {
+      ...rest,
+      kind: input.kind ?? existing.kind,
+      name,
+      value,
+      by: 'operator',
+      at: nowIso,
+      provenance: 'operator',
+      ...(on !== undefined ? { on } : {}),
+      ...(done !== undefined ? { done } : {}),
+      ...(nextBefore !== undefined && nextBefore.length > 0 ? { before: nextBefore } : {}),
+    };
+    lines[idx] = updated;
+    return { card: { v: 1, lines }, line: updated };
+  }
+  const name = cleanText(input.name, NAME_MAX);
+  if (input.kind === undefined || name === undefined || name === '') return undefined;
+  const created: CardLine = {
+    id: lines.reduce((max, l) => Math.max(max, l.id), 0) + 1,
+    kind: input.kind,
+    name,
+    value,
+    by: 'operator',
+    at: nowIso,
+    calls: [],
+    provenance: 'operator',
+    ...(input.on !== undefined && isoDay.test(input.on) ? { on: input.on } : {}),
+    ...(input.done !== undefined ? { done: input.done } : {}),
+  };
+  lines.push(created);
+  return { card: { v: 1, lines }, line: created };
+}
+
+/** Removes one line by id. Returns `{ card, removed }`. */
+export function removeCardLine(card: CallerCard, lineId: number): { card: CallerCard; removed: boolean } {
+  const lines = card.lines.filter((line) => line.id !== lineId);
+  return { card: { v: 1, lines }, removed: lines.length !== card.lines.length };
 }
 
 /** One line as a model reads it: what it says, who said it and when, and what it said before. */

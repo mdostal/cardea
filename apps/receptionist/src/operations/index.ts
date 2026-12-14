@@ -22,6 +22,7 @@ import {
   channelsListOperation,
 } from './ops/channels.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
+import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
@@ -119,6 +120,7 @@ export const ALL_OPERATIONS = [
   talkVoiceOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...CONTACTS_OPERATIONS,
+  ...CONTACTS_CARD_OPERATIONS,
   ...CONTACTS_LINKS_OPERATIONS,
   ...A2A_OPERATIONS,
   contactsImportOperation,
