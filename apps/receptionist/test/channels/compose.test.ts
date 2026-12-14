@@ -84,7 +84,7 @@ describe('C4.19 connected channels in the running service', () => {
     const findings = JSON.stringify(doctor.json());
     expect(findings).toContain(`${SLUG} ${OTHER}: did not start: `);
     expect(findings).toContain(REFUSED);
-    expect(findings).toContain(`${SLUG} ${CHAT}: running for operator_only.`);
+    expect(findings).toContain(`${SLUG} ${CHAT}: running.`);
 
     // Stopping the service aborts the running channel's signal exactly once.
     await service.close();

@@ -46,6 +46,14 @@ export class FakeTelegram {
     this.#fail = { ...opts.fail };
   }
 
+  /** Refuses every call with this error, or answers again. */
+  refuse(error?: Error): void {
+    for (const method of ['getMe', 'deleteWebhook', 'getUpdates']) {
+      if (error === undefined) delete this.#fail[method];
+      else this.#fail[method] = error;
+    }
+  }
+
   readonly transport: TelegramTransport = {
     call: async (method, payload, signal) => {
       this.calls.push({ method, payload: structuredClone(payload) });

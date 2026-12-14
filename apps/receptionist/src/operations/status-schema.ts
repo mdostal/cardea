@@ -16,7 +16,7 @@ export const statusEntry = z.strictObject({
     .array(
       z.strictObject({
         adapter: z.string(),
-        state: z.enum(['running', 'failed', 'not_started']),
+        state: z.enum(['running', 'connecting', 'failed', 'not_started']),
         reason: z.string().optional(),
       }),
     )

@@ -227,6 +227,7 @@ function createSlackBoundaryChannel(options: SlackChatSdkConfig): ChatSdkChannel
 
         // Socket mode: connect and reconnect with exponential backoff on drop
         let attempt = 0;
+        state = 'reconnecting';
         while (!localAbort.signal.aborted && !disposed) {
           try {
             const closed = new Promise<void>((resolve) => {

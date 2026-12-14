@@ -20,7 +20,8 @@ import type { ConversationEventBus } from '../events/bus.js';
 import { channelProblem } from '../settings/channels.js';
 import { type Audience, type ChannelEntry, TEXT_LIMITS, type TextLimits } from '../settings/schema.js';
 
-export type ChannelState = 'running' | 'failed' | 'not_started';
+/** `connecting` is a channel that is started and has no connection to its platform: it keeps trying. */
+export type ChannelState = 'running' | 'connecting' | 'failed' | 'not_started';
 
 /** One connected channel as `status`, `doctor` and `channels.list` show it. */
 export interface ConnectedChannelView {
@@ -43,6 +44,8 @@ export interface ChannelInstance {
   notify?(notice: { text: string }): Promise<void>;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
+  /** Its connection to the platform, for an adapter that keeps one: `stopped` is one it gave up. */
+  status?(): 'running' | 'reconnecting' | 'stopped';
 }
 
 /** The settings this module reads, as stored now. */
@@ -100,8 +103,10 @@ export interface ConnectedChannels {
 interface Held {
   entry: ChannelEntry;
   audience: Audience;
-  state: ChannelState;
+  state: Exclude<ChannelState, 'connecting'>;
   reason?: string;
+  /** What the adapter last reported while it had no connection: why, most often. */
+  trouble?: string;
   instance?: ChannelInstance;
   abort?: AbortController;
   running?: Promise<void>;
@@ -114,6 +119,14 @@ const DEFAULT_LIMITS = Object.fromEntries(
   Object.entries(TEXT_LIMITS).map(([key, bound]) => [key, bound.default]),
 ) as TextLimits;
 
+const REASON_MAX = 200;
+/** An error's own message on one line, for a person to read. */
+const reasonOf = (error: unknown): string =>
+  String((error as Error)?.message ?? error)
+    .replace(/[\p{C}\s]+/gu, ' ')
+    .trim()
+    .slice(0, REASON_MAX);
+
 /** The stored `text` settings under the names the runner uses. */
 const runnerLimits = (text: TextLimits): TextChannelLimits => ({
   idleMinutes: text.idle_minutes,
@@ -125,6 +138,21 @@ const runnerLimits = (text: TextLimits): TextChannelLimits => ({
 function isInstance(value: unknown): value is ChannelInstance {
   const v = value as Partial<ChannelInstance> | null;
   return typeof v?.run === 'function' && typeof v.dispose === 'function';
+}
+
+/** An adapter that keeps no connection to lose has no `status`, and is connected as long as it runs. */
+const connectionOf = (item: Held) => item.instance?.status?.() ?? 'running';
+
+/** The state a person is told, which for a started channel is the state of its connection. */
+function shown(item: Held): { state: ChannelState; reason?: string } {
+  const started = item.state === 'running' && item.stopping === undefined;
+  const connection = started ? connectionOf(item) : 'running';
+  if (connection === 'running') {
+    return { state: item.state, ...(item.reason === undefined ? {} : { reason: item.reason }) };
+  }
+  if (connection === 'stopped')
+    return { state: 'failed', reason: item.trouble ?? `${item.entry.id} stopped by itself` };
+  return { state: 'connecting', ...(item.trouble === undefined ? {} : { reason: item.trouble }) };
 }
 
 /** The text channels of one receptionist. Nothing starts until the first `sync()`. */
@@ -168,7 +196,10 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         ...(deps.peers === undefined ? {} : { peers: deps.peers }),
         ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: item.entry.id } }),
-        onError: (error) => warn(error, 'a text channel could not deliver or record'),
+        onError: (error) => {
+          if (connectionOf(item) !== 'running') item.trouble = reasonOf(error);
+          warn(error, 'a text channel could not deliver or record');
+        },
       };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
@@ -266,6 +297,8 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         continue;
       }
       item.audience = entry.audience;
+      // What was wrong before it connected says nothing about the next time.
+      if (connectionOf(item) === 'running') delete item.trouble;
       // New settings restart the channel with them; so does an entry still stored after its channel
       // was stopped on its own (a disconnect that then changed nothing).
       const stoppedAlone = item.stopping !== undefined && item.state === 'not_started';
@@ -286,8 +319,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         id: item.entry.id,
         kind: channelKind(deps.registry, item.entry.id),
         audience: item.audience,
-        state: item.state,
-        ...(item.reason === undefined ? {} : { reason: item.reason }),
+        ...shown(item),
         sessionsToday: item.sessions.day === day ? item.sessions.count : 0,
       }));
     },

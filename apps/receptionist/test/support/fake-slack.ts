@@ -80,6 +80,11 @@ export class FakeSlackHarness {
     },
   };
 
+  /** Refuses the next connections with this error, or accepts them again. */
+  refuse(error?: Error): void {
+    this.failConnect = error;
+  }
+
   /** Simulates a socket drop (C4.44). */
   dropSocket(reason = 'connection_reset'): void {
     const close = this.onClose;

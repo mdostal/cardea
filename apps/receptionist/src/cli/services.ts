@@ -13,6 +13,7 @@ import {
   type ReceptionistRuntime,
   type StoredSettingsAccess,
 } from '../core/receptionist-runtime.js';
+import { withRunningService } from '../core/service-view.js';
 import type { StartHook } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
 import { createLogger, type Logger } from '../log/logger.js';
@@ -80,7 +81,7 @@ export interface CliWiring {
 export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams = {}): CliWiring {
   const mechanism = mechanismFor(env, seams);
   return {
-    services: instanceServices(env, mechanism),
+    services: withRunningService(instanceServices(env, mechanism)),
     registry: mechanism.registry,
     collect: (answers, scope) =>
       collectAnswers({
