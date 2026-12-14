@@ -80,6 +80,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'calendar       -               -',
         'email          -               -',
         'translation    -               -',
+        'embeddings     -               -',
         '',
       ].join('\n'),
     );
