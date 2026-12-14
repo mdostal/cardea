@@ -194,6 +194,58 @@ export interface LiveCallSummary {
   forward_target: { id: string; label: string } | null;
 }
 
+/** The states a meeting is stored in. */
+export type MeetingState =
+  | 'held'
+  | 'scheduled'
+  | 'declined'
+  | 'joining'
+  | 'in_meeting'
+  | 'ended'
+  | 'missed'
+  | 'cancelled'
+  | 'skipped'
+  | 'failed';
+
+/**
+ * One meeting as `meetings.list` returns it. `title` and `organiser` are marked fields: the API moves
+ * them to `untrusted` (`meetings[<i>].title`, ...).
+ */
+export interface MeetingRow {
+  id: string;
+  /** `operator`: you had it joined by hand, so it has no title and no organiser. */
+  origin: 'invitation' | 'operator';
+  starts_at: string;
+  ends_at: string;
+  state: MeetingState;
+  reason: string | null;
+  platform: string;
+  way_in: 'link' | 'dial_in' | 'both' | 'none';
+  /** The joiner that was tried last, by its adapter id. */
+  joiner: string | null;
+  title?: string | null;
+  organiser?: string | null;
+}
+
+/** `meetings.show`: one meeting with its history; its way in is masked. */
+export interface MeetingRecord extends MeetingRow {
+  link: string | null;
+  number: string | null;
+  history: { state: MeetingState; reason: string | null; at: string }[];
+}
+
+export interface MeetingRef {
+  slug: string;
+  id: string;
+}
+
+/** What approving, declining, joining and leaving answer. */
+export interface MeetingActed {
+  id: string;
+  state: MeetingState;
+  changed: boolean;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
@@ -220,6 +272,19 @@ export interface Operations {
   'messages.mark_read': {
     input: { slug: string; id: string };
     output: { id: string; read_at: string; changed: boolean };
+  };
+  'meetings.list': { input: { slug: string; limit?: number }; output: { meetings: MeetingRow[] } };
+  'meetings.show': { input: MeetingRef; output: { meeting: MeetingRecord } };
+  'meetings.approve': { input: MeetingRef; output: MeetingActed };
+  'meetings.decline': { input: MeetingRef; output: MeetingActed };
+  /** A link, or a number and its digits, in one text. */
+  'meetings.join': { input: { slug: string; way_in: string }; output: MeetingActed };
+  'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
+  /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
+  'meetings.open': { input: MeetingRef; output: { id: string } };
+  'meetings.sync': {
+    input: { slug: string };
+    output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
   };
   'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
   'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };

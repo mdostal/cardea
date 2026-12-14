@@ -1033,6 +1033,88 @@ textarea.field {
   align-self: flex-start;
 }
 
+/* meetings screen and the meeting bar of the live panel (j3-meetings-ui) */
+.meetings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.meeting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.meeting p,
+.meeting-bar p {
+  margin: 0;
+}
+
+.meeting-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.meeting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.meeting-actions .btn {
+  padding: var(--space-2) var(--space-4);
+}
+
+.meeting-actions .btn[aria-disabled="true"],
+.meeting-top .btn[aria-disabled="true"],
+.meeting-join .btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.meeting-details {
+  flex-basis: 100%;
+}
+
+.meeting-details ol {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+}
+
+.meeting-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+
+.meeting-said {
+  flex: 1 1 200px;
+}
+
+.meeting-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+  background: var(--color-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-medium);
+}
+
+.setting-command {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
 /* setup wizard and settings (ui-wizard-settings) */
 .dots {
   display: flex;
@@ -1156,7 +1238,7 @@ textarea.field {
 }
 
 /* the panel itself says that a call is on, so the alert is only announced there */
-.shell:has(.takeover) .call-alert {
+.shell:has(.takeover) .call-alert:not(.meeting-alert) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1165,6 +1247,6 @@ textarea.field {
   white-space: nowrap;
 }
 
-.shell:has(.takeover) .call-alert > :not(p) {
+.shell:has(.takeover) .call-alert:not(.meeting-alert) > :not(p) {
   display: none;
 }
