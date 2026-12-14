@@ -46,7 +46,9 @@ export type Notify = Expect<
   Equal<NonNullable<MessageChannelParts['notify']>, (notice: { text: string }) => Promise<void>>
 >;
 export type Limits = Expect<Equal<MessageChannelParts['limits'], { readonly maxTextLength: number }>>;
-export type IdentityKeys = Expect<Equal<keyof MessageChannelParts['identity'], 'kind' | 'assurance' | 'selfPairing'>>;
+export type IdentityKeys = Expect<
+  Equal<keyof MessageChannelParts['identity'], 'kind' | 'assurance' | 'selfPairing' | 'normalise'>
+>;
 
 // Inbound events: message, edited, deleted; only a message carries text.
 export type InboundTypes = Expect<Equal<InboundEvent['type'], 'message' | 'edited' | 'deleted'>>;

@@ -13,6 +13,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Calls | `cardea.db` | times, channel, outcome, the model's summary |
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
+| Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
 | Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
 
@@ -31,6 +32,7 @@ The command shows how much it found, then asks. It cannot be undone and `--yes` 
 It erases the contact with its notes and interactions, remembered calls, calls with their transcripts and events, messages, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
+- **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.
 - **People who share a number are erased together.** Cardea cannot tell them apart.
 - **The memory adapter goes first.** If the adapter you chose cannot erase one person, the command refuses and changes nothing.
 - **It can be run again.** If the carrier or an external memory system cannot be reached half way, the command says so and the next run finishes the work.
