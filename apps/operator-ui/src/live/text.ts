@@ -133,6 +133,11 @@ export function clock(ms: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 }
 
+/** Where a conversation runs: the phone, or which text channel. */
+export function channelText(channel: { id: string; kind: string }): string {
+  return channel.kind === 'live' ? 'phone' : `${channel.kind} on ${channel.id}`;
+}
+
 /** The short form of a session id for the header and the switcher. */
 export function shortId(id: string): string {
   return id.length > 10 ? `…${id.slice(-8)}` : id;

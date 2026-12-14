@@ -28,7 +28,7 @@ Public booking links (`cal.com/...`, Calendly, embedded site widgets) have an as
 
 ## What Cardea does
 
-1. **Takes the first call 100% (phone calls first, then meetings; text channels later, D21 and D32).** Callers and visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
+1. **Takes the first call 100% (phone calls, meetings and text channels, D21 and D32).** Callers and visitors talk to Cardea instead of seeing an ungated calendar picker. She greets them warmly, clarifies what they need, and gathers concrete scope, company context, and referral provenance.
 2. **Resolves provenance & trust in seconds.** Cross-checks **Rolodex** (contacts/clients/VIPs), **Suada** (sales/lead pipeline), **GigRadar** (job/recruiter pipeline), **Mnemosyne** (prior memory), and allow/blocklists. Known clients, warm referrals, and active pipeline contacts fast-track immediately.
 3. **Runs automated OSINT & fit vetting on strangers.** Inspects domain registration age (RDAP), DNS/MX alignment, live company site footprint, claimed vs. actual business model, and cold-pitch / reseller / mismatch red flags.
 4. **Enforces a 5-way routing policy.**
@@ -99,7 +99,7 @@ On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs
 
 ## First run
 
-[`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits. [`docs/first-meeting.md`](docs/first-meeting.md) goes on from there to the first meeting it joins from a calendar invitation.
+[`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits. [`docs/first-meeting.md`](docs/first-meeting.md) goes on from there to the first meeting it joins from a calendar invitation. To let people write to it as well, connect a text channel with `cardea channels connect <slug> channel.telegram` (or `channel.slack`, `channel.discord`): [the short path](docs/first-receptionist.md#5-add-a-text-channel).
 
 `cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
 
@@ -183,7 +183,7 @@ Where the service listens:
 
 Loopback publishing rule: the operator listener is for the operator's own machine. Keep `CARDEA_HOST` on loopback. `CARDEA_HOST=0.0.0.0` is accepted for running inside a container, and there the port must be published to the host's loopback only (`127.0.0.1:8752:8752`), never to the internet. The operator API is never served on the public listener.
 
-The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel): then it starts by itself on `127.0.0.1:8753`, or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
+The public listener is a separate listener on its own port. It is off unless a ready receptionist's settings name an adapter with public routes (the phone channel, Slack with webhooks, other agents): then it starts by itself on `127.0.0.1:8753`, or where `CARDEA_PUBLIC_HOST` and `CARDEA_PUBLIC_PORT` say. It serves those routes under opaque route ids and answers every other path with the same 404 (see `docs/adapters.md`), and each start with it on writes a `public_listener_enabled` row to `system_audit` and a log line before any port opens. The two listeners never share a port: equal ports are refused at startup.
 
 ## Doctor
 
@@ -338,7 +338,7 @@ Then, when you need them: the people you know, from a CSV or vCard file (`cardea
 
 Every operator action is registered once in `apps/receptionist/src/operations/index.ts` and exposed through three thin surfaces: the `cardea` CLI, the operator HTTP API under `/api/v1/` (`POST /api/v1/operations/<name>`, `GET /api/v1/status`, `GET /api/v1/openapi.json`, `GET /api/v1/events/stream`) and the MCP server (`cardea mcp` over stdio, or `/mcp` when `CARDEA_MCP_HTTP=1`). All control surfaces live on the operator listener or stdio only, never on the public listener, and a parity test keeps them in step. See [`docs/control-surfaces.md`](docs/control-surfaces.md) for curl examples, scopes, the untrusted-data envelope, approval-required operations (`cardea approve`), the exclusion list and environment variables.
 
-[`docs/channels.md`](docs/channels.md) covers text channels on a receptionist: connecting one (approved and given its secrets at the terminal), who it answers (`operator_only` or `guests`), disconnecting it, the notices it sends the operator, its limits and what leaves the machine.
+[`docs/channels.md`](docs/channels.md) covers text channels on a receptionist: connecting one (approved and given its secrets at the terminal), who it answers (`operator_only` or `guests`), disconnecting it, the notices it sends the operator, its limits and what leaves the machine. [`docs/a2a.md`](docs/a2a.md) covers other agents.
 
 [`docs/response-rules.md`](docs/response-rules.md) covers answering callers' questions from your public knowledge: the switches, the never-say list, who may change them and the known limits.
 

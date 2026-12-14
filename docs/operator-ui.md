@@ -203,7 +203,9 @@ and `stored` (`false` when the line is not kept, for example after recording sto
   drop therefore never doubles a line.
 - **Header**: a running timer (`role="timer"`, stopped at the call's end), the caller through
   `UntrustedText` inline, the short call id, the channel and the monitor line ("monitor ok" or the last
-  verdict in words). Once the call ended it also says how it was recorded.
+  verdict in words). Once the call ended it also says how it was recorded. A conversation on a text
+  channel is shown like a call, with `message on` and the channel's id where a call says `phone`; so is
+  its line at the top of the call list.
 - **Transcript**: an `ol` with `role="log"` and `aria-live="polite"`. Caller lines go through
   `UntrustedText` ("Caller, untrusted data"); Cardea's and the operator's lines are plain text nodes.
   Decisions, forwards, messages, recording and takeover changes show as short event lines. A line the
