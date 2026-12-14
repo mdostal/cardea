@@ -299,13 +299,19 @@ const meetings = z.strictObject({
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
-    .max(MEETING_OPENING_LINE_MAX, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
+    .max(
+      MEETING_OPENING_LINE_MAX,
+      `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`,
+    )
     .regex(SINGLE_LINE, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
     .optional(),
   display_name: z
     .string()
     .min(1, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
-    .max(MEETING_DISPLAY_NAME_MAX, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
+    .max(
+      MEETING_DISPLAY_NAME_MAX,
+      `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`,
+    )
     .regex(SINGLE_LINE, `meetings.display_name must be 1 to ${MEETING_DISPLAY_NAME_MAX} characters on one line`)
     .optional(),
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),

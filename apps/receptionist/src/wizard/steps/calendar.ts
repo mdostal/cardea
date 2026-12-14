@@ -113,8 +113,7 @@ export function invitationsFrom(answers: Answers): InvitationsChoice | undefined
   const select = MEETING_SELECT.find((value) => value === answers[INVITATIONS_SELECT_KEY]);
   if (select === undefined) return undefined;
   const rawOpening = typeof answers[OPENING_LINE_KEY] === 'string' ? answers[OPENING_LINE_KEY].trim() : '';
-  const opening_line =
-    rawOpening !== '' && rawOpening !== DEFAULT_MEETING_OPENING_LINE ? rawOpening : undefined;
+  const opening_line = rawOpening !== '' && rawOpening !== DEFAULT_MEETING_OPENING_LINE ? rawOpening : undefined;
   return {
     select,
     ...(asksForAddress(answers) ? { invite_address: addressOf(answers[INVITE_ADDRESS_KEY]) } : {}),

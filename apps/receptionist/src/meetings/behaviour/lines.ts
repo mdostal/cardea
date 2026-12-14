@@ -19,8 +19,7 @@ export interface MeetingNames {
 }
 
 /** The default opening line template, shown as the suggestion in the wizard. */
-export const DEFAULT_MEETING_OPENING_LINE =
-  'Hello, this is {name}, an AI assistant answering for {answers_for}.';
+export const DEFAULT_MEETING_OPENING_LINE = 'Hello, this is {name}, an AI assistant answering for {answers_for}.';
 
 /** Fills `{name}` and `{answers_for}` in an opening line template. */
 export function renderOpeningLine(template: string, { receptionistName, answersFor }: MeetingNames): string {
@@ -40,10 +39,7 @@ function keptLine({ notes, audio }: Kept): string {
 }
 
 /** Says the opening line (operator's or default) followed by what is kept. Repeated for whoever joins later. */
-export function meetingAnnouncement(
-  names: MeetingNames,
-  kept: Kept = { notes: true, audio: false },
-): string {
+export function meetingAnnouncement(names: MeetingNames, kept: Kept = { notes: true, audio: false }): string {
   const intro =
     names.openingLine !== undefined
       ? renderOpeningLine(names.openingLine, names)

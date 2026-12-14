@@ -163,9 +163,12 @@ const acted = (result: MeetingActionResult) => {
   return { id, state, changed };
 };
 
-async function assertMcpMayJoin(ctx: OperationContext, slug: string): Promise<void> {
+async function assertMcpMayJoin(
+  ctx: OperationContext,
+  slug: Parameters<OperationContext['services']['showSettings']>[1],
+): Promise<void> {
   if (ctx.via !== 'mcp') return;
-  const shown = await ctx.services.settings?.showSettings(ctx.home, slug as Parameters<NonNullable<typeof ctx.services.settings>['showSettings']>[1]);
+  const shown = await ctx.services.showSettings?.(ctx.home, slug);
   if (shown?.ok) {
     const entry = shown.settings.find((s) => s.setting === 'meetings.ai_clients_may_join');
     if (entry?.value === false) {

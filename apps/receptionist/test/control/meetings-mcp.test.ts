@@ -11,15 +11,13 @@ import { protectedBlockOf } from '../../src/settings/protected.js';
 
 function makeServices(aiClientsMayJoin: boolean) {
   return {
-    settings: {
-      showSettings: async (_home: HomePath, slug: string) => ({
-        ok: true as const,
-        receptionist: slug,
-        revision: 1,
-        settings: [{ setting: 'meetings.ai_clients_may_join', value: aiClientsMayJoin }],
-        adapters: [],
-      }),
-    },
+    showSettings: async (_home: HomePath, slug: string) => ({
+      ok: true as const,
+      receptionist: slug,
+      revision: 1,
+      settings: [{ setting: 'meetings.ai_clients_may_join', value: aiClientsMayJoin }],
+      adapters: [],
+    }),
     meetings: {
       list: async () => [],
       show: async () => undefined,
@@ -55,8 +53,20 @@ function makeServices(aiClientsMayJoin: boolean) {
       }),
       secretFields: () => [],
       joinerSetup: async () => ({ ok: true as const, settings: {} }),
-      addJoiner: async () => ({ ok: true as const, receptionist: 'studio', setting: 'meetings.joiners', changed: true, revision: 1 }),
-      removeJoiner: async () => ({ ok: true as const, receptionist: 'studio', setting: 'meetings.joiners', changed: true, revision: 1 }),
+      addJoiner: async () => ({
+        ok: true as const,
+        receptionist: 'studio',
+        setting: 'meetings.joiners',
+        changed: true,
+        revision: 1,
+      }),
+      removeJoiner: async () => ({
+        ok: true as const,
+        receptionist: 'studio',
+        setting: 'meetings.joiners',
+        changed: true,
+        revision: 1,
+      }),
     },
   };
 }

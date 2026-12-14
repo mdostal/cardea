@@ -33,6 +33,7 @@ export async function inviteRig(opts: InviteRigOptions = {}) {
   const store = createMeetingStore(db, now);
   const calendar = opts.calendar ?? calendarDouble();
   let meetings: SettingsDocument['meetings'] = {
+    auto_join: 'trusted_organisers',
     invite_address: DESK,
     trusted_organisers: [HOST],
     joiners: [{ id: JOINER, settings: {} }],
