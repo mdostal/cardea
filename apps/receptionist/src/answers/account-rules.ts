@@ -1,7 +1,6 @@
 // The `response_rules.accounts` block (memory and rules plan 4.6, 4.8, 4.12): which account keys an
 // `internal-call-centre` receptionist may read for the caller on the line, and the minimum contact
 // assurance required. Pure: reads and writes nothing.
-import { MEMORY_KEY_MAX_CHARS } from '@cardea/conversation';
 import { z } from 'zod';
 
 export const ACCOUNTS_BLOCK = 'accounts';
@@ -13,12 +12,14 @@ export type AccountAssurance = (typeof ACCOUNT_ASSURANCES)[number];
 
 /** Maximum number of allowed account keys in `response_rules.accounts.keys`. */
 export const ACCOUNT_KEYS_MAX = 20;
+/** Matches `MEMORY_KEY_MAX_CHARS` from the memory contract. */
+export const ACCOUNT_KEY_MAX_CHARS = 256;
 
 export const accountKeySchema = z
   .string()
   .trim()
-  .min(1, `an account key must be 1 to ${MEMORY_KEY_MAX_CHARS} characters`)
-  .max(MEMORY_KEY_MAX_CHARS, `an account key must be 1 to ${MEMORY_KEY_MAX_CHARS} characters`)
+  .min(1, `an account key must be 1 to ${ACCOUNT_KEY_MAX_CHARS} characters`)
+  .max(ACCOUNT_KEY_MAX_CHARS, `an account key must be 1 to ${ACCOUNT_KEY_MAX_CHARS} characters`)
   .regex(/^[^\p{Cc},]*$/u, 'an account key must be one line of text with no ","');
 
 export const accountKeysSchema = z

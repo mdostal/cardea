@@ -54,7 +54,8 @@ export const memoryAccountSetOperation: Operation<typeof setInput, typeof setOut
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  approvalRequired: true,
+  approvalRequiredWhen: () => true,
+  approvalRequiredWhenLabel: 'writes a per-caller account record',
   confirm: {
     required: () => true,
     describe: (input) => `Set account key "${input.key}" for a caller on ${input.slug}.`,

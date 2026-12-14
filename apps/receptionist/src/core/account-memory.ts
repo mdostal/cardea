@@ -12,6 +12,7 @@ import {
   sanitiseText,
 } from '../knowledge/contact-import/parse.js';
 import { KnowledgeRefusal } from '../knowledge/service.js';
+import { readSettings } from '../settings/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import { storeForScopeStorage } from '../store/storage.js';
@@ -89,11 +90,9 @@ export async function openAccountMemory(
     };
 
     const configuredKeys = async (): Promise<readonly string[]> => {
-      const row = await store.getMeta('settings');
-      if (typeof row !== 'string') return [];
       try {
-        const parsed = JSON.parse(row) as { response_rules?: unknown };
-        return accountRulesOf(parsed.response_rules)?.keys ?? [];
+        const { document } = await readSettings(store);
+        return accountRulesOf(document.response_rules)?.keys ?? [];
       } catch {
         return [];
       }
