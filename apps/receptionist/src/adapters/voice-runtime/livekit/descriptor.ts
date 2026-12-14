@@ -143,7 +143,9 @@ function executable(path: string): boolean {
 async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDescriptorOptions, 'rooms'>>) {
   const findings: DoctorFinding[] = [];
   const id = LIVEKIT_RUNTIME_ID;
-  const configured = await opts.serverBinaryFor(ctx.scopeId);
+  // Nothing in this version downloads the server: the fix is what `cardea talk --voice` reads.
+  const own = 'install livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path';
+  const configured = ctx.env('CARDEA_LIVEKIT_SERVER') || (await opts.serverBinaryFor(ctx.scopeId));
   if (typeof configured === 'string' && configured !== '') {
     findings.push(
       existsSync(configured) && executable(configured)
@@ -151,7 +153,7 @@ async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDes
         : {
             level: 'fail',
             message: `${id}: the livekit-server at ${configured} is missing or not executable`,
-            fix: 'Install livekit-server there, or run `cardea init` and choose another path or the pinned download.',
+            fix: 'Install livekit-server there, or set CARDEA_LIVEKIT_SERVER to the absolute path of another one.',
           },
     );
   } else {
@@ -161,19 +163,19 @@ async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDes
       findings.push({
         level: 'fail',
         message: `${id}: livekit-server ${opts.pins.version} has no pinned release for ${opts.platform}-${opts.arch}`,
-        fix: 'Install livekit-server yourself and run `cardea init` to set its path (serverBinary).',
+        fix: `For voice in a browser, ${own}.`,
       });
     } else if (!existsSync(target)) {
       findings.push({
         level: 'fail',
         message: `${id}: the pinned livekit-server ${opts.pins.version} is not installed`,
-        fix: 'Run `cardea init` and choose to download the pinned livekit-server.',
+        fix: `For voice in a browser, put that release at ${target}, or ${own}.`,
       });
     } else if (sha256(readFileSync(target)) !== pin.binarySha256) {
       findings.push({
         level: 'fail',
         message: `${id}: the installed livekit-server does not match its pinned SHA-256`,
-        fix: 'Run `cardea init` and download the pinned livekit-server again.',
+        fix: `Put the ${opts.pins.version} release at ${target} again, or ${own}.`,
       });
     } else {
       findings.push({
@@ -188,7 +190,7 @@ async function doctorFindings(ctx: DoctorContext, opts: Required<Omit<LiveKitDes
       : {
           level: 'fail',
           message: `${id}: no speech key (${SPEECH_KEY_SECRET}) is set`,
-          fix: 'Run `cardea init` and enter an OpenAI API key for speech, or copy the model key.',
+          fix: `Run \`cardea settings wizard ${ctx.scopeId} voice_runtime\` and enter an OpenAI API key for speech, or copy the model key.`,
         },
   );
   return findings;

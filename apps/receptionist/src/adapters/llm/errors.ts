@@ -28,7 +28,7 @@ export function toLlmError(adapterId: string, failure: LlmFailure): LlmError {
     case 'invalid_output':
       return new LlmError('invalid_output', true, `${adapterId}: the model answer did not match the expected shape`);
     case 'no_key':
-      return new LlmError('auth', false, `${adapterId}: no API key is set; run \`cardea init\` to enter one`);
+      return new LlmError('auth', false, `${adapterId}: no API key is set`);
   }
 }
 

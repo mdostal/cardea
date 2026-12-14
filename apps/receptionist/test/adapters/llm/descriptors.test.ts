@@ -78,7 +78,7 @@ describe('llm descriptors', () => {
         expect(missing).toEqual([
           expect.objectContaining({
             level: 'fail',
-            fix: expect.stringMatching(/^Run `cardea init` and enter an? .+ API key/),
+            fix: expect.stringMatching(/^Run `cardea settings wizard \S+ llm` and enter an? .+ API key/),
           }),
         ]);
       }
