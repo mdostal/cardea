@@ -89,9 +89,8 @@ function makeSemanticEmbedder(model = 'embeddings.openai:text-embedding-3-small'
 }
 
 const makeTurn = (text: string): Turn => ({
-  id: 'turn-1',
   role: 'party',
-  parts: [{ type: 'text', text }],
+  parts: [{ type: 'text', text, origin: 'party' }],
   at: '2026-09-10T10:00:00.000Z',
 });
 

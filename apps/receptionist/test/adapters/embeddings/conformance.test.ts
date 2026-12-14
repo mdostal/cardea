@@ -122,7 +122,7 @@ function buildAdapter(c: AdapterCase, mode: 'ok' | 'http500' | 'http401' | 'netw
   return createAiSdkEmbeddings({
     providerId: c.providerId,
     model: c.model,
-    ...(c.keyRequired ? { apiKey: new Secret('test-key-not-real') } : {}),
+    ...(c.keyRequired ? { apiKey: Secret.of('test-key-not-real') } : {}),
     ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}),
     fetchImpl: makeFakeFetch(c.providerId, mode),
   });
@@ -206,12 +206,18 @@ describe('M6.53 embeddings adapter conformance', () => {
         expect(c.descriptor.capability).toBe('embeddings');
         const withKey = await c.descriptor.doctor({
           scopeId: 'studio',
+          displayName: 'Studio',
+          dir: '/tmp',
+          env: () => undefined,
           hasSecret: async () => true,
         });
         expect(withKey[0]?.level).toBe('ok');
 
         const withoutKey = await c.descriptor.doctor({
           scopeId: 'studio',
+          displayName: 'Studio',
+          dir: '/tmp',
+          env: () => undefined,
           hasSecret: async () => false,
         });
         expect(withoutKey[0]?.level).toBe(c.keyRequired ? 'fail' : 'note');
