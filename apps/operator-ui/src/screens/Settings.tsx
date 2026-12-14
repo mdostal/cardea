@@ -5,6 +5,9 @@
 // screen shows the pending approval, and the value shown stays the one in force. "Reconfigure" opens
 // the wizard for one capability; adapters change there, never by name here.
 //
+// A protected meeting setting is stricter: it is shown with the command that changes it and has no
+// control at all (j3-meetings-ui), since it decides what an outsider's invitation can do.
+//
 // The same route carries the browser wizard: `/settings/setup` sets up a new receptionist and
 // `/settings/reconfigure/<capability>` reconfigures one capability of the selected one.
 import { useCallback, useEffect, useState } from 'react';
@@ -16,6 +19,7 @@ import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { isTerminalOnly, terminalCommands } from '../settings/meetings';
 import { groupOf, isProtected, PROTECTED_NOTE } from '../settings/protected';
 import { APPROVALS_PATH, WAITING } from '../wizard/Review';
 import { Wizard } from '../wizard/Wizard';
@@ -124,6 +128,30 @@ function SettingRow({
   );
 }
 
+/** A setting only a person at the terminal changes: its value and the command, and nothing to press. */
+function TerminalRow({ slug, name, value }: { slug: string; name: string; value: Value | null }) {
+  return (
+    <li className="setting" data-setting={name} data-protected="yes">
+      <div className="setting-h">
+        <span className="setting-name">{name}</span>
+        <span className="setting-value" data-value>
+          {value === null ? '-' : String(value)}
+        </span>
+        <span className="lock" title="Changed at the terminal only">
+          <span aria-hidden="true">🔒</span>
+          <span className="sr-only">Protected: changed at the terminal only</span>
+        </span>
+      </div>
+      <p className="small muted">At the terminal:</p>
+      {terminalCommands(slug, name).map((command) => (
+        <p key={command} className="setting-command">
+          <code>{command}</code>
+        </p>
+      ))}
+    </li>
+  );
+}
+
 type Loaded =
   | { kind: 'loading' }
   | { kind: 'failed' }
@@ -174,17 +202,21 @@ function ReceptionistSettings({ slug }: { slug: string }) {
         <section key={group} className="card settings-group" aria-label={group} data-group={group}>
           <h2>{group}</h2>
           <ul className="settings">
-            {rows.map((row) => (
-              <SettingRow
-                key={row.setting}
-                name={row.setting}
-                value={row.value}
-                locked={isProtected(row.setting)}
-                save={saving((value, confirm) =>
-                  client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
-                )}
-              />
-            ))}
+            {rows.map((row) =>
+              isTerminalOnly(row.setting) ? (
+                <TerminalRow key={row.setting} slug={slug} name={row.setting} value={row.value} />
+              ) : (
+                <SettingRow
+                  key={row.setting}
+                  name={row.setting}
+                  value={row.value}
+                  locked={isProtected(row.setting)}
+                  save={saving((value, confirm) =>
+                    client.call('settings.set', { slug, key: row.setting, value }, { confirm }),
+                  )}
+                />
+              ),
+            )}
           </ul>
         </section>
       ))}

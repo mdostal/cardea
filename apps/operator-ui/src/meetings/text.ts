@@ -1,0 +1,150 @@
+// Words for meetings, from trusted codes only: states, reasons, platforms and ways in. A title, an
+// organiser or anything else an invitation says never passes through here; it goes through
+// `UntrustedText`. `test/contract/meetings.test.ts` checks that every code of the server has its words.
+import { OperationError } from '../api/client';
+import type { MeetingRow } from '../api/operations';
+import { words } from '../live/text';
+
+export const STATES: Record<string, string> = {
+  held: 'Waiting for you',
+  scheduled: 'Will be joined',
+  joining: 'Joining',
+  in_meeting: 'In the meeting',
+  ended: 'Over',
+  missed: 'Missed',
+  cancelled: 'Cancelled',
+  skipped: 'Not joined',
+  declined: 'Declined',
+  failed: 'Did not work',
+  // Told by events only, never stored.
+  waiting: 'Waiting to be let in',
+  operator_asked: 'Asking you to come',
+  left: 'Left the meeting',
+};
+
+export const REASONS: Record<string, string> = {
+  // why it is joined, held or kept out of
+  trusted_organiser: 'the organiser is on your list',
+  unknown_organiser: 'the organiser is not on your list',
+  auto_join_off: 'joining by itself is turned off',
+  no_way_in: 'it has no link or number that this receptionist can use',
+  number_not_allowed: 'this receptionist may not call its number',
+  daily_cap: 'the day already has as many meetings as it may join',
+  busy: 'another meeting is at the same time',
+  too_late: 'it had started too long ago',
+  cancelled: 'the organiser cancelled it',
+  // why it did not get in
+  not_admitted: 'nobody let it in',
+  locked: 'the meeting was locked',
+  sign_in_required: 'the meeting asks for a sign-in',
+  unreachable: 'the meeting could not be reached',
+  bad_target: 'the link or the number does not work',
+  provider_error: 'the joining service failed',
+  // why it left
+  outcome: 'the conversation was finished',
+  scheduled_end: 'its time was over',
+  max_minutes: 'it stayed as long as it may',
+  silent: 'nothing was said for too long',
+  asked_to_leave: 'somebody asked it to leave',
+  operator: 'you had it leave',
+  handed_over: 'you took over in the meeting',
+  drain: 'Cardea was stopping',
+  removed: 'somebody removed it',
+  ended: 'the meeting ended',
+  lost: 'the connection was lost',
+};
+
+/** The reasons that read differently in one state. */
+const IN_STATE: Record<string, string> = {
+  'scheduled operator': 'you let it in',
+  'declined operator': 'you said no',
+  'ended cancelled': 'stopped before it was in',
+  'left cancelled': 'stopped before it was in',
+};
+
+export const stateText = (state: string): string => words(state, STATES);
+
+/** Why a meeting is in its state, or empty when nothing says so. */
+export const reasonText = (state: string, reason: string | null | undefined): string =>
+  reason ? (IN_STATE[`${state} ${reason}`] ?? words(reason, REASONS)) : '';
+
+export const PLATFORMS: Record<string, string> = {
+  zoom: 'Zoom',
+  google_meet: 'Google Meet',
+  teams: 'Microsoft Teams',
+  webex: 'Webex',
+  unknown: 'Platform not known',
+};
+
+export const platformText = (platform: string): string => words(platform, PLATFORMS);
+
+export const WAYS: Record<string, string> = {
+  link: 'by link',
+  dial_in: 'by dialling in',
+  both: 'by link or by dialling in',
+  none: 'no way in',
+};
+
+/** The kinds of joiner, by the adapter that is one. An adapter that is not listed is shown by its id. */
+const JOINERS: Record<string, string> = {
+  'channel.phone-twilio': 'dial-in',
+  'channel.meet-browser': 'browser',
+  'channel.meet-hosted': 'hosted bot',
+};
+
+export const joinerText = (id: string): string => JOINERS[id] ?? id;
+
+/** "by link", and once a joiner was tried, through which: "by link (browser)". */
+export function wayText({ way_in, joiner }: Pick<MeetingRow, 'way_in' | 'joiner'>): string {
+  const way = words(way_in, WAYS);
+  return joiner ? `${way} (${joinerText(joiner)})` : way;
+}
+
+const MINUTE = 60_000;
+
+/** "12 min", "3 h 5 min", "2 days". */
+export function span(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / MINUTE));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+  return `${Math.floor(hours / 24)} days`;
+}
+
+/** How long a held meeting still waits: nobody is asked again once it starts. */
+export function timeLeft(startsAt: string, now: number): string {
+  const left = Date.parse(startsAt) - now;
+  if (Number.isNaN(left)) return '';
+  return left > 0 ? `${span(left)} left to decide; at its start it counts as missed` : 'It is starting now';
+}
+
+/** A missed meeting that is still going on can be joined by hand. */
+export const stillRunning = (meeting: MeetingRow, now: number): boolean =>
+  meeting.state === 'missed' && Date.parse(meeting.ends_at) > now;
+
+export const NOT_A_WAY_IN =
+  'There is no meeting link in that, and no number with its digits. Links of Zoom, Google Meet, Microsoft Teams and Webex are understood; write a number with + and its country code, then the digits, as in +14155550100,,0000000000#.';
+
+/**
+ * What a refused meeting action says. The server's own sentence is fixed text that holds no link, no
+ * number and nothing from an invitation. An input that was not understood has no sentence: `invalid`.
+ */
+export function refusal(
+  error: unknown,
+  unclear = 'That did not work. Nothing was changed; try again.',
+  invalid = unclear,
+): string {
+  if (!(error instanceof OperationError)) return unclear;
+  switch (error.code) {
+    case 'invalid_input':
+      return /^[A-Z].*[.]$/s.test(error.message) ? error.message : invalid;
+    case 'forbidden':
+      return 'This device is not allowed to do that.';
+    case 'rate_limited':
+      return 'Too many requests from this device. Wait a moment and try again.';
+    case 'network':
+      return 'Cardea did not answer. Nothing is known to have changed; look again when it is back.';
+    default:
+      return unclear;
+  }
+}

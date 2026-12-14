@@ -314,6 +314,37 @@ schema accepts, and every untrusted field they read is one the schema marks. The
 `ui.calls_list_render_ms` (`test/screens/list-metric.test.tsx`) reports the median of ten renders of
 200 calls; the target is 100 ms.
 
+## Meetings
+
+`/meetings` (`src/screens/Meetings.tsx`, pieces in `src/meetings/`) lists the meetings of the selected
+receptionist and lets the operator decide, join and leave. [meetings.md](meetings.md#in-the-operator-ui)
+says what it shows.
+
+- **The list** is `meetings.list`, read when the screen opens, after each `meeting.state` event, when the
+  window comes back and every 30 seconds. `meeting.state` events are live only and are not replayed.
+  When Cardea does not answer, the last list stays with the time it was read.
+- **Actions** are `meetings.approve`, `decline`, `join`, `leave`, `open` and `sync`. What asks first shows
+  the operation's own text, sent back word for word. The server's refusal of an action is a fixed sentence
+  without a link, a number or text from the invitation, so it is shown as it is. When the pressed button goes
+  with its row, the focus moves to the line that says what happened.
+- **The way in is never in the page.** `meetings.open` goes straight to a new tab (no opener, no referrer)
+  or to a `tel:` address; only an `https:` link is opened. The join form empties its one field after
+  every answer and puts nothing into the address or any storage.
+- **On the live panel** (`src/live/MeetingBar.tsx`) the meeting comes from the events the panel already has,
+  and from the list when the panel opens in the middle of one. It needs no stream of its own.
+- **Notifications** (`src/notify/meeting-state.ts`): `held`, `operator_asked` and `missed`, each once per
+  meeting. Clicking one opens `/meetings`.
+- **Words** for states, reasons and platforms are in `src/meetings/text.ts`.
+  `test/contract/meetings.test.ts` fails when the server gains a code without words or a protected meeting
+  setting that the settings screen would let the browser change.
+
+A signed-in browser may also ask for `meetings.joiners.add`, which stores a pending approval and adds
+nothing. No screen offers it.
+
+Tests: J3.111 to J3.118 in `test/screens/Meetings.*.test.tsx`, `test/live/meeting-live.test.tsx`,
+`test/pwa/meeting-notify.test.ts` and `test/screens/Settings.meetings.test.tsx`; J3.142 in
+`test/contract/browser-access.test.ts` runs every action against the real operator listener.
+
 ## Setup wizard and settings
 
 `/settings` (`src/screens/Settings.tsx`), `/settings/setup` and `/settings/reconfigure/<capability>`

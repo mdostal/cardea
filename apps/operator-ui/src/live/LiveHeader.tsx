@@ -39,8 +39,11 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
     <header className="live-h">
       <div className="live-title">
         <span className={ended ? 'dot ended' : 'dot'} aria-hidden="true" />
-        <strong>{ended ? 'Call ended' : 'Live call'}</strong>
-        <span role="timer" aria-label="Call time" className="live-timer">
+        <strong>
+          {session.meeting ? (ended ? 'Meeting over' : 'Live meeting') : ended ? 'Call ended' : 'Live call'}
+        </strong>
+        {session.meeting ? <span className="badge info">Meeting</span> : null}
+        <span role="timer" aria-label={session.meeting ? 'Time in the meeting' : 'Call time'} className="live-timer">
           {ms === null ? '--:--' : clock(ms)}
         </span>
       </div>
@@ -56,7 +59,9 @@ export function LiveHeader({ view, now = Date.now }: { view: SessionView; now?: 
       ) : null}
       <p className="small muted live-meta">
         <span>call {shortId(session.id)}</span>
-        {session.channel ? <span> · {session.channel.kind === 'live' ? 'phone' : 'message'}</span> : null}
+        {session.channel && !session.meeting ? (
+          <span> · {session.channel.kind === 'live' ? 'phone' : 'message'}</span>
+        ) : null}
         {/* While the call is live, RecordingToggle says it, with its control. */}
         {ended ? (
           <span>
