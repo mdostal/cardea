@@ -168,6 +168,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.trusted_organisers': 'none',
       'meetings.select': 'attendee',
       'meetings.invite_address': 'none',
+      'meetings.operator_address': 'none',
       'meetings.joiners': 'none',
       'meetings.order': 'dial_in, browser, hosted',
       'meetings.record_audio': false,

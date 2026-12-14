@@ -3,7 +3,7 @@
 import type { TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { MEETING_FORWARD_LINE, MEETING_WHISPER_LINE } from '../../src/adapters/channel/phone-twilio/meeting.js';
-import { meetingAnnouncement, meetingForwardFailedLine } from '../../src/meetings/runner.js';
+import { meetingForwardFailedLine, meetingOpening } from '../../src/meetings/behaviour/lines.js';
 import { fixtureDecisions } from '../adapters/phone/helpers.js';
 import { FICTIONAL_E164 } from '../screening/fixtures.js';
 import { eventually, findAll } from '../support/fake-carrier.js';
@@ -15,7 +15,8 @@ const LINES = [
   'I am calling from Example Publishing.',
   'We have a book design project starting next month.',
 ];
-const ANNOUNCEMENT = meetingAnnouncement('Example Desk', 'Example Studio');
+const NAMES = { receptionistName: 'Example Desk', answersFor: 'Example Studio' };
+const ANNOUNCEMENT = meetingOpening(NAMES, { notes: true, audio: false }, true);
 
 /** What the model says once the operator did not come: it still tries to put somebody through. */
 const INSISTS_ON_FORWARD: TurnDecision = {

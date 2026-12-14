@@ -76,6 +76,11 @@ export interface LiveConversation {
    */
   noteActivity?(): void;
   /**
+   * Who the meeting service says is speaking in the next turn (j3-meeting-screening): the platform's own
+   * text, kept with the transcript for the operator. It is not part of the turn, so no model sees it.
+   */
+  noteSpeaker?(label: string): void;
+  /**
    * Keeps a line exchanged while a person answers instead of the model (ui-takeover-ops). The
    * limits and the monitor still count the caller's; a verdict that ended the conversation is
    * returned. Optional for hosts without an engine behind them.

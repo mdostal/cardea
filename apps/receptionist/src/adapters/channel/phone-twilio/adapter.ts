@@ -38,6 +38,7 @@ export function createPhoneTwilioChannel(deps: PhoneTwilioDeps): PhoneTwilioChan
     routeHandlers: calls.routeHandlers,
     forward: calls.forward,
     abilities: calls.meetings.abilities,
+    ...(calls.meetings.recorder === undefined ? {} : { recorder: calls.meetings.recorder }),
     canJoin: calls.meetings.canJoin,
     join: calls.meetings.join,
     leave: calls.meetings.leave,

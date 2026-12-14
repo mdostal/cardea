@@ -8,8 +8,10 @@ import {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   fixedRulesText,
+  MEETING_RULES_SUFFIX,
   operatorBlockText,
   RULES_VERSION,
+  type ScreeningPlace,
 } from './rules-text.js';
 
 export interface ScreeningRulesProvider extends RulesProvider {
@@ -19,9 +21,14 @@ export interface ScreeningRulesProvider extends RulesProvider {
 }
 
 /** Builds the rules once, from the config as it is now. */
-function provide(config: ScreeningConfig, version: string, answering?: AnsweringRules): ScreeningRulesProvider {
+function provide(
+  config: ScreeningConfig,
+  version: string,
+  answering?: AnsweringRules,
+  place?: ScreeningPlace,
+): ScreeningRulesProvider {
   const provider = createRulesProvider({
-    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering),
+    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place),
     operator: [operatorBlockText(config)],
   });
   const rules: TrustedRules = provider.rules();
@@ -42,4 +49,13 @@ export function createAnsweringRulesProvider(
   answering: AnsweringRules,
 ): ScreeningRulesProvider {
   return provide(config, ANSWERING_RULES_VERSION, answering);
+}
+
+/** The rules in a meeting, with or without answering questions: a text and a version of their own. */
+export function createMeetingRulesProvider(
+  config: ScreeningConfig,
+  answering?: AnsweringRules,
+): ScreeningRulesProvider {
+  const version = answering === undefined ? RULES_VERSION : ANSWERING_RULES_VERSION;
+  return provide(config, `${version}${MEETING_RULES_SUFFIX}`, answering, 'meeting');
 }

@@ -42,9 +42,13 @@ describe('S1.119 recording boundary', () => {
     const starters = files.filter((file) => /\bstartAudio\b/.test(read(file))).map(rel);
     for (const file of starters) expect(file.startsWith(`recording${sep}`), file).toBe(true);
     expect(starters.length).toBeGreaterThan(0);
-    // The carrier recorder's `start` is called from one place, the recording host.
+    // The carrier recorder's `start` is called from one place, the recording host. A meeting's dial-in
+    // only finds the call of the meeting the host asks it to record.
     const recorderStart = files.filter((file) => /\brecorder\s*\.\s*start\s*\(/.test(read(file))).map(rel);
-    expect(recorderStart).toEqual([join('recording', 'host.ts')]);
+    expect(recorderStart).toEqual([
+      join('adapters', 'channel', 'phone-twilio', 'meeting.ts'),
+      join('recording', 'host.ts'),
+    ]);
 
     // The recording module uses the engine through its entry point only.
     for (const file of files.filter(under('recording'))) {

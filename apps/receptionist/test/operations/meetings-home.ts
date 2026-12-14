@@ -81,13 +81,15 @@ export interface ApiAnswer {
   body: any;
 }
 
-export async function meetingsHome({
-  realJoiners = false,
-  ...opts
-}: FakeInstallOptions & {
-  /** The joiners of this build are ways in too, beside the test ones. */ realJoiners?: boolean;
-} = {}) {
-  const link = scriptedJoiner({ id: LINK_JOINER });
+export interface MeetingsHomeOptions extends FakeInstallOptions {
+  /** The way in by link can record the audio of a meeting. */
+  linkRecords?: boolean;
+  /** The joiners of this build are ways in too, beside the test ones. */
+  realJoiners?: boolean;
+}
+
+export async function meetingsHome({ linkRecords = false, realJoiners = false, ...opts }: MeetingsHomeOptions = {}) {
+  const link = scriptedJoiner({ id: LINK_JOINER, records: linkRecords });
   const spare = scriptedJoiner({ id: SPARE_JOINER });
   const dial = scriptedJoiner({ id: DIAL_JOINER, media: 'runtime' });
   const install = fakeInstall({
