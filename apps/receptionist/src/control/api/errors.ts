@@ -7,6 +7,7 @@ const statuses = {
   invalid_input: 400,
   rate_limited: 429,
   unsupported_surface: 404,
+  internal_error: 500,
 } as const;
 
 export function apiError(reply: FastifyReply, code: keyof typeof statuses, message?: string) {

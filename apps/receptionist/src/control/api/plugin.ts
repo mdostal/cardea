@@ -20,6 +20,7 @@ import {
   type OperationRegistry,
   type OperationScope,
 } from '../../operations/types.js';
+import { isStoreFailure } from '../../store/sqlite.js';
 import { gateApprovalRequired } from '../approvals/gate.js';
 import type { ApprovalsPort } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
@@ -70,7 +71,10 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
           });
           return apiError(reply, 'unsupported_surface');
         });
-        app.setErrorHandler((_error, _request, reply) => apiError(reply, 'invalid_input'));
+        // A write the database refused is not the caller's mistake; what the database said stays here.
+        app.setErrorHandler((error, _request, reply) =>
+          apiError(reply, isStoreFailure(error) ? 'internal_error' : 'invalid_input'),
+        );
         await registerOpenApi(app);
 
         for (const op of ops.operations) {
