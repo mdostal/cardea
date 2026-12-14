@@ -628,6 +628,8 @@ async function main() {
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+  // A memory server that outlives its receptionist keeps a command from ever ending.
+  const running = process.getActiveResourcesInfo().filter((one) => one === 'ProcessWrap').length;
   const took = performance.now() - started;
   const { user, system } = process.cpuUsage();
   const worked = (user + system) / 1000;
@@ -637,6 +639,11 @@ async function main() {
       title: 'nothing but this machine was contacted',
       ok: outbound.length === 0,
       evidence: outbound.length === 0 ? 'no connection was tried' : outbound.join(', '),
+    },
+    {
+      title: 'nothing is left running',
+      ok: running === 0,
+      evidence: `${running} memory servers still up`,
     },
     {
       title: 'the run needs less than a minute of work',
@@ -651,5 +658,5 @@ async function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = await main();
+  process.exit(await main());
 }
