@@ -1,0 +1,51 @@
+id: d4-meeting-defaults
+epic: cardea-s4-daily-use
+title: 'Meetings: join from anyone, say what the operator wrote, AI clients may send it in'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: D4-W0
+action_id: D4-05
+description: |
+  WHAT. The defaults and settings of D50 and D52 for meetings. WHY. The operator wants it to join by itself and to sound like the front desk of the business, and to change any of this in settings.
+
+  IN SCOPE.
+  - `meetings.auto_join` is `anyone` for a receptionist created from now on. An existing one keeps what it has; a stored document with no value keeps `trusted_organisers`, written down by a migration so that the meaning does not change under it. The limits per day and per meeting stay.
+  - `meetings.opening_line`: the operator's own first words, up to 300 characters, with the fields the fixed line uses (its name, whom it answers for). Asked in the wizard, with the present line as the suggestion. `meetings.display_name`: the name it joins under; the default has no "(AI assistant)" added when the operator typed one. Both are protected settings (D41).
+  - What is kept of the meeting (notes, audio, how to stop it) is always said after the opening line, whatever the operator wrote. The fixed rule that it says it is an automated assistant when sincerely asked is not touched. The leaving line and the lines at a takeover stop adding "the AI assistant" when the operator set an opening line.
+  - The wizard and `docs/meetings.md` say in one sentence that some places require saying up front that it is an AI (the EU since 2 August 2026, Regulation 2024/1689 Article 50), and that the choice is the operator's.
+  - `meetings.ai_clients_may_join` (protected, default true): an MCP client with write access may run `meetings.approve` and `meetings.join`. `meetings.leave`, declining and dismissing stay off MCP. The exclusion list and `docs/control-surfaces.md` say so.
+  - Descriptions that promise "It says it is an AI assistant" are corrected where they are no longer always true.
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.22 — Given a new receptionist and one from before, When an invitation from an unknown organiser arrives, Then the
+  new one joins and the old one holds it. Test: `apps/receptionist/test/meetings/defaults.test.ts`'
+- 'D4.23 — Given an opening line and a display name, When it joins by each way in, Then those are the first words and the
+  name, followed by what is being kept. Test: `apps/receptionist/test/meetings/opening-line.test.ts`'
+- 'D4.24 — Given an opening line that presents it as a person, When a participant sincerely asks whether it is one, Then
+  the rules it is given still say to answer that it is an automated assistant. Test: `apps/receptionist/test/meetings/opening-line.test.ts`'
+- 'D4.25 — Given an MCP client with and without write access, and the setting on and off, When it approves, joins and leaves,
+  Then only the first with the setting on approves and joins, and none leaves. Test: `apps/receptionist/test/control/meetings-mcp.test.ts`'
+- 'D4.26 — Given an API or MCP client, When it sets one of the new settings, Then it is a pending approval. Test: `apps/receptionist/test/control/meetings-mcp.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/settings/service.ts
+  - apps/receptionist/src/settings/protected.ts
+  - apps/receptionist/src/meetings/behaviour/lines.ts
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/control/exclusions.ts
+  - apps/receptionist/src/wizard/calendar-read.ts
+  - docs/meetings.md
+design_decisions:
+- The reason AI clients were kept out was a planted invitation that misleads one into releasing it. With joining open to
+  anyone, a release gives the sender nothing they did not have.
+- Recording notice is separate from the opening line so that the operator cannot remove it by accident.
+risks: []
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md

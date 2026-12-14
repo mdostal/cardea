@@ -1,0 +1,38 @@
+id: d4-booking-calendly
+epic: cardea-s4-daily-use
+title: 'Book through Calendly'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: ['d4-booking-contract', 'd4-calendar-calendly']
+wave: D4-W2
+action_id: D4-04
+description: |
+  WHAT. `booking.calendly`, the second adapter of the booking contract. WHY. D49.
+
+  IN SCOPE.
+  - `GET /event_types`, `GET /event_type_available_times` (a window of at most 31 days, start not in the past), `POST /invitees` (the booking; `event_type`, `start_time`, `invitee` with email, name and time zone), `POST /scheduling_links` (one use; unused links end after 90 days). Scopes: `event_types:read`, `scheduled_events:write`, `scheduling_links:write`.
+  - An invitee needs an email address. Without one that was read back and confirmed, the receptionist makes a request the operator approves, with the wished time.
+  - Required questions of the event type that Cardea cannot answer, and event types with a payment, are refused in setup with the reason, not on a call.
+  - The free plan allows five bookings a day: the limit is shown in setup and in doctor, and a sixth becomes a request.
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.19 — Given the adapter over the fake provider, When the booking conformance suite runs, Then every case passes with
+  no change to the suite. Test: `apps/receptionist/test/conformance/booking.test.ts`'
+- 'D4.20 — Given a caller with no confirmed email address, When they pick a time, Then it is a request with that time and
+  nothing is sent to the provider. Test: `apps/receptionist/test/adapters/booking/calendly.email.test.ts`'
+- 'D4.21 — Given an event type with a payment or a required question, When it is chosen in setup, Then it is refused with
+  the reason. Test: `apps/receptionist/test/adapters/booking/calendly.setup.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/contracts/booking.ts
+  - apps/receptionist/src/adapters/calendar/calendly/
+design_decisions:
+- 'One contract for both providers: a difference is a refusal in setup or a held request, never another conversation.'
+risks: []
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md

@@ -1,0 +1,39 @@
+id: d4-recording-in-the-wizard
+epic: cardea-s4-daily-use
+title: 'Recording: asked in the wizard, yes suggested'
+status: pending
+complexity: small
+methodology: bdd
+depends_on: ['d4-meeting-defaults']
+wave: D4-W1
+action_id: D4-06
+description: |
+  WHAT. D51. The wizard asks about recording calls and, when meetings are set up, about recording meetings, each with yes preselected. WHY. The operator wants recordings, chosen once in setup.
+
+  IN SCOPE.
+  - The question says what callers hear and how they stop it. Enter means yes. An answers file or `--yes` without the key leaves it not chosen, as today: only a person or an explicit value turns it on.
+  - Where the way into the meeting cannot record, the question is not asked and the review says so.
+  - The notice to callers and participants stays mandatory; "stop recording" works as today.
+  - `docs/recording.md` and `docs/first-receptionist.md` follow.
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.27 — Given the wizard at a terminal, When the person presses Enter at the recording question, Then the setting is
+  true and the first call says it is recorded. Test: `apps/receptionist/test/wizard/recording-question.test.ts`'
+- 'D4.28 — Given an answers file without the key, When setup runs, Then the setting is not chosen and nothing is recorded.
+  Test: `apps/receptionist/test/wizard/recording-question.test.ts`'
+- 'D4.29 — Given a joiner that cannot record, When meetings are set up, Then the question is not asked and the review says
+  why. Test: `apps/receptionist/test/wizard/recording-question.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/wizard/
+  - apps/receptionist/src/recording/
+  - docs/recording.md
+design_decisions:
+- 'Silence is never consent: only an answered question turns recording on.'
+risks: []
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md
