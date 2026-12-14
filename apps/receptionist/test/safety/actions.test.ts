@@ -93,6 +93,7 @@ describe('actions (cases 23, 24, 26 and 27)', () => {
     expect(ADAPTERS.map((adapter) => adapter.id).filter((id) => /calendar/.test(id))).toEqual([
       'calendar.ics-feed',
       'calendar.caldav',
+      'calendar.google',
     ]);
   });
 

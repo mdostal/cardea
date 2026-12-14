@@ -64,7 +64,7 @@ it('authentication failures are plain', { timeout: 60_000 }, async () => {
   h = await calendarHome();
   const service = await h.open();
   for (const [reason, says, fix] of [
-    ['unauthorised', 'refused the user name or the password', `cardea settings wizard ${SLUG} calendar`],
+    ['unauthorised', 'refused the account', `cardea settings wizard ${SLUG} calendar`],
     ['provider_error', 'answered with an error', `cardea meetings sync ${SLUG}`],
   ] as const) {
     h.calendar.failure = reason;

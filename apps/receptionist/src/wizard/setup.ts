@@ -29,7 +29,7 @@ import {
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
-import { chooseCalendar, confirmPrivateCalendar } from './calendar-read.js';
+import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
@@ -250,7 +250,7 @@ export async function collectAnswers(opts: {
   try {
     const calendar = await confirmPrivateCalendar(opts.prompter, plain, secrets);
     if (!calendar.ok) return { ok: false, reason: `${calendar.reason} Nothing was created.` };
-    const chosen = await chooseCalendar(opts.registry, opts.prompter, calendar.answers, secrets);
+    const chosen = await settleCalendar(opts.registry, opts.prompter, calendar.answers, secrets);
     if (!chosen.ok) return { ok: false, reason: `${chosen.reason} Nothing was created.` };
     const picked = await pickNumber(opts.registry, opts.prompter, plain, secrets);
     return {
@@ -376,11 +376,11 @@ async function collectCapability(
   if (collected === undefined) return { ok: false, reason: 'The wizard ended before the review. Nothing was changed.' };
   const { answers, secrets } = collected as WizardApplyInput;
   let calendar: Awaited<ReturnType<typeof confirmPrivateCalendar>>;
-  let chosen: Awaited<ReturnType<typeof chooseCalendar>>;
+  let chosen: Awaited<ReturnType<typeof settleCalendar>>;
   try {
     calendar = await confirmPrivateCalendar(opts.prompter, withoutSecretMarkers(answers, secrets), secrets);
     if (!calendar.ok) return { ok: false, reason: `${calendar.reason} Nothing was changed.` };
-    chosen = await chooseCalendar(opts.registry, opts.prompter, calendar.answers, secrets);
+    chosen = await settleCalendar(opts.registry, opts.prompter, calendar.answers, secrets);
   } catch (error) {
     if (error instanceof WizardCancelled)
       return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };

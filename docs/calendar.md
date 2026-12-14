@@ -29,10 +29,10 @@ cardea settings wizard <slug> calendar
 
 The first setup (`cardea init`, `cardea receptionist add`) offers the same questions; `none` leaves the calendar out, and the command above adds one later. It asks, in order:
 
-1. Which calendar adapter to use, then that adapter's own questions. For `calendar.ics-feed` that is the private feed address; for `calendar.caldav` the server address, the user name and an app password.
+1. Which calendar adapter to use, then that adapter's own questions. For `calendar.ics-feed` that is the private feed address; for `calendar.caldav` the server address, the user name and an app password; for `calendar.google` the client id, the client secret and which calendar.
 2. Which events are invitations (`meetings.select`), whatever the adapter.
 3. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
-4. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives.
+4. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives. For `calendar.google`, after the review: the permission to read events, given in a browser.
 
 Before anything is stored, the calendar is read once (the next seven days) with the values just typed. When that fails the reason is shown, without the address or anything the server sent, and nothing changes.
 
@@ -57,7 +57,7 @@ The running service reads the calendar of each receptionist every `meetings.sync
 
 Most calendar providers offer a private read-only iCalendar (`.ics`) address in calendar settings (often labelled "Secret address in iCal format", "Private ICS link", or "Subscribe URL"). Copy that HTTPS address and paste it when `cardea settings wizard <slug> calendar` asks for it; what is typed is not shown.
 
-Note that some calendar services refresh published `.ics` feeds slowly (sometimes hourly). Late invitations may be missed by a feed; the [CalDAV adapter](#the-calendarcaldav-adapter) reads live, and `meetings.join` covers ad-hoc joins.
+Note that some calendar services refresh published `.ics` feeds slowly (sometimes hourly). Late invitations may be missed by a feed; the [CalDAV adapter](#the-calendarcaldav-adapter) and the [Google adapter](#the-calendargoogle-adapter) read live, and `meetings.join` covers ad-hoc joins.
 
 ## The `calendar.caldav` adapter
 
@@ -80,7 +80,38 @@ The password is sent as HTTP Basic authentication over https. A server that acce
 - **Secrets:** `USERNAME`, `PASSWORD` and `CALENDAR` (the address of the chosen calendar, which usually holds the user name) are in the receptionist's secret store and nowhere else. The server address is a setting and is shown in `cardea settings show`.
 - **One host:** the user name and the password go only to the host of the server address. A redirect, or a calendar, on another host is refused (`redirect_blocked`). Some hosted services keep an account's calendars on another host than their main address; give the address of that host instead.
 - **Bounds:** the time limit, size cap and https rule of the feed adapter. An answer over the cap, or one that breaks off, is a failed read and never a shorter calendar, so it cancels nothing.
-- **Errors:** `unauthorised` when the server refuses the account, `provider_error` for any other answer that is not CalDAV. What the server wrote is not shown. `cardea doctor` names the reason and what to do: for `unauthorised`, make a new app password and enter it in the wizard.
+- **Errors:** `unauthorised` when the server refuses the account, `provider_error` for any other answer that is not CalDAV. What the server wrote is not shown. `cardea doctor` names the reason and what to do: for `unauthorised`, run the wizard again, with a new app password if the old one was withdrawn.
 - **Offline doctor:** the three secrets are present and the server address can be used.
 
 The client package is `tsdav`, pinned, behind `apps/receptionist/src/adapters/calendar/caldav/client.ts`.
+
+## The `calendar.google` adapter
+
+`calendar.google` reads one Google calendar through the provider's API, live and read-only. Conference details that an invitation carries as fields (the link, the dial-in numbers and their PINs) do not have to be found in its text.
+
+**The simpler path:** a Google calendar also has a "Secret address in iCal format" in its settings page. `calendar.ics-feed` takes it with no client to create and no permission that can end; invitations can arrive later. Choose `calendar.google` when they have to be seen at once.
+
+### Setting it up
+
+Cardea ships no Google client, so you create your own, once. `cardea settings wizard <slug> calendar` explains each step when you choose `calendar.google`:
+
+1. In the [API library](https://console.developers.google.com/apis/library), create a project and enable "Google Calendar API".
+2. Under [Audience](https://console.developers.google.com/auth/audience), choose who may use the app. With **External**, publish the app ("In production"). While it is "Testing", every permission ends after seven days and has to be given again. An app that only you use does not need Google's verification; the browser warns about it once.
+3. Under [Clients](https://console.developers.google.com/auth/clients), create a client of the type "Desktop app", and copy its **client id** and **client secret** into the wizard.
+4. **Which calendar:** `primary`, or the calendar id from the settings page of another calendar of the account.
+5. After the review, the wizard shows an address. Open it in a browser **on the machine that runs Cardea**, choose the account and allow reading events. If your browser is on another machine, the wizard prints the `ssh -L` command that brings the answer back.
+
+The wizard waits ten minutes. Run it again at any time to give the permission again, or to another account.
+
+### What it does
+
+- **Only reading events.** The permission is `calendar.events.readonly`. It cannot change anything, and it does not list your calendars, which is why the calendar is typed and not chosen from a list. It does cover the events of every calendar of the account; Cardea asks for the chosen one only.
+- **The permission is given on your machine.** The wizard listens on `127.0.0.1`, on a port of the system's choice, for one request, and then stops. The answer is worth nothing without a value that never leaves Cardea (PKCE), and an answer to another request is refused. Nothing but the wizard in a terminal starts this: not the API, MCP, a browser of the operator UI, an approval or `--yes`.
+- **The whole window, every time.** Each read asks for the next seven days, page by page. If a later page fails, the read says that it is not whole, so it cancels nothing. A read takes at most 2,000 events.
+- **Same events as the feed:** `uid` and `originalStart` are the ones of the calendar's feed, so changing the adapter keeps held and approved meetings.
+- **Conference details are checked like text.** They go through the same invitation parser: a link to a host that is not a known meeting service is not used, and a number has to be one you allow.
+- **Secrets:** `CLIENT_SECRET` and `REFRESH_TOKEN` are in the receptionist's secret store and nowhere else. The access token is kept in memory only. The client id and the calendar are settings and are shown in `cardea settings show`.
+- **When the permission ends** (withdrawn in the account, seven days with an app in "Testing", or six months without a read), reads fail with `unauthorised`, and `cardea doctor` names the command that gives it again. A request for a new access token that fails for another reason is tried once more.
+- **Offline doctor:** the two secrets are present.
+
+The adapter sends its two kinds of requests itself, so there is no client package.
