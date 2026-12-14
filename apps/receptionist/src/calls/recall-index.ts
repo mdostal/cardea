@@ -7,18 +7,27 @@
 // write: an erase or a retention sweep that ran meanwhile wins.
 import type { ContactRef } from '@cardea/conversation';
 import { conversationTexts } from '@cardea/conversation/public';
+import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import { isErased } from '../data-handling/pending.js';
 import type { Store } from '../store/sqlite.js';
 import { HAS_TURNS, VOUCHED } from './card-queue.js';
 import { inTurn } from './in-turn.js';
 import { type ConversationMemory, NoConversationsError } from './memory-seam.js';
 import type { LastConversation } from './recall.js';
+import {
+  callsNeedingVectors,
+  chunkTurns,
+  removeConversationVectors,
+  writeConversationVectors,
+} from './vectors.js';
 
 export interface RecallIndexDeps {
   /** The receptionist's own file. */
   store: Store;
   receptionistId: string;
   memory: Omit<ConversationMemory, 'recall'>;
+  /** Optional embeddings adapter for indexing passage vectors alongside word search. */
+  embeddings?(): Promise<EmbeddingsAdapter | undefined>;
   /** The receptionist's own fixed lines: the same in every call, so nothing to find one by. */
   fixedLines?(): Promise<readonly string[]>;
   /** Receives failures, never anything that was said. */
@@ -113,9 +122,78 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
     await store.run('insert or ignore into conversation_index (call_id) values (?)', [callId]);
   };
 
+  const embedCall = async (
+    callId: string,
+    leaveOut: ReadonlySet<string>,
+    adapter: EmbeddingsAdapter,
+  ): Promise<void> => {
+    const call = await store.get<{
+      contact_id: string;
+      started_at: string;
+    }>(
+      `select c.contact_id, c.started_at from calls c
+        where c.id = ? and ${VOUCHED} and ${HAS_TURNS}`,
+      [callId],
+    );
+    if (call === undefined) return;
+    const person = { id: callId, contactId: call.contact_id };
+    if (await isErased(store, person)) return;
+    const passages = chunkTurns(await keptTurns(store, callId, leaveOut));
+    if (passages.length === 0) return;
+    const res = await adapter.embed({
+      texts: passages,
+      ...(deps.signal === undefined ? {} : { signal: deps.signal }),
+    });
+    await writeConversationVectors(store, {
+      callId,
+      contactId: call.contact_id,
+      day: call.started_at.slice(0, 10),
+      model: adapter.model,
+      passages,
+      vectors: res.vectors,
+    });
+    // An erase or a sweep in another process may have run between the read and the write.
+    const erased = await isErased(store, person);
+    if (erased || (await keptTurns(store, callId)).length === 0) {
+      await removeConversationVectors(store, callId);
+    }
+  };
+
   const failed = (error: unknown): void => {
     if (deps.signal?.aborted === true) return;
     warn(error, 'a conversation could not be added to the search of earlier ones; the next start tries again');
+  };
+
+  const embedAll = async (which: (model: string) => Promise<readonly string[]>): Promise<void> => {
+    if (deps.embeddings === undefined) return;
+    let adapter: EmbeddingsAdapter | undefined;
+    try {
+      adapter = await deps.embeddings();
+    } catch (error) {
+      failed(error);
+      return;
+    }
+    if (adapter === undefined) return;
+    const resolved = adapter;
+    try {
+      await inTurn(indexLine(receptionistId), async () => {
+        const fixed = await deps.fixedLines?.().catch(() => []);
+        const leaveOut = new Set((fixed ?? []).map((line) => line.trim()));
+        let failures = 0;
+        for (const callId of await which(resolved.model)) {
+          if (deps.signal?.aborted === true) return;
+          try {
+            await embedCall(callId, leaveOut, resolved);
+            failures = 0;
+          } catch (error) {
+            if (++failures === FAILURES_MAX) throw error;
+            failed(error);
+          }
+        }
+      });
+    } catch (error) {
+      failed(error);
+    }
   };
 
   /** Hands the calls `which` names over, one after the other. Resolves whatever happens. */
@@ -145,13 +223,18 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
   };
 
   return {
-    add: (callId) => handAll(async () => [callId]),
-    catchUp: () =>
-      handAll(async () => {
+    add: async (callId) => {
+      await handAll(async () => [callId]);
+      await embedAll(async () => [callId]);
+    },
+    catchUp: async () => {
+      await handAll(async () => {
         const rows = await store.all<{ id: string }>(
           `select c.id from calls c where ${VOUCHED} and ${HAS_TURNS} and ${NOT_INDEXED} order by c.ended_at, c.id`,
         );
         return rows.map((row) => row.id);
-      }),
+      });
+      await embedAll((model) => callsNeedingVectors(store, model));
+    },
   };
 }
