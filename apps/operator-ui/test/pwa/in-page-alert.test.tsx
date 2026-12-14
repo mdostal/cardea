@@ -49,7 +49,7 @@ describe('UI.90 in-page alert', () => {
     expect(fake.requestPermission).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Call notifications are on.')).toBeTruthy();
     // Twelve full app renders, one of them the live panel each time: slow on a busy machine.
-  }, 20_000);
+  });
 
   it('in-page alert always works', async () => {
     for (const { name, support, secure } of CASES) {

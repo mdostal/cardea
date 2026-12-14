@@ -22,5 +22,5 @@ describe('UI.27 browser smoke', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(result.stdout.trim()).toBe('skipped: no browser installed');
-  }, 60_000);
+  });
 });

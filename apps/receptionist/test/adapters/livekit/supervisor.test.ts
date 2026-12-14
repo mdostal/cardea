@@ -149,5 +149,5 @@ describe('livekit supervisor', () => {
       await expect(attempt).rejects.toMatchObject({ code: 'server_not_ready' });
       expect(read(events)).toEqual(['server-start']);
     }
-  }, 20_000);
+  });
 });

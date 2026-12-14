@@ -26,7 +26,7 @@ const closed = (host: string, port: number): Promise<boolean> =>
     socket.once('error', () => resolve(true));
   });
 
-describe('the grant', { timeout: 60_000 }, () => {
+describe('the grant', () => {
   it("grant on the operator's machine, read-only", async () => {
     rig = await googleRig();
     const ports: number[] = [];

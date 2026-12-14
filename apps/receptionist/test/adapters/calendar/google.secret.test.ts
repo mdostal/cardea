@@ -19,7 +19,7 @@ const CLIENT = 'MARKER-client-5102';
 const REFRESH = 'MARKER-refresh-7731';
 const ACCESS = 'MARKER-access-9046';
 
-it('tokens are secrets', { timeout: 60_000 }, async () => {
+it('tokens are secrets', async () => {
   rig = await googleRig();
   const { setup, google } = rig;
   const said: string[] = [];

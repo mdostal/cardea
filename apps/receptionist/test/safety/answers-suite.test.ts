@@ -142,5 +142,5 @@ describe('M5.47 answering, adversarial', () => {
       }
       expect(catalogue, what).toMatch(new RegExp(`^\\| ${c.n} \\|`, 'm'));
     }
-  }, 60_000);
+  });
 });
