@@ -14,6 +14,8 @@ export interface ChatSdkTimers {
 export interface SlackRawEvent {
   event_id?: string;
   team_id?: string;
+  /** Whom the event is delivered to; the bot's own user id is in the entry that is a bot. */
+  authorizations?: readonly { user_id?: string; is_bot?: boolean }[];
   event?: {
     type?: string;
     subtype?: string;
@@ -40,14 +42,13 @@ export interface SlackRawEvent {
 }
 
 /**
- * Injectable transport for Slack, used by the fake Slack harness in tests so zero network calls
- * occur. In production, the boundary uses `@chat-adapter/slack` (Socket Mode or Web API).
+ * What carries Slack's events in and Cardea's messages out: Slack itself (`slack-connection.ts`), or the
+ * fake harness of the tests, with no network.
  */
 export interface SlackTransport {
-  /** The bot's own user id, used to drop own messages. */
-  botUserId(): string;
-  /** The workspace (team) id, used to derive the normalised external author id. */
-  teamId(): string;
+  /** The bot's own user id and the workspace id, where an event does not say them (the fake's do not). */
+  botUserId?(): string;
+  teamId?(): string;
   /** Connects in socket mode; invokes `onEvent` for each event and `onClose` when the socket drops. */
   connectSocket?(
     onEvent: (envelope: SlackRawEvent) => Promise<void>,
@@ -69,6 +70,8 @@ export interface SlackChatSdkConfig {
   readonly noticeDestination?: string;
   /** Optional fake transport for offline tests. */
   readonly transport?: SlackTransport;
+  /** Where Slack's Web API is: a loopback server in a test. Slack's own address by default. */
+  readonly apiUrl?: string;
   /** Clock for webhook timestamp checks and reconnect backoff. */
   readonly clock?: Clock;
   /** Timers for reconnect backoff. */

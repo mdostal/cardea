@@ -1,0 +1,78 @@
+// Slack on loopback: the Web API calls and the Socket Mode WebSocket that Slack's own client uses, so a
+// test runs everything below Cardea's transport too. Workspaces, people and tokens are invented.
+import websocket from '@fastify/websocket';
+import Fastify from 'fastify';
+
+interface Socket {
+  send(data: string): void;
+  close(): void;
+  on(event: 'message', listener: (data: Buffer) => void): void;
+}
+
+export async function fakeSlackServer() {
+  const calls: { method: string; token: string; body: Record<string, string> }[] = [];
+  const acks: string[] = [];
+  const sockets = new Set<Socket>();
+  let refuse: string | undefined;
+  let seq = 0;
+
+  const app = Fastify();
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
+    done(null, Object.fromEntries(new URLSearchParams(String(body)))),
+  );
+  await app.register(websocket);
+  app.get('/socket', { websocket: true }, (socket: Socket) => {
+    sockets.add(socket);
+    socket.on('message', (data) => void acks.push((JSON.parse(String(data)) as { envelope_id: string }).envelope_id));
+    socket.send(JSON.stringify({ type: 'hello' }));
+  });
+  app.post('/api/:method', async (req) => {
+    const { method } = req.params as { method: string };
+    calls.push({
+      method,
+      token: String(req.headers.authorization ?? '').replace('Bearer ', ''),
+      body: (req.body ?? {}) as Record<string, string>,
+    });
+    if (method === 'apps.connections.open') {
+      if (refuse !== undefined) return { ok: false, error: refuse };
+      return { ok: true, url: `${address.replace('http', 'ws')}/socket` };
+    }
+    return { ok: true, ts: `1700000000.${String(++seq).padStart(6, '0')}` };
+  });
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+
+  return {
+    apiUrl: `${address}/api/`,
+    calls,
+    acks,
+    connections: () => calls.filter((call) => call.method === 'apps.connections.open').length,
+    posted: () => calls.filter((call) => call.method === 'chat.postMessage'),
+    /** Refuses the next connections with this error, or accepts them again. */
+    refuse(error?: string) {
+      refuse = error;
+    },
+    /** Sends one Events API envelope down the open socket. */
+    send(eventId: string, event: Record<string, unknown>, envelope: Record<string, unknown> = {}) {
+      const payload = {
+        type: 'event_callback',
+        event_id: eventId,
+        team_id: 'T0EXAMPLE',
+        authorizations: [{ team_id: 'T0EXAMPLE', user_id: 'U0BOTSELF', is_bot: true }],
+        event,
+        ...envelope,
+      };
+      for (const socket of sockets) {
+        socket.send(JSON.stringify({ type: 'events_api', envelope_id: `env-${eventId}`, payload }));
+      }
+    },
+    /** Slack ends the connection, as it does when it moves a client to another host. */
+    drop() {
+      for (const socket of sockets) socket.close();
+      sockets.clear();
+    },
+    async close() {
+      for (const socket of sockets) socket.close();
+      await app.close();
+    },
+  };
+}
