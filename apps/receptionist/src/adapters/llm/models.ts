@@ -6,7 +6,8 @@
 // (@ai-sdk/openai 4.0.134, @ai-sdk/anthropic 4.0.120, @ai-sdk/google 4.0.139).
 // A receptionist answers live calls, so the default is each provider's fast,
 // low-cost tier. The OpenAI-compatible names are examples of local models
-// that answer without thinking first (PANT-2428).
+// that answer without thinking first (PANT-2428). gpt-6-luna was added after a
+// test on whole conversations on 2026-12-14 (PANT-2585).
 
 export type LlmProviderId = 'openai' | 'anthropic' | 'google' | 'openai-compatible';
 
@@ -18,7 +19,7 @@ export interface ModelSuggestions {
 }
 
 export const MODEL_SUGGESTIONS: Readonly<Record<LlmProviderId, ModelSuggestions>> = Object.freeze({
-  openai: { default: 'gpt-5.4-mini', suggested: ['gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5.5'] },
+  openai: { default: 'gpt-5.4-mini', suggested: ['gpt-5.4-mini', 'gpt-6-luna', 'gpt-5.4-nano', 'gpt-5.5'] },
   anthropic: { default: 'claude-haiku-5-5', suggested: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] },
   google: {
     default: 'gemini-3.5-flash',
