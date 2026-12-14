@@ -180,3 +180,24 @@ Every message adapter runs `test/conformance/message-channel.suite.ts` through a
 ### The console channel
 
 The console (`cardea talk`) runs one conversation in the operator's terminal. It implements the parts of the message contract: `listen` reports each typed line as a direct message in the one thread `console`, and `deliver` prints a line. It passes the same conformance suite. It keeps its own session loop (`apps/receptionist/src/channels/console/session.ts`) rather than running under `runTextChannel`, because `talk` shows the opening line, polls the limits each second and simulates a forward, none of which a text channel does.
+
+## Slack (`channel.slack`)
+
+`channel.slack` connects a receptionist to one Slack workspace through the Chat SDK boundary (`apps/receptionist/src/adapters/channel/chat-sdk/`).
+
+### Creating the app
+
+Run `cardea channels connect <slug> channel.slack`. The wizard prints a Slack app manifest and step-by-step instructions to create the app from it, then prompts for the tokens with masked input, validates their shape offline, and stores them in the receptionist's own secret namespace.
+
+### Modes
+
+- **Socket mode (default).** Outbound connection using `BOT_TOKEN` (`xoxb-...`) and `APP_TOKEN` (`xapp-...`). No public address and no public HTTP route are bound. Reconnects automatically with growing backoff if the socket drops without losing open sessions.
+- **Webhook mode.** Binds one `POST` route under `/hooks/<routeId>/events` on the public listener using `BOT_TOKEN` and `SIGNING_SECRET`. Every request is verified with Slack's HMAC-SHA256 signature over the raw bytes within a five-minute timestamp window, URL verification challenges are answered, and retried events are deduplicated by `event_id`.
+
+### What Slack sees and limits
+
+- Direct messages only: a mention in a shared channel gets one fixed line asking the person to write directly; other shared-channel traffic is ignored.
+- Own messages and messages from other apps and bots are dropped before the runner.
+- Contact identity is derived from the workspace id and user id with the receptionist's salt (`carrier_attested`); no raw workspace id, user id, display name or notice destination is written to the settings document or database.
+- Notice destination (`NOTICE_DESTINATION`) is stored in the receptionist's secret namespace. By default, notices carry no caller text unless `notices.include_summary` is enabled.
+- Outbound replies are capped at 4,000 characters per message and split at sentence boundaries by the runner. Files and links are never fetched.

@@ -53,6 +53,7 @@ const DESCRIPTOR_FIELDS = new Set([
   'descriptorVersion',
   'id',
   'capability',
+  'channelKind',
   'title',
   'summary',
   'firstParty',

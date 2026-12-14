@@ -8,12 +8,14 @@
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { channelKindOf } from '../channels/kind.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import { asksForAddress, type InvitationsAsk, invitationsStep, inviteAddressStep } from './steps/calendar.js';
 import {
   APPLY_STEP,
+  ASKED_LATER,
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   IDENTITY_STEP,
@@ -166,9 +168,11 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   return { view, check: (answers) => step.check?.(adapterAnswers(adapter.id, answers)) };
 }
 
-/** The adapters setup offers for `capability`. One that only joins meetings is not a way to be reached. */
+/** The adapters setup offers for `capability`. Meeting-only joiners and text channels (connected via `channels.connect`) are excluded. */
 export function setupAdapters(registry: Registry, capability: string): readonly AdapterDescriptor<string>[] {
-  return registry.byCapability(capability).filter((adapter) => !joinsByLinkOnly(adapter.id));
+  return registry
+    .byCapability(capability)
+    .filter((adapter) => !joinsByLinkOnly(adapter.id) && channelKindOf(adapter) !== 'message');
 }
 
 function choiceStep(
@@ -180,6 +184,8 @@ function choiceStep(
    * it is not asked again, and a script may still set it.
    */
   reach?: { adapter: string; chosen: boolean },
+  /** Set where the question is left for `settings wizard`: its default stands unless a script answers. */
+  later = false,
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const field: PlanField = {
@@ -196,6 +202,7 @@ function choiceStep(
   // Not asked when the phone path was chosen, or when the phone path's adapter is all there is to
   // choose from: the answer to "how people reach it" already said it.
   if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
+  if (later && field.default !== undefined) field.silent = true;
   return {
     view: {
       id: adapterChoiceKey(ask.capability),
@@ -255,7 +262,12 @@ function resolve(
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
     const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
     group.choices.push(
-      choiceStep(ask, adapters, phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone }),
+      choiceStep(
+        ask,
+        adapters,
+        phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
+        only === undefined && ASKED_LATER.includes(ask.capability),
+      ),
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
     if (chosen === undefined) continue;
