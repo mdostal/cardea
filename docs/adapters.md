@@ -15,7 +15,7 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
 | `tts` | engine | Text to speech, as finished audio. | `tts.openai` |
-| `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser` (meetings only) |
+| `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech` |
 | `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.ics-feed`, `calendar.caldav`, `calendar.google` |
@@ -507,3 +507,16 @@ Joins a meeting by its link through a browser bot on the operator's machine (j3-
 - **Trust.** The bot's text is matched against fixed patterns and dropped; a result is an enum. A speaker's name is an untrusted label of at most 120 characters, an utterance is at most 4,000.
 - **Doctor.** `cardea doctor` asks `/health` on the loopback address and nothing beyond this machine. It opens no browser.
 - **Contract suite.** `apps/receptionist/test/conformance/meeting-join.suite.ts`, over `apps/receptionist/test/support/fake-meet-bot.ts`.
+
+## Channel: `channel.meet-hosted`
+
+Joins a meeting by its link through a hosted service, Recall.ai (j3-hosted-bot-join, D29, D33). What the operator sees is in [meetings.md](meetings.md#joining-by-link-with-a-hosted-bot).
+
+- **Only meetings.** It is added with `cardea meetings joiners add`, by a person who agreed that a third party hears the meeting, and is never offered, or accepted, as the channel people call.
+- **The wire.** Plain HTTPS to `https://<region>.recall.ai/api/v1`, and to no other host; a redirect is an error. It creates a bot, looks at it, plays and stops a clip, and takes it out. No package is used.
+- **What is heard** comes to `/hooks/<route id>/events` on the public listener: `transcript.data`, `participant_events.join` and `participant_events.leave`. The state of the bot is asked for instead, because the service reports it to one address per account.
+- **Two secrets**, `API_KEY` and `SIGNING_SECRET`, of one receptionist only. The second checks HMAC-SHA256 over `webhook-id.webhook-timestamp.body` and the age of each request.
+- **Speech** goes through the receptionist's `tts` adapter, which has to give MP3. A reply is cut after sentences into clips of at most 600 characters.
+- **Trust.** The service's codes are matched against a fixed list and everything else it writes is dropped. A speaker's name is an untrusted label of at most 120 characters, an utterance is at most 4,000; an address or anything else about a participant is not read.
+- **Retries.** A create request is tried four times at most, with one idempotency key. A bot that may exist without an answer is found by the meeting's mark on it and taken out.
+- **Contract suite.** `apps/receptionist/test/conformance/meeting-join.suite.ts`, over `apps/receptionist/test/support/fake-hosted-bot.ts`. Not yet run against the real service.

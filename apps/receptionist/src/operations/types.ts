@@ -455,7 +455,9 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
 export interface TerminalSetup {
   /** What to read and run. */
   text: string;
-  test(): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** What the person has to agree to by typing yes. Without it there is something to start, and they are asked again until it runs. */
+  acknowledge?: string;
+  test(): Promise<{ ok: true } | { ok: false; reason: string; fix?: string }>;
 }
 
 /** One protected value a person types at the terminal for an operation; never a value, only its name. */
