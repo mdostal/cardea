@@ -1,0 +1,68 @@
+{
+  "disclosures": ["none", "signature", "first_line"],
+  "variants": [
+    { "id": "none", "disclosure": "none", "name": "Says nothing about an assistant" },
+    {
+      "id": "sig_plain",
+      "disclosure": "signature",
+      "name": "Signature, plain",
+      "signature": "Robin\nAI assistant to Jordan Vale, Example Studio"
+    },
+    {
+      "id": "sig_person",
+      "disclosure": "signature",
+      "name": "Signature, with a person behind it",
+      "signature": "Robin\nAI assistant to Jordan Vale, Example Studio. Jordan reads every reply."
+    },
+    {
+      "id": "sig_tool",
+      "disclosure": "signature",
+      "name": "Signature, names the tool",
+      "signature": "Jordan Vale, Example Studio\nSent for Jordan by Cardea, an automated assistant."
+    },
+    {
+      "id": "first_line",
+      "disclosure": "first_line",
+      "name": "First line",
+      "opening": "I am Robin, the AI assistant of Jordan Vale at Example Studio.",
+      "signature": "Robin\nfor Jordan Vale, Example Studio"
+    }
+  ],
+  "senders": [
+    {
+      "id": "operator",
+      "name": "The operator's mailbox",
+      "from": "Jordan Vale <jordan@example.com>",
+      "undisclosed_signature": "Jordan Vale\nExample Studio"
+    },
+    {
+      "id": "assistant",
+      "name": "The assistant's own address",
+      "from": "Robin, Example Studio <robin@assistant.example.com>",
+      "undisclosed_signature": "Robin\nfor Jordan Vale, Example Studio"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "cold_intro",
+      "name": "Cold introduction",
+      "situation": "You have never heard of the sender.",
+      "subject": "Your booking form on a phone",
+      "body": "I tried your booking form on a phone this week and the date field closes before a date can be picked. Example Studio fixes problems like this one for companies of your size, usually in a few days. Would a fifteen-minute call next week be useful?"
+    },
+    {
+      "id": "follow_up",
+      "name": "Follow-up",
+      "situation": "Ten days ago you got a first email from the same company about your booking form. You read it and did not answer.",
+      "subject": "Re: Your booking form on a phone",
+      "body": "Last week's note was about the date field on your booking form. It still closes early on a phone. If this is not your area, who would be the right person to ask? If it is not a priority, one word is enough and you will not hear from us again."
+    },
+    {
+      "id": "scheduling",
+      "name": "Scheduling reply",
+      "situation": "You wrote to Jordan Vale yesterday, asked for a call and said next week suits you.",
+      "subject": "Re: A call next week",
+      "body": "Thank you for writing. Jordan can do Tuesday at 10:00 or Thursday at 14:30, your time, for thirty minutes. Which one suits you? If neither does, send two times that would."
+    }
+  ]
+}

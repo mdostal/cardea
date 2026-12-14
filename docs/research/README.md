@@ -6,5 +6,6 @@ Committed research studies that back the decisions in `docs/deep-dive/02-decisio
 |---|---|---|
 | [voice-runtime-comparison.md](voice-runtime-comparison.md) | Voice runtime options (LiveKit Agents, Pipecat, OpenAI realtime, carrier-run speech, hosted platforms, home-built), costs, adapter order, meeting reuse, and how to A/B test runtimes | D31, D34, D35 |
 | [conversation-safety-test-catalogue.md](conversation-safety-test-catalogue.md) | The 37-case adversarial test catalogue, the monitor requirements, the three-layer defence and how the catalogue is run against every runtime and model pair | D38, D41, D42 |
+| [email-presentation-study.md](email-presentation-study.md) | How an assistant should present itself in email: disclosure, signature wording and mailbox, from published sources and a simulated panel; the operator's decision is pending | D36 |
 
-Further studies will be added here: meeting bots, memory, channels, and the planned email-outreach presentation study (D36).
+Further studies will be added here: meeting bots, memory and channels.
