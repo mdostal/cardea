@@ -13,8 +13,9 @@ function fakeApprovals(): { port: ApprovalsPort; requests: PendingApproval[] } {
       const pending: PendingApproval = {
         id: `apr_${seq++}`,
         operation: input.operation,
-        receptionistSlug: input.receptionistSlug,
-        input: input.input,
+        receptionistSlug: input.receptionistSlug ?? null,
+        inputJson: JSON.stringify(input.input),
+        inputHash: 'test-hash',
         summary: input.summary,
         surface: input.surface,
         createdAt: Date.now(),
@@ -27,13 +28,7 @@ function fakeApprovals(): { port: ApprovalsPort; requests: PendingApproval[] } {
     async list() {
       return requests;
     },
-    async get(id) {
-      return requests.find((r) => r.id === id);
-    },
     async approve() {
-      throw new Error('not used');
-    },
-    async deny() {
       throw new Error('not used');
     },
   };

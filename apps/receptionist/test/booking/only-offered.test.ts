@@ -1,8 +1,8 @@
 // D4.15 — Given a model that selects an id that was not offered, or says a time that was not in
 // the list, When the turn is answered, Then nothing is booked and the line is replaced.
 import {
-  composeRules,
   createConversation,
+  createRulesProvider,
   defaultLimits,
   type LlmAdapter,
   type ReplyEvent,
@@ -16,10 +16,9 @@ import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-
 function partyTurn(sessionId: string, text: string): Turn {
   return {
     sessionId,
-    contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+    contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
     modality: 'text',
     parts: [{ type: 'text', text, origin: 'party' }],
-    receivedAt: '2026-12-14T10:00:00.000Z',
   };
 }
 
@@ -32,12 +31,14 @@ function scriptedLlm(decisions: Array<{ say: string; action: unknown }>): LlmAda
       return {
         value: { facts: {}, ...next } as T,
         usage: { inputTokens: 10, outputTokens: 10 },
+        finishReason: 'stop',
+        model: 'scripted',
       };
     },
   };
 }
 
-async function collectReplies(gen: AsyncGenerator<ReplyEvent>): Promise<string[]> {
+async function collectReplies(gen: AsyncIterable<ReplyEvent>): Promise<string[]> {
   const texts: string[] = [];
   for await (const ev of gen) {
     if (ev.type === 'reply') {
@@ -66,14 +67,14 @@ describe('D4.15 only offered options and times', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
     });
     await booking.refreshOffers(AbortSignal.timeout(5_000));
 
     const conv = await createConversation(
       {
-        rules: composeRules('Offer free times.'),
+        rules: createRulesProvider({ shipped: 'Offer free times.' }).rules(),
         limits: defaultLimits,
         llm: scriptedLlm([
           {
@@ -81,7 +82,7 @@ describe('D4.15 only offered options and times', () => {
             action: { type: 'select', optionId: 'slot-999' },
           },
         ]),
-        guard: booking.wrapGuard(() => ({ verdict: 'allow' })),
+        guard: booking.wrapGuard((ev) => ev),
         clock: { now: () => Date.parse('2026-12-14T10:00:00.000Z') },
         allowedTargets: [],
         allowedOptions: () => booking.allowedOptions(),
@@ -96,7 +97,7 @@ describe('D4.15 only offered options and times', () => {
       },
       {
         sessionId: 'sess-bad-id',
-        contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+        contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       },
     );
 
@@ -120,14 +121,14 @@ describe('D4.15 only offered options and times', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
     });
     await booking.refreshOffers(AbortSignal.timeout(5_000));
 
     const conv = await createConversation(
       {
-        rules: composeRules('Offer free times.'),
+        rules: createRulesProvider({ shipped: 'Offer free times.' }).rules(),
         limits: defaultLimits,
         llm: scriptedLlm([
           {
@@ -135,7 +136,7 @@ describe('D4.15 only offered options and times', () => {
             action: null,
           },
         ]),
-        guard: booking.wrapGuard(() => ({ verdict: 'allow' })),
+        guard: booking.wrapGuard((ev) => ev),
         clock: { now: () => Date.parse('2026-12-14T10:00:00.000Z') },
         allowedTargets: [],
         allowedOptions: () => booking.allowedOptions(),
@@ -144,7 +145,7 @@ describe('D4.15 only offered options and times', () => {
       },
       {
         sessionId: 'sess-bad-time',
-        contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+        contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       },
     );
 

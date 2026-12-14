@@ -39,17 +39,16 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
       adapter,
       store,
       settings: { ...defaults, event_type: '101' },
-      contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
       confirmedEmail: 'alex@example.com',
     });
     const offers1 = await session1.refreshOffers(AbortSignal.timeout(5_000));
     const res1 = await session1.onSelect(offers1[0]!.optionId, {
-      sessionId: 's1',
       turns: 1,
+      history: [],
       facts: { name: 'Alex Example' },
       counters: {
-        turns: 1,
         inputTokens: 0,
         outputTokens: 0,
         costUnits: 0,
@@ -87,17 +86,16 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
       adapter,
       store,
       settings: { ...defaults, event_type: '101' },
-      contact: { contactId: '+15550100456', channel: 'phone', assurance: 'carrier_attested' },
+      contact: { contactId: '+15550100456', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:05:00.000Z'),
       confirmedEmail: 'sam@example.com',
     });
     const offers2 = await session2.refreshOffers(AbortSignal.timeout(5_000));
     await session2.onSelect(offers2[0]!.optionId, {
-      sessionId: 's2',
       turns: 1,
+      history: [],
       facts: { name: 'Sam Example' },
       counters: {
-        turns: 1,
         inputTokens: 0,
         outputTokens: 0,
         costUnits: 0,

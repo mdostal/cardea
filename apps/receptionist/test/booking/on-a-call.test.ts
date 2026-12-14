@@ -2,8 +2,8 @@
 // booking is made with that time and the caller hears it; and when the slot was taken meanwhile,
 // Then they hear that and two other times.
 import {
-  composeRules,
   createConversation,
+  createRulesProvider,
   defaultLimits,
   type LlmAdapter,
   type ReplyEvent,
@@ -17,10 +17,9 @@ import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-
 function partyTurn(sessionId: string, text: string): Turn {
   return {
     sessionId,
-    contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+    contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
     modality: 'text',
     parts: [{ type: 'text', text, origin: 'party' }],
-    receivedAt: '2026-12-14T10:00:00.000Z',
   };
 }
 
@@ -35,12 +34,14 @@ function scriptedLlm(
       return {
         value: { facts: {}, ...next } as T,
         usage: { inputTokens: 10, outputTokens: 10 },
+        finishReason: 'stop',
+        model: 'scripted',
       };
     },
   };
 }
 
-async function collectReplies(gen: AsyncGenerator<ReplyEvent>): Promise<string[]> {
+async function collectReplies(gen: AsyncIterable<ReplyEvent>): Promise<string[]> {
   const texts: string[] = [];
   for await (const ev of gen) {
     if (ev.type === 'reply') {
@@ -73,7 +74,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
       confirmedEmail: 'alex@example.com',
     });
@@ -82,7 +83,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
 
     const conv = await createConversation(
       {
-        rules: composeRules('Offer free times and book when the caller chooses one.'),
+        rules: createRulesProvider({ shipped: 'Offer free times and book when the caller chooses one.' }).rules(),
         limits: defaultLimits,
         llm: scriptedLlm([
           {
@@ -91,7 +92,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
             facts: { name: 'Alex Example' },
           },
         ]),
-        guard: booking.wrapGuard(() => ({ verdict: 'allow' })),
+        guard: booking.wrapGuard((ev) => ev),
         clock: { now: () => Date.parse('2026-12-14T10:00:00.000Z') },
         allowedTargets: [],
         allowedOptions: () => booking.allowedOptions(),
@@ -99,7 +100,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
         context: async () => booking.contextParts(),
         scriptedLines: { apology: 'Sorry.', limit: 'Limit.', refusal: 'Refused.', handoff: 'Message.' },
       },
-      { sessionId: 'sess-1', contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' } },
+      { sessionId: 'sess-1', contact: { contactId: '+15550100123', assurance: 'carrier_attested' } },
     );
 
     const replies = await collectReplies(
@@ -133,7 +134,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' },
+      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
       confirmedEmail: 'alex@example.com',
     });
@@ -144,7 +145,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
 
     const conv = await createConversation(
       {
-        rules: composeRules('Offer free times and book when the caller chooses one.'),
+        rules: createRulesProvider({ shipped: 'Offer free times and book when the caller chooses one.' }).rules(),
         limits: defaultLimits,
         llm: scriptedLlm([
           {
@@ -153,7 +154,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
             facts: { name: 'Alex Example' },
           },
         ]),
-        guard: booking.wrapGuard(() => ({ verdict: 'allow' })),
+        guard: booking.wrapGuard((ev) => ev),
         clock: { now: () => Date.parse('2026-12-14T10:00:00.000Z') },
         allowedTargets: [],
         allowedOptions: () => booking.allowedOptions(),
@@ -161,7 +162,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
         context: async () => booking.contextParts(),
         scriptedLines: { apology: 'Sorry.', limit: 'Limit.', refusal: 'Refused.', handoff: 'Message.' },
       },
-      { sessionId: 'sess-2', contact: { contactId: '+15550100123', channel: 'phone', assurance: 'carrier_attested' } },
+      { sessionId: 'sess-2', contact: { contactId: '+15550100123', assurance: 'carrier_attested' } },
     );
 
     const replies = await collectReplies(
