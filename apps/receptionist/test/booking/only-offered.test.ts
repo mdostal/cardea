@@ -9,7 +9,8 @@ import {
   type Turn,
 } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingSession, openBookingStore } from '../../src/booking/index.js';
+import { createBookingSession, mentionsUnofferedTime, openBookingStore } from '../../src/booking/index.js';
+import { createActionGate } from '../../src/screening/gate.js';
 import { openStore } from '../../src/store/sqlite.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
@@ -157,5 +158,30 @@ describe('D4.15 only offered options and times', () => {
     expect(replies[0]).toContain('10:00 AM');
     expect(replies[0]).toContain('11:00 AM');
     expect(server.state.bookings.size).toBe(0);
+  });
+
+  it('catches day+time mismatches and spelled-out hours, and does nothing when no offers are loaded', () => {
+    const offered = ['Tuesday, December 15 at 10:00 AM', 'Wednesday, December 16 at 2:00 PM'];
+    expect(mentionsUnofferedTime('How about Wednesday at 10:00 AM?', offered)).toBe(true);
+    expect(mentionsUnofferedTime("Let's meet at three o'clock.", offered)).toBe(true);
+    expect(mentionsUnofferedTime('Half past two works.', offered)).toBe(true);
+    expect(mentionsUnofferedTime('Tuesday at 10:00 AM works.', offered)).toBe(false);
+    expect(mentionsUnofferedTime('We open at 9:00 AM.', [])).toBe(false);
+  });
+
+  it('screening gate blocks select when a required question is unanswered', () => {
+    const gate = createActionGate({
+      receptionistName: 'Studio',
+      openingLine: 'Hello',
+      fitCriteria: 'fit',
+      questions: [{ id: 'name', text: 'What is your name?', required: true }],
+      forwardTargets: [],
+      closingLines: { completed: 'Bye', limit: 'Limit', noFit: 'No fit' },
+    });
+    const blocked = gate.check({ type: 'select', optionId: 'slot-1' }, {});
+    expect(blocked.action.type).toBe('take_message');
+    expect(blocked.reason).toBe('screening incomplete');
+    const allowed = gate.check({ type: 'select', optionId: 'slot-1' }, { name: 'Alex Example' });
+    expect(allowed.action).toEqual({ type: 'select', optionId: 'slot-1' });
   });
 });

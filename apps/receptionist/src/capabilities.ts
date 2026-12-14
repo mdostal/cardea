@@ -25,6 +25,8 @@ export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
 
 export type CapabilityId = EngineCapabilityId | ApplicationCapabilityId;
 
+export const BOOKING_CAPABILITY: CapabilityId = 'booking';
+
 /** What the operator reads of a capability this build has no adapter for. */
 export const NOT_AVAILABLE = 'not available in this version';
 

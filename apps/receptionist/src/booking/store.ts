@@ -1,13 +1,15 @@
 // Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
-// Kept in the receptionist's own SQLite database so receptionists never share records (D10).
+// Schema is created by migration 0016_booking_requests.sql; kept in the receptionist's own SQLite
+// database so receptionists never share records (D10).
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 
-export const BOOKING_STATES = ['requested', 'booked', 'refused', 'cancelled'] as const;
+export const BOOKING_STATES = ['requested', 'booking', 'booked', 'refused', 'cancelled'] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
 export interface StoredBooking {
   id: string;
+  contactId: string | null;
   eventTypeId: string;
   slotStart: string;
   slotEnd: string | null;
@@ -23,6 +25,7 @@ export interface StoredBooking {
 }
 
 export interface NewBookingRecord {
+  contactId?: string;
   eventTypeId: string;
   slotStart: string;
   slotEnd?: string;
@@ -36,9 +39,10 @@ export interface NewBookingRecord {
   now?: string;
 }
 
-const SCHEMA_SQL = `
+const FALLBACK_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS booking_requests (
   id TEXT PRIMARY KEY,
+  contact_id TEXT,
   event_type_id TEXT NOT NULL,
   slot_start TEXT NOT NULL,
   slot_end TEXT,
@@ -53,10 +57,12 @@ CREATE TABLE IF NOT EXISTS booking_requests (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_booking_requests_created ON booking_requests(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_booking_requests_contact ON booking_requests(contact_id);
 `;
 
 interface BookingRow {
   id: string;
+  contact_id: string | null;
   event_type_id: string;
   slot_start: string;
   slot_end: string | null;
@@ -74,6 +80,7 @@ interface BookingRow {
 function toRecord(row: BookingRow): StoredBooking {
   return {
     id: row.id,
+    contactId: row.contact_id,
     eventTypeId: row.event_type_id,
     slotStart: row.slot_start,
     slotEnd: row.slot_end,
@@ -93,14 +100,19 @@ export interface BookingStore {
   create(record: NewBookingRecord): Promise<StoredBooking>;
   get(id: string): Promise<StoredBooking | undefined>;
   list(limit?: number): Promise<StoredBooking[]>;
-  markBooked(id: string, providerBookingId: string, now?: string): Promise<StoredBooking | undefined>;
+  /** Atomically transitions `requested` -> `booking` so concurrent approvals never double-book. */
+  claimForBooking(id: string, now?: string): Promise<boolean>;
+  /** Transitions `booking` -> `booked` with the provider booking id. */
+  finishBooking(id: string, providerBookingId: string, now?: string): Promise<StoredBooking | undefined>;
+  /** Releases a `booking` claim back to `requested` when the provider call fails. */
+  releaseBookingClaim(id: string, now?: string): Promise<void>;
   markRefused(id: string, now?: string): Promise<StoredBooking | undefined>;
   markCancelled(id: string, now?: string): Promise<StoredBooking | undefined>;
   countBookedOnDay(utcDatePrefix: string): Promise<number>;
 }
 
 export async function openBookingStore(store: Store): Promise<BookingStore> {
-  await store.exec(SCHEMA_SQL);
+  await store.exec(FALLBACK_SCHEMA_SQL);
 
   const get = async (id: string): Promise<StoredBooking | undefined> => {
     const row = await store.get<BookingRow>('SELECT * FROM booking_requests WHERE id = ?', [id]);
@@ -113,12 +125,13 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       const now = record.now ?? new Date().toISOString();
       await store.run(
         `INSERT INTO booking_requests (
-          id, event_type_id, slot_start, slot_end, state, provider_booking_id,
+          id, contact_id, event_type_id, slot_start, slot_end, state, provider_booking_id,
           attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
+          record.contactId ?? null,
           record.eventTypeId,
           record.slotStart,
           record.slotEnd ?? null,
@@ -133,7 +146,9 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           now,
         ],
       );
-      return (await get(id))!;
+      const created = await get(id);
+      if (!created) throw new Error('Failed to read back created booking record.');
+      return created;
     },
 
     get,
@@ -145,18 +160,35 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       return rows.map(toRecord);
     },
 
-    async markBooked(
+    async claimForBooking(id: string, now = new Date().toISOString()): Promise<boolean> {
+      const res = await store.run(
+        `UPDATE booking_requests SET state = 'booking', updated_at = ?
+         WHERE id = ? AND state = 'requested'`,
+        [now, id],
+      );
+      return res.changes === 1;
+    },
+
+    async finishBooking(
       id: string,
       providerBookingId: string,
       now = new Date().toISOString(),
     ): Promise<StoredBooking | undefined> {
       const res = await store.run(
         `UPDATE booking_requests SET state = 'booked', provider_booking_id = ?, updated_at = ?
-         WHERE id = ? AND state = 'requested'`,
+         WHERE id = ? AND state = 'booking'`,
         [providerBookingId, now, id],
       );
       if (res.changes === 0) return undefined;
       return get(id);
+    },
+
+    async releaseBookingClaim(id: string, now = new Date().toISOString()): Promise<void> {
+      await store.run(
+        `UPDATE booking_requests SET state = 'requested', updated_at = ?
+         WHERE id = ? AND state = 'booking'`,
+        [now, id],
+      );
     },
 
     async markRefused(id: string, now = new Date().toISOString()): Promise<StoredBooking | undefined> {

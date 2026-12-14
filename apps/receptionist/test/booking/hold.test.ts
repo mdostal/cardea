@@ -114,4 +114,43 @@ describe('D4.16 hold mode (default) and operator approve/refuse/cancel', () => {
     expect(refused.ok && refused.booking.state).toBe('refused');
     expect(server.state.bookings.size).toBe(1); // Still only the first booking ever created.
   });
+
+  it('books only once under two concurrent approvals and returns a plain refusal on slot_taken', async () => {
+    const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
+    closers.push(() => server.close());
+    const db = await openStore(':memory:');
+    closers.push(async () => db.close());
+    const store = await openBookingStore(db);
+    const adapter = calcomBookingAdapter(server);
+    const service = createBookingService(store, adapter);
+
+    const req1 = await store.create({
+      contactId: 'ct_test_001',
+      eventTypeId: '101',
+      slotStart: '2026-12-15T10:00:00.000Z',
+      state: 'requested',
+      attendeeName: 'Alex Example',
+      attendeeEmail: 'alex@example.com',
+      attendeeTimeZone: 'UTC',
+    });
+
+    const [a, b] = await Promise.all([service.approve(req1.id), service.approve(req1.id)]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(server.state.bookings.size).toBe(1);
+
+    // slot_taken on approval returns a plain refusal, not a thrown error.
+    const req2 = await store.create({
+      contactId: 'ct_test_002',
+      eventTypeId: '101',
+      slotStart: '2026-12-15T11:00:00.000Z',
+      state: 'requested',
+      attendeeName: 'Sam Example',
+      attendeeEmail: 'sam@example.com',
+      attendeeTimeZone: 'UTC',
+    });
+    server.takeSlot('2026-12-15T11:00:00.000Z');
+    const taken = await service.approve(req2.id);
+    expect(taken.ok).toBe(false);
+    if (!taken.ok) expect(taken.reason).toContain('no longer available');
+  });
 });

@@ -254,6 +254,7 @@ export async function deletePerson(
     [subjects, subjects, contacts],
   );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
+  await tx.run(`delete from booking_requests where contact_id in ${IN()}`, [contacts]);
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);

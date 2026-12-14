@@ -516,7 +516,7 @@ export async function createConversation(
     if (decision.action) {
       if (decision.action.type === 'select') {
         if (turnOptions.has(decision.action.optionId)) {
-          action = decision.action;
+          action = validate(decision.action);
         } else {
           invalidSelect = true;
           action = null;
@@ -547,6 +547,14 @@ export async function createConversation(
 
     if (invalidSelect) {
       text = lines.invalidSelection ?? lines.refusal;
+    } else if (decision.action?.type === 'select' && action?.type === 'take_message') {
+      const ask = cfg.askBeforeForward?.(state());
+      if (ask !== undefined) {
+        text = ask;
+        action = null;
+      } else if (lines.notForwarded !== undefined) {
+        text = lines.notForwarded;
+      }
     } else if (action?.type === 'select' && cfg.onSelect) {
       try {
         const selected = await abortable(Promise.resolve(cfg.onSelect(action.optionId, state())), signal);

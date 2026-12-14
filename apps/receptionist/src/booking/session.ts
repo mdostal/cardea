@@ -17,6 +17,7 @@ import {
 import { type BookingAdapter, BookingError, type BookingSlot } from '../contracts/booking.js';
 import {
   formatBookedLine,
+  formatEmailReadback,
   formatHeldLine,
   formatOfferLine,
   formatSlotTakenLine,
@@ -48,10 +49,12 @@ export interface BookingSessionOptions {
   callerTimeZone?: string;
   /** Current clock time in ms. */
   now(): number;
-  /** Optional attested phone number from the channel. */
+  /** Optional attested phone number from the channel (never the internal contactId). */
   attestedPhone?: string;
   /** Optional confirmed email address (after read-back). */
   confirmedEmail?: string;
+  /** Whether the provider requires an email address (defaults to true for Cal.com). */
+  requiresEmail?: boolean;
 }
 
 export interface BookingSession {
@@ -78,6 +81,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   const displayTimeZone = opts.callerTimeZone ?? settings.time_zone;
   let currentOffers: OfferedOption[] = [];
   let offerSeq = 0;
+  let readBackEmail: string | undefined;
+  const requiresEmail = opts.requiresEmail ?? true;
 
   function setOffers(slots: readonly BookingSlot[], maxCount: number): readonly OfferedOption[] {
     currentOffers = slots.slice(0, maxCount).map((slot) => {
@@ -141,20 +146,18 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     wrapGuard(base: OutputGuard): OutputGuard {
       return (event, ctx) => {
         const baseResult = base(event, ctx);
+        if (currentOffers.length === 0) return baseResult;
         if ('verdict' in baseResult && baseResult.verdict !== 'allow') return baseResult;
         const reply: ReplyEvent = 'verdict' in baseResult ? event : baseResult;
         if (reply.type !== 'reply') return baseResult;
         const text = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
         const labels = currentOffers.map((o) => o.label);
         if (mentionsUnofferedTime(text, labels)) {
-          const replacement =
-            currentOffers.length > 0
-              ? formatOfferLine(
-                  currentOffers.map((o) => o.slot),
-                  displayTimeZone,
-                  callerZoneKnown,
-                )
-              : 'I do not have any open times to offer right now, but I can take a message.';
+          const replacement = formatOfferLine(
+            currentOffers.map((o) => o.slot),
+            displayTimeZone,
+            callerZoneKnown,
+          );
           return {
             type: 'reply',
             reply: {
@@ -184,13 +187,32 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       }
 
       const attendeeName = state.facts.name?.trim() || state.facts.caller_name?.trim() || 'Caller';
-      const attendeeEmail = opts.confirmedEmail ?? state.facts.email?.trim() ?? undefined;
-      const attendeePhone = opts.attestedPhone ?? (contact.assurance !== 'claimed' ? contact.contactId : undefined);
+      const statedEmail = state.facts.email?.trim() || undefined;
+      let attendeeEmail = opts.confirmedEmail;
+      if (requiresEmail && !attendeeEmail) {
+        if (!statedEmail) {
+          return {
+            say: 'To book that time, what email address should I use for the confirmation? If you prefer not to give one, I can take a message with your preferred time.',
+            end: false,
+          };
+        }
+        if (readBackEmail !== statedEmail) {
+          readBackEmail = statedEmail;
+          return {
+            say: formatEmailReadback(statedEmail),
+            end: false,
+          };
+        }
+        attendeeEmail = statedEmail;
+      }
+      // Never pass the internal contactId (ct_...) as a phone number; use only the channel-attested number.
+      const attendeePhone = opts.attestedPhone;
       const note = state.facts.reason?.trim() || state.facts.topic?.trim() || undefined;
       const nowIso = new Date(opts.now()).toISOString();
 
       if (settings.mode === 'hold') {
         await store.create({
+          contactId: contact.contactId,
           eventTypeId: chosen.slot.eventTypeId,
           slotStart: chosen.slot.start,
           slotEnd: chosen.slot.end,
@@ -213,6 +235,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       const todayPrefix = nowIso.slice(0, 10);
       if ((await store.countBookedOnDay(todayPrefix)) >= settings.daily_limit) {
         await store.create({
+          contactId: contact.contactId,
           eventTypeId: chosen.slot.eventTypeId,
           slotStart: chosen.slot.start,
           slotEnd: chosen.slot.end,
@@ -246,6 +269,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           AbortSignal.timeout(10_000),
         );
         await store.create({
+          contactId: contact.contactId,
           eventTypeId: chosen.slot.eventTypeId,
           slotStart: booked.start,
           slotEnd: booked.end ?? chosen.slot.end,

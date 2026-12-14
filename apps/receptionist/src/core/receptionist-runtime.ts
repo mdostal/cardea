@@ -11,10 +11,13 @@ import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
+import { createBookingSession, openBookingStore } from '../booking/index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
+import type { BookingAdapter } from '../contracts/booking.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
@@ -34,7 +37,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import type { TypeId } from '../settings/schema.js';
+import { bookingOf, type TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -374,6 +377,32 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         answers,
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
+        booking: async ({ contact }) => {
+          const doc = await deps.settings.document(store);
+          const cfg = bookingOf(doc);
+          if (cfg.mode === 'off' || !cfg.event_type) return undefined;
+          let adapter: BookingAdapter | undefined;
+          try {
+            adapter = (await runtime.resolver.get(slug, BOOKING_CAPABILITY)) as BookingAdapter | undefined;
+          } catch {
+            return undefined;
+          }
+          if (!adapter) return undefined;
+          const bookingStore = await openBookingStore(store);
+          const session = createBookingSession({
+            adapter,
+            store: bookingStore,
+            settings: cfg,
+            contact,
+            now: () => clock.now(),
+          });
+          try {
+            await session.refreshOffers(AbortSignal.timeout(5_000));
+          } catch {
+            // If slots cannot be fetched, the session continues without offers.
+          }
+          return session;
+        },
         memory,
         clock,
         newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,

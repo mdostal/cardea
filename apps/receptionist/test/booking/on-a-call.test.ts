@@ -177,4 +177,52 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
     expect(conv.outcome()).toBeUndefined();
     expect(booking.offered()).toHaveLength(2);
   });
+
+  it('reads back email letter by letter before booking and never sends contactId as phoneNumber', async () => {
+    const server = await fakeCalcomBooking(['2026-12-15T10:00:00.000Z']);
+    closers.push(() => server.close());
+    const db = await openStore(':memory:');
+    closers.push(async () => db.close());
+    const store = await openBookingStore(db);
+    const adapter = calcomBookingAdapter(server);
+
+    const booking = createBookingSession({
+      adapter,
+      store,
+      settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
+      contact: { contactId: 'ct_internal_999', assurance: 'carrier_attested' },
+      now: () => Date.parse('2026-12-14T10:00:00.000Z'),
+    });
+    const offers = await booking.refreshOffers(AbortSignal.timeout(5_000));
+    const baseState = {
+      turns: 1,
+      history: [],
+      facts: { name: 'Alex Example', email: 'alex@example.com' },
+      counters: {
+        inputTokens: 0,
+        outputTokens: 0,
+        costUnits: 0,
+        outputChars: 0,
+        repeatedReplies: 0,
+        dtmf: 0,
+        modelFailures: 0,
+        forwardsDowngraded: 0,
+      },
+      ended: false,
+    };
+
+    // First select reads back the email without booking.
+    const first = await booking.onSelect(offers[0]!.optionId, baseState);
+    expect(first.end).toBe(false);
+    expect(first.say).toContain('a l e x at e x a m p l e dot c o m');
+    expect(server.state.bookings.size).toBe(0);
+
+    // Second select after confirmation books it, and never sends ct_internal_999 as phoneNumber.
+    const second = await booking.onSelect(offers[0]!.optionId, baseState);
+    expect(second.end).toBe(true);
+    expect(second.say).toContain('You are booked for');
+    expect(server.state.bookings.size).toBe(1);
+    const [created] = [...server.state.bookings.values()];
+    expect(created?.attendee.phoneNumber).toBeUndefined();
+  });
 });
