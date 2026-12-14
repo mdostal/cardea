@@ -68,6 +68,8 @@ export interface LiveMeetings {
   sync(slug: Slug): Promise<SyncOutcome>;
   join(slug: Slug, wanted: HandJoin, by: ChangeBy): Promise<MeetingActionResult>;
   leave(slug: Slug, meeting: { id: string; handedOver: boolean }, by: ChangeBy): Promise<MeetingActionResult>;
+  /** The joiner of this id in a meeting of `slug`, for the public route it declares; undefined in no meeting. */
+  joiner(slug: string, adapterId: string): unknown;
   /** Leaves every meeting and resolves when each is recorded; no join starts after it was called. */
   close(): Promise<void>;
 }
@@ -104,6 +106,7 @@ interface Live {
   slug: Slug;
   run: MeetingRun;
   store: ReceptionistStore;
+  joiners: readonly OrderedJoiner[];
   /** Set once somebody asked to leave. */
   leaving: boolean;
   /** The run is over, its record is written and everything opened for it is closed. */
@@ -397,7 +400,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
         runs.delete(id);
         release();
       });
-    runs.set(id, { slug, run, store, leaving: false, finished });
+    runs.set(id, { slug, run, store, joiners, leaving: false, finished });
     return first;
   };
 
@@ -527,6 +530,14 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       const { state } = await held.run.leave(handedOver ? 'handed_over' : 'operator');
       await held.finished;
       return { ok: true, id, state, changed };
+    },
+
+    joiner(slug, adapterId) {
+      for (const held of runs.values()) {
+        const found = held.slug === slug ? held.joiners.find(({ id }) => id === adapterId) : undefined;
+        if (found !== undefined) return found.joiner;
+      }
+      return undefined;
     },
 
     close() {

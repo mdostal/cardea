@@ -1,6 +1,6 @@
 # Meetings
 
-The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today a receptionist with a [calendar](calendar.md) reads its invitations and [goes to the meetings by itself](#how-an-invitation-becomes-a-join), one with a phone number [joins them by dialling in](#joining-by-phone), and one with a [browser bot on your machine](#joining-by-link-with-a-browser-bot) joins them by their link. You can also send it into a meeting with `cardea meetings join`. An invitation that has only a link is not joined by a receptionist without such a bot.
+The receptionist can be invited to a meeting, screen whoever is there, and then bring you in or take a message. This is being built story by story (`.pHive/epics/cardea-s2-meetings/`). Today a receptionist with a [calendar](calendar.md) reads its invitations and [goes to the meetings by itself](#how-an-invitation-becomes-a-join), one with a phone number [joins them by dialling in](#joining-by-phone), and one with a [browser bot on your machine](#joining-by-link-with-a-browser-bot) or a [paid hosted bot](#joining-by-link-with-a-hosted-bot) joins them by their link. You can also send it into a meeting with `cardea meetings join`. An invitation that has only a link is not joined by a receptionist without such a bot.
 
 ## Seeing and deciding meetings
 
@@ -15,6 +15,7 @@ cardea meetings leave studio <id>               # leave, or stop joining
 cardea meetings leave studio <id> --handed-over # leave because you are in it yourself now
 cardea meetings open studio <id>                # the link, or the number and digits, to join it yourself
 cardea meetings joiners add studio channel.meet-browser   # a way to join by link; a person sets it up at the terminal
+cardea meetings joiners add studio channel.meet-hosted    # another one: a paid service that hears the meeting
 cardea meetings joiners remove studio <adapter> # stop using it, and delete its secrets
 ```
 
@@ -277,6 +278,52 @@ You confirm it, and the command prints what to start: one `docker run` line with
 
 joinly 0.5.4 does not tell a sign-in page, a locked meeting or a host who says no apart from other failures. Until a release does, a sign-in page shows as `provider_error`, and a host who says no as a wait that runs out. The bot's own words are in no result, event or log line.
 
+## Joining by link with a hosted bot
+
+The third way in is a company that sends a bot of its own into the meeting: [Recall.ai](https://www.recall.ai). Nothing runs on your machine for it, and the company keeps up with the changes of the meeting services. It joins Zoom, Google Meet, Teams and Webex.
+
+**A third party hears the meeting, and you pay for it.** Everything said in a meeting joined this way goes to that company, which turns it into text and sends it to Cardea. It charges for the time its bot is in a meeting. This is off until you add it, and it is tried last unless you change `meetings.order`. Dial-in and the browser bot keep the meeting's sound between the meeting service, your carrier or your own machine, and you.
+
+### Setting it up
+
+```bash
+cardea meetings joiners add studio channel.meet-hosted
+```
+
+Before anything is asked, Cardea says who will hear the meeting and what it costs, and goes on only when you type `yes`. Then it looks for what it needs, asks for two values from the service's dashboard (an API key, and the workspace secret that starts with `whsec_`), and tests the key. Only then is the joiner added. Asked for over the API or MCP, it waits as a pending approval until you run `cardea approve <id>`, which asks the same.
+
+It needs:
+
+- **A voice** (`cardea settings wizard studio tts`). The service does not speak; it plays what the receptionist's own voice says.
+- **A public address** that answers while you set it up, so keep `cardea start` running. The service sends what it hears there. A receptionist with a phone number has one already.
+- **The right region.** An account belongs to one region. The default is `us-west-2`; for another one pass `--settings <file>` with `{"region": "eu-central-1"}` (or `us-east-1`, `ap-northeast-1`).
+
+`cardea doctor` says when the key, the voice or the public address is missing. It asks the service nothing. `cardea meetings joiners remove studio channel.meet-hosted` deletes both values.
+
+### What to know before using it
+
+- **What the service is told**: the meeting's link, the receptionist's name ending in "(AI assistant)", the address to send events to, how long it may stay, and an id that means nothing outside Cardea. Not your name, your calendar or what the invitation says.
+- **What it keeps**: Cardea asks it to record no video and to keep nothing after the meeting (`retention: null`). What it does in fact is for its own terms.
+- **English only.** The one transcription it offers without storing anything understands English.
+- **Answers come later than on the phone.** A reply is made as one sound file, sent, and played. Cardea waits for the length of the file before it says more. When somebody talks meanwhile, it asks the service to stop the file.
+- **Zoom asks the host to let the bot record**, because it hears by recording. If the host says no, the join ends as `refused`, `not_admitted`.
+
+### What happens in the meeting
+
+1. Cardea asks for a bot and looks at where it is every two seconds: in the waiting room (`waiting`), or in the meeting and hearing it (`in_meeting`).
+2. What people say arrives at the public address as signed requests. One without the service's signature, one older than five minutes and one about a bot that is not in a meeting of this receptionist are refused before anything in them is used; a copy is dropped.
+3. Every five seconds Cardea looks whether its bot is still there. When the service does not answer four times in a row, the meeting ends as `lost`.
+4. The bot is asked to leave on every way out, again if the service does not answer. If Cardea stopped without warning, the bots of the meetings it was in are found and taken out at the next start, and the service takes a bot out by itself one minute after `meetings.max_minutes`.
+
+| What the service says | Result of the join |
+|---|---|
+| It cannot be reached, or Cardea has no public address | `failed`, `unreachable` |
+| It refuses the key, or still has no bot free or fails after three more tries | `failed`, `provider_error` |
+| The link is wrong or has expired, the passcode is wrong, or the meeting is over | `failed`, `bad_target` |
+| The meeting wants an account or a registration | `refused`, `sign_in_required` |
+| The host said no, put the bot out or did not let it record | `refused`, `not_admitted` |
+| The meeting is locked | `refused`, `locked` |
+
 ## Settings
 
 Each receptionist has its own meeting settings. The last column says which story makes each one act; those of `j3-calendar-contract-ics`, `j3-meetings-store-policy-ops`, `j3-meeting-join-contract`, `j3-dial-in-join`, `j3-invite-auto-join` and `j3-meeting-screening` act today. Every one has a default, so nothing has to be set by hand, and the defaults are the careful choice: an invitation from somebody you have not listed is held for you, no audio is recorded, and a dial-in number is only called in the country of the receptionist's own number.
@@ -479,6 +526,7 @@ To add a new joiner adapter:
 
 1. Add its channel adapter id to `MEETING_JOINER_IDS` in `apps/receptionist/src/meetings/joiner-ids.ts` (adapter descriptors have no joiner flag).
 2. Declare the `can_join_meeting` feature on the created channel instance and implement `abilities`, `canJoin`, `join` and `leave`.
-3. A joiner that runs beside Cardea also has `setup()` and `check()` (`apps/receptionist/src/meetings/joiner-check.ts`): adding it shows the first and waits for the second, and `cardea doctor` asks the second.
+3. A joiner that needs something outside Cardea also has `setup()` and `check()` (`apps/receptionist/src/meetings/joiner-check.ts`): adding it shows the first and waits for the second, and `cardea doctor` asks the second. With `acknowledge`, a person has to agree to that sentence before anything else is asked.
+   A joiner that declares `routes` is reached on the public listener while it is in a meeting, through the instance that is in it (`apps/receptionist/src/core/connected-side.ts`).
 4. Add a subject file under `apps/receptionist/test/conformance/meeting-joiners/` exporting the subject (with its declared `abilities`: `can_wait`, `labels_speakers`, `reports_participants`). Do not edit the suite itself.
 

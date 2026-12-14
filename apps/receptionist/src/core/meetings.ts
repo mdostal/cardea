@@ -136,7 +136,7 @@ export async function joinerDoctorFindings(
         if (checked === undefined) continue;
         findings.push(
           checked.ok
-            ? { level: 'ok', message: `${slug} ${id}: it answers on this machine.` }
+            ? { level: 'ok', message: `${slug} ${id}: ${checked.says ?? 'it answers on this machine.'}` }
             : { level: 'warn', message: `${slug} ${id}: ${checked.reason}`, fix: checked.fix },
         );
       }
@@ -228,9 +228,12 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       await runtime.close();
     }
   };
-  /** The full check of a joiner about to be added; undefined when it has none. */
-  const usable = (home: HomePath, wanted: { slug: Slug; adapter: AdapterDescriptor<string>; settings: unknown }) =>
-    withRuntime(home, (runtime) => withJoinerCheck(runtime, wanted, (joiner) => joiner.check('usable')));
+  /** The check of a joiner about to be added; undefined when it has none. */
+  const checked = (
+    home: HomePath,
+    wanted: { slug: Slug; adapter: AdapterDescriptor<string>; settings: unknown },
+    ...how: Parameters<CheckedJoiner['check']>
+  ) => withRuntime(home, (runtime) => withJoinerCheck(runtime, wanted, (joiner) => joiner.check(...how)));
 
   const liveOf = (home: HomePath): LiveMeetings | undefined => (deps.live?.home === home ? deps.live : undefined);
 
@@ -323,11 +326,14 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const { document } = await withReceptionistFile(home, slug, readSettings);
       if (meetingsOf(document).joiners.some(({ id }) => id === adapter)) return undefined;
       const wanted = { slug, adapter: descriptor, settings };
-      const text = await withRuntime(home, (runtime) =>
-        withJoinerCheck(runtime, wanted, async (joiner) => joiner.setup()),
+      const setup = await withRuntime(home, (runtime) =>
+        withJoinerCheck(runtime, wanted, async (joiner) => {
+          const { acknowledge } = joiner;
+          return { text: joiner.setup(), ...(acknowledge === undefined ? {} : { acknowledge }) };
+        }),
       );
-      if (text === undefined) return undefined;
-      return { text, test: async () => (await usable(home, wanted)) ?? { ok: true } };
+      if (setup === undefined) return undefined;
+      return { ...setup, test: async () => (await checked(home, wanted, 'prepared')) ?? { ok: true } };
     },
 
     async addJoiner(home, { slug, adapter, settings, secrets }, by: ChangeBy): Promise<SettingsChangeResult> {
@@ -345,8 +351,8 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       // One that is there already keeps the secrets it runs with: the change is refused as it is.
       const { document } = await withReceptionistFile(home, slug, readSettings);
       if (meetingsOf(document).joiners.some(({ id }) => id === adapter)) return change();
-      const checked = await usable(home, { slug, adapter: descriptor, settings });
-      if (checked?.ok === false) return { ok: false, reason: `${checked.reason} Nothing changed. ${checked.fix}` };
+      const test = await checked(home, { slug, adapter: descriptor, settings }, 'usable', secrets);
+      if (test?.ok === false) return { ok: false, reason: `${test.reason} Nothing changed. ${test.fix}` };
       return storedWith(deps.open, home, { slug, adapter: descriptor, typed: secrets }, change);
     },
 
