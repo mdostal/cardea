@@ -772,6 +772,8 @@ textarea.field {
 
 .nav {
   display: flex;
+  /* Seven screens and a badge on the narrowest phones. */
+  overflow-x: auto;
   margin: 0;
   padding: 0;
   list-style: none;
