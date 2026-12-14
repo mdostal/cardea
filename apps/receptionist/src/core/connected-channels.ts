@@ -34,10 +34,12 @@ export interface ConnectedChannelView {
   readonly sessionsToday: number;
 }
 
-/** What a running text channel may offer besides `run`: a notice to the operator's chosen destination. */
+/** What a running text channel may offer besides `run`: the operator's own lines, and notices to them. */
 export interface ChannelInstance {
   run(host: ConversationHost, signal: AbortSignal): Promise<void>;
   dispose(): Promise<void>;
+  /** Shows a line on a live session, outside a model turn (ui-takeover-ops). */
+  send?(sessionId: string, text: string): Promise<void>;
   notify?(notice: { text: string }): Promise<void>;
 }
 

@@ -134,7 +134,7 @@ The `text` key sets the limits of text conversations. Each is an ordinary settin
 
 ## The message contract
 
-A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts` and is marked unstable until the acceptance story of the channels epic freezes it. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
+A `channel` adapter is of one of two kinds: `live` (two-way audio, such as a phone call) or `message` (threaded text). This document covers the `message` kind: what platform code writes, what the text session runner adds, and what a text channel never does. The contract is in `apps/receptionist/src/contracts/channel.ts`. It is frozen at version 1 (`MESSAGE_CHANNEL_CONTRACT`): a change to it changes `apps/receptionist/test/contracts/frozen/message-channel.txt`, so a reviewer sees it and decides. The plan is `.pHive/epics/cardea-s3-channels/docs/channels-plan.md`, section 4.1.
 
 ### What an adapter writes
 

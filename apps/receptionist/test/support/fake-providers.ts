@@ -183,12 +183,14 @@ export interface FakeInstallOptions {
   publicListener?: false;
   /** Gives the model a `warm`, as a model server on this machine has one. */
   warm?(signal: AbortSignal): Promise<void>;
-  /** More adapters in the registry (the channels tests' text channels). */
+  /** More adapters in the registry (the channels tests' text channels); one with a shipped id takes its place. */
   adapters?: readonly AdapterDescriptor<string>[];
   /** Which of them join meetings. */
   joinerKinds?: JoinerKinds;
   /** The clock the service's meetings run on. */
   meetingsClock?: MeetingRunnerClock;
+  /** How often the service looks for a change of its text channels; two seconds when not given. */
+  channelsPollMs?: number;
   /** How the calendar adapters reach their fake servers. */
   calendarFetch?: FetchLike;
 }
@@ -228,7 +230,11 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     if (adapter.id === openaiLlm.id) return { ...openaiLlm, create: async () => model };
     return adapter;
   });
-  adapters.push(...(opts.adapters ?? []));
+  for (const adapter of opts.adapters ?? []) {
+    const at = adapters.findIndex(({ id }) => id === adapter.id);
+    if (at === -1) adapters.push(adapter);
+    else adapters[at] = adapter;
+  }
 
   const logged: string[] = [];
   const destination = new PassThrough();
@@ -237,6 +243,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     adapters,
     ...(opts.joinerKinds === undefined ? {} : { joinerKinds: opts.joinerKinds }),
     ...(opts.meetingsClock === undefined ? {} : { meetingsClock: opts.meetingsClock }),
+    ...(opts.channelsPollMs === undefined ? {} : { channelsPollMs: opts.channelsPollMs }),
     hooks: [phoneStartHook({ cloudflared: async () => tunnel.provider })],
     listen: {
       operator: { host: '127.0.0.1', port: 0 },

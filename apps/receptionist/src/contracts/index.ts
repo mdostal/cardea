@@ -1,24 +1,25 @@
-// The application's adapter contracts (s1-contracts). Application-internal
-// and unstable: a runtime that needs more adds optional members in its own
-// story.
+// The application's adapter contracts (s1-contracts). Application-internal. The calendar, meeting-join and
+// message-channel contracts are frozen; of the others, a runtime that needs more adds optional members in
+// its own story.
 export * from './calendar.js';
-export type {
-  ChannelAdapterBase,
-  ConversationHost,
-  EndHow,
-  ExternalAuthor,
-  ForwardResult,
-  ForwardTargetResolver,
-  InboundEvent,
-  InboundSink,
-  LiveChannelAdapter,
-  LiveConversation,
-  MessageAfterForward,
-  MessageChannelAdapter,
-  MessageChannelParts,
-  MessageKindChannel,
-  ResolvedTarget,
-  ThreadRef,
+export {
+  type ChannelAdapterBase,
+  type ConversationHost,
+  type EndHow,
+  type ExternalAuthor,
+  type ForwardResult,
+  type ForwardTargetResolver,
+  type InboundEvent,
+  type InboundSink,
+  type LiveChannelAdapter,
+  type LiveConversation,
+  MESSAGE_CHANNEL_CONTRACT,
+  type MessageAfterForward,
+  type MessageChannelAdapter,
+  type MessageChannelParts,
+  type MessageKindChannel,
+  type ResolvedTarget,
+  type ThreadRef,
 } from './channel.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';

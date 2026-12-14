@@ -7,7 +7,8 @@
 //
 // A channel's sessions begin on the receptionist's own conversation host, opened on the first
 // session and not before, under the channel's id: the same host, guard, limits and live side as a
-// phone call. Nothing here reads what a party wrote.
+// phone call. An operator who takes one over writes through the running channel's own `send`.
+// Nothing here reads what a party wrote.
 import type { AdapterDescriptor, Registry, Scope } from '@cardea/conversation';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
@@ -19,6 +20,7 @@ import { ensureContactSalt } from '../store/contact-salt.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
+import { messageOutput } from '../takeover/service.js';
 import type { HomeRuntime } from './adapters.js';
 import {
   type ConnectedChannels,
@@ -66,6 +68,13 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
 
   /** The receptionist's own host, opened on the channel's first session. */
   const ownHost = (slug: Slug, entry: ChannelEntry) => {
+    const operator = messageOutput({
+      async send(sessionId, text) {
+        const channel = bySlug.get(slug)?.instance(entry.id);
+        if (channel?.send === undefined) throw new Error('the channel of this conversation is not running');
+        await channel.send(sessionId, text);
+      },
+    });
     let opened: ReturnType<typeof openReceptionistRuntime> | undefined;
     const host: ConversationHost = {
       async begin(init) {
@@ -79,6 +88,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
           limits: TEXT_CONVERSATION_LIMITS,
           warn: (error, message) => deps.warn(slug, error, message),
           live: deps.live,
+          operator,
         });
         return (await opened).host.begin(init);
       },

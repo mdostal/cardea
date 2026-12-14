@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
+import { ADAPTERS } from '../../src/adapters/index.js';
+import { channelKindOf } from '../../src/channels/kind.js';
 import { BROKEN_ADAPTERS } from './message-broken.js';
 import { MESSAGE_CASES, type MessageHarnessFile, messageChannelConformance } from './message-channel.suite.js';
 
@@ -38,6 +40,18 @@ async function failedCases(harness: MessageHarnessFile): Promise<string[]> {
   }
   return failed;
 }
+
+describe('the frozen message contract (C4.95)', () => {
+  it('all adapters', async () => {
+    // Every message channel this build ships has a harness here, so none is trusted without the suite.
+    const shipped = ADAPTERS.filter((one) => channelKindOf(one) === 'message').map(({ id }) => id);
+    expect(shipped.sort()).toEqual(['channel.a2a', 'channel.discord', 'channel.slack', 'channel.telegram']);
+    expect(HARNESSES.map(({ id }) => id).sort()).toEqual(
+      [...shipped, 'channel.console', 'channel.text-scripted'].sort(),
+    );
+    for (const harness of HARNESSES) expect(await failedCases(harness), harness.id).toEqual([]);
+  });
+});
 
 describe('message channel conformance (C4.13)', () => {
   it('suite passes good adapters and names the fault', async () => {
