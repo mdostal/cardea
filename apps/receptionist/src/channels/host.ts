@@ -33,8 +33,7 @@ import {
   isStated,
   type ScreeningPolicyHandle,
 } from '../screening/index.js';
-import type { TypeId } from '../settings/schema.js';
-import { behaviourOf } from '../types/behaviour.js';
+import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 
 export type HostMode = 'screen' | 'message_only';
 
@@ -69,7 +68,7 @@ export interface ConversationHostDeps {
   /** Per-caller account answers provider (src/answers/accounts-provider.ts) for `internal-call-centre`. */
   accounts?: AccountsProvider;
   /** Returns the receptionist's type id; consulted via `behaviourOf` to decide knowledge behaviour. */
-  receptionistType?(): Promise<TypeId>;
+  receptionistType?(): Promise<ReceptionistTypeId>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   clock: Clock;

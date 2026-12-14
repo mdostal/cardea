@@ -298,6 +298,9 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
     expect(leaves(program).map(({ path, command }) => [path, operationOf(command)])).toEqual([
       ['contacts forget', 'contacts.forget'],
       ['memory export', 'memory.export'],
+      ['memory account set', 'memory.account.set'],
+      ['memory account show', 'memory.account.show'],
+      ['memory account import', 'memory.account.import'],
       ['retention run', 'retention.run'],
     ]);
     const surfaces = { cli: true, api: true, mcp: true };

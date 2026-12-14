@@ -66,6 +66,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "memory.account.import",
+          "when": "dry_run is false (writes account records)",
+        },
+        {
+          "operation": "memory.account.set",
+          "when": "writes a per-caller account record",
+        },
+        {
           "operation": "memory.export",
           "when": "always",
         },
@@ -91,7 +99,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.rules.set",
-          "when": "it lets callers hear more: the first answer rules, another source, more entries, or a never-say phrase removed",
+          "when": "it lets callers hear more: the first answer/account rules, another source/key, more entries, lower assurance floor, or a never-say phrase removed",
         },
         {
           "operation": "settings.set",

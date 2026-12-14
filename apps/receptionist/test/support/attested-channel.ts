@@ -24,7 +24,7 @@ export async function runPhoneTurn(
   const turn: Turn = {
     sessionId: live.sessionId,
     contact,
-    modality: 'audio',
+    modality: 'text',
     parts: [{ type: 'text', text: callerText, origin: 'party' }],
   };
   let said = '';
