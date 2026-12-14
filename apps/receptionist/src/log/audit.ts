@@ -129,6 +129,15 @@ export const PUBLIC_ENTRY_DROPPED = 'public_entry_dropped';
 export const PUBLIC_ENTRY_DROP_REASONS = ['not_valid', 'not_projected'] as const;
 
 /**
+ * The operator decided about a meeting or acted in one (j3-meetings-store-policy-ops): which action, on
+ * which meeting, through which surface and token; never a title, an organiser or a way in. The action is
+ * kept in the `reason` column, like a takeover's.
+ */
+export const MEETING_ACTION = 'meeting_action';
+export const MEETING_ACTIONS = ['approve', 'decline', 'join', 'leave'] as const;
+export type MeetingAction = (typeof MEETING_ACTIONS)[number];
+
+/**
  * One person was erased, or the retention sweep ran (m5-forget-export-retention). The row holds the time
  * and how many rows of each kind were deleted; never who, and no id of what was erased.
  */
@@ -145,6 +154,7 @@ export const AUDIT_COUNTS = [
   'events',
   'messages',
   'audit',
+  'meetings',
   'recordings_deleted',
   'recordings_held',
 ] as const;
@@ -161,6 +171,7 @@ export const AUDIT_KINDS = [
   RECORDING_STATE_CHANGED,
   TAKEOVER_ACTION,
   PUBLIC_ENTRY_DROPPED,
+  MEETING_ACTION,
   ...DATA_HANDLING_AUDIT_KINDS,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
@@ -251,6 +262,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.select$/, z.enum(['attendee', 'every_event'])],
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
+  // A joiner's adapter id added or removed, never its settings.
+  [/^meetings\.joiners$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^meetings\.order$/, z.string().regex(/^(dial_in|browser|hosted)(,(dial_in|browser|hosted)){0,2}$/)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
   [
@@ -363,6 +376,14 @@ const auditRow = z
       ...base,
       subjectId: typedId.optional(),
       reason: z.enum(PUBLIC_ENTRY_DROP_REASONS),
+    }),
+    z.strictObject({
+      kind: z.literal(MEETING_ACTION),
+      ...base,
+      /** The meeting. */
+      subjectId: opaqueId,
+      action: z.enum(MEETING_ACTIONS),
+      surface: z.enum(AUDIT_SURFACES).optional(),
     }),
     z.strictObject({
       kind: z.enum(DATA_HANDLING_AUDIT_KINDS),
@@ -525,6 +546,13 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, reason, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.subjectId ?? null, r.reason, ...meta],
+    );
+    return;
+  }
+  if (r.kind === MEETING_ACTION) {
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId, r.action, r.surface ?? null, ...meta],
     );
     return;
   }

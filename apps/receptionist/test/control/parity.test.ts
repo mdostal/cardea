@@ -35,6 +35,9 @@ const EXPECTED_EXCLUSIONS = [
   'calls.live.forward',
   'calls.recording.start',
   'receptionist.release',
+  'meetings.approve',
+  'meetings.join',
+  'meetings.open',
 ] as const;
 
 const BUILTIN_CLI_COMMANDS = new Set(['version']);

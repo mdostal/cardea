@@ -3,6 +3,8 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
+import { CALL_PATHS, callPathOf } from '../../calls/records.js';
+import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
@@ -34,6 +36,11 @@ const callFields = {
   recording_state: z.enum(['on', 'off', 'stopped']),
   /** `audio`: the carrier recorded the call. `transcript_only`: only text was kept. Null: not known. */
   recording_mode: z.enum(['audio', 'transcript_only']).nullable(),
+  /** How the conversation came in; null for a typed one. */
+  path: z.enum(CALL_PATHS).nullable(),
+  /** The meeting it was held in, for `meetings.show`, and why the receptionist left it. */
+  meeting_id: z.string().nullable(),
+  leave_reason: LeaveReasonSchema.nullable(),
 };
 
 function base(call: StoredCall) {
@@ -48,6 +55,9 @@ function base(call: StoredCall) {
     message_id: call.messageId,
     recording_state: call.recordingState,
     recording_mode: call.recordingMode,
+    path: callPathOf(call),
+    meeting_id: call.meetingId,
+    leave_reason: call.leaveReason,
   };
 }
 

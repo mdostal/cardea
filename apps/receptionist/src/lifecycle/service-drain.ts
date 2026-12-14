@@ -5,9 +5,9 @@
 //
 // With no service running on the home there is no call and nothing to ask.
 
+import { askService, type ServiceAnswer } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
-import { readOperatorToken } from '../home/token.js';
 import type { Slug } from '../store/slug.js';
 
 /** The longest one request waits in the service; the service allows 20 s and limits requests per minute. */
@@ -22,12 +22,6 @@ interface Released {
   sessions: string[];
 }
 
-/** True for a connection that never reached a service: nothing listens at the address. */
-function nobodyThere(error: unknown): boolean {
-  const code = (error as { cause?: { code?: unknown } } | undefined)?.cause?.code;
-  return code === 'ECONNREFUSED' || code === 'ECONNRESET' || code === 'EHOSTUNREACH' || code === 'ENOTFOUND';
-}
-
 /**
  * Refuses new calls for `slug` in the running service, waits up to `timeoutMs` for its calls to
  * end (not at all with `forceNow`), then has the service end the rest and close the receptionist's
@@ -39,37 +33,25 @@ export async function drainThroughService(
   opts: { slug: Slug; timeoutMs: number; forceNow: boolean },
   fetchImpl: typeof fetch = fetch,
 ): Promise<undefined | { sessions: readonly string[] }> {
-  const service = runningService(home);
-  if (service === undefined) return undefined;
-  const token = readOperatorToken(home);
+  if (runningService(home) === undefined) return undefined;
   const { slug } = opts;
 
   const ask = async (body: Record<string, unknown>, limitMs: number): Promise<Released | undefined> => {
-    let response: Response;
+    let answer: ServiceAnswer | undefined;
     try {
-      response = await fetchImpl(`${service.operatorUrl}/api/v1/operations/receptionist.release`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token.reveal()}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ slug, ...body }),
-        signal: AbortSignal.timeout(limitMs),
-      });
+      answer = await askService(home, 'receptionist.release', { slug, ...body }, limitMs, fetchImpl);
     } catch (error) {
-      // The service stopped: its shutdown ended its calls and wrote their records.
-      if (nobodyThere(error)) return undefined;
       throw new Error(
         `The running service did not answer while releasing ${slug} (${error instanceof Error ? error.message : String(error)}).`,
       );
     }
-    const answer = (await response.json().catch(() => undefined)) as
-      | { data?: Partial<Released>; error?: { message?: unknown } }
-      | undefined;
-    if (!response.ok || answer?.data === undefined) {
-      const message = typeof answer?.error?.message === 'string' ? answer.error.message : `HTTP ${response.status}`;
-      throw new Error(`The running service could not release ${slug}: ${message}`);
-    }
+    // The service stopped: its shutdown ended its calls and wrote their records.
+    if (answer === undefined) return undefined;
+    if (!answer.ok) throw new Error(`The running service could not release ${slug}: ${answer.reason}`);
+    const { live, sessions } = answer.data as Partial<Released>;
     return {
-      live: typeof answer.data.live === 'number' ? answer.data.live : 0,
-      sessions: Array.isArray(answer.data.sessions) ? answer.data.sessions.map(String) : [],
+      live: typeof live === 'number' ? live : 0,
+      sessions: Array.isArray(sessions) ? sessions.map(String) : [],
     };
   };
 

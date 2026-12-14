@@ -49,7 +49,7 @@ The file holds names and numbers, so it is made with mode 0600, is never written
 
 ## Set how long things are kept
 
-Everything is kept until you set a period.
+Everything is kept until you set a period, except meetings: a past meeting is deleted after `meetings.keep_days` (30), and its link as soon as it is over ([meetings.md](meetings.md#what-is-stored-and-for-how-long)).
 
 ```bash
 cardea settings set <slug> retention.transcripts_days 90
@@ -60,7 +60,7 @@ cardea retention run <slug> --dry-run                        # what would be del
 cardea retention run <slug>
 ```
 
-A period is 1 to 3650 days. Setting one asks for confirmation, because it deletes data; over the operator API and MCP it needs an approval. The sweep runs when `cardea start` starts and once a day after that, for every receptionist with a period.
+A period is 1 to 3650 days. Setting one asks for confirmation, because it deletes data; over the operator API and MCP it needs an approval. The sweep runs when `cardea start` starts and once a day after that, for every receptionist with a period or with a meeting past its time.
 
 | Setting | What is deleted | What stays |
 | --- | --- | --- |

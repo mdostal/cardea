@@ -115,8 +115,11 @@ export interface CommandOptionSpec {
   flags: string;
   field: string;
   description: string;
-  /** `json-file`: the option names a file holding a JSON object, which becomes the field's value. */
-  read?: 'json-file';
+  /**
+   * `json-file`: the option names a file holding a JSON object, which becomes the field's value.
+   * `text`: the option names a UTF-8 file whose text becomes the field's value.
+   */
+  read?: 'json-file' | 'text';
 }
 
 export interface CommandSpec {
@@ -232,11 +235,14 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
     let input: Record<string, unknown> = {};
     try {
       (spec.arguments ?? []).forEach((arg, i) => {
-        if (args[i] !== undefined) input[arg.field] = arg.read === 'text-file' ? textFile(arg.name, args[i]) : args[i];
+        if (args[i] !== undefined)
+          input[arg.field] = arg.read === 'text-file' ? textFile(`<${arg.name}>`, args[i]) : args[i];
       });
       for (const { option, field, read } of options) {
         const value = opts[option.attributeName() as keyof typeof opts];
-        if (value !== undefined) input[field] = read === 'json-file' ? jsonFile(option, value) : value;
+        if (value === undefined) continue;
+        if (read === 'json-file') input[field] = jsonFile(option, value);
+        else input[field] = read === 'text' ? textFile(option.long ?? option.flags, value).text : value;
       }
 
       if (runtime.registry.get(operation.name) !== operation) {
@@ -341,18 +347,18 @@ export function registerProcessCommand(
 /** The largest file a `text-file` argument reads, in bytes. */
 const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024;
 
-/** The base name and UTF-8 content of the file an argument names; a failure names the argument, never the content. */
-function textFile(name: string, path: unknown): { name: string; text: string } {
+/** The base name and UTF-8 content of the file `flag` names; a failure names the flag, never the content. */
+function textFile(flag: string, path: unknown): { name: string; text: string } {
   const file = String(path);
   let text: string;
   try {
     if (statSync(file).size > TEXT_FILE_MAX_BYTES) {
-      throw new OperationError(`<${name}>: ${file} is larger than ${TEXT_FILE_MAX_BYTES} bytes`);
+      throw new OperationError(`${flag}: ${file} is larger than ${TEXT_FILE_MAX_BYTES} bytes`);
     }
     text = readFileSync(file, 'utf8');
   } catch (error) {
     if (error instanceof OperationError) throw error;
-    throw new OperationError(`<${name}>: cannot read ${file}`);
+    throw new OperationError(`${flag}: cannot read ${file}`);
   }
   return { name: basename(file), text };
 }
