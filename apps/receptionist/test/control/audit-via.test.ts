@@ -297,6 +297,16 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', id: 'meeting-1' },
     output: { id: 'meeting-1', state: 'ended', changed: true },
   },
+  'meetings.sync': {
+    input: { slug: 'studio' },
+    output: {
+      receptionist: 'studio',
+      read_at: '2026-12-14T08:00:00.000Z',
+      complete: true,
+      changed: 0,
+      meetings: { held: 1 },
+    },
+  },
   'meetings.joiners.add': {
     input: { slug: 'studio', adapter: 'channel.test-meet' },
     output: {

@@ -1,0 +1,88 @@
+// One receptionist's calendar sync and scheduler over a real store, a calendar in memory, and a clock a
+// test sets by hand (J3-08 tests). A join is only written down here; the whole way into a meeting is in
+// test/e2e/meeting-headline.test.ts.
+import { createEventBus } from '../../src/events/bus.js';
+import type { MeetingStateEvent } from '../../src/events/types.js';
+import { joinRulesOf } from '../../src/meetings/rules.js';
+import { createMeetingScheduler } from '../../src/meetings/scheduler.js';
+import { meetingPublisher } from '../../src/meetings/state-events.js';
+import { createMeetingStore, type StoredMeeting } from '../../src/meetings/store.js';
+import { createCalendarSync, SYNC_MIN_INTERVAL_MS } from '../../src/meetings/sync.js';
+import { readSyncState, writeSyncState } from '../../src/meetings/sync-state.js';
+import { defaultSettings } from '../../src/settings/presets.js';
+import type { SettingsDocument } from '../../src/settings/schema.js';
+import type { ReceptionistStore } from '../../src/store/receptionist-store.js';
+import { calendarDouble, DESK, HOST } from '../support/calendar-double.js';
+import { MINUTE, meetingStore, NOON } from './store-rig.js';
+
+export const JOINER = 'channel.test-meet';
+
+export interface InviteRigOptions {
+  meetings?: SettingsDocument['meetings'];
+  /** The file of another rig: a second process beside it. */
+  db?: ReceptionistStore;
+  calendar?: ReturnType<typeof calendarDouble>;
+  start?: number;
+}
+
+export async function inviteRig(opts: InviteRigOptions = {}) {
+  let time = opts.start ?? NOON;
+  const now = () => time;
+  const db = opts.db ?? (await meetingStore(now)).db;
+  const store = createMeetingStore(db, now);
+  const calendar = opts.calendar ?? calendarDouble();
+  let meetings: SettingsDocument['meetings'] = {
+    invite_address: DESK,
+    trusted_organisers: [HOST],
+    joiners: [{ id: JOINER, settings: {} }],
+    ...opts.meetings,
+  };
+  const rules = async () =>
+    joinRulesOf({ ...defaultSettings(), meetings }, (id) => (id === JOINER ? 'browser' : undefined));
+  const bus = createEventBus({ clock: { now } });
+  const events: MeetingStateEvent[] = [];
+  bus.subscribeMeetings({ scopeId: 'studio' }, (event) => void events.push(event));
+  const publish = meetingPublisher('studio', bus);
+  const joins: StoredMeeting[] = [];
+  const sync = createCalendarSync({
+    reader: async () => calendar.reader,
+    store,
+    rules,
+    publish,
+    report: (state) => writeSyncState(db, state),
+    now,
+  });
+  const scheduler = createMeetingScheduler({ store, rules, publish, join: (meeting) => void joins.push(meeting), now });
+
+  return {
+    db,
+    store,
+    calendar,
+    sync,
+    scheduler,
+    events,
+    joins,
+    now,
+    /** Sets the clock, in minutes after the rig's noon. */
+    at(minutes: number) {
+      time = NOON + minutes * MINUTE;
+    },
+    set(change: SettingsDocument['meetings']) {
+      meetings = { ...meetings, ...change };
+    },
+    /** A read of its own, whatever was read a moment ago. */
+    async read() {
+      time += SYNC_MIN_INTERVAL_MS;
+      return sync.run();
+    },
+    look: () => scheduler.look(),
+    async all() {
+      return (await store.list(100)).reverse();
+    },
+    async states() {
+      return (await store.list(100)).reverse().map(({ state, reason }) => [state, reason]);
+    },
+    published: () => events.map(({ data }) => [data.state, data.reason]),
+    syncState: () => readSyncState(db),
+  };
+}

@@ -287,7 +287,8 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
     const reason = change.reason ?? null;
     const joiner = change.joinerId ?? row.joiner_id;
     // `settle` moved it to `joining` before a joiner was chosen: the first joiner is the same step.
-    const named = row.state === 'joining' && to === 'joining' && row.joiner_id === null;
+    const first = change.joinerId !== undefined && row.joiner_id === null;
+    const named = row.state === 'joining' && to === 'joining' && first;
     await tx.run('update meetings set state = ?, reason = ?, joiner_id = ?, updated_at = ? where id = ?', [
       to,
       reason,

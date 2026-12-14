@@ -414,6 +414,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       kinds: mechanism.joinerKinds,
       open: (h) => mechanism.open(h),
       live: meetings,
+      ...(opts.meetingsClock === undefined ? {} : { now: opts.meetingsClock.now }),
     }),
     ...(connected === undefined
       ? {}
