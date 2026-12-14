@@ -84,6 +84,8 @@ export interface FakeInstall {
   printed(): string;
   /** What was logged of it. */
   logged(): string;
+  /** Opens the stored receptionist as `cardea talk` does, for a conversation a test types itself. */
+  openTalk: ReturnType<typeof cliOpenTalk>;
   /** The services `cardea start` started, oldest first. */
   started: StartedService[];
   /** Every connection this install tried to open to anything but this machine; always empty. */
@@ -266,6 +268,7 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     services,
     registry,
     started,
+    openTalk: cliOpenTalk(env, seams),
     outbound,
     asked,
     script(model) {

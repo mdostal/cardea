@@ -8,7 +8,7 @@
 // One receptionist only: every read goes to the receptionist's own file, its own secrets and the
 // adapters its own settings name (D10).
 import { createHash } from 'node:crypto';
-import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/conversation';
+import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
@@ -44,6 +44,7 @@ import { withTakeover } from '../takeover/host-wrapper.js';
 import { createTakeoverService, type OperatorOutput, type TakeoverService } from '../takeover/service.js';
 import type { ChooseAdapter, HomeRuntime } from './adapters.js';
 import type { LiveSide } from './live-side.js';
+import { reportingModel } from './model-failures.js';
 
 /**
  * How the composition root reads stored settings. `cli/services.ts` supplies it over the settings
@@ -119,6 +120,8 @@ export interface ReceptionistRuntimeDeps {
   pairing?: PhonePairing;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
+  /** Told why a model call got no answer, in place of `warn`. */
+  modelFailed?(error: LlmError): void;
 }
 
 export interface ReceptionistRuntime {
@@ -218,7 +221,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       settings: () => deps.settings.document(store),
     });
 
+    const modelFailed = deps.modelFailed ?? ((error: LlmError) => warn(error, 'the model did not answer'));
     const storedModel = async (): Promise<LlmAdapter> => {
+      // A replayed script that ran out is no model the operator could mend.
       if (deps.llm !== undefined) return deps.llm;
       const resolved = await runtime.resolver.get(slug, 'llm');
       if (!resolved.ok) {
@@ -226,7 +231,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           `${slug} has no usable model (${resolved.reason}); run the setup wizard for it, or cardea settings adapter ${slug} llm <adapter>.`,
         );
       }
-      return resolved.instance as LlmAdapter;
+      return reportingModel(resolved.instance as LlmAdapter, modelFailed);
     };
 
     // A model server on this machine drops an idle model and needs seconds to load it again, which the

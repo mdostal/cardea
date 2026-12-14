@@ -10,15 +10,20 @@ import type { HomePath } from './resolve.js';
 
 export const RUN_FILE = 'service.json';
 
+const loopbackUrl = z.string().regex(/^http:\/\/(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+):\d{1,5}$/);
+
 const runFileSchema = z.strictObject({
   pid: z.number().int().positive(),
-  operator_url: z.string().regex(/^http:\/\/(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+):\d{1,5}$/),
+  operator_url: loopbackUrl,
+  public_url: loopbackUrl.optional(),
 });
 
 export interface RunningService {
   pid: number;
   /** The operator listener, as this machine reaches it. */
   operatorUrl: string;
+  /** The public listener on this machine, when it is on. */
+  publicUrl?: string;
 }
 
 /** A listener bound to every address is reached on loopback. */
@@ -27,7 +32,11 @@ function reachable(url: string): string {
 }
 
 export function writeRunFile(home: HomePath, service: RunningService): void {
-  const body = { pid: service.pid, operator_url: reachable(service.operatorUrl) };
+  const body = {
+    pid: service.pid,
+    operator_url: reachable(service.operatorUrl),
+    ...(service.publicUrl === undefined ? {} : { public_url: reachable(service.publicUrl) }),
+  };
   writePrivateFile(home, RUN_FILE, `${JSON.stringify(runFileSchema.parse(body))}\n`);
 }
 
@@ -50,7 +59,11 @@ function readRunFile(home: HomePath): RunningService | undefined {
   if (text === undefined) return undefined;
   try {
     const parsed = runFileSchema.parse(JSON.parse(text));
-    return { pid: parsed.pid, operatorUrl: parsed.operator_url };
+    return {
+      pid: parsed.pid,
+      operatorUrl: parsed.operator_url,
+      ...(parsed.public_url === undefined ? {} : { publicUrl: parsed.public_url }),
+    };
   } catch {
     return undefined;
   }

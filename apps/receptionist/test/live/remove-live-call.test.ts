@@ -71,8 +71,12 @@ const stateOf = async (p: LivePhone, slug: string): Promise<string | undefined> 
 /** Nothing at warn level or above was logged, and no unhandled error was printed. */
 function expectQuietLog(p: LivePhone): void {
   const lines = p.h.printed().split('\n');
-  // The one warning of a start is that the public listener is on, which this install asked for.
-  const loud = lines.filter((line) => /"level":(40|50|60)/.test(line) && !line.includes('"public listener enabled"'));
+  // The one warning of a start is that the public listener is on, which this install asked for. The
+  // scripted model has no answer for the summary of a call that ends, and the service says so.
+  const expected = ['"public listener enabled"', 'the script has no more model decisions'];
+  const loud = lines.filter(
+    (line) => /"level":(40|50|60)/.test(line) && !expected.some((known) => line.includes(known)),
+  );
   expect(loud).toEqual([]);
   expect(p.h.printed()).not.toMatch(/unhandled/i);
 }
@@ -211,7 +215,11 @@ describe('removing a receptionist that is on a call in the running service', () 
 
   it('the service says where it runs while it runs, without a credential, and no longer after it stops', async () => {
     phone = await livePhone();
-    expect(runningService(phone.h.home)).toEqual({ pid: process.pid, operatorUrl: phone.operatorUrl });
+    expect(runningService(phone.h.home)).toEqual({
+      pid: process.pid,
+      operatorUrl: phone.operatorUrl,
+      publicUrl: phone.publicUrl,
+    });
     expect(JSON.stringify(runningService(phone.h.home))).not.toContain(phone.bearer);
     await phone.h.started[0]?.close();
     expect(runningService(phone.h.home)).toBeUndefined();
