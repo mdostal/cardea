@@ -162,6 +162,14 @@ describe('meeting join conformance (J3)', () => {
     expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));
   });
 
+  it('hosted joiner passes the suite', async () => {
+    const hosted = SUBJECTS.find((subject) => subject.id === 'channel.meet-hosted') as MeetingJoinSubjectFile;
+    expect(hosted.abilities).toEqual({ can_wait: true, labels_speakers: true, reports_participants: true });
+    const { names, failed } = await runSuite(hosted);
+    expect(failed).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));
+  });
+
   it('abort and leave are safe to repeat', async () => {
     for (const subject of SUBJECTS) {
       const { failed } = await runSuite(subject);

@@ -101,7 +101,7 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
         ...joiner,
         traits: Object.freeze({ kind: 'live', features: Object.freeze(['can_join_meeting'] as const) }),
         setup: () => setupText(botUrl),
-        check: (depth) => checkBot(botUrl, depth, openWire),
+        check: (depth) => checkBot(botUrl, depth === 'reachable' ? depth : 'usable', openWire),
         run: () => Promise.reject(new Error(ONLY_MEETINGS)),
         forward: () => Promise.reject(new Error(ONLY_MEETINGS)),
       };
