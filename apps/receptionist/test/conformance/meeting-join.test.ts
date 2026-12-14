@@ -54,6 +54,7 @@ const DESCRIPTOR_FIELDS = new Set([
   'id',
   'capability',
   'channelKind',
+  'identity',
   'title',
   'summary',
   'firstParty',
@@ -157,6 +158,14 @@ describe('meeting join conformance (J3)', () => {
     const browser = SUBJECTS.find((subject) => subject.id === 'channel.meet-browser') as MeetingJoinSubjectFile;
     expect(browser.abilities).toEqual({ can_wait: true, labels_speakers: true, reports_participants: true });
     const { names, failed } = await runSuite(browser);
+    expect(failed).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));
+  });
+
+  it('hosted joiner passes the suite', async () => {
+    const hosted = SUBJECTS.find((subject) => subject.id === 'channel.meet-hosted') as MeetingJoinSubjectFile;
+    expect(hosted.abilities).toEqual({ can_wait: true, labels_speakers: true, reports_participants: true });
+    const { names, failed } = await runSuite(hosted);
     expect(failed).toEqual([]);
     expect(names).toEqual(expect.arrayContaining(Object.values(MEETING_JOIN_CASES)));
   });

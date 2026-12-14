@@ -18,3 +18,13 @@ export function deriveContactId(salt: string, kind: ContactIdKind, normalised: s
   const digest = createHmac('sha256', salt).update(`${kind}:${normalised}`, 'utf8').digest('hex');
   return `ct_${digest.slice(0, 24)}`;
 }
+
+/**
+ * How an operator names an account on a text channel: the kind its contact ids are derived under, and
+ * the spelling the platform itself uses for an account id, from whatever a person typed. The adapter's
+ * descriptor declares it, so a command and a message derive the same id.
+ */
+export interface ChannelIdentity {
+  readonly kind: ContactIdKind;
+  normalise(externalId: string): string;
+}

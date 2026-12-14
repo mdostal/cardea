@@ -391,8 +391,8 @@ function jsonFile(option: Option, path: unknown): Record<string, unknown> {
 
 /** How the call was confirmed (`--yes` or a person at the prompt); undefined when the operation needs no confirmation for this input. */
 /**
- * Shows a person at the terminal what they have to start by hand before `operation` applies, and waits
- * until its test succeeds. Nothing is started for them. Typing "stop" leaves everything as it was.
+ * Shows a person at the terminal what they have to agree to, or to start by hand, before `operation`
+ * applies, and waits until its test succeeds. Nothing is started for them. Typing "stop" leaves everything as it was.
  */
 export async function runTerminalSetup(
   operation: AnyOperation,
@@ -404,6 +404,13 @@ export async function runTerminalSetup(
   const setup = await operation.terminalSetup?.(home, input, runtime.services);
   if (setup === undefined) return;
   runtime.stdout(`\n${setup.text}\n\n`);
+  if (setup.acknowledge !== undefined) {
+    const answer = await runtime.ask(`${setup.acknowledge} Type "yes" to agree and go on: `);
+    if (answer.trim().toLowerCase() !== 'yes') throw new OperationError('Stopped; nothing changed.');
+    const tested = await setup.test();
+    if (!tested.ok) throw new OperationError(`${tested.reason} Nothing changed. ${tested.fix ?? ''}`.trim());
+    return;
+  }
   for (;;) {
     const answer = await runtime.ask('Press Enter when it is running, or type "stop": ');
     if (answer.trim().toLowerCase() === 'stop') throw new OperationError('Stopped; nothing changed.');

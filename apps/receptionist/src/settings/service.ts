@@ -500,6 +500,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, notices: { include_summary: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  // Protected: with it on, a person can link their own chat account to their own phone.
+  'identity.self_pairing': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => document.identity?.self_pairing ?? false,
+    write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
   'text.idle_minutes': textLimit('idle_minutes'),
   'text.messages_per_minute': textLimit('messages_per_minute'),
   'text.sessions_per_contact_day': textLimit('sessions_per_contact_day'),
@@ -655,6 +663,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
           value: segment,
         }))),
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
+    { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
     // Each connected text channel: its adapter id and audience; its settings are shown by `channels list`.
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),

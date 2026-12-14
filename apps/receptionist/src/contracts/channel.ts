@@ -165,6 +165,7 @@ export interface MessageChannelParts {
   readonly identity: {
     readonly kind: ContactIdKind;
     readonly assurance: 'claimed' | 'carrier_attested';
+    /** Whether the account is a person's, who may link it to their phone by a code; false for an agent. */
     readonly selfPairing: boolean;
   };
   /** The platform's own cap on one message. */

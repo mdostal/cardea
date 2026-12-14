@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { ChannelContext, MessageChannelDescriptor } from '../../src/channels/kind.js';
 import { runTextChannel } from '../../src/channels/text/index.js';
 import type { ConversationHost, MessageChannelParts, MessageKindChannel } from '../../src/contracts/channel.js';
+import type { ChannelIdentity } from '../../src/contracts/contact.js';
 
 /** What a test sees of one created text channel. */
 export interface TextChannelProbe {
@@ -40,6 +41,8 @@ export interface TextChannelOptions {
   label?: string;
   /** Is the text session runner over these parts, made with the context it is created with. */
   parts?: MessageChannelParts;
+  /** How its accounts are named in a command; absent, they cannot be. */
+  identity?: ChannelIdentity;
   /** Answers its http routes, recording each request with its raw body in `probe.requests`. */
   serveRoutes?: boolean;
 }
@@ -131,7 +134,11 @@ export function textChannel(
       return adapter;
     },
   };
-  return { ...descriptor, channelKind: 'message' };
+  return {
+    ...descriptor,
+    channelKind: 'message',
+    ...(opts.identity === undefined ? {} : { identity: opts.identity }),
+  };
 }
 
 export function newProbe(): TextChannelProbe {

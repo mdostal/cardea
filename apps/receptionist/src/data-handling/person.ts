@@ -3,6 +3,7 @@
 // and then gives every other number stored for that person.
 import type { ExportRecord, KnowledgeNode, MemoryCapability } from '@cardea/conversation';
 import { contactIdFor } from '../knowledge/contact-id.js';
+import { aliasesOf, removeForContact } from '../knowledge/contact-links.js';
 import { deleteMeetings, organisedBy } from '../meetings/store.js';
 import type { Store } from '../store/sqlite.js';
 import { DataHandlingRefusal, type PersonCounts, type PersonRef } from './types.js';
@@ -113,6 +114,8 @@ export async function findPerson(
     nodeIds.add(person.node.id);
     for (const id of person.contactIds) contactIds.add(id);
   }
+  // The chat accounts linked to this person are this person, with whatever they wrote before the link.
+  for (const id of await aliasesOf(db, contactIds)) contactIds.add(id);
   const organisers = ref.email === undefined ? [] : [ref.email, ...matched.flatMap((person) => person.emails)];
   return {
     contactIds: [...contactIds],
@@ -193,7 +196,11 @@ export async function countPerson(db: Store, found: FoundPerson): Promise<Person
     messages: messages.length,
     recordings: calls.reduce((n, call) => n + call.recordingIds.length, 0),
     meetings: meetings.length,
-    audit: await countOf(db, `audit_log where subject_id in ${IN()} or session_id in ${IN()}`, [subjects, subjects]),
+    audit: await countOf(
+      db,
+      `audit_log where subject_id in ${IN()} or session_id in ${IN()} or contact_id in ${IN()}`,
+      [subjects, subjects, contacts],
+    ),
   };
 }
 
@@ -242,15 +249,16 @@ export async function deletePerson(
     ...found.nodeIds,
     ...meetings,
   ]);
-  const audit = await tx.run(`delete from audit_log where subject_id in ${IN()} or session_id in ${IN()}`, [
-    subjects,
-    subjects,
-  ]);
+  const audit = await tx.run(
+    `delete from audit_log where subject_id in ${IN()} or session_id in ${IN()} or contact_id in ${IN()}`,
+    [subjects, subjects, contacts],
+  );
   await tx.run(`delete from messages where id in ${IN()}`, [list(messages)]);
   await tx.run(`delete from call_events where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from call_turns where call_id in ${IN()}`, [callIds]);
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
   await deleteMeetings(tx, meetings);
+  for (const id of found.contactIds) await removeForContact(tx, id);
 
   let knowledge = 0;
   const nodes = list(found.localNodeIds);

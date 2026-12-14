@@ -197,6 +197,38 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       statement: { erased: [], notErased: [], summary: '' },
     },
   },
+  'contacts.identities.link': {
+    input: { slug: 'studio', phone: '+15555550123', channel: 'channel.test-chat', external_id: 'U0EXAMPLE' },
+    output: {
+      receptionist: 'studio',
+      changed: true,
+      link: {
+        account: 'ct_0123456789abcdef01234567',
+        contact: 'ct_89abcdef0123456789abcdef',
+        kind: 'scripted',
+        linked_by: 'operator',
+        linked_at: '2026-01-01T00:00:00.000Z',
+      },
+      lines: [],
+      next: 'cardea contacts identities list studio',
+    },
+  },
+  'contacts.identities.unlink': {
+    input: { slug: 'studio', account: 'ct_0123456789abcdef01234567' },
+    output: {
+      receptionist: 'studio',
+      changed: true,
+      link: {
+        account: 'ct_0123456789abcdef01234567',
+        contact: 'ct_89abcdef0123456789abcdef',
+        kind: 'scripted',
+        linked_by: 'operator',
+        linked_at: '2026-01-01T00:00:00.000Z',
+      },
+      lines: [],
+      next: 'cardea contacts identities list studio',
+    },
+  },
   'contacts.import': {
     input: { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
     output: {

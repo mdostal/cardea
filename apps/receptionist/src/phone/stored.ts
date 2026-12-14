@@ -130,6 +130,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
   });
 
   const clock = { now: () => Date.now() };
+  const pairing = deps.live?.pairing?.(slug);
   // The channel is opened over this wiring, so the operator's output gets to know it afterwards.
   let channel: PhoneTwilioChannel | undefined;
   // A removal asks the live side for this receptionist's channels: to refuse new calls, then to end them.
@@ -154,6 +155,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     limits: deps.limits ?? firstNumberLimits,
     clock,
     warn,
+    ...(pairing === undefined ? {} : { pairing: pairing.phone }),
     ...(deps.live === undefined ? {} : { live: deps.live, operator: callOutput(speechRuntime, () => channel) }),
   });
 
@@ -173,6 +175,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
       log: { warn: (fields, message) => deps.log?.warn({ ...fields, receptionist: slug }, message) },
     }),
     ...(deps.live === undefined ? {} : { reports: phoneReports(deps.live.bus) }),
+    ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact }),
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,

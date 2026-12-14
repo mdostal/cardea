@@ -89,6 +89,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0010',
       '0011',
       '0012',
+      '0013',
     ]);
     expect(await tables(store)).toEqual([
       'adapter_kv',
@@ -96,6 +97,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'call_events',
       'call_turns',
       'calls',
+      'contact_links',
       'kg_edges',
       'kg_fts',
       'kg_fts_config',
@@ -117,6 +119,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'meetings',
       'messages',
       'meta',
+      'pairing_attempts',
+      'pairing_codes',
       'profile',
       'schema_migrations',
       'settings',

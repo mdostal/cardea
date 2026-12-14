@@ -173,6 +173,8 @@ export interface PhoneCallDeps {
   publicBaseUrl(): Promise<string | undefined>;
   /** The receptionist's contact-id salt. */
   contactSalt(): Promise<string>;
+  /** The contact a caller's derived id belongs to (knowledge/contact-links.ts); absent, itself. */
+  resolveContact?(contactId: string): Promise<string>;
   forwardTargets: ForwardTargetResolver;
   /** The line the carrier speaks as the relay opens; `undefined` for a silent start. */
   openingLine(mode: RelayMode): Promise<string | undefined>;
@@ -470,13 +472,16 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (known?.phase === 'answered' && known.replay?.suffix === PHONE_ROUTES.voice) return xml(known.replay.body);
     if (known !== undefined) return xml(busyAndHangup());
 
-    const contact = phoneContact({
+    const caller = phoneContact({
       salt: await deps.contactSalt(),
       from: formValue(auth.params, 'From'),
       stirVerstat: formValue(auth.params, 'StirVerstat'),
       signatureValid: true,
       callSid,
     });
+    // The id may be another contact's; the assurance stays what this call's own carrier says.
+    const contactId = (await deps.resolveContact?.(caller.contactId)) ?? caller.contactId;
+    const contact: ContactRef = Object.freeze({ contactId, assurance: caller.assurance });
     // The announcement is said once, as the call is answered; the reopened relay after a failed
     // forward does not repeat it.
     let announcement: string | undefined;

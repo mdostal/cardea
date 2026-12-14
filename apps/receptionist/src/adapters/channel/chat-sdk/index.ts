@@ -6,6 +6,7 @@
 import { createSlackAdapter } from '@chat-adapter/slack';
 import { createMemoryState } from '@chat-adapter/state-memory';
 import { Chat } from 'chat';
+import type { ChannelIdentity } from '../../../contracts/contact.js';
 import type {
   InboundEvent,
   InboundSink,
@@ -56,6 +57,15 @@ function sanitizeError(err: unknown, secrets: readonly (string | undefined)[]): 
 export function slackExternalId(teamId: string, userId: string): string {
   return `${teamId}:${userId}`;
 }
+
+/**
+ * How a Slack account is named: `<workspace id>:<user id>`. Slack writes both ids in capitals, so an
+ * operator who types one in small letters or with spaces around it names the same account.
+ */
+export const SLACK_IDENTITY: ChannelIdentity = Object.freeze({
+  kind: 'slack',
+  normalise: (externalId: string) => externalId.replace(/\s+/g, '').toUpperCase(),
+});
 
 /** Maps a raw Slack event envelope into a Cardea `InboundEvent`, or `undefined` if dropped. */
 export function mapSlackEvent(
@@ -204,7 +214,7 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
 
   const parts: MessageChannelParts = {
     traits: { kind: 'message', features: ['text', 'threads', 'edits'] },
-    identity: { kind: 'slack', assurance: 'carrier_attested', selfPairing: true },
+    identity: { kind: SLACK_IDENTITY.kind, assurance: 'carrier_attested', selfPairing: true },
     limits: { maxTextLength: SLACK_MAX_TEXT_LENGTH },
 
     async listen(sink: InboundSink, signal: AbortSignal): Promise<void> {

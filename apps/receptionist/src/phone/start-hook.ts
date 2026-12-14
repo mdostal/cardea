@@ -2,7 +2,8 @@
 // every ready receptionist whose settings name the phone channel it makes sure the number's voice
 // webhook points at this install's public address. When the install uses a quick tunnel, it starts
 // the tunnel to the public listener first, stores the address it was given as `public_base_url`
-// and binds again whenever the tunnel reports a new one.
+// and binds again whenever the tunnel reports a new one. A receptionist that joins meetings through the
+// hosted bot needs that address too, with or without a phone.
 //
 // The model of each of them, where it is a server on this machine, is loaded now, so the first caller
 // does not wait for it.
@@ -13,10 +14,14 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LlmAdapter } from '@cardea/conversation';
+import { MEET_HOSTED_ID } from '../adapters/channel/meet-hosted/settings.js';
 import { PHONE_TWILIO_ID } from '../adapters/channel/phone-twilio/adapter.js';
 import type { NumbersAdapter } from '../contracts/numbers.js';
 import type { StartHook, StartHookContext } from '../core/start-hooks.js';
 import type { HomePath } from '../home/resolve.js';
+import { meetingsOf } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
+import { readReceptionistFile } from '../store/receptionist-store.js';
 import type { ReceptionistRow } from '../store/system-store.js';
 import { ensureBinary } from '../tunnel/binary.js';
 import { cloudflaredProvider } from '../tunnel/cloudflared.js';
@@ -44,6 +49,17 @@ export function phoneSetupCommand(slug: string): string {
   return `cardea settings wizard ${slug} phone`;
 }
 
+/** True for a receptionist that joins meetings through the hosted bot, which sends what it hears to the public address. */
+async function usesHostedBot(home: HomePath, slug: ReceptionistRow['slug']): Promise<boolean> {
+  try {
+    const { document } = await readReceptionistFile(home, slug, readSettings);
+    return meetingsOf(document).joiners.some(({ id }) => id === MEET_HOSTED_ID);
+  } catch {
+    // Settings that cannot be read are doctor's to report.
+    return false;
+  }
+}
+
 export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
   let tunnel: TunnelHandle | undefined;
   let closing = new AbortController();
@@ -55,12 +71,14 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
         return;
       }
       const phones: ReceptionistRow[] = [];
+      let hosted = false;
       for (const row of await runtime.access.receptionists()) {
         if (row.state !== 'ready') continue;
         const channel = await runtime.choose(row.slug, 'channel');
         if (channel?.adapterId === PHONE_TWILIO_ID) phones.push(row);
+        hosted ||= await usesHostedBot(ctx.home, row.slug);
       }
-      if (phones.length === 0) return;
+      if (phones.length === 0 && !hosted) return;
 
       closing = new AbortController();
       const { signal } = closing;

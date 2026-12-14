@@ -187,6 +187,9 @@ const text = z.strictObject({
 /** Notices to the operator's own channels (channels plan 4.3). `include_summary` is a protected key. */
 const notices = z.strictObject({ include_summary: flag('notices.include_summary') });
 
+/** What people may do about their own identity (channels plan 4.4). `self_pairing` is a protected key. */
+const identity = z.strictObject({ self_pairing: flag('identity.self_pairing') });
+
 /** Which invitations the receptionist joins with no person involved (meetings plan 4.6, 4.7). */
 export const AUTO_JOIN = ['trusted_organisers', 'anyone', 'off'] as const;
 /** Which calendar events are invitations: those that list `invite_address`, or every event. */
@@ -305,6 +308,7 @@ export const settingsDocument = z.strictObject({
   channels: channels.optional(),
   text: text.optional(),
   notices: notices.optional(),
+  identity: identity.optional(),
   meetings: meetings.optional(),
 });
 

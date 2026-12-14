@@ -130,6 +130,7 @@ Distilled from four research notes written on 2026-12-11 (voice and telephony, m
 ## 8. Meetings (E3)
 - **Order (D33):** tier A, dial in over the phone path when the invite carries a number (no new media code beyond DTMF, terms-clean, phone-quality audio, needs the organiser's dial-in enabled). Tier B, a browser-join adapter: joinly (MIT, Python, Chromium in Docker, MCP server without authentication; last push 2026-09-01) or Attendee (Elastic License 2.0, called over HTTP only; its code cannot be bundled or relicensed). Tier C, a hosted bot service adapter: Recall.ai (closed, per-hour pricing, best reliability).
 - **Chosen for tier B (2026-12-13, checked in its repository and by running it):** joinly v0.5.4, MIT, `ghcr.io/joinly-ai/joinly@sha256:d19ca294eb24625d69d8069d0168cb5214af3652fbf721eb07480177eb4b9ea0` (amd64, arm64). It joins Zoom, Google Meet and Teams, transcribes and speaks by itself, and offers MCP over HTTP with no way to set a secret, so Cardea binds it to loopback. It answers "joined" while still in the waiting room and does not name a denial or a sign-in page. **Rejected:** Attendee: its Elastic License 2.0 is not an open-source licence, and joinly does what is needed.
+- **Chosen for tier C (2026-12-14, checked in its documentation, not yet against the real service):** Recall.ai, over plain HTTPS. It plays MP3 files only, so speech comes from Cardea's own `tts`; it sends transcripts per bot, signed, but a bot's state to one address per account, so Cardea asks for that. Without storage it transcribes English only.
 - **Cardea builds:** the meeting-join contract on the `channel` live kind (`can_join_meeting`), join triggers, consent and announcement rules.
 - **Rejected, with reasons:**
   - Google Meet Media API (turned off 2027-01-15 per Google), Zoom RTMS (receive only), a native Teams bot (Windows and .NET only), listen-only bots (Nylas Notetaker, Skribby) for a speaking screener.
@@ -144,6 +145,10 @@ Distilled from four research notes written on 2026-12-11 (voice and telephony, m
   - https://github.com/joinly-ai/joinly
   - https://github.com/attendee-labs/attendee
   - https://recall.ai/pricing
+  - https://docs.recall.ai/docs/real-time-webhook-endpoints
+  - https://docs.recall.ai/docs/authenticating-requests-from-recallai
+  - https://docs.recall.ai/docs/output-audio-in-meetings
+  - https://docs.recall.ai/docs/zero-data-retention
   - https://developers.google.com/workspace/meet/release-notes
 
 ## 9. Calendar and existing receptionist projects

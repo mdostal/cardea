@@ -6,7 +6,7 @@ import type { DoctorFinding, RouteTemplate, Scope } from '@cardea/conversation';
 import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter, RoutedAdapterInstance } from '../../../contracts/index.js';
-import { type ChatSdkTimers, createChatSdkChannel, type SlackTransport } from '../chat-sdk/index.js';
+import { type ChatSdkTimers, createChatSdkChannel, SLACK_IDENTITY, type SlackTransport } from '../chat-sdk/index.js';
 import { SLACK_CHANNEL_ID, SLACK_SECRETS, SlackSettingsSchema } from './settings.js';
 import { SLACK_WIZARD_STEP } from './wizard.js';
 
@@ -45,6 +45,7 @@ export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): Slack
     id: SLACK_CHANNEL_ID,
     capability: 'channel',
     channelKind: 'message',
+    identity: SLACK_IDENTITY,
     title: 'Slack',
     summary:
       'Answers Slack direct messages through the same receptionist conversation and delivers operator notices in Slack.',

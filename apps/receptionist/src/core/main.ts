@@ -7,12 +7,14 @@ import {
   type Registry,
 } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
+import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
+import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
-import { ADAPTERS, phoneTwilioUnwired } from '../adapters/index.js';
+import { ADAPTERS, meetHostedUnwired, phoneTwilioUnwired } from '../adapters/index.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
-import { createNoticeDispatcher } from '../channels/notices.js';
+import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
@@ -26,6 +28,7 @@ import { type Listeners, startListeners } from '../http/listeners.js';
 import { createPublicServer } from '../http/public.js';
 import type { InstallAuditKind } from '../log/audit.js';
 import { createLogger, type Logger } from '../log/logger.js';
+import { storedHostedWiring } from '../meetings/hosted.js';
 import { buildJoinerKinds, type JoinerKinds } from '../meetings/joiners.js';
 import type { MeetingRunnerClock } from '../meetings/runner.js';
 import { operations } from '../operations/index.js';
@@ -43,7 +46,7 @@ import { storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
-import { textLimitsOf } from '../settings/schema.js';
+import { meetingsOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -61,6 +64,7 @@ import {
   type ChooseAdapter,
   chooseAdapter,
   createAdapterServices,
+  type HomeAccess,
   type HomeRuntime,
   homeAdapterFindings,
   openHomeAccess,
@@ -70,6 +74,7 @@ import {
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
+import { createContactLinksServices } from './contact-links.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
@@ -86,6 +91,7 @@ import { createLiveSide, type LiveSide } from './live-side.js';
 import { calendarDoctorFindings, createMeetingsServices, joinerDoctorFindings } from './meetings.js';
 import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
+import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
@@ -248,6 +254,7 @@ export function instanceServices(
       settings: settingsServices,
       open: (home) => mechanism.open(home),
     }),
+    contactLinks: createContactLinksServices({ registry: mechanism.registry }),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -368,7 +375,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
   // The same bus and journal go to the receptionists that take calls here, so their conversations
   // are what the stream, the live list and the operator's live operations show and act on.
-  const live = createLiveSide({ bus, journal });
+  // Every notice to the operator goes through the dispatcher made below, once the channels exist.
+  let notices: NoticeDispatcher | undefined;
+  const pairing = createPairingSide({
+    home,
+    clock,
+    async enabled(slug) {
+      const { document } = await readReceptionistFile(home, slug, readSettings);
+      return document.identity?.self_pairing === true;
+    },
+    notify: async (slug, text) => notices?.tell(slug, text),
+    warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
+  });
+  const live = createLiveSide({ bus, journal, pairing });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
   const openedHome = (): HomeRuntime => {
@@ -474,7 +493,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // One notice per taken message, or per conversation that needs the operator, to every running
   // operator-only channel (channels plan 4.3). The caller's text only with `notices.include_summary`.
   let operatorUrl: string | undefined;
-  const notices =
+  notices =
     connected === undefined
       ? undefined
       : createNoticeDispatcher({
@@ -532,6 +551,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         resolve: channelAwareResolve(
           (scopeId, capability) => open.resolver.get(scopeId, capability),
           (scopeId) => connected?.get(scopeId),
+          (scopeId, adapterId) => meetings.joiner(scopeId, adapterId),
         ),
         onFault: ({ stage, adapterId, error }) => logger.warn({ err: error, stage, adapterId }, 'public route failed'),
       });
@@ -661,7 +681,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   };
 }
 
-/** The ready receptionists whose settings name an adapter that declares routes, as a channel or a connected text channel. */
+/** The ready receptionists whose settings name an adapter that declares routes: as a channel, a connected text channel or a meeting joiner. */
 async function usingRoutedAdapter(
   mechanism: AdapterMechanism,
   home: HomePath,
@@ -673,10 +693,12 @@ async function usingRoutedAdapter(
   try {
     for (const receptionist of receptionists) {
       if (receptionist.state !== 'ready') continue;
-      // A connected text channel whose adapter declares routes is answered on the public listener too.
+      // A connected text channel or a joiner whose adapter declares routes is answered on the public listener too.
       try {
         const stored = await receptionistSettings(home, receptionist.slug as Slug);
-        const entries = stored.ok ? (stored.settings.document.channels ?? []) : [];
+        const entries = stored.ok
+          ? [...(stored.settings.document.channels ?? []), ...meetingsOf(stored.settings.document).joiners]
+          : [];
         if (entries.some((entry) => routed.some((adapter) => adapter.adapterId === entry.id))) {
           slugs.push(receptionist.slug);
           continue;
@@ -785,17 +807,44 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
   });
+  /** Per open home: the hosted bots of each receptionist, shared by the meetings it is in. */
+  const hostedBots = new WeakMap<HomeRuntime, Map<string, HostedBots>>();
+  const botsOf = (runtime: HomeRuntime, slug: string): HostedBots => {
+    const bySlug = hostedBots.get(runtime) ?? new Map<string, HostedBots>();
+    hostedBots.set(runtime, bySlug);
+    const bots = bySlug.get(slug) ?? createHostedBots();
+    bySlug.set(slug, bots);
+    return bots;
+  };
+  const wiredHosted = meetHostedDescriptor(async (scope) => {
+    const origin = made.get(scope);
+    if (origin === undefined) throw new Error(`${meetHostedUnwired.id}: it was not created for a receptionist`);
+    const { home, runtime } = origin;
+    return storedHostedWiring({ home, slug: scope.id as Slug, runtime, bots: botsOf(runtime, scope.id) });
+  });
+  const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
+    [phoneTwilioUnwired, wiredPhone],
+    [meetHostedUnwired, wiredHosted],
+  ]);
   const registry: Registry = createRegistry({
     capabilities: opts.capabilities ?? CAPABILITY_IDS,
-    // The list holds the phone channel without wiring; with stored settings to read, it is wired here.
+    // The list holds two channels without wiring; with stored settings to read, they are wired here.
     adapters: (opts.adapters ?? ADAPTERS).map((adapter) =>
-      stored !== undefined && adapter === phoneTwilioUnwired ? wiredPhone : adapter,
+      stored === undefined ? adapter : (wired.get(adapter) ?? adapter),
     ),
   });
   const fixed = withFixedSecrets(opts.choose ?? chooseAdapter);
 
   const open = (home: HomePath, liveSide?: LiveSide): HomeRuntime => {
-    const access = openHomeAccess({ home, env, ...(opts.logger ? { logger: opts.logger } : {}) });
+    const opened = openHomeAccess({ home, env, ...(opts.logger ? { logger: opts.logger } : {}) });
+    const access: HomeAccess = {
+      ...opened,
+      async scopeFor(scopeId, adapter) {
+        const scope = await opened.scopeFor(scopeId, adapter);
+        made.set(scope, { home, runtime, ...(liveSide === undefined ? {} : { live: liveSide }) });
+        return scope;
+      },
+    };
     // With stored settings, an explicit `choose` (a test seam) still wins.
     const chooser = opts.choose === undefined ? (stored?.chooser(home) ?? createSettingsChooser(home)) : undefined;
     const choose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
@@ -803,11 +852,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       registry,
       choose,
       drainBeforeReplace: (capability) => capability === 'memory',
-      scopeFor: async (scopeId, adapter) => {
-        const scope = await access.scopeFor(scopeId, adapter);
-        made.set(scope, { home, runtime, ...(liveSide === undefined ? {} : { live: liveSide }) });
-        return scope;
-      },
+      scopeFor: access.scopeFor,
       onSelect: (scopeId, capability, sessionId, adapterId) =>
         access.onSelect(scopeId, capability, sessionId, adapterId),
       onDisposeError: (adapterId, error) => opts.logger?.warn({ err: error, adapterId }, 'adapter dispose failed'),

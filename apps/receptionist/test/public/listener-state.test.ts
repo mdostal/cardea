@@ -62,9 +62,10 @@ describe('S1.76 the public listener and its limits', () => {
       expect(text()).not.toContain('public listener enabled');
       await off.close();
     }
-    // Of the adapters of this build, the phone and Slack channels declare routes.
+    // Of the adapters of this build, the phone channel, the hosted meeting bot and Slack declare routes.
     expect(routedAdapters(createAdapterMechanism({ env: {} }).registry).map((adapter) => adapter.adapterId)).toEqual([
       'channel.phone-twilio',
+      'channel.meet-hosted',
       'channel.slack',
     ]);
 

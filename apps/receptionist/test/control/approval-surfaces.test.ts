@@ -50,6 +50,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "contacts.identities.link",
+          "when": "always",
+        },
+        {
           "operation": "knowledge.add",
           "when": "public=true",
         },
@@ -103,7 +107,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | retention.*=<days> | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}",
+          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | identity.* | retention.*=<days> | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}",
         },
         {
           "operation": "settings.wizard",

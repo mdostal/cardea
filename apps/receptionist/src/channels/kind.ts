@@ -3,13 +3,26 @@
 // says so with one extra property the registry ignores: `channelKind: 'message'`. Anything without
 // it is a live channel and is never connected through `channels`.
 import type { AdapterDescriptor, ChannelKind } from '@cardea/conversation';
+import type { ChannelIdentity } from '../contracts/contact.js';
 import type { TextChannelLimits } from './text/limits.js';
 import type { TextAudience, TextRunnerDeps } from './text/runner.js';
 
 /** A descriptor of a text channel: one that `channels.connect` may connect. */
 export type MessageChannelDescriptor<C extends string = string> = AdapterDescriptor<C> & {
   readonly channelKind: 'message';
+  /**
+   * How an account on the platform is named, so an operator can link one by hand
+   * (`contacts.identities.link`): the kind of the adapter's parts, and the platform's spelling of an account id. Without it
+   * the accounts of this channel cannot be named in a command.
+   */
+  readonly identity?: ChannelIdentity;
 };
+
+/** How `descriptor` names an account, when it is a text channel that says so. */
+export function channelIdentityOf(descriptor: AdapterDescriptor<string> | undefined): ChannelIdentity | undefined {
+  if (descriptor === undefined || channelKindOf(descriptor) !== 'message') return undefined;
+  return (descriptor as MessageChannelDescriptor).identity;
+}
 
 /** The kind of channel `descriptor` creates; `live` unless it says `message`. */
 export function channelKindOf(descriptor: AdapterDescriptor<string>): ChannelKind {
@@ -27,13 +40,13 @@ export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
  * `src/core/connected-channels.ts` passes it as the third argument of `create`, which the engine's
  * descriptor type leaves out, so a descriptor that ignores it still fits.
  */
-export interface ChannelContext extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events'> {
+export interface ChannelContext extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   audience(): TextAudience;
   /** The `text` limits as stored now, each value or its default. */
   limits(): TextChannelLimits;
-  /** The contact a platform alias belongs to; the identity until contact links exist. */
-  resolveContact(aliasId: string): string;
+  /** The contact a platform alias belongs to: the one it is linked to, or itself. */
+  resolveContact(aliasId: string): string | Promise<string>;
   /** Receives a failure the runner kept going past; never anything a party wrote. */
   onError(error: unknown): void;
 }

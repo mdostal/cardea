@@ -46,6 +46,8 @@ export interface HostEventMeta {
    * channel says none. Without it, no opening line is published.
    */
   opening?(line: string, mode: 'screen' | 'message_only'): string | undefined | Promise<string | undefined>;
+  /** What to publish of a turn in place of its own text: the keys of a pairing code, covered. */
+  covered?(sessionId: string, turn: Turn): string | undefined;
 }
 
 /** The per-session part of `HostEventMeta`. */
@@ -91,6 +93,7 @@ function instrumentConversation(
   bus: ConversationEventBus,
   ref: SessionRef,
   clock: Clock,
+  covered: HostEventMeta['covered'],
 ): LiveConversation {
   const startedAt = clock.now();
   let turns = 0;
@@ -110,7 +113,7 @@ function instrumentConversation(
       ...ref,
       type: 'turn.heard',
       data: { turn: index, modality: turn.modality },
-      untrusted: { text: untrustedText(textOf(turn.parts), 'party') },
+      untrusted: { text: untrustedText(covered?.(ref.sessionId, turn) ?? textOf(turn.parts), 'party') },
     });
     for await (const event of inner.handler(turn, signal)) {
       if (event.type === 'reply') {
@@ -220,7 +223,7 @@ export function withEvents(host: ConversationHost, bus: ConversationEventBus, me
           untrusted: { text: untrustedText(opening, 'assistant') },
         });
       }
-      return instrumentConversation(conversation, bus, ref, meta.clock);
+      return instrumentConversation(conversation, bus, ref, meta.clock, meta.covered);
     },
   };
 }

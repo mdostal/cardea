@@ -13,6 +13,8 @@ import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
+import type { PhonePairing } from '../channels/pairing.js';
+import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
@@ -113,6 +115,8 @@ export interface ReceptionistRuntimeDeps {
   live?: LiveSide;
   /** How an operator's line, forward and end reach a call on this path. With `live`, calls can then be taken over. */
   operator?: OperatorOutput;
+  /** Linking a chat account to this phone by keyed digits; only on a phone channel's calls. */
+  pairing?: PhonePairing;
   /** Receives failures, never anything that was said. */
   warn?(error: unknown, message: string): void;
 }
@@ -343,6 +347,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return meeting?.wrap(held) ?? held;
     };
 
+    /** The keypad filter of each live call, so that what it holds is published covered. */
+    const filters = new Map<string, PairingFilter>();
+    const { pairing } = deps;
+
     let nextId = 0;
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
@@ -375,6 +383,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         },
         monitorFactory: safety.monitorFactory,
         limits: deps.limits,
+        ...(pairing === undefined || meeting !== undefined
+          ? {}
+          : {
+              pairing: ({ sessionId, contact, live }) => {
+                const filter = createPairingFilter({ phone: pairing, contact, live, clock, warn });
+                filters.set(sessionId, filter);
+                live.signal.addEventListener('abort', () => filters.delete(sessionId), { once: true });
+                return filter;
+              },
+            }),
         ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
         ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
       });
@@ -401,6 +419,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           clock,
           runtimeId: deps.path.runtimeId,
           opening: deps.path.opening ?? ((line) => line),
+          covered: (sessionId, turn) => filters.get(sessionId)?.mask(turn),
           session: (sessionId, mode) => {
             const begun = started.get(sessionId);
             const kept = sessions.mode(sessionId);

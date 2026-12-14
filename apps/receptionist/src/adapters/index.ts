@@ -6,6 +6,7 @@ import { calendarCaldavDescriptor } from './calendar/caldav/descriptor.js';
 import { calendarGoogleDescriptor } from './calendar/google/descriptor.js';
 import { calendarIcsFeedDescriptor } from './calendar/ics-feed/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
+import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { anthropicLlm } from './llm/anthropic.js';
@@ -34,6 +35,9 @@ export { memoryMcp } from './memory/mcp/index.js';
  */
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
+/** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
+export const meetHostedUnwired = meetHostedDescriptor();
+
 /**
  * Every adapter of this build, in the order `adapters list` shows them. `secrets.local` is the only
  * one a receptionist can use before the settings document exists (F5); the others are registered so
@@ -58,5 +62,6 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCaldavDescriptor(),
   calendarGoogleDescriptor(),
   meetBrowserDescriptor(),
+  meetHostedUnwired,
   slackChannelDescriptor(),
 ]);
