@@ -12,6 +12,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     // A person at the terminal is asked when the address calls for it (wizard/calendar-read.ts).
     'calendar.ics-feed': Object.freeze({ allowPrivate: false }),
     'calendar.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
+    'booking.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
     'calendar.caldav': Object.freeze({ allowPrivate: false }),
     'calendar.google': Object.freeze({ calendar: 'primary' }),
     'channel.phone-twilio': Object.freeze({
@@ -48,6 +49,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
 export const ADAPTER_SILENT_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'calendar.ics-feed': Object.freeze(['allowPrivate']),
   'calendar.calcom': Object.freeze(['allowPrivate']),
+  'booking.calcom': Object.freeze(['allowPrivate']),
   // Which calendar is chosen from the server's list, once the account is known (wizard/calendar-read.ts).
   'calendar.caldav': Object.freeze(['allowPrivate', 'CALENDAR']),
   // Given in the browser, once the client is known (wizard/calendar-read.ts).
