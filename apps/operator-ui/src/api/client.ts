@@ -30,6 +30,7 @@ export type ErrorCode =
   | 'invalid_input'
   | 'rate_limited'
   | 'unsupported_surface'
+  | 'internal_error'
   | 'confirm_declined'
   | 'network'
   | 'bad_response';

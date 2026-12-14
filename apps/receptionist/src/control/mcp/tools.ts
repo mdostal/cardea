@@ -3,6 +3,7 @@ import { createDeniedAuditLimiter, type DeniedAuditLimiter, sanitizeClientName }
 import { createOperationContext } from '../../operations/context.js';
 import { ConfirmationRequiredError, ForbiddenOperationError, OperationError } from '../../operations/registry.js';
 import type { AnyOperation, OperationContext, OperationRegistry, OperationScope } from '../../operations/types.js';
+import { isStoreFailure } from '../../store/sqlite.js';
 import { gateApprovalRequired } from '../approvals/gate.js';
 import type { ApprovalsPort } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
@@ -18,7 +19,14 @@ export type McpDeps = Pick<OperationContext, 'home' | 'services'> & {
 
 /** Fixed error response for MCP tool calls; never includes outside text. */
 export function mcpErrorResult(
-  code: 'unauthorized' | 'forbidden' | 'confirm_required' | 'invalid_input' | 'rate_limited' | 'unsupported_surface',
+  code:
+    | 'unauthorized'
+    | 'forbidden'
+    | 'confirm_required'
+    | 'invalid_input'
+    | 'rate_limited'
+    | 'unsupported_surface'
+    | 'internal_error',
   message?: string,
 ): McpToolResult {
   const payload = { error: { code, message: message ?? code.replaceAll('_', ' ') } };
@@ -138,7 +146,9 @@ export function operationToMcpTool(
         if (error instanceof OperationError) {
           return mcpErrorResult('invalid_input', error.message);
         }
-        return mcpErrorResult('invalid_input', 'Operation failed.');
+        return isStoreFailure(error)
+          ? mcpErrorResult('internal_error', 'The operation could not be saved or read; try again.')
+          : mcpErrorResult('invalid_input', 'Operation failed.');
       }
     },
   };
