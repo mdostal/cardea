@@ -129,7 +129,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
 
     // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(11);
+    expect(only.adapters).toHaveLength(12);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
