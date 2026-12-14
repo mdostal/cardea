@@ -67,11 +67,14 @@ it('maps every Cal.com status, reschedules, hosts in attendees, and meeting link
   expect(accepted?.attendees.map((a) => a.address)).toEqual(['guest@example.com', 'host@example.com']);
   expect(accepted?.conference).toEqual([{ kind: 'link', value: 'https://meet.google.com/abc-defg-hij' }]);
   // Invitation parser recognises the conference link.
-  const invite = parseInvite({
-    conference: accepted?.conference,
-    location: accepted?.text.location ?? '',
-    description: accepted?.text.description ?? '',
-  });
+  const invite = parseInvite(
+    {
+      conference: accepted?.conference,
+      location: accepted?.text.location ?? '',
+      description: accepted?.text.description ?? '',
+    },
+    { allowedCountries: ['US'] },
+  );
   expect(invite).toEqual({
     platform: 'google_meet',
     link: 'https://meet.google.com/abc-defg-hij',
@@ -81,11 +84,14 @@ it('maps every Cal.com status, reschedules, hosts in attendees, and meeting link
   const pending = byUid.get('bk-pending');
   expect(pending?.status).toBe('tentative');
   expect(pending?.conference).toEqual([{ kind: 'link', value: 'https://zoom.us/j/1234567890' }]);
-  const pendingInvite = parseInvite({
-    conference: pending?.conference,
-    location: pending?.text.location ?? '',
-    description: pending?.text.description ?? '',
-  });
+  const pendingInvite = parseInvite(
+    {
+      conference: pending?.conference,
+      location: pending?.text.location ?? '',
+      description: pending?.text.description ?? '',
+    },
+    { allowedCountries: ['US'] },
+  );
   expect(pendingInvite).toEqual({
     platform: 'zoom',
     link: 'https://zoom.us/j/1234567890',

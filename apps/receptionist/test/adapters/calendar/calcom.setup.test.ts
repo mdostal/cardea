@@ -38,7 +38,7 @@ it('says the key was refused and stores nothing when Cal.com returns 401', async
   expect(run.err).toMatch(/refused/i);
   expect(secretsEnv(rig.setup.home)).not.toContain('cal_live_wrong_key');
   const settings = await rig.setup.settings(SLUG);
-  expect(settings.adapters.calendar).toBeNull();
+  expect((settings.adapters as Record<string, unknown>).calendar).toBeNull();
 });
 
 it('asks for a yes in the terminal for a private self-hosted address and stores nothing when declined', async () => {
@@ -67,5 +67,5 @@ it('asks for a yes in the terminal for a private self-hosted address and stores 
   expect(run.err).toMatch(/private or loopback host/);
   expect(secretsEnv(rig.setup.home)).not.toContain('cal_live_local_key');
   const settings = await rig.setup.settings(SLUG);
-  expect(settings.adapters.calendar).toBeNull();
+  expect((settings.adapters as Record<string, unknown>).calendar).toBeNull();
 });
