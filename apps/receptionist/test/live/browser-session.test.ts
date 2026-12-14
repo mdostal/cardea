@@ -180,6 +180,7 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.add',
       'contacts.find',
       'contacts.forget',
+      'contacts.import',
       'contacts.link',
       'contacts.show',
       'doctor.fix',

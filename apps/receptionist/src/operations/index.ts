@@ -19,6 +19,7 @@ import {
   channelsListOperation,
 } from './ops/channels.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
+import { contactsImportOperation } from './ops/contacts-import.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
 import { initOperation } from './ops/init.js';
@@ -112,6 +113,7 @@ export const ALL_OPERATIONS = [
   talkVoiceOperation,
   ...KNOWLEDGE_OPERATIONS,
   ...CONTACTS_OPERATIONS,
+  contactsImportOperation,
   ...RULES_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   meetingsSyncOperation,
