@@ -1,6 +1,7 @@
 // M5.38: A failure injected at row 30 of 50 rolls back the entire transaction so no row is written.
 import { describe, expect, it } from 'vitest';
 import { openKnowledge } from '../../../src/core/knowledge.js';
+import type { Slug } from '../../../src/store/slug.js';
 import { knowledgeHome } from '../ops-support.js';
 
 function makeCsv50(): string {
@@ -15,7 +16,7 @@ function makeCsv50(): string {
 describe('M5.38 atomic import', () => {
   it('one transaction', async () => {
     const h = await knowledgeHome();
-    const access = await openKnowledge(h.mechanism, h.home, 'studio');
+    const access = await openKnowledge(h.mechanism, h.home, 'studio' as Slug);
     try {
       await expect(
         access.importContacts({

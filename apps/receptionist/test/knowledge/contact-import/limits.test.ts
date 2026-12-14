@@ -14,7 +14,7 @@ describe('M5.37 contact import limits', () => {
     const h = await knowledgeHome();
 
     // 1. File over 10 MB size limit.
-    const overSize = 'Name,Email\n' + 'a'.repeat(CONTACT_IMPORT_MAX_BYTES + 10);
+    const overSize = `Name,Email\n${'a'.repeat(CONTACT_IMPORT_MAX_BYTES + 10)}`;
     expect(() => parseContactImport('big.csv', overSize)).toThrow(KnowledgeRefusal);
     expect(() => parseContactImport('big.csv', overSize)).toThrow(/10 MB/);
 

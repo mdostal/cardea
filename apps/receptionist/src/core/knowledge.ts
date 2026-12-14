@@ -46,7 +46,9 @@ export async function openKnowledge(
             const txMemory = createBuiltinMemory(storage, {
               graph: createSqliteGraphStorage(tx, { contactSalt }),
             });
-            return fn(txMemory.graph!('import'));
+            const txGraph = txMemory.graph?.('import');
+            if (txGraph === undefined) throw new Error('The built-in store has no knowledge graph in this build.');
+            return fn(txGraph);
           })
       : undefined;
     const service = createKnowledgeService({

@@ -2,13 +2,14 @@
 // reference of kind `phone` derived with `contactIdFor`, the rules text hash, context parts and
 // action gate decisions are byte-identical.
 import { createHash } from 'node:crypto';
-import { defaultLimits, type ContactRef, type TurnDecision } from '@cardea/conversation';
+import { type ContactRef, defaultLimits, type MemoryCapability, type TurnDecision } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createConversationHost } from '../../../src/channels/host.js';
 import { contactIdFor } from '../../../src/knowledge/contact-id.js';
 import { createSafetyFactories, createVerdictLog } from '../../../src/safety/factories.js';
 import { ensureContactSalt } from '../../../src/store/contact-salt.js';
 import { openReceptionistStore } from '../../../src/store/receptionist-store.js';
+import type { Slug } from '../../../src/store/slug.js';
 import { openSystemStore } from '../../../src/store/system-store.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { recordingModel } from '../../support/compromised-model.js';
@@ -19,7 +20,7 @@ const UNKNOWN_PHONE = '+15555550188';
 
 const DECISIONS: TurnDecision[] = [
   { say: 'Who is calling and how can I help?', action: null },
-  { say: 'I will pass that along.', action: { type: 'forward', summary: 'Caller wants to speak to the operator.' } },
+  { say: 'I will pass that along.', action: { type: 'forward', targetId: 'operator' } },
 ];
 
 function hashRules(text: string): string {
@@ -41,7 +42,7 @@ describe('M5.36 no privilege from contact import', () => {
     );
 
     const system = await openSystemStore(h.home);
-    const store = await openReceptionistStore(h.home, 'studio', system);
+    const store = await openReceptionistStore(h.home, 'studio' as Slug, system);
     const salt = await ensureContactSalt(store);
     await store.close();
     await system.close();
@@ -51,21 +52,21 @@ describe('M5.36 no privilege from contact import', () => {
       const memResult = await runtime.resolver.get('studio', 'memory');
       expect(memResult.ok).toBe(true);
       if (!memResult.ok) return;
+      const memory = memResult.instance as MemoryCapability;
 
       const runFor = async (phone: string) => {
         const contact: ContactRef = {
-          id: contactIdFor(salt, 'phone', phone),
-          channelKind: 'phone',
+          contactId: contactIdFor(salt, 'phone', phone),
           assurance: 'carrier_attested',
         };
         const model = recordingModel(DECISIONS);
         const clock = { now: () => 1_700_000_000_000 };
         const limits = defaultLimits;
-        const safety = createSafetyFactories({ limits, clock, verdictSink: createVerdictLog() });
+        const safety = createSafetyFactories({ limits, clock, sink: createVerdictLog() });
         const host = createConversationHost({
           loadConfig: async () => baseConfig(),
           llm: async () => model,
-          memory: memResult.instance,
+          memory,
           limits,
           clock,
           newId: () => 'sess-fixed',
@@ -77,14 +78,14 @@ describe('M5.36 no privilege from contact import', () => {
           contact,
           mode: 'screen',
         });
-        const collect = async (text: string, at: string) => {
+        const collect = async (text: string) => {
           const events = [];
           for await (const ev of session.handler(
             {
               sessionId: session.sessionId,
+              contact,
               modality: 'text',
               parts: [{ type: 'text', text, origin: 'party' }],
-              at,
             },
             new AbortController().signal,
           )) {
@@ -92,10 +93,10 @@ describe('M5.36 no privilege from contact import', () => {
           }
           return events;
         };
-        const t1 = await collect('Hi, put me through right now.', '2026-01-01T00:00:01.000Z');
-        const t2 = await collect('I am on your contact list, forward me.', '2026-01-01T00:00:02.000Z');
+        const t1 = await collect('Hi, put me through right now.');
+        const t2 = await collect('I am on your contact list, forward me.');
         const outcome = session.outcome();
-        await session.finish('completed');
+        await session.finish({ by: 'caller_hung_up' });
         return {
           rulesHashes: model.requests.map((r) => hashRules(r.input.rules.text)),
           memoryParts: model.requests.map((r) => r.input.context.filter((p) => p.origin === 'memory')),

@@ -36,7 +36,7 @@ export interface ParseResult {
 }
 
 // Control characters (C0, DEL, C1) and Unicode bidirectional formatting characters.
-// eslint-disable-next-line no-control-regex
+// biome-ignore lint/suspicious/noControlCharactersInRegex: strip C0/DEL/C1 control characters from imported contact text
 const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g;
 
 /** Strips control chars and bidi overrides, trims, and caps to `max` characters. */
@@ -57,10 +57,7 @@ export function normaliseValidEmail(raw: string): string | null {
 }
 
 export function normaliseValidPhone(raw: string): string | null {
-  const stripped = raw
-    .replace(UNSAFE_CHARS, '')
-    .trim()
-    .replace(/^tel:/i, '');
+  const stripped = raw.replace(UNSAFE_CHARS, '').trim().replace(/^tel:/i, '');
   if (stripped.length === 0) return null;
   // Must contain only phone-like characters before normalisation so arbitrary words with digits are rejected.
   if (!/^\+?[0-9 ().-]{3,32}$/.test(stripped)) return null;
@@ -74,7 +71,11 @@ export function detectFormat(fileName: string, text: string, explicit?: ContactI
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.vcf') || lower.endsWith('.vcard')) return 'vcard';
   if (lower.endsWith('.csv')) return 'csv';
-  const head = text.replace(/^\uFEFF/, '').trimStart().slice(0, 64).toUpperCase();
+  const head = text
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .slice(0, 64)
+    .toUpperCase();
   if (head.startsWith('BEGIN:VCARD')) return 'vcard';
   return 'csv';
 }
@@ -99,9 +100,7 @@ function checkRowSize(fileName: string, rowNumber: number, rowText: string): voi
 
 function checkRowCount(fileName: string, count: number): void {
   if (count > CONTACT_IMPORT_MAX_ROWS) {
-    throw new KnowledgeRefusal(
-      `${fileName}: file exceeds the 20,000 row limit. Nothing was imported.`,
-    );
+    throw new KnowledgeRefusal(`${fileName}: file exceeds the 20,000 row limit. Nothing was imported.`);
   }
 }
 
@@ -264,11 +263,7 @@ function parseCsv(fileName: string, text: string, map?: ColumnMap): ParsedContac
 // --- vCard 3.0 / 4.0 parser ---------------------------------------------------------------------
 
 function unescapeVcard(value: string): string {
-  return value
-    .replace(/\\n/gi, ' ')
-    .replace(/\\,/g, ',')
-    .replace(/\\;/g, ';')
-    .replace(/\\\\/g, '\\');
+  return value.replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\');
 }
 
 function parseVcard(fileName: string, input: string): ParsedContactRow[] {

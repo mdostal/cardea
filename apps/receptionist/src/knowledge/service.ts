@@ -7,12 +7,8 @@
 import { createHash } from 'node:crypto';
 import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, MemoryCapability, MemoryWriter } from '@cardea/conversation';
 import { z } from 'zod';
-import {
-  type ContactImportOptions,
-  type ContactImportReport,
-  runContactImport,
-} from './contact-import/import.js';
 import { type ContactLookupKind, contactIdFor } from './contact-id.js';
+import { type ContactImportOptions, type ContactImportReport, runContactImport } from './contact-import/import.js';
 import { OPERATOR_RELATION_VALUES, type OperatorRelationValue } from './kinds.js';
 
 /** The kinds of operator knowledge entry. Only `offer`, `faq` and `info` can be public. */

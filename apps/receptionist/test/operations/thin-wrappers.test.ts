@@ -221,6 +221,7 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'contacts add': 'contacts.add',
       'contacts show': 'contacts.show',
       'contacts find': 'contacts.find',
+      'contacts import': 'contacts.import',
       'contacts link': 'contacts.link',
     });
     expect(programFindings(program, [])).toEqual([]);

@@ -35,6 +35,7 @@ describe('M5.35 hostile fields', () => {
 
     // Control chars and bidi override stripped, capped at 200 characters.
     expect(raw.contact.name.length).toBeLessThanOrEqual(200);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: assert control characters were stripped
     expect(raw.contact.name).not.toMatch(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e]/);
 
     // Over API/MCP envelope, the name is placed only in `untrusted`, not in plain `data`.

@@ -1,9 +1,9 @@
 // M5.32: CSV (50 rows with quoted commas, BOM, mixed-case emails) and vCard (20 cards with folded
 // lines) import into the knowledge graph as private, external people with relation `imported`,
 // findable by email and phone.
+import type { MemoryCapability } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import type { ContactImportReport } from '../../../src/knowledge/contact-import/import.js';
-import { openKnowledge } from '../../../src/core/knowledge.js';
 import { knowledgeHome } from '../ops-support.js';
 
 function makeCsv50(): string {
@@ -103,7 +103,8 @@ describe('M5.32 csv and vcard import', () => {
       const mem = await runtime.resolver.get('studio', 'memory');
       expect(mem.ok).toBe(true);
       if (mem.ok) {
-        const nodes = await mem.instance.graph!('import').listNodes({ kind: 'person', limit: 200 });
+        const memory = mem.instance as MemoryCapability;
+        const nodes = (await memory.graph?.('import').listNodes({ kind: 'person', limit: 200 })) ?? [];
         expect(nodes).toHaveLength(70);
         for (const node of nodes) {
           expect(node.visibility).toBe('private');

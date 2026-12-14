@@ -40,6 +40,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.update': { slug: 'studio', id: 'opening-hours', private: true },
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
+  'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -104,6 +105,18 @@ function makeRecordingRegistry(op: AnyOperation) {
           revision: 2,
           lines: [],
           next: 'cardea channels list studio',
+        };
+      }
+      if (op.name === 'contacts.import') {
+        return {
+          file: 'people.csv',
+          format: 'csv',
+          dry_run: false,
+          added: { count: 0, rows: [] },
+          updated: { count: 0, rows: [] },
+          skipped: { count: 0, rows: [], reasons: {} },
+          conflicts: { count: 0, rows: [] },
+          dropped_values: { count: 0, rows: [] },
         };
       }
       if (op.name === 'meetings.joiners.remove') {

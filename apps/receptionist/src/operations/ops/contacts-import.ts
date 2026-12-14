@@ -3,10 +3,7 @@
 // provenance `external`, relation `imported`). Never changes an existing relation, never creates
 // `same_as`, checks all limits before writing, and runs in one transaction.
 import { z } from 'zod';
-import {
-  type ColumnMap,
-  CONTACT_IMPORT_MAX_BYTES,
-} from '../../knowledge/contact-import/parse.js';
+import { CONTACT_IMPORT_MAX_BYTES, type ColumnMap } from '../../knowledge/contact-import/parse.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
 import { withKnowledge } from './knowledge.js';

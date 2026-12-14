@@ -1,7 +1,6 @@
 // `cardea contacts …`: thin wrappers over the contacts operations (M5-K). Contacts live in the
 // selected memory adapter's knowledge graph and are always private.
 import type { Command } from 'commander';
-import { CONTACT_IMPORT_MAX_BYTES } from '../../knowledge/contact-import/parse.js';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   contactsAddOperation,
@@ -67,7 +66,7 @@ export function registerCommands(program: Command): void {
         field: 'file',
         description: 'a CSV or vCard (.vcf) file (at most 10 MB, 20,000 rows)',
         read: 'text-file',
-        maxBytes: CONTACT_IMPORT_MAX_BYTES,
+        maxBytes: 10 * 1024 * 1024,
       },
     ],
     options: [

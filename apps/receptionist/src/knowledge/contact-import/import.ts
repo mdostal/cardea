@@ -6,12 +6,7 @@ import { createHash } from 'node:crypto';
 import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, KnowledgePropValue } from '@cardea/conversation';
 import { contactIdFor } from '../contact-id.js';
 import { OPERATOR_NODE_ID } from '../service.js';
-import {
-  type ColumnMap,
-  type ContactImportFormat,
-  type ParsedContactRow,
-  parseContactImport,
-} from './parse.js';
+import { type ColumnMap, type ContactImportFormat, parseContactImport } from './parse.js';
 
 export const REPORT_MAX_ROWS = 20;
 
@@ -127,9 +122,7 @@ export async function runContactImport(
     const lookupSim = async (kind: 'email' | 'phone', value: string): Promise<SimPerson | undefined> => {
       const memId = kind === 'email' ? simByEmail.get(value) : simByPhone.get(value);
       if (memId !== undefined) return simById.get(memId);
-      const nodes = (await graph.lookup(kind, value)).filter(
-        (n) => n.kind === 'person' && n.id !== OPERATOR_NODE_ID,
-      );
+      const nodes = (await graph.lookup(kind, value)).filter((n) => n.kind === 'person' && n.id !== OPERATOR_NODE_ID);
       const node = nodes[0];
       if (node === undefined) return undefined;
       const existing = simById.get(node.id);

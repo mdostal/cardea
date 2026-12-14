@@ -23,6 +23,7 @@
   { "method": "POST", "url": "/api/v1/operations/contacts.add" },
   { "method": "POST", "url": "/api/v1/operations/contacts.find" },
   { "method": "POST", "url": "/api/v1/operations/contacts.forget" },
+  { "method": "POST", "url": "/api/v1/operations/contacts.import" },
   { "method": "POST", "url": "/api/v1/operations/contacts.link" },
   { "method": "POST", "url": "/api/v1/operations/contacts.show" },
   { "method": "POST", "url": "/api/v1/operations/doctor.fix" },
