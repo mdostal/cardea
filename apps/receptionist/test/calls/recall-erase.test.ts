@@ -1,6 +1,8 @@
 // M6.22: what is gone is not found. Invented text only.
+import type { MemoryCapability } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { createRecallIndex, lastConversation, type RecallIndexDeps } from '../../src/calls/recall-index.js';
+import { sweep } from '../../src/data-handling/retention.js';
 import { PHONE } from '../data-handling/support.js';
 import { onCleanup } from '../store/fixtures.js';
 import { type CardRig, cardRig } from './card-rig.js';
@@ -91,6 +93,39 @@ describe('M6.22 nothing that is gone is found', () => {
     for (let n = 2; n < 12; n++) await r.ended(n, { endedAt: AT, said: `My walnut desk, part ${n}.` });
     await Promise.all([index(r).catchUp(), sweep()]);
     expect(await reach(r)).not.toContain('walnut');
+  });
+
+  it('a call handed to another memory system in the middle of a sweep', async () => {
+    const r = await cardRig();
+    const id = await r.ended(1, { endedAt: AT, said: 'My walnut desk.' });
+    const kept = new Set<string>();
+    let handedOver: Promise<void> | undefined;
+    const memory: MemoryCapability = {
+      ...r.memory,
+      putConversation: async (_contact, { conversationId }) => void kept.add(conversationId),
+      // Deleted there first, then the transcript here: what is handed over in between would stay there.
+      async removeConversation(conversationId) {
+        const found = kept.delete(conversationId);
+        handedOver ??= index(r, { memory }).add(id);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return found;
+      },
+    };
+    const scope = {
+      db: r.store,
+      receptionistId: r.store.receptionistId,
+      dir: r.dir,
+      adapterId: 'memory.elsewhere',
+      memory,
+      ownGraph: false,
+      salt: r.salt,
+      erasers: () => undefined,
+      now: () => new Date('2026-06-01T00:00:00.000Z'),
+    };
+    const periods = { transcripts_days: 30, contacts_days: null, recordings_days: null };
+    await sweep(scope, periods, 30, { dryRun: false }, BY);
+    await handedOver;
+    expect([...kept]).toEqual([]);
   });
 });
 
