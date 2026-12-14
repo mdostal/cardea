@@ -1,0 +1,156 @@
+// One meeting on the Meetings screen: when, where, how it is joined, what became of it and why, what the
+// invitation says as marked text, and what the operator can do about it now. "Details" reads the meeting's
+// history and its masked way in; the link and the digits are never shown.
+import { useId, useState } from 'react';
+import { Link } from 'wouter';
+import type { MeetingRecord, MeetingRow, Untrusted } from '../api/operations';
+import { useServices } from '../app/services';
+import { Button } from '../components/Button';
+import { StatusLine, type Tone } from '../components/StatusLine';
+import { when } from '../records/text';
+import { MeetingText } from './MeetingText';
+import { platformText, reasonText, refusal, stateText, stillRunning, timeLeft, wayText } from './text';
+
+/** What can be pressed on a meeting; the screen does it. */
+export type MeetingAct = 'release' | 'refuse' | 'leave' | 'hand_over' | 'open' | 'join_by_hand';
+
+const TONES: Record<MeetingRow['state'], Tone> = {
+  held: 'warn',
+  scheduled: 'ok',
+  joining: 'info',
+  in_meeting: 'ok',
+  ended: 'info',
+  missed: 'warn',
+  cancelled: 'info',
+  skipped: 'warn',
+  declined: 'info',
+  failed: 'bad',
+};
+
+const ACTS: Partial<Record<MeetingRow['state'], readonly MeetingAct[]>> = {
+  held: ['release', 'refuse', 'open'],
+  scheduled: ['refuse', 'open'],
+  joining: ['leave', 'open'],
+  in_meeting: ['open', 'hand_over', 'leave'],
+};
+
+const LABELS: Record<MeetingAct, string> = {
+  release: 'Approve',
+  refuse: 'Decline',
+  leave: 'Leave',
+  hand_over: 'I am in it, leave',
+  open: 'Open the meeting',
+  join_by_hand: 'Join now',
+};
+
+function Details({ slug, id }: { slug: string; id: string }) {
+  const { client } = useServices();
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<{ meeting: MeetingRecord; untrusted: Untrusted } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const panel = useId();
+
+  const toggle = async () => {
+    setOpen(!open);
+    if (open) return;
+    setProblem(null);
+    try {
+      const result = await client.call('meetings.show', { slug, id });
+      if (result.kind === 'done') setShown({ meeting: result.data.meeting, untrusted: result.untrusted });
+    } catch (error) {
+      setProblem(refusal(error, 'The details are not available now.'));
+    }
+  };
+
+  return (
+    <>
+      <Button variant="secondary" aria-expanded={open} aria-controls={panel} onClick={toggle}>
+        Details
+      </Button>
+      <div id={panel} className="meeting-details" hidden={!open}>
+        {problem ? <StatusLine tone="warn">{problem}</StatusLine> : null}
+        {open && shown ? (
+          <>
+            <MeetingText untrusted={shown.untrusted} at="meeting" />
+            <p className="small">
+              Way in:{' '}
+              {[shown.meeting.link, shown.meeting.number].filter((part) => part !== null).join(', ') || 'deleted'}
+            </p>
+            <ol className="small" aria-label="History">
+              {shown.meeting.history.map((entry) => (
+                <li key={`${entry.at} ${entry.state} ${entry.reason}`}>
+                  <time dateTime={entry.at}>{when(entry.at)}</time> {stateText(entry.state)}
+                  {entry.reason ? `: ${reasonText(entry.state, entry.reason)}` : null}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+export interface MeetingCardProps {
+  slug: string;
+  meeting: MeetingRow;
+  /** Its place in the answer of `meetings.list`, which keys its outside text. */
+  index: number;
+  untrusted: Untrusted;
+  now: number;
+  /** An action is under way somewhere on the screen; the buttons stay focusable. */
+  busy: boolean;
+  act(what: MeetingAct, meeting: MeetingRow): void;
+}
+
+export function MeetingCard({ slug, meeting, index, untrusted, now, busy, act }: MeetingCardProps) {
+  const title = useId();
+  const reason = reasonText(meeting.state, meeting.reason);
+  const missedButOn = stillRunning(meeting, now);
+  const acts = missedButOn ? (['join_by_hand'] as const) : (ACTS[meeting.state] ?? []);
+  return (
+    <li className="meeting" data-meeting={meeting.id} data-state={meeting.state} aria-labelledby={title}>
+      <p className="meeting-h" id={title}>
+        <time dateTime={meeting.starts_at}>{when(meeting.starts_at)}</time>
+        <strong>{platformText(meeting.platform)}</strong>
+        <span className="small muted">{wayText(meeting)}</span>
+      </p>
+      <div className="meeting-state">
+        <StatusLine still tone={TONES[meeting.state] ?? 'info'}>
+          {stateText(meeting.state)}
+          {reason ? `: ${reason}` : null}
+        </StatusLine>
+      </div>
+      {meeting.origin === 'operator' ? <p className="small muted">You had it joined by hand.</p> : null}
+      <MeetingText untrusted={untrusted} at={`meetings[${index}]`} />
+      {meeting.state === 'held' ? <p className="small">{timeLeft(meeting.starts_at, now)}.</p> : null}
+      {missedButOn ? (
+        <p className="small">It is still going on. Its link was deleted when it was missed, so paste it to join.</p>
+      ) : null}
+      {meeting.state === 'in_meeting' ? (
+        <p className="small">
+          <Link href="/live">Follow it live</Link>
+        </p>
+      ) : null}
+      <div className="meeting-actions">
+        {acts.map((what) => (
+          <Button
+            key={what}
+            data-act={what}
+            variant={
+              what === 'release' || what === 'join_by_hand' ? 'primary' : what === 'leave' ? 'danger' : 'secondary'
+            }
+            aria-disabled={busy}
+            aria-describedby={title}
+            onClick={() => {
+              if (!busy) act(what, meeting);
+            }}
+          >
+            {LABELS[what]}
+          </Button>
+        ))}
+        <Details slug={slug} id={meeting.id} />
+      </div>
+    </li>
+  );
+}

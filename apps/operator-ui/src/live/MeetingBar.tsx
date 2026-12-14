@@ -1,0 +1,174 @@
+// The meeting on the live panel (j3-meetings-ui, D46): the badge, the platform, what it is doing, how
+// long it has been in of how long it may stay, what the invitation says as marked text, and Leave. It is
+// shown while the receptionist gets into a meeting too, when there is no conversation yet. Takeover and
+// recording are the panel's own controls, as on a call.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { StreamEvent } from '../api/events';
+import type { MeetingRow, Untrusted } from '../api/operations';
+import { useServices } from '../app/services';
+import { Button } from '../components/Button';
+import { StatusLine } from '../components/StatusLine';
+import { MeetingText } from '../meetings/MeetingText';
+import { OPENED, openMeeting } from '../meetings/open';
+import { platformText, reasonText, refusal, stateText } from '../meetings/text';
+import { MAX_PAGE } from '../records/text';
+import type { Clock } from './LiveHeader';
+import { currentMeeting } from './meeting';
+import { clock } from './text';
+
+interface Known {
+  rows: readonly MeetingRow[];
+  untrusted: Untrusted;
+}
+
+/** The meetings as listed, read when the panel opens and after every `meeting.state`. */
+function useListed(slug: string, changes: number): Known | null {
+  const { client } = useServices();
+  const [known, setKnown] = useState<Known | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each change asks again
+  useEffect(() => {
+    let live = true;
+    client.call('meetings.list', { slug, limit: MAX_PAGE }).then(
+      (result) => {
+        if (live && result.kind === 'done') setKnown({ rows: result.data.meetings, untrusted: result.untrusted });
+      },
+      () => {
+        // The events alone still say that there is a meeting, and Leave works.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, changes]);
+  return known;
+}
+
+/** `meetings.max_minutes`, once there is a meeting; null until it is known. */
+function useMaxMinutes(slug: string, wanted: boolean): number | null {
+  const { client } = useServices();
+  const [minutes, setMinutes] = useState<number | null>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    client.call('settings.show', { slug }).then(
+      (result) => {
+        if (!live || result.kind !== 'done') return;
+        const value = result.data.settings.find(({ setting }) => setting === 'meetings.max_minutes')?.value;
+        if (typeof value === 'number') setMinutes(value);
+      },
+      () => {
+        // The time in the meeting is shown without its limit.
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, slug, wanted]);
+  return minutes;
+}
+
+export interface MeetingBarProps {
+  slug: string;
+  events: readonly StreamEvent[];
+  now?: Clock;
+}
+
+export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
+  const { client } = useServices();
+  const told = useMemo(() => events.filter(({ type }) => type === 'meeting.state'), [events]);
+  const known = useListed(slug, told.length);
+  const current = currentMeeting(told, known?.rows ?? []);
+  const id = current?.meeting.id;
+  const max = useMaxMinutes(slug, id !== undefined);
+
+  const since = useMemo(() => {
+    const entered = told.find(({ meetingId, data }) => meetingId === id && data.state === 'in_meeting');
+    const started = events.findLast(({ type, data }) => type === 'session.started' && data.runtimeId === 'meeting');
+    const at = Date.parse(entered?.at ?? started?.at ?? '');
+    return Number.isNaN(at) ? null : at;
+  }, [told, events, id]);
+
+  const running = current !== null && !current.meeting.over;
+  const [time, setTime] = useState(now);
+  useEffect(() => {
+    if (!running) return;
+    setTime(now());
+    const timer = setInterval(() => setTime(now()), 1000);
+    return () => clearInterval(timer);
+  }, [now, running]);
+
+  const [pressed, setPressed] = useState<string | null>(null);
+  // The same at once: two presses can come before the page is drawn again.
+  const sent = useRef<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  // Another meeting: what was pressed or refused belongs to the one before.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it is the change that clears it
+  useEffect(() => {
+    sent.current = null;
+    setPressed(null);
+    setSaid(null);
+  }, [id]);
+
+  if (current === null) return null;
+  const { meeting, row, index } = current;
+  const ref = { slug, id: meeting.id };
+  const leaving = pressed === meeting.id;
+
+  const leave = async (handedOver: boolean) => {
+    if (sent.current === meeting.id) return;
+    sent.current = meeting.id;
+    setPressed(meeting.id);
+    setSaid(null);
+    try {
+      await client.call('meetings.leave', handedOver ? { ...ref, handed_over: true } : ref);
+    } catch (error) {
+      sent.current = null;
+      setPressed(null);
+      setSaid(refusal(error, 'That did not work. Cardea is still in the meeting; try again.'));
+    }
+  };
+  const open = async () => {
+    try {
+      setSaid(OPENED[await openMeeting(client, ref)]);
+    } catch (error) {
+      setSaid(refusal(error));
+    }
+  };
+
+  const reason = reasonText(meeting.state, meeting.reason);
+  const inside = meeting.state === 'in_meeting' || meeting.state === 'operator_asked';
+  const elapsed = inside && since !== null ? clock(time - since) : null;
+  return (
+    <section className="meeting-bar" aria-label="Meeting" data-meeting={meeting.id} data-state={meeting.state}>
+      <p className="meeting-h">
+        <span className="badge info">Meeting</span>
+        {row ? <strong>{platformText(row.platform)}</strong> : null}
+        {elapsed ? (
+          <span className="small" data-elapsed>
+            {elapsed}
+            {max === null ? ' in the meeting' : ` of ${max} min at most`}
+          </span>
+        ) : null}
+      </p>
+      <StatusLine tone={meeting.state === 'failed' ? 'bad' : meeting.state === 'operator_asked' ? 'warn' : 'info'}>
+        {leaving && !meeting.over ? 'Leaving the meeting' : stateText(meeting.state)}
+        {reason ? `: ${reason}` : null}
+      </StatusLine>
+      {row && known ? <MeetingText untrusted={known.untrusted} at={`meetings[${index}]`} /> : null}
+      {meeting.over ? null : (
+        <div className="meeting-actions">
+          <Button variant={meeting.state === 'operator_asked' ? 'primary' : 'secondary'} onClick={open}>
+            Open the meeting
+          </Button>
+          <Button variant="secondary" aria-disabled={leaving} onClick={() => leave(true)}>
+            I am in it, leave
+          </Button>
+          <Button variant="danger" aria-disabled={leaving} onClick={() => leave(false)}>
+            Leave
+          </Button>
+        </div>
+      )}
+      {said ? <StatusLine tone="warn">{said}</StatusLine> : null}
+    </section>
+  );
+}
