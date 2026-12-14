@@ -157,7 +157,7 @@ npm run verify                               # everything
 
 ## Memory
 
-The memory contract (R0.6, R0.8) is `MemoryCapability`: `put`, `get`, `entry` (the value with its visibility and provenance) and `public()`. It is marked unstable until the knowledge-graph epic. The root entry exports the contract types, `MemoryRefusedError` and `mayHoldPrivate`. The rules, which the conformance suite `memoryConformance` in the testing entry holds every adapter to:
+The memory contract (R0.6, R0.8) is `MemoryCapability`: `put`, `get`, `entry` (the value with its visibility and provenance) and `public()`. With `features()` an adapter also declares the optional parts it has: `graph(writer)`, `search`, `forget(contactId)`, `export()` and `putForContact`. The contract is frozen: `test/memory/contract-snapshot.test.ts` holds a committed copy of its types and of the conformance case names, so a change is made on purpose (`-u`) and says in its pull request what every adapter has to do. The root entry exports the contract types, `MemoryRefusedError` and `mayHoldPrivate`. The rules, which the conformance suite `memoryConformance` in the testing entry holds every adapter to:
 
 - memory belongs to one scope, and a record about a person is keyed on the contact; no method takes or stores a channel session id;
 - visibility defaults to `private`, and a stored visibility that is missing or tampered with is read as `private`;
