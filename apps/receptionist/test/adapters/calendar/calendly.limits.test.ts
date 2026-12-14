@@ -9,7 +9,10 @@ describe('calendar.calendly rate limits and caching (D4.10)', () => {
     const events = Array.from({ length: 40 }, (_, i) => {
       const day = 15 + Math.floor(i / 8);
       const hour = 9 + (i % 8);
-      return calendlyEvent(`evt-40-${i + 1}`, `2026-12-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`);
+      return calendlyEvent(
+        `evt-40-${i + 1}`,
+        `2026-12-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`,
+      );
     });
     const invitees = Object.fromEntries(
       events.map((_, i) => [`evt-40-${i + 1}`, [{ email: `guest${i + 1}@example.com`, name: `Guest ${i + 1}` }]]),

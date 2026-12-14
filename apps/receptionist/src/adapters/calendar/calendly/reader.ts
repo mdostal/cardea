@@ -275,13 +275,7 @@ export function createCalendlyReader(options: CalendlyReaderOptions): CalendarRe
     const emails: string[] = [];
     let next: string | undefined;
     for (let page = 0; page < MAX_INVITEE_PAGES; page += 1) {
-      const answer = await fetchCalendlyJson(
-        inviteesUrl(uid, next),
-        token,
-        CalendlyInviteesPageSchema,
-        limits,
-        signal,
-      );
+      const answer = await fetchCalendlyJson(inviteesUrl(uid, next), token, CalendlyInviteesPageSchema, limits, signal);
       emails.push(...inviteeEmailsOf(answer.collection));
       next = answer.pagination?.next_page_token ?? undefined;
       if (next === undefined) break;
@@ -296,13 +290,7 @@ export function createCalendlyReader(options: CalendlyReaderOptions): CalendarRe
       if (signal.aborted) throw new CalendarReadError('aborted');
 
       if (cachedUserUri === undefined) {
-        const me = await fetchCalendlyJson(
-          new URL(`${baseUrl}/users/me`),
-          token,
-          CalendlyUserSchema,
-          limits,
-          signal,
-        );
+        const me = await fetchCalendlyJson(new URL(`${baseUrl}/users/me`), token, CalendlyUserSchema, limits, signal);
         cachedUserUri = me.resource.uri;
       }
 

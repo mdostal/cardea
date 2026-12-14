@@ -10,10 +10,7 @@ export const subject: CalendarReaderSubjectFile = {
     const insideUid = 'evt-calendly-inside-001';
     const outsideUid = 'evt-calendly-outside-002';
     const calendly = fakeCalendly(
-      [
-        calendlyEvent(insideUid, '2026-12-15T10:00:00Z'),
-        calendlyEvent(outsideUid, '2026-12-30T10:00:00Z'),
-      ],
+      [calendlyEvent(insideUid, '2026-12-15T10:00:00Z'), calendlyEvent(outsideUid, '2026-12-30T10:00:00Z')],
       {
         [insideUid]: [{ email: 'guest@example.com', name: 'Guest Example' }],
       },
