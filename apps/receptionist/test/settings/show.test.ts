@@ -44,6 +44,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.trusted_organisers         none',
         'meetings.select                     attendee',
         'meetings.invite_address             none',
+        'meetings.operator_address           none',
         'meetings.joiners                    none',
         'meetings.order                      dial_in, browser, hosted',
         'meetings.record_audio               false',

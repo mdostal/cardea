@@ -88,6 +88,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       '0009',
       '0010',
       '0011',
+      '0012',
     ]);
     expect(await tables(store)).toEqual([
       'adapter_kv',

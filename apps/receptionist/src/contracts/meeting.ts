@@ -81,10 +81,14 @@ const fn = <T>() => z.custom<T>((value) => typeof value === 'function');
 export const MeetingStateSignalSchema = z.enum(['participant_joined', 'alone', ...MeetingEndSchema.options]);
 export type MeetingStateSignal = z.infer<typeof MeetingStateSignalSchema>;
 
-/** One thing said in the meeting. `speaker` is the platform's label: untrusted. */
+/**
+ * One thing said in the meeting. `speaker` is the platform's label: untrusted. A joiner whose service
+ * also delivers the meeting's chat marks such a line `chat`; it is dropped before anything reads it.
+ */
 export interface MeetingUtterance {
   text: string;
   speaker?: string;
+  kind?: 'speech' | 'chat';
 }
 
 const mediaBase = {
@@ -115,6 +119,11 @@ export const RuntimeMeetingMediaSchema = z.object({
   ...mediaBase,
   kind: z.literal('runtime'),
   attach: fn<(conversation: LiveConversation, contact: ContactRef) => Promise<void>>(),
+  /**
+   * Says a line outside a turn: one of the receptionist's fixed lines, or the operator's. With `last`
+   * the conversation is over and the way in closes once the line was said. Rejects when it cannot be said.
+   */
+  speak: fn<(text: string, opts?: { last?: boolean }) => Promise<void>>().optional(),
   /**
    * Brings the operator into the meeting on this way in, by a configured target's id (never a number).
    * Called once the conversation's outcome is that forward. Absent where the way in cannot.
@@ -152,6 +161,15 @@ export interface JoinRequest {
   onWaiting: () => void;
 }
 
+/**
+ * Records the audio of a meeting the joiner is in, addressed by the meeting's id. `start` resolves with
+ * the provider's id of the recording and never with an address of it.
+ */
+export interface MeetingRecorder {
+  start(meetingId: string): Promise<{ recordingId: string }>;
+  stop(meetingId: string, recordingId: string): Promise<void>;
+}
+
 export const MeetingJoinerSchema = z.object({
   abilities: JoinerAbilitiesSchema,
   /** Offline: does this adapter take this kind of target. Makes no call. */
@@ -160,6 +178,8 @@ export const MeetingJoinerSchema = z.object({
   join: fn<(req: JoinRequest) => Promise<JoinResult>>(),
   /** Idempotent: a second call on the same meeting does nothing and does not throw. */
   leave: fn<(meetingId: string, reason: LeaveReason) => Promise<void>>(),
+  /** Absent where audio cannot be recorded: the meeting then has notes only, whatever is set. */
+  recorder: z.custom<MeetingRecorder>((value) => typeof value === 'object' && value !== null).optional(),
 });
 export type MeetingJoiner = z.infer<typeof MeetingJoinerSchema>;
 

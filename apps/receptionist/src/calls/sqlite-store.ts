@@ -170,6 +170,14 @@ export async function recordCall(
         turn.role,
         turn.text,
       ]);
+      // A column of migration 0012; only a meeting service names who speaks.
+      if (turn.speaker !== undefined) {
+        await tx.run('update call_turns set speaker = ? where call_id = ? and idx = ?', [
+          turn.speaker,
+          call.callId,
+          turn.idx,
+        ]);
+      }
     }
     if (call.message) await insertMessage(tx, call.message, call.callId);
     if (inTransaction) await inTransaction(tx, call.callId);
@@ -349,11 +357,14 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
       if (row === undefined) return undefined;
-      const turns = await store.all<StoredTurn>(
-        'select idx, role, text from call_turns where call_id = ? order by idx',
+      const turns = await store.all<Omit<StoredTurn, 'speaker'> & { speaker: string | null }>(
+        'select idx, role, text, speaker from call_turns where call_id = ? order by idx',
         [id],
       );
-      return { call: toStoredCall(row), turns };
+      return {
+        call: toStoredCall(row),
+        turns: turns.map(({ speaker, ...turn }) => (speaker === null ? turn : { ...turn, speaker })),
+      };
     },
     async listEvents(callId, afterSeq, limit) {
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);

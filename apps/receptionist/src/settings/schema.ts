@@ -253,6 +253,7 @@ const meetings = z.strictObject({
     .optional(),
   select: meetingChoice('select', MEETING_SELECT),
   invite_address: meetingAddress('invite_address').optional(),
+  operator_address: meetingAddress('operator_address').optional(),
   joiners: z
     .array(adapterChoice)
     .max(JOINERS_MAX, `meetings.joiners must be at most ${JOINERS_MAX} joiners`)
@@ -326,6 +327,8 @@ export interface MeetingSettings {
   select: (typeof MEETING_SELECT)[number];
   /** Lower case. Not set until the calendar's wizard step asked for it. */
   invite_address?: string;
+  /** Lower case: the operator's own, so that nobody phones them about a meeting they are invited to. */
+  operator_address?: string;
   joiners: readonly AdapterChoice[];
   order: readonly JoinKind[];
   record_audio: boolean;
@@ -355,6 +358,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     trusted_organisers: stored.trusted_organisers ?? [],
     select: stored.select ?? 'attendee',
     ...(stored.invite_address === undefined ? {} : { invite_address: stored.invite_address }),
+    ...(stored.operator_address === undefined ? {} : { operator_address: stored.operator_address }),
     joiners: stored.joiners ?? [],
     order: stored.order ?? JOIN_KINDS,
     record_audio: stored.record_audio ?? false,

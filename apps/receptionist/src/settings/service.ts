@@ -328,6 +328,17 @@ const withMeetings = (
   change: NonNullable<SettingsDocument['meetings']>,
 ): SettingsDocument => ({ ...document, meetings: { ...document.meetings, ...change } });
 
+/** A meeting key that holds one address, or none. Its change is audited by the key alone. */
+const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<string | null> => ({
+  allowed: 'an email address, or none',
+  parse: (value) => (value === 'none' ? null : address(value)),
+  read: (document) => meetingsOf(document)[key] ?? null,
+  write: (document, value) => {
+    const { [key]: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, [key]: value } };
+  },
+});
+
 /** A meeting key that holds one of a closed set of words, or a flag. */
 const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio'>(
   key: K,
@@ -479,15 +490,8 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => withMeetings(document, { trusted_organisers: [...value] }),
   } satisfies Settable<readonly string[]>,
   'meetings.select': meetingWord('select', MEETING_SELECT.join(' or '), oneOf(MEETING_SELECT)),
-  'meetings.invite_address': {
-    allowed: 'an email address, or none',
-    parse: (value) => (value === 'none' ? null : address(value)),
-    read: (document) => meetingsOf(document).invite_address ?? null,
-    write: (document, value) => {
-      const { invite_address: _before, ...rest } = document.meetings ?? {};
-      return { ...document, meetings: value === null ? rest : { ...rest, invite_address: value } };
-    },
-  } satisfies Settable<string | null>,
+  'meetings.invite_address': meetingAddress('invite_address'),
+  'meetings.operator_address': meetingAddress('operator_address'),
   'meetings.order': {
     allowed: `one or more of ${JOIN_KINDS.join(', ')}, each at most once, separated by commas`,
     parse: (value) => {
@@ -527,6 +531,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.trusted_organisers', value: list(meetings.trusted_organisers) },
     { setting: 'meetings.select', value: meetings.select },
     { setting: 'meetings.invite_address', value: meetings.invite_address ?? 'none' },
+    { setting: 'meetings.operator_address', value: meetings.operator_address ?? 'none' },
     { setting: 'meetings.joiners', value: list(meetings.joiners.map((joiner) => joiner.id)) },
     { setting: 'meetings.order', value: list(meetings.order) },
     { setting: 'meetings.record_audio', value: meetings.record_audio },
