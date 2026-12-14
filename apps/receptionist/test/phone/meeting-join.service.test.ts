@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { meetingDialFinding } from '../../src/phone/meeting-dial.js';
 import { defaultSettings } from '../../src/settings/presets.js';
+import { findAll } from '../support/fake-carrier.js';
 import { waitFor } from '../support/fake-carrier-net.js';
 import { BRIDGE_NUMBER, callStartedBy } from '../support/fake-meeting-dial.js';
 import { SLUG } from '../support/fake-providers.js';
@@ -54,14 +55,18 @@ describe('a dial-in join in the running service', () => {
     await call.call?.say('Hi, we are about to start.');
     expect(relay.spoken().at(-1)).toBe('Hello. What is the meeting about?');
 
-    const left = await phone.api('meetings.leave', { slug: SLUG, id });
-    expect(left.status).toBe(200);
-    await waitFor(() => h.twilio.calls('call.update').length === 1);
-    expect(h.twilio.calls('call.update')[0]?.data).toEqual({ Status: 'completed' });
-    expect(h.twilio.calls('call.update')[0]?.path).toContain(call.sid);
+    // As a carrier does: once the last line was said it asks what is next, and is told to hang up.
+    const leaving = phone.api('meetings.leave', { slug: SLUG, id });
+    await waitFor(() => relay.sent.some((message) => message.type === 'end'));
+    const next = await call.call?.sessionEnded();
+    expect(next?.twiml && findAll(next.twiml, 'Hangup')).toHaveLength(1);
+    expect((await leaving).status).toBe(200);
     expect((await call.status('completed')).status).toBe(204);
     expect(await stateOf(id)).toBe('ended');
     expect(h.printed()).not.toContain('4815162342');
+    // The caller of the second call gives up, so that nothing is left to wait for.
+    await inbound.connect();
+    await inbound.hangUp();
   });
 
   it('doctor says why it is not offered', () => {
