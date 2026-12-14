@@ -116,16 +116,15 @@ export async function recordCall(
 ): Promise<void> {
   const facts = call.facts;
   const turns = keptTurns(facts);
-  const assurance = call.callerAssurance ?? (call.memory === 'remembered' ? 'carrier_attested' : 'claimed');
+  const assurance = call.callerAssurance ?? (call.memory === 'remembered' ? 'carrier_attested' : undefined);
   await store.transaction(async (tx) => {
     await tx.run(
-      `insert into calls (id, contact_id, caller_assurance, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
+      `insert into calls (id, contact_id, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
          outcome_kind, outcome_json, counters_json, recording_state, transcript_stopped_at_turn, summary, memory_note)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         call.callId,
         call.contactId,
-        assurance,
         facts.startedAt || call.endedAt,
         call.endedAt,
         facts.channelId,
@@ -141,6 +140,10 @@ export async function recordCall(
         call.memory ?? null,
       ],
     );
+    // Column of migration 0016; default is 'claimed' so only updated when explicitly attested/verified.
+    if (assurance !== undefined && assurance !== 'claimed') {
+      await tx.run('update calls set caller_assurance = ? where id = ?', [assurance, call.callId]);
+    }
     // How the call was recorded (columns of migration 0006); left null for a call that does not say.
     const audioId =
       facts.audioRecordingId !== undefined && RECORDING_ID.test(facts.audioRecordingId) ? facts.audioRecordingId : null;
