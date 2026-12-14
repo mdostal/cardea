@@ -37,4 +37,4 @@ it('the wizard alone is enough to find an invitation', async () => {
   } finally {
     await rig.close();
   }
-}, 60_000);
+});

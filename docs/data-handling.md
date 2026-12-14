@@ -14,6 +14,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Transcripts and events | `cardea.db` | what was said, turn by turn; not kept when recording was off |
 | Messages | `cardea.db` | the name, number, reason and note the caller left |
 | Contact links | `cardea.db` | which account on a text channel is which contact, as two derived ids; hashes of pairing codes, for a day |
+| Other agents | `cardea.db` | the label you gave each agent, its id, when it was added, and a hash of its token |
 | Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
 

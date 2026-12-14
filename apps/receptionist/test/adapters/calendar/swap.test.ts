@@ -22,7 +22,7 @@ afterEach(async () => {
   dav = undefined;
 });
 
-it('swapping adapters keeps the events', { timeout: 60_000 }, async () => {
+it('swapping adapters keeps the events', async () => {
   const server = await startFakeCalendarServer();
   dav = server;
   h = await feedHome((url, init) => {

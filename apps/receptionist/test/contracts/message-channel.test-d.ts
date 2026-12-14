@@ -20,7 +20,9 @@ type OptionalKeys<T> = Exclude<keyof T, RequiredKeys<T>>;
 export type PartsRequired = Expect<
   Equal<RequiredKeys<MessageChannelParts>, 'traits' | 'identity' | 'limits' | 'listen' | 'deliver' | 'dispose'>
 >;
-export type PartsOptional = Expect<Equal<OptionalKeys<MessageChannelParts>, 'send' | 'progress' | 'notify'>>;
+export type PartsOptional = Expect<
+  Equal<OptionalKeys<MessageChannelParts>, 'send' | 'progress' | 'notify' | 'answered'>
+>;
 
 // The adapter is the parts plus the runner's `run`, and nothing else.
 export type AdapterRequired = Expect<
@@ -37,7 +39,10 @@ export type Listen = Expect<
   Equal<MessageChannelParts['listen'], (sink: InboundSink, signal: AbortSignal) => Promise<void>>
 >;
 export type Deliver = Expect<
-  Equal<MessageChannelParts['deliver'], (to: ThreadRef, text: string) => Promise<{ messageRef: string }>>
+  Equal<
+    MessageChannelParts['deliver'],
+    (to: ThreadRef, text: string, inReplyTo?: string) => Promise<{ messageRef: string }>
+  >
 >;
 export type Progress = Expect<
   Equal<NonNullable<MessageChannelParts['progress']>, (to: ThreadRef, on: boolean) => Promise<void>>
@@ -48,8 +53,14 @@ export type Notify = Expect<
 export type Limits = Expect<Equal<MessageChannelParts['limits'], { readonly maxTextLength: number }>>;
 export type IdentityKeys = Expect<Equal<keyof MessageChannelParts['identity'], 'kind' | 'assurance' | 'selfPairing'>>;
 
-// Inbound events: message, edited, deleted; only a message carries text.
-export type InboundTypes = Expect<Equal<InboundEvent['type'], 'message' | 'edited' | 'deleted'>>;
+// Inbound events: message, edited, deleted, left; only a message carries text.
+export type InboundTypes = Expect<Equal<InboundEvent['type'], 'message' | 'edited' | 'deleted' | 'left'>>;
+export type Answered = Expect<
+  Equal<NonNullable<MessageChannelParts['answered']>, (to: ThreadRef, messageRef: string, refused?: string) => void>
+>;
+export type LeftCarriesNoText = Expect<
+  Equal<'text' extends keyof Extract<InboundEvent, { type: 'left' }> ? true : false, false>
+>;
 export type EditCarriesNoText = Expect<
   Equal<'text' extends keyof Extract<InboundEvent, { type: 'edited' }> ? true : false, false>
 >;

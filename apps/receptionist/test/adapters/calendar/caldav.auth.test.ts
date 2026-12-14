@@ -18,7 +18,7 @@ afterEach(async () => {
 
 const SAID = 'MARKER-SERVER-TEXT-31';
 
-it('authentication failures are plain', { timeout: 60_000 }, async () => {
+it('authentication failures are plain', async () => {
   const { server, reader } = await caldavRig();
   closing.push(() => server.close());
   const page = (status: number, contentType = 'text/html'): FakeCalendarBehavior => ({

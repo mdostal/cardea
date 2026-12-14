@@ -25,7 +25,7 @@ const filesUnder = (dir: string): string[] =>
   });
 
 describe('joining a meeting by phone: the carrier account (J3.51)', () => {
-  it('credentials stay in the secret store', { timeout: 30_000 }, async () => {
+  it('credentials stay in the secret store', async () => {
     phone = await livePhone();
     const { h, carrier } = phone;
     const answers: unknown[] = [];

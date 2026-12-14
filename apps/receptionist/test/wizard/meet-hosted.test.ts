@@ -130,5 +130,5 @@ describe('setting up the hosted bot (J3.109)', () => {
     const service = await h.open();
     expect(h.tunnel.starts).toHaveLength(1);
     await service.close();
-  }, 60_000);
+  });
 });

@@ -14,6 +14,7 @@ import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversa
 import { type ChannelContext, channelKindOf } from '../channels/kind.js';
 import type { TextPairing } from '../channels/pairing.js';
 import type { TextChannelLimits } from '../channels/text/limits.js';
+import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import { channelProblem } from '../settings/channels.js';
@@ -64,6 +65,12 @@ export interface ConnectedChannelsDeps {
   resolveContact?(aliasId: string): string | Promise<string>;
   /** Linking a chat account to a phone by a code (channels/pairing.ts). */
   pairing?: TextPairing;
+  /** The other agents that may talk to this receptionist (core/agent-peers.ts). */
+  peers?: AgentPeers;
+  /** The install's public address as stored now. */
+  publicAddress?(): Promise<string | undefined>;
+  /** Makes sure the public routes of an adapter that declares any are bound to this receptionist. */
+  bindRoute?(adapterId: string): Promise<void>;
   /** Receives failures, never anything a party wrote. */
   warn?(error: unknown, message: string): void;
   /** How long a stop waits for `run` to settle before it disposes anyway; default 10 s. */
@@ -154,10 +161,13 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         clock,
         resolveContact,
         ...(deps.pairing === undefined ? {} : { pairing: deps.pairing }),
+        ...(deps.peers === undefined ? {} : { peers: deps.peers }),
+        ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
         ...(deps.bus === undefined ? {} : { events: { bus: deps.bus, scopeId: deps.slug, channelId: item.entry.id } }),
         onError: (error) => warn(error, 'a text channel could not deliver or record'),
       };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
+      if ((adapter.routes?.length ?? 0) > 0) await deps.bindRoute?.(adapter.id);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
       const instance = await create(await deps.scopeFor(adapter), settings, context);
       if (!isInstance(instance)) throw new Error(`${item.entry.id} did not create a channel`);

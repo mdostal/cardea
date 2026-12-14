@@ -170,6 +170,10 @@ describe('a browser signed in with a pairing code', () => {
     };
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
+      'a2a.peers.add',
+      'a2a.peers.list',
+      'a2a.peers.remove',
+      'a2a.peers.rotate',
       'adapters.check',
       'adapters.list',
       'adapters.show',
@@ -405,7 +409,7 @@ describe('a browser signed in with a pairing code', () => {
     });
     expect(rebound).toBe(403);
     expect(relay.isOpen()).toBe(true);
-  }, 60_000);
+  });
 
   it('has no way in on the public listener or over MCP', async () => {
     const p = await service({ env: { CARDEA_MCP_HTTP: '1' } });
@@ -436,5 +440,5 @@ describe('a browser signed in with a pairing code', () => {
     expect((await browser.stream(SLUG)).status).toBe(401);
     await readUntil(stream, () => false);
     expect(Date.now() - from).toBeLessThan(8_000);
-  }, 20_000);
+  });
 });

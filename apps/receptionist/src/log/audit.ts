@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
+import { AGENT_PEER_ID, AGENT_REQUEST_METHODS, AGENT_REQUEST_RESULTS } from '../contracts/agent-peers.js';
 import type { Store } from '../store/sqlite.js';
 
 /** Kinds about a receptionist as a whole. `receptionist_recovered` is an adopted directory (B2.11, B2.16). */
@@ -147,6 +148,21 @@ export const CONTACT_LINK_ACTIONS = ['linked', 'unlinked', 'code_issued', 'code_
 export type ContactLinkAction = (typeof CONTACT_LINK_ACTIONS)[number];
 
 /**
+ * An agent that may talk to the receptionist was added, given a token, had its token taken away, or was
+ * removed (channels plan 4.6). The row names the peer's id; never its label and never a token.
+ */
+export const A2A_PEER_ACTION = 'a2a_peer_action';
+export const A2A_PEER_ACTIONS = ['added', 'token_made', 'rotated', 'removed'] as const;
+export type A2aPeerAction = (typeof A2A_PEER_ACTIONS)[number];
+
+/**
+ * One request on a receptionist's A2A endpoint: which peer, what it asked for and how it ended, in
+ * closed words; never text. A request with no valid token names no peer, and the first one in a minute
+ * stands for the rest, so a stranger cannot fill the log.
+ */
+export const A2A_REQUEST = 'a2a_request';
+
+/**
  * One person was erased, or the retention sweep ran (m5-forget-export-retention). The row holds the time
  * and how many rows of each kind were deleted; never who, and no id of what was erased.
  */
@@ -182,6 +198,8 @@ export const AUDIT_KINDS = [
   PUBLIC_ENTRY_DROPPED,
   MEETING_ACTION,
   CONTACT_LINK_ACTION,
+  A2A_PEER_ACTION,
+  A2A_REQUEST,
   ...DATA_HANDLING_AUDIT_KINDS,
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
@@ -410,6 +428,21 @@ const auditRow = z
       surface: z.enum(AUDIT_SURFACES).optional(),
     }),
     z.strictObject({
+      kind: z.literal(A2A_PEER_ACTION),
+      ...base,
+      subjectId: z.string().regex(AGENT_PEER_ID),
+      action: z.enum(A2A_PEER_ACTIONS),
+      surface: z.enum(AUDIT_SURFACES).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal(A2A_REQUEST),
+      ...base,
+      /** The peer whose token the request carried; absent without a valid one. */
+      subjectId: z.string().regex(AGENT_PEER_ID).optional(),
+      method: z.enum(AGENT_REQUEST_METHODS),
+      result: z.enum(AGENT_REQUEST_RESULTS),
+    }),
+    z.strictObject({
       kind: z.enum(DATA_HANDLING_AUDIT_KINDS),
       ...base,
       counts: z.partialRecord(z.enum(AUDIT_COUNTS), z.number().int().nonnegative()),
@@ -585,6 +618,21 @@ export async function writeAudit(store: Store, row: AuditRow): Promise<void> {
     await store.run(
       'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, contact_id, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [...base, r.subjectId, r.contactId ?? null, r.action, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.kind === A2A_PEER_ACTION) {
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, reason, surface, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId, r.action, r.surface ?? null, ...meta],
+    );
+    return;
+  }
+  if (r.kind === A2A_REQUEST) {
+    // The `method` column exists from receptionist migration 0014 on.
+    await store.run(
+      'insert into audit_log (id, kind, actor, at, receptionist_id, subject_id, method, reason, via, client, token_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [...base, r.subjectId ?? null, r.method, r.result, ...meta],
     );
     return;
   }
