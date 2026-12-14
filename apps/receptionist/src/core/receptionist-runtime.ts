@@ -9,6 +9,7 @@
 // adapters its own settings name (D10).
 import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, Registry } from '@cardea/conversation';
+import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { createConversationHost, type HostedConversationHost } from '../channels/host.js';
@@ -33,6 +34,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import type { TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -206,8 +208,13 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       internalNames: () => names,
     });
 
+    const memory = runtime.memory(slug);
     const answers = createAnswersProvider({
       publicKnowledge: publicKnowledgeFor(store),
+      settings: () => deps.settings.document(store),
+    });
+    const accounts = createAccountsProvider({
+      memory,
       settings: () => deps.settings.document(store),
     });
 
@@ -360,7 +367,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         },
         summaryLlm: storedModel,
         answers,
-        memory: runtime.memory(slug),
+        accounts,
+        receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
+        memory,
         clock,
         newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
         outcomeSink,

@@ -71,6 +71,7 @@ describe('answering in the running receptionist', () => {
     expect((await ask()).memory).toEqual([]);
     const set = ['settings', 'set', 'studio'];
     const rules = ['settings', 'rules', 'set', 'studio', 'answers'];
+    expect((await h.run([...set, 'type', 'full'], person)).err).toBe('');
     expect((await h.run([...rules, '--never-say', 'money back'], person)).err).toBe('');
     expect((await h.run([...set, 'level', 'responding'], person)).err).toBe('');
     // The never-say list holds already; the knowledge still waits for the last switch.

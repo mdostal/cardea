@@ -4,9 +4,11 @@
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
+import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
+import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -326,6 +328,8 @@ export type AnswerRulesShowResult =
       /** True when the level, `may_respond` and the rules together let it answer. */
       answering: boolean;
       answers: AnswerRules | null;
+      accounts: AccountRules | null;
+      accounts_note: string | null;
     }
   | { ok: false; reason: string };
 
@@ -344,6 +348,17 @@ export interface AnswerRuleSettings {
   setAnswerRules(
     home: HomePath,
     input: { slug: Slug; change: AnswerRulesChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  /** What an accounts rule change would widen; changes nothing. */
+  previewAccountRules(
+    home: HomePath,
+    input: { slug: Slug; change: AccountRulesChange },
+  ): Promise<{ ok: true; widens: readonly string[] } | { ok: false; reason: string }>;
+  /** Changes `response_rules.accounts` for an `internal-call-centre` receptionist. */
+  setAccountRules(
+    home: HomePath,
+    input: { slug: Slug; change: AccountRulesChange },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
 }
@@ -436,6 +451,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * closes it. Absent in a stub, where those operations fail naming why.
    */
   dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
+  /** Operator-side per-caller account memory (`memory.account.*`). Absent in a stub. */
+  accountMemory?(home: HomePath, slug: Slug): Promise<AccountMemoryAccess>;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */

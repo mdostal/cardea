@@ -11,6 +11,7 @@ import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } fr
 import { channelKindOf } from '../channels/kind.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
+import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import { asksForAddress, type InvitationsAsk, invitationsStep, inviteAddressStep } from './steps/calendar.js';
 import {
@@ -19,6 +20,7 @@ import {
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   IDENTITY_STEP,
+  MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   REVIEW_STEP,
   TYPE_STEP,
@@ -92,6 +94,8 @@ export interface TypePreset {
   records: boolean;
   /** What the answering step lists and keeps, for a receptionist that exists. */
   answers?: AnswersAsk;
+  /** What the accounts step keeps, for an existing `internal-call-centre` receptionist. */
+  accounts?: AccountsAsk;
   /** Which events are invitations now, for a receptionist that exists. */
   invitations?: InvitationsAsk;
 }
@@ -186,6 +190,8 @@ function choiceStep(
   reach?: { adapter: string; chosen: boolean },
   /** Set where the question is left for `settings wizard`: its default stands unless a script answers. */
   later = false,
+  /** Optional extra help line prepended to the adapter list. */
+  extraHelp?: string,
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
   const field: PlanField = {
@@ -203,11 +209,12 @@ function choiceStep(
   // choose from: the answer to "how people reach it" already said it.
   if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
   if (later && field.default !== undefined) field.silent = true;
+  const adapterLines = adapters.map((adapter) => `${adapter.id}: ${adapter.title}. ${adapter.summary}`).join('\n');
   return {
     view: {
       id: adapterChoiceKey(ask.capability),
       title: `Choose the ${ask.capability} adapter`,
-      help: adapters.map((adapter) => `${adapter.id}: ${adapter.title}. ${adapter.summary}`).join('\n'),
+      help: extraHelp ? `${extraHelp}\n${adapterLines}` : adapterLines,
       fields: [field],
     },
   };
@@ -254,11 +261,19 @@ function resolve(
   let needsPublicAddress = false;
   for (const ask of preset.asks) {
     if (only !== undefined && ask.capability !== only) continue;
-    const adapters = setupAdapters(registry, ask.capability);
-    if (adapters.length === 0) {
+    const rawAdapters = setupAdapters(registry, ask.capability);
+    if (rawAdapters.length === 0) {
       unavailable.push(ask.capability);
       continue;
     }
+    const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
+    const adapters = isInternalMemory
+      ? [...rawAdapters].sort((a, b) => {
+          const aBuiltin = a.id === 'memory.builtin' ? 1 : 0;
+          const bBuiltin = b.id === 'memory.builtin' ? 1 : 0;
+          return aBuiltin - bBuiltin;
+        })
+      : rawAdapters;
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
     const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
     group.choices.push(
@@ -267,6 +282,7 @@ function resolve(
         adapters,
         phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
         only === undefined && ASKED_LATER.includes(ask.capability),
+        isInternalMemory ? 'Account records for an internal call centre live in the chosen memory adapter.' : undefined,
       ),
     );
     const chosen = adapters.find((adapter) => adapter.id === answers[adapterChoiceKey(ask.capability)]);
@@ -300,14 +316,18 @@ function resolve(
   }
   // Asked of a type that may respond; the second step only once answering is chosen.
   const answering =
-    preset.level !== 'responding'
+    preset.level !== 'responding' || preset.id === 'incoming-calls'
       ? []
       : [
           coreStep(answersStep(preset.answers)),
           ...(answeringEnabled(answers) ? [coreStep(answersRulesStep(preset.answers))] : []),
         ];
+  const accounts = preset.id === 'internal-call-centre' ? [coreStep(accountsStep(preset.accounts))] : [];
   if (only === ANSWERS_SECTION) {
     return { steps: [...answering, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable };
+  }
+  if (only === ACCOUNTS_SECTION) {
+    return { steps: [...accounts, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable };
   }
   // One capability reconfigured on its own: its choice and its adapter's steps, then review and apply.
   if (only !== undefined) {
@@ -339,6 +359,7 @@ function resolve(
       coreStep(SCREENING_STEP),
       coreStep(FORWARD_TARGET_STEP),
       ...answering,
+      ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
       coreStep(REACH_STEP),
       ...browserVoiceSteps,

@@ -176,7 +176,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       type: 'internal-call-centre',
     });
     const memory = field(centre.steps, 'adapters.memory');
-    expect(memory).toMatchObject({ kind: 'choice', required: true, choices: ['memory.builtin', 'memory.other'] });
+    expect(memory).toMatchObject({ kind: 'choice', required: true, choices: ['memory.other', 'memory.builtin'] });
     expect(memory).not.toHaveProperty('default');
     expect(memory).not.toHaveProperty('suggested');
     // It is the next thing to answer, and "none" is not an answer.
@@ -187,7 +187,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
         type: 'internal-call-centre',
         'adapters.memory': NO_ADAPTER,
       }),
-    ).toEqual(['adapters.memory must be one of: memory.builtin, memory.other.']);
+    ).toEqual(['adapters.memory must be one of: memory.other, memory.builtin.']);
 
     // The other types default memory to the built-in adapter.
     for (const type of ['incoming-calls', 'full']) {

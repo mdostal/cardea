@@ -43,6 +43,12 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.remove': { slug: 'studio', id: 'opening-hours' },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
+  'memory.account.set': { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
+  'memory.account.import': {
+    slug: 'studio',
+    file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Pro\n' },
+    dry_run: false,
+  },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -171,6 +177,17 @@ function makeRecordingRegistry(op: AnyOperation) {
           unchanged: [],
           removed: [],
           made_public: [],
+        };
+      }
+      if (op.name === 'memory.account.set') {
+        return { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', key: 'plan' };
+      }
+      if (op.name === 'memory.account.import') {
+        return {
+          file: 'accounts.csv',
+          dry_run: false,
+          written: { count: 1, rows: [1] },
+          skipped: { count: 0, rows: [], reasons: {} },
         };
       }
       throw new Error(`Add sample output for ${op.name}`);

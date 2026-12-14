@@ -441,6 +441,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', email: 'sam@example.com', rel: 'relates_to_operator', value: 'client' },
     output: { contact: CONTACT },
   },
+  'memory.account.set': {
+    input: { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
+    output: { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', key: 'plan' },
+  },
+  'memory.account.import': {
+    input: {
+      slug: 'studio',
+      file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Pro\n' },
+      dry_run: true,
+    },
+    output: {
+      file: 'accounts.csv',
+      dry_run: true,
+      written: { count: 1, rows: [1] },
+      skipped: { count: 0, rows: [], reasons: {} },
+    },
+  },
 };
 
 describe('control/audit-via (B6b.10)', () => {

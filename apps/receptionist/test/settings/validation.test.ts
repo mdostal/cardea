@@ -95,7 +95,15 @@ describe('R0.15 settings: validation (B5.2)', () => {
     });
     expect(JSON.stringify(extra)).not.toContain('value-0000');
 
+    expect(await snapshot(h)).toEqual(before);
+
     // Answer rules the document schema rejects: the key is named, the phrase is not.
+    await h.service.setSetting(
+      h.home,
+      { slug: slug('studio'), key: 'type', value: 'full' },
+      { ...CLI, confirmedVia: 'prompt' },
+    );
+    const beforeRules = await snapshot(h);
     const rules = await h.service.setAnswerRules(
       h.home,
       { slug: slug('studio'), change: { never_say: ['x0'] } },
@@ -103,8 +111,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
     );
     expect(rules).toEqual({ ok: false, reason: expect.stringContaining('response_rules.answers.never_say') });
     expect(JSON.stringify(rules)).not.toContain('x0');
-
-    expect(await snapshot(h)).toEqual(before);
+    expect(await snapshot(h)).toEqual(beforeRules);
 
     // The schema is closed: an unknown top-level key or block key is rejected.
     const { document } = await h.stored('studio');

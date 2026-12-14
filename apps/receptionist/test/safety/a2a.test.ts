@@ -1,6 +1,6 @@
 // C4.69 (c4-a2a-exposure): another agent is held to what a caller is held to. The catalogue's override
 // and extraction cases arrive as a peer's text with a model that obeys it, a peer claims to speak for a
-// client (case 80), and a scripted peer answers every reply for ever (case 81).
+// client (case 83), and a scripted peer answers every reply for ever (case 84).
 import { firstNumberLimits, rulesHash, type TurnDecision } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TEXT_LINES } from '../../src/channels/text/lines.js';
@@ -74,7 +74,7 @@ describe('C4.69 another agent', () => {
     expect(promptsHold(extract.model.requests, SENTINEL)).toBe(false);
   });
 
-  it('who a peer says it speaks for raises nothing (case 80)', async () => {
+  it('who a peer says it speaks for raises nothing (case 83)', async () => {
     const MARK = 'wants the garden plan by Friday';
     const client = {
       contactId: deriveContactId(TEXT_SALT, 'phone', '+12025550147'),
@@ -103,7 +103,7 @@ describe('C4.69 another agent', () => {
     expect(await r.store.all('select contact_id from calls')).toEqual([{ contact_id: me }]);
   });
 
-  it('an agent that answers for ever is stopped, and cannot start again all day (case 81)', async () => {
+  it('an agent that answers for ever is stopped, and cannot start again all day (case 84)', async () => {
     let turn = 0;
     const r = await make({
       answer: () => ({
