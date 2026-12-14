@@ -1,4 +1,4 @@
-// The ONE file in `apps/receptionist/src/` allowed to import `@modelcontextprotocol/client` (D33, M5.55).
+// The ONE file of the memory adapter allowed to import `@modelcontextprotocol/client` (D33, M5.55).
 // Wraps the MCP client over a strict stdio child process (no shell, narrow env) or an injected Transport.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { Client, type JSONRPCMessage, type Transport } from '@modelcontextprotocol/client';

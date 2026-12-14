@@ -71,6 +71,7 @@ import {
   NO_ADAPTER,
   type PlanField,
   SECRET_PROVIDED,
+  setupAdapters,
 } from './plan.js';
 import type { WizardApplyInput, WizardScope } from './runner.js';
 import {
@@ -318,7 +319,7 @@ export function planSetup(
   let needsPublicAddress = false;
   let numberAnswers: Answers | undefined;
   for (const ask of preset.asks) {
-    const registered = registry.byCapability(ask.capability);
+    const registered = setupAdapters(registry, ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
     if (registered.length === 0) continue;
     const chosen = answers[adapterChoiceKey(ask.capability)];
@@ -536,7 +537,7 @@ export function withoutSecretMarkers(answers: Answers, secrets: ReadonlyMap<stri
 export function reconfigurable(registry: Registry, document: SettingsDocument): string[] {
   const preset = TYPE_PRESETS.find((candidate) => candidate.id === document.type) ?? presetOf({});
   const capabilities = preset.asks
-    .filter((ask) => registry.byCapability(ask.capability).length > 0)
+    .filter((ask) => setupAdapters(registry, ask.capability).length > 0)
     .map((ask) => ask.capability);
   return document.level === 'responding' ? [...capabilities, ANSWERS_SECTION] : capabilities;
 }
@@ -600,7 +601,7 @@ export function planCapability(
   const chosen = answers[adapterChoiceKey(capability)];
   const required = preset.asks.find((ask) => ask.capability === capability)?.required ?? true;
   if (chosen === NO_ADAPTER && !required) return { ok: true, choice: null, secrets: [] };
-  const adapter = registry.byCapability(capability).find((candidate) => candidate.id === chosen);
+  const adapter = setupAdapters(registry, capability).find((candidate) => candidate.id === chosen);
   if (adapter === undefined) return refused(`${adapterChoiceKey(capability)} names no adapter of this version.`);
   const own = fields.filter((field) => field.name.startsWith(adapterFieldKey(adapter.id, '')));
   const setup = adapterSetup(adapter, slug, own, input);

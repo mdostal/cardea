@@ -290,10 +290,12 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
   confirm: {
     required: () => true,
     describe: ({ slug, adapter }) =>
-      `Let ${slug} join meetings through ${adapter}, which then hears what is said in them. You type its secrets next, at this terminal.`,
+      `Let ${slug} join meetings through ${adapter}, which then hears what is said in them. What it needs, you start or type next, at this terminal.`,
     scriptable: false,
   },
   terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
+  terminalSetup: async (home, { slug, adapter, settings }, services) =>
+    services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
     const { typedConfirmation: _none, ...by } = changedBy(ctx);
     const wanted = { slug, adapter, settings: settings ?? {}, secrets: ctx.secrets ?? new Map() };

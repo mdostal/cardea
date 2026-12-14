@@ -282,7 +282,7 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All ten are on the 
 | `meetings.decline` | `cardea meetings decline <slug> <id>` | confirmed; `write` | Runs with `confirm` equal to its description; the link is deleted |
 | `meetings.join` | `cardea meetings join <slug> [--from <file>]` | confirmed; `write`; not on MCP | Joins now, in the service that serves the API. `way_in` is the link, or the number and digits; the description to confirm names only the platform or the number |
 | `meetings.leave` | `cardea meetings leave <slug> <id> [--handed-over]` | plain; `write` | Leaves now; asking again changes nothing |
-| `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed at the terminal by the person who runs `cardea approve <id>` |
+| `meetings.joiners.add` | `cardea meetings joiners add <slug> <adapter> [--settings <file>]` | approval-required; `admin` | Only a pending approval (`202`). Its secrets are typed, and what it needs is started, at the terminal by the person who runs `cardea approve <id>` |
 | `meetings.joiners.remove` | `cardea meetings joiners remove <slug> <adapter>` | confirmed; `admin` | Runs with `confirm` equal to its description; its secrets are deleted |
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.

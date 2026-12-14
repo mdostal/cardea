@@ -23,6 +23,15 @@ export type JoinerKinds = (adapterId: string) => JoinKind | undefined;
 export const buildJoinerKinds: JoinerKinds = (id) =>
   MEETING_JOINER_IDS.includes(id) && Object.hasOwn(JOINER_KINDS, id) ? JOINER_KINDS[id] : undefined;
 
+/**
+ * True for an adapter that joins meetings by their link and does nothing else: it is added with
+ * `meetings.joiners.add` and is never the channel people call.
+ */
+export function joinsByLinkOnly(adapterId: string): boolean {
+  const kind = buildJoinerKinds(adapterId);
+  return kind !== undefined && kind !== 'dial_in';
+}
+
 type JoinerDocument = Pick<SettingsDocument, 'meetings' | 'adapters'>;
 
 /** One joiner a receptionist can use now. */
