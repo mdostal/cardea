@@ -67,11 +67,7 @@ export const MeetingJoinTargetSchema = z.strictObject({
       digits: z.string().regex(DIAL_DIGITS_PATTERN),
     })
     .optional(),
-  displayName: z
-    .string()
-    .min(1)
-    .max(120)
-    .refine((name) => name.endsWith(` ${AI_ASSISTANT_SUFFIX}`), 'the display name ends with "(AI assistant)"'),
+  displayName: z.string().min(1).max(120),
 });
 export type MeetingJoinTarget = z.infer<typeof MeetingJoinTargetSchema>;
 

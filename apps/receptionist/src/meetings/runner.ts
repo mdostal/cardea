@@ -84,6 +84,10 @@ export interface MeetingRunnerDeps {
   receptionistName: string;
   /** Whom the receptionist answers for, from its configuration. */
   answersFor: string;
+  /** Operator's configured display name (`meetings.display_name`); undefined adds `(AI assistant)`. */
+  displayName?: string;
+  /** Operator's configured opening line (`meetings.opening_line`). */
+  openingLine?: string;
   /** The receptionist's contact salt. */
   salt: string;
   joiners: readonly OrderedJoiner[];
@@ -152,8 +156,10 @@ export interface MeetingRunner {
   start(request: MeetingRunRequest): MeetingRun;
 }
 
-/** The display name every link join uses. */
-export function meetingDisplayName(receptionistName: string): string {
+/** The display name every link join uses. When the operator set one, no "(AI assistant)" suffix is added. */
+export function meetingDisplayName(receptionistName: string, customDisplayName?: string): string {
+  const custom = customDisplayName?.replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (custom) return custom;
   const name = receptionistName.replace(/\s+/g, ' ').trim().slice(0, 100) || 'Receptionist';
   return `${name} ${AI_ASSISTANT_SUFFIX}`;
 }
@@ -179,7 +185,11 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       const behaviour =
         request.behaviour ??
         createMeetingBehaviour({
-          names: { receptionistName: deps.receptionistName, answersFor: deps.answersFor },
+          names: {
+            receptionistName: deps.receptionistName,
+            answersFor: deps.answersFor,
+            ...(deps.openingLine === undefined ? {} : { openingLine: deps.openingLine }),
+          },
           clock: deps.clock,
           listen: 'conversation',
         });
@@ -275,7 +285,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       async function run(): Promise<MeetingRunResult> {
         const parsedTarget = MeetingJoinTargetSchema.safeParse({
           ...request.target,
-          displayName: meetingDisplayName(deps.receptionistName),
+          displayName: meetingDisplayName(deps.receptionistName, deps.displayName),
         });
         const candidates = parsedTarget.success
           ? deps.joiners.filter((entry) => {
@@ -521,7 +531,10 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
             }
             // The last words of a conversation that ended by itself were part of it.
             const silent = isMeetingEnd(reason) || reason === endedWith || asked?.reached === 'yes';
-            const line = silent && fetching !== 'waiting' ? undefined : meetingLeavingLine(receptionistName);
+            const line =
+              silent && fetching !== 'waiting'
+                ? undefined
+                : meetingLeavingLine(receptionistName, behaviour.names.openingLine !== undefined);
             if (session !== undefined) {
               await session.end(endHow(reason), isMeetingEnd(reason) ? undefined : line).catch(() => undefined);
             } else {
