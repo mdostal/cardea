@@ -3,7 +3,7 @@
 import type { Clock } from '@cardea/conversation';
 import type { MessageChannelParts, RouteHandlers } from '../../../contracts/index.js';
 
-export type ChatSdkPlatform = 'slack' | 'telegram';
+export type ChatSdkPlatform = 'slack' | 'telegram' | 'discord';
 
 export interface ChatSdkTimers {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -151,7 +151,69 @@ export interface TelegramChatSdkConfig {
   readonly onError?: (error: unknown) => void;
 }
 
-export type ChatSdkChannelOptions = SlackChatSdkConfig | TelegramChatSdkConfig;
+/** A raw Discord gateway event envelope delivered over the outbound gateway connection. */
+export interface DiscordRawEvent {
+  type: 'MESSAGE_CREATE' | 'MESSAGE_UPDATE' | 'MESSAGE_DELETE';
+  id: string;
+  channelId: string;
+  /** Absent or undefined for direct messages; present for guild/group channels. */
+  guildId?: string;
+  channelType?: 'dm' | 'guild' | 'group_dm';
+  author?: {
+    id: string;
+    bot?: boolean;
+    displayName?: string;
+    username?: string;
+  };
+  content?: string;
+  mentionsBot?: boolean;
+  attachments?: readonly unknown[];
+}
+
+/**
+ * One outbound connection to Discord. `discord-connection.ts` is the real one; the fake in the tests
+ * answers with no network.
+ */
+export interface DiscordTransport {
+  /** The bot's own Discord user id, used to drop own messages. */
+  botUserId(): string;
+  /**
+   * Resolves once the gateway is ready to deliver, and rejects when it refuses. After that `onClose` is
+   * called once when the connection ends, unless it was `signal` that ended it.
+   */
+  connectGateway(
+    intents: readonly string[],
+    onEvent: (event: DiscordRawEvent) => Promise<void>,
+    onClose: (reason?: string) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
+  /** Posts a text message to a Discord DM or channel and returns the platform message id. */
+  postMessage(channelId: string, text: string): Promise<{ id: string }>;
+  /** Releases any open gateway connection. Idempotent. */
+  disconnect?(): Promise<void>;
+}
+
+export interface DiscordChatSdkConfig {
+  readonly platform: 'discord';
+  readonly botToken: string;
+  readonly noticeDestination?: string;
+  /** Optional fake transport for offline tests. */
+  readonly transport?: DiscordTransport;
+  /** Where the HTTP API is, for a test on loopback; Discord's own address when absent. */
+  readonly apiUrl?: string;
+  /** Clock for reconnect backoff. */
+  readonly clock?: Clock;
+  /** Timers for reconnect backoff. */
+  readonly timers?: ChatSdkTimers;
+  /** Base reconnect delay in ms (default 1000). */
+  readonly reconnectBaseMs?: number;
+  /** Max reconnect delay in ms (default 30000). */
+  readonly reconnectMaxMs?: number;
+  /** Called when a non-fatal error occurs (never receives secrets). */
+  readonly onError?: (error: unknown) => void;
+}
+
+export type ChatSdkChannelOptions = SlackChatSdkConfig | TelegramChatSdkConfig | DiscordChatSdkConfig;
 
 export interface ChatSdkChannelResult {
   readonly parts: MessageChannelParts;
