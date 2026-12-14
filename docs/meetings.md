@@ -29,7 +29,7 @@ Each is also on the operator API, and all but `approve`, `join` and `open` are M
 
 Invite the receptionist's address to a meeting, as you would a person. While `cardea start` runs, each receptionist that has a calendar does the rest, with no public address and nobody at the terminal:
 
-1. **Set up once.** Choose the calendar with `cardea settings wizard studio calendar`, then say which address people invite (`meetings.invite_address`) and whose invitations are joined without asking (`meetings.trusted_organisers.add`). See [calendar.md](calendar.md) and [Settings](#settings).
+1. **Set up once.** Choose the calendar and the address people invite with `cardea settings wizard studio calendar`, then say whose invitations are joined without asking (`meetings.trusted_organisers.add`). See [calendar.md](calendar.md) and [Settings](#settings).
 2. **Read.** The calendar is read when the service starts, every `meetings.sync_minutes`, and once more within the last minute before a meeting is joined. Each read covers the next seven days. Events that are not invitations to the receptionist are dropped at once: they are not stored, logged or published.
 3. **Decide.** The ways into the meeting are read by the [parser](#the-invitation-parser), and [the rules below](#which-invitations-are-joined) decide. No model takes part, and no word of the invitation is ever shown to one.
 4. **Join.** `meetings.join_before_seconds` before its start the meeting is moved to `joining`, in one step that only one process can make, and only then does a joiner act. So nothing is joined twice. The receptionist says that it is an AI assistant and for whom, holds the conversation, leaves, and the conversation is in `cardea calls list`.

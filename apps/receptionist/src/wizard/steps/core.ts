@@ -19,6 +19,7 @@ export const BRAND_KEY = 'brand';
 export const BLURB_KEY = 'blurb';
 export const TYPE_KEY = 'type';
 
+export const CALENDAR_CAPABILITY = 'calendar';
 export const CHANNEL_CAPABILITY = 'channel';
 export const NUMBERS_CAPABILITY = 'numbers';
 export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
