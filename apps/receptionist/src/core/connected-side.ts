@@ -135,24 +135,29 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
       for (const slug of slugs) {
         if (bySlug.has(slug)) continue;
         const pairing = deps.live.pairing?.(slug);
-        bySlug.set(
+        const channels = createConnectedChannels({
           slug,
-          createConnectedChannels({
-            slug,
-            registry: deps.registry,
-            read: () => deps.read(slug),
-            scopeFor: (adapter: AdapterDescriptor<string>): Promise<Scope> =>
-              deps.runtime().access.scopeFor(slug, adapter),
-            salt: () => salt(slug),
-            bus: deps.live.bus,
-            ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact, pairing: pairing.text }),
-            ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
-            ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
-            bindRoute: (adapterId) => bindRoute(slug, adapterId),
-            host: (entry) => (deps.host ?? ownHost)(slug, entry),
-            warn: (error, message) => deps.warn(slug, error, message),
-          }),
-        );
+          registry: deps.registry,
+          read: () => deps.read(slug),
+          scopeFor: (adapter: AdapterDescriptor<string>): Promise<Scope> =>
+            deps.runtime().access.scopeFor(slug, adapter),
+          salt: () => salt(slug),
+          bus: deps.live.bus,
+          ...(pairing === undefined ? {} : { resolveContact: pairing.resolveContact, pairing: pairing.text }),
+          ...(deps.peers === undefined ? {} : { peers: deps.peers(slug) }),
+          ...(deps.publicAddress === undefined ? {} : { publicAddress: deps.publicAddress }),
+          bindRoute: (adapterId) => bindRoute(slug, adapterId),
+          host: (entry) => (deps.host ?? ownHost)(slug, entry),
+          warn: (error, message) => deps.warn(slug, error, message),
+        });
+        bySlug.set(slug, channels);
+        // A receptionist that is being removed answers no chat more and its settings are not read again.
+        const stop = async () => {
+          await channels.close();
+          bySlug.delete(slug);
+          release();
+        };
+        const release = deps.live.hold(slug, { refuse: () => void stop(), activeCalls: () => 0, stop });
       }
       await syncAll();
       const every = deps.pollMs ?? 2000;
