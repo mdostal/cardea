@@ -13,6 +13,7 @@ import { z } from 'zod';
 export const DECISION_CAPS = Object.freeze({
   say: 600,
   targetId: 32,
+  optionId: 32,
   messageField: 200,
   messageNote: 500,
   factCount: 16,
@@ -21,14 +22,15 @@ export const DECISION_CAPS = Object.freeze({
 });
 
 /**
- * An action the model proposes. Exactly three: `forward` to the id of a
- * target the operator configured (`[a-z0-9-]{1,32}`; no field takes a
- * number), `take_message`, `end`. The message fields are what the caller
- * stated: untrusted data, never instructions, and `callbackNumber` is never
- * dialled.
+ * An action the model proposes: `forward` to the id of a target the operator
+ * configured (`[a-z0-9-]{1,32}`; no field takes a number), `select` one of the
+ * option ids the application offered for this turn, `take_message`, or `end`.
+ * The message fields are what the caller stated: untrusted data, never
+ * instructions, and `callbackNumber` is never dialled.
  */
 export type DecisionAction =
   | { type: 'forward'; targetId: string }
+  | { type: 'select'; optionId: string }
   | {
       type: 'take_message';
       message: { callerName?: string; callbackNumber?: string; reason?: string; note?: string };
@@ -53,6 +55,10 @@ export const ActionSchema: z.ZodType<DecisionAction> = z.discriminatedUnion('typ
   z.strictObject({
     type: z.literal('forward'),
     targetId: z.string().regex(/^[a-z0-9-]{1,32}$/),
+  }),
+  z.strictObject({
+    type: z.literal('select'),
+    optionId: z.string().regex(/^[a-z0-9-]{1,32}$/),
   }),
   z.strictObject({
     type: z.literal('take_message'),
