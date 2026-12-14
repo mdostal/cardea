@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CARD_KEY, renderCard } from '../../src/calls/card.js';
+import type { CardMemory } from '../../src/calls/card-queue.js';
 import { CARD_RULES_TEXT } from '../../src/calls/card-update.js';
 import { createCallHost } from '../../src/calls/host.js';
 import { OTHER_PHONE, PHONE } from '../data-handling/support.js';
+import { onCleanup } from '../store/fixtures.js';
 import { type CardRig, cardModel, cardRig, change } from './card-rig.js';
 import { drain, engineConfig, fakeLlm, finishDeps, partyTurn } from './support.js';
 
@@ -107,14 +109,16 @@ describe('M6.13 what never reaches a card', () => {
         JSON.stringify({ contactIds: [r.contactId(PHONE)], nodeIds: [], localNodeIds: [] }),
       ]);
     // The erase starts between the last check and the write: what was written is taken away again.
-    const memory = {
-      get: r.memory.get.bind(r.memory),
-      forget: r.memory.forget?.bind(r.memory),
-      async put(...args: Parameters<typeof r.memory.put>) {
+    const runtime = r.mechanism.open(r.home);
+    onCleanup(() => runtime.close());
+    const live = runtime.memory(r.slug); // The memory as a running service's conversations have it.
+    const memory: CardMemory = {
+      ...live,
+      async put(...args) {
         await pending();
-        await r.memory.put(...args);
+        await live.put(...args);
       },
-    } as never;
+    };
     await r.queue(cardModel([[change('add', 'identity', 'name', 'Sam Example')]]), { memory }).run(id);
     expect(await r.memory.get(CARD_KEY, { contact: r.contact() })).toBeUndefined();
   });
