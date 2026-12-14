@@ -12,6 +12,7 @@ import {
   type MeetingSettings,
 } from '../../settings/schema.js';
 import type { CoreWizardStep } from '../plan.js';
+import { MEETING_RECORD_AUDIO_KEY } from './recording.js';
 
 export const INVITATIONS_STEP_ID = 'invitations';
 export const INVITE_ADDRESS_STEP_ID = 'invite_address';
@@ -22,7 +23,10 @@ export const INVITE_ADDRESS_KEY = 'meetings.invite_address';
 export const OPENING_LINE_KEY = 'meetings.opening_line';
 
 /** What an existing receptionist uses now; Enter keeps it. */
-export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' | 'opening_line'>;
+export type InvitationsAsk = Pick<MeetingSettings, 'select' | 'invite_address' | 'opening_line'> & {
+  /** Whether at least one configured meeting joiner can record audio. */
+  canRecord?: boolean;
+};
 
 const SINGLE_LINE = /^[^\p{Cc}]+$/u;
 
@@ -114,9 +118,12 @@ export function invitationsFrom(answers: Answers): InvitationsChoice | undefined
   if (select === undefined) return undefined;
   const rawOpening = typeof answers[OPENING_LINE_KEY] === 'string' ? answers[OPENING_LINE_KEY].trim() : '';
   const opening_line = rawOpening !== '' && rawOpening !== DEFAULT_MEETING_OPENING_LINE ? rawOpening : undefined;
+  const record_audio =
+    typeof answers[MEETING_RECORD_AUDIO_KEY] === 'boolean' ? answers[MEETING_RECORD_AUDIO_KEY] : undefined;
   return {
     select,
     ...(asksForAddress(answers) ? { invite_address: addressOf(answers[INVITE_ADDRESS_KEY]) } : {}),
     ...(opening_line === undefined ? {} : { opening_line }),
+    ...(record_audio === undefined ? {} : { record_audio }),
   };
 }

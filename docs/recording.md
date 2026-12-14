@@ -21,11 +21,13 @@ The setup wizard's "Call recording" step says the same in five lines: "Phone: au
 
 ## The recording default
 
-Each receptionist has its own `recording.audio_default`, asked outright by the wizard ("Record call audio?"). It has three values:
+Each receptionist has its own `recording.audio_default`, asked outright by the wizard ("Record call audio?"). At a terminal, the prompt shows what callers hear and how they stop it, with `record` (`true`) preselected so Enter chooses yes; an answers file or `--yes` without the key leaves it not chosen, so only a person or an explicit value turns recording on. It has three values:
 
 - `true`: phone calls are recorded as audio, after the announcement.
 - `false`: no audio is recorded. A transcript is still kept.
 - not chosen: **the receptionist takes no call.** A phone call is refused with a busy signal, and `cardea doctor` fails for a receptionist that has a channel set up, naming the question that has not been answered. There is no silent default.
+
+When meetings are set up and the joiner can record audio (dial-in), the wizard also asks "Record meeting audio?" (`meetings.record_audio`) with `record` preselected and shows what participants hear and how they stop it; an answers file without the key leaves it not chosen. Where the meeting joiner cannot record audio (such as a browser or hosted joiner), the question is not asked and the review says why.
 
 Changing the default is a settings change (`cardea settings set <slug> recording.audio_default true|false`), audited like any other. Nothing in a call can change it.
 

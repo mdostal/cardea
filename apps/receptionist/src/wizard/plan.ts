@@ -10,6 +10,7 @@
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { channelKindOf } from '../channels/kind.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
+import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
@@ -42,7 +43,11 @@ import {
   reachesByBrowserVoice,
   reachesByPhone,
 } from './steps/reach.js';
-import { RECORDING_STEP } from './steps/recording.js';
+import {
+  MEETING_RECORDING_STEP,
+  MEETING_RECORDING_UNSUPPORTED_NOTE,
+  RECORDING_STEP,
+} from './steps/recording.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 
 /** One value of an answers document. */
@@ -113,6 +118,8 @@ export interface WizardPlan {
   next: PlanStep | null;
   /** The capabilities the type asks about that no adapter serves; each is one line and skipped. */
   unavailable: string[];
+  /** Notes shown on the review page (for example why meeting audio recording was not asked). */
+  notes?: string[];
 }
 
 /** The adapter choice that means "no adapter for this capability". */
@@ -254,17 +261,19 @@ function resolve(
   preset: TypePreset,
   answers: Answers,
   only?: string,
-): { steps: ResolvedStep[]; unavailable: string[] } {
+): { steps: ResolvedStep[]; unavailable: string[]; notes: string[] } {
   // Two groups: the capabilities asked before the conversation steps (the model among them), and
   // the ones that follow from how people reach the receptionist (channel, numbers, voice runtime).
   const before: StepGroup = { choices: [], adapterSteps: [] };
   const reach: StepGroup = { choices: [], adapterSteps: [] };
   const reachSteps = new Map<string, ResolvedStep[]>();
   const unavailable: string[] = [];
+  const notes: string[] = [];
   const byPhone = reachesByPhone(answers);
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;
+  let hasCalendar = false;
   for (const ask of preset.asks) {
     if (only !== undefined && ask.capability !== only) continue;
     const rawAdapters = setupAdapters(registry, ask.capability);
@@ -301,6 +310,7 @@ function resolve(
     else group.adapterSteps.push(...steps);
     // Whatever the calendar, the receptionist has to know which of its events are invitations.
     if (ask.capability === CALENDAR_CAPABILITY) {
+      hasCalendar = true;
       group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
       if (asksForAddress(answers)) group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations)));
       group.adapterSteps.push(coreStep(openingLineStep(preset.invitations)));
@@ -329,12 +339,21 @@ function resolve(
           coreStep(answersStep(preset.answers)),
           ...(answeringEnabled(answers) ? [coreStep(answersRulesStep(preset.answers))] : []),
         ];
+  const chosenChannel = answers[adapterChoiceKey(CHANNEL_CAPABILITY)];
+  const canRecordMeetings =
+    preset.invitations?.canRecord ??
+    (byPhone || (typeof chosenChannel === 'string' && AUDIO_CAPABLE_CHANNELS.includes(chosenChannel)));
+  const meetingRecording: ResolvedStep[] = [];
+  if (hasCalendar) {
+    if (canRecordMeetings) meetingRecording.push(coreStep(MEETING_RECORDING_STEP));
+    else notes.push(MEETING_RECORDING_UNSUPPORTED_NOTE);
+  }
   const accounts = preset.id === 'internal-call-centre' ? [coreStep(accountsStep(preset.accounts))] : [];
   if (only === ANSWERS_SECTION) {
-    return { steps: [...answering, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable };
+    return { steps: [...answering, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable, notes };
   }
   if (only === ACCOUNTS_SECTION) {
-    return { steps: [...accounts, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable };
+    return { steps: [...accounts, coreStep(REVIEW_STEP), coreStep(APPLY_STEP)], unavailable, notes };
   }
   // One capability reconfigured on its own: its choice and its adapter's steps, then review and apply.
   if (only !== undefined) {
@@ -344,10 +363,12 @@ function resolve(
         ...reach.choices,
         ...before.adapterSteps,
         ...reach.adapterSteps,
+        ...meetingRecording,
         coreStep(REVIEW_STEP),
         coreStep(APPLY_STEP),
       ],
       unavailable,
+      notes,
     };
   }
   const browserVoice = localVoiceAdapter(registry, answers);
@@ -372,6 +393,7 @@ function resolve(
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
+      ...meetingRecording,
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
       coreStep(REVIEW_STEP),
@@ -379,6 +401,7 @@ function resolve(
       coreStep(VERIFY_STEP),
     ],
     unavailable,
+    notes,
   };
 }
 
@@ -436,9 +459,14 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
  * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */
 export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers, only?: string): WizardPlan {
-  const { steps, unavailable } = resolve(registry, preset, answers, only);
+  const { steps, unavailable, notes } = resolve(registry, preset, answers, only);
   const next = steps.find((step) => problemsOf(step, answers).length > 0);
-  return { steps: steps.map((step) => step.view), next: next?.view ?? null, unavailable };
+  return {
+    steps: steps.map((step) => step.view),
+    next: next?.view ?? null,
+    unavailable,
+    ...(notes.length > 0 ? { notes } : {}),
+  };
 }
 
 /**
