@@ -26,6 +26,17 @@ Each is also on the operator API, and all but `approve`, `join` and `open` are M
 - **`join`, `leave` and `sync` act in the running service** (`cardea start`), because it holds the meeting and reads the calendar. With no service running they say so, exit with an error and store nothing.
 - **`leave` can be asked again.** The second time changes nothing.
 
+### In the operator UI
+
+The Meetings screen (`/ui/meetings`) does the same from a browser signed in with `cardea ui pair`.
+
+- **Held meetings come first**, the next one on top, with the reason and the time left to decide. Below them are the ones it is in now, the ones coming up, and the last ones that are over or were not joined, each with the reason in words.
+- **Approve and Decline** ask first, with the same text as the command. "Open the meeting" opens the link in a new tab, or hands the number and its digits to the phone app; neither is shown on the page.
+- **Join a meeting** takes a link, or a number with its digits, and forgets it once it is sent. A meeting that was missed and is still going on shows "Join now", which leads to this form: the link of a missed meeting is deleted, so it has to be pasted again.
+- **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
+- **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
+- **Settings** shows every meeting setting. The ones that widen what an invitation can do or cost, and the ways to join by link, show the command to type at the terminal and cannot be changed from the browser.
+
 ## How an invitation becomes a join
 
 Invite the receptionist's address to a meeting, as you would a person. While `cardea start` runs, each receptionist that has a calendar does the rest, with no public address and nobody at the terminal:

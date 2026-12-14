@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
 import { LivePanel } from '../screens/LivePanel';
+import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
@@ -22,6 +23,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/live', label: 'Live', screen: <LivePanel /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/messages', label: 'Messages', screen: <Messages /> },
+  { path: '/meetings', label: 'Meetings', screen: <Meetings /> },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },
   { path: '/approvals', label: 'Approvals', screen: <Approvals />, badge: ApprovalsBadge },

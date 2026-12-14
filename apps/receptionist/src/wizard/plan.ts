@@ -8,6 +8,7 @@
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { channelKindOf } from '../channels/kind.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
@@ -167,9 +168,11 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   return { view, check: (answers) => step.check?.(adapterAnswers(adapter.id, answers)) };
 }
 
-/** The adapters setup offers for `capability`. One that only joins meetings is not a way to be reached. */
+/** The adapters setup offers for `capability`. Meeting-only joiners and text channels (connected via `channels.connect`) are excluded. */
 export function setupAdapters(registry: Registry, capability: string): readonly AdapterDescriptor<string>[] {
-  return registry.byCapability(capability).filter((adapter) => !joinsByLinkOnly(adapter.id));
+  return registry
+    .byCapability(capability)
+    .filter((adapter) => !joinsByLinkOnly(adapter.id) && channelKindOf(adapter) !== 'message');
 }
 
 function choiceStep(
