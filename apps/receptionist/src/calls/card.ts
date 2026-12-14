@@ -64,15 +64,18 @@ export function readCard(value: unknown): CallerCard | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-/** What the model may propose. `line` is the number of a line it was shown, 0 for none; unused texts are empty. */
-export const cardChange = z.strictObject({
+/**
+ * What the model may propose. `line` is the number of a line it was shown. Everything but the kind of change
+ * is optional: some models leave out what they do not use, and one such change must not cost the others.
+ */
+export const cardChange = z.object({
   op: z.enum(['add', 'replace', 'done']),
-  line: z.number(),
-  kind: z.enum(CARD_KINDS),
-  name: z.string(),
-  value: z.string(),
-  by: z.string(),
-  on: z.string(),
+  line: z.number().optional(),
+  kind: z.enum(CARD_KINDS).optional(),
+  name: z.string().optional(),
+  value: z.string().optional(),
+  by: z.string().optional(),
+  on: z.string().optional(),
 });
 export type CardChange = z.infer<typeof cardChange>;
 
@@ -91,7 +94,8 @@ const ONE_AT_A_TIME: ReadonlySet<CardKind> = new Set(['project', 'date', 'promis
 function targetOf(lines: readonly CardLine[], change: CardChange, name: string): CardLine | undefined {
   const numbered = change.op === 'add' ? undefined : lines.find((line) => line.id === change.line);
   // A number of a line of another kind is a slip of the model, not a correction.
-  if (numbered?.kind === change.kind) return numbered;
+  if (numbered !== undefined && (change.kind === undefined || change.kind === numbered.kind)) return numbered;
+  if (change.kind === undefined) return undefined;
   const named = lines.filter((line) => line.kind === change.kind && same(line.name, name));
   if (change.op === 'add' && !ONE_AT_A_TIME.has(change.kind)) {
     return named.find((line) => same(line.value, cleanText(change.value, VALUE_MAX) ?? ''));
@@ -122,7 +126,7 @@ function changed(line: CardLine, change: CardChange, source: CardSource): CardLi
     by: cleanText(change.by, BY_MAX) ?? 'the caller',
     at: source.endedAt,
     calls: [source.id],
-    ...(isoDay.test(change.on) ? { on: change.on } : {}),
+    ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
     before: keepBefore([{ value: line.value, at: line.at, call: line.calls[0] ?? '' }, ...before]),
   };
 }
@@ -139,7 +143,7 @@ export function applyChanges(card: CallerCard, changes: readonly CardChange[], s
       continue;
     }
     const value = cleanText(change.value, VALUE_MAX);
-    if (change.op === 'done' || name === '' || value === undefined) continue;
+    if (change.op === 'done' || change.kind === undefined || name === '' || value === undefined) continue;
     lines.push({
       id: lines.reduce((max, line) => Math.max(max, line.id), 0) + 1,
       kind: change.kind,
@@ -148,7 +152,7 @@ export function applyChanges(card: CallerCard, changes: readonly CardChange[], s
       by: cleanText(change.by, BY_MAX) ?? 'the caller',
       at: source.endedAt,
       calls: [source.id],
-      ...(isoDay.test(change.on) ? { on: change.on } : {}),
+      ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
     });
   }
   return fitCard({ v: 1, lines }, dayOf(source.endedAt));

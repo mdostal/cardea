@@ -11,6 +11,7 @@ import {
   renderCard,
   withoutCalls,
 } from '../../src/calls/card.js';
+import { CardChangesSchema } from '../../src/calls/card-update.js';
 import { createCallHost } from '../../src/calls/host.js';
 import { OTHER_PHONE, PHONE, retentionSettings } from '../data-handling/support.js';
 import { cardModel, cardRig, change } from './card-rig.js';
@@ -98,6 +99,12 @@ describe('M6.11 the model proposes, the code keeps', () => {
     ]);
     const empty = [change('add', 'other', ' ', 'x'), change('add', 'other', 'x', ' '), change('done', 'other', 'x')];
     expect(applyChanges(next, empty, source(3))).toEqual(next);
+    // Some models leave out what they do not use.
+    expect(CardChangesSchema.parse({ changes: [{ op: 'done', line: 2 }, { op: 'add' }] }).changes).toHaveLength(2);
+    expect(applyChanges(next, [{ op: 'done', line: 2 }, { op: 'add' }], source(3)).lines).toMatchObject([
+      { value: 'Sam Example' },
+      { value: 'an oak desk', done: DAY(3) },
+    ]);
   });
 
   it('a full card lets go of lines in the stated order', () => {
@@ -180,6 +187,19 @@ describe('M6.14 a model that fails', () => {
     await r.queue(third).resume();
     expect(third.requests).toEqual([]);
     expect(await r.state(id)).toEqual({ state: 'failed', attempts: 2 });
+  });
+
+  it('an answer in the wrong shape is asked for once more', async () => {
+    const r = await cardRig();
+    const wrong = () => new LlmError('invalid_output', false, 'the model answer did not match the expected shape');
+    const model = cardModel([wrong(), [change('add', 'project', 'desk', 'a walnut desk')], wrong(), wrong()]);
+    const queue = r.queue(model);
+    await queue.run(await r.ended(1, { endedAt: DAY(1), said: 'A walnut desk.' }));
+    expect((await r.card())?.lines).toHaveLength(1);
+    const second = await r.ended(2, { endedAt: DAY(2), said: 'Make it oak.' });
+    await queue.run(second);
+    expect(model.requests).toHaveLength(4);
+    expect(await r.state(second)).toMatchObject({ state: 'waiting' });
   });
 
   it('a memory that does not answer is not taken for an empty card', async () => {
