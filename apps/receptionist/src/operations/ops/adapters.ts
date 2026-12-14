@@ -3,7 +3,7 @@
 // `adapters.check` writes and deletes only the adapter's declared probe name. No output holds a value.
 import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
-import { NOT_AVAILABLE } from '../../capabilities.js';
+import { CAN_BE_CHOSEN, NOT_AVAILABLE, NOT_SET } from '../../capabilities.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
@@ -20,7 +20,8 @@ const listOutput = z.strictObject({
       capability: z.string(),
       adapter: z.string().nullable(),
       title: z.string().nullable(),
-      state: z.enum(['active', 'alternative', NOT_AVAILABLE]),
+      state: z.enum(['active', 'alternative', CAN_BE_CHOSEN, NOT_AVAILABLE]),
+      choose: z.string().nullable(),
     }),
   ),
 });
@@ -29,7 +30,7 @@ const listOutput = z.strictObject({
 export const adaptersListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'adapters.list',
   description:
-    'List all capabilities or one capability with their adapters: the active one, the alternatives beside it, or "not available in this version".',
+    'List all capabilities or one capability with their adapters: the active one, the alternatives beside it, and those that can be chosen, each with the command that chooses it. A capability with no adapter is "not available in this version".',
   input: listInput,
   output: listOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -43,11 +44,12 @@ export const adaptersListOperation: Operation<typeof listInput, typeof listOutpu
       capabilities: filter === undefined ? [...listing.capabilities] : [filter],
       adapters: listing.adapters
         .filter((row) => filter === undefined || row.capability === filter)
-        .map(({ capability, adapter, title, state }) => ({
+        .map(({ capability, adapter, title, state, choose }) => ({
           capability,
           adapter,
           title,
-          state: state === 'unavailable' ? NOT_AVAILABLE : state,
+          state: state === 'unavailable' ? NOT_AVAILABLE : state === 'choosable' ? CAN_BE_CHOSEN : state,
+          choose,
         })),
     };
   },
@@ -108,7 +110,7 @@ const checkOutput = z.strictObject({
   receptionist: z.string(),
   capability: z.string(),
   adapter: z.string().nullable(),
-  status: z.enum(['ok', 'warn', NOT_AVAILABLE]),
+  status: z.enum(['ok', 'warn', NOT_SET, NOT_AVAILABLE]),
   probe: z.enum(['ok', 'skipped']),
   findings: z.array(
     z.strictObject({ level: z.enum(['ok', 'note', 'warn']), message: z.string(), fix: z.string().optional() }),
@@ -143,7 +145,13 @@ export const adaptersCheckOperation: Operation<typeof checkInput, typeof checkOu
       capability: result.capability,
       adapter: result.adapter,
       status:
-        result.adapter === null ? NOT_AVAILABLE : findings.some((finding) => finding.level === 'warn') ? 'warn' : 'ok',
+        result.adapter === null
+          ? result.noneInBuild
+            ? NOT_AVAILABLE
+            : NOT_SET
+          : findings.some((finding) => finding.level === 'warn')
+            ? 'warn'
+            : 'ok',
       probe: result.probe === 'ok' ? 'ok' : 'skipped',
       findings,
     };

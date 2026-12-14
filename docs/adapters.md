@@ -6,7 +6,7 @@ The first part is the mechanism: the capabilities, the descriptor, the scope and
 
 ## Capabilities
 
-A capability is one kind of outside service. There are ten capability ids. The engine (`packages/conversation/src/capabilities/ids.ts`) declares five and the application (`apps/receptionist/src/capabilities.ts`) reserves five more.
+A capability is one kind of outside service. There are eleven capability ids. The engine (`packages/conversation/src/capabilities/ids.ts`) declares five and the application (`apps/receptionist/src/capabilities.ts`) reserves six more.
 
 | Id | Declared by | What it is | Adapters in this build |
 | --- | --- | --- | --- |
@@ -15,17 +15,18 @@ A capability is one kind of outside service. There are ten capability ids. The e
 | `llm` | engine | The model that decides each reply. | `llm.openai`, `llm.anthropic`, `llm.google`, `llm.openai-compatible` |
 | `stt` | engine | Speech to text. | none |
 | `tts` | engine | Text to speech, as finished audio. | `tts.openai` |
-| `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only) |
+| `channel` | application | How a conversation reaches the other party. | `channel.phone-twilio`, `channel.meet-browser`, `channel.meet-hosted` (both meetings only), and text channels such as `channel.slack` and `channel.a2a` (see [channels.md](channels.md)) |
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
-| `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech` |
+| `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech`, `voice_runtime.livekit` |
 | `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.ics-feed`, `calendar.caldav`, `calendar.google` |
 | `email` | application | Sending and reading mail. | none |
+| `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
 - The ids `calls` and `meetings` do not exist. A phone call and a meeting are both a `channel` of kind `live`.
 - The ids are fixed. One is never renamed.
-- Registered is not the same as usable. In this version a receptionist can use only `secrets`, and it is always `secrets.local`: the adapter choice (`chooseAdapter` in `apps/receptionist/src/core/adapters.ts`) returns nothing for the other nine. The other adapters are registered so the registry checks them and `cardea adapters list` and `cardea adapters show` can describe them. Choosing them per receptionist is planned with the receptionist settings document.
+- Registered is not the same as in use. A receptionist uses an adapter only after someone chooses it in setup or settings; until then only `secrets.local`, which is always the `secrets` adapter, and the memory adapter of its type are in use. `cardea adapters list` gives the command that chooses each one: `settings wizard` for most, `channels connect` for a text channel, `meetings joiners add` for an adapter that only joins meetings by their link. A new adapter gets its command from these rules (`apps/receptionist/src/core/adapter-choice.ts`); nothing has to be added for it.
 
 ## The descriptor
 
@@ -35,7 +36,7 @@ An adapter is one `AdapterDescriptor` object (`packages/conversation/src/capabil
 | --- | --- |
 | `descriptorVersion` | Always `1`. |
 | `id` | `<capability>.<name>`, unique in the build. |
-| `capability` | One of the ten ids. |
+| `capability` | One of the eleven ids. |
 | `title`, `summary` | Shown by `cardea adapters list` and `cardea adapters show`. |
 | `firstParty` | A `secrets` adapter must be first-party. So must an adapter that sets `needsStorage`. |
 | `needsStorage` | Optional. Asks for key-value storage on the scope. No storage is wired in this version: the application refuses to start an adapter that sets it. |
@@ -120,7 +121,7 @@ The hook is reserved. The application passes no selector, and this version's ada
 
 - An adapter lives in this repository, under `apps/receptionist/src/adapters/`.
 - The adapters of a build are one static list, `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`. To add an adapter, import its descriptor there and name it in the list.
-- `apps/receptionist/src/core/main.ts` is the composition root. It builds the registry from `ADAPTERS` and the ten capability ids, and one resolver per opened instance home. No other module builds either.
+- `apps/receptionist/src/core/main.ts` is the composition root. It builds the registry from `ADAPTERS` and the eleven capability ids, and one resolver per opened instance home. No other module builds either.
 - An adapter does not import the core, the HTTP layer, the CLI, the home or the store, and it never sees the registry or the resolver. The one written exception is `secrets.local`, which opens its temporary file with the private mode from `home/guards`.
 - The test-only adapters (`toyAdapter`, `secretBearingAdapter`, `failingAdapter`, `drainingAdapter`) are in `@cardea/conversation/testing`. The application registers none of them.
 - Wrap an existing framework behind an adapter before building one. `.pHive/epics/cardea-s0-foundation/docs/reuse-brief.md` records what is reused and what was rejected.
