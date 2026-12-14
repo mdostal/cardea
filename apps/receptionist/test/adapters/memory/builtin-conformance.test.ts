@@ -50,7 +50,10 @@ function sqliteFixture(): MemoryFixture & { dispose(): Promise<void> } {
           visibility?: unknown;
         };
         const vis = typeof updated.visibility === 'string' ? updated.visibility : '';
-        await store.run('update kg_nodes set visibility = ? where id = ?', [vis === 'public' ? 'public' : 'private', row.id]);
+        await store.run('update kg_nodes set visibility = ? where id = ?', [
+          vis === 'public' ? 'public' : 'private',
+          row.id,
+        ]);
       }
     },
     async dispose() {

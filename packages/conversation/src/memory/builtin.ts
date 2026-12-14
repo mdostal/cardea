@@ -14,9 +14,9 @@ import { z } from 'zod';
 import type { AdapterDescriptor } from '../capabilities/descriptor.js';
 import type { ScopeStorage } from '../capabilities/scope.js';
 import {
+  type ConversationRecordInput,
   checkKey,
   checkPut,
-  type ConversationRecordInput,
   contactIdOf,
   type ExportRecord,
   type ForgetReport,
@@ -429,7 +429,10 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
   const putConversation =
     conversationStorage === undefined
       ? undefined
-      : async (contact: Parameters<NonNullable<MemoryCapability['putConversation']>>[0], input: ConversationRecordInput): Promise<void> => {
+      : async (
+          contact: Parameters<NonNullable<MemoryCapability['putConversation']>>[0],
+          input: ConversationRecordInput,
+        ): Promise<void> => {
           const contactId = contactIdOf(contact);
           if (contactId === undefined || !mayHoldPrivate(contact)) {
             throw new MemoryRefusedError('assurance');

@@ -79,60 +79,51 @@ describe('M6.02 & M6.05 memory.builtin conversations', () => {
       await migrate(store, preM6Dir);
       const baseCols = `id, contact_id, started_at, ended_at, channel_id, runtime_id, model_id, rules_hash,
         outcome_kind, outcome_json, counters_json, recording_state, memory_note`;
-      await store.run(
-        `insert into calls (${baseCols}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'call-old-remembered',
-          'c-1',
-          '2026-01-01T10:00:00Z',
-          '2026-01-01T10:05:00Z',
-          'phone',
-          'rt',
-          'm',
-          'h',
-          'ended',
-          '{}',
-          '{}',
-          'off',
-          'remembered',
-        ],
-      );
-      await store.run(
-        `insert into calls (${baseCols}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'call-old-unvouched',
-          'c-1',
-          '2026-01-02T10:00:00Z',
-          '2026-01-02T10:05:00Z',
-          'phone',
-          'rt',
-          'm',
-          'h',
-          'ended',
-          '{}',
-          '{}',
-          'off',
-          'not remembered: assurance',
-        ],
-      );
-      await store.run(
-        `insert into calls (${baseCols}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          'call-old-null',
-          'c-1',
-          '2026-01-03T10:00:00Z',
-          '2026-01-03T10:05:00Z',
-          'phone',
-          'rt',
-          'm',
-          'h',
-          'ended',
-          '{}',
-          '{}',
-          'off',
-          null,
-        ],
-      );
+      await store.run(`insert into calls (${baseCols}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        'call-old-remembered',
+        'c-1',
+        '2026-01-01T10:00:00Z',
+        '2026-01-01T10:05:00Z',
+        'phone',
+        'rt',
+        'm',
+        'h',
+        'ended',
+        '{}',
+        '{}',
+        'off',
+        'remembered',
+      ]);
+      await store.run(`insert into calls (${baseCols}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        'call-old-unvouched',
+        'c-1',
+        '2026-01-02T10:00:00Z',
+        '2026-01-02T10:05:00Z',
+        'phone',
+        'rt',
+        'm',
+        'h',
+        'ended',
+        '{}',
+        '{}',
+        'off',
+        'not remembered: assurance',
+      ]);
+      await store.run(`insert into calls (${baseCols}) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        'call-old-null',
+        'c-1',
+        '2026-01-03T10:00:00Z',
+        '2026-01-03T10:05:00Z',
+        'phone',
+        'rt',
+        'm',
+        'h',
+        'ended',
+        '{}',
+        '{}',
+        'off',
+        null,
+      ]);
 
       await migrate(store, RECEPTIONIST_MIGRATIONS);
 

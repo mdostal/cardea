@@ -713,11 +713,7 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
 
     h.it('conversations: putConversation refuses claimed contact and recall returns nothing for claimed', async () => {
       const memory = await (await fixture()).open('scope-a', LIVE);
-      if (
-        !memory.features().conversations ||
-        memory.putConversation === undefined ||
-        memory.recall === undefined
-      ) {
+      if (!memory.features().conversations || memory.putConversation === undefined || memory.recall === undefined) {
         return;
       }
       await refusedOrIgnored(
@@ -746,11 +742,7 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
 
     h.it('conversations: two contacts with the same words never see each other', async () => {
       const memory = await (await fixture()).open('scope-a', LIVE);
-      if (
-        !memory.features().conversations ||
-        memory.putConversation === undefined ||
-        memory.recall === undefined
-      ) {
+      if (!memory.features().conversations || memory.putConversation === undefined || memory.recall === undefined) {
         return;
       }
       await memory.putConversation(ATTESTED, {

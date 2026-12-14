@@ -10,11 +10,7 @@ import {
   MEMORY_BUILTIN_ID,
 } from '@cardea/conversation/public';
 import { registerApplicationKinds } from '../../../knowledge/kinds.js';
-import {
-  buildConversationFtsQuery,
-  createSqliteConversationStorage,
-  type SqliteConversationStorageOptions,
-} from './conversation-storage.js';
+import { createSqliteConversationStorage } from './conversation-storage.js';
 import { createSqliteGraphStorage, type SqlStore } from './graph-storage.js';
 import { moveKvToGraph } from './move-kv.js';
 

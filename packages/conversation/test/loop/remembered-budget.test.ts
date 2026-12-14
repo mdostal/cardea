@@ -63,11 +63,7 @@ describe('M6.03 rememberedContext budget and 30-turn cost limit', () => {
           },
         },
         memoryKeys: ['card'],
-        rememberedContext: async () => [
-          memoryPart(earlierConv),
-          memoryPart(passage1),
-          memoryPart(overflowPassage),
-        ],
+        rememberedContext: async () => [memoryPart(earlierConv), memoryPart(passage1), memoryPart(overflowPassage)],
         context: async () => [systemNotice(publicAnswer)],
         scriptedLines: { apology: 'Sorry?', limit: 'Goodbye.', refusal: 'No.', handoff: 'Message.' },
       },

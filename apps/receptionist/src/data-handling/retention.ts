@@ -181,13 +181,10 @@ export async function sweep(
     await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
     await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
     if (transcripts.length > 0) {
-      await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [
+      await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [ids]);
+      await tx.run('delete from memory_conversations_fts where conversation_id in (select value from json_each(?))', [
         ids,
       ]);
-      await tx.run(
-        'delete from memory_conversations_fts where conversation_id in (select value from json_each(?))',
-        [ids],
-      );
       await tx.run("insert into memory_conversations_fts(memory_conversations_fts) values('optimize')");
     }
     await purgePastMeetings(tx, meetingsBefore);

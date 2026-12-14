@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createBuiltinMemory,
-  createMemoryConversationStorage,
-  createMemoryGraphStorage,
-} from '../../src/public.js';
+import { createBuiltinMemory, createMemoryConversationStorage, createMemoryGraphStorage } from '../../src/public.js';
 import { createInMemoryStorage } from '../../src/testing/index.js';
 
 describe('M5.2 memory features', () => {
