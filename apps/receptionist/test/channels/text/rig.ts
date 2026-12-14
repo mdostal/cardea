@@ -36,6 +36,7 @@ import type { Slug } from '../../../src/store/slug.js';
 import { withTakeover } from '../../../src/takeover/host-wrapper.js';
 import { createTakeoverService, messageOutput } from '../../../src/takeover/service.js';
 import { context, homeWith } from '../../calls-store/fixtures.js';
+import { builtinMemoryOf } from '../../knowledge/support.js';
 import { baseConfig } from '../../screening/fixtures.js';
 import { fakeTime, settled, watchedModel } from '../../support/takeover-rig.js';
 
@@ -56,6 +57,8 @@ export interface TextRigOptions {
   audience?: TextAudience;
   /** A real adapter's parts in place of the scripted ones, on the rig's clock and home. */
   parts?: (at: { time: ReturnType<typeof fakeTime>; home: HomePath; slug: Slug }) => MessageChannelParts;
+  /** The built-in memory over the receptionist's own file; none by default. */
+  memory?: boolean;
   /** The channel id the sessions are on; the scripted channel's by default. */
   channelId?: string;
 }
@@ -66,6 +69,7 @@ export async function textRig(opts: TextRigOptions = {}) {
   const store = await f.stores.get(slug);
   const time = fakeTime();
   const channelId = opts.channelId ?? TEXT_CHANNEL_ID;
+  const memory = opts.memory === true ? await builtinMemoryOf(store, slug) : undefined;
   const config = opts.config ?? baseConfig();
   const limits = opts.conversationLimits ?? firstNumberLimits;
   const model = watchedModel(opts.answer ?? (() => ({ say: 'Thank you, noted.', action: null })));
@@ -163,6 +167,7 @@ export async function textRig(opts: TextRigOptions = {}) {
         recording,
         loadConfig: async () => config,
         llm: async () => model,
+        ...(memory === undefined ? {} : { memory }),
         clock: time.clock,
         newId: () => `text-${++nextId}`,
         outcomeSink: outcomeSink as never,
@@ -222,6 +227,7 @@ export async function textRig(opts: TextRigOptions = {}) {
     home: f.home,
     slug,
     store,
+    memory,
     time,
     model,
     events,

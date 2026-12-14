@@ -9,6 +9,7 @@ import { Command } from 'commander';
 import Fastify from 'fastify';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectModuleReferences, listSourceFiles, parseFile } from '../../../../test/support/source-scan.js';
+import { registerCommands as registerA2a } from '../../src/cli/commands/a2a.js';
 import { registerCommands as registerCalls } from '../../src/cli/commands/calls.js';
 import { registerCommands as registerChannels } from '../../src/cli/commands/channels.js';
 import { registerCommands as registerContacts } from '../../src/cli/commands/contacts.js';
@@ -202,6 +203,22 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings joiners remove': 'meetings.joiners.remove',
     });
     expect(programFindings(program, [])).toEqual([]);
+  });
+
+  it('every a2a command is an operation, but for the token that is shown once (C4.71)', () => {
+    const program = new Command('cardea');
+    registerA2a(program);
+    const wrapped = Object.fromEntries(leaves(program).map(({ path, command }) => [path, operationOf(command)]));
+    expect(wrapped).toEqual({
+      'a2a peers list': 'a2a.peers.list',
+      'a2a peers add': 'a2a.peers.add',
+      'a2a peers token': undefined,
+      'a2a peers rotate': 'a2a.peers.rotate',
+      'a2a peers remove': 'a2a.peers.remove',
+    });
+    const excluded = COMMAND_EXCLUSIONS.filter((e) => e.command.startsWith('a2a '));
+    expect(excluded.map((e) => e.command)).toEqual(['a2a peers token']);
+    expect(programFindings(program, excluded)).toEqual([]);
   });
 
   it('every knowledge and contacts command is an operation with a scope, none excluded (M5.30)', () => {
