@@ -21,12 +21,13 @@ export const statusGetOperation: Operation<typeof statusInput, typeof statusOutp
   async handler(ctx) {
     const rows = (await ctx.services.receptionistStatus(ctx.home)).filter((row) => mayReach(ctx, row.slug));
     return {
-      receptionists: rows.map(({ slug, brand, state, reason, channels }) => ({
+      receptionists: rows.map(({ slug, brand, state, reason, channels, calendar }) => ({
         slug,
         brand,
         state,
         ...(reason === undefined ? {} : { reason }),
         ...(channels === undefined ? {} : { channels }),
+        ...(calendar === undefined ? {} : { calendar }),
       })),
     };
   },

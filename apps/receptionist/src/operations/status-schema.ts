@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { untrusted } from '../control/untrusted.js';
+import { SyncFailureSchema } from '../meetings/sync-state.js';
 import { receptionistStateField } from './ops/fields.js';
 
 export const statusEntry = z.strictObject({
@@ -20,4 +21,6 @@ export const statusEntry = z.strictObject({
       }),
     )
     .optional(),
+  /** Only while the receptionist's calendar cannot be read: since when, and a fixed reason. */
+  calendar: z.strictObject({ state: z.literal('failing'), since: z.string(), reason: SyncFailureSchema }).optional(),
 });

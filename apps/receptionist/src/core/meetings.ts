@@ -1,8 +1,9 @@
 // The functions behind the `meetings` operations (meetings plan 4.10). Reading a receptionist's meetings
 // and deciding about one work on its own file, in whatever process asked. Joining and leaving happen in
-// the running service: there `live` does them, and from any other process they are sent to it over the
-// operator API. With no service running the command says so, and nothing is stored.
-import type { Registry } from '@cardea/conversation';
+// the running service, and so does reading the calendar: there `live` does them, and from any other
+// process they are sent to it over the operator API. With no service running the command says so, and
+// nothing is stored.
+import type { DoctorFinding, Registry } from '@cardea/conversation';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
@@ -12,18 +13,23 @@ import {
   type MeetingStore,
   type MeetingStoreState,
 } from '../meetings/store.js';
+import type { SyncOutcome } from '../meetings/sync.js';
+import { calendarSyncFinding, readSyncState, syncFailureText } from '../meetings/sync-state.js';
 import { handJoinConfirmation } from '../meetings/ways.js';
+import { SyncAnswerSchema } from '../operations/ops/meetings-sync.js';
 import type {
   ChangeBy,
   JoinerSettings,
   MeetingActionResult,
+  MeetingSyncResult,
   MeetingsServices,
   SettingsChangeResult,
 } from '../operations/types.js';
 import { meetingsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
-import type { ReceptionistStore } from '../store/receptionist-store.js';
+import { type ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
+import { openSystemStore } from '../store/system-store.js';
 import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import { assertJoinable, auditMeeting, MeetingRefusal, withReceptionistFile } from './meetings-access.js';
@@ -40,8 +46,45 @@ export interface MeetingsServicesDeps {
   now?: () => number;
 }
 
-/** Leaving says a last line and writes the record first. */
-const SERVICE_ANSWER_MS = 60_000;
+/** Leaving says a last line and writes the record first; a calendar may take a while. */
+const SERVICE_ANSWER_MS = 75_000;
+
+/** What the operator reads of one look at the calendar. */
+function syncResult(slug: Slug, outcome: SyncOutcome): MeetingSyncResult {
+  if (outcome.ok) {
+    const { readAt, complete, counts, changed } = outcome;
+    return { ok: true, readAt, complete, counts, changed };
+  }
+  const { reason } = outcome;
+  if (reason === 'no_calendar') {
+    return { ok: false, reason: `${slug} has no calendar yet; run cardea settings wizard ${slug} calendar.` };
+  }
+  if (reason === 'stopped') {
+    return { ok: false, reason: `The running service does not watch the calendar of ${slug}; run cardea doctor.` };
+  }
+  return { ok: false, reason: `${syncFailureText(reason)} The meetings it already knows are kept (${reason}).` };
+}
+
+/** The calendars that cannot be read, one finding per receptionist, for `cardea doctor`. */
+export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFinding[]> {
+  const registry = await openSystemStore(home);
+  const stores = new ReceptionistStores(home, registry);
+  const findings: DoctorFinding[] = [];
+  try {
+    for (const { slug } of await registry.listReceptionists()) {
+      try {
+        const finding = calendarSyncFinding(slug, await readSyncState(await stores.get(slug)));
+        if (finding !== undefined) findings.push(finding);
+      } catch {
+        // A receptionist that cannot open is reported by its own check.
+      }
+    }
+  } finally {
+    await stores.closeAll();
+    await registry.close();
+  }
+  return findings;
+}
 
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
 
@@ -80,11 +123,11 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
   };
 
   /** Asks the running service of `home`, from another process. */
-  const forwarded = async (
+  const asked = async (
     home: HomePath,
     operation: string,
     body: Record<string, unknown>,
-  ): Promise<MeetingActionResult> => {
+  ): Promise<{ ok: true; data: Readonly<Record<string, unknown>> } | { ok: false; reason: string }> => {
     const answer = await askService(home, operation, body, SERVICE_ANSWER_MS).catch(() => 'silent' as const);
     if (answer === 'silent') {
       return { ok: false, reason: 'The running Cardea service did not answer; run cardea meetings list to see.' };
@@ -92,15 +135,27 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
     if (answer === undefined) {
       return {
         ok: false,
-        reason: 'Cardea is not running, and only the running service joins and leaves meetings; run cardea start.',
+        reason:
+          'Cardea is not running, and only the running service reads calendars and joins and leaves meetings; run cardea start.',
       };
     }
+    return answer;
+  };
+  const UNKNOWN_ANSWER = {
+    ok: false,
+    reason: 'The running Cardea service gave an answer this version does not know.',
+  } as const;
+
+  const forwarded = async (
+    home: HomePath,
+    operation: string,
+    body: Record<string, unknown>,
+  ): Promise<MeetingActionResult> => {
+    const answer = await asked(home, operation, body);
     if (!answer.ok) return answer;
     const { id, state, changed } = answer.data;
     const known = MEETING_STORE_STATES.find((name) => name === state);
-    if (typeof id !== 'string' || known === undefined) {
-      return { ok: false, reason: 'The running Cardea service gave an answer this version does not know.' };
-    }
+    if (typeof id !== 'string' || known === undefined) return UNKNOWN_ANSWER;
     return { ok: true, id, state: known, changed: changed === true };
   };
 
@@ -173,6 +228,17 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const live = liveOf(home);
       if (live !== undefined) return live.leave(slug, meeting, by);
       return forwarded(home, 'meetings.leave', { slug, id: meeting.id, handed_over: meeting.handedOver });
+    },
+
+    async sync(home, slug) {
+      const live = liveOf(home);
+      if (live !== undefined) return syncResult(slug, await live.sync(slug));
+      const answer = await asked(home, 'meetings.sync', { slug });
+      if (!answer.ok) return answer;
+      const read = SyncAnswerSchema.safeParse(answer.data);
+      if (!read.success) return UNKNOWN_ANSWER;
+      const { read_at: readAt, complete, meetings, changed } = read.data;
+      return { ok: true, readAt, complete, counts: meetings, changed };
     },
 
     secretFields: (adapter) => terminalSecretFields(linkJoiner(registry, kinds, adapter)),

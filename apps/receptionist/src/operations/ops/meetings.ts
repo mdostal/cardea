@@ -36,7 +36,7 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
   ...(ctx.tokenId ? { tokenId: ctx.tokenId } : {}),
 });
 
-const meetingsOf = (ctx: OperationContext): MeetingsServices => {
+export const meetingsOf = (ctx: OperationContext): MeetingsServices => {
   if (ctx.services.meetings === undefined) {
     throw new RefusedOperationError('Meetings are not available in this build.');
   }
