@@ -85,9 +85,30 @@ export const TurnDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({
   ...decisionFields,
 });
 
+/** What a model answers: a `TurnDecision` whose `facts` may say `null` for a question without an answer. */
+export interface ModelDecision extends Omit<TurnDecision, 'facts'> {
+  facts: Record<string, string | null | undefined>;
+}
+
+/** With no keys to name, `facts` is a plain record. */
+const anyFacts: z.ZodType<ModelDecision> = z.strictObject({ facts: FactsSchema, ...decisionFields });
+
 /**
- * What a model is asked for (`LlmRequest.schema`): a `TurnDecision` with `facts` always present,
- * empty when there are none. A small model leaves an optional field out even when it has something
- * to put in it.
+ * What a model is asked for (`LlmRequest.schema`): a `TurnDecision` with `facts` always present. A
+ * small model leaves an optional field out even when it has something to put in it.
+ *
+ * `factKeys` become one property each. That is what makes facts work on every provider: Claude's
+ * structured output has no open objects, so a record reaches it as an object that can hold nothing,
+ * and no answer is ever recorded (PANT-2543). The JSON schema asks for every key, `null` when there
+ * is no answer; an answer that leaves one out is still accepted, and a key nobody asked for is dropped.
  */
-export const ModelDecisionSchema: z.ZodType<TurnDecision> = z.strictObject({ facts: FactsSchema, ...decisionFields });
+export function modelDecisionSchema(factKeys: readonly string[] = []): z.ZodType<ModelDecision> {
+  if (factKeys.length === 0) return anyFacts;
+  const value = capped(DECISION_CAPS.factValue).nullish();
+  const facts = z.object(Object.fromEntries(factKeys.map((key) => [key, value]))).meta({
+    description:
+      'What the other party said in answer to each question, in their words; null while they have not said it.',
+    required: [...factKeys],
+  });
+  return z.strictObject({ facts, ...decisionFields });
+}

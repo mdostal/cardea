@@ -2,13 +2,15 @@
 
 Cardea reads a receptionist's calendar to find meeting invitations. The `calendar` capability is **read-only**: Cardea never accepts, declines, creates or edits calendar events. Joining a meeting is its answer; a calendar write would let a stranger's invitation modify the operator's calendar.
 
-There are three adapters, and one is in use at a time. They give the same events, so changing from one to another keeps the meetings already held or approved.
+Cardea is built first for **Cal.com** (`calendar.calcom`) and **Calendly** (`calendar.calendly`), and also supports iCal feeds, CalDAV and Google Calendar. One calendar adapter is in use at a time. They give the same events, so changing from one to another keeps the meetings already held or approved.
 
 | Adapter | What you give it | How soon it sees a change |
 |---|---|---|
+| [`calendar.calcom`](#the-calendarcalcom-adapter) | A Cal.com API key (and optional self-hosted base address) | At the next read |
 | [`calendar.ics-feed`](#the-calendarics-feed-adapter) | A private feed address | When the provider publishes the feed again, sometimes hourly |
 | [`calendar.caldav`](#the-calendarcaldav-adapter) | A server address, a user name and an app password | At the next read |
 | [`calendar.google`](#the-calendargoogle-adapter) | A client you create once, and your permission in a browser | At the next read |
+| [`calendar.calendly`](#the-calendarcalendly-adapter) | A personal access token | At the next read |
 
 [first-meeting.md](first-meeting.md) sets one up as part of the way to the first meeting. None has been read from a real provider yet ([handoff-epic-3.md](handoff-epic-3.md#not-verified-against-a-live-platform)).
 
@@ -39,7 +41,7 @@ cardea settings wizard <slug> calendar
 
 The first setup (`cardea init`, `cardea receptionist add`) offers the same questions; `none` leaves the calendar out, and the command above adds one later. It asks, in order:
 
-1. Which calendar adapter to use, then that adapter's own questions. For `calendar.ics-feed` that is the private feed address; for `calendar.caldav` the server address, the user name and an app password; for `calendar.google` the client id, the client secret and which calendar.
+1. Which calendar adapter to use, then that adapter's own questions. For `calendar.calcom` that is the API key and an optional self-hosted base address; for `calendar.calendly` a personal access token; for `calendar.ics-feed` the private feed address; for `calendar.caldav` the server address, the user name and an app password; for `calendar.google` the client id, the client secret and which calendar.
 2. Which events are invitations (`meetings.select`), whatever the adapter.
 3. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
 4. For `calendar.caldav`, after the review: which of the account's calendars to read, from the list the server gives. For `calendar.google`, after the review: the permission to read events, given in a browser.
@@ -53,6 +55,23 @@ Before anything is stored, the calendar is read once (the next seven days) with 
 ## When it is read
 
 The running service reads the calendar of each receptionist every `meetings.sync_minutes` and shortly before each join; `cardea meetings sync <slug>` reads it now. What follows from a read, and what happens when one fails, is in [meetings.md](meetings.md#how-an-invitation-becomes-a-join). `cardea doctor` and `cardea status` show a calendar that cannot be read, with the fixed reason and since when, and never the address.
+
+## The `calendar.calcom` adapter
+
+`calendar.calcom` reads bookings from Cal.com (cloud or self-hosted) through the Cal.com v2 API (`GET /v2/bookings`, `cal-api-version: 2026-05-01`), live and read-only.
+
+### Setting it up
+
+1. Open `https://app.cal.com/settings/developer/api-keys` (or Settings -> Developer -> API keys on a self-hosted Cal.com) and create an API key.
+2. Run `cardea settings wizard <slug> calendar`, choose `calendar.calcom`, and paste the API key (what you type is not shown).
+3. Leave the base address blank for Cal.com Cloud (`https://api.cal.com`), or enter your self-hosted `https://` address. A private or loopback address is used only after you confirm it in the terminal.
+
+### What it does
+
+- **The whole window, every time.** Each read polls the requested window page by page (`limit=100`, cursor pagination). A `429` or `5xx` is retried once before failing with `provider_error`. If a later page fails, the read returns what it has with `complete: false`, so nothing missing is mistaken for cancelled.
+- **Mapping:** `icsUid` (or `uid`) is the event uid; `accepted` maps to `confirmed`, `pending` and `awaiting_host` to `tentative`, and `cancelled` and `rejected` to `cancelled`. Hosts' addresses are included in `attendees` so `meetings.select: attendee` works. A web address in `location` (or deprecated `meetingUrl`) becomes a structured `conference` link.
+- **Secrets:** `API_KEY` is kept in the receptionist's secret store and nowhere else.
+- **Offline doctor:** checks that `API_KEY` is present and the base address (if set) is valid HTTPS.
 
 ## The `calendar.ics-feed` adapter
 
@@ -125,3 +144,21 @@ The wizard waits ten minutes. Run it again at any time to give the permission ag
 - **Offline doctor:** the two secrets are present.
 
 The adapter sends its two kinds of requests itself, so there is no client package.
+
+## The `calendar.calendly` adapter
+
+`calendar.calendly` reads the operator's Calendly scheduled events through the Calendly API (`https://api.calendly.com`), live and read-only. No OAuth app registration or webhook endpoint is required.
+
+### Setting it up
+
+1. Open [Calendly API & Webhooks](https://calendly.com/integrations/api_webhooks) and choose **Get a token now** under Personal Access Tokens.
+2. Tick these two read-only scopes: `users:read` and `scheduled_events:read`.
+3. Run `cardea settings wizard <slug> calendar`, choose `calendar.calendly`, and paste the token; what you type is not shown.
+
+### What it does
+
+- **Read-only polling:** reads `GET /users/me` once for the user URI, then `GET /scheduled_events` page by page for the requested window. If a later page fails, the read returns what it collected with `complete: false`, so nothing missing is treated as cancelled.
+- **Invitee caching and rate limits:** `GET /scheduled_events/{uuid}/invitees` is called only for active events in the window that have not been read before, at most four at a time, and cached in memory for the window to stay within the free plan's 50 requests/minute limit.
+- **Conference links and phone locations:** a `location.join_url` becomes a `conference` link only once `location.status` is `pushed` (until then the event is read without a link and picked up on the next read under the same `uid`). Phone locations become `conference` phone entries and pass through the invitation parser.
+- **Secrets and missing scopes:** `PERSONAL_ACCESS_TOKEN` is stored only in the receptionist's secret store and never appears in logs, settings, approvals or error messages. A `403` response that names `required_scopes` reports which of the two required scopes is missing.
+- **Offline doctor:** checks that `PERSONAL_ACCESS_TOKEN` is present in the secret store without making any network calls.
