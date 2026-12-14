@@ -1,5 +1,6 @@
 // Boundary and manifest test for the Chat SDK (c4-slack-adapter, C4.34):
-// - Only files under `apps/receptionist/src/adapters/channel/chat-sdk/` import `chat` or `@chat-adapter/*`.
+// - Only files under `apps/receptionist/src/adapters/channel/chat-sdk/` import `chat`, `@chat-adapter/*` or
+//   a platform's own client (`@slack/*`).
 // - `apps/receptionist/package.json` pins each of those packages to an exact version with no range.
 // - Every `@chat-adapter/*` package is at the exact version of `chat`.
 // - Names no platform, so later adapters (Telegram, Discord) do not edit it.
@@ -22,8 +23,7 @@ const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 const BOUNDARY_PREFIX = ['adapters', 'channel', 'chat-sdk'].join(sep) + sep;
 const EXACT_SEMVER = /^\d+\.\d+\.\d+$/;
 
-const isChatSdk = (specifier: string) =>
-  specifier === 'chat' || specifier.startsWith('chat/') || specifier.startsWith('@chat-adapter/');
+const isChatSdk = (specifier: string) => specifier === 'chat' || /^(chat|@chat-adapter|@slack)\//.test(specifier);
 
 function chatSdkImporters(srcDir: string): string[] {
   const files = new Set<string>();

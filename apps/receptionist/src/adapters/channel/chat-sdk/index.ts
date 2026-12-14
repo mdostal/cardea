@@ -3,9 +3,6 @@
 // It exposes `createChatSdkChannel` which builds `MessageChannelParts` (and optional webhook
 // `routeHandlers`) from a platform name, settings and secrets, and maps SDK/platform events to
 // Cardea's `InboundEvent`.
-import { createSlackAdapter } from '@chat-adapter/slack';
-import { createMemoryState } from '@chat-adapter/state-memory';
-import { Chat } from 'chat';
 import type { ChannelIdentity } from '../../../contracts/contact.js';
 import type {
   InboundEvent,
@@ -16,6 +13,7 @@ import type {
   RouteHandlers,
 } from '../../../contracts/index.js';
 import { verifySlackSignature } from '../slack/signature.js';
+import { createSlackConnection } from './slack-connection.js';
 import type { ChatSdkChannelOptions, ChatSdkChannelResult, SlackRawEvent, SlackTransport } from './types.js';
 
 export type {
@@ -154,42 +152,19 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
     return true;
   };
 
-  // Production SDK instance (lazily constructed only when no fake transport is injected).
-  let sdkChat: Chat | undefined;
-  let sdkSlack: ReturnType<typeof createSlackAdapter> | undefined;
-
-  const ensureSdk = () => {
-    if (sdkSlack && sdkChat) return { sdkChat, sdkSlack };
-    const noopLogger = {
-      child: () => noopLogger,
-      debug: () => {},
-      info: () => {},
-      warn: () => {},
-      error: () => {},
-    };
-    sdkSlack = createSlackAdapter({
-      mode: options.mode,
+  const transport: SlackTransport =
+    options.transport ??
+    createSlackConnection({
       botToken: options.botToken,
-      ...(options.mode === 'socket' && options.appToken ? { appToken: options.appToken } : {}),
-      ...(options.mode === 'webhook' && options.signingSecret ? { signingSecret: options.signingSecret } : {}),
-      logger: noopLogger,
+      ...(options.appToken === undefined ? {} : { appToken: options.appToken }),
+      ...(options.apiUrl === undefined ? {} : { apiUrl: options.apiUrl }),
     });
-    sdkChat = new Chat({
-      userName: 'cardea',
-      adapters: { slack: sdkSlack },
-      state: createMemoryState(),
-      logger: noopLogger,
-    });
-    return { sdkChat, sdkSlack };
-  };
-
-  const transport: SlackTransport | undefined = options.transport;
 
   const handleEnvelope = async (envelope: SlackRawEvent): Promise<void> => {
     if (disposed || !activeSink) return;
     if (!rememberEventId(envelope.event_id)) return;
-    const botId = transport ? transport.botUserId() : (sdkSlack?.botUserId ?? '');
-    const teamId = transport ? transport.teamId() : (envelope.team_id ?? 'T0UNKNOWN');
+    const botId = envelope.authorizations?.find((to) => to.is_bot)?.user_id ?? transport.botUserId?.() ?? '';
+    const teamId = envelope.team_id ?? transport.teamId?.() ?? 'T0UNKNOWN';
     const mapped = mapSlackEvent(envelope, botId, teamId);
     if (!mapped) return;
     await activeSink(mapped);
@@ -239,54 +214,40 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
         }
 
         // Socket mode: connect and reconnect with exponential backoff on drop
-        if (transport?.connectSocket) {
-          let attempt = 0;
-          while (!localAbort.signal.aborted && !disposed) {
-            try {
-              const closed = new Promise<void>((resolve) => {
-                void transport.connectSocket!(
-                  async (env) => {
-                    await handleEnvelope(env);
-                  },
-                  () => {
-                    resolve();
-                  },
-                  localAbort.signal,
-                )
-                  .then(() => {
-                    attempt = 0;
-                    state = 'running';
-                  })
-                  .catch((err) => {
-                    options.onError?.(sanitizeError(err, secretList));
-                    resolve();
-                  });
-                localAbort.signal.addEventListener('abort', () => resolve(), { once: true });
-              });
-              await closed;
-            } catch (err) {
-              options.onError?.(sanitizeError(err, secretList));
-            }
-            if (localAbort.signal.aborted || disposed) break;
-            state = 'reconnecting';
-            const delay = Math.min(baseMs * 2 ** attempt, maxMs);
-            attempt += 1;
-            await sleep(delay, localAbort.signal);
+        let attempt = 0;
+        while (!localAbort.signal.aborted && !disposed) {
+          try {
+            const closed = new Promise<void>((resolve) => {
+              void transport.connectSocket!(
+                async (env) => {
+                  await handleEnvelope(env);
+                },
+                () => {
+                  resolve();
+                },
+                localAbort.signal,
+              )
+                .then(() => {
+                  if (localAbort.signal.aborted) return;
+                  attempt = 0;
+                  state = 'running';
+                })
+                .catch((err) => {
+                  options.onError?.(sanitizeError(err, secretList));
+                  resolve();
+                });
+              localAbort.signal.addEventListener('abort', () => resolve(), { once: true });
+            });
+            await closed;
+          } catch (err) {
+            options.onError?.(sanitizeError(err, secretList));
           }
-          return;
+          if (localAbort.signal.aborted || disposed) break;
+          state = 'reconnecting';
+          const delay = Math.min(baseMs * 2 ** attempt, maxMs);
+          attempt += 1;
+          await sleep(delay, localAbort.signal);
         }
-
-        // Production Socket Mode via @chat-adapter/slack
-        const { sdkChat: chat } = ensureSdk();
-        await chat.initialize();
-        state = 'running';
-        await new Promise<void>((resolve) => {
-          if (localAbort.signal.aborted || disposed) {
-            resolve();
-            return;
-          }
-          localAbort.signal.addEventListener('abort', () => resolve(), { once: true });
-        });
       } catch (err) {
         throw sanitizeError(err, secretList);
       } finally {
@@ -299,13 +260,8 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
 
     async deliver(to, text) {
       try {
-        if (transport) {
-          const { ts } = await transport.postMessage(to.id, text);
-          return { messageRef: ts };
-        }
-        const { sdkSlack: adapter } = ensureSdk();
-        const result = await adapter.postMessage(`slack:${to.id}:`, text);
-        return { messageRef: result.id };
+        const { ts } = await transport.postMessage(to.id, text);
+        return { messageRef: ts };
       } catch (err) {
         throw sanitizeError(err, secretList);
       }
@@ -315,12 +271,7 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
       ? {
           async notify(notice: { text: string }): Promise<void> {
             try {
-              if (transport) {
-                await transport.postMessage(options.noticeDestination!, notice.text);
-                return;
-              }
-              const { sdkSlack: adapter } = ensureSdk();
-              await adapter.postMessage(`slack:${options.noticeDestination!}:`, notice.text);
+              await transport.postMessage(options.noticeDestination!, notice.text);
             } catch (err) {
               throw sanitizeError(err, secretList);
             }
@@ -335,8 +286,7 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
       stopListen?.();
       activeSink = undefined;
       try {
-        await transport?.disconnect?.();
-        await sdkSlack?.disconnect?.();
+        await transport.disconnect?.();
       } catch (err) {
         options.onError?.(sanitizeError(err, secretList));
       }
