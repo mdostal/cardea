@@ -6,6 +6,7 @@ import type { AdapterDescriptor } from '@cardea/conversation';
 import { toyAdapter } from '@cardea/conversation/testing';
 import { ADAPTERS } from '../../src/adapters/index.js';
 import { createProgram } from '../../src/cli/program.js';
+import { openAccountMemory } from '../../src/core/account-memory.js';
 import { coreServices, createReceptionist, initInstance } from '../../src/core/init.js';
 import { type AdapterMechanism, createAdapterMechanism } from '../../src/core/main.js';
 import { receptionistStatus } from '../../src/core/status.js';
@@ -119,6 +120,7 @@ export async function settingsHome(options: SettingsHomeOptions = {}): Promise<S
           ...createSetupServices({ registry: mechanism.registry, open: mechanism.open }),
           ...mechanism.services,
           ...service,
+          accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
           ...options.services?.(),
         },
         env: { CARDEA_HOME: home, CARDEA_TEST: '1' },

@@ -80,7 +80,7 @@ export function detectFormat(fileName: string, text: string, explicit?: ContactI
   return 'csv';
 }
 
-function checkFileSize(fileName: string, text: string): void {
+export function checkFileSize(fileName: string, text: string): void {
   const bytes = Buffer.byteLength(text, 'utf8');
   if (bytes > CONTACT_IMPORT_MAX_BYTES) {
     throw new KnowledgeRefusal(
@@ -113,12 +113,12 @@ const DEFAULT_ALIASES: Readonly<Record<keyof ColumnMap, readonly string[]>> = {
   org: ['org', 'organization', 'organisation', 'company'],
 };
 
-interface RawCsvRecord {
+export interface RawCsvRecord {
   readonly fields: readonly string[];
   readonly rawText: string;
 }
 
-function parseCsvRecords(fileName: string, input: string): RawCsvRecord[] {
+export function parseCsvRecords(fileName: string, input: string): RawCsvRecord[] {
   const text = input.startsWith('\uFEFF') ? input.slice(1) : input;
   const records: RawCsvRecord[] = [];
   let fields: string[] = [];

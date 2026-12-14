@@ -23,7 +23,7 @@ const stateOf = async (id: string): Promise<string> =>
   (await (phone as LivePhone).api('meetings.show', { slug: SLUG, id })).body.data.meeting.state;
 
 describe('a dial-in join in the running service', () => {
-  it('uses what is stored, and survives a settings change', { timeout: 30_000 }, async () => {
+  it('uses what is stored, and survives a settings change', async () => {
     phone = await livePhone();
     const { h, carrier } = phone;
     const set = async (key: string, value: string) => {

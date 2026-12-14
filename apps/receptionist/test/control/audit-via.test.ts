@@ -197,6 +197,51 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       statement: { erased: [], notErased: [], summary: '' },
     },
   },
+  'a2a.peers.add': {
+    input: { slug: 'studio', label: 'Example agent' },
+    output: {
+      receptionist: 'studio',
+      peer: {
+        id: 'peer_0123456789abcdef',
+        state: 'waiting',
+        created_at: '2026-01-01T00:00:00.000Z',
+        rotated_at: null,
+        removed_at: null,
+      },
+      lines: [],
+      next: 'cardea a2a peers list studio',
+    },
+  },
+  'a2a.peers.rotate': {
+    input: { slug: 'studio', peer: 'peer_0123456789abcdef' },
+    output: {
+      receptionist: 'studio',
+      peer: {
+        id: 'peer_0123456789abcdef',
+        state: 'waiting',
+        created_at: '2026-01-01T00:00:00.000Z',
+        rotated_at: null,
+        removed_at: null,
+      },
+      lines: [],
+      next: 'cardea a2a peers list studio',
+    },
+  },
+  'a2a.peers.remove': {
+    input: { slug: 'studio', peer: 'peer_0123456789abcdef' },
+    output: {
+      receptionist: 'studio',
+      peer: {
+        id: 'peer_0123456789abcdef',
+        state: 'removed',
+        created_at: '2026-01-01T00:00:00.000Z',
+        rotated_at: null,
+        removed_at: null,
+      },
+      lines: [],
+      next: 'cardea a2a peers list studio',
+    },
+  },
   'contacts.identities.link': {
     input: { slug: 'studio', phone: '+15555550123', channel: 'channel.test-chat', external_id: 'U0EXAMPLE' },
     output: {
@@ -395,6 +440,23 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'contacts.link': {
     input: { slug: 'studio', email: 'sam@example.com', rel: 'relates_to_operator', value: 'client' },
     output: { contact: CONTACT },
+  },
+  'memory.account.set': {
+    input: { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
+    output: { receptionist: 'studio', contact_id: 'ct_000000000000000000000000', key: 'plan' },
+  },
+  'memory.account.import': {
+    input: {
+      slug: 'studio',
+      file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Pro\n' },
+      dry_run: true,
+    },
+    output: {
+      file: 'accounts.csv',
+      dry_run: true,
+      written: { count: 1, rows: [1] },
+      skipped: { count: 0, rows: [], reasons: {} },
+    },
   },
 };
 

@@ -18,7 +18,7 @@ afterEach(async () => {
 const USER = 'MARKER-user-5102';
 const PASSWORD = 'MARKER-password-7731';
 
-it('the password is a secret', { timeout: 60_000 }, async () => {
+it('the password is a secret', async () => {
   rig = await calendarRig();
   const { setup, server } = rig;
   const account = { username: USER, password: PASSWORD, calendars: [{ id: 'work', name: 'Work' }] };

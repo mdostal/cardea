@@ -119,7 +119,7 @@ describe('recording.state in the running service (UI.59)', () => {
     expect(kept).toContain('Please stop recording.');
     expect(kept).not.toContain('Second thing, off the record.');
     expect(kept).not.toContain('Third thing.');
-  }, 30_000);
+  });
 
   it('a caller stop the carrier never confirms is reported when the call ends (PANT-2420)', async () => {
     const { p, call, relay, states, show } = await talking();
@@ -136,7 +136,7 @@ describe('recording.state in the running service (UI.59)', () => {
     const kept = (await show()).transcript.map((turn) => turn.text);
     expect(kept).toContain('Please stop recording.');
     expect(kept).not.toContain('Second thing, off the record.');
-  }, 30_000);
+  });
 
   it('a start reaches only a live call of its own receptionist, and the CLI and public listener have none', async () => {
     const { p, call, input, id } = await talking();

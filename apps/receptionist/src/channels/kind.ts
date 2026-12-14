@@ -3,6 +3,7 @@
 // says so with one extra property the registry ignores: `channelKind: 'message'`. Anything without
 // it is a live channel and is never connected through `channels`.
 import type { AdapterDescriptor, ChannelKind } from '@cardea/conversation';
+import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ChannelIdentity } from '../contracts/contact.js';
 import type { TextChannelLimits } from './text/limits.js';
 import type { TextAudience, TextRunnerDeps } from './text/runner.js';
@@ -49,4 +50,8 @@ export interface ChannelContext extends Pick<TextRunnerDeps, 'salt' | 'clock' | 
   resolveContact(aliasId: string): string | Promise<string>;
   /** Receives a failure the runner kept going past; never anything a party wrote. */
   onError(error: unknown): void;
+  /** The other agents that may talk to this receptionist, for a channel agents use. */
+  peers?: AgentPeers;
+  /** The address the public listener is reached at from outside, as stored now; undefined without one. */
+  publicAddress?(): Promise<string | undefined>;
 }

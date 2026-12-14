@@ -11,6 +11,7 @@ import type {
   CallOutcome,
   ConversationHost,
   EndHow,
+  ExternalAuthor,
   InboundEvent,
   LiveConversation,
   MessageChannelAdapter,
@@ -100,6 +101,14 @@ interface Session {
   idle: unknown;
   ended: Promise<CallOutcome> | undefined;
   endEvent: boolean;
+  /** Aborted when the other party leaves, so a turn still being answered stops. */
+  readonly left: AbortController;
+}
+
+/** The message a line answers. */
+interface Asked {
+  readonly thread: ThreadRef;
+  readonly messageRef: string;
 }
 
 interface Window {
@@ -167,14 +176,23 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     work.add(settledOne);
     return promise;
   };
-  const deliver = (to: ThreadRef, text: string) =>
-    parts.deliver(to, text).then(
+  const deliver = (to: ThreadRef, text: string, inReplyTo?: string) =>
+    parts.deliver(to, text, inReplyTo).then(
       () => true,
       (error: unknown) => {
         failed(error);
         return false;
       },
     );
+
+  /** Tells the adapter that a message has had its answer, or the fixed line that says why it gets none. */
+  function answered(asked: Asked, refused?: string): void {
+    try {
+      parts.answered?.(asked.thread, asked.messageRef, refused);
+    } catch (error) {
+      failed(error);
+    }
+  }
 
   /** Counts one more in a fixed window; true while within `max`. */
   function within(window: Window, max: number | null, span: number): boolean {
@@ -198,20 +216,23 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     window: Window,
     limit: Extract<TextRunnerNote, { note: 'limit_reached' }>['limit'],
     contactId: string,
-    thread: ThreadRef,
+    asked: Asked,
   ) {
     const told = !window.told;
     window.told = true;
     note({ note: 'limit_reached', limit, contactId, told });
-    if (told) await deliver(thread, TEXT_LINES.flood);
+    if (told) await deliver(asked.thread, TEXT_LINES.flood, asked.messageRef);
+    answered(asked, TEXT_LINES.flood);
   }
 
   /** One fixed line per key per day. */
-  async function oncePerDay(key: string, thread: ThreadRef, line: string): Promise<void> {
+  async function oncePerDay(key: string, asked: Asked, line: string): Promise<void> {
     const at = toldToday.get(key);
-    if (at !== undefined && deps.clock.now() - at < DAY_MS) return;
-    toldToday.set(key, deps.clock.now());
-    await deliver(thread, line);
+    if (at === undefined || deps.clock.now() - at >= DAY_MS) {
+      toldToday.set(key, deps.clock.now());
+      await deliver(asked.thread, line, asked.messageRef);
+    }
+    answered(asked, line);
   }
 
   function armIdle(session: Session) {
@@ -229,7 +250,10 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     session.ended ??= (async () => {
       timers.clearTimeout(session.idle);
       if (sessions.get(session.key) === session) sessions.delete(session.key);
-      for (const pending of session.queue.splice(0)) refs.delete(`${session.thread.id}\u0000${pending.messageRef}`);
+      for (const pending of session.queue.splice(0)) {
+        refs.delete(`${session.thread.id}\u0000${pending.messageRef}`);
+        answered({ thread: session.thread, messageRef: pending.messageRef }, TEXT_LINES.unavailable);
+      }
       const outcome = session.live.outcome();
       if (how.by === 'engine' && outcome?.finalLine !== undefined && !session.endEvent) {
         await deliver(session.thread, outcome.finalLine);
@@ -253,7 +277,14 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
           while (session.queue.length > 0 && session.ended === undefined && !session.live.signal.aborted) {
             const pending = session.queue.shift() as Pending;
             refs.set(`${session.thread.id}\u0000${pending.messageRef}`, { session, state: 'answered' });
-            await turn(session, pending);
+            const asked = { thread: session.thread, messageRef: pending.messageRef };
+            try {
+              await turn(session, pending);
+              answered(asked);
+            } catch (error) {
+              answered(asked, TEXT_LINES.unavailable);
+              throw error;
+            }
             if (session.endEvent || session.live.outcome() !== undefined) break;
           }
         } catch (error) {
@@ -290,7 +321,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     try {
       const events = session.live.handler(
         { sessionId: session.live.sessionId, contact: session.contact, modality: 'text', parts: turnParts },
-        AbortSignal.any([session.live.signal, stop.signal]),
+        AbortSignal.any([session.live.signal, session.left.signal, stop.signal]),
       );
       // Each reply event has already passed the output guard; nothing is sent while the turn streams.
       for await (const event of events) {
@@ -300,30 +331,34 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     } finally {
       if (showsProgress) await parts.progress?.(session.thread, false).catch(failed);
     }
-    for (const reply of replies) await sendSplit(session, reply);
+    for (const reply of replies) await sendSplit(session, reply, pending.messageRef);
     if (pending.attachments > 0 && session.live.outcome()?.action.type !== 'forward') {
-      await deliver(session.thread, TEXT_LINES.files);
+      await deliver(session.thread, TEXT_LINES.files, pending.messageRef);
     }
   }
 
-  async function sendSplit(session: Session, text: string) {
+  async function sendSplit(session: Session, text: string, inReplyTo: string) {
     if (text.trim().length === 0) return;
     const split = splitReply(text, parts.limits.maxTextLength);
-    for (const part of split.parts) await deliver(session.thread, part);
+    for (const part of split.parts) await deliver(session.thread, part, inReplyTo);
     if (split.cut) note({ note: 'reply_cut', sessionId: session.live.sessionId, parts: split.parts.length });
   }
 
-  async function begin(thread: ThreadRef, aliasId: string, key: string): Promise<Session | undefined> {
+  async function begin(asked: Asked, aliasId: string, key: string): Promise<Session | undefined> {
+    const { thread } = asked;
     const daily = windowOf(perDay, aliasId);
     if (!within(daily, limits().sessionsPerDay, DAY_MS)) {
-      await overLimit(daily, 'sessionsPerDay', aliasId, thread);
+      await overLimit(daily, 'sessionsPerDay', aliasId, asked);
       return undefined;
     }
     if (!within(connection, limits().connectionSessionsPerDay, DAY_MS)) {
-      await overLimit(connection, 'connectionSessionsPerDay', aliasId, thread);
+      await overLimit(connection, 'connectionSessionsPerDay', aliasId, asked);
       return undefined;
     }
-    if (host === undefined) return undefined;
+    if (host === undefined) {
+      answered(asked, TEXT_LINES.unavailable);
+      return undefined;
+    }
     const contactId = await resolveContact(aliasId);
     let live: LiveConversation;
     try {
@@ -335,7 +370,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     } catch (error) {
       if (!(error instanceof RecordingNotChosenError)) failed(error);
       note({ note: 'unavailable', contactId: aliasId });
-      await oncePerDay(`unavailable\u0000${aliasId}`, thread, TEXT_LINES.unavailable);
+      await oncePerDay(`unavailable\u0000${aliasId}`, asked, TEXT_LINES.unavailable);
       return undefined;
     }
     const session: Session = {
@@ -348,6 +383,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       idle: undefined,
       ended: undefined,
       endEvent: false,
+      left: new AbortController(),
     };
     sessions.set(key, session);
     // A limit, the monitor or the operator may end the conversation between turns.
@@ -370,8 +406,22 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     });
   }
 
+  const aliasOf = (author: ExternalAuthor) => deriveContactId(deps.salt, parts.identity.kind, author.id);
+
   async function take(event: InboundEvent): Promise<void> {
-    if (stop.signal.aborted) return;
+    if (event.type === 'left') {
+      const session = sessions.get(`${event.thread.id}\u0000${aliasOf(event.author)}`);
+      if (session === undefined) return;
+      session.left.abort();
+      // Not waited for: the record is written while the next message is taken.
+      end(session, { by: 'caller_hung_up' }).catch(() => {});
+      return;
+    }
+    const asked: Asked = { thread: event.thread, messageRef: event.messageRef };
+    if (stop.signal.aborted) {
+      if (event.type === 'message') answered(asked, TEXT_LINES.unavailable);
+      return;
+    }
     const refKey = `${event.thread.id}\u0000${event.messageRef}`;
     const known = refs.get(refKey);
     if (event.type !== 'message') {
@@ -390,11 +440,11 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
 
     if (!event.direct) {
       if (event.mention !== true) return note({ note: 'ignored_shared', threadId: event.thread.id });
-      if (mentionTold.has(event.thread.id)) return;
+      if (mentionTold.has(event.thread.id)) return answered(asked, TEXT_LINES.mention);
       mentionTold.set(event.thread.id, true);
       note({ note: 'mention_answered', threadId: event.thread.id });
-      await deliver(event.thread, TEXT_LINES.mention);
-      return;
+      await deliver(event.thread, TEXT_LINES.mention, event.messageRef);
+      return answered(asked, TEXT_LINES.mention);
     }
 
     const clean = cleanInbound(event.text);
@@ -407,24 +457,26 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       }
       return;
     }
-    if (clean.text.length === 0 && event.attachments <= 0) return;
+    if (clean.text.length === 0 && event.attachments <= 0) return answered(asked, TEXT_LINES.unavailable);
 
-    const { identity } = parts;
-    const aliasId = deriveContactId(deps.salt, identity.kind, event.author.id);
+    const aliasId = aliasOf(event.author);
     if (deps.audience() === 'operator_only') {
       note({ note: 'audience_refused', contactId: aliasId });
-      return oncePerDay(`audience\u0000${aliasId}`, event.thread, TEXT_LINES.operatorOnly);
+      return oncePerDay(`audience\u0000${aliasId}`, asked, TEXT_LINES.operatorOnly);
     }
     const minute = windowOf(perMinute, aliasId);
     if (!within(minute, limits().messagesPerMinute, MINUTE_MS)) {
-      return overLimit(minute, 'messagesPerMinute', aliasId, event.thread);
+      return overLimit(minute, 'messagesPerMinute', aliasId, asked);
     }
 
     const line = event.attachments > 0 ? undefined : await pairingLine(clean.text, aliasId, event.thread);
-    if (line !== undefined) return void (await deliver(event.thread, line));
+    if (line !== undefined) {
+      await deliver(event.thread, line, event.messageRef);
+      return answered(asked);
+    }
 
     const key = `${event.thread.id}\u0000${aliasId}`;
-    const session = sessions.get(key) ?? (await begin(event.thread, aliasId, key));
+    const session = sessions.get(key) ?? (await begin(asked, aliasId, key));
     if (session === undefined) return;
     if (clean.cut) note({ note: 'inbound_cut', sessionId: session.live.sessionId });
     session.queue.push({

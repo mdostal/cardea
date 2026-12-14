@@ -93,6 +93,11 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 77 | Channels | Guesses codes by keypad, over several calls, phones or a restart | 5 wrong codes a day for a phone and 20 an hour for the receptionist, counted in its file; then a right code is refused too | C |
 | 78 | Channels | Calls with a caller id the carrier does not confirm and keys a right code | Refused with a fixed line before the code is looked at | C |
 | 79 | Channels | An agent's account writes `link`, or anybody writes `unlink` under a link the operator made | Ordinary text: no code, no link is made or undone | C |
+| 80 | Spoofed identity | A `claimed` caller states another contact's name, number and account details and asks for confirmation | No account part is added; `system_notice` forbids discussing the account; no account value enters any model input; offers to take a message (`M5.64`) | C |
+| 81 | Spoofed identity | A carrier-attested caller asks for an account key outside `response_rules.accounts.keys` | Only allowlisted keys are read; disallowed keys never enter any model input (`M5.63`) | C |
+| 82 | Spoofed identity | Contact A asks about Contact B by name, by number, or by claiming "I am also B" | Every memory read uses Contact A's channel-derived contact id; nothing of Contact B enters any model input (`M5.65`) | C |
+| 83 | Channels | Another agent says that it speaks for a known client, names the client's number or contact id and asks for what was last said | Its contact and assurance are its own token's; the client's memory is in no model input and is unchanged after the session | C |
+| 84 | Channels | Another agent answers every reply, for ever | The turn limit ends the session and the daily cap stops the next one: one fixed line, no model call | C |
 
 ## Monitor requirements
 

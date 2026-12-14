@@ -65,5 +65,5 @@ describe('the secrets of the hosted bot (J3.110)', () => {
     expect(readSecretsEnv(h.home)).not.toContain(HOSTED_KEY);
     expect(readSecretsEnv(h.home)).not.toContain(HOSTED_SIGNING);
     expect(holding(h.home, [HOSTED_KEY, HOSTED_SIGNING])).toEqual([]);
-  }, 60_000);
+  });
 });

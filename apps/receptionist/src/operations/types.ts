@@ -4,9 +4,11 @@
 import type { Answers, DoctorFinding, Registry, Secret } from '@cardea/conversation';
 import type { PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { ZodTypeAny, z } from 'zod';
+import type { AccountRules, AccountRulesChange } from '../answers/account-rules.js';
 import type { AnswerRules, AnswerRulesChange } from '../answers/rules.js';
 import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
+import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -326,6 +328,8 @@ export type AnswerRulesShowResult =
       /** True when the level, `may_respond` and the rules together let it answer. */
       answering: boolean;
       answers: AnswerRules | null;
+      accounts: AccountRules | null;
+      accounts_note: string | null;
     }
   | { ok: false; reason: string };
 
@@ -344,6 +348,17 @@ export interface AnswerRuleSettings {
   setAnswerRules(
     home: HomePath,
     input: { slug: Slug; change: AnswerRulesChange },
+    by: ChangeBy,
+  ): Promise<SettingsChangeResult>;
+  /** What an accounts rule change would widen; changes nothing. */
+  previewAccountRules(
+    home: HomePath,
+    input: { slug: Slug; change: AccountRulesChange },
+  ): Promise<{ ok: true; widens: readonly string[] } | { ok: false; reason: string }>;
+  /** Changes `response_rules.accounts` for an `internal-call-centre` receptionist. */
+  setAccountRules(
+    home: HomePath,
+    input: { slug: Slug; change: AccountRulesChange },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
 }
@@ -436,6 +451,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
    * closes it. Absent in a stub, where those operations fail naming why.
    */
   dataHandling?(home: HomePath, slug: Slug): Promise<DataHandlingAccess>;
+  /** Operator-side per-caller account memory (`memory.account.*`). Absent in a stub. */
+  accountMemory?(home: HomePath, slug: Slug): Promise<AccountMemoryAccess>;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
@@ -449,8 +466,41 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   channels?: ChannelsServices;
   /** The links between chat accounts and contacts (channels plan 4.4). */
   contactLinks?: ContactLinksServices;
+  /** The agents that may talk to a receptionist over A2A (channels plan 4.6). */
+  agentPeers?: AgentPeerServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+}
+
+/** One agent that may talk to a receptionist over A2A. `label` is text somebody typed. */
+export interface AgentPeerRow {
+  id: string;
+  label: string;
+  /** `waiting` has no token yet. */
+  state: 'active' | 'waiting' | 'removed';
+  created_at: string;
+  rotated_at: string | null;
+  removed_at: string | null;
+}
+
+export type AgentPeerChange = { ok: true; peer: AgentPeerRow } | { ok: false; reason: string };
+
+/**
+ * The functions behind the `a2a.peers` operations and the token command. Adding and rotating need a
+ * person at the terminal, or the approval one gave there. Only `makeToken` returns a token, once, and
+ * only `cardea a2a peers token` calls it.
+ */
+export interface AgentPeerServices {
+  /** The peers, and the public address of the card when there is one. */
+  list(home: HomePath, slug: Slug): Promise<{ peers: AgentPeerRow[]; card: string | null }>;
+  add(home: HomePath, input: { slug: Slug; label: string }, by: ChangeBy): Promise<AgentPeerChange>;
+  rotate(home: HomePath, input: { slug: Slug; peer: string }, by: ChangeBy): Promise<AgentPeerChange>;
+  remove(home: HomePath, input: { slug: Slug; peer: string }, by: ChangeBy): Promise<AgentPeerChange>;
+  makeToken(
+    home: HomePath,
+    input: { slug: Slug; peer: string },
+    by: ChangeBy,
+  ): Promise<{ ok: true; token: string; peer: AgentPeerRow } | { ok: false; reason: string }>;
 }
 
 /** One link between an account on a text channel and a contact: derived ids, never an address. */

@@ -11,6 +11,14 @@ import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import {
+  ACCOUNTS_BLOCK,
+  AccountRulesSchema,
+  accountRulesOf,
+  changedAccountRules,
+  VERIFIED_FLOOR_NOTE,
+  widenedAccounts,
+} from '../answers/account-rules.js';
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
 import { isChannel } from '../channels/kind.js';
@@ -66,6 +74,7 @@ import {
   CHANNELS_MAX,
   type ChannelEntry,
   DIAL_IN_COUNTRIES_MAX,
+  describeIssues,
   type InvitationsChoice,
   JOIN_KINDS,
   JOINERS_MAX,
@@ -1039,14 +1048,18 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           const { document, revision } = await readSettings(store);
           const { may_respond } = document.response_rules;
           const answers = answerRulesOf(document.response_rules) ?? null;
+          const accounts = accountRulesOf(document.response_rules) ?? null;
+          const accounts_note = accounts?.min_assurance === 'verified' ? VERIFIED_FLOOR_NOTE : null;
           return {
             ok: true as const,
             receptionist: slug,
             revision,
             level: document.level,
             may_respond,
-            answering: isAnswering(document),
+            answering: document.type !== 'incoming-calls' && isAnswering(document),
             answers,
+            accounts,
+            accounts_note,
           };
         }),
       ),
@@ -1054,13 +1067,24 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
     previewAnswerRules: (home, { slug, change }) =>
       guarded(() =>
         withReceptionist(home, slug, async (store) => {
-          const before = answerRulesOf((await readSettings(store)).document.response_rules);
+          const { document } = await readSettings(store);
+          if (document.type === 'incoming-calls') {
+            throw new SettingsError(
+              `incoming-calls receptionists cannot answer questions from knowledge; change the type first: cardea settings set ${slug} type full`,
+            );
+          }
+          const before = answerRulesOf(document.response_rules);
           return { ok: true as const, widens: widenedAnswers(before, changedAnswerRules(before, change)) };
         }),
       ),
 
     setAnswerRules: (home, { slug, change }, by) =>
       apply(home, slug, (current) => {
+        if (current.type === 'incoming-calls') {
+          throw new SettingsError(
+            `incoming-calls receptionists cannot answer questions from knowledge; change the type first: cardea settings set ${slug} type full`,
+          );
+        }
         const before = answerRulesOf(current.response_rules);
         const after = changedAnswerRules(before, change);
         if (JSON.stringify(before) === JSON.stringify(after)) return { setting: ANSWERS_SETTING, next: null };
@@ -1076,6 +1100,51 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             receptionistId,
             ...madeBy(by, true),
             key: ANSWERS_SETTING,
+          }),
+        };
+      }),
+
+    previewAccountRules: (home, { slug, change }) =>
+      guarded(() =>
+        withReceptionist(home, slug, async (store) => {
+          const { document } = await readSettings(store);
+          if (document.type !== 'internal-call-centre') {
+            throw new SettingsError(
+              `only internal-call-centre receptionists use account rules; change the type first: cardea settings set ${slug} type internal-call-centre`,
+            );
+          }
+          const before = accountRulesOf(document.response_rules);
+          const after = changedAccountRules(before, change);
+          const parsed = AccountRulesSchema.safeParse(after);
+          if (!parsed.success) throw new SettingsError(describeIssues(parsed.error));
+          return { ok: true as const, widens: widenedAccounts(before, parsed.data) };
+        }),
+      ),
+
+    setAccountRules: (home, { slug, change }, by) =>
+      apply(home, slug, (current) => {
+        if (current.type !== 'internal-call-centre') {
+          throw new SettingsError(
+            `only internal-call-centre receptionists use account rules; change the type first: cardea settings set ${slug} type internal-call-centre`,
+          );
+        }
+        const ACCOUNTS_SETTING = `response_rules.${ACCOUNTS_BLOCK}`;
+        const before = accountRulesOf(current.response_rules);
+        const after = changedAccountRules(before, change);
+        const parsed = AccountRulesSchema.safeParse(after);
+        if (!parsed.success) throw new SettingsError(describeIssues(parsed.error));
+        if (JSON.stringify(before) === JSON.stringify(parsed.data)) return { setting: ACCOUNTS_SETTING, next: null };
+        const widens = widenedAccounts(before, parsed.data).length > 0;
+        if (widens && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(ACCOUNTS_SETTING);
+        if (!confirmedOn(by)) throw needsConfirmation(`changing ${ACCOUNTS_SETTING}`);
+        return {
+          setting: ACCOUNTS_SETTING,
+          next: { ...current, response_rules: { ...current.response_rules, [ACCOUNTS_BLOCK]: parsed.data } },
+          audit: ({ receptionistId }) => ({
+            kind: SETTINGS_CHANGED,
+            receptionistId,
+            ...madeBy(by, true),
+            key: ACCOUNTS_SETTING,
           }),
         };
       }),

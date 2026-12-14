@@ -12,6 +12,8 @@ export const unusedSettingsServices: SettingsServices & AnswerRuleSettings = {
   showAnswerRules: unused,
   previewAnswerRules: unused,
   setAnswerRules: unused,
+  previewAccountRules: unused,
+  setAccountRules: unused,
 };
 
 export const unusedSetupServices: Pick<OperationServices, 'initInstance' | 'createReceptionist' | 'settingsWizard'> = {

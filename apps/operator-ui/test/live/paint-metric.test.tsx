@@ -36,5 +36,5 @@ describe('live panel metric', () => {
     console.info(`ui.live_event_to_paint_ms p95=${p95.toFixed(2)} n=${COUNT} target=${TARGET_MS}`);
     expect(times).toHaveLength(COUNT);
     if (ENFORCE) expect(p95).toBeLessThan(TARGET_MS);
-  }, 30_000);
+  });
 });

@@ -46,4 +46,4 @@ it('the feed address is a secret', async () => {
   } finally {
     await rig.close();
   }
-}, 60_000);
+});

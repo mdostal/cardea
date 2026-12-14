@@ -42,7 +42,7 @@ import type {
 import { meetingDialDoctorFindings } from '../phone/meeting-dial.js';
 import { createPhoneSetup } from '../phone/setup.js';
 import { phoneDoctorFindings } from '../phone/setup-state.js';
-import { storedPhoneWiring } from '../phone/stored.js';
+import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
@@ -58,6 +58,7 @@ import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { readTunnelStatus } from '../tunnel/status.js';
 import { createSetupServices } from '../wizard/setup.js';
+import { openAccountMemory } from './account-memory.js';
 import {
   type AdapterCoreOptions,
   type ChooseAdapter,
@@ -70,6 +71,7 @@ import {
   secretHeld,
   withFixedSecrets,
 } from './adapters.js';
+import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
@@ -180,7 +182,8 @@ export function instanceServices(
   // The settings services check an adapter choice against this mechanism's registry.
   const settingsServices = createSettingsServices({ registry: mechanism.registry });
   const { showSettings, setSetting, setAdapter, showInstallSettings, setInstallSetting } = settingsServices;
-  const { showAnswerRules, previewAnswerRules, setAnswerRules } = settingsServices;
+  const { showAnswerRules, previewAnswerRules, setAnswerRules, previewAccountRules, setAccountRules } =
+    settingsServices;
   // The phone path's staged effects: the number found or bought is written into the receptionist's
   // own adapter settings, through the same audited change every other settings change takes.
   const phone = createPhoneSetup({
@@ -235,6 +238,7 @@ export function instanceServices(
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
+    accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
@@ -244,6 +248,8 @@ export function instanceServices(
     showAnswerRules,
     previewAnswerRules,
     setAnswerRules,
+    previewAccountRules,
+    setAccountRules,
     // Without the running side: a change here is read by the running service within seconds.
     channels: createChannelsServices({
       registry: mechanism.registry,
@@ -251,6 +257,7 @@ export function instanceServices(
       open: (home) => mechanism.open(home),
     }),
     contactLinks: createContactLinksServices({ registry: mechanism.registry }),
+    agentPeers: createAgentPeerServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,
@@ -292,6 +299,8 @@ export function instanceServices(
             open: (h) => mechanism.open(h),
           })),
         );
+        // Other agents reach a receptionist at the public address only, with a token.
+        findings.push(...(await agentChannelFindings(home)));
         // Public knowledge is a copy of the entries; one that differs is dropped when it is read.
         findings.push(...(await publicKnowledgeFindings(home)));
       } catch (error) {
@@ -420,6 +429,8 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
             return { channels: document.channels ?? [], text: textLimitsOf(document) };
           },
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
+          peers: (slug) => createAgentPeers(home, slug),
+          publicAddress: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
           warn: warnFor,
         });
   const meetings = createLiveMeetings({
