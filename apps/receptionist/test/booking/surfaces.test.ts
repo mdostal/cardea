@@ -37,7 +37,7 @@ function fakeApprovals(): { port: ApprovalsPort; requests: PendingApproval[] } {
 
 describe('D4.18 booking.mode requires pending approval over API and MCP', () => {
   it('marks booking.mode as a protected setting', () => {
-    expect(protectedBlockOf('booking.mode')).toBe('booking');
+    expect(protectedBlockOf('booking.mode')).toBe('booking_settings');
   });
 
   it('creates a pending approval when an API client sets booking.mode', async () => {

@@ -470,7 +470,7 @@ export interface BookingSettings {
 }
 
 /** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
-export function bookingOf(document: Pick<SettingsDocument, 'booking'>): BookingSettings {
+export function bookingOf(document: { booking?: z.infer<typeof booking> }): BookingSettings {
   const stored = document.booking ?? {};
   return {
     mode: stored.mode ?? 'hold',

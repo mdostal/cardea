@@ -86,7 +86,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     'Change whether people can link their own chat account to their own phone, with a code they write for and key on a call; the two are then one contact, with one memory.',
   meetings:
     'Change which meetings this receptionist joins, the ways it joins them, what they may cost, or whether their audio is recorded.',
-  booking:
+  booking_settings:
     'Change whether this receptionist offers times and books appointments on its own, which event type it books, or its booking limits.',
 };
 

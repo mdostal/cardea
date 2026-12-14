@@ -397,6 +397,63 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       meetings: { held: 1 },
     },
   },
+  'booking.approve': {
+    input: { slug: 'studio', id: 'bk_000000000001' },
+    output: {
+      booking: {
+        id: 'bk_000000000001',
+        event_type_id: '101',
+        slot_start: '2026-12-15T10:00:00.000Z',
+        slot_end: null,
+        state: 'booked',
+        provider_booking_id: 'cal_bk_1',
+        attendee_time_zone: 'UTC',
+        created_at: '2026-12-14T10:00:00.000Z',
+        updated_at: '2026-12-14T10:05:00.000Z',
+        attendee_name: 'Alex Example',
+        attendee_email: 'alex@example.com',
+        note: null,
+      },
+    },
+  },
+  'booking.refuse': {
+    input: { slug: 'studio', id: 'bk_000000000001' },
+    output: {
+      booking: {
+        id: 'bk_000000000001',
+        event_type_id: '101',
+        slot_start: '2026-12-15T10:00:00.000Z',
+        slot_end: null,
+        state: 'refused',
+        provider_booking_id: null,
+        attendee_time_zone: 'UTC',
+        created_at: '2026-12-14T10:00:00.000Z',
+        updated_at: '2026-12-14T10:05:00.000Z',
+        attendee_name: 'Alex Example',
+        attendee_email: 'alex@example.com',
+        note: null,
+      },
+    },
+  },
+  'booking.cancel': {
+    input: { slug: 'studio', id: 'bk_000000000001' },
+    output: {
+      booking: {
+        id: 'bk_000000000001',
+        event_type_id: '101',
+        slot_start: '2026-12-15T10:00:00.000Z',
+        slot_end: null,
+        state: 'cancelled',
+        provider_booking_id: 'cal_bk_1',
+        attendee_time_zone: 'UTC',
+        created_at: '2026-12-14T10:00:00.000Z',
+        updated_at: '2026-12-14T10:05:00.000Z',
+        attendee_name: 'Alex Example',
+        attendee_email: 'alex@example.com',
+        note: null,
+      },
+    },
+  },
   'meetings.joiners.add': {
     input: { slug: 'studio', adapter: 'channel.test-meet' },
     output: {

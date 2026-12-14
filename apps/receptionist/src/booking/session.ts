@@ -15,7 +15,6 @@ import {
   systemNotice,
 } from '@cardea/conversation';
 import { type BookingAdapter, BookingError, type BookingSlot } from '../contracts/booking.js';
-import type { BookingSettings } from '../settings/schema.js';
 import {
   formatBookedLine,
   formatHeldLine,
@@ -26,6 +25,14 @@ import {
 } from './format.js';
 import type { BookingStore } from './store.js';
 
+export interface BookingSessionSettings {
+  mode: 'off' | 'hold' | 'book';
+  event_type?: string;
+  days_ahead: number;
+  daily_limit: number;
+  time_zone: string;
+}
+
 export interface OfferedOption {
   optionId: string;
   slot: BookingSlot;
@@ -35,7 +42,7 @@ export interface OfferedOption {
 export interface BookingSessionOptions {
   adapter: BookingAdapter;
   store: BookingStore;
-  settings: BookingSettings;
+  settings: BookingSessionSettings;
   contact: ContactRef;
   /** Caller's IANA time zone when known; otherwise operator's `settings.time_zone` is used and said so. */
   callerTimeZone?: string;
