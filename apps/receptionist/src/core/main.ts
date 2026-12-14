@@ -77,6 +77,7 @@ import { createContactLinksServices } from './contact-links.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
 import { type AdapterFinding, runDoctor } from './doctor.js';
 import {
+  closeCoreStores,
   coreServices,
   createCallRecordsService,
   isInitialised,
@@ -670,6 +671,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         await connected?.close();
         await closePublicSide();
         journal.close();
+        await Promise.all([records.close(home), closeCoreStores(home)]);
       })();
       return closing;
     },

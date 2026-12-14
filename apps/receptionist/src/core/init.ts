@@ -752,24 +752,27 @@ export async function listReceptionists(home: HomePath): Promise<ReceptionistSum
 
 /**
  * One receptionist's messages and call records (s1-call-records-ops), and its public knowledge. The
- * registry and the receptionist handles of a home stay open for the life of the process, one set per
- * home, and only the named receptionist's own file is opened (D10).
+ * registry and the receptionist handles of a home stay open until `close`, one set per home, and only
+ * the named receptionist's own file is opened (D10).
  */
 export function createCallRecordsService(): Pick<OperationServices, 'callRecords'> & {
   publicKnowledge(home: HomePath, slug: Slug): Promise<PublicKnowledgeReader>;
   /** Says which receptionist's public knowledge is not what its entries give; with `fix`, rebuilds each. */
   publicKnowledgeFindings(home: HomePath, opts?: { fix?: boolean }): Promise<DoctorFinding[]>;
+  /** Closes the home's handles; the next call opens them again. */
+  close(home: HomePath): Promise<void>;
 } {
-  const homes = new Map<HomePath, Promise<ReceptionistStores>>();
-  const storesOf = (home: HomePath): Promise<ReceptionistStores> => {
-    if (!isInitialised(home)) return Promise.reject(new Error(notInitialised(home)));
-    let stores = homes.get(home);
-    if (stores === undefined) {
-      stores = openSystemStore(home).then((registry) => new ReceptionistStores(home, registry));
-      homes.set(home, stores);
-      stores.catch(() => homes.delete(home));
+  type Opened = { registry: SystemStore; stores: ReceptionistStores };
+  const homes = new Map<HomePath, Promise<Opened>>();
+  const storesOf = async (home: HomePath): Promise<ReceptionistStores> => {
+    if (!isInitialised(home)) throw new Error(notInitialised(home));
+    let opened = homes.get(home);
+    if (opened === undefined) {
+      opened = openSystemStore(home).then((registry) => ({ registry, stores: new ReceptionistStores(home, registry) }));
+      homes.set(home, opened);
+      opened.catch(() => homes.delete(home));
     }
-    return stores;
+    return (await opened).stores;
   };
   return {
     callRecords: async (home, slug) => callRecordsFromStores(await storesOf(home))(slug),
@@ -809,10 +812,23 @@ export function createCallRecordsService(): Pick<OperationServices, 'callRecords
       }
       return findings;
     },
+    async close(home) {
+      const opened = await homes.get(home)?.catch(() => undefined);
+      homes.delete(home);
+      await opened?.stores.closeAll();
+      await opened?.registry.close();
+    },
   };
 }
 
 const records = createCallRecordsService();
+
+/**
+ * Closes what the functions of `coreServices` hold open for a home. The service does it as it stops: the
+ * last connection of a database to close folds its write-ahead log into it, and until then deleted text,
+ * such as the link of a meeting that is over, can still be read in that log.
+ */
+export const closeCoreStores = (home: HomePath): Promise<void> => records.close(home);
 
 /** The `doctor` findings about public knowledge. */
 export const { publicKnowledgeFindings } = records;
