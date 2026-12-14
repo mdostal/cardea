@@ -21,6 +21,9 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     message_id: outcome.kind === 'message_taken' ? outcome.messageId : null,
     recording_state: 'on',
     recording_mode: 'transcript_only',
+    path: 'phone',
+    meeting_id: null,
+    leave_reason: null,
   };
 }
 
