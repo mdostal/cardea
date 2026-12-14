@@ -34,7 +34,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import type { TypeId } from '../settings/schema.js';
+import { mentionFirstOf, type TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -375,6 +375,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
         memory,
+        mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
         clock,
         newId: () => `c${clock.now().toString(36)}${(++nextId).toString(36)}${randomSuffix()}`,
         outcomeSink,

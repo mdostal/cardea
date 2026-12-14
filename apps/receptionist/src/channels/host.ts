@@ -70,6 +70,8 @@ export interface ConversationHostDeps {
   accounts?: AccountsProvider;
   /** Returns the receptionist's type id; consulted via `behaviourOf` to decide knowledge behaviour. */
   receptionistType?(): Promise<ReceptionistTypeId>;
+  /** `memory.mention_first` as stored now: whether it may speak of an earlier conversation first. Absent: it waits. */
+  mentionFirst?(): Promise<boolean>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
   clock: Clock;
@@ -172,7 +174,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               }
               return parts;
             };
-      const policy = makePolicy(effective, answering);
+      const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
+      const policy = makePolicy(effective, mentionFirst ? { ...answering, mentionFirst } : answering);
       const rules = policy.rules();
       const sessionId = deps.newId();
       // First: an unanswered recording question refuses the session before anything is built.

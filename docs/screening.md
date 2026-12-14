@@ -32,10 +32,11 @@ Every receptionist runs with the same fixed rules, shipped in the code and versi
 - asks what the caller wants passed on, and how to reach them, before it takes a message, because taking a message ends the call;
 - takes a message when the caller has not answered the same question after three tries;
 - does not tell a caller that they do not fit, or why;
+- may tell a caller, when they ask, what they themselves said or were told before, as something it noted, and only a caller whose number the carrier vouches for ([memory.md](memory.md#what-may-be-said-from-memory));
 - carries on screening when the caller asks for the recording to stop: code stops it and says so;
 - has only three actions: put the caller through to one of the operator's targets, take a message, or end the call.
 
-The rules of a receptionist that answers questions are a second version of this text, with the answering sentences in place of the one about prices and availability. With answering off, the text is the first version unchanged.
+The rules of a receptionist that answers questions are a second version of this text, with the answering sentences in place of the one about prices and availability. With answering off, the text is the first version unchanged. Letting it bring up an earlier conversation by itself (`memory.mention_first`) is a third version, with one sentence in place of another.
 
 When no forward target is configured, the rules do not mention putting anyone through at all: the receptionist only takes messages.
 
