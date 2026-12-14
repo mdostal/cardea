@@ -1,11 +1,11 @@
-// The pinned livekit-server release for the local voice runtime, fetched by the wizard with the tunnel's
+// The pinned livekit-server release for the local voice runtime, fetched by `cardea talk --voice` on first use with the tunnel's
 // pinned-checksum mechanism (`src/tunnel/binary.ts`). Verified at build time (2026-12-12) against
 // https://github.com/livekit/livekit/releases/tag/v1.14.0: each asset was downloaded and hashed locally, the
 // hash matched the digest GitHub publishes for it, and the `livekit-server` binary inside was hashed too.
 // The release is Apache-2.0.
 //
-// LiveKit publishes no macOS release asset (none in the last thirty releases); on macOS the operator points
-// the `serverBinary` setting at a livekit-server installed another way, and the doctor checks that path.
+// LiveKit publishes no macOS release asset (none in the last thirty releases); on macOS the operator sets
+// CARDEA_LIVEKIT_SERVER to a livekit-server installed another way, and the doctor checks that path.
 import type { CloudflaredPins } from '../../../tunnel/pins.js';
 
 const VERSION = '1.14.0';
@@ -14,7 +14,7 @@ export const LIVEKIT_SERVER_PINS: CloudflaredPins = {
   version: VERSION,
   binaryName: 'livekit-server',
   purpose: 'fetch the local voice server',
-  alternative: 'Install livekit-server yourself and set the voice runtime setting serverBinary to its path.',
+  alternative: 'Install livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path.',
   url: (asset) => `https://github.com/livekit/livekit/releases/download/v${VERSION}/${asset}`,
   assets: {
     'linux-x64': {

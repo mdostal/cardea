@@ -100,11 +100,10 @@ describe('LiveKit runtime descriptor', () => {
     );
 
     const fresh = home();
-    // No binary and no key: two failures, each naming the fix.
+    // No binary yet: a note, since the voice page fetches it. No key: a failure naming the fix.
     let findings = await descriptor.doctor(doctorContext(fresh.dir, []));
-    expect(findings.map((f) => f.level)).toEqual(['fail', 'fail']);
-    expect(findings[0]?.message).toMatch(/not installed/);
-    expect(findings[0]?.fix).toMatch(/set CARDEA_LIVEKIT_SERVER/);
+    expect(findings.map((f) => f.level)).toEqual(['note', 'fail']);
+    expect(findings[0]?.message).toMatch(/not installed yet; cardea talk --voice downloads it/);
     expect(findings[1]?.fix).toMatch(/`cardea settings wizard front-desk voice_runtime`/);
 
     // A binary whose hash does not match.

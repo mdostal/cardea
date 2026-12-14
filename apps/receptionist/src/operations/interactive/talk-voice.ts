@@ -6,7 +6,7 @@
 // The screening config and the model come from `--config <file>` and the CARDEA_TALK_* environment, as
 // for a typed session. The speech key comes from OPENAI_API_KEY in the environment, never from a flag.
 // The server binary is CARDEA_LIVEKIT_SERVER when set (an absolute path; LiveKit publishes no macOS
-// release), otherwise the pinned livekit-server under the home.
+// release), otherwise the pinned livekit-server under the home, fetched on first use.
 import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { LlmAdapter } from '@cardea/conversation';
@@ -21,7 +21,9 @@ import { resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
 import { parseSlug } from '../../store/slug.js';
-import { binaryPath } from '../../tunnel/binary.js';
+import { ensureBinary } from '../../tunnel/binary.js';
+import type { Fetcher } from '../../tunnel/check.js';
+import type { CloudflaredPins } from '../../tunnel/pins.js';
 import { TALK_LIMITS, TalkError, talkModelFromEnv } from './talk.js';
 
 export interface TalkVoiceOptions {
@@ -43,22 +45,47 @@ export interface TalkVoiceIo {
   port?: number;
 }
 
-/** The livekit-server to run: CARDEA_LIVEKIT_SERVER, or the pinned one under the home. */
-export function voiceServerBinary(env: NodeJS.ProcessEnv, home: string): string {
+/** Where the server is fetched for and with what; a test names its own. */
+export interface VoiceServerSeams {
+  platform?: NodeJS.Platform;
+  arch?: string;
+  pins?: CloudflaredPins;
+  fetcher?: Fetcher;
+  signal?: AbortSignal;
+  write?(line: string): void;
+}
+
+/**
+ * The livekit-server to run: CARDEA_LIVEKIT_SERVER, or the pinned one under the home. The pinned one is
+ * fetched the first time, and again when the installed file is not the pinned one; nothing is written
+ * before its SHA-256 matches. With CARDEA_LIVEKIT_SERVER set nothing is ever fetched.
+ */
+export async function voiceServerBinary(
+  env: NodeJS.ProcessEnv,
+  home: string,
+  seams: VoiceServerSeams = {},
+): Promise<string> {
   const configured = env.CARDEA_LIVEKIT_SERVER;
   if (configured !== undefined && configured !== '') {
     if (!isAbsolute(configured)) throw new TalkError('CARDEA_LIVEKIT_SERVER must be an absolute path');
     if (!existsSync(configured)) throw new TalkError(`cardea talk --voice: no livekit-server at ${configured}`);
     return configured;
   }
-  const pinned = binaryPath(home, LIVEKIT_SERVER_PINS);
-  if (!existsSync(pinned)) {
-    throw new TalkError(
-      `cardea talk --voice needs livekit-server ${LIVEKIT_SERVER_PINS.version} at ${pinned}, or install ` +
-        'livekit-server yourself and set CARDEA_LIVEKIT_SERVER to its absolute path',
-    );
-  }
-  return pinned;
+  const { platform = process.platform, arch = process.arch, pins = LIVEKIT_SERVER_PINS, fetcher = fetch } = seams;
+  const write = seams.write ?? (() => undefined);
+  const installed = await ensureBinary({
+    platform,
+    arch,
+    home,
+    pins,
+    fetcher: (url, init) => {
+      write(`Downloading livekit-server ${pins.version}, the local voice server; this happens once.`);
+      const { signal } = seams;
+      return fetcher(url, { signal: signal === undefined ? init.signal : AbortSignal.any([init.signal, signal]) });
+    },
+  });
+  if (installed.downloaded) write(`It matches its SHA-256 and is at ${installed.path}.`);
+  return installed.path;
 }
 
 /** Runs the voice page until the signal aborts or the server or worker ends; returns every outcome. */
@@ -86,8 +113,18 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
       `cardea talk --voice needs a speech key: set ${SPEECH_KEY_SECRET} in the environment (an OpenAI API key)`,
     );
   }
-  const serverBinary = io.serverBinary ?? voiceServerBinary(io.env, resolveHome({ flag: opts.home, env: io.env }));
+  // The model is checked first: a missing one costs no download.
   const { llm, secrets, names } = io.llm ? { llm: io.llm, secrets: [], names: [] } : talkModelFromEnv(io.env);
+  const home = resolveHome({ flag: opts.home, env: io.env });
+  let serverBinary: string;
+  try {
+    serverBinary =
+      io.serverBinary ??
+      (await voiceServerBinary(io.env, home, { signal: io.signal, write: (line) => io.write(line) }));
+  } catch (error) {
+    if (io.signal.aborted) return []; // Ctrl-C during the download
+    throw error;
+  }
 
   const clock = { now: () => Date.now() };
   // The speech key is a secret like the model's: the guard keeps both out of replies.
