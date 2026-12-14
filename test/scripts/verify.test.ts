@@ -19,6 +19,7 @@ const STEPS = [
   'run docs-check',
   'run smoke',
   'run smoke:service',
+  'run acceptance:memory',
   'run container:check',
   'run audit:check',
   'run release:dry-run',

@@ -281,6 +281,55 @@ The page calls four operations, also on the CLI as `cardea talk-session start <s
 
 `cardea start` does not open the voice page yet: the start hook (`src/channels/local/voice-start-hook.ts`) is built, and joins once `cardea start` opens receptionists with their conversation hosts.
 
+## Give your receptionist knowledge
+
+A new receptionist knows only its brand and whom to put through. These steps let it answer "when are you open?" from words you wrote, for a receptionist of type `full` or `internal-call-centre` (`incoming-calls` never answers questions: [`docs/receptionist-types.md`](docs/receptionist-types.md)).
+
+1. Write what it may know in a file. An entry without `public: true` is for you alone.
+
+   ```yaml
+   version: 1
+   entries:
+     - id: opening-hours
+       kind: faq
+       title: Opening hours
+       body: Weekdays, nine to five.
+       public: true
+     - id: similar-work
+       kind: info
+       title: Similar work
+       body: Has worked on product launches for small teams.
+       tags: [experience]
+       public: true
+     - id: alarm
+       kind: info
+       title: Alarm
+       body: The alarm is set at six.
+   ```
+
+2. Import it and read what a caller could hear. The import shows the text of every public entry and asks you, at the terminal; `--yes` does not stand in for you.
+
+   ```sh
+   cardea knowledge import studio knowledge.yaml --dry-run
+   cardea knowledge import studio knowledge.yaml
+   cardea knowledge public studio
+   ```
+
+3. Let it answer. Each is asked again, because each lets callers hear more.
+
+   ```sh
+   cardea settings set studio level responding
+   cardea settings rules set studio answers --sources faq,offer,info --never-say "home address"
+   cardea settings set studio response_rules.may_respond true
+   cardea settings rules show studio          # says whether it is answering, and what is still off
+   ```
+
+4. Ask it, before a caller does: `cardea talk studio`, then "What are your opening hours?" and "When is the alarm set?". The first is answered; for the second it says it does not know.
+
+Then, when you need them: the people you know, from a CSV or vCard file (`cardea contacts import studio contacts.csv --dry-run`), which never makes anyone sayable to a caller; and taking a person out again (`cardea contacts forget studio --phone <number>`).
+
+[`docs/knowledge.md`](docs/knowledge.md) has the file format and every command, [`docs/memory.md`](docs/memory.md) what is kept where and how to use another memory system, [`docs/response-rules.md`](docs/response-rules.md) the answer rules, [`docs/data-handling.md`](docs/data-handling.md) erasing, exporting and retention, and [`docs/receptionist-lifecycle.md`](docs/receptionist-lifecycle.md) backup, restore and removal.
+
 ## Phone calls
 
 [`docs/phone.md`](docs/phone.md) describes how a receptionist takes a phone call: the signed carrier webhook, the conversation, the forward with a whisper the operator accepts by pressing 1, the message taken when the operator is not reached, and the busy line. The setup wizard sets it up (the carrier account, the number, the public address) and `cardea start` serves it; [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it. The phone path is tested end to end against a fake carrier; a call against a real carrier is the acceptance run on that page, which has not been done yet. The hidden development command `cardea dev-phone` (same page) still serves the channel from a config file with no instance home.
@@ -324,7 +373,7 @@ cardea ui pair --receptionist studio --name Phone  # one receptionist, a device 
 
 The code lives in three npm workspaces: the engine `packages/conversation` (`@cardea/conversation`), the application `apps/receptionist` (`@cardea/receptionist`), and the operator UI `apps/operator-ui` (`@cardea/operator-ui`).
 
-`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check) and `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service). On success its last line is `VERIFY OK <commit> <date>`.
+`npm run verify` runs `scripts/verify`, every local check in order, and stops at the first failure: `npm ci --ignore-scripts`, lint (Biome), typecheck, build, then the tests of all workspaces, then `npm run scan`, `npm run docs-check`, `npm run smoke` (`scripts/smoke`, the clean-clone first-run check), `npm run smoke:service` (`scripts/smoke.mjs`: the built `cardea` binary on a fresh home below `TMPDIR` and a free loopback port runs `init`, `start`, gets 401 from `/api/v1/status` without the token and 200 with it, is refused a second `start`, then stops the service) and `npm run acceptance:memory` (`scripts/acceptance-memory.mjs`: knowledge, answering, the three types, a memory swap, erasing, backup and removal on a fresh home with a fake model and no network, one PASS or FAIL line for each). On success its last line is `VERIFY OK <commit> <date>`.
 
 `scripts/gate-summary` merges `origin/dev` into the current branch (it stops on a conflict), runs `scripts/verify` and prints the Pantheon gate block with the full `origin/dev` and `HEAD` shas. It needs a clean working tree; push the merged `HEAD` afterwards so the PR head matches the block. Cardea runs no GitHub Actions (D44): `test/repo/no-workflows.test.ts` fails if a `.github/workflows` directory or any YAML file with a top-level `on:` key appears.
 
@@ -334,7 +383,7 @@ The code lives in three npm workspaces: the engine `packages/conversation` (`@ca
 
 `npm run hooks:install` sets `core.hooksPath` to `scripts/hooks`. Its pre-commit hook runs `scan --staged` and the scrub `--check` on the staged files and refuses the commit when either fails. The hook is a convenience, not a control: `git commit --no-verify` skips it, and a clone without `hooks:install` never runs it. The scan in `scripts/verify` is the check that counts.
 
-`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, the `docs/adapters.md` cases, and the required section headings in `docs/handoff-epic-2.md`) or when a stale string from an earlier plan is back in the docs a newcomer reads. The lists are at the top of the script.
+`npm run docs-check` (`node scripts/docs-check.mjs`) keeps the docs honest: it fails, naming the file and the phrase, when a required statement is missing (the four security statements under "Security notes" above, "lint, not a sandbox" in `packages/conversation/README.md`, "bypassable" in `docs/contributing.md`, the `docs/adapters.md` cases, and the required section headings in `docs/handoff-epic-2.md`), when a command written as code in the README or in `docs/` is not a command of the built program (skipped with a notice before `npm run build`), or when a stale string from an earlier plan is back in the docs a newcomer reads. The lists are at the top of the script.
 
 Single steps: `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`.
 
@@ -394,7 +443,7 @@ cardea settings install set public_base_url https://cardea.example.com
 - Every change bumps `meta.settings_revision` in the receptionist's file. A running service reads the settings and the revision on each request, so it sees a change made by the CLI on the next one.
 - The install-level setting `public_base_url` is stored in the registry file. It must be an `https` URL with no credentials, query or fragment. When the public listener is on, `doctor` checks the stored value; the environment variable `CARDEA_PUBLIC_BASE_URL` is used only while none is stored.
 
-The migrations behind this are `src/store/migrations/receptionist/0003_settings.sql` and `src/store/migrations/registry/0002_install_settings.sql`. A home made by an earlier version is upgraded in place the next time it is opened, and a receptionist that predates settings reads as the default type until its first change stores them. The settings operations are `settings.show`, `settings.set`, `settings.adapter`, `settings.wizard`, `settings.install.show` and `settings.install.set`. Not wired yet: the resolver still uses this version's fixed adapter choice, the start check that blocks a receptionist whose stored settings name an unknown adapter is a function (`checkStoredSettings`), and the `doctor` finding for the stored `public_base_url` is a function (`installDoctorFindings`) that `cardea doctor` does not call yet: `cardea doctor` checks the environment variable only.
+The migrations behind this are `src/store/migrations/receptionist/0003_settings.sql` and `src/store/migrations/registry/0002_install_settings.sql`. A home made by an earlier version is upgraded in place the next time it is opened, and a receptionist that predates settings reads as the default type until its first change stores them. The settings operations are `settings.show`, `settings.set`, `settings.adapter`, `settings.wizard`, `settings.install.show` and `settings.install.set`. The resolver reads the stored adapter choice for every new conversation. Not wired yet: the start check that blocks a receptionist whose stored settings name an unknown adapter is a function (`checkStoredSettings`), and the `doctor` finding for the stored `public_base_url` is a function (`installDoctorFindings`) that `cardea doctor` does not call yet: `cardea doctor` checks the environment variable only.
 
 ### Adapters
 
@@ -415,7 +464,7 @@ cardea adapters check studio secrets   # <slug> <capability>: the doctor finding
 cardea doctor                          # includes the adapter findings and each install-default use
 ```
 
-- `adapters list` prints one row per adapter under its capability. `active` is the adapter in use, `alternative` is one registered beside it, and "not available in this version" means no receptionist can use that capability yet: either the build has no adapter for it, or its adapters are registered but cannot be chosen until receptionist settings exist. In this version only `secrets` is available, and it is always `secrets.local`; no command or setting changes that.
+- `adapters list` prints one row per adapter under its capability. `active` is the adapter in use, `alternative` is one registered beside it, and "not available in this version" stands beside a capability with no adapter, and for now also beside an adapter that is nobody's default, such as a model or a phone channel, although the wizard and `settings adapter` can choose it. `cardea settings show <slug>` says what one receptionist uses.
 - `adapters show <adapter>` prints what the adapter declares: its settings fields, the names and purposes of the secrets it uses, its wizard steps and its doctor check. It never prints a value.
 - `adapters check <slug> <capability>` resolves the adapter that receptionist uses, runs its doctor and, when the adapter declares the name `PROBE`, sets it, reads it back and deletes it again. It writes nothing else; a `PROBE` value the receptionist already had in `secrets.env` is put back and an install default is left alone. A capability with no adapter is reported as "not available in this version" and is not an error; a failing finding exits non-zero and names the fix.
 - Adapter checks use no network. A doctor check that throws becomes a warning naming the adapter, and the others still run. Every finding is redacted before it is shown. A secret that a receptionist reads from the install default (the `_install` scope) because it has no value of its own is listed as a note, per adapter and name.

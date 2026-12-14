@@ -1,0 +1,23 @@
+default private
+A never reads B
+the public reader returns only PublicEntry
+an injection-string value changes no output field
+tampered or missing visibility is private
+memory is keyed on contact, never on a session
+private records need carrier-attested assurance
+assurance is never raised by content
+provenance defaults to external
+transcript and summary entries render as memory data
+features: an undeclared feature has no method
+graph: default-private nodes
+graph: tampered or missing visibility reads as private
+graph: A never reads B through getNode, lookup, neighbours or search
+search: public().search returns only PublicEntry and never a private node
+graph: injection string in title or body changes no output field
+graph: removeNode removes keys and edges
+graph: neighbours honours validity window and depth cap and terminates on a cycle
+erase: forget(contact) leaves nothing reachable for that contact and nothing changed for another
+export: yields every node, key and edge once
+graph: provenance comes from the writer role and cannot be overridden
+putForContact: returned by get to carrier_attested and refused to claimed
+disposes cleanly
