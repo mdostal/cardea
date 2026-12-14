@@ -120,12 +120,7 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(card, contactsCardRemoveOperation, {
     name: 'remove',
     arguments: [slugArg],
-    options: [
-      phone,
-      email,
-      contactOpt,
-      { flags: '--line <id>', field: 'line', description: 'line id to remove' },
-    ],
+    options: [phone, email, contactOpt, { flags: '--line <id>', field: 'line', description: 'line id to remove' }],
   });
   registerOperationCommand(contacts, contactsImportOperation, {
     name: 'import',

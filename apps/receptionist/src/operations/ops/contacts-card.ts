@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { CARD_KINDS, CARD_PROVENANCES, type CardLine } from '../../calls/card.js';
 import { untrusted } from '../../control/untrusted.js';
-import { type CardContactRef, type CallerCardsAccess, CallerCardsError } from '../../core/caller-cards.js';
+import { type CallerCardsAccess, CallerCardsError, type CardContactRef } from '../../core/caller-cards.js';
 import type { Slug } from '../../store/slug.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -101,12 +101,10 @@ const presentLine = (line: CardLine): z.infer<ReturnType<typeof cardLineOutput>>
 
 // --- contacts.card.show ------------------------------------------------------------------------
 
-const showInput = z
-  .strictObject({ slug: slugField, ...contactFields })
-  .refine((input) => countNamed(input) === 1, {
-    message: 'name the contact by exactly one of --phone, --email or --contact',
-    path: ['phone'],
-  });
+const showInput = z.strictObject({ slug: slugField, ...contactFields }).refine((input) => countNamed(input) === 1, {
+  message: 'name the contact by exactly one of --phone, --email or --contact',
+  path: ['phone'],
+});
 
 const showOutput = z.strictObject({
   receptionist: z.string(),

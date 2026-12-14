@@ -293,7 +293,10 @@ export function setCardLine(
     const { on: _on, done: _done, before: existingBefore, ...rest } = existing;
     const nextBefore = same(value, existing.value)
       ? existingBefore
-      : keepBefore([{ value: existing.value, at: existing.at, call: existing.calls[0] ?? '' }, ...(existingBefore ?? [])]);
+      : keepBefore([
+          { value: existing.value, at: existing.at, call: existing.calls[0] ?? '' },
+          ...(existingBefore ?? []),
+        ]);
     const on = input.on !== undefined ? (isoDay.test(input.on) ? input.on : undefined) : existing.on;
     const done = input.done !== undefined ? input.done : existing.done;
     const updated: CardLine = {

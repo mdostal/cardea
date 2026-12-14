@@ -41,7 +41,7 @@ export interface ContactCardProps {
 export function ContactCardScreen(props: ContactCardProps = {}) {
   const params = useParams<{ contactId?: string }>();
   const initialContact = props.contactId ?? (params.contactId ? decodeURIComponent(params.contactId) : '');
-  const { call } = useServices();
+  const { client } = useServices();
   const { slug } = useSelection();
 
   const [lookupBy, setLookupBy] = useState<LookupBy>('contact');
@@ -68,8 +68,8 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
       setBusy(true);
       setError(null);
       try {
-        const res = await call('contacts.card.show', ref);
-        if (res.kind !== 'ok') {
+        const res = await client.call('contacts.card.show', ref);
+        if (res.kind !== 'done') {
           setError('Could not load the caller card.');
           return;
         }
@@ -80,7 +80,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
         setBusy(false);
       }
     },
-    [call],
+    [client],
   );
 
   useEffect(() => {
@@ -108,14 +108,14 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
     setBusy(true);
     setError(null);
     try {
-      const res = await call('contacts.card.set', {
+      const res = await client.call('contacts.card.set', {
         ...activeRef,
         kind: newKind,
         name: newName.trim(),
         value: newValue.trim(),
         ...(newOn.trim() !== '' ? { on: newOn.trim() } : {}),
       });
-      if (res.kind !== 'ok') {
+      if (res.kind !== 'done') {
         setError('Could not add the line.');
         return;
       }
@@ -135,12 +135,12 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
     setBusy(true);
     setError(null);
     try {
-      const res = await call('contacts.card.set', {
+      const res = await client.call('contacts.card.set', {
         ...activeRef,
         line: line.id,
         value: editValue.trim(),
       });
-      if (res.kind !== 'ok') {
+      if (res.kind !== 'done') {
         setError('Could not update the line.');
         return;
       }
@@ -159,8 +159,8 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
     setBusy(true);
     setError(null);
     try {
-      const res = await call('contacts.card.remove', { ...activeRef, line: lineId });
-      if (res.kind !== 'ok') {
+      const res = await client.call('contacts.card.remove', { ...activeRef, line: lineId });
+      if (res.kind !== 'done') {
         setError('Could not remove the line.');
         return;
       }
@@ -173,7 +173,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
   };
 
   if (!slug) {
-    return <EmptyState title="No receptionist selected" detail="Pick a receptionist to inspect a caller's card." />;
+    return <EmptyState title="No receptionist selected">Pick a receptionist to inspect a caller's card.</EmptyState>;
   }
 
   return (
@@ -186,11 +186,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
         <label className="sr-only" htmlFor="card-lookup-by">
           Look up by
         </label>
-        <select
-          id="card-lookup-by"
-          value={lookupBy}
-          onChange={(e) => setLookupBy(e.target.value as LookupBy)}
-        >
+        <select id="card-lookup-by" value={lookupBy} onChange={(e) => setLookupBy(e.target.value as LookupBy)}>
           <option value="phone">Phone</option>
           <option value="email">Email</option>
           <option value="contact">Contact ID</option>
@@ -210,14 +206,16 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
         </Button>
       </form>
 
-      {error ? <StatusLine tone="danger" text={error} /> : null}
+      {error ? <StatusLine tone="bad">{error}</StatusLine> : null}
 
       {loaded ? (
         <div className="stack">
-          <div className="stack" aria-label="Card lines">
+          <section className="stack" aria-label="Card lines">
             <h2>Remembered lines</h2>
             {loaded.data.lines.length === 0 ? (
-              <EmptyState title="No lines on this card yet" detail="Add a line below or wait for a vouched-for call." />
+              <EmptyState title="No lines on this card yet">
+                Add a line below or wait for a vouched-for call.
+              </EmptyState>
             ) : (
               <ul className="stack" data-testid="card-lines">
                 {loaded.data.lines.map((line, index) => {
@@ -317,7 +315,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                 })}
               </ul>
             )}
-          </div>
+          </section>
 
           <form className="card stack" onSubmit={(e) => void onAdd(e)} aria-label="Add card line">
             <h2>Add a line</h2>
@@ -356,10 +354,10 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
             </div>
           </form>
 
-          <div className="stack" aria-label="Recent conversations">
+          <section className="stack" aria-label="Recent conversations">
             <h2>Last conversations</h2>
             {loaded.data.conversations.length === 0 ? (
-              <EmptyState title="No vouched-for conversations yet" detail="Finished vouched-for calls appear here." />
+              <EmptyState title="No vouched-for conversations yet">Finished vouched-for calls appear here.</EmptyState>
             ) : (
               <ul className="stack" data-testid="card-conversations">
                 {loaded.data.conversations.map((conv, index) => {
@@ -383,7 +381,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
                 })}
               </ul>
             )}
-          </div>
+          </section>
         </div>
       ) : null}
     </section>
