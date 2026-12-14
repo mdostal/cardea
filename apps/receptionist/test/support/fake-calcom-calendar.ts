@@ -1,13 +1,14 @@
 // Fake Cal.com API v2 server for tests (d4-calendar-calcom).
 // Uses `startFakeCalendarServer` on loopback; nothing touches the network.
+
+import { Secret } from '@cardea/conversation';
 import {
   CALCOM_API_VERSION,
   CALCOM_DEFAULT_BASE_URL,
-  createCalcomReader,
   type CalcomReaderOptions,
+  createCalcomReader,
 } from '../../src/adapters/calendar/calcom/index.js';
 import type { FetchLike } from '../../src/adapters/calendar/ics-feed/index.js';
-import { Secret } from '@cardea/conversation';
 import { type FakeCalendarBehavior, type FakeCalendarServer, startFakeCalendarServer } from './fake-calendar.js';
 
 export type CalcomBooking = Record<string, unknown>;

@@ -57,12 +57,7 @@ export function createCalcomReader(options: CalcomReaderOptions): CalendarReader
   const { settings, timeoutMs, maxBytes, fetchImpl } = options;
   const limits: CalcomLimits = { timeoutMs, maxBytes, fetchImpl };
 
-  const fetchOnce = async (
-    url: URL,
-    key: Secret,
-    signal: AbortSignal,
-    onRetryable: () => void,
-  ) => {
+  const fetchOnce = async (url: URL, key: Secret, signal: AbortSignal, onRetryable: () => void) => {
     const statusReason = (status: number): CalendarErrorReason => {
       if (status === 401) return 'unauthorised';
       if (status === 429 || status >= 500) onRetryable();

@@ -10,7 +10,10 @@ const uids = (events: readonly { uid: string }[]) => events.map((e) => e.uid);
 
 let calcom: FakeCalcom;
 beforeEach(async () => {
-  calcom = await fakeCalcom([1, 2, 3, 4, 5].map((n) => calcomBooking(uid(n), at(n))), { pageSize: 2 });
+  calcom = await fakeCalcom(
+    [1, 2, 3, 4, 5].map((n) => calcomBooking(uid(n), at(n))),
+    { pageSize: 2 },
+  );
 });
 afterEach(() => calcom.close());
 
@@ -56,6 +59,8 @@ it('fails the read when the first page fails or does not match the schema', asyn
   expect((await failure(reader.list(WINDOW, signal()))).reason).toBe('provider_error');
 
   // Schema mismatch -> provider_error (never a guess)
-  calcom.pageAnswers = [{ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', items: [] }) }];
+  calcom.pageAnswers = [
+    { status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', items: [] }) },
+  ];
   expect((await failure(reader.list(WINDOW, signal()))).reason).toBe('provider_error');
 });

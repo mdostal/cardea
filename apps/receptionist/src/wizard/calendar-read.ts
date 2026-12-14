@@ -12,11 +12,7 @@
 //
 // No reason given here holds the address, or anything a calendar server sent.
 import { type AdapterDescriptor, type Answers, type Registry, type Scope, Secret } from '@cardea/conversation';
-import {
-  CALCOM_BASE_URL_FIELD,
-  CALCOM_PRIVATE_FIELD,
-  CALENDAR_CALCOM_ID,
-} from '../adapters/calendar/calcom/index.js';
+import { CALCOM_BASE_URL_FIELD, CALCOM_PRIVATE_FIELD, CALENDAR_CALCOM_ID } from '../adapters/calendar/calcom/index.js';
 import {
   CALDAV_PRIVATE_FIELD,
   CALDAV_SERVER_FIELD,
