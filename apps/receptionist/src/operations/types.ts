@@ -170,8 +170,13 @@ export interface AdapterListEntry {
   /** Null for a capability with no adapter in this build. */
   adapter: string | null;
   title: string | null;
-  /** `active` is the one in use, `alternative` is registered beside it, `unavailable` cannot be used yet. */
-  state: 'active' | 'alternative' | 'unavailable';
+  /**
+   * `active` is the default in use, `alternative` is registered beside it, `choosable` is nobody's
+   * default and can be chosen, `unavailable` cannot be used in this build.
+   */
+  state: 'active' | 'alternative' | 'choosable' | 'unavailable';
+  /** The command that chooses it, with `<slug>` to fill in; null for the active one and where none does. */
+  choose: string | null;
 }
 
 export interface AdapterListing {
@@ -207,6 +212,8 @@ export type AdapterCheckResult =
       capability: string;
       /** The adapter in use, or null when the capability has none for this receptionist. */
       adapter: string | null;
+      /** Present when this build has no adapter for the capability at all. */
+      noneInBuild?: true;
       /** `skipped` when the adapter declares no probe name or the capability has no adapter. */
       probe: 'ok' | 'failed' | 'skipped';
       findings: AdapterCheckFinding[];
