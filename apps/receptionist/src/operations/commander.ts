@@ -285,7 +285,10 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
       // Protected values an operation needs are typed now, after the confirmation, at this terminal only.
       if (operation.terminalSecrets !== undefined && secrets === undefined) {
         const parsed = operation.input.safeParse(input);
-        if (parsed.success) secrets = await askTerminalSecrets(operation, parsed.data, runtime);
+        if (parsed.success) {
+          await runTerminalSetup(operation, parsed.data, runtime, home);
+          secrets = await askTerminalSecrets(operation, parsed.data, runtime);
+        }
       }
       const ctx = createOperationContext({
         home,
@@ -385,6 +388,29 @@ function jsonFile(option: Option, path: unknown): Record<string, unknown> {
 }
 
 /** How the call was confirmed (`--yes` or a person at the prompt); undefined when the operation needs no confirmation for this input. */
+/**
+ * Shows a person at the terminal what they have to start by hand before `operation` applies, and waits
+ * until its test succeeds. Nothing is started for them. Typing "stop" leaves everything as it was.
+ */
+export async function runTerminalSetup(
+  operation: AnyOperation,
+  input: unknown,
+  runtime: CliRuntime,
+  home: HomePath,
+): Promise<void> {
+  if (runtime.isTerminal !== true || runtime.ask === undefined) return;
+  const setup = await operation.terminalSetup?.(home, input, runtime.services);
+  if (setup === undefined) return;
+  runtime.stdout(`\n${setup.text}\n\n`);
+  for (;;) {
+    const answer = await runtime.ask('Press Enter when it is running, or type "stop": ');
+    if (answer.trim().toLowerCase() === 'stop') throw new OperationError('Stopped; nothing changed.');
+    const tested = await setup.test();
+    if (tested.ok) return;
+    runtime.stdout(`Not yet: ${tested.reason}\n`);
+  }
+}
+
 /**
  * Asks a person at the terminal for the protected values `operation` needs for `input`. Without a
  * terminal nothing is asked and the map is empty: the handler then refuses, naming the fix.

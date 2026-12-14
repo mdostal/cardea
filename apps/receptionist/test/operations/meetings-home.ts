@@ -10,7 +10,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { readOperatorToken } from '../../src/home/token.js';
 import { createOperatorServer } from '../../src/http/operator.js';
-import type { JoinerKinds } from '../../src/meetings/joiners.js';
+import { buildJoinerKinds, type JoinerKinds } from '../../src/meetings/joiners.js';
 import { createMeetingStore, type MeetingOccurrence, type MeetingStore } from '../../src/meetings/store.js';
 import { operations } from '../../src/operations/index.js';
 import { openReceptionistFile, type ReceptionistStore } from '../../src/store/receptionist-store.js';
@@ -81,7 +81,12 @@ export interface ApiAnswer {
   body: any;
 }
 
-export async function meetingsHome(opts: FakeInstallOptions = {}) {
+export async function meetingsHome({
+  realJoiners = false,
+  ...opts
+}: FakeInstallOptions & {
+  /** The joiners of this build are ways in too, beside the test ones. */ realJoiners?: boolean;
+} = {}) {
   const link = scriptedJoiner({ id: LINK_JOINER });
   const spare = scriptedJoiner({ id: SPARE_JOINER });
   const dial = scriptedJoiner({ id: DIAL_JOINER, media: 'runtime' });
@@ -94,7 +99,7 @@ export async function meetingsHome(opts: FakeInstallOptions = {}) {
       joinerAdapter(DIAL_JOINER, dial),
       ...(opts.adapters ?? []),
     ],
-    joinerKinds: (id) => KINDS[id],
+    joinerKinds: (id) => KINDS[id] ?? (realJoiners ? buildJoinerKinds(id) : undefined),
   });
   const { home, services } = install;
   const approvals = createTerminalApprovals({ home, ops: operations, services });

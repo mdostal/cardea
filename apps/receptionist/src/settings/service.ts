@@ -28,6 +28,7 @@ import {
   writeAudit,
 } from '../log/audit.js';
 import { redact } from '../log/redact.js';
+import { joinsByLinkOnly } from '../meetings/joiners.js';
 import type {
   AnswerRuleSettings,
   ChangeBy,
@@ -862,6 +863,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           if (adapter === undefined || adapter.capability !== capability) {
             const named = ADAPTER_ID.test(adapterId) ? adapterId : 'that';
             throw new SettingsError(`${named} is not a ${capability} adapter; run cardea adapters list`);
+          }
+          if (joinsByLinkOnly(adapter.id)) {
+            throw new SettingsError(
+              `${adapter.id} only joins meetings; add it with cardea meetings joiners add ${slug} ${adapter.id}`,
+            );
           }
           const parsed = adapter.settingsSchema.safeParse(settings ?? {});
           if (!parsed.success) {

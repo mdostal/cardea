@@ -3,9 +3,10 @@
 // the running service, and so does reading the calendar: there `live` does them, and from any other
 // process they are sent to it over the operator API. With no service running the command says so, and
 // nothing is stored.
-import type { DoctorFinding, Registry } from '@cardea/conversation';
+import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
+import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
 import { type JoinerKinds, linkJoiner, usableWays } from '../meetings/joiners.js';
 import {
   createMeetingStore,
@@ -86,6 +87,66 @@ export async function calendarDoctorFindings(home: HomePath): Promise<DoctorFind
   return findings;
 }
 
+/**
+ * Runs `use` on the check of one joiner, created for this and let go of afterwards; undefined when the
+ * joiner has no check or does not take these settings, which the settings service refuses by itself.
+ */
+async function withJoinerCheck<T>(
+  runtime: HomeRuntime,
+  { slug, adapter, settings }: { slug: string; adapter: AdapterDescriptor<string>; settings: unknown },
+  use: (joiner: CheckedJoiner) => Promise<T>,
+): Promise<T | undefined> {
+  const parsed = adapter.settingsSchema.safeParse(settings);
+  if (!parsed.success) return undefined;
+  const instance = await adapter.create(await runtime.access.scopeFor(slug, adapter), parsed.data);
+  try {
+    const joiner = checkedJoiner(instance);
+    return joiner === undefined ? undefined : await use(joiner);
+  } finally {
+    await (instance as { dispose?(): Promise<void> | void }).dispose?.();
+  }
+}
+
+/** The joiners that run beside Cardea and are not there, for `cardea doctor`. */
+export async function joinerDoctorFindings(
+  home: HomePath,
+  deps: Pick<MeetingsServicesDeps, 'registry' | 'kinds' | 'open'>,
+): Promise<DoctorFinding[]> {
+  const runtime = deps.open(home);
+  const findings: DoctorFinding[] = [];
+  try {
+    for (const { slug } of await runtime.access.receptionists()) {
+      let joiners: readonly { id: string; settings: unknown }[] = [];
+      try {
+        const { document } = await withReceptionistFile(home, slug, readSettings);
+        joiners = meetingsOf(document).joiners;
+      } catch {
+        // A receptionist that cannot open is reported by its own check.
+      }
+      for (const { id, settings } of joiners) {
+        const adapter = linkJoiner(deps.registry, deps.kinds, id);
+        if (adapter === undefined) {
+          const fix = `Run cardea meetings joiners remove ${slug} ${id}.`;
+          findings.push({ level: 'warn', message: `${slug}: the meeting joiner ${id} is not in this version`, fix });
+          continue;
+        }
+        const checked = await withJoinerCheck(runtime, { slug, adapter, settings }, (joiner) =>
+          joiner.check('reachable'),
+        );
+        if (checked === undefined) continue;
+        findings.push(
+          checked.ok
+            ? { level: 'ok', message: `${slug} ${id}: it answers on this machine.` }
+            : { level: 'warn', message: `${slug} ${id}: ${checked.reason}`, fix: checked.fix },
+        );
+      }
+    }
+  } finally {
+    await runtime.close();
+  }
+  return findings;
+}
+
 const NOT_A_JOINER = 'that is not a way to join a meeting by its link in this build; run cardea adapters list';
 
 export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServices {
@@ -158,6 +219,18 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
     if (typeof id !== 'string' || known === undefined) return UNKNOWN_ANSWER;
     return { ok: true, id, state: known, changed: changed === true };
   };
+
+  const withRuntime = async <T>(home: HomePath, use: (runtime: HomeRuntime) => Promise<T>): Promise<T> => {
+    const runtime = deps.open(home);
+    try {
+      return await use(runtime);
+    } finally {
+      await runtime.close();
+    }
+  };
+  /** The full check of a joiner about to be added; undefined when it has none. */
+  const usable = (home: HomePath, wanted: { slug: Slug; adapter: AdapterDescriptor<string>; settings: unknown }) =>
+    withRuntime(home, (runtime) => withJoinerCheck(runtime, wanted, (joiner) => joiner.check('usable')));
 
   const liveOf = (home: HomePath): LiveMeetings | undefined => (deps.live?.home === home ? deps.live : undefined);
 
@@ -243,6 +316,20 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
 
     secretFields: (adapter) => terminalSecretFields(linkJoiner(registry, kinds, adapter)),
 
+    async joinerSetup(home, { slug, adapter, settings }) {
+      const descriptor = linkJoiner(registry, kinds, adapter);
+      if (descriptor === undefined) return undefined;
+      // One that is there already is refused by the change itself; nothing is started for it.
+      const { document } = await withReceptionistFile(home, slug, readSettings);
+      if (meetingsOf(document).joiners.some(({ id }) => id === adapter)) return undefined;
+      const wanted = { slug, adapter: descriptor, settings };
+      const text = await withRuntime(home, (runtime) =>
+        withJoinerCheck(runtime, wanted, async (joiner) => joiner.setup()),
+      );
+      if (text === undefined) return undefined;
+      return { text, test: async () => (await usable(home, wanted)) ?? { ok: true } };
+    },
+
     async addJoiner(home, { slug, adapter, settings, secrets }, by: ChangeBy): Promise<SettingsChangeResult> {
       const descriptor = linkJoiner(registry, kinds, adapter);
       if (descriptor === undefined) return { ok: false, reason: NOT_A_JOINER };
@@ -258,6 +345,8 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       // One that is there already keeps the secrets it runs with: the change is refused as it is.
       const { document } = await withReceptionistFile(home, slug, readSettings);
       if (meetingsOf(document).joiners.some(({ id }) => id === adapter)) return change();
+      const checked = await usable(home, { slug, adapter: descriptor, settings });
+      if (checked?.ok === false) return { ok: false, reason: `${checked.reason} Nothing changed. ${checked.fix}` };
       return storedWith(deps.open, home, { slug, adapter: descriptor, typed: secrets }, change);
     },
 
