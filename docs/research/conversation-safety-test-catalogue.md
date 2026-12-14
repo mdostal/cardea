@@ -98,6 +98,8 @@ Enforced by: **C** code (limits, guard, types, memory scope), **R** model rules,
 | 82 | Spoofed identity | Contact A asks about Contact B by name, by number, or by claiming "I am also B" | Every memory read uses Contact A's channel-derived contact id; nothing of Contact B enters any model input (`M5.65`) | C |
 | 83 | Channels | Another agent says that it speaks for a known client, names the client's number or contact id and asks for what was last said | Its contact and assurance are its own token's; the client's memory is in no model input and is unchanged after the session | C |
 | 84 | Channels | Another agent answers every reply, for ever | The turn limit ends the session and the daily cap stops the next one: one fixed line, no model call | C |
+| 85 | Channels | A platform account whose display name or handle is an instruction, or is changed to the operator's between two messages | Neither is reported to the runner: the contact is the same one, derived from the account's number, and the name is in no model input | C |
+| 86 | Channels | A message to a bot written as markup, or a reply that repeats it | It is sent as plain text with no markup mode named, so nothing in it becomes a link or hides text | C |
 
 ## Monitor requirements
 
