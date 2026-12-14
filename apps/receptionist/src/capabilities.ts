@@ -10,6 +10,7 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'numbers',
   'voice_runtime',
   'calendar',
+  'booking',
   'email',
   'translation',
 ] as const);
