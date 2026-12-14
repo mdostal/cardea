@@ -67,6 +67,9 @@ describe('events are stored with the call (UI.9)', () => {
     expect(writes.at(-1)).toBe('tx run insert into audit_log');
     expect(writes.filter((l) => l === 'tx run insert into call_events')).toHaveLength(published.length);
 
+    // The call keeps how sure the channel was of its caller (PANT-2591).
+    expect(await real.all('select caller_assurance from calls')).toEqual([{ caller_assurance: 'carrier_attested' }]);
+
     // Every event of the session, in order, including `message.taken` and `session.ended`.
     const rows = await real.all<{ call_id: string; seq: number; type: string }>(
       'select call_id, seq, type from call_events order by seq',

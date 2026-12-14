@@ -152,7 +152,7 @@ export interface RecallOptions {
   readonly excludeConversation?: string;
 }
 
-/** One passage returned by `recall`. */
+/** One passage returned by `recall`: `text` has one line per turn, `Caller: …` or `Assistant: …`. */
 export interface RecallPassage {
   readonly conversationId: string;
   readonly day: string;

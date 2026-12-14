@@ -73,6 +73,7 @@ const CASES = [
   'putForContact: returned by get to carrier_attested and refused to claimed',
   'conversations: putConversation refuses claimed contact and recall returns nothing for claimed',
   'conversations: two contacts with the same words never see each other',
+  'conversations: a recalled passage says who spoke, and the labels are never searched',
   'conversations: excludeConversation, removeConversation and forget',
   'disposes cleanly',
 ];
