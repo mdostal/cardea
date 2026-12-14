@@ -20,9 +20,9 @@ export function deriveContactId(salt: string, kind: ContactIdKind, normalised: s
 }
 
 /**
- * How a text channel identifies an author: the kind its contact ids are derived under, and the one
- * spelling of an account id there. The adapter's descriptor declares it and the adapter's own parts
- * carry the same `normalise`, so a command and a message derive the same id.
+ * How an operator names an account on a text channel: the kind its contact ids are derived under, and
+ * the spelling the platform itself uses for an account id, from whatever a person typed. The adapter's
+ * descriptor declares it, so a command and a message derive the same id.
  */
 export interface ChannelIdentity {
   readonly kind: ContactIdKind;

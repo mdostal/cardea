@@ -410,8 +410,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     if (clean.text.length === 0 && event.attachments <= 0) return;
 
     const { identity } = parts;
-    const account = identity.normalise?.(event.author.id) ?? event.author.id;
-    const aliasId = deriveContactId(deps.salt, identity.kind, account);
+    const aliasId = deriveContactId(deps.salt, identity.kind, event.author.id);
     if (deps.audience() === 'operator_only') {
       note({ note: 'audience_refused', contactId: aliasId });
       return oncePerDay(`audience\u0000${aliasId}`, event.thread, TEXT_LINES.operatorOnly);

@@ -143,7 +143,7 @@ Platform code writes `MessageChannelParts` and nothing else. An adapter only tra
 | Member | What it is |
 |---|---|
 | `traits` | `{ kind: 'message', features }`. Features are `text` plus any of `threads`, `edits` and `progress`. |
-| `identity` | `{ kind, assurance, selfPairing, normalise? }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. `selfPairing` says the accounts are people's, who may link one to their phone by a code. `normalise` gives the one spelling of an account id. A descriptor that also declares `identity: { kind, normalise }` lets an operator name an account in `contacts.identities.link`. |
+| `identity` | `{ kind, assurance, selfPairing }`: how the platform identifies an author. It is constant for the adapter and is never read from a message. `selfPairing` says the accounts are people's, who may link one to their phone by a code. A descriptor that also declares `identity: { kind, normalise }` lets an operator name an account in `contacts.identities.link`; `normalise` turns what they typed into the platform's own spelling. |
 | `limits.maxTextLength` | The platform's own cap on one message. |
 | `listen(sink, signal)` | Reports `InboundEvent`s to `sink` until `signal` aborts or the adapter is disposed. |
 | `deliver(thread, text)` | Posts one message to a thread. The text has already passed the output guard. |

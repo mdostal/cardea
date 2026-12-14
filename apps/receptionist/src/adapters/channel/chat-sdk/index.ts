@@ -214,7 +214,7 @@ function createSlackBoundaryChannel(options: ChatSdkChannelOptions): ChatSdkChan
 
   const parts: MessageChannelParts = {
     traits: { kind: 'message', features: ['text', 'threads', 'edits'] },
-    identity: { ...SLACK_IDENTITY, assurance: 'carrier_attested', selfPairing: true },
+    identity: { kind: SLACK_IDENTITY.kind, assurance: 'carrier_attested', selfPairing: true },
     limits: { maxTextLength: SLACK_MAX_TEXT_LENGTH },
 
     async listen(sink: InboundSink, signal: AbortSignal): Promise<void> {

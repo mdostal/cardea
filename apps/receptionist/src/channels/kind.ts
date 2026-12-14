@@ -12,7 +12,7 @@ export type MessageChannelDescriptor<C extends string = string> = AdapterDescrip
   readonly channelKind: 'message';
   /**
    * How an account on the platform is named, so an operator can link one by hand
-   * (`contacts.identities.link`): the kind and the `normalise` the adapter's parts carry too. Without it
+   * (`contacts.identities.link`): the kind of the adapter's parts, and the platform's spelling of an account id. Without it
    * the accounts of this channel cannot be named in a command.
    */
   readonly identity?: ChannelIdentity;
