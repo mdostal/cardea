@@ -72,6 +72,8 @@ export interface McpMemoryInstance extends MemoryCapability {
   queueStats(): Promise<{ readonly queued: number; readonly dropped: number }>;
   /** Stops the underlying MCP client/process. */
   close(): Promise<void>;
+  /** The same, under the name the resolver calls when the adapter is replaced or the process is done with it. */
+  dispose(): Promise<void>;
 }
 
 interface QueuedWrite {
@@ -887,6 +889,7 @@ export function createMcpMemoryAdapter(opts: McpMemoryAdapterOptions): McpMemory
     flushQueue,
     queueStats: () => readMcpQueueStats(storage),
     close: () => client.close(),
+    dispose: () => client.close(),
   };
 
   return instance;

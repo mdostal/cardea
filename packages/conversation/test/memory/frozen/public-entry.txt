@@ -1,0 +1,13 @@
+export type PublicEntry = z.infer<typeof PublicEntrySchema>;
+
+export interface PublicKnowledgeReader {
+  list(): Promise<readonly PublicEntry[]>;
+  get(id: string): Promise<PublicEntry | undefined>;
+  search?(query: string, opts?: { limit?: number }): Promise<readonly PublicEntry[]>;
+}
+
+export function parsePublicEntry(value: unknown): PublicEntry | undefined;
+
+export const PublicEntrySchema = z
+
+export const PUBLIC_SEARCH_MAX_LIMIT = 5;

@@ -4,7 +4,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { connectMcpStdio } from '../../../src/adapters/memory/mcp/index.js';
+import { ADAPTERS } from '../../../src/adapters/index.js';
+import { connectMcpStdio, memoryMcp } from '../../../src/adapters/memory/mcp/index.js';
+import { createAdapterMechanism } from '../../../src/core/main.js';
+import { settingsHome } from '../../settings/helpers.js';
 
 function isPidAlive(pid: number): boolean {
   try {
@@ -79,5 +82,44 @@ process.stdin.on('data', (chunk) => {
     // Stop the client and verify the child process has exited.
     await client.close();
     expect(isPidAlive(pid!)).toBe(false);
+  });
+
+  it('the server of a receptionist stops when the home is closed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cardea-mcp-dispose-'));
+    scratch.push(dir);
+    const pidFile = join(dir, 'pid');
+    const server = join(dir, 'server.mjs');
+    writeFileSync(
+      server,
+      `import { writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+for await (const line of createInterface({ input: process.stdin })) {
+  const { id, method } = JSON.parse(line);
+  if (id === undefined) continue;
+  const result = method === 'initialize'
+    ? { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1.0.0' } }
+    : { tools: [{ name: 'read_graph', description: 'read', inputSchema: { type: 'object' } }] };
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n');
+}`,
+    );
+    const h = await settingsHome();
+    const settings = { server: 'custom', command: process.execPath, args: [server] };
+    const runtime = createAdapterMechanism({
+      env: {},
+      adapters: [...ADAPTERS.filter(({ id }) => id !== memoryMcp.id), memoryMcp],
+      choose: (_scope, capability) =>
+        capability === 'memory' ? { adapterId: memoryMcp.id, settings, revision: 1 } : null,
+    }).open(h.home);
+    const memory = await runtime.resolver.get('studio', 'memory');
+    expect(memory).toMatchObject({ ok: true, adapterId: memoryMcp.id });
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(isPidAlive(pid)).toBe(true);
+
+    // Closing the home is all a command does when it is done; the server must not outlive it.
+    await runtime.close();
+    const alive = isPidAlive(pid);
+    if (alive) process.kill(pid);
+    expect(alive).toBe(false);
   });
 });
