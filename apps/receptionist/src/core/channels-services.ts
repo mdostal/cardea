@@ -23,7 +23,14 @@ import type {
 } from '../operations/types.js';
 import { receptionistSettings } from '../settings/service.js';
 import { openSystemStore } from '../store/system-store.js';
-import { deleteSecrets, missingSecrets, storedWith, terminalSecretFields } from './adapter-secrets.js';
+import {
+  deleteSecrets,
+  missingSecrets,
+  refusedSecrets,
+  storedWith,
+  terminalHelp,
+  terminalSecretFields,
+} from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ConnectedChannels } from './connected-channels.js';
 
@@ -76,6 +83,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
 
   return {
     secretFields: (adapter) => channelSecretFields(registry, adapter),
+    connectHelp: (adapter) => terminalHelp(messageAdapter(registry, adapter)),
 
     async list(home, slug): Promise<ChannelsListResult> {
       const stored = await receptionistSettings(home, slug);
@@ -112,8 +120,8 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
           reason: 'connecting a channel needs a person to confirm it in an interactive terminal; nothing changed.',
         };
       }
-      const missing = missingSecrets(descriptor, secrets);
-      if (missing !== undefined) return { ok: false, reason: missing };
+      const refused = missingSecrets(descriptor, secrets) ?? refusedSecrets(descriptor, settings, secrets);
+      if (refused !== undefined) return { ok: false, reason: refused };
       const change = () => deps.settings.setChannel(home, { slug, adapter, change: { kind: 'connect', settings } }, by);
       // One that is already connected keeps the token it runs with: the change is refused as it is.
       const current = await receptionistSettings(home, slug);

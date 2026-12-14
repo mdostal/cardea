@@ -20,6 +20,34 @@ export function terminalSecretFields(adapter: AdapterDescriptor<string> | undefi
   return (adapter?.secrets ?? []).map(({ name, required }) => ({ name, label: labels.get(name) ?? name, required }));
 }
 
+/** What the adapter's wizard steps tell a person to do before they type its values. */
+export function terminalHelp(adapter: AdapterDescriptor<string> | undefined): string | undefined {
+  const help = (adapter?.wizardSteps ?? []).flatMap((step) => (step.help === undefined ? [] : [step.help]));
+  return help.length === 0 ? undefined : help.join('\n\n');
+}
+
+/**
+ * Why the typed values cannot be right, or undefined: the offline check of the adapter's own wizard
+ * steps, over the settings and the values together. It runs before anything is stored, and its
+ * answer never repeats a value.
+ */
+export function refusedSecrets(
+  adapter: AdapterDescriptor<string>,
+  settings: Readonly<Record<string, unknown>>,
+  typed: ReadonlyMap<string, Secret>,
+): string | undefined {
+  const answers: Record<string, string | boolean | undefined> = {};
+  for (const [name, value] of Object.entries(settings)) {
+    if (typeof value === 'string' || typeof value === 'boolean') answers[name] = value;
+  }
+  for (const [name, value] of typed) answers[name] = value.reveal();
+  for (const step of adapter.wizardSteps ?? []) {
+    const problem = step.check?.(answers);
+    if (problem !== undefined) return `${problem} Nothing changed.`;
+  }
+  return undefined;
+}
+
 /** Why the typed values are not enough, or undefined. */
 export function missingSecrets(
   adapter: AdapterDescriptor<string>,
