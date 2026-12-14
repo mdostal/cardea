@@ -1,10 +1,10 @@
-// Bounded, same-host HTTPS fetch for `calendar.ics-feed` (plan section 4.5, J3.22, J3.23, J3.25).
+// Bounded, same-host HTTPS fetch for the calendar adapters (plan section 4.5, J3.22, J3.23, J3.25, J3.56).
 //
 // - Enforces a time limit (`timeoutMs`) combined with caller `signal`.
 // - Never follows a redirect to another host or non-https scheme (`redirect: 'manual'`).
 // - Streams the response body and stops at `maxBytes`, never holding more than `maxBytes` in memory.
 // - Never includes the URL, secret or response text in any thrown error.
-import { CalendarReadError } from '../../../contracts/calendar.js';
+import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
 
 export const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
 export const DEFAULT_MAX_BYTES = 2 * 1024 * 1024; // 2 MiB
@@ -18,20 +18,28 @@ export interface FetchIcsOptions {
   maxRedirects?: number;
   signal: AbortSignal;
   fetchImpl?: FetchLike;
+  /** What is asked, when it is not a feed. The same request is repeated after a redirect on the same host. */
+  request?: { method: string; headers: Readonly<Record<string, string>>; body?: string };
+  /** The reason for a status that is not a 2xx; `http_error` when not given. */
+  statusReason?: (status: number) => CalendarErrorReason;
 }
 
 export interface FetchIcsResult {
   text: string;
   truncated: boolean;
   bytesRead: number;
+  status: number;
+  contentType: string;
 }
 
 function isRedirectStatus(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
+const FEED_REQUEST = { method: 'GET', headers: { Accept: 'text/calendar, text/plain;q=0.5' } } as const;
+
 /**
- * Fetches an ICS feed from a pre-validated `https:` URL with strict time, size and same-host bounds.
+ * Fetches an ICS feed (or sends `opts.request`) from a pre-validated `https:` URL with strict time, size and same-host bounds.
  */
 export async function fetchIcsFeed(initialUrl: URL, opts: FetchIcsOptions): Promise<FetchIcsResult> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS;
@@ -59,12 +67,9 @@ export async function fetchIcsFeed(initialUrl: URL, opts: FetchIcsOptions): Prom
     for (let redirects = 0; redirects <= maxRedirects; redirects++) {
       try {
         response = await fetchFn(currentUrl.toString(), {
-          method: 'GET',
+          ...(opts.request ?? FEED_REQUEST),
           redirect: 'manual',
           signal: controller.signal,
-          headers: {
-            Accept: 'text/calendar, text/plain;q=0.5',
-          },
         });
       } catch {
         if (timedOut) throw new CalendarReadError('timeout');
@@ -106,11 +111,13 @@ export async function fetchIcsFeed(initialUrl: URL, opts: FetchIcsOptions): Prom
     }
     if (response.status < 200 || response.status >= 300) {
       await response.body?.cancel().catch(() => {});
-      throw new CalendarReadError('http_error');
+      throw new CalendarReadError(opts.statusReason?.(response.status) ?? 'http_error');
     }
 
+    const answer = { status: response.status, contentType: response.headers.get('content-type') ?? '' };
+
     if (!response.body) {
-      return { text: '', truncated: false, bytesRead: 0 };
+      return { text: '', truncated: false, bytesRead: 0, ...answer };
     }
 
     const reader = response.body.getReader();
@@ -154,7 +161,7 @@ export async function fetchIcsFeed(initialUrl: URL, opts: FetchIcsOptions): Prom
       offset += chunk.byteLength;
     }
     const text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-    return { text, truncated, bytesRead: totalBytes };
+    return { text, truncated, bytesRead: totalBytes, ...answer };
   } finally {
     clearTimeout(timer);
     opts.signal.removeEventListener('abort', onCallerAbort);

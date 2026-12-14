@@ -198,6 +198,7 @@ async function askStep(
       if (answers[field.name] !== undefined && fieldProblem(field, answers[field.name]) === undefined) continue;
       if (field.silent === true) {
         if (field.default !== undefined) answers[field.name] = field.default;
+        else if (!field.required) answers[field.name] = '';
       } else if (field.kind === 'secret') {
         const secret = await prompter.askSecret(field);
         if (secret === undefined) {
