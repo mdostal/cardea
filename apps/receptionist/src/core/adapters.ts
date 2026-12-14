@@ -22,6 +22,7 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
+import { CALENDAR_CALCOM_ID, CalcomSettingsSchema, calcomAddressProblem } from '../adapters/calendar/calcom/index.js';
 import { CALENDAR_CALDAV_ID, CaldavSettingsSchema, caldavAddressProblem } from '../adapters/calendar/caldav/index.js';
 import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../adapters/calendar/ics-feed/index.js';
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
@@ -321,6 +322,19 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
                     fix: `Run cardea settings wizard ${row.slug} calendar to enter a valid https feed address.`,
                   });
                 }
+              }
+            }
+            if (adapter.id === CALENDAR_CALCOM_ID) {
+              const settings = CalcomSettingsSchema.safeParse(choice.settings);
+              const reason = settings.success ? calcomAddressProblem(settings.data) : 'insecure_url';
+              if (reason !== undefined) {
+                findings.push({
+                  receptionist: row.slug,
+                  adapter: adapter.id,
+                  level: 'fail',
+                  message: `${adapter.id}: the stored base address cannot be used (${reason}).`,
+                  fix: `Run cardea settings wizard ${row.slug} calendar to enter a valid https base address.`,
+                });
               }
             }
             if (adapter.id === CALENDAR_CALDAV_ID) {
