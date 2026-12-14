@@ -1,4 +1,4 @@
-// J3.01, J3.02, J3.08: the meeting-join conformance suite runs against every subject file under
+// J3.01, J3.02, J3.08, J3.41: the meeting-join conformance suite runs against every subject file under
 // `meeting-joiners/` (a joiner story adds one file there and edits nothing here); the joiner id list
 // and the created instances agree; abort and leave are safe to repeat.
 import { readdirSync } from 'node:fs';
@@ -95,8 +95,8 @@ describe('meeting join conformance (J3)', () => {
         ids,
       ),
     ).toEqual([]);
-    // Today no shipped channel joins meetings, and the text channels agree with the list.
-    expect(MEETING_JOINER_IDS).toEqual([]);
+    // The shipped joiners are on the list, and the text channels agree with it.
+    expect(MEETING_JOINER_IDS).toContain('channel.phone-twilio');
     const { parts } = scriptedTextChannel();
     expect(checkJoinerDeclaration('channel.text-scripted', parts)).toEqual([]);
     await parts.dispose();
@@ -139,6 +139,17 @@ describe('meeting join conformance (J3)', () => {
     };
     const leakyRun = await runSuite(leaky);
     expect(leakyRun.failed).toContain(MEETING_JOIN_CASES.noText);
+  });
+
+  it('phone adapter passes the suite', async () => {
+    const phone = SUBJECTS.find((subject) => subject.id === 'channel.phone-twilio') as MeetingJoinSubjectFile;
+    expect(phone.abilities).toEqual({ can_wait: true, labels_speakers: false, reports_participants: false });
+    expect(phone.outcomes).toEqual(['joined', 'locked', 'unreachable', 'bad_target', 'provider_error']);
+    const { names, failed } = await runSuite(phone);
+    expect(failed).toEqual([]);
+    expect(names).toContain(MEETING_JOIN_CASES.wait);
+    expect(names).not.toContain(MEETING_JOIN_CASES.speakers);
+    expect(names).not.toContain(MEETING_JOIN_CASES.participants);
   });
 
   it('abort and leave are safe to repeat', async () => {

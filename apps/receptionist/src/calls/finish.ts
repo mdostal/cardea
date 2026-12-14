@@ -13,6 +13,8 @@
 //   when the model failed;
 // - engine `end` is `ended`, why the guard reason when there is one;
 // - no engine outcome: `ended` why `caller_hung_up` or `completed`;
+// - a conversation in which nobody said a word (a meeting with only the bridge's prompts in it) is
+//   `ended`, why the limit that ended it, and leaves no message;
 // - an operator's end (ui-takeover-ops) is `ended` why `operator_ended`, whatever the engine had
 //   decided; an operator's forward maps like the model's and says `by: operator`.
 import type { ContactRef, ConversationOutcome, HistoryMessage } from '@cardea/conversation';
@@ -63,6 +65,9 @@ export function mapCallOutcome(
   messageAfterForward: MessageFields | undefined,
 ): { outcome: CallOutcome; message?: MessageFields } {
   if (how.by === 'operator_ended') return { outcome: { kind: 'ended', why: 'operator_ended' } };
+  if (how.by === 'engine' && how.nobodySpoke === true) {
+    return { outcome: { kind: 'ended', why: engine?.verdict?.reason ?? 'completed' } };
+  }
   const endedWhy = how.by === 'caller_hung_up' ? 'caller_hung_up' : 'completed';
   const action = engine?.action;
   const byOperator = how.by === 'forward_result' && how.result.by === 'operator';

@@ -1,6 +1,6 @@
 // A fake of the Twilio SDK's HTTP client (s1-numbers-twilio): canned JSON for the account, available local
-// numbers, pricing, incoming numbers (list, fetch, create, update) and call recordings (start, update),
-// plus injected error responses.
+// numbers, pricing, incoming numbers (list, fetch, create, update), call recordings (start, update) and
+// outbound calls (create, update), plus injected error responses.
 // The SDK is real; only the wire is fake, so no test reaches the network. Numbers use the reserved
 // fictional 555-01xx range and the credentials are sentinels.
 
@@ -16,6 +16,8 @@ export interface FakeRequest {
   host: string;
   params: Record<string, unknown>;
   data: Record<string, unknown>;
+  /** The id of the call this request started. */
+  callSid?: string;
 }
 
 export interface FakeErrorResponse {
@@ -33,7 +35,9 @@ type Route =
   | 'incoming.create'
   | 'incoming.update'
   | 'recording.start'
-  | 'recording.update';
+  | 'recording.update'
+  | 'call.create'
+  | 'call.update';
 
 export interface FakeTwilioOptions {
   accountType?: 'Trial' | 'Full';
@@ -76,6 +80,8 @@ function routeOf(method: string, host: string, path: string): Route | undefined 
   if (/^\/2010-04-01\/Accounts\/[^/]+\.json$/.test(path) && m === 'GET') return 'account';
   if (/\/Calls\/[^/]+\/Recordings\.json$/.test(path) && m === 'POST') return 'recording.start';
   if (/\/Calls\/[^/]+\/Recordings\/[^/]+\.json$/.test(path) && m === 'POST') return 'recording.update';
+  if (/\/Calls\.json$/.test(path) && m === 'POST') return 'call.create';
+  if (/\/Calls\/[^/]+\.json$/.test(path) && m === 'POST') return 'call.update';
   if (/\/AvailablePhoneNumbers\/[A-Z]{2}\/Local\.json$/.test(path)) return 'available';
   if (/\/IncomingPhoneNumbers\.json$/.test(path)) return m === 'POST' ? 'incoming.create' : 'incoming.list';
   if (/\/IncomingPhoneNumbers\/[^/]+\.json$/.test(path)) return m === 'POST' ? 'incoming.update' : 'incoming.fetch';
@@ -206,6 +212,18 @@ export function createFakeTwilioHttp(opts: FakeTwilioOptions = {}): FakeTwilioHt
         case 'recording.update': {
           const sid = (entry.path.split('/').at(-1) ?? '').replace(/\.json$/, '');
           return json(200, { sid, status: String(entry.data.Status ?? 'stopped') });
+        }
+        case 'call.create':
+          entry.callSid = `call-outbound-${String(nextSid++).padStart(4, '0')}`;
+          return json(201, {
+            sid: entry.callSid,
+            to: entry.data.To,
+            from: entry.data.From,
+            status: 'queued',
+          });
+        case 'call.update': {
+          const sid = (entry.path.split('/').at(-1) ?? '').replace(/\.json$/, '');
+          return json(200, { sid, status: String(entry.data.Status ?? 'in-progress') });
         }
         case 'incoming.fetch':
         case 'incoming.update': {

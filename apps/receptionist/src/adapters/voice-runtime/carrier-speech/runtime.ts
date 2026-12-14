@@ -45,12 +45,20 @@ export interface CarrierSpeechRuntime extends VoiceRuntimeAdapter {
    * call through). Rejects when the session is not live.
    */
   handOff(sessionId: string, targetId: string, opts?: { speak?: string }): Promise<void>;
+  /**
+   * A call is up that may open another session (after a forward nobody took, or once a meeting let the
+   * receptionist in): until the returned function is called, `dispose` waits and sessions still start.
+   */
+  hold(): () => void;
 }
 
 export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpeechRuntime {
   const pending = new Map<string, RelaySocket>();
   const sessions = new Map<string, RelaySession>();
   let draining = false;
+  const holds = new Set<Promise<void>>();
+  /** Takes no new session: shutting down, with no call up that needs one. */
+  const closed = (): boolean => draining && holds.size === 0;
 
   const live = (sessionId: string): RelaySession => {
     const session = sessions.get(sessionId);
@@ -63,7 +71,7 @@ export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpee
     capabilities: CARRIER_SPEECH_CAPABILITIES,
 
     bindSocket(sessionId, socket) {
-      if (draining) {
+      if (closed()) {
         socket.close(TRY_AGAIN_LATER);
         throw new Error(`${CARRIER_SPEECH_RUNTIME_ID} is shutting down and takes no new session`);
       }
@@ -81,7 +89,7 @@ export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpee
     session: (sessionId) => sessions.get(sessionId),
 
     async attach({ sessionId, contact, conversation, onEvent }) {
-      if (draining) throw new Error(`${CARRIER_SPEECH_RUNTIME_ID} is shutting down and takes no new session`);
+      if (closed()) throw new Error(`${CARRIER_SPEECH_RUNTIME_ID} is shutting down and takes no new session`);
       const socket = pending.get(sessionId);
       if (!socket) throw new Error(`${CARRIER_SPEECH_RUNTIME_ID} has no socket bound for this session`);
       pending.delete(sessionId);
@@ -116,8 +124,22 @@ export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpee
       }
     },
 
+    hold() {
+      let letGo: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        letGo = resolve;
+      });
+      holds.add(held);
+      return () => {
+        holds.delete(held);
+        letGo();
+      };
+    },
+
     async dispose() {
       draining = true;
+      // The drain rule: a call that is up keeps the runtime until it ends.
+      while (holds.size > 0) await Promise.all(holds);
       for (const [sessionId, socket] of pending) {
         pending.delete(sessionId);
         if (socket.isOpen()) socket.close(TRY_AGAIN_LATER);

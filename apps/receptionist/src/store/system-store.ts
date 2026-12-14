@@ -233,13 +233,15 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
   let applied: string[];
   try {
     ({ applied } = await migrate(store, opts.migrationsDir ?? REGISTRY_MIGRATIONS));
-    instanceId = await store.transaction(async (tx) => {
-      await tx.run("insert into meta (key, value) values ('instance_id', ?) on conflict (key) do nothing", [
+    // Read first: this file is opened for every public request, and a write lock taken here would stop a
+    // write of another connection of this process, which SQLite waits for without letting anything else run.
+    const known = () => store.get<{ value: string }>("select value from meta where key = 'instance_id'");
+    if ((await known()) === undefined) {
+      await store.run("insert into meta (key, value) values ('instance_id', ?) on conflict (key) do nothing", [
         newOpaqueId(),
       ]);
-      const row = await tx.get<{ value: string }>("select value from meta where key = 'instance_id'");
-      return row?.value ?? '';
-    });
+    }
+    instanceId = (await known())?.value ?? '';
   } catch (error) {
     await store.close();
     throw error;
@@ -359,21 +361,26 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       const raw = await store.get<RawBinding>(`${SELECT_BINDING} where b.route_id = ?`, [routeId]);
       return raw === undefined ? undefined : toBinding(raw);
     },
-    ensureRouteBinding: ({ routeId, receptionistId, adapterId }) =>
-      store.transaction(async (tx) => {
+    async ensureRouteBinding({ routeId, receptionistId, adapterId }) {
+      const bound = (on: Store) =>
+        on.get<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ? and b.adapter_id = ?`, [
+          receptionistId,
+          adapterId,
+        ]);
+      const there = await bound(store);
+      if (there !== undefined) return toBinding(there);
+      return store.transaction(async (tx) => {
         const known = await tx.get('select 1 as found from receptionists where id = ?', [receptionistId]);
         if (known === undefined) throw new Error(`no receptionist with id ${receptionistId} in the registry`);
         await tx.run(
           'insert into route_bindings (route_id, receptionist_id, adapter_id, created_at) values (?, ?, ?, ?) on conflict (receptionist_id, adapter_id) do nothing',
           [routeId, receptionistId, adapterId, new Date().toISOString()],
         );
-        const raw = await tx.get<RawBinding>(`${SELECT_BINDING} where b.receptionist_id = ? and b.adapter_id = ?`, [
-          receptionistId,
-          adapterId,
-        ]);
+        const raw = await bound(tx);
         if (raw === undefined) throw new Error('the route binding was not stored');
         return toBinding(raw);
-      }),
+      });
+    },
     recordReceptionistRemoved: ({ id, slug, counts, via }) =>
       store.transaction(async (tx) => {
         await tx.run('delete from route_bindings where receptionist_id = ?', [id]);
