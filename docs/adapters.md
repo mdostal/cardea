@@ -493,7 +493,14 @@ The first `numbers` adapter (s1-numbers-twilio). It wraps the official `twilio` 
 | `search` | `search_nodes` |
 | `erase` | `delete_entities` plus `read_graph` or `open_nodes` |
 | `export` | `read_graph` |
+| `conversations` | `put_conversation`, `search_conversations` and `delete_conversations` (below); the bundled server has them |
 
+- **Earlier conversations.** `search_nodes` wants every word of a question, so a server offers three tools of its own for them, each with a `scope` (the receptionist) and a `contact`:
+  - `put_conversation { scope, contact, id, day, text, spoken }` keeps one, in place of one with the same scope and id. `text` is what comes back, with `Caller:` or `Assistant:` before each line; `spoken` is the same without them and is what is searched.
+  - `search_conversations { scope, contact, query, limit?, exclude? }` answers `{ "passages": [{ scope, contact, id, day, text }] }`, best match first, for a question in plain words. A passage of another scope or contact is dropped.
+  - `delete_conversations { scope, contact?, id? }` answers `{ "deleted": <number> }`.
+
+  Unlike other writes, a conversation that could not be kept is not queued: it is handed over again at the next start. A deletion is queued.
 - **Data lives in the external system and is not copied.** Swapping a receptionist to `memory.mcp` (`cardea settings adapter <slug> memory memory.mcp`) does not migrate or mirror existing data: new per-contact call summaries, contacts, and account records are written to the MCP server while earlier built-in data stays at rest in Cardea’s database. Public knowledge always stays in Cardea’s own database — `memory.mcp`’s `public()` reader is always empty, so external text never reaches callers as public knowledge. To load or refill public knowledge, use `cardea knowledge import`.
 - **Trust and outage behaviour.** Every entity is prefixed with `<scopeId>/`; foreign entities are ignored, malformed envelopes are treated as absent and private, and responses are capped at 256 KB and 500 entities per call. During an outage or timeout, reads return nothing and up to 100 writes are queued in the receptionist’s `adapter_kv` (surviving restarts); beyond 100 the oldest write is dropped, counted, and audited with no memory text. `cardea doctor` reports the queued and dropped counts.
 
