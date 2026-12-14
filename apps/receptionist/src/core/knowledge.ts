@@ -1,7 +1,8 @@
 // Opens the operator knowledge of one receptionist (M5-K): entries in the receptionist's own
 // built-in store whatever memory adapter is selected, contacts in the selected adapter's graph.
-import type { AdapterDescriptor, MemoryCapability } from '@cardea/conversation';
-import { MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import type { AdapterDescriptor, KnowledgeGraph, MemoryCapability } from '@cardea/conversation';
+import { createBuiltinMemory } from '@cardea/conversation/public';
+import { createSqliteGraphStorage, MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
 import { createKnowledgeService, type KnowledgeAccess } from '../knowledge/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { HomePath, Slug } from '../store/slug.js';
@@ -37,11 +38,23 @@ export async function openKnowledge(
     const contacts = selected.ok
       ? { adapterId: selected.adapterId, memory: selected.instance as MemoryCapability }
       : { adapterId: 'memory', reason: `Contacts are not available: ${selected.reason}. Nothing was changed.` };
+    const contactSalt = await ensureContactSalt(store);
+    const isBuiltinContacts = selected.ok && selected.adapterId === MEMORY_BUILTIN_ID;
+    const withImportTransaction = isBuiltinContacts
+      ? async <T>(fn: (graph: KnowledgeGraph) => Promise<T>): Promise<T> =>
+          store.transaction(async (tx) => {
+            const txMemory = createBuiltinMemory(storage, {
+              graph: createSqliteGraphStorage(tx, { contactSalt }),
+            });
+            return fn(txMemory.graph!('import'));
+          })
+      : undefined;
     const service = createKnowledgeService({
       builtin,
       dropPublicRecord: (key) => storage.delete(publicSlot(key)),
       contacts,
-      contactSalt: await ensureContactSalt(store),
+      contactSalt,
+      ...(withImportTransaction !== undefined ? { withImportTransaction } : {}),
     });
     return { ...service, close: () => runtime.close() };
   } catch (error) {
