@@ -2,6 +2,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
+import { ContactCardScreen } from '../screens/ContactCard';
 import { LivePanel } from '../screens/LivePanel';
 import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
@@ -22,6 +23,7 @@ export interface ScreenRoute {
 export const routes: readonly ScreenRoute[] = [
   { path: '/live', label: 'Live', screen: <LivePanel /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
+  { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/messages', label: 'Messages', screen: <Messages /> },
   { path: '/meetings', label: 'Meetings', screen: <Meetings /> },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
