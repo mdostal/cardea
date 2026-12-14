@@ -36,7 +36,7 @@ export const SUMMARY_RULES_TEXT = [
 
 const SUMMARY_RULES: TrustedRules = createRulesProvider({ shipped: SUMMARY_RULES_TEXT }).rules();
 const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
-const SummarySchema = z.strictObject({ summary: z.string() });
+export const SummarySchema = z.strictObject({ summary: z.string() });
 
 export interface SummaryDeps {
   llm: LlmAdapter;
