@@ -1,0 +1,32 @@
+name: cardea-s4-daily-use
+title: "Ready for daily use: Cal.com and Calendly, booking on a call, and the defaults the operator chose"
+status: in_progress   # d4-calendar-calcom and d4-calendar-calendly merged 2026-12-14
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s2-meetings
+version_bump: minor
+decisions: [D9, D16, D17, D21, D22, D26, D27, D38, D41, D45, D49, D50, D51, D52, D53, D54, D55, D56]
+done_when: >-
+  A receptionist set up with a Cal.com or a Calendly account joins the meetings booked there, offers real free times to a
+  fitting caller and books one or holds it for the operator. A new receptionist joins invitations from anyone, opens with
+  the operator's own words, and has been asked about recording. The LinkedIn and Gmail study has a recommendation the
+  operator can decide on.
+tracks:
+  C: {name: "Cal.com and Calendly", stories: [d4-calendar-calcom, d4-calendar-calendly, d4-booking-contract, d4-booking-calendly]}
+  D: {name: "Defaults", stories: [d4-meeting-defaults, d4-recording-in-the-wizard]}
+  N: {name: "Next channels", stories: [d4-linkedin-gmail-study]}
+critical_path: [d4-calendar-calcom, d4-booking-contract, d4-booking-calendly]
+grill:
+  - {challenge: "Why not add booking to the calendar contract?", answer: "It promises that it never writes and a suite proves it. Booking is a capability of its own."}
+  - {challenge: "A caller could be told a time that is not free.", answer: "The model picks an id from a list; code holds the times and checks the slot again when it books."}
+  - {challenge: "Joining from anyone lets a stranger spend the operator's money.", answer: "The limits per day and per meeting stay, and both are settings."}
+  - {challenge: "Not saying it is an AI could break a law where the operator works.", answer: "The wizard says so in one sentence; it still answers truthfully when asked (D52)."}
+  - {challenge: "Yes as the recording default records people who did not agree.", answer: "The notice cannot be turned off, 'stop recording' works, and silence in setup turns nothing on."}
+operator_questions:
+  - {id: Q1, question: "When a fitting caller picks a time, does it book at once or wait for approval?", recommended: "Wait for approval first, then switch booking.mode to book. Decided: pending"}
+deferred:
+  - "Several calendars kept from double-booking, and an assistant for each: their own epics (D57)"
+  - "Mnemosyne as a receptionist's memory: needs forgetting a person, exact lookup and separation first (D53)"
+  - "LinkedIn and Gmail adapters: after the study (D54)"
+  - "Moving or cancelling a booking on a caller's request"
+  - "Microsoft and Apple calendars: contributions are welcome, nobody here builds them (D49)"

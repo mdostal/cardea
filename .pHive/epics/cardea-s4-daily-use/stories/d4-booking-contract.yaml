@@ -1,0 +1,55 @@
+id: d4-booking-contract
+epic: cardea-s4-daily-use
+title: 'Offer times and book on a call: contract, behaviour and Cal.com'
+status: pending
+complexity: large
+methodology: bdd
+depends_on: ['d4-calendar-calcom']
+wave: D4-W1
+action_id: D4-03
+description: |
+  WHAT. A `booking` capability and the behaviour that uses it: on a call or in a chat the receptionist offers free times from the operator's calendar and books one. The first adapter is `booking.calcom`. WHY. D21 and D49: it forwards or books, and today it cannot book.
+
+  IN SCOPE.
+  - Contract `apps/receptionist/src/contracts/booking.ts`: `eventTypes()`, `slots(window)`, `book({slot, attendee, note})`, `link({eventType})` (one use, expires). Failure reasons are a fixed list; `slot_taken` is one of them. A conformance suite beside the calendar's.
+  - `booking.calcom`: `GET /v2/event-types`, `GET /v2/slots` (version 2024-09-04), `POST /v2/bookings` (2026-02-25), `POST /v2/event-types/{id}/private-links` (2024-09-04). The answer to a taken slot is not documented: find it out against a live account during the story, and treat any 4xx on a slot that is no longer listed as `slot_taken`.
+  - Engine: one new action, `{type: 'select', optionId}`, generic and with no receptionist meaning (D22). The application gives the allowed options for the turn; an id that is not among them is dropped like an unknown forward target. The application answers with the line to say.
+  - Behaviour: after screening, when the caller fits and the operator is not taking calls, or the caller asks for a time, the receptionist offers two or three times from the list it was given. The model never states a time that is not in that list. A caller is booked under the name they gave and the number the channel attests; an email address, where the provider needs one, is read back before it is used.
+  - Settings (D41): `booking.mode` is `off`, `hold` (the default: the caller is told the time is requested, and the operator approves or refuses it like a held meeting) or `book`. Also the event type, how many days ahead, and a daily limit.
+  - What callers hear is fixed text: the time requested or booked, in the caller's time zone when known, otherwise in the operator's and said so.
+  - Operations on every surface: list requests, approve, refuse, cancel a booking made by Cardea.
+
+  OUT OF SCOPE. Moving or cancelling on a caller's request (it takes a message). Payment. Calendly (next story).
+
+  SHARED RULES. Text from outside (an event's title, notes, answers and names, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Adapters pass the existing conformance suite without changing it. Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'D4.13 — Given the Cal.com adapter over the fake provider, When the booking conformance suite runs, Then every case passes,
+  the taken slot included. Test: `apps/receptionist/test/conformance/booking.test.ts`'
+- 'D4.14 — Given `booking.mode: book`, When a fitting caller picks an offered time, Then one booking is made with that time
+  and the caller hears it; and when the slot was taken meanwhile, Then they hear that and two other times. Test: `apps/receptionist/test/booking/on-a-call.test.ts`'
+- 'D4.15 — Given a model that selects an id that was not offered, or says a time that was not in the list, When the turn
+  is answered, Then nothing is booked and the line is replaced. Test: `apps/receptionist/test/booking/only-offered.test.ts`'
+- 'D4.16 — Given the default mode, When a caller picks a time, Then it is a request the operator sees on the CLI, API, MCP
+  and UI, approving it books it once, and refusing it books nothing. Test: `apps/receptionist/test/booking/hold.test.ts`'
+- 'D4.17 — Given a caller who asks what else is on the calendar, for whom a time is blocked, or for another caller''s booking,
+  When the receptionist answers, Then nothing but free times is said. Test: `apps/receptionist/test/booking/no-leak.test.ts`'
+- 'D4.18 — Given an API and an MCP client, When each sets `booking.mode`, Then it is a pending approval. Test: `apps/receptionist/test/booking/surfaces.test.ts`'
+context:
+  key_files:
+  - packages/conversation/src/loop/actions.ts
+  - packages/conversation/src/loop/conversation.ts
+  - apps/receptionist/src/channels/host.ts
+  - apps/receptionist/src/screening/
+  - apps/receptionist/src/contracts/calendar.ts
+design_decisions:
+- 'A capability of its own, not methods on `calendar`: that contract promises it never writes, and its suite proves it.'
+- Hold is the default because the project rule is human sign-off for unknown people until the operator turns it off.
+- The model chooses an id from a list; code holds the times. It cannot invent an appointment.
+risks:
+- 'Email addresses are misheard on the phone. Mitigation: read back letter by letter, and fall back to a message with the
+  wished time.'
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D49 to D56)
+- docs/calendar.md
