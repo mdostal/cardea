@@ -68,9 +68,9 @@ export interface CalendarIcsWizardDeps {
   /** Stores the feed URL secret in the receptionist's secret store. */
   storeSecret(name: string, value: Secret): Promise<void>;
   /** Sets the `calendar` adapter through the existing `settings.adapter` operation. */
-  setAdapter(settings: Record<string, unknown>): Promise<void>;
+  applyAdapter(settings: Record<string, unknown>): Promise<void>;
   /** Sets a `meetings.*` setting through the existing `settings.set` operation. */
-  setSetting(key: 'meetings.select' | 'meetings.invite_address', value: string): Promise<void>;
+  applySetting(key: 'meetings.select' | 'meetings.invite_address', value: string): Promise<void>;
   /** Test seam: custom fetch implementation for the test read. */
   fetchImpl?: FetchLike;
   /** Test seam: clock for the 7-day test window. */
@@ -126,13 +126,13 @@ export async function runCalendarIcsWizardStep(deps: CalendarIcsWizardDeps): Pro
 
   // Persist the secret, then set the adapter through `settings.adapter`.
   await deps.storeSecret(ICS_FEED_SECRET_NAME, secret);
-  await deps.setAdapter(allowPrivate ? { allowPrivate: true } : {});
+  await deps.applyAdapter(allowPrivate ? { allowPrivate: true } : {});
 
   // Ask which address invitations are sent to so a wizard run alone is enough.
   const selection = await askInvitationSelection(deps.prompter);
-  await deps.setSetting('meetings.select', selection.select);
+  await deps.applySetting('meetings.select', selection.select);
   if (selection.select === 'attendee' && selection.inviteAddress) {
-    await deps.setSetting('meetings.invite_address', selection.inviteAddress);
+    await deps.applySetting('meetings.invite_address', selection.inviteAddress);
   }
 
   return {

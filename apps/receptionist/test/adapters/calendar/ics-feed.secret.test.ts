@@ -26,7 +26,7 @@ describe('calendar.ics-feed secret hygiene (J3.25)', () => {
   it('the feed address is a secret', async () => {
     const marker = 'SECRET-FEED-TOKEN-774411';
     const server = await startFakeCalendarServer();
-    const markedUrl = `https://127.0.0.1:${server.port}/private/${marker}/basic.ics`;
+    const markedUrl = `https://127.0.0.1:${server.port}/feed/${marker}/calendar.ics`;
     const home = mkdtempSync(join(tmpdir(), 'cardea-cal-sec-')) as HomePath;
     scratch.push(home);
 
@@ -51,14 +51,14 @@ describe('calendar.ics-feed secret hygiene (J3.25)', () => {
         slug,
         prompter,
         storeSecret: async (name, value) => void storedSecrets.set(name, value),
-        setAdapter: async (settings) => {
+        applyAdapter: async (settings) => {
           await services.setAdapter(
             home,
             { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
         },
-        setSetting: async (key, value) => {
+        applySetting: async (key, value) => {
           await services.setSetting(
             home,
             { slug, key, value },

@@ -85,8 +85,8 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
           slug,
           prompter: refusedPrompter,
           storeSecret: async (name, value) => void secrets.set(name, value),
-          setAdapter: async () => {},
-          setSetting: async () => {},
+          applyAdapter: async () => {},
+          applySetting: async () => {},
           fetchImpl: server.fetchImpl,
         }),
       ).rejects.toMatchObject({ name: 'CalendarReadError', reason: 'private_address' });
@@ -103,7 +103,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
         slug,
         prompter: confirmedPrompter,
         storeSecret: async (name, value) => void secrets.set(name, value),
-        setAdapter: async (settings) => {
+        applyAdapter: async (settings) => {
           const applied = await services.setAdapter(
             home,
             { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
@@ -111,7 +111,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
           );
           expect(applied.ok).toBe(true);
         },
-        setSetting: async (key, value) => {
+        applySetting: async (key, value) => {
           const applied = await services.setSetting(
             home,
             { slug, key, value },

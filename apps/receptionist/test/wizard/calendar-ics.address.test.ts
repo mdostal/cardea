@@ -58,14 +58,14 @@ describe('calendar wizard invitation address (J3.131)', () => {
         slug,
         prompter,
         storeSecret: async () => {},
-        setAdapter: async (settings) => {
+        applyAdapter: async (settings) => {
           await services.setAdapter(
             home,
             { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID, settings },
             { via: 'cli', actor: 'operator', confirmedVia: 'prompt' },
           );
         },
-        setSetting: async (key, value) => {
+        applySetting: async (key, value) => {
           const applied = await services.setSetting(
             home,
             { slug, key, value },

@@ -168,6 +168,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       .sort();
     expect(importers).toEqual([
       join('cli', 'services.ts'),
+      join('core', 'adapters.ts'),
       join('core', 'channels-services.ts'),
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),

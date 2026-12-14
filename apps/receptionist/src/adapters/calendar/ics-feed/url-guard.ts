@@ -18,12 +18,12 @@ export function isPrivateOrLoopbackHost(hostname: string): boolean {
   if (ipVersion === 4) {
     const parts = host.split('.').map((p) => Number.parseInt(p, 10));
     const [a = 0, b = 0] = parts;
-    if (a === 127) return true; // 127.0.0.0/8 loopback
-    if (a === 10) return true; // 10.0.0.0/8 private
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local
-    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 127) return true; // loopback
+    if (a === 10) return true; // RFC1918 class A
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918 class B
+    if (a === 192 && b === 168) return true; // RFC1918 class C
+    if (a === 169 && b === 254) return true; // link-local
+    if (a === 0) return true; // unspecified
     return false;
   }
   if (ipVersion === 6) {
