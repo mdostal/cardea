@@ -108,7 +108,7 @@ describe('docs/first-meeting.md (J3.125)', () => {
     );
     expect({ auto_join, record_audio, joiners, trusted_organisers }).toEqual({
       auto_join: 'anyone',
-      record_audio: false,
+      record_audio: true,
       joiners: [],
       trusted_organisers: [],
     });

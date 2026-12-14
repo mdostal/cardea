@@ -357,6 +357,7 @@ export interface InvitationsChoice {
   select: MeetingSettings['select'];
   invite_address?: string;
   opening_line?: string;
+  record_audio?: boolean;
 }
 
 export interface MeetingSettings {

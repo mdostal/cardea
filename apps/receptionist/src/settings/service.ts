@@ -153,7 +153,7 @@ async function writeSettings(tx: Store, document: SettingsDocument): Promise<num
 
 /** One protected meeting setting that setup changed, as its audit row says it: an address or line is never a value of one. */
 interface InvitationChange {
-  key: 'meetings.select' | 'meetings.invite_address' | 'meetings.opening_line';
+  key: 'meetings.select' | 'meetings.invite_address' | 'meetings.opening_line' | 'meetings.record_audio';
   from?: string;
   to?: string;
 }
@@ -167,17 +167,22 @@ function withInvitations(
   const newSelect = choice !== undefined && choice.select !== now.select;
   const newAddress = choice?.invite_address !== undefined && choice.invite_address !== now.invite_address;
   const newOpening = choice?.opening_line !== undefined && choice.opening_line !== now.opening_line;
-  if (!newSelect && !newAddress && !newOpening) return { document, changed: [] };
+  const newRecordAudio = choice?.record_audio !== undefined && choice.record_audio !== now.record_audio;
+  if (!newSelect && !newAddress && !newOpening && !newRecordAudio) return { document, changed: [] };
   return {
     document: withMeetings(document, {
       ...(newSelect ? { select: choice.select } : {}),
       ...(newAddress ? { invite_address: choice.invite_address } : {}),
       ...(newOpening ? { opening_line: choice.opening_line } : {}),
+      ...(newRecordAudio ? { record_audio: choice.record_audio } : {}),
     }),
     changed: [
       ...(newSelect ? [{ key: 'meetings.select' as const, from: now.select, to: choice.select }] : []),
       ...(newAddress ? [{ key: 'meetings.invite_address' as const }] : []),
       ...(newOpening ? [{ key: 'meetings.opening_line' as const }] : []),
+      ...(newRecordAudio
+        ? [{ key: 'meetings.record_audio' as const, from: String(now.record_audio), to: String(choice.record_audio) }]
+        : []),
     ],
   };
 }
