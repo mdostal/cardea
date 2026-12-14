@@ -26,6 +26,8 @@ const CHECKED = [
   'docs/receptionist-lifecycle.md',
   'docs/data-handling.md',
   'docs/handoff-epic-2.md',
+  'docs/response-rules.md',
+  'docs/receptionist-types.md',
   'packages/conversation/README.md',
   '.pHive/CONTEXT.md',
   '.pHive/project-profile.yaml',

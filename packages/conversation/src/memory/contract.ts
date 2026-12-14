@@ -1,6 +1,7 @@
-// The memory capability contract (R0.6, R0.8, D32, D42). Unstable: the
-// knowledge-graph epic may add methods; it must keep the rules below and the
-// conformance suite in `@cardea/conversation/testing`.
+// The memory capability contract (R0.6, R0.8, D32, D42). Frozen: a change of
+// a type or a method here, or of a case of the conformance suite in
+// `@cardea/conversation/testing`, is a decision every adapter has to follow.
+// `test/memory/contract-snapshot.test.ts` holds the committed copy.
 //
 // Rules every memory adapter keeps:
 // - Memory belongs to one scope (one receptionist). An instance reads and

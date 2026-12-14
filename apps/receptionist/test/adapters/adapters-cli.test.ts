@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ADAPTERS } from '../../src/adapters/index.js';
 import { secretsLocal } from '../../src/adapters/secrets-local.js';
-import { APPLICATION_CAPABILITY_IDS, CAPABILITY_IDS, NOT_AVAILABLE } from '../../src/capabilities.js';
+import { APPLICATION_CAPABILITY_IDS, CAN_BE_CHOSEN, CAPABILITY_IDS, NOT_AVAILABLE } from '../../src/capabilities.js';
 import { chooseAdapter } from '../../src/core/adapters.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import type { Logger } from '../../src/log/logger.js';
@@ -31,6 +31,7 @@ interface ListRow {
   adapter: string | null;
   title: string | null;
   state: string;
+  choose: string | null;
 }
 
 async function list(cli: ReturnType<typeof adapterCli>): Promise<{ capabilities: string[]; adapters: ListRow[] }> {
@@ -43,6 +44,7 @@ async function list(cli: ReturnType<typeof adapterCli>): Promise<{ capabilities:
 const rowsOf = (rows: ListRow[], capability: string) => rows.filter((row) => row.capability === capability);
 
 /** A toy capability beside the eleven, with `toy.two` active and `toy.one` configured beside it. */
+const TOY_CHOOSE = 'cardea settings wizard <slug> toy';
 const TOY_CAPABILITIES = [...CAPABILITY_IDS, 'toy'];
 const toyChoice = (_scopeId: string, capability: string): ResolverChoice | null =>
   capability === 'toy' ? { adapterId: 'toy.two', settings: {}, revision: 1, sideBySide: { 'toy.one': {} } } : null;
@@ -71,17 +73,37 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
     expect(rowsOf(adapters, 'secrets')).toEqual([
-      { capability: 'secrets', adapter: 'secrets.local', title: 'Local secrets', state: 'active' },
+      { capability: 'secrets', adapter: 'secrets.local', title: 'Local secrets', state: 'active', choose: null },
     ]);
     for (const row of adapters.filter((r) => r.capability !== 'secrets' && r.capability !== 'memory')) {
-      expect(row.state, `${row.capability} ${row.adapter}`).toBe(NOT_AVAILABLE);
+      // Registered is choosable: only a capability with no adapter is called not available.
+      expect(row.state, `${row.capability} ${row.adapter}`).toBe(row.adapter === null ? NOT_AVAILABLE : CAN_BE_CHOSEN);
+      expect(row.choose === null, `${row.capability} ${row.adapter}`).toBe(row.adapter === null);
     }
+    expect(adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(['stt', 'email']);
+    expect(Object.fromEntries(adapters.map((r) => [r.adapter, r.choose]))).toMatchObject({
+      'llm.openai': 'cardea settings wizard <slug> llm',
+      'calendar.google': 'cardea settings wizard <slug> calendar',
+      'channel.phone-twilio': 'cardea settings wizard <slug> channel',
+      'channel.meet-browser': 'cardea meetings joiners add <slug> channel.meet-browser',
+      'channel.meet-hosted': 'cardea meetings joiners add <slug> channel.meet-hosted',
+      'channel.slack': 'cardea channels connect <slug> channel.slack',
+      'channel.a2a': 'cardea channels connect <slug> channel.a2a',
+    });
     expect(NOT_AVAILABLE).toBe('not available in this version');
     // A capability with no adapter in this build still has its row.
-    expect(rowsOf(adapters, 'stt')).toEqual([{ capability: 'stt', adapter: null, title: null, state: NOT_AVAILABLE }]);
+    expect(rowsOf(adapters, 'stt')).toEqual([
+      { capability: 'stt', adapter: null, title: null, state: NOT_AVAILABLE, choose: null },
+    ]);
     expect(rowsOf(adapters, 'memory')).toEqual([
-      { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: 'active' },
-      { capability: 'memory', adapter: 'memory.mcp', title: 'MCP memory server', state: 'alternative' },
+      { capability: 'memory', adapter: 'memory.builtin', title: 'Built-in memory', state: 'active', choose: null },
+      {
+        capability: 'memory',
+        adapter: 'memory.mcp',
+        title: 'MCP memory server',
+        state: 'alternative',
+        choose: 'cardea settings wizard <slug> memory',
+      },
     ]);
 
     // Every adapter of the static list is shown under its own capability.
@@ -100,9 +122,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(plain.out).toMatch(
       /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, email, translation$/m,
     );
-    expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active$/m);
-    expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version$/m);
-    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active$/m);
+    expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active\s+-$/m);
+    expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version\s+-$/m);
+    expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active\s+-$/m);
+    expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm$/m);
 
     // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
@@ -121,13 +144,13 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     });
     const { adapters } = await list(cli);
     expect(rowsOf(adapters, 'toy')).toEqual([
-      { capability: 'toy', adapter: 'toy.one', title: 'Toy toy.one', state: 'alternative' },
-      { capability: 'toy', adapter: 'toy.two', title: 'Toy toy.two', state: 'active' },
+      { capability: 'toy', adapter: 'toy.one', title: 'Toy toy.one', state: 'alternative', choose: TOY_CHOOSE },
+      { capability: 'toy', adapter: 'toy.two', title: 'Toy toy.two', state: 'active', choose: null },
     ]);
 
     const plain = await cli.run('adapters', 'list');
-    expect(plain.out).toMatch(/^toy\s+toy\.one\s+Toy toy\.one\s+alternative$/m);
-    expect(plain.out).toMatch(/^toy\s+toy\.two\s+Toy toy\.two\s+active$/m);
+    expect(plain.out).toMatch(/^toy\s+toy\.one\s+Toy toy\.one\s+alternative\s+cardea settings wizard <slug> toy$/m);
+    expect(plain.out).toMatch(/^toy\s+toy\.two\s+Toy toy\.two\s+active\s+-$/m);
 
     // The resolver hands out the active one only.
     const runtime = cli.mechanism.open(home);
@@ -169,7 +192,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     for (const id of APPLICATION_CAPABILITY_IDS) {
       const rows = rowsOf(adapters, id);
       expect(rows.length, id).toBeGreaterThan(0);
-      for (const row of rows) expect(row.state, `${id} ${row.adapter}`).toBe(NOT_AVAILABLE);
+      for (const row of rows)
+        expect(row.state, `${id} ${row.adapter}`).toBe(row.adapter === null ? NOT_AVAILABLE : CAN_BE_CHOSEN);
     }
 
     // The registry refuses an adapter of an id that is not one of the eleven.
@@ -238,11 +262,16 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(shadowed.err).not.toContain(VALUE);
     expect(readSecretsEnv(home)).toBe(head);
 
-    // A capability with no adapter is "not available", not an error.
+    // A capability the receptionist has no adapter for is "not set", with the command that sets it.
     const none = await cli.run('adapters', 'check', 'studio', 'llm');
     expect(none.code).toBe(0);
-    expect(none.out).toBe(
-      'receptionist: studio\ncapability: llm\nadapter: -\nstatus: not available in this version\nprobe: skipped\nfindings: none\n',
+    expect(none.out).toMatch(/^adapter: -\nstatus: not set for this receptionist\nprobe: skipped$/m);
+    expect(none.out).toMatch(/^note\s+studio has no llm adapter\s+Run cardea settings wizard studio llm$/m);
+    // One this build has no adapter for is "not available". Neither is an error.
+    const absent = await cli.run('adapters', 'check', 'studio', 'stt');
+    expect(absent.code).toBe(0);
+    expect(absent.out).toBe(
+      'receptionist: studio\ncapability: stt\nadapter: -\nstatus: not available in this version\nprobe: skipped\nfindings: none\n',
     );
     expect(existsSync(join(home, 'receptionists', 'studio', 'adapters', 'llm.openai'))).toBe(false);
 
@@ -414,8 +443,8 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     });
     const secretsRows = async () => rowsOf((await list(cli)).adapters, 'secrets');
     const expected = [
-      { capability: 'secrets', adapter: 'secrets.other', title: 'Other secrets', state: 'alternative' },
-      { capability: 'secrets', adapter: 'secrets.local', title: 'Local secrets', state: 'active' },
+      { capability: 'secrets', adapter: 'secrets.other', title: 'Other secrets', state: 'alternative', choose: null },
+      { capability: 'secrets', adapter: 'secrets.local', title: 'Local secrets', state: 'active', choose: null },
     ];
     expect(await secretsRows()).toEqual(expected);
 

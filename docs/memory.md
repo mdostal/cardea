@@ -1,5 +1,7 @@
 # Built-in memory and knowledge graph
 
+What a receptionist knows is in two halves. **Public knowledge and everything else you write** ([knowledge.md](knowledge.md)) always stays in the receptionist's own database. **What is remembered about contacts** goes to the memory adapter you choose: the built-in one below, or [an MCP memory server](#using-another-memory-system).
+
 Each receptionist has its own built-in memory (`memory.builtin`), stored in that receptionist's own SQLite database file.
 
 ## Where the file lives
@@ -55,9 +57,26 @@ How it is kept that way:
 
 The copy can always be made again from the entries. `cardea doctor` warns when the two differ, and `cardea doctor --fix` rebuilds it.
 
+## Using another memory system
+
+`memory.mcp` keeps what is remembered about contacts (the last call, and the account records of an internal call centre) in any MCP memory server that runs on this machine. Cardea ships one, so there is nothing to install:
+
+```sh
+cardea settings wizard <slug> memory                        # choose memory.mcp; its questions follow
+cardea settings adapter <slug> memory memory.mcp            # the same with the bundled server and its defaults
+cardea settings adapter <slug> memory memory.builtin        # and back
+```
+
+- **A swap copies nothing.** What the earlier adapter holds stays where it is, unread, and is there again after swapping back. Account records are loaded into the new one with `cardea memory account import`.
+- **Callers hear the same public answers** before, during and after a swap. Public knowledge is never sent to the memory server.
+- **The same rules hold.** A record is kept under the contact and read only for a caller whose number the carrier vouches for. Both adapters pass the same conformance suite.
+- **Not everything a server lacks is made up for.** A server without a graph leaves the contacts commands refused with `not supported by memory.mcp`; one that cannot delete leaves `contacts forget` refused.
+
+mem0 is not shipped: it needs a native module that does not install without running install scripts. How to write another adapter is in [adapters.md](adapters.md).
+
 ## Existing key-value records
 
-On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. A public entry the operator did not write is copied as an entry but is not something a caller can hear. Old `adapter_kv` rows are left in place for one release.
+On first open after the knowledge graph migration, `memory.builtin` copies existing `adapter_kv` records (`call/<id>`, `last_call` and public entries) into the graph once and records a marker row. A public entry the operator did not write is copied as an entry but is not something a caller can hear. Old `adapter_kv` rows are left in place for one release; the release after it deletes them.
 
 ## Memory across channels
 
