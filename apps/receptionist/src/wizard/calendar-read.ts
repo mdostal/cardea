@@ -4,8 +4,9 @@
 //
 //   at the terminal, after the answers   `confirmPrivateCalendar`: a feed address on this machine or a
 //                                        private network needs a person's yes.
-//   then, for an account                 `chooseCalendar`: the server lists the account's calendars and
-//                                        the person picks the one to read.
+//   then, for an account                 `settleCalendar`: the server lists the account's calendars and
+//                                        the person picks the one to read. For one that is read with a
+//                                        permission, the person gives it in the browser.
 //   before anything is stored            `readCalendarOnce`: the chosen adapter reads the next seven
 //                                        days with the values just given, held in memory.
 //
@@ -18,6 +19,12 @@ import {
   CaldavSettingsSchema,
 } from '../adapters/calendar/caldav/index.js';
 import {
+  CALENDAR_GOOGLE_ID,
+  GOOGLE_CALENDAR_FIELD,
+  GOOGLE_CLIENT_FIELD,
+  GoogleCalendarSettingsSchema,
+} from '../adapters/calendar/google/index.js';
+import {
   CALENDAR_ICS_FEED_ID,
   ICS_FEED_PRIVATE_FIELD,
   ICS_FEED_SECRET_NAME,
@@ -25,7 +32,10 @@ import {
 } from '../adapters/calendar/ics-feed/index.js';
 import {
   CALENDAR_CHOICE_FIELD,
+  CALENDAR_GRANT_FIELD,
   type CalendarDirectory,
+  type CalendarGrant,
+  CalendarGrantError,
   type CalendarOption,
   CalendarReadError,
   type CalendarReader,
@@ -100,22 +110,36 @@ const privateKey = (answers: Answers): string =>
   PRIVATE_KEYS[String(answers[adapterChoiceKey(CALENDAR_CAPABILITY)])] as string;
 
 /**
- * At the terminal, with the account just typed and held in memory only: shows the calendars it has and
- * asks which one to read. Returns the protected values with that calendar among them, or why there is
- * none to choose. Nothing is asked when the chosen adapter reads a single calendar.
+ * At the terminal, with the account just typed and held in memory only: what the person still has to
+ * settle with the calendar service itself. Returns the protected values with the result among them, or
+ * why there is none. Nothing is asked when the chosen adapter needs neither.
  */
-export async function chooseCalendar(
+export async function settleCalendar(
   registry: Registry,
   prompter: WizardPrompter,
   answers: Answers,
   secrets: ReadonlyMap<string, Secret>,
-): Promise<{ ok: true; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string }> {
-  const id = answers[adapterChoiceKey(CALENDAR_CAPABILITY)];
-  if (id !== CALENDAR_CALDAV_ID) return { ok: true, secrets };
-  const settings = CaldavSettingsSchema.parse({
-    server: answers[adapterFieldKey(id, CALDAV_SERVER_FIELD)],
-    allowPrivate: answers[adapterFieldKey(id, CALDAV_PRIVATE_FIELD)] === true,
-  });
+): Promise<SettledCalendar> {
+  switch (answers[adapterChoiceKey(CALENDAR_CAPABILITY)]) {
+    case CALENDAR_CALDAV_ID:
+      return chooseCalendar(registry, prompter, answers, secrets);
+    case CALENDAR_GOOGLE_ID:
+      return allowCalendar(registry, prompter, answers, secrets);
+    default:
+      return { ok: true, secrets };
+  }
+}
+
+type SettledCalendar = { ok: true; secrets: ReadonlyMap<string, Secret> } | { ok: false; reason: string };
+
+/** Opens the adapter `id` with the protected values just typed for it, which are stored nowhere yet. */
+async function openTyped<T>(
+  registry: Registry,
+  id: string,
+  settings: unknown,
+  answers: Answers,
+  secrets: ReadonlyMap<string, Secret>,
+): Promise<T> {
   const prefix = adapterFieldKey(id, '');
   const own = new Map(
     [...secrets].flatMap(([key, value]) =>
@@ -123,10 +147,60 @@ export async function chooseCalendar(
     ),
   );
   const scope = heldInMemory(String(answers.slug ?? ''), String(answers.brand ?? ''), own);
+  return (await (registry.get(id) as AdapterDescriptor<string>).create(scope, settings)) as T;
+}
+
+/** Shows the address where the person allows Cardea to read events, and waits for the answer of the browser. */
+async function allowCalendar(
+  registry: Registry,
+  prompter: WizardPrompter,
+  answers: Answers,
+  secrets: ReadonlyMap<string, Secret>,
+): Promise<SettledCalendar> {
+  const id = CALENDAR_GOOGLE_ID;
+  const settings = GoogleCalendarSettingsSchema.parse({
+    clientId: answers[adapterFieldKey(id, GOOGLE_CLIENT_FIELD)],
+    calendar: answers[adapterFieldKey(id, GOOGLE_CALENDAR_FIELD)],
+  });
+  prompter.step(
+    'Allow Cardea to read the calendar',
+    'Open the address below in a browser on this machine, choose the account and allow reading events. Google may warn that the app is not verified: it is the one you just created.',
+  );
+  try {
+    const account = await openTyped<CalendarReader & CalendarGrant>(registry, id, settings, answers, secrets);
+    const permission = await account.grant((address, port) => {
+      prompter.say([
+        address,
+        '',
+        `Waiting for the browser on 127.0.0.1:${port}.`,
+        `If your browser is on another machine, first run there: ssh -L ${port}:127.0.0.1:${port} <this machine>`,
+      ]);
+    }, new AbortController().signal);
+    return { ok: true, secrets: new Map([...secrets, [adapterFieldKey(id, CALENDAR_GRANT_FIELD), permission]]) };
+  } catch (error) {
+    const known = error instanceof CalendarGrantError || error instanceof CalendarReadError;
+    return {
+      ok: false,
+      reason: `Cardea may not read the calendar: ${known ? error.message : 'the calendar could not be opened.'}`,
+    };
+  }
+}
+
+/** Shows the calendars of the account and asks which one to read. */
+async function chooseCalendar(
+  registry: Registry,
+  prompter: WizardPrompter,
+  answers: Answers,
+  secrets: ReadonlyMap<string, Secret>,
+): Promise<SettledCalendar> {
+  const id = CALENDAR_CALDAV_ID;
+  const settings = CaldavSettingsSchema.parse({
+    server: answers[adapterFieldKey(id, CALDAV_SERVER_FIELD)],
+    allowPrivate: answers[adapterFieldKey(id, CALDAV_PRIVATE_FIELD)] === true,
+  });
   let options: CalendarOption[];
   try {
-    const account = (await (registry.get(id) as AdapterDescriptor<string>).create(scope, settings)) as CalendarReader &
-      CalendarDirectory;
+    const account = await openTyped<CalendarReader & CalendarDirectory>(registry, id, settings, answers, secrets);
     options = await account.calendars(AbortSignal.timeout(READ_LIMIT_MS));
   } catch (error) {
     const why = error instanceof CalendarReadError ? error.message : 'The calendar could not be opened.';

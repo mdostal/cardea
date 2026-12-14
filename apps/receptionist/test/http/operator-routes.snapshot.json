@@ -26,6 +26,7 @@
   { "method": "POST", "url": "/api/v1/operations/contacts.identities.link" },
   { "method": "POST", "url": "/api/v1/operations/contacts.identities.list" },
   { "method": "POST", "url": "/api/v1/operations/contacts.identities.unlink" },
+  { "method": "POST", "url": "/api/v1/operations/contacts.import" },
   { "method": "POST", "url": "/api/v1/operations/contacts.link" },
   { "method": "POST", "url": "/api/v1/operations/contacts.show" },
   { "method": "POST", "url": "/api/v1/operations/doctor.fix" },

@@ -57,7 +57,7 @@ export function calendarSyncFinding(slug: string, state: CalendarSyncState | und
       'Meetings it already knows are still joined; new, moved and cancelled ones are not seen.',
     fix:
       reason === 'unauthorised'
-        ? `Make a new app password for the calendar account, then run cardea settings wizard ${slug} calendar to enter it.`
+        ? `Run cardea settings wizard ${slug} calendar to give Cardea access again. An account with an app password may need a new one first.`
         : `Check the calendar, then run cardea meetings sync ${slug}; to enter its address again, run cardea settings wizard ${slug} calendar.`,
   };
 }

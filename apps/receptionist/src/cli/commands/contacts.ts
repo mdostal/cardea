@@ -8,6 +8,7 @@ import {
   contactsLinkOperation,
   contactsShowOperation,
 } from '../../operations/ops/contacts.js';
+import { contactsImportOperation } from '../../operations/ops/contacts-import.js';
 import {
   contactsIdentitiesLinkOperation,
   contactsIdentitiesListOperation,
@@ -78,5 +79,27 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(identities, contactsIdentitiesUnlinkOperation, {
     name: 'unlink',
     arguments: [slugArg, { name: 'account', field: 'account', description: 'the account id that list shows' }],
+  });
+  registerOperationCommand(contacts, contactsImportOperation, {
+    name: 'import',
+    arguments: [
+      slugArg,
+      {
+        name: 'file',
+        field: 'file',
+        description: 'a CSV or vCard (.vcf) file (at most 10 MB, 20,000 rows)',
+        read: 'text-file',
+        maxBytes: 10 * 1024 * 1024,
+      },
+    ],
+    options: [
+      { flags: '--format <format>', field: 'format', description: 'csv or vcard (default: from file name)' },
+      {
+        flags: '--map <mapping>',
+        field: 'map',
+        description: 'CSV column mapping: name=...,email=...,phone=...,org=...',
+      },
+      { flags: '--dry-run', field: 'dry_run', description: 'show what would change; write nothing' },
+    ],
   });
 }

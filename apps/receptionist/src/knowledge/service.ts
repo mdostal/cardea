@@ -5,9 +5,10 @@
 // in the selected adapter's knowledge graph and are always private; an adapter with no graph is a
 // plain refusal naming it. Every write is stamped `operator` through `graph('operator')`.
 import { createHash } from 'node:crypto';
-import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, MemoryCapability } from '@cardea/conversation';
+import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, MemoryCapability, MemoryWriter } from '@cardea/conversation';
 import { z } from 'zod';
 import { type ContactLookupKind, contactIdFor } from './contact-id.js';
+import { type ContactImportOptions, type ContactImportReport, runContactImport } from './contact-import/import.js';
 import { OPERATOR_RELATION_VALUES, type OperatorRelationValue } from './kinds.js';
 
 /** The kinds of operator knowledge entry. Only `offer`, `faq` and `info` can be public. */
@@ -262,6 +263,8 @@ export interface KnowledgeServiceDeps {
   readonly contacts: { readonly adapterId: string; readonly memory?: MemoryCapability; readonly reason?: string };
   /** The receptionist's contact salt, for `contactIdFor`. */
   readonly contactSalt: string;
+  /** Runs a contact import inside one transaction when the selected contacts adapter supports it. */
+  readonly withImportTransaction?: <T>(fn: (graph: KnowledgeGraph) => Promise<T>) => Promise<T>;
   readonly now?: () => Date;
 }
 
@@ -291,6 +294,7 @@ export interface KnowledgeService {
       valid_to?: string | undefined;
     },
   ): Promise<Contact>;
+  importContacts(opts: ContactImportOptions): Promise<ContactImportReport>;
 }
 
 /** One receptionist's knowledge, open until `close()`. */
@@ -384,7 +388,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
 
   // --- contacts ---
 
-  const contactsGraph = (): KnowledgeGraph => {
+  const contactsGraph = (writer: MemoryWriter = 'operator'): KnowledgeGraph => {
     const { adapterId, memory, reason } = deps.contacts;
     if (memory === undefined) {
       throw new KnowledgeRefusal(reason ?? `Contacts are not supported by ${adapterId}.`);
@@ -394,7 +398,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         `Contacts are not supported by ${adapterId}: it keeps no knowledge graph. Nothing was changed.`,
       );
     }
-    return memory.graph('operator');
+    return memory.graph(writer);
   };
 
   const personContactId = (keys: ContactKeysInput): string | undefined => {
@@ -706,6 +710,23 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         ...(node.contactId !== undefined ? { contactId: node.contactId } : {}),
       });
       return toContact(graph, updated);
+    },
+
+    async importContacts(opts) {
+      // Check that the selected adapter supports a graph before parsing or writing.
+      contactsGraph('import');
+      return runContactImport(
+        {
+          contactSalt: deps.contactSalt,
+          readGraph: () => contactsGraph('import'),
+          withImportTransaction: (fn) =>
+            deps.withImportTransaction !== undefined ? deps.withImportTransaction(fn) : fn(contactsGraph('import')),
+        },
+        {
+          ...opts,
+          now: opts.now ?? (() => now().toISOString()),
+        },
+      );
     },
   };
 }

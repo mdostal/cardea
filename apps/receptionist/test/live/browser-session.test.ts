@@ -183,6 +183,7 @@ describe('a browser signed in with a pairing code', () => {
       'contacts.identities.link',
       'contacts.identities.list',
       'contacts.identities.unlink',
+      'contacts.import',
       'contacts.link',
       'contacts.show',
       'doctor.fix',

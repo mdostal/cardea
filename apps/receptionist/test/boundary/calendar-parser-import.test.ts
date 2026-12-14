@@ -1,6 +1,7 @@
-// J3.27, J3.58: the calendar parser package (`ical.js`) is imported only under `src/adapters/calendar/`,
+// J3.27, J3.58, J3.66: the calendar parser package (`ical.js`) is imported only under `src/adapters/calendar/`,
 // the CalDAV client (`tsdav`) only under `src/adapters/calendar/caldav/`, and both are pinned to an exact
-// version in `apps/receptionist/package.json`.
+// version in `apps/receptionist/package.json`. A client package of the Google calendar could be imported
+// only under `src/adapters/calendar/google/`; that adapter sends its two requests itself and has none.
 import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,7 @@ function pinned(name: string): string | undefined {
 /** An exact version: no ^, ~, >, <, * or x. */
 const EXACT = /^\d+\.\d+\.\d+$/;
 
-describe('calendar package boundaries (J3.27, J3.58)', () => {
+describe('calendar package boundaries (J3.27, J3.58, J3.66)', () => {
   it('parser package stays behind the adapter', () => {
     const importers = importersOf(PARSER_PACKAGES);
     expect(importers.length).toBeGreaterThan(0);
@@ -42,5 +43,15 @@ describe('calendar package boundaries (J3.27, J3.58)', () => {
   it('CalDAV client stays behind the adapter', () => {
     expect(importersOf(new Set(['tsdav']))).toEqual([join('adapters', 'calendar', 'caldav', 'client.ts')]);
     expect(pinned('tsdav')).toMatch(EXACT);
+  });
+
+  it('provider client stays behind the adapter', () => {
+    const CLIENTS = ['@googleapis', 'googleapis', 'google-auth-library', 'googleapis-common'];
+    const own = join('adapters', 'calendar', 'google') + sep;
+    expect(importersOf(new Set(CLIENTS)).filter((file) => !file.startsWith(own))).toEqual([]);
+    const { dependencies } = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dependencies: Record<string, string> };
+    for (const [name, version] of Object.entries(dependencies)) {
+      if (CLIENTS.includes(name.split('/')[0] ?? '')) expect(version, name).toMatch(EXACT);
+    }
   });
 });

@@ -229,6 +229,19 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea contacts identities list studio',
     },
   },
+  'contacts.import': {
+    input: { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
+    output: {
+      file: 'people.csv',
+      format: 'csv',
+      dry_run: false,
+      added: { count: 0, rows: [] },
+      updated: { count: 0, rows: [] },
+      skipped: { count: 0, rows: [], reasons: {} },
+      conflicts: { count: 0, rows: [] },
+      dropped_values: { count: 0, rows: [] },
+    },
+  },
   'contacts.forget': {
     input: { slug: 'studio', phone: '+15555550123' },
     output: {
