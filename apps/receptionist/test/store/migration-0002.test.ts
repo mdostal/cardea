@@ -98,6 +98,7 @@ describe('R0.4 forward migrations on an existing home', () => {
       'a2a_peers',
       'adapter_kv',
       'audit_log',
+      'booking_requests',
       'call_events',
       'call_turns',
       'calls',
