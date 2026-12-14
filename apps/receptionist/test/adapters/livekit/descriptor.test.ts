@@ -104,13 +104,14 @@ describe('LiveKit runtime descriptor', () => {
     let findings = await descriptor.doctor(doctorContext(fresh.dir, []));
     expect(findings.map((f) => f.level)).toEqual(['fail', 'fail']);
     expect(findings[0]?.message).toMatch(/not installed/);
-    for (const finding of findings) expect(finding.fix).toMatch(/cardea init/);
+    expect(findings[0]?.fix).toMatch(/set CARDEA_LIVEKIT_SERVER/);
+    expect(findings[1]?.fix).toMatch(/`cardea settings wizard front-desk voice_runtime`/);
 
     // A binary whose hash does not match.
     install(fresh.home, Buffer.from('#!/bin/sh\necho tampered\n'));
     findings = await descriptor.doctor(doctorContext(fresh.dir, [SPEECH_KEY_SECRET]));
     expect(findings[0]).toMatchObject({ level: 'fail', message: expect.stringMatching(/SHA-256/) });
-    expect(findings[0]?.fix).toMatch(/cardea init/);
+    expect(findings[0]?.fix).toMatch(/set CARDEA_LIVEKIT_SERVER/);
     expect(findings[1]?.level).toBe('ok');
 
     // The pinned binary and the key: all ok.
@@ -121,7 +122,7 @@ describe('LiveKit runtime descriptor', () => {
     // A platform with no pinned release: the fix is the installed-path setting.
     const mac = livekitRuntimeDescriptor({ platform: 'darwin', arch: 'arm64', pins: PINS });
     findings = await mac.doctor(doctorContext(fresh.dir, [SPEECH_KEY_SECRET]));
-    expect(findings[0]).toMatchObject({ level: 'fail', fix: expect.stringMatching(/serverBinary/) });
+    expect(findings[0]).toMatchObject({ level: 'fail', fix: expect.stringMatching(/set CARDEA_LIVEKIT_SERVER/) });
 
     // An operator-installed binary given by path: present and executable, or a named failure.
     const installed = join(fresh.home, 'own-livekit-server');
@@ -137,5 +138,9 @@ describe('LiveKit runtime descriptor', () => {
     chmodSync(installed, 0o755);
     findings = await byPath.doctor(doctorContext(fresh.dir, [SPEECH_KEY_SECRET]));
     expect(findings[0]?.level).toBe('ok');
+
+    // The one `cardea talk --voice` is told of in the environment counts for the doctor too.
+    const told = { ...doctorContext(fresh.dir, [SPEECH_KEY_SECRET]), env: () => installed };
+    expect((await mac.doctor(told))[0]).toMatchObject({ level: 'ok', message: expect.stringContaining(installed) });
   });
 });

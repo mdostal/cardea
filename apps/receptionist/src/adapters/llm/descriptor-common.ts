@@ -120,7 +120,7 @@ export function llmDescriptor<S extends z.ZodObject>(spec: LlmDescriptorSpec<S>)
         {
           level: 'fail',
           message: `${id}: no API key is set`,
-          fix: `Run \`cardea init\` and enter a ${spec.providerName} API key${where}.`,
+          fix: `Run \`cardea settings wizard ${ctx.scopeId} llm\` and enter a ${spec.providerName} API key${where}.`,
         },
       ];
     },
