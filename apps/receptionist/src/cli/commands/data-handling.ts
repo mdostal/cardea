@@ -7,6 +7,11 @@ import {
   memoryExportOperation,
   retentionRunOperation,
 } from '../../operations/ops/data-handling.js';
+import {
+  memoryAccountImportOperation,
+  memoryAccountSetOperation,
+  memoryAccountShowOperation,
+} from '../../operations/ops/memory-account.js';
 
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
 
@@ -32,18 +37,47 @@ export function registerCommands(program: Command): void {
       options: PERSON,
     },
   );
-  registerOperationCommand(
-    group(program, memoryExportOperation, 'What a receptionist remembers.'),
-    memoryExportOperation,
-    {
-      name: 'export',
-      arguments: [SLUG],
-      options: [
-        { flags: '--to <file>', field: 'to', description: 'the new file to write, outside any git work tree' },
-        ...PERSON,
-      ],
-    },
-  );
+  const memory = group(program, memoryExportOperation, 'What a receptionist remembers.');
+  registerOperationCommand(memory, memoryExportOperation, {
+    name: 'export',
+    arguments: [SLUG],
+    options: [
+      { flags: '--to <file>', field: 'to', description: 'the new file to write, outside any git work tree' },
+      ...PERSON,
+    ],
+  });
+  const account = memory.command('account').description('Per-caller account records for an internal call centre.');
+  registerOperationCommand(account, memoryAccountSetOperation, {
+    name: 'set',
+    arguments: [
+      SLUG,
+      { name: 'key', field: 'key', description: 'the account key' },
+      { name: 'value', field: 'value', description: 'the account value' },
+    ],
+    options: [{ flags: '--phone <number>', field: 'phone', description: 'the caller phone number' }],
+  });
+  registerOperationCommand(account, memoryAccountShowOperation, {
+    name: 'show',
+    arguments: [SLUG],
+    options: [
+      { flags: '--phone <number>', field: 'phone', description: 'the caller phone number' },
+      { flags: '--keys <keys>', field: 'keys', description: 'comma-separated account keys to read' },
+    ],
+  });
+  registerOperationCommand(account, memoryAccountImportOperation, {
+    name: 'import',
+    arguments: [
+      SLUG,
+      {
+        name: 'file',
+        field: 'file',
+        description: 'a CSV file with columns phone, key, value (at most 10 MB, 20,000 rows)',
+        read: 'text-file',
+        maxBytes: 10 * 1024 * 1024,
+      },
+    ],
+    options: [{ flags: '--dry-run', field: 'dry_run', description: 'show what would be written; write nothing' }],
+  });
   registerOperationCommand(
     group(program, retentionRunOperation, 'How long a receptionist keeps what it stores about callers.'),
     retentionRunOperation,

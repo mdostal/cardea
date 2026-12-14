@@ -54,7 +54,7 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(rules, settingsRulesShowOperation, { name: 'show', arguments: [slug] });
   registerOperationCommand(rules, settingsRulesSetOperation, {
     name: 'set',
-    arguments: [slug, { name: 'block', field: 'block', description: 'the rule block: answers' }],
+    arguments: [slug, { name: 'block', field: 'block', description: 'the rule block: answers or accounts' }],
     options: [
       {
         flags: '--sources <kinds>',
@@ -82,6 +82,18 @@ export function registerCommands(program: Command): void {
         description: 'add one phrase to the never-say list',
       },
       { flags: '--never-say-remove <phrase>', field: 'never_say_remove', description: 'take one phrase off the list' },
+      {
+        flags: '--min-assurance <level>',
+        field: 'min_assurance',
+        description: 'accounts: minimum caller assurance (carrier_attested or verified)',
+      },
+      {
+        flags: '--keys <keys>',
+        field: 'keys',
+        description: 'accounts: allowed account keys (comma-separated, up to 20), or none',
+      },
+      { flags: '--key-add <key>', field: 'key_add', description: 'accounts: add one allowed account key' },
+      { flags: '--key-remove <key>', field: 'key_remove', description: 'accounts: remove one allowed account key' },
     ],
   });
 

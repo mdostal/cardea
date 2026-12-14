@@ -78,6 +78,7 @@ import {
   notInitialised,
   publicKnowledgeFindings,
 } from './init.js';
+import { openAccountMemory } from './account-memory.js';
 import { openKnowledge } from './knowledge.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
@@ -229,6 +230,7 @@ export function instanceServices(
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),
     dataHandling: (home, slug) => openDataHandling(mechanism, home, slug),
+    accountMemory: (home, slug) => openAccountMemory(mechanism, home, slug),
     ...mechanism.services,
     showSettings,
     setSetting,
