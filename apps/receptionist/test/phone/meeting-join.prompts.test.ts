@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { bridgePrompt, isBridgeSpeech } from '../../src/adapters/channel/phone-twilio/meeting-phrases.js';
 import { scriptedLlm } from '../../src/channels/scripted.js';
 import type { MeetingPlatform } from '../../src/contracts/index.js';
-import { meetingAnnouncement } from '../../src/meetings/runner.js';
+import { meetingOpening } from '../../src/meetings/behaviour/lines.js';
 import { dialRig } from './meeting-rig.js';
 
 const PROMPTS = [
@@ -30,16 +30,23 @@ describe('a meeting with nobody in it (J3.135)', () => {
       await rig.elapse(30_000);
     }
     expect(over).toBe(false);
-    // Nobody speaks: the silence limit ends it, counted from the announcement and not from a prompt.
+    // Nobody speaks: it leaves after five silent minutes, counted from the announcement and not from a prompt.
     for (let i = 0; i < 6 && !over; i += 1) await rig.elapse(60_000);
 
-    await run.done;
+    await rig.twilio.last().call?.sessionEnded();
+    expect(await run.done).toMatchObject({ state: 'ended', reason: 'silent' });
 
     expect(llm.calls).toBe(0);
-    expect(relay?.spoken()[0]).toBe(meetingAnnouncement('Example Desk', 'Example Studio'));
+    expect(relay?.spoken()[0]).toBe(
+      meetingOpening(
+        { receptionistName: 'Example Desk', answersFor: 'Example Studio' },
+        { notes: true, audio: false },
+        true,
+      ),
+    );
     expect(rig.outcomes).toHaveLength(1);
     const [record] = rig.outcomes;
-    expect(record?.outcome).toEqual({ kind: 'ended', why: 'limit_silence' });
+    expect(record?.outcome).toEqual({ kind: 'ended', why: 'completed' });
     expect(record?.message).toBeUndefined();
     for (const prompt of PROMPTS) expect(rig.traces()).not.toContain(prompt);
     await rig.stop();
@@ -52,7 +59,13 @@ describe('a meeting with nobody in it (J3.135)', () => {
     await rig.twilio.last().bridgeSays('You are now unmuted.');
     await call?.say('Hi, this is Riley, I think the recording has started already, can you hear me?');
     expect(call?.relay?.spoken().at(-1)).toBe('Hello. What is it about?');
-    await run.leave('operator');
+    const left = run.leave('operator');
+    await rig.elapse(0);
+    // It says that it leaves, and hangs up once that was heard.
+    expect(call?.relay?.spoken().at(-1)).toContain('I am leaving the meeting now. Goodbye.');
+    expect(rig.twilio.hangUps()).toBe(0);
+    await call?.sessionEnded();
+    await left;
     await rig.stop();
   });
 

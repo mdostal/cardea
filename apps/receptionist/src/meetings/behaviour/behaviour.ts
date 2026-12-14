@@ -44,7 +44,7 @@ export interface MeetingBehaviourDeps {
   /** The invitation names the operator. */
   operatorAttends?: boolean;
   /** What is being kept of the meeting now. */
-  kept?(): Kept;
+  kept?(): Kept | undefined;
 }
 
 export interface MeetingBehaviour {
@@ -111,11 +111,11 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         inner.noteActivity?.();
         return;
       }
-      if (!reportsParticipants && !spokenTo && clock.now() - announcedAt >= FIRST_WORDS_MS) yield line(again());
-      spokenTo = true;
-
       for await (const event of inner.handler(turn, signal)) {
         if (event.type === 'reply') {
+          // Just before its own first answer, and so never over an operator who holds the conversation.
+          if (!reportsParticipants && !spokenTo && clock.now() - announcedAt >= FIRST_WORDS_MS) yield line(again());
+          spokenTo = true;
           const reply = textOf(event.reply.parts);
           last = { said: reply, until: clock.now() + reply.length * SPEECH_MS_PER_CHAR + FOLLOW_UP_MS };
           yield event;

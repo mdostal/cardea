@@ -33,7 +33,7 @@ describe('stopping, and the limit of a day (J3.78)', () => {
 
     h.calendar.stuck = true;
     const reads = h.calendar.reads.length;
-    await h.pass(6 * MINUTE);
+    await h.pass(4 * MINUTE);
     expect(h.calendar.reads.length).toBe(reads + 1);
 
     const since = Date.now();

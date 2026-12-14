@@ -17,6 +17,7 @@ afterEach(async () => {
 describe('a calendar that fails (J3.76)', () => {
   it('a broken calendar cancels nothing', async () => {
     h = await calendarHome();
+    await h.set('meetings.listen', 'addressed');
     h.calendar.events = [invite(h.in(50))];
     const service = await h.open();
     expect(await h.states()).toEqual([['scheduled', 'trusted_organiser']]);
@@ -43,13 +44,20 @@ describe('a calendar that fails (J3.76)', () => {
     expect(h.link.joinCalls).toBe(0);
     await h.pass(30_000);
     await expect.poll(() => h?.states()).toEqual([['in_meeting', null]]);
-    for (let i = 0; i < 10; i += 1) await h.pass(MINUTE);
+    /** The people in the meeting go on talking among themselves. */
+    const talk = async (minutes: number) => {
+      for (let i = 0; i < minutes; i += 1) {
+        h?.media().hear('The proofs come back on Friday.');
+        await h?.pass(MINUTE);
+      }
+    };
+    await talk(10);
     const tries = h.calendar.reads.slice(good).map(({ from }) => Date.parse(from));
     expect(tries.length).toBeLessThan(14);
     expect((await read()).status.calendar.since).toBe(failing.status.calendar.since);
 
     h.calendar.failure = undefined;
-    await h.pass(SYNC_RETRY_CAP_MS);
+    await talk(SYNC_RETRY_CAP_MS / MINUTE);
     const recovered = await read();
     expect(recovered.status.calendar).toBeUndefined();
     expect(recovered.doctor).not.toContain('calendar: not read');

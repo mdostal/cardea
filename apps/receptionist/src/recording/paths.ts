@@ -15,7 +15,7 @@ export const RECORDING_PATH_STATEMENTS: Readonly<Record<RecordingPath, string>> 
   browser_voice: 'Browser voice: transcript only.',
   terminal: 'Terminal: transcript only.',
   text: 'Text channels: transcript only.',
-  meeting: 'Meetings: transcript only.',
+  meeting: 'Meetings: transcript only, unless audio is turned on for meetings and the way in can record it.',
 });
 
 /** The statements, in the order the wizard shows them. */

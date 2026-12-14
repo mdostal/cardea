@@ -9,7 +9,13 @@
 //   been spoken is a turn, and no model is called for it.
 // - Utterances become turns one at a time, in the order they were heard.
 // - An utterance heard while the receptionist speaks interrupts that speech.
-// - A speaker label is the platform's text: it is never put into a turn, a log or an event.
+// - What the meeting's chat holds is dropped here: not a turn, not kept, not answered.
+// - A speaker label is the platform's text: it is never put into a turn, a log or an event. The
+//   conversation is told it beside the turn, for the operator's transcript (`noteSpeaker`).
+// - Lines are spoken one after another. A line that must be heard whole is not interrupted.
+// - A forward ends the first conversation but not the meeting: the operator is asked to come, and while
+//   the meeting waits what is said is still read for "stop recording" and "leave". If nobody comes, a
+//   second conversation on the same media takes a message.
 // - The conversation is finished once, however many ways it is ended at the same time.
 import type { ContactRef, Turn } from '@cardea/conversation';
 import type { CallOutcome, EndHow, LiveConversation } from '../contracts/index.js';
@@ -23,10 +29,21 @@ export const MEETING_TEXT_RUNTIME_ID = 'meeting.text';
 /** How often the loop polls `tick` for silence and duration. */
 export const TEXT_SESSION_TICK_MS = 1000;
 
+/** How long the last line may take. A way in that never says it is done does not keep the meeting open. */
+export const LAST_LINE_MS = 20_000;
+
 /** Interval timers; tests pass fake ones that fire only when a fake clock moves. */
 export interface TextSessionTimers {
   setInterval(fn: () => void, ms: number): unknown;
   clearInterval(handle: unknown): void;
+}
+
+/** What happens when the conversation's outcome is to bring the operator in, and this way in cannot ring them. */
+export interface TextSessionForward {
+  /** Asks the operator and tells the meeting. Resolves with the signal that ends the wait. */
+  ask(targetId: string): Promise<AbortSignal>;
+  /** Nobody came: the conversation that takes a message; undefined when the meeting is being left. */
+  message(): Promise<LiveConversation | undefined>;
 }
 
 export interface TextSessionDeps {
@@ -35,6 +52,12 @@ export interface TextSessionDeps {
   contact: ContactRef;
   timers: TextSessionTimers;
   tickMs?: number;
+  /** Absent, a forward ends the session like any outcome. */
+  forward?: TextSessionForward;
+  /** Ends the conversation's record; `how` is what `end` was given, or undefined when the loop ended by itself. */
+  finish?(how: EndHow | undefined): Promise<CallOutcome>;
+  /** A line was spoken to close the conversation, outside a turn. */
+  onSaid?(line: string): void;
 }
 
 export interface TextSession {
@@ -43,6 +66,8 @@ export interface TextSession {
   readonly output: OperatorOutput;
   /** Resolves once the opening line has been spoken (or the session ended before it could be). */
   readonly announced: Promise<void>;
+  /** Says a line outside a turn. With `whole`, somebody who speaks meanwhile does not cut it off. */
+  say(line: string, opts?: { whole?: boolean }): Promise<void>;
   /** Settles with the conversation's one outcome. */
   readonly done: Promise<CallOutcome>;
   /**
@@ -57,11 +82,14 @@ const isMeetingEnd = (signal: MeetingStateSignal) => MeetingEndSchema.safeParse(
 export function startTextSession(deps: TextSessionDeps): TextSession {
   const { media, conversation, contact, timers } = deps;
   const stopper = new AbortController();
-  const stop = AbortSignal.any([conversation.signal, stopper.signal]);
-  const queue: string[] = [];
+  const queue: { text: string; speaker?: string }[] = [];
+  /** The conversation that is held now: the first, or the one that takes a message after it. */
+  let current = conversation;
   let wake: () => void = () => {};
-  let announcedFlag = false;
-  let speaking = false;
+  /** Nothing heard is a turn: the opening line has not been spoken, or the session is over. */
+  let deaf = true;
+  let speaking: 'line' | 'whole' | undefined;
+  let mouth: Promise<void> = Promise.resolve();
   let gone = false;
   let endEvent = false;
   let requested: { how: EndHow; line?: string } | undefined;
@@ -72,25 +100,28 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     wake = () => {};
     resolve();
   };
-  stop.addEventListener('abort', kick, { once: true });
 
-  async function say(text: string): Promise<void> {
-    if (gone) return;
-    speaking = true;
-    try {
-      await media.speak(text);
-    } finally {
-      speaking = false;
-    }
+  function say(text: string, opts: { whole?: boolean } = {}): Promise<void> {
+    const said = mouth.then(async () => {
+      if (gone) return;
+      speaking = opts.whole === true ? 'whole' : 'line';
+      try {
+        await media.speak(text);
+      } finally {
+        speaking = undefined;
+      }
+    });
+    mouth = said.catch(() => {});
+    return said;
   }
 
   media.onUtterance((utterance) => {
-    if (!announcedFlag || stop.aborted) return;
+    if (deaf || stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
     if (text.length === 0) return;
-    conversation.noteActivity?.();
-    if (speaking) media.interrupt();
-    queue.push(text);
+    current.noteActivity?.();
+    if (speaking === 'line') media.interrupt();
+    queue.push({ text, ...(utterance.speaker === undefined ? {} : { speaker: utterance.speaker }) });
     kick();
   });
   media.onState((signal) => {
@@ -100,65 +131,98 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     stopper.abort();
   });
 
-  /** The next utterance, or `undefined` once the loop must stop. */
-  async function next(): Promise<string | undefined> {
-    for (;;) {
-      if (stop.aborted || conversation.outcome() !== undefined) return undefined;
-      const text = queue.shift();
-      if (text !== undefined) return text;
-      await new Promise<void>((resolve) => {
-        wake = resolve;
-      });
-    }
-  }
-
   let markAnnounced: () => void = () => {};
   const announced = new Promise<void>((resolve) => {
     markAnnounced = resolve;
   });
 
-  async function loop(): Promise<void> {
+  /** Says the opening line, then takes turns until the conversation is decided or the session stops. */
+  async function converse(): Promise<void> {
+    const held = current;
     try {
-      if (conversation.openingLine !== undefined) await say(conversation.openingLine);
+      if (held.openingLine !== undefined) await say(held.openingLine);
     } finally {
-      announcedFlag = true;
+      deaf = false;
       markAnnounced();
     }
     const timer = timers.setInterval(() => {
-      conversation.tick();
-      if (conversation.outcome() !== undefined) kick();
+      held.tick();
+      if (held.outcome() !== undefined) kick();
     }, deps.tickMs ?? TEXT_SESSION_TICK_MS);
     try {
-      for (;;) {
-        const text = await next();
-        if (text === undefined) break;
-        const turn: Turn = {
-          sessionId: conversation.sessionId,
-          contact,
-          modality: 'text',
-          parts: [{ type: 'text', text, origin: 'party' }],
-        };
-        for await (const event of conversation.handler(turn, stop)) {
-          if (event.type === 'reply') {
-            await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''));
-          } else if (event.type === 'end') {
-            endEvent = true;
-          }
-        }
-        if (endEvent) break;
-      }
+      const stop = AbortSignal.any([held.signal, stopper.signal]);
+      await turns(stop, () => held.outcome() !== undefined);
     } finally {
       timers.clearInterval(timer);
     }
   }
 
+  /** Hands what is heard to the conversation, one turn at a time, until `stop` or `over`. */
+  async function turns(stop: AbortSignal, over: () => boolean): Promise<void> {
+    stop.addEventListener('abort', kick, { once: true });
+    for (;;) {
+      if (endEvent || stop.aborted || over()) return;
+      const heard = queue.shift();
+      if (heard === undefined) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        continue;
+      }
+      const turn: Turn = {
+        sessionId: current.sessionId,
+        contact,
+        modality: 'text',
+        parts: [{ type: 'text', text: heard.text, origin: 'party' }],
+      };
+      if (heard.speaker !== undefined) current.noteSpeaker?.(heard.speaker);
+      for await (const event of current.handler(turn, stop)) {
+        if (event.type === 'reply') {
+          await say(event.reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join(''));
+        } else if (event.type === 'end') {
+          endEvent = true;
+        }
+      }
+    }
+  }
+
+  async function loop(): Promise<void> {
+    await converse();
+    const action = conversation.outcome()?.action;
+    if (deps.forward === undefined || action?.type !== 'forward' || stopper.signal.aborted) return;
+    endEvent = false;
+    const waited = await deps.forward.ask(action.targetId);
+    await turns(AbortSignal.any([waited, stopper.signal]), () => false);
+    if (endEvent || stopper.signal.aborted) return;
+    const second = await deps.forward.message();
+    if (second === undefined || stopper.signal.aborted) return;
+    // Said to the one that was waiting; the next one starts with its own question.
+    queue.length = 0;
+    deaf = true;
+    current = second;
+    await converse();
+  }
+
   function finish(): Promise<CallOutcome> {
     finished ??= (async () => {
-      const outcome = conversation.outcome();
+      deaf = true;
+      const outcome = current.outcome();
       // A conversation a limit ended between turns had no turn to say its closing line from.
-      if (outcome?.finalLine !== undefined && !endEvent) await say(outcome.finalLine).catch(() => {});
-      else if (requested?.line !== undefined) await say(requested.line).catch(() => {});
-      return conversation.finish(requested?.how ?? endHow(outcome));
+      const line = endEvent ? undefined : (requested?.line ?? outcome?.finalLine);
+      if (line !== undefined && !gone) {
+        let timer: unknown;
+        const late = new Promise<void>((resolve) => {
+          timer = timers.setInterval(resolve, LAST_LINE_MS);
+        });
+        const said = say(line).then(
+          () => deps.onSaid?.(line),
+          () => {},
+        );
+        await Promise.race([said, late]);
+        timers.clearInterval(timer);
+      }
+      if (deps.finish !== undefined) return deps.finish(requested?.how);
+      return conversation.finish(requested?.how ?? endHow(conversation.outcome()));
     })();
     return finished;
   }
@@ -166,24 +230,27 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   const done = loop().then(finish, (error: unknown) => finish().then(() => Promise.reject(error)));
   done.catch(() => {});
 
+  const end = (how: EndHow, line?: string): Promise<CallOutcome> => {
+    requested ??= { how, ...(line === undefined ? {} : { line }) };
+    stopper.abort();
+    kick();
+    if (speaking !== undefined) media.interrupt();
+    return done;
+  };
+
   return {
     runtimeId: MEETING_TEXT_RUNTIME_ID,
     announced,
     done,
+    say,
     output: {
       operatorSpeech: true,
       speak: (_sessionId, text) => say(text),
       async terminate(_sessionId, _reasonCode, opts) {
-        requested ??= { how: { by: 'operator_ended' }, ...(opts?.speak === undefined ? {} : { line: opts.speak }) };
-        stopper.abort();
-        await done;
+        await end({ by: 'operator_ended' }, opts?.speak);
       },
     },
-    end(how, line) {
-      requested ??= { how, ...(line === undefined ? {} : { line }) };
-      stopper.abort();
-      return done;
-    },
+    end,
   };
 }
 

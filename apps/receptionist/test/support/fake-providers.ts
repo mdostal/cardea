@@ -67,8 +67,8 @@ export interface FakeInstall {
   services: OperationServices;
   /** The adapter registry the install's services were built over. */
   registry: Registry;
-  /** The decisions the scripted model gives the next conversation. */
-  script(decisions: readonly TurnDecision[]): void;
+  /** The decisions the scripted model gives the next conversation, or another fake model in its place. */
+  script(model: readonly TurnDecision[] | LlmAdapter): void;
   /** Everything the scripted model was sent, oldest first. */
   asked: LlmRequest<unknown>[];
   /** Runs `cardea <argv>` on this install. `confirm` and `collect` play a person at the terminal. */
@@ -251,8 +251,8 @@ export function fakeInstall(opts: FakeInstallOptions = {}): FakeInstall {
     started,
     outbound,
     asked,
-    script(decisions) {
-      current = scriptedLlm(decisions);
+    script(model) {
+      current = 'generate' in model ? model : scriptedLlm(model);
     },
     printed: () => [...printed, ...logged].join(''),
     answersFile(overrides = {}) {
