@@ -12,7 +12,7 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { initInstance } from '../../src/core/init.js';
 import { createAdapterMechanism, instanceServices } from '../../src/core/main.js';
 import type { HomePath } from '../../src/home/resolve.js';
-import { createOperationRegistry } from '../../src/operations/index.js';
+import { operations } from '../../src/operations/index.js';
 import { settingsAdapterOperation } from '../../src/operations/ops/settings.js';
 import { receptionistSettings } from '../../src/settings/service.js';
 import type { Slug } from '../../src/store/slug.js';
@@ -43,7 +43,7 @@ describe('calendar.ics-feed terminal setup (J3.24)', () => {
     });
 
     // API and MCP calls to `settings.adapter` for `calendar` create a pending approval and leave adapter unchanged.
-    const approvals = createTerminalApprovals({ home, ops: createOperationRegistry(), services });
+    const approvals = createTerminalApprovals({ home, ops: operations, services });
     const input = { slug, capability: 'calendar', adapter: CALENDAR_ICS_FEED_ID };
 
     const apiResult = await gateApprovalRequired({
