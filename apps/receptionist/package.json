@@ -29,6 +29,7 @@
     "@ai-sdk/openai": "4.0.134",
     "@ai-sdk/openai-compatible": "3.0.105",
     "@cardea/conversation": "0.1.0-dev.0",
+    "@chat-adapter/discord": "4.48.0",
     "@chat-adapter/slack": "4.48.0",
     "@chat-adapter/state-memory": "4.48.0",
     "@chat-adapter/telegram": "4.48.0",

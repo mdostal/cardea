@@ -16,6 +16,7 @@ import type {
   RouteHandlers,
 } from '../../../contracts/index.js';
 import { verifySlackSignature } from '../slack/signature.js';
+import { createDiscordBoundaryChannel } from './discord.js';
 import { sanitizeError } from './redact.js';
 import { createTelegramBoundaryChannel } from './telegram.js';
 import type {
@@ -26,6 +27,12 @@ import type {
   SlackTransport,
 } from './types.js';
 
+export {
+  DISCORD_GATEWAY_INTENTS,
+  DISCORD_IDENTITY,
+  DISCORD_MAX_TEXT_LENGTH,
+  mapDiscordEvent,
+} from './discord.js';
 export { redactSecrets } from './redact.js';
 export { TELEGRAM_IDENTITY, TELEGRAM_MAX_TEXT_LENGTH } from './telegram.js';
 
@@ -34,6 +41,9 @@ export type {
   ChatSdkChannelResult,
   ChatSdkPlatform,
   ChatSdkTimers,
+  DiscordChatSdkConfig,
+  DiscordRawEvent,
+  DiscordTransport,
   SlackChatSdkConfig,
   SlackRawEvent,
   SlackTransport,
@@ -114,7 +124,7 @@ export function mapSlackEvent(
 
 /**
  * Builds the `MessageChannelParts` (and optional webhook `routeHandlers`) for a supported Chat SDK
- * platform: `'slack'` or `'telegram'`. Discord reuses this boundary in C4-09.
+ * platform: `'slack'`, `'telegram'` or `'discord'`.
  */
 export function createChatSdkChannel(options: ChatSdkChannelOptions): ChatSdkChannelResult {
   switch (options.platform) {
@@ -122,6 +132,8 @@ export function createChatSdkChannel(options: ChatSdkChannelOptions): ChatSdkCha
       return createSlackBoundaryChannel(options);
     case 'telegram':
       return createTelegramBoundaryChannel(options);
+    case 'discord':
+      return createDiscordBoundaryChannel(options);
     default:
       throw new Error(`Unsupported Chat SDK platform: ${String((options as { platform: unknown }).platform)}`);
   }
