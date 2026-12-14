@@ -316,7 +316,7 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
                     adapter: adapter.id,
                     level: 'fail',
                     message: `${adapter.id}: stored feed address is not well formed (${reason}).`,
-                    fix: `Run the calendar setup wizard for ${row.slug} to store a valid https feed address.`,
+                    fix: `Run cardea settings wizard ${row.slug} calendar to enter a valid https feed address.`,
                   });
                 }
               }
@@ -331,7 +331,7 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
                     adapter: adapter.id,
                     level: 'fail',
                     message: `${adapter.id}: meetings.select is 'attendee' but meetings.invite_address is not set.`,
-                    fix: `Run cardea settings set ${row.slug} meetings.invite_address <address> (or set meetings.select every_event).`,
+                    fix: `Run cardea settings wizard ${row.slug} calendar, or cardea settings set ${row.slug} meetings.invite_address <address> (or set meetings.select every_event).`,
                   });
                 }
               }

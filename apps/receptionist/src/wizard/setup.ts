@@ -29,6 +29,7 @@ import {
   reconfigurable,
   withoutSecretMarkers,
 } from './apply.js';
+import { confirmPrivateCalendar } from './calendar-read.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
@@ -247,10 +248,12 @@ export async function collectAnswers(opts: {
   // The one thing the static plan cannot ask: which number. With the account just typed, held in
   // memory only, the person picks it from what the carrier lists. Nothing is bought here.
   try {
+    const calendar = await confirmPrivateCalendar(opts.prompter, plain, secrets);
+    if (!calendar.ok) return { ok: false, reason: `${calendar.reason} Nothing was created.` };
     const picked = await pickNumber(opts.registry, opts.prompter, plain, secrets);
     return {
       ok: true,
-      answers: picked === undefined ? plain : { ...plain, [PHONE_NUMBER_KEY]: picked },
+      answers: picked === undefined ? calendar.answers : { ...calendar.answers, [PHONE_NUMBER_KEY]: picked },
       secrets,
       confirmed: true,
     };
@@ -370,9 +373,18 @@ async function collectCapability(
     return result.cancelled ? { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' } : result;
   if (collected === undefined) return { ok: false, reason: 'The wizard ended before the review. Nothing was changed.' };
   const { answers, secrets } = collected as WizardApplyInput;
+  let calendar: Awaited<ReturnType<typeof confirmPrivateCalendar>>;
+  try {
+    calendar = await confirmPrivateCalendar(opts.prompter, withoutSecretMarkers(answers, secrets), secrets);
+  } catch (error) {
+    if (error instanceof WizardCancelled)
+      return { ok: false, reason: 'The wizard was cancelled. Nothing was changed.' };
+    throw error;
+  }
+  if (!calendar.ok) return { ok: false, reason: `${calendar.reason} Nothing was changed.` };
   return {
     ok: true,
-    answers: { ...withoutSecretMarkers(answers, secrets), [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
+    answers: { ...calendar.answers, [SLUG_KEY]: slug.slug, [CAPABILITY_KEY]: capability },
     secrets,
     confirmed: true,
   };

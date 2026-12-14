@@ -193,7 +193,9 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('phone', 'stored.ts'),
       READER,
       join('wizard', 'apply.ts'),
+      join('wizard', 'calendar-read.ts'),
       join('wizard', 'setup.ts'),
+      join('wizard', 'steps', 'calendar.ts'),
       join('wizard', 'steps', 'core.ts'),
       join('wizard', 'steps', 'screening.ts'),
     ]);

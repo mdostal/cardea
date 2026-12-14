@@ -21,6 +21,24 @@ Cardea reads a receptionist's calendar to find meeting invitations. The `calenda
 
 Both `meetings.select` and `meetings.invite_address` are protected settings and require a person in the terminal to change.
 
+## Setting it up
+
+```bash
+cardea settings wizard <slug> calendar
+```
+
+The first setup (`cardea init`, `cardea receptionist add`) offers the same questions; `none` leaves the calendar out, and the command above adds one later. It asks, in order:
+
+1. Which calendar adapter to use, then that adapter's own questions. For `calendar.ics-feed` that is the private feed address.
+2. Which events are invitations (`meetings.select`), whatever the adapter.
+3. For `attendee`, the address people invite (`meetings.invite_address`). Run again, Enter keeps the answers in use.
+
+Before anything is stored, the calendar is read once (the next seven days) with the values just typed. When that fails the reason is shown, without the address or anything the server sent, and nothing changes.
+
+- **An address on this machine or a private network** is used only when a person says yes at the prompt. `--yes` and an answers file do not say it.
+- **A change of either invitation answer** on an existing receptionist needs a person at the prompt too. The audit log names the setting, never the address.
+- **From the API or MCP** the same operation (`settings.wizard`) only creates a pending approval, and `receptionist.add` refuses to set up a calendar.
+
 ## When it is read
 
 The running service reads the calendar of each receptionist every `meetings.sync_minutes` and shortly before each join; `cardea meetings sync <slug>` reads it now. What follows from a read, and what happens when one fails, is in [meetings.md](meetings.md#how-an-invitation-becomes-a-join). `cardea doctor` and `cardea status` show a calendar that cannot be read, with the fixed reason and since when, and never the address.
@@ -36,6 +54,6 @@ The running service reads the calendar of each receptionist every `meetings.sync
 
 ### Finding a private feed address
 
-Most calendar providers offer a private read-only iCalendar (`.ics`) address in calendar settings (often labelled "Secret address in iCal format", "Private ICS link", or "Subscribe URL"). Copy that HTTPS address and paste it at the `calendar.ics-feed` wizard prompt.
+Most calendar providers offer a private read-only iCalendar (`.ics`) address in calendar settings (often labelled "Secret address in iCal format", "Private ICS link", or "Subscribe URL"). Copy that HTTPS address and paste it when `cardea settings wizard <slug> calendar` asks for it; what is typed is not shown.
 
 Note that some calendar services refresh published `.ics` feeds slowly (sometimes hourly). Late invitations may be missed by a feed; the CalDAV and Google Calendar adapters read live, and `meetings.join` covers ad-hoc joins.

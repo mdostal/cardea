@@ -320,6 +320,12 @@ export function textLimitsOf(document: SettingsDocument): TextLimits {
 }
 
 /** The meeting settings of a receptionist with every default filled in. */
+/** What setup was told about which events are invitations. Without an address the one in use, if any, stands. */
+export interface InvitationsChoice {
+  select: MeetingSettings['select'];
+  invite_address?: string;
+}
+
 export interface MeetingSettings {
   auto_join: (typeof AUTO_JOIN)[number];
   /** Lower case; empty until the operator adds one, so every invitation is held. */

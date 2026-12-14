@@ -8,10 +8,12 @@
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
-import { ADAPTER_FIELD_DEFAULTS } from './adapter-defaults.js';
+import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
+import { asksForAddress, type InvitationsAsk, invitationsStep, inviteAddressStep } from './steps/calendar.js';
 import {
   APPLY_STEP,
+  CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   IDENTITY_STEP,
   NUMBERS_CAPABILITY,
@@ -87,6 +89,8 @@ export interface TypePreset {
   records: boolean;
   /** What the answering step lists and keeps, for a receptionist that exists. */
   answers?: AnswersAsk;
+  /** Which events are invitations now, for a receptionist that exists. */
+  invitations?: InvitationsAsk;
 }
 
 export interface WizardPlan {
@@ -152,6 +156,7 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
       if (field.choices !== undefined) copy.choices = [...field.choices];
       const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
+      if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
       return copy;
     }),
   };
@@ -254,6 +259,11 @@ function resolve(
       .map((step) => adapterStep(chosen, step));
     if (group === reach) reachSteps.set(ask.capability, steps);
     else group.adapterSteps.push(...steps);
+    // Whatever the calendar, the receptionist has to know which of its events are invitations.
+    if (ask.capability === CALENDAR_CAPABILITY) {
+      group.adapterSteps.push(coreStep(invitationsStep(preset.invitations)));
+      if (asksForAddress(answers)) group.adapterSteps.push(coreStep(inviteAddressStep(preset.invitations)));
+    }
     if ((chosen.routes?.length ?? 0) > 0) needsPublicAddress = true;
     if (
       ask.capability === NUMBERS_CAPABILITY &&

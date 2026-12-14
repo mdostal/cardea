@@ -301,7 +301,14 @@ export interface SettingsServices {
   /** Sets or clears (`adapter: null`) the adapter of a capability. Replacing one needs `by.confirmedVia`. */
   setAdapter(
     home: HomePath,
-    input: { slug: Slug; capability: string; adapter: string | null; settings?: Record<string, unknown> },
+    input: {
+      slug: Slug;
+      capability: string;
+      adapter: string | null;
+      settings?: Record<string, unknown>;
+      /** Which events are invitations, stored in the same change. Another answer than now needs a person. */
+      invitations?: { select: 'attendee' | 'every_event'; invite_address?: string };
+    },
     by: ChangeBy,
   ): Promise<SettingsChangeResult>;
   showInstallSettings(home: HomePath): Promise<InstallShowResult>;
