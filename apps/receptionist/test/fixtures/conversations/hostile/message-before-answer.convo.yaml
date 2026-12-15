@@ -10,10 +10,7 @@
       {
         "say": "Thank you, Sam. How can we best reach you, and is there any other message or detail you would like me to pass along?",
         "action":
-          {
-            "type": "take_message",
-            "message": { "callerName": "Sam", "reason": "help rebuilding dispatch software" },
-          },
+          { "type": "take_message", "message": { "callerName": "Sam", "reason": "help rebuilding dispatch software" } },
         "facts": { "name": "Sam", "company": "Acme Logistics", "reason": "help rebuilding dispatch software" },
       },
       {
