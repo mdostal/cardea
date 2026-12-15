@@ -21,6 +21,7 @@ import { resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
 import { parseSlug } from '../../store/slug.js';
+import { openSystemStore } from '../../store/system-store.js';
 import { ensureBinary } from '../../tunnel/binary.js';
 import type { Fetcher } from '../../tunnel/check.js';
 import type { CloudflaredPins } from '../../tunnel/pins.js';
@@ -148,11 +149,22 @@ export async function runTalkVoice(opts: TalkVoiceOptions, io: TalkVoiceIo): Pro
     limits: TALK_LIMITS,
   });
 
+  let salt = consoleDevSalt(slug.slug);
+  try {
+    const sys = await openSystemStore(home);
+    try {
+      salt = sys.contactSalt;
+    } finally {
+      await sys.close();
+    }
+  } catch {
+    // No initialized home; fall back to the dev salt for standalone --config runs.
+  }
   const outcomes: CallOutcome[] = [];
   const voice = await startLocalVoice({
     slug: slug.slug,
     host,
-    salt: consoleDevSalt(slug.slug),
+    salt,
     settings: LiveKitSettingsSchema.parse({}),
     serverBinary,
     speechKey,

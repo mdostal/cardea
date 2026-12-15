@@ -6,6 +6,8 @@ import type { DoctorFinding, RouteTemplate, Scope } from '@cardea/conversation';
 import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter, RoutedAdapterInstance } from '../../../contracts/index.js';
+import { ensureContactSalt } from '../../../store/contact-salt.js';
+import { storeForScopeStorage } from '../../../store/storage.js';
 import { type ChatSdkTimers, createChatSdkChannel, SLACK_IDENTITY, type SlackTransport } from '../chat-sdk/index.js';
 import { SLACK_CHANNEL_ID, SLACK_SECRETS, SlackSettingsSchema } from './settings.js';
 import { SLACK_WIZARD_STEP } from './wizard.js';
@@ -169,8 +171,9 @@ export function slackChannelDescriptor(opts: SlackDescriptorOptions = {}): Slack
         ...(context?.onError ? { onError: context.onError } : {}),
       });
 
+      const store = scope.storage !== undefined ? storeForScopeStorage(scope.storage) : undefined;
       const runnerDeps = context ?? {
-        salt: scope.id,
+        salt: store !== undefined ? await ensureContactSalt(store) : scope.id,
         audience: () => 'operator_only' as const,
         clock: { now: () => Date.now() },
       };

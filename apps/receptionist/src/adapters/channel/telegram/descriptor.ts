@@ -4,6 +4,8 @@ import type { DoctorFinding, Scope } from '@cardea/conversation';
 import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter } from '../../../contracts/index.js';
+import { ensureContactSalt } from '../../../store/contact-salt.js';
+import { storeForScopeStorage } from '../../../store/storage.js';
 import {
   type ChatSdkTimers,
   createChatSdkChannel,
@@ -95,9 +97,14 @@ export function telegramChannelDescriptor(opts: TelegramDescriptorOptions = {}):
         ...(opts.reconnectBaseMs !== undefined ? { reconnectBaseMs: opts.reconnectBaseMs } : {}),
         ...(context?.onError ? { onError: context.onError } : {}),
       });
+      const store = scope.storage !== undefined ? storeForScopeStorage(scope.storage) : undefined;
       const channel = runTextChannel(
         boundary.parts,
-        context ?? { salt: scope.id, audience: () => 'operator_only' as const, clock: { now: () => Date.now() } },
+        context ?? {
+          salt: store !== undefined ? await ensureContactSalt(store) : scope.id,
+          audience: () => 'operator_only' as const,
+          clock: { now: () => Date.now() },
+        },
       );
       return Object.assign(channel, { status: () => boundary.status() });
     },

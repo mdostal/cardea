@@ -24,6 +24,7 @@ import { type HomePath, resolveHome } from '../../home/resolve.js';
 import { createSafetyFactories } from '../../safety/factories.js';
 import { fileConfigSource } from '../../screening/index.js';
 import { parseSlug, type Slug } from '../../store/slug.js';
+import { openSystemStore } from '../../store/system-store.js';
 
 /** A `talk` failure whose message names the fix. */
 export class TalkError extends Error {
@@ -214,7 +215,18 @@ export async function runTalk(opts: TalkOptions, io: TalkIo): Promise<CallOutcom
     limits: TALK_LIMITS,
   });
 
-  const channel = session(consoleDevSalt(slug.slug));
+  let salt = consoleDevSalt(slug.slug);
+  try {
+    const sys = await openSystemStore(resolveHome({ flag: opts.home, env: io.env }));
+    try {
+      salt = sys.contactSalt;
+    } finally {
+      await sys.close();
+    }
+  } catch {
+    // No initialized home; fall back to the dev salt for standalone --config runs.
+  }
+  const channel = session(salt);
   await channel.run(host, io.signal ?? new AbortController().signal);
   const outcome = channel.outcome;
   if (!outcome) throw new TalkError('cardea talk: the session ended without an outcome');

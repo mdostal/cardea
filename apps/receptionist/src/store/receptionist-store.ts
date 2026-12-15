@@ -22,6 +22,8 @@ export const RECEPTIONIST_MIGRATIONS = fileURLToPath(new URL('./migrations/recep
 export interface ReceptionistStore extends Store {
   readonly receptionistId: string;
   readonly slug: Slug;
+  /** The install-wide contact salt from `instance.db` (D58). */
+  readonly contactSalt?: string;
 }
 
 export interface ReceptionistStoreOptions {
@@ -111,7 +113,7 @@ export async function openReceptionistStore(
     await store.close();
     throw error;
   }
-  return { ...store, receptionistId: row.id, slug: parsed.slug };
+  return { ...store, receptionistId: row.id, slug: parsed.slug, contactSalt: registry.contactSalt };
 }
 
 /**
