@@ -111,6 +111,14 @@
 
 66. **D60 — Cardea links its own accounts, and the first roster (LOCKED 2026-12-15).** Cardea links its own LinkedIn and mail accounts in the wizard, in the same way for both, and keeps its section separate from outreach tools that the operator's other products run (D54, D55); keys for those tools can be given later if Cardea needs to read from them. The operator's first release runs two receptionists, Ember and Emily. These are persona names set in that install, not in the code. Their voices are chosen after trying about ten, and the code fixes no voice as the choice.
 
+67. **D61 — A booking waits for the operator's OK until they switch it off (LOCKED 2026-12-15).** Hold is the default for every receptionist, and the operator gets a message for each request. After the first few, the operator switches a receptionist to book in the terminal (D41), and it books, calls and follows up on its own. It may still try to bring the operator into a call when they are free; when it cannot reach them it handles the call itself within its rules.
+
+68. **D62 — Sellers get the operator's own standing offer, warmly and firmly (LOCKED 2026-12-15).** Many who write or call are selling to the operator. The receptionist keeps such a conversation within hard limits and answers it with the operator's standing offer in the operator's own words: for example no upfront fees, and a partner arrangement paid from shared results instead. It never names a price, a share or a term that the operator did not write, never agrees to anything, and passes any acceptance or counter-offer to the operator. It is warm, direct and firm about the operator's time, and speaks well of the operator only from what it knows. The offer and the tone are the operator's settings, never text in the code.
+
+69. **D63 — Calls are compared with an existing notetaker before Cardea replaces it (LOCKED 2026-12-15).** At first the operator records calls and meetings with Circleback. Cardea fetches Circleback's notes for the same meeting with the operator's key and shows both side by side, until Cardea's notes are as good. The operator reviews calls and marks what went well or not, and a reviewed call can become a test case. Other notetakers can be added as adapters.
+
+70. **D64 — The operator's own Gmail comes first (LOCKED 2026-12-15 for the mailbox; the presentation defaults follow D56 until the operator changes them).** The first mailbox is the operator's own Gmail, where cold pitches arrive. The chosen model provider reads the mail Cardea handles, and the wizard says so. Replies are drafts in the operator's mailbox first. The three recommendations of the email presentation study are the defaults of settings: the signature says that an assistant wrote it, in the plain wording, and replies come from the operator's mailbox.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)

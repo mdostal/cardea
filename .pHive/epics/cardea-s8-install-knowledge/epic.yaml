@@ -1,0 +1,47 @@
+name: cardea-s8-install-knowledge
+title: 'The install is the wall: one caller identity, shared caller memory, knowledge in levels, and where data is kept'
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s5-caller-memory
+version_bump: minor
+decisions:
+- D9
+- D16
+- D38
+- D41
+- D53
+- D56
+- D58
+- D59
+done_when: A caller who spoke to one receptionist is known by another of the same install, a receptionist reads only the knowledge
+  levels it is given, and another install knows nothing of either.
+tracks:
+  I:
+    name: Identity and memory
+    stories:
+    - s8-install-contact-identity
+    - s8-install-caller-memory
+  K:
+    name: Knowledge
+    stories:
+    - s8-knowledge-levels
+  S:
+    name: Storage
+    stories:
+    - s8-storage-destination
+critical_path:
+- s8-install-contact-identity
+- s8-install-caller-memory
+- m6-mnemosyne-adapter
+grill:
+- challenge: Why not keep a file per receptionist and copy memory on handover?
+  answer: D58 says the memory belongs to the install; copies drift and forgetting would have to chase them.
+- challenge: The migration rewrites ids in every table.
+  answer: Backup first, resumable, counted, idempotent; ids that cannot be derived are kept and joined (S8.03, S8.04).
+- challenge: A level could leak to a caller.
+  answer: Levels are read in code, private levels only on operator channels, judgement text is confidential to the guard,
+    and changes need the terminal (S8.20 to S8.24).
+deferred:
+- Cloud bucket storage adapters
+- Choosing a receptionist for a known caller (outbound calls, dispatch) uses callers.keep_receptionist when built

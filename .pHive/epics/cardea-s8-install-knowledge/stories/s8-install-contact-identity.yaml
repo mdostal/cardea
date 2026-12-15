@@ -1,0 +1,51 @@
+id: s8-install-contact-identity
+epic: cardea-s8-install-knowledge
+title: One contact identity per install
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+wave: S8-W1
+action_id: S8-01
+description: |
+  WHAT. The contact salt moves from each receptionist's file to the install, so the same caller has the same contact id at every receptionist of the install. WHY. D58: a caller's memory belongs to the install. Today `store/contact-salt.ts` keeps a random salt in each receptionist's `cardea.db`, and every stored contact id is an HMAC under it.
+
+  IN SCOPE.
+  - The install salt is created once in `instance.db` `meta`. Every caller of `ensureContactSalt` reads it: `core/receptionist-runtime.ts`, `core/connected-side.ts`, `core/pairing-side.ts`, `core/meetings-live.ts`, `core/account-memory.ts`, `core/caller-cards.ts`, `core/contact-links.ts`, `core/data-handling.ts`, `core/knowledge.ts`, and the bridge in `store/storage.ts` and `adapters/memory/builtin/index.ts`.
+  - The fallbacks that use `scope.id` as a salt (Telegram, Discord and Slack descriptors) and the console dev salt are replaced by the install salt wherever a real runtime runs.
+  - A migration in each receptionist file re-keys every contact id that can be re-derived from a stored raw value (`kg_node_keys`, contact links, bookings, memory and vector rows, `adapter_kv` keys, `call_events` data). Rows that cannot be re-derived, such as calls without a number, keep their old id and are joined through a table `old_contact_ids`, so history still shows. It makes a backup first, can resume, reports counts, and a second run changes nothing.
+  - Organisation node ids are derived again; pairing codes expire and people pair again.
+  - Tests that assert different ids at two receptionists change to the D58 rule; tests that two installs (two homes) give different ids stay and are added where missing.
+  - Comments and docs that say "per receptionist" (`contracts/contact.ts`, `knowledge/contact-id.ts`, `meetings/contact.ts`, `docs/data-handling.md`, `docs/memory.md`) say "per install".
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S8.01 — Given one phone number calling two receptionists of one install, When the calls are stored, Then both have the
+  same contact id. Test: `apps/receptionist/test/store/install-contact-id.test.ts`'
+- 'S8.02 — Given two installs, When the same number calls each, Then the ids differ. Test: `apps/receptionist/test/store/install-contact-id.test.ts`'
+- 'S8.03 — Given a receptionist file with calls, cards, links and bookings, When it is migrated, Then counts are reported,
+  the history still shows every call and cards are found under the new ids. Test: `apps/receptionist/test/store/migrate-contact-ids.test.ts`'
+- 'S8.04 — Given a migrated file, When the migration runs again, Then nothing changes. Test: `apps/receptionist/test/store/migrate-contact-ids.test.ts`'
+- 'S8.05 — Given a person forgotten after the migration, When it finishes, Then rows under the new and the old ids are gone
+  in every receptionist file. Test: `apps/receptionist/test/data-handling/forget-install.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/store/contact-salt.ts
+  - apps/receptionist/src/store/system-store.ts
+  - apps/receptionist/src/contracts/contact.ts
+  - apps/receptionist/src/knowledge/contact-id.ts
+  - apps/receptionist/src/store/migrations/receptionist
+  - apps/receptionist/test/channels/shared-memory/two-receptionists.test.ts
+  - apps/receptionist/test/acceptance/channels-isolation.test.ts
+design_decisions:
+- The install is the wall (D58), so the salt lives where the install lives.
+- Ids that cannot be re-derived are kept and joined, never guessed.
+risks:
+- This touches every channel. It is built alone, before the other s8 stories, and its migration is tested on a copy of a real
+  home before release.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D58)
+- docs/data-handling.md
+- docs/memory.md

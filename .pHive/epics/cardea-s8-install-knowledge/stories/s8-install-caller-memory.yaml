@@ -1,0 +1,48 @@
+id: s8-install-caller-memory
+epic: cardea-s8-install-knowledge
+title: A caller's memory belongs to the install
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s8-install-contact-identity
+wave: S8-W2
+action_id: S8-02
+description: |
+  WHAT. A caller's card, earlier conversations, recall index and vectors are kept for the install, so another receptionist of the same install can take the next call knowing what was said. Each receptionist keeps its own working notes too. WHY. D58.
+
+  IN SCOPE.
+  - An install store `<home>/install/memory.db` opened by the runtime beside the receptionist files. `memory.builtin` writes caller cards, `memory_conversations`, `conversation_index` and `conversation_vectors` there. Calls and transcripts stay in the receptionist's file.
+  - The memory contract (`packages/conversation/src/memory/contract.ts`) gets an install scope beside the receptionist scope; the conformance suite covers both.
+  - `callers.shared_memory` (install setting, default on per D58): off means a receptionist reads only memory it wrote itself.
+  - Each caller keeps `last_receptionist`. `callers.keep_receptionist` (default on) is read wherever Cardea chooses a receptionist for a known caller; today nothing chooses, so it is stored and shown for the stories that will.
+  - The vouching rules do not change: memory is read and written only for carrier-vouched contacts.
+  - A migration moves existing cards and memory rows into the install store. When one caller has cards at two receptionists, the lines are merged and each keeps its source receptionist.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S8.10 — Given a caller who talked to A, When they call B of the same install, Then B''s memory part holds A''s card lines.
+  Test: `apps/receptionist/test/calls/install-memory.test.ts`'
+- 'S8.11 — Given `callers.shared_memory` off, When they call B, Then B sees nothing written by A. Test: `apps/receptionist/test/calls/install-memory.test.ts`'
+- 'S8.12 — Given a call at A that was not vouched for, When the caller calls B, Then nothing of it is at B. Test: `apps/receptionist/test/calls/install-memory.test.ts`'
+- 'S8.13 — Given a person forgotten, When it finishes, Then they are gone from the install store and every receptionist file.
+  Test: `apps/receptionist/test/data-handling/forget-install.test.ts`'
+- 'S8.14 — Given the memory bench, When it runs on the install store, Then it is no worse than before by more than two questions.
+  Evidence: the JSON file in the pull request.'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/memory/builtin
+  - packages/conversation/src/memory/contract.ts
+  - apps/receptionist/src/calls/card-queue.ts
+  - apps/receptionist/src/calls/recall.ts
+  - apps/receptionist/src/calls/vectors.ts
+  - apps/receptionist/src/store/receptionist-store.ts
+design_decisions:
+- Calls stay in the receptionist's file; only what is remembered about a caller is shared.
+risks:
+- ATTACH stays refused; the install store is a second connection, not a join across files.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D58)
+- docs/memory.md

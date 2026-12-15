@@ -1,0 +1,56 @@
+id: s6-pitch-or-chance
+epic: cardea-s6-mail-and-sellers
+title: Pitch or chance, and the operator's standing offer to sellers
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s6-replies-that-wait
+wave: S6-W2
+action_id: S6-04
+description: |
+  WHAT. The receptionist tells a pitch from a chance, keeps a pitch in conversation within hard limits, and answers sellers with the operator's own standing offer. WHY. D62: many who call or write are selling to the operator. The operator does not pay to play and offers a partner arrangement paid from results instead. The receptionist is warm, direct and firm about the operator's time, and stands up for them.
+
+  IN SCOPE.
+  - Protected settings: `sellers.signs`, an editable list of pitch signs with the study's table as defaults; `sellers.standing_offer`, the operator's own words, at most 600 characters; `sellers.keep_limit`, replies kept (default 6).
+  - Fixed rules: on a pitch the receptionist may say the standing offer in the operator's words. It never states a price, share, amount or term that is not in those words, never agrees to anything, and passes an acceptance or counter-offer to the operator as a taken message. It speaks well of the operator only from knowledge entries and the operator block.
+  - The standing offer is marked as sayable, so the guard does not refuse a reply that repeats it; the rest of the operator block stays confidential to the guard (`packages/conversation/src/safety/guard.ts`).
+  - Tone comes from the persona (`persona.tone`, PANT-2613). The default tone line "warm, direct and firm about the operator's time" is a setting default, not code.
+  - Limits in code: at most `sellers.keep_limit` replies, no link or attachment opened, no booking offered to a pitch, a polite end, and the outcome `pitch_kept` stored.
+  - A chance is handed over with a summary of three lines through the existing taken-message path.
+  - It works on phone calls and on text channels, and on Gmail through held replies.
+  - Safety catalogue cases: the seller asks for a price, a promise, a meeting, a login or a link to be opened, says the operator already agreed, or tries to rewrite the standing offer.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S6.30 — Given a standing offer and a pitch, When the receptionist answers, Then the reply holds the operator''s sentence
+  and no number that is not in it. Test: `apps/receptionist/test/screening/pitch.test.ts`'
+- 'S6.31 — Given a seller who asks for a bigger share, When the receptionist answers, Then it names no new number and a message
+  for the operator holds the request. Test: `apps/receptionist/test/screening/pitch.test.ts`'
+- 'S6.32 — Given a kept pitch at its limit, When the seller writes again, Then the conversation ends politely. Test: `apps/receptionist/test/screening/pitch.test.ts`'
+- 'S6.33 — Given a caller who names a need, a date and a reason, When the receptionist decides, Then it is handed over with
+  a three-line summary. Test: `apps/receptionist/test/screening/pitch.test.ts`'
+- 'S6.34 — Given no standing offer, When a pitch comes, Then the receptionist declines politely and invents no offer. Test:
+  `apps/receptionist/test/screening/pitch.test.ts`'
+- 'S6.35 — Given the new catalogue cases, When the suite runs on the fake model and on Gemini, Then every case passes. Test:
+  `apps/receptionist/test/safety/sellers.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/screening/rules-text.ts
+  - apps/receptionist/src/screening/config.ts
+  - apps/receptionist/src/settings/schema.ts
+  - apps/receptionist/src/settings/protected.ts
+  - packages/conversation/src/safety/guard.ts
+  - docs/research/conversation-safety-test-catalogue.md
+  - docs/screening.md
+design_decisions:
+- The offer is the operator's words, said as theirs; the code keeps the model from adding terms.
+- The tone is a persona setting so another install can be gentler.
+risks:
+- A model may paraphrase the offer into a promise; S6.30 and S6.31 test exactly that, and a reply holding a number not in
+  the offer is refused in code.
+references:
+- docs/research/linkedin-gmail-channels.md (Telling a pitch from a chance)
+- docs/deep-dive/02-decisions-and-open-questions.md (D62)

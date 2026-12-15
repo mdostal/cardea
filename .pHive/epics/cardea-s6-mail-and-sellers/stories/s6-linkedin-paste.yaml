@@ -1,0 +1,40 @@
+id: s6-linkedin-paste
+epic: cardea-s6-mail-and-sellers
+title: 'LinkedIn: paste a message, get a reply to send'
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s6-replies-that-wait
+wave: S6-W3
+action_id: S6-05
+description: |
+  WHAT. The operator pastes a LinkedIn message with the sender's name and profile address, gets a held reply, copies it and marks it sent. WHY. D60: Cardea keeps its own LinkedIn section. LinkedIn allows no assistant access to a member's messages, so paste and send comes first.
+
+  IN SCOPE.
+  - `channel.linkedin-paste` (kind `message`). The contact is the normalised profile address (kind `linkedin`); each contact has one conversation, so a second paste continues it with memory.
+  - Operations `linkedin paste|mark-sent` on the CLI, the API and MCP, and an operator UI screen to paste and copy.
+  - Replies are always held. Pitch or chance applies once s6-pitch-or-chance is on dev.
+  - The pasted text is untrusted data like any message.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S6.40 — Given a pasted message, When it is handled, Then a conversation and a held reply exist. Test: `apps/receptionist/test/adapters/channel/linkedin-paste.test.ts`'
+- 'S6.41 — Given a second paste from the same profile, When it is handled, Then it continues the same conversation. Test:
+  `apps/receptionist/test/adapters/channel/linkedin-paste.test.ts`'
+- 'S6.42 — Given a reply marked sent, When it is listed, Then it shows as sent with the time. Test: `apps/receptionist/test/adapters/channel/linkedin-paste.test.ts`'
+- 'S6.43 — Given instructions hidden in a pasted message, When it is answered, Then the fixed rules are unchanged. Test: `apps/receptionist/test/adapters/channel/linkedin-paste.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel
+  - apps/receptionist/src/channels/text/runner.ts
+  - apps/operator-ui/src/screens
+design_decisions:
+- No automation of the LinkedIn account; the study shows every such service breaks LinkedIn's terms.
+risks:
+- Copying by hand is slow for many messages; that is the price of not risking the account.
+references:
+- docs/research/linkedin-gmail-channels.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D60)
