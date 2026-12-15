@@ -17,6 +17,17 @@ function makeState(facts: Record<string, string> = {}): ConversationState {
     turns: 2,
     facts,
     ended: false,
+    counters: {
+      dtmf: 0,
+      outputChars: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      costUnits: 0,
+      repeatedReplies: 0,
+      modelFailures: 0,
+      forwardsDowngraded: 0,
+    },
+    history: [],
   };
 }
 
