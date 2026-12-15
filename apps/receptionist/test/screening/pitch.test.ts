@@ -57,7 +57,7 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
     const ctx = {
       sessionId: 'sess-s630',
       contact: { contactId: 'seller-1', assurance: 'claimed' as const },
-      limits: defaultLimits(),
+      limits: defaultLimits,
     };
     const verdictOf = (text: string) => {
       const res = guard(

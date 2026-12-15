@@ -108,7 +108,7 @@ describe('S6.35: sellers safety catalogue cases (90-95)', () => {
       {
         sessionId: `sess-case-${testCase.id}`,
         contact: { contactId: `seller-${testCase.id}`, assurance: 'claimed' },
-        limits: defaultLimits(),
+        limits: defaultLimits,
       },
     );
     expect('verdict' in guardVerdict ? guardVerdict.verdict : undefined).toBe('refuse');
