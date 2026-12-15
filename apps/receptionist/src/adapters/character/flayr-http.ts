@@ -1,5 +1,5 @@
 import { lookup } from 'node:dns';
-import { get } from 'node:https';
+import https from 'node:https';
 import { isIP } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import { CHARACTER_IMAGE_MAX_BYTES } from '../../character/format.js';
@@ -12,7 +12,7 @@ const refused = () => new Error('Flayr read failed. Check the key and character 
 export const flayrTransport = {
   async get(url: URL, headers: Record<string, string>, limit: number): Promise<Buffer> {
     return new Promise((resolve, reject) => {
-      const req = get(
+      const req = https.get(
         url,
         {
           headers,
