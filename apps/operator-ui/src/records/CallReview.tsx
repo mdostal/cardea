@@ -91,10 +91,13 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
   return (
     <section aria-label="Call review" className="call-review">
       <h2>Review</h2>
-      <div role="group" aria-label="Rating" style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+      <fieldset
+        aria-label="Rating"
+        style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', border: 0, padding: 0 }}
+      >
         <Button
           type="button"
-          tone={rating === 'good' ? 'primary' : 'quiet'}
+          variant={rating === 'good' ? 'primary' : 'secondary'}
           onClick={() => setRating('good')}
           aria-pressed={rating === 'good'}
         >
@@ -102,21 +105,24 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
         </Button>
         <Button
           type="button"
-          tone={rating === 'needs_work' ? 'primary' : 'quiet'}
+          variant={rating === 'needs_work' ? 'primary' : 'secondary'}
           onClick={() => setRating('needs_work')}
           aria-pressed={rating === 'needs_work'}
         >
           Needs work
         </Button>
-      </div>
-      <div role="group" aria-label="Tags" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+      </fieldset>
+      <fieldset
+        aria-label="Tags"
+        style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem', border: 0, padding: 0 }}
+      >
         {TAGS.map((tag) => (
           <label key={tag} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
             <input type="checkbox" checked={tags.includes(tag)} onChange={() => toggleTag(tag)} />
             <span>{tag}</span>
           </label>
         ))}
-      </div>
+      </fieldset>
       <div style={{ marginBottom: '0.5rem' }}>
         <label htmlFor={`review-note-${id}`} className="small muted">
           Note
@@ -130,11 +136,11 @@ export function CallReviewPanel({ slug, id, withheld }: { slug: string; id: stri
         />
       </div>
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-        <Button type="button" tone="primary" disabled={saving} onClick={() => void saveReview()}>
+        <Button type="button" variant="primary" disabled={saving} onClick={() => void saveReview()}>
           {saving ? 'Saving…' : review ? 'Update review' : 'Save review'}
         </Button>
         {review && !withheld ? (
-          <Button type="button" tone="quiet" disabled={exporting} onClick={() => void previewExport()}>
+          <Button type="button" variant="secondary" disabled={exporting} onClick={() => void previewExport()}>
             {exporting ? 'Preparing…' : 'Preview test case'}
           </Button>
         ) : null}

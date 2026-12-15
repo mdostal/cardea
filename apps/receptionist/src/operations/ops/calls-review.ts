@@ -41,7 +41,7 @@ function formatReview(review: StoredCallReview) {
 
 function parseTags(raw: readonly CallReviewTag[] | string | undefined): CallReviewTag[] {
   if (raw === undefined) return [];
-  if (Array.isArray(raw)) return [...new Set(raw)];
+  if (typeof raw !== 'string') return [...new Set(raw)];
   const parts = raw
     .split(',')
     .map((part) => part.trim())

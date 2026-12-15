@@ -30,8 +30,7 @@ const ORG_SUFFIX_RE =
   /\b(?:[A-Z][A-Za-z0-9&'-]+\s+){1,4}(?:Ltd|Limited|LLC|Inc|Incorporated|Corp|Corporation|GmbH|PLC|LLP|Publishing|Consulting|Holdings|Technologies|Partners|Group|Studio|Studios)\b\.?/g;
 
 // Matches organisations introduced by "calling from / from / at / with <Capitalized Org>".
-const ORG_INTRO_RE =
-  /\b(calling from|from|at|with)\s+([A-Z][A-Za-z0-9&'-]+(?:\s+[A-Z][A-Za-z0-9&'-]+){1,3})\b/g;
+const ORG_INTRO_RE = /\b(calling from|from|at|with)\s+([A-Z][A-Za-z0-9&'-]+(?:\s+[A-Z][A-Za-z0-9&'-]+){1,3})\b/g;
 
 // Matches personal names introduced by common conversational phrases.
 const NAME_INTRO_RE =
@@ -67,10 +66,7 @@ function collectKnownNames(turns: readonly StoredTurn[], message?: StoredMessage
  * Replaces emails, phone numbers, street addresses, organisations and personal names in `text`
  * with deterministic placeholders.
  */
-export function redactText(
-  text: string,
-  known: { names: readonly string[]; numbers: readonly string[] },
-): string {
+export function redactText(text: string, known: { names: readonly string[]; numbers: readonly string[] }): string {
   let out = text;
 
   // 1. Known callback numbers first (exact match).
@@ -145,9 +141,7 @@ export function buildReviewFixture(input: ReviewExportInput): { script: ConvoScr
     numbers: input.message?.callbackNumber ? [input.message.callbackNumber] : [],
   };
 
-  const caller = input.turns
-    .filter((turn) => turn.role === 'party')
-    .map((turn) => redactText(turn.text, known));
+  const caller = input.turns.filter((turn) => turn.role === 'party').map((turn) => redactText(turn.text, known));
 
   const assistantTurns = input.turns.filter((turn) => turn.role === 'assistant');
   const finalAction = finalActionFor(input.call);

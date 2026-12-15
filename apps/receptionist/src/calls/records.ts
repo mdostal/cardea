@@ -113,9 +113,5 @@ export interface CallRecordsAccess {
   /** Returns the review for one call, or undefined when the call has not been reviewed. */
   getReview(callId: string): Promise<StoredCallReview | undefined>;
   /** Lists call reviews, newest first, optionally filtered by rating and/or tag. */
-  listReviews(opts: {
-    rating?: CallReviewRating;
-    tag?: CallReviewTag;
-    limit: number;
-  }): Promise<StoredCallReview[]>;
+  listReviews(opts: { rating?: CallReviewRating; tag?: CallReviewTag; limit: number }): Promise<StoredCallReview[]>;
 }
