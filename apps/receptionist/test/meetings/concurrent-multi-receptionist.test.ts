@@ -68,7 +68,7 @@ function createFakeTextMedia(): FakeMediaHarness {
 }
 
 function createManualClock(startMs = Date.parse('2026-12-15T16:00:00.000Z')): MeetingRunnerClock {
-  let nowMs = startMs;
+  const nowMs = startMs;
   let nextId = 1;
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   return {
@@ -378,7 +378,9 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
     expect(decide({ meeting: scheduledMeeting, target: {}, joined: 2, occupied: true, activeCount: 2 })).toEqual({
       to: 'joining',
     });
-    expect(decide({ meeting: scheduledMeeting, target: {}, joined: 3, occupied: true, activeCount: 3 })).toBeUndefined();
+    expect(
+      decide({ meeting: scheduledMeeting, target: {}, joined: 3, occupied: true, activeCount: 3 }),
+    ).toBeUndefined();
   });
 
   it('validates and reads install-wide max_concurrent_meetings', () => {

@@ -67,7 +67,8 @@ export const GoogleSpeechSettingsSchema = z.strictObject({
     .default(GOOGLE_SPEECH_MODELS[0]),
   voice: z
     .enum(GOOGLE_SPEECH_VOICES, {
-      error: () => `voice must be one of the supported Google voices (e.g. ${GOOGLE_SPEECH_VOICES.slice(0, 6).join(', ')})`,
+      error: () =>
+        `voice must be one of the supported Google voices (e.g. ${GOOGLE_SPEECH_VOICES.slice(0, 6).join(', ')})`,
     })
     .default(GOOGLE_SPEECH_VOICES[0]),
 });

@@ -145,7 +145,9 @@ function createSpeechAdapter(
 
 /** Builds a `TtsAdapter` over OpenAI's speech models. */
 export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
-  return createSpeechAdapter(opts, (apiKey, fetchImpl) => createOpenAI({ apiKey, fetch: fetchImpl }).speech(opts.model));
+  return createSpeechAdapter(opts, (apiKey, fetchImpl) =>
+    createOpenAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
+  );
 }
 
 /** Builds a `TtsAdapter` over Google Gemini speech models (WAV output). */

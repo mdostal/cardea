@@ -56,8 +56,9 @@ export function limitOf(
   if (meeting.wayIn !== 'usable') return meeting.wayIn;
   if (now > meeting.startsAt + settings.late_join_minutes * 60_000 || now >= meeting.endsAt) return 'too_late';
   const maxConcurrent = settings.max_concurrent_meetings ?? 1;
-  const overlapping = day.taken.filter((other) => other.startsAt < meeting.endsAt && meeting.startsAt < other.endsAt)
-    .length;
+  const overlapping = day.taken.filter(
+    (other) => other.startsAt < meeting.endsAt && meeting.startsAt < other.endsAt,
+  ).length;
   if (overlapping >= maxConcurrent) return 'busy';
   if (day.joins >= settings.max_joins_per_day) return 'daily_cap';
   return undefined;
