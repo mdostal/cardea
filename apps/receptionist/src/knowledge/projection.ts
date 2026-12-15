@@ -26,6 +26,7 @@ export interface ProjectableNode {
   title: string;
   body?: string | null;
   visibility?: unknown;
+  props?: { readonly level?: unknown } | Readonly<Record<string, unknown>>;
   provenance?: unknown;
   contactId?: string | null;
   updated_at: string;
@@ -37,6 +38,7 @@ export interface ProjectableNode {
  * result is a valid `PublicEntry`.
  */
 export function project(node: ProjectableNode): PublicEntry | undefined {
+  if (node.props?.level !== undefined && node.props.level !== 'public') return undefined;
   if (node.visibility !== 'public') return undefined;
   // A record about a contact is private whatever its stored visibility says.
   if (node.contactId !== undefined && node.contactId !== null) return undefined;
@@ -105,7 +107,7 @@ interface NodeColumns {
 async function freshEntries(db: SqlStore): Promise<PublicEntry[]> {
   const nodes = await db.all<NodeColumns>(
     `select id, kind, title, body, visibility, provenance, contact_id as contactId, updated_at
-     from kg_nodes where visibility = 'public' order by id asc`,
+     from kg_nodes where visibility = 'public' and coalesce(json_extract(props_json,'$.level'),'public')='public' order by id asc`,
   );
   return nodes.flatMap((node) => project(node) ?? []);
 }
@@ -165,7 +167,7 @@ const SELECT_ROWS = `select p.id, p.kind, p.title, p.body, p.updated_at,
     n.id as nodeId, n.kind as nodeKind, n.title as nodeTitle, n.body as nodeBody,
     n.visibility as nodeVisibility, n.provenance as nodeProvenance,
     n.contact_id as nodeContactId, n.updated_at as nodeUpdatedAt
-  from kg_public p left join kg_nodes n on n.id = p.id`;
+  from kg_public p left join kg_nodes n on n.id = p.id and coalesce(json_extract(n.props_json,'$.level'),'public')='public'`;
 
 /** The entry of one projection row, when it is valid and its node still gives exactly this entry. */
 function checkRow(row: ProjectionRow): PublicEntry | DropReason {

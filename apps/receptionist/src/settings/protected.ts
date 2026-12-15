@@ -5,7 +5,15 @@
 // confirmation and the settings service refuses a change made without it.
 
 export type ProtectedBlock =
-  'recording' | 'safety' | 'notices' | 'identity' | 'remembered' | 'meetings' | 'booking_settings' | 'sellers';
+  | 'knowledge'
+  | 'recording'
+  | 'safety'
+  | 'notices'
+  | 'identity'
+  | 'remembered'
+  | 'meetings'
+  | 'booking_settings'
+  | 'sellers';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -19,6 +27,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   // Lets a person link their own chat account to their phone (channels plan 4.4).
   'identity.self_pairing': 'identity',
   // A number can be shared: whoever picks it up would hear what somebody else called about.
+  'knowledge.levels': 'knowledge',
   'memory.mention_first': 'remembered',
   'meetings.auto_join': 'meetings',
   'meetings.trusted_organisers.add': 'meetings',

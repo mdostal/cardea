@@ -156,6 +156,7 @@ export interface WizardNext {
 
 /** What `settings.show` returns (f5-settings-model). */
 export interface SettingsView {
+  knowledge_entries?: { id: string; level: string }[];
   receptionist: string;
   revision: number;
   settings: { setting: string; value: string | number | boolean }[];
@@ -483,7 +484,13 @@ export interface Operations {
   'settings.show': { input: { slug: string }; output: SettingsView };
   'settings.set': { input: { slug: string; key: string; value: string }; output: SettingChange };
   'settings.adapter': { input: { slug: string; capability: string; adapter: string }; output: SettingChange };
-  'settings.install.show': { input: Record<string, never>; output: { public_base_url: string | null } };
+  'settings.install.show': {
+    input: Record<string, never>;
+    output: {
+      public_base_url: string | null;
+      knowledge_levels?: { id: string; name: string; kind: string; per_contact: boolean }[];
+    };
+  };
   'settings.install.set': {
     input: { key: string; value: string };
     output: { setting: string; changed: boolean; next: string };

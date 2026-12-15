@@ -63,11 +63,11 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "knowledge.add",
-          "when": "public=true",
+          "when": "public=true or level assigned",
         },
         {
           "operation": "knowledge.import",
-          "when": "the file holds a public entry (not --dry-run)",
+          "when": "public or level assigned, except dry runs",
         },
         {
           "operation": "knowledge.update",
@@ -123,7 +123,7 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "settings.set",
-          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*",
+          "when": "response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*",
         },
         {
           "operation": "settings.wizard",

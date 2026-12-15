@@ -42,6 +42,7 @@ export type HostMode = 'screen' | 'message_only';
 
 /** What a guard or monitor factory knows about the session it serves. */
 export interface HostSessionInfo {
+  readonly judgement?: ReadonlySet<string>;
   sessionId: string;
   contact: ContactRef;
   mode: HostMode;
@@ -182,16 +183,18 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               ...(publicAnswering === undefined ? {} : { whenUnknown: publicAnswering.whenUnknown }),
               ...(accountsActive ? { accounts: true } : {}),
             };
+      const judgement = new Set<string>();
+      const protect = (text: string) => judgement.add(text);
       const contextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
         knowledge === 'none' || answering === undefined
           ? undefined
           : async (turn: Turn): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
-                parts.push(...(await deps.accounts.contextFor(contact)));
+                parts.push(...(await deps.accounts.contextFor(contact, protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(...(await deps.answers.context(turn)));
+                parts.push(...(await deps.answers.context({ ...turn, contact }, protect)));
               }
               return parts;
             };
@@ -214,6 +217,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
         mode,
         rulesText: rules.text,
         config,
+        judgement,
         neverSay: started?.neverSay ?? [],
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
