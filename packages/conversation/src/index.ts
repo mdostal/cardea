@@ -117,6 +117,7 @@ export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from '
 export {
   createOutputGuard,
   createOutputMatcher,
+  numbersInText,
   type GuardFinding,
   type OutputGuardOptions,
   type OutputMatcher,
