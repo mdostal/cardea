@@ -107,6 +107,7 @@ import {
   type RecallKey,
   type RetentionSettings,
   RULE_BLOCK_NAME,
+  elevationOf,
   recallOf,
   repliesExpireDaysOf,
   retentionOf,
@@ -609,8 +610,34 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
       return result.success ? result.data : INVALID;
     },
     read: (document) => document.knowledge?.levels,
-    write: (document, levels) => ({ ...document, knowledge: { levels: levels ?? [] } }),
+    write: (document, levels) => ({ ...document, knowledge: { ...document.knowledge, levels: levels ?? [] } }),
   } satisfies Settable<string[] | undefined>,
+  'knowledge.elevation.passphrase': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => elevationOf(document).passphrase,
+    write: (document, value) => ({
+      ...document,
+      knowledge: {
+        ...document.knowledge,
+        elevation: { ...elevationOf(document), passphrase: value },
+      },
+    }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
+  'knowledge.elevation.internal_call': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => elevationOf(document).internal_call,
+    write: (document, value) => ({
+      ...document,
+      knowledge: {
+        ...document.knowledge,
+        elevation: { ...elevationOf(document), internal_call: value },
+      },
+    }),
+    raises: (from, to) => !from && to,
+  } satisfies Settable<boolean>,
   // Protected: whoever calls from a shared number would then hear what the last caller wanted.
   'memory.mention_first': {
     allowed: 'true or false',
@@ -926,8 +953,11 @@ function view(
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     {
       setting: 'knowledge.levels',
-      value: document.knowledge === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
+      value:
+        document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
     },
+    { setting: 'knowledge.elevation.passphrase', value: elevationOf(document).passphrase },
+    { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),

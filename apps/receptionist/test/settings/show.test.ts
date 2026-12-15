@@ -39,6 +39,8 @@ describe('R0.15 settings: show (B5.8)', () => {
         'notices.include_summary             false',
         'identity.self_pairing               false',
         'knowledge.levels                    owner default',
+        'knowledge.elevation.passphrase      false',
+        'knowledge.elevation.internal_call   false',
         'memory.mention_first                false',
         'memory.recall_max_chars             6000',
         'memory.last_call_max_chars          2000',
