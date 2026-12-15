@@ -145,6 +145,16 @@ The wizard waits ten minutes. Run it again at any time to give the permission ag
 
 The adapter sends its two kinds of requests itself, so there is no client package.
 
+### Shared concierge account with plus tags
+
+When one install runs several receptionists, they can share a single Google Calendar OAuth grant on one concierge Google account (for example `concierge@example.com`):
+
+- **Install-level settings:** configure `concierge.google.account`, `concierge.google.client_id`, and `concierge.google.poll_seconds` (30–60 s, default 45 s) via `cardea settings install set` (or API/MCP, which creates a pending approval per D41). The OAuth client secret and refresh token stay in the secret store and appear nowhere else.
+- **Plus-tag invitation routing:** invitations sent to `<account>+<receptionist>@<domain>` (for example `concierge+alpha@example.com` and `concierge+beta@example.com`) are matched case-insensitively on attendee addresses to that receptionist's slug or configured aliases. Invitations without a matching plus-tag (including bare `concierge@example.com`) are dropped and never routed to another receptionist; unmatched invites are counted at debug level without logging PII.
+- **Secondary calendar per receptionist:** each receptionist provisions or binds its own secondary Google Calendar inside the shared concierge account. Bookings created by a receptionist are written only to its own secondary calendar, and free/busy checks query only that secondary calendar so one receptionist's bookings never block another receptionist's availability.
+- **Incremental `syncToken` polling:** the concierge sync loop polls Google Calendar every 30–60 seconds passing `syncToken` on subsequent reads and scheduling meeting joins roughly 60 seconds before start. If Google returns `410 Gone`, Cardea clears the expired token and performs a clean full resync without creating duplicate joins.
+- **Organizer normalization note:** some calendar clients strip or normalize plus-tags when forwarding invites; Cardea matches exact attendee addresses as delivered by Google Calendar.
+
 ## The `calendar.calendly` adapter
 
 `calendar.calendly` reads the operator's Calendly scheduled events through the Calendly API (`https://api.calendly.com`), live and read-only. No OAuth app registration or webhook endpoint is required.

@@ -42,6 +42,7 @@ const GoogleEventSchema = z.object({
 export const EventsPageSchema = z.object({
   items: z.array(z.unknown()).default([]),
   nextPageToken: z.string().min(1).optional(),
+  nextSyncToken: z.string().min(1).optional(),
 });
 
 const address = (person: unknown) => {
