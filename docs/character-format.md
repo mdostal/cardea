@@ -87,3 +87,11 @@ persona:                     # optional
 ## Default character
 
 Cardea ships a plain default character drawn from the Doorway Voice logo (`.pHive/brand/logo/`) in this exact format. It can be selected in the setup wizard or imported with `cardea character import <slug> --default`.
+
+## Import from Flayr
+
+In the interactive setup wizard choose `character.flayr`. Open API keys at flayr.social, create a read key for the brand and enter it at the masked prompt. Choose a character by name and confirm the setup review. Key entry and the brand picker are terminal-only under D41 and D27. The key lives in the receptionist's secret store. The saved source is the Flayr character ID.
+
+The importer uses only GET requests. The approved hero becomes idle. Up to 32 approved expressions are listed in the optional `expressions` array as relative image paths, initially unassigned. Cardea checks them like state images. It skips unusable expressions and refuses an import without a usable hero. Downloads require an HTTPS hostname resolving to a public address and never follow redirects. The first four palette colors map to primary, accent, background and foreground in that order.
+
+Run `cardea character refresh <slug>` to review changes. API and MCP callers can request `character.refresh` with a slug. A person runs `cardea approve <id>` to see the changes and decide. The terminal reads the character again on confirmation and refuses to apply if the reviewed content changed. Remote clients can read the imported name and source under `untrusted` through `character.show`.
