@@ -17,6 +17,7 @@ import { type AuditActor, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import type { ComparisonRow } from './compare.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from './records.js';
 
@@ -382,6 +383,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     async listCalls({ limit }) {
       const rows = await store.all<CallRow>(`${CALL_SELECT} order by c.ended_at desc, c.id desc limit ?`, [limit]);
       return rows.map(toStoredCall);
+    },
+    comparison(id) {
+      return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
     },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);

@@ -36,6 +36,7 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // Calls and messages. `calls.events` is also the event stream, which checks the same session.
   'calls.list': 'run',
   'calls.show': 'run',
+  'calls.compare': 'run',
   'calls.events': 'run',
   'messages.list': 'run',
   'messages.show': 'run',

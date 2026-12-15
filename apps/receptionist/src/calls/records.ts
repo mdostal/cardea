@@ -5,6 +5,7 @@ import type { LeaveReason } from '../contracts/meeting.js';
 import type { CallOutcome } from '../contracts/outcome.js';
 import type { CallEvent } from '../events/sqlite-event-store.js';
 import type { AuditActor } from '../log/audit.js';
+import type { ComparisonRow } from './compare.js';
 
 /** A stored message as the operations read it (s1-call-records-ops). Caller fields are untrusted text. */
 export interface StoredMessage {
@@ -82,6 +83,7 @@ export interface CallRecordsAccess {
     audit: { actor: AuditActor },
   ): Promise<{ readAt: string; changed: boolean } | undefined>;
   listCalls(opts: { limit: number }): Promise<StoredCall[]>;
+  comparison?(id: string): Promise<ComparisonRow | undefined>;
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;

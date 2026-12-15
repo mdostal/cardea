@@ -3,6 +3,7 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
+import type { Comparison } from '../../calls/compare.js';
 import { CALL_PATHS, callPathOf } from '../../calls/records.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
 import { untrusted } from '../../control/untrusted.js';
@@ -140,6 +141,66 @@ export const callsShowOperation: Operation<typeof showInput, typeof showOutput> 
         summary: sensitive ? call.summary : null,
         transcript: sensitive && call.recordingState !== 'off' ? turns.map((t) => ({ ...t })) : null,
       },
+    };
+  },
+};
+
+const compareInput = z.strictObject({ id: recordIdField, slug: slugField.optional() });
+const side = z.strictObject({
+  seconds: z.number(),
+  attendees: summaryText(),
+  actions: summaryText(),
+  decisions: summaryText(),
+  notes: summaryText(),
+  transcript: summaryText(),
+});
+const compareOutput = z.strictObject({
+  state: z.enum(['unavailable', 'waiting', 'compared', 'no_match', 'failed']),
+  missed: summaryText().optional(),
+  matches: summaryText().optional(),
+  cardea: side.optional(),
+  circleback: side.optional(),
+});
+function displaySide(data: Comparison['cardea']) {
+  return {
+    ...data,
+    attendees: data.attendees.join('\n'),
+    actions: data.actions.join('\n'),
+    decisions: data.decisions.join('\n'),
+  };
+}
+
+export const callsCompareOperation: Operation<typeof compareInput, typeof compareOutput> = {
+  name: 'calls.compare',
+  description: 'Compare a recorded call with Circleback. Requires read_sensitive.',
+  input: compareInput,
+  output: compareOutput,
+  slugArg: 'slug',
+  scopes: ['read_sensitive'],
+  surfaces: { cli: true, api: true, mcp: true },
+  mutates: false,
+  async handler(ctx, { slug, id }) {
+    if (!maySeeSensitive(ctx)) throw new OperationError('calls.compare needs the read_sensitive scope.');
+    if (!slug) {
+      if (ctx.via !== 'cli') throw new OperationError('Specify the receptionist slug.');
+      const rows = await ctx.services.listReceptionists(ctx.home);
+      if (rows.length !== 1) throw new OperationError('Specify the receptionist with --slug <slug>.');
+      slug = slugField.parse(rows[0]?.slug);
+    }
+    const records = await ctx.services.callRecords(ctx.home, slug);
+    const row = await records.comparison?.(id);
+    if (!row) {
+      if (!(await records.getCall(id))) throw new OperationError('No such call for this receptionist.');
+      return { state: 'unavailable' };
+    }
+    if (!row.result) return { state: row.state };
+    const data = JSON.parse(row.result) as Comparison;
+    return {
+      state: row.state,
+      missed: data.missed,
+      matches: data.matches,
+      cardea: displaySide(data.cardea),
+      circleback: displaySide(data.circleback),
     };
   },
 };

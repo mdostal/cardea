@@ -6,7 +6,7 @@ import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } 
 import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
-import { callsListOperation, callsShowOperation } from './ops/calls.js';
+import { callsCompareOperation, callsListOperation, callsShowOperation } from './ops/calls.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -94,6 +94,7 @@ export const ALL_OPERATIONS = [
   messagesMarkReadOperation,
   callsListOperation,
   callsShowOperation,
+  callsCompareOperation,
   callsLiveListOperation,
   callsEventsOperation,
   uiSessionsListOperation,
