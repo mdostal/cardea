@@ -3,6 +3,7 @@
 // variable CARDEA_PUBLIC_BASE_URL stays as the fallback for an install that has stored none.
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue } from '../knowledge/catalogue.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -17,12 +18,16 @@ export const INSTALL_KEYS = [
   'knowledge_levels',
   'storage_adapter',
   'storage_folder',
+  'concierge.google.account',
+  'concierge.google.client_id',
+  'concierge.google.poll_seconds',
 ] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
 export const PUBLIC_BASE_URL_ENV = 'CARDEA_PUBLIC_BASE_URL';
 export const DEFAULT_STORAGE_ADAPTER = 'storage.local' as const;
 const STORAGE_ADAPTER_ID = /^storage\.[a-z0-9-]+$/;
+const CONCIERGE_ACCOUNT_EMAIL = /^[^\s@+]+@[^\s@]+\.[^\s@]+$/;
 
 /** Install-wide cap on simultaneous meetings across all receptionists. */
 export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
@@ -41,6 +46,14 @@ export interface InstallDocument {
   storage_adapter?: string;
   /** Folder path when `storage_adapter` is `storage.folder`. */
   storage_folder?: string;
+  /** Shared concierge Google Calendar account settings (s10-calendar-plus-tags). */
+  concierge?: {
+    google?: {
+      account?: string;
+      client_id?: string;
+      poll_seconds?: number;
+    };
+  };
 }
 
 export interface InstallStorageChoice {
@@ -101,6 +114,29 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
       throw new SettingsError('storage_folder must be an absolute folder path with no NUL bytes');
     }
     return { key, value: trimmed };
+  }
+  if (key === 'concierge.google.account') {
+    const trimmed = value.trim().toLowerCase();
+    if (trimmed.length > 254 || !CONCIERGE_ACCOUNT_EMAIL.test(trimmed)) {
+      throw new SettingsError('concierge.google.account must be a base email address without a + tag');
+    }
+    return { key, value: trimmed };
+  }
+  if (key === 'concierge.google.client_id') {
+    const trimmed = value.trim();
+    if (!isClientId(trimmed)) {
+      throw new SettingsError('concierge.google.client_id must end with .apps.googleusercontent.com');
+    }
+    return { key, value: trimmed };
+  }
+  if (key === 'concierge.google.poll_seconds') {
+    const { min, max } = CONCIERGE_POLL_SECONDS;
+    const trimmed = value.trim();
+    const n = Number(trimmed);
+    if (!/^\d+$/.test(trimmed) || !Number.isInteger(n) || n < min || n > max) {
+      throw new SettingsError(`concierge.google.poll_seconds must be a whole number from ${min} to ${max}`);
+    }
+    return { key, value: String(n) };
   }
   throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
 }
@@ -175,6 +211,19 @@ export async function readInstallDocument(registry: SystemStore): Promise<Instal
   }
   if (stored.storage_adapter !== undefined) doc.storage_adapter = stored.storage_adapter;
   if (stored.storage_folder !== undefined) doc.storage_folder = stored.storage_folder;
+  const conciergeAccount = stored['concierge.google.account'];
+  const conciergeClientId = stored['concierge.google.client_id'];
+  const conciergePollRaw = stored['concierge.google.poll_seconds'];
+  if (conciergeAccount !== undefined || conciergeClientId !== undefined || conciergePollRaw !== undefined) {
+    const pollNum = conciergePollRaw !== undefined ? Number(conciergePollRaw) : undefined;
+    doc.concierge = {
+      google: {
+        ...(conciergeAccount === undefined ? {} : { account: conciergeAccount }),
+        ...(conciergeClientId === undefined ? {} : { client_id: conciergeClientId }),
+        ...(pollNum !== undefined && Number.isInteger(pollNum) ? { poll_seconds: pollNum } : {}),
+      },
+    };
+  }
   return doc;
 }
 

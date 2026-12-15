@@ -11,9 +11,14 @@ export const PRIMARY_CALENDAR = 'primary';
 
 /** Reading events, and nothing wider: not the list of calendars, not a write. */
 export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+/** Shared concierge scope: read primary invites, provision secondary calendars, check free/busy, and write bookings. */
+export const GOOGLE_CONCIERGE_SCOPE = 'https://www.googleapis.com/auth/calendar';
 export const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const GOOGLE_CALENDARS_URL = 'https://www.googleapis.com/calendar/v3/calendars/';
+export const GOOGLE_CALENDARS_CREATE_URL = 'https://www.googleapis.com/calendar/v3/calendars';
+export const GOOGLE_CALENDAR_LIST_URL = 'https://www.googleapis.com/calendar/v3/users/me/calendarList';
+export const GOOGLE_FREEBUSY_URL = 'https://www.googleapis.com/calendar/v3/freeBusy';
 
 const CLIENT_ID = /^[0-9a-z-]{1,120}\.apps\.googleusercontent\.com$/i;
 // An address, or the id of a secondary calendar, which looks like one. It becomes one part of a path.
