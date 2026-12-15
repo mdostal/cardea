@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { startTextSession } from '../../src/meetings/text-session.js';
 import { settingsSetOperation } from '../../src/operations/ops/settings.js';
+import type { Slug } from '../../src/store/slug.js';
 import { meetingClock, settle } from '../meetings/rig.js';
 import { createScriptedConversation } from '../support/scripted-conversation.js';
 import { scriptedTextMedia } from '../support/scripted-joiner.js';
@@ -66,16 +67,17 @@ describe('caller cannot override pronunciation hints (S10.10, D38)', () => {
   });
 
   it('requires terminal approval (D41) to change speech.pronunciations via settings.set', () => {
+    const slug = 'front-desk' as Slug;
     expect(
       settingsSetOperation.approvalRequiredWhen?.({
-        slug: 'front-desk',
+        slug,
         key: 'speech.pronunciations.set',
         value: 'AcmeCo=Ak-may',
       }),
     ).toBe(true);
     expect(
       settingsSetOperation.approvalRequiredWhen?.({
-        slug: 'front-desk',
+        slug,
         key: 'speech.pronunciations.remove',
         value: 'AcmeCo',
       }),
