@@ -96,6 +96,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
   return Object.freeze({
     guardFactory: (info: HostSessionInfo) =>
       createOutputGuard({
+        ...(info.judgement ? { judgement: info.judgement } : {}),
         ...guardOptions(info.config, [info.rulesText], deps.limits.maxOutputCharsPerTurn, info.neverSay),
         ...(deps.sink ? { sink: deps.sink } : {}),
       }),

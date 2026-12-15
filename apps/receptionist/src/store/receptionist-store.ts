@@ -23,7 +23,12 @@ export const RECEPTIONIST_APPLICATION_ID = 0x43524431;
 /** The receptionist migrations, next to this module in `src/` and, after `build`, in `dist/`. */
 export const RECEPTIONIST_MIGRATIONS = fileURLToPath(new URL('./migrations/receptionist/', import.meta.url));
 
+import { projectionReader } from '../knowledge/projection.js';
 export interface ReceptionistStore extends Store {
+  readonly install?: Pick<
+    SystemStore,
+    'home' | 'instanceId' | 'listReceptionists' | 'installSettings' | 'publicEntries' | 'syncPublic'
+  >;
   readonly receptionistId: string;
   readonly slug: Slug;
   /** The install-wide contact salt from `instance.db` (D58). */
@@ -123,6 +128,7 @@ export async function openReceptionistStore(
     if ((await readMeta(store, CONTACT_SALT_KEY)) !== undefined) {
       await migrateContactIds({ store, installSalt: registry.contactSalt, dbPath: path });
     }
+    if (!opts.migrationsDir) await registry.syncPublic(row.id, await projectionReader(store).list());
     if (opts.installMemory === undefined) {
       ownedInstallMemory = await openInstallMemoryStore(home, { instanceId: registry.instanceId });
     }
@@ -146,6 +152,7 @@ export async function openReceptionistStore(
     receptionistId: row.id,
     slug: parsed.slug,
     contactSalt: registry.contactSalt,
+    install: registry,
     sharedMemory: async () => (await registry.installSettings())['callers.shared_memory'] !== 'false',
     ...(installMemory !== undefined ? { installMemory } : {}),
   };

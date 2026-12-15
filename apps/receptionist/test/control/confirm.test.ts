@@ -59,6 +59,7 @@ const KNOWLEDGE_ENTRY = {
   body: 'Weekdays.',
   tags: [],
   public: false,
+  level: 'private',
   provenance: 'operator',
   import_file: null,
   updated_at: '2026-01-01T00:00:00.000Z',

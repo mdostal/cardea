@@ -3,8 +3,11 @@
 import type { AdapterDescriptor, KnowledgeGraph, MemoryCapability } from '@cardea/conversation';
 import { createBuiltinMemory } from '@cardea/conversation/public';
 import { createSqliteGraphStorage, MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import { catalogue } from '../knowledge/catalogue.js';
+import { projectionReader } from '../knowledge/projection.js';
 import { createKnowledgeService, type KnowledgeAccess } from '../knowledge/service.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
+import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import { storeForScopeStorage } from '../store/storage.js';
 import type { AdapterMechanism } from './main.js';
@@ -51,7 +54,13 @@ export async function openKnowledge(
             return fn(txGraph);
           })
       : undefined;
+    const owner = store as ReceptionistStore;
+    const install = owner.install;
     const service = createKnowledgeService({
+      levels: catalogue((await install?.installSettings())?.knowledge_levels),
+      ...(install
+        ? { syncPublic: async () => install.syncPublic(owner.receptionistId, await projectionReader(store).list()) }
+        : {}),
       builtin,
       dropPublicRecord: (key) => storage.delete(publicSlot(key)),
       contacts,

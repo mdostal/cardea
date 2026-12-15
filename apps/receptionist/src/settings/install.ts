@@ -4,6 +4,7 @@
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
+import { catalogue } from '../knowledge/catalogue.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
 import { SettingsError } from './schema.js';
@@ -13,6 +14,7 @@ export const INSTALL_KEYS = [
   'max_concurrent_meetings',
   'callers.shared_memory',
   'callers.keep_receptionist',
+  'knowledge_levels',
   'storage_adapter',
   'storage_folder',
 ] as const;
@@ -59,6 +61,15 @@ function checkedPublicBaseUrl(value: string): string {
 
 /** Validates one install-level setting; throws a SettingsError naming the key or the rule that failed. */
 export function parseInstallSetting(key: string, value: string): { key: InstallKey; value: string } {
+  if (key === 'knowledge_levels') {
+    try {
+      return { key, value: JSON.stringify(catalogue(value)) };
+    } catch {
+      throw new SettingsError(
+        'knowledge_levels needs a JSON array of distinct levels including the four built-in ids and their original kinds and contact restrictions',
+      );
+    }
+  }
   if (key === 'public_base_url') {
     return { key, value: checkedPublicBaseUrl(value) };
   }

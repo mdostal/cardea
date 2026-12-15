@@ -262,6 +262,7 @@ export interface ChangeBy {
 
 /** What `settings show` prints: one row per setting, then the adapter of every capability. No secret. */
 export interface SettingsView {
+  knowledge_entries?: { id: string; level: string }[];
   receptionist: Slug;
   /** Bumped by every change; 0 when the receptionist has no stored settings yet. */
   revision: number;
@@ -300,7 +301,13 @@ export type SettingsWizardResult =
     }
   | Refused;
 
-export type InstallShowResult = { ok: true; public_base_url: string | null } | Refused;
+export type InstallShowResult =
+  | {
+      ok: true;
+      public_base_url: string | null;
+      knowledge_levels?: import('../knowledge/catalogue.js').KnowledgeLevel[];
+    }
+  | Refused;
 
 export type InstallSetResult = { ok: true; setting: string; changed: boolean } | Refused;
 

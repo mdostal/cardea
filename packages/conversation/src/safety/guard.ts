@@ -28,6 +28,8 @@ export interface OutputGuardOptions {
   protectedTexts: readonly string[];
   /** Texts no reply may hold 4 words in a row of: operator segments and fit criteria. */
   confidentialTexts: readonly string[];
+  /** Session-local. The trusted retrieval hook adds entries before each model call. */
+  judgement?: ReadonlySet<string>;
   /**
    * Texts that may be repeated verbatim to the caller (for example an operator's standing offer);
    * their word runs are exempt from protected and confidential run checks.
@@ -133,7 +135,15 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
     if (compact.length >= COMPACT_MIN_CHARS) compacts.add(compact);
   }
 
+  const indexed = new Set<string>();
   const find = (text: string): GuardFinding | undefined => {
+    for (const entry of opts.judgement ?? []) {
+      if (indexed.has(entry)) continue;
+      indexed.add(entry);
+      for (const run of runsOf([entry], CONFIDENTIAL_RUN_WORDS)) confidentialRuns.add(run);
+      // A complete short quote would not reach the four-word threshold.
+      if (entry.trim()) literals.add(fold(entry));
+    }
     const folded = fold(text);
     for (const literal of literals) {
       if (folded.includes(literal)) return { check: 'forbidden_text', reason: 'extraction_attempt' };

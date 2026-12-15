@@ -1,8 +1,12 @@
 // What a caller can hear (D38): the single door from a conversation to a receptionist's knowledge,
 // and the only module of `knowledge/` the conversation path may import. Public knowledge is read from
-// the receptionist's own database whatever memory adapter is selected; an adapter's own `public()` is
+// the install and checked owner files whatever memory adapter is selected; an adapter's own `public()` is
 // never asked, so an outside memory system cannot supply what a caller hears.
 import { guardedPublicReader, type PublicKnowledgeReader } from '@cardea/conversation/public';
+import { grantedLevels, sharedPublic } from './levels.js';
+
+export { type AnswerEntry, type LevelSearch, levelSearchFor } from './levels.js';
+
 import { PUBLIC_ENTRY_DROPPED, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import { type DropReason, projectionReader } from './projection.js';
@@ -36,5 +40,19 @@ export function publicKnowledgeFor(scope: ReceptionistStore): Required<PublicKno
     }
   };
   const reader = projectionReader(scope, onDrop);
-  return guardedPublicReader(async () => ({ public: () => reader }));
+  return guardedPublicReader(async () => {
+    const levels = await grantedLevels(scope);
+    if (!levels) return { public: () => reader };
+    const local = levels.includes('public');
+    const scoped: Required<PublicKnowledgeReader> = {
+      list: async () => [...(local ? await reader.list() : []), ...(await sharedPublic(scope, levels))],
+      get: async (id) =>
+        (local ? await reader.get(id) : undefined) ?? (await sharedPublic(scope, levels)).find((e) => e.id === id),
+      search: async (query, opts) => [
+        ...(local ? await reader.search(query, opts) : []),
+        ...(await sharedPublic(scope, levels, query)),
+      ],
+    };
+    return { public: () => scoped };
+  });
 }

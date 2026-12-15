@@ -59,7 +59,10 @@ describe('R0.15 settings: the settings commands are operations (D27)', () => {
     expect(adapter?.describe(choice)).toMatch(
       /stays at rest where it is and is not read.*receives all writes from now on/,
     );
-    for (const name of ['settings.show', 'settings.install.show', 'settings.install.set']) {
+    const install = op('settings.install.set').confirm;
+    expect(install?.required({ key: 'knowledge_levels' })).toBe(true);
+    expect(install?.required({ key: 'public_base_url' })).toBe(false);
+    for (const name of ['settings.show', 'settings.install.show']) {
       expect(op(name).confirm, name).toBeUndefined();
     }
 

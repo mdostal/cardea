@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'wouter';
 import { type CallResult, type Confirm, OperationError, type PendingApproval } from '../api/client';
 import type { SettingsView } from '../api/operations';
+import { installFields } from '../api/setting-values';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { ConfirmButton } from '../components/ConfirmButton';
@@ -155,7 +156,7 @@ function TerminalRow({ slug, name, value }: { slug: string; name: string; value:
 type Loaded =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; settings: SettingsView; install: { public_base_url: string | null } | null };
+  | { kind: 'ready'; settings: SettingsView; install: Record<string, string | null> | null };
 
 function ReceptionistSettings({ slug }: { slug: string }) {
   const { client } = useServices();
@@ -166,7 +167,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
     if (shown.kind !== 'done') return;
     // The install settings need an admin session; without one the group is left out.
     const install = await client.call('settings.install.show', {}).then(
-      (result) => (result.kind === 'done' ? result.data : null),
+      (result) => (result.kind === 'done' ? installFields(result.data) : null),
       () => null,
     );
     setLoaded({ kind: 'ready', settings: shown.data, install });
@@ -198,6 +199,18 @@ function ReceptionistSettings({ slug }: { slug: string }) {
 
   return (
     <>
+      {settings.knowledge_entries?.length ? (
+        <section className="card settings-group" aria-label="Knowledge entries">
+          <h2>Knowledge entries</h2>
+          <ul className="settings">
+            {settings.knowledge_entries.map(({ id, level }) => (
+              <li className="setting" key={id}>
+                <span className="setting-name">{id}</span> <span className="setting-value">{level}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {[...groups].map(([group, rows]) => (
         <section key={group} className="card settings-group" aria-label={group} data-group={group}>
           <h2>{group}</h2>
