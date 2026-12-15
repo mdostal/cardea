@@ -85,7 +85,12 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
     ],
     confidentialTexts: confidentialTexts(config),
-    ...(config.sellers?.standingOffer ? { sayableTexts: [config.sellers.standingOffer] } : {}),
+    // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
+    // sayable, or a reply quoting it would be refused (PANT-2675).
+    sayableTexts: [
+      ...config.operatorSegments,
+      ...(config.sellers?.standingOffer ? [config.sellers.standingOffer] : []),
+    ],
     forbiddenSubstrings: [
       ...(deps.secrets?.() ?? []),
       ...numbersOf(config),
