@@ -8,6 +8,7 @@ import { isSetupCapability } from '../wizard/steps/core.js';
 
 /** The command that chooses an adapter for `capability`, or null where nobody chooses one (`secrets`). */
 export function chooseCapabilityCommand(capability: string, slug = '<slug>'): string | null {
+  if (capability === 'storage') return 'cardea settings install set storage_adapter <adapter-id>';
   return isSetupCapability(capability) ? `cardea settings wizard ${slug} ${capability}` : null;
 }
 

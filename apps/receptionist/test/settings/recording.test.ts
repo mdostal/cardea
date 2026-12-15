@@ -180,6 +180,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'connected-channels.ts'),
       join('core', 'connected-side.ts'),
       join('core', 'data-handling.ts'),
+      join('core', 'doctor.ts'),
       join('core', 'init.ts'),
       join('core', 'main.ts'),
       join('core', 'meetings-access.ts'),
@@ -205,6 +206,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('wizard', 'steps', 'calendar.ts'),
       join('wizard', 'steps', 'core.ts'),
       join('wizard', 'steps', 'screening.ts'),
+      join('wizard', 'steps', 'storage.ts'),
     ]);
     const opImports = collectModuleReferences(parseFile(resolve(appSrc, 'operations', 'ops', 'settings.ts')))
       .map((ref) => ref.specifier)

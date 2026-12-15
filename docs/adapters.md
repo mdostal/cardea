@@ -22,6 +22,7 @@ A capability is one kind of outside service. There are eleven capability ids. Th
 | `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom`, `booking.calendly` |
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
+| `storage` | application | Install-level file store for recordings, exports and backups. | `storage.local`, `storage.folder` |
 
 - `channel` is one capability with two kinds, `message` (threaded text) and `live` (two-way audio). The kind and the features (`text`, `audio`, `dtmf`, `threads`, `can_join_meeting`) are the `ChannelTraits` of a channel adapter.
 - The `message` kind, its contract for text platforms, the text session runner and its limits are in [channels.md](channels.md).
@@ -281,6 +282,13 @@ The install-level setting `public_base_url` is stored in the registry database (
 
 - **Validation.** The value must be a valid `https` URL with no credentials (user name or password), no query string and no fragment. Invalid values are refused naming the violated rule, and valid changes are audited in `system_audit`.
 - **Fallback and doctor.** When the public listener is enabled, `cardea doctor` checks the stored `public_base_url`. The environment variable `CARDEA_PUBLIC_BASE_URL` remains as a fallback when no value is stored in the registry.
+
+## Storage adapters
+
+`storage` is an install-level capability (D59) for recordings, exports and backups. Live SQLite databases always stay on this machine; a storage adapter receives files and scheduled database snapshots (`VACUUM INTO`), never `secrets.env`.
+
+- **Built-in adapters.** `storage.local` keeps files in the Cardea home folder on this machine (the default chosen in the wizard's "Where your data is kept" step). `storage.folder` copies backups and recordings to another folder or mounted disk (`storage_folder` in install settings). `cardea doctor` reports the active storage choice.
+- **Adding a cloud bucket adapter.** Implement `StorageAdapter` (`put`, `get`, `list`, `delete`, optional `dispose`) from `apps/receptionist/src/contracts/storage.ts` in a new file under `apps/receptionist/src/adapters/storage/`, validate keys with `assertValidStorageKey`, declare any bucket credentials in `descriptor.secrets` (never in settings), add the descriptor to `ADAPTERS` in `apps/receptionist/src/adapters/index.ts`, and run `storageConformance` (`apps/receptionist/test/conformance/storage.suite.ts`) against it.
 
 ## The guarded reader
 
