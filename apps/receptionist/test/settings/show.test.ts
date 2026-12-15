@@ -64,6 +64,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'meetings.operator_wait_seconds      120',
         'meetings.max_minutes                60',
         'meetings.max_joins_per_day          8',
+        'meetings.max_concurrent_meetings    1',
         'meetings.keep_days                  30',
         'meetings.opening_line               default',
         'meetings.display_name               default',

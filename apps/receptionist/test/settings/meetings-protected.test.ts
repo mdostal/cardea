@@ -29,6 +29,7 @@ const DEFAULTS = {
   operator_wait_seconds: 120,
   max_minutes: 60,
   max_joins_per_day: 8,
+  max_concurrent_meetings: 1,
   keep_days: 30,
   ai_clients_may_join: true,
 };
