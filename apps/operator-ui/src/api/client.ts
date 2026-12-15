@@ -55,6 +55,7 @@ export interface CallOptions {
 }
 
 export interface OperationsClient {
+  characterImage(slug: string, image: string, signal: AbortSignal): Promise<string>;
   call<N extends OperationName>(
     name: N,
     input: OperationInput<N>,
@@ -112,7 +113,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     throw new OperationError('unauthorized', message('unauthorized', ''), status);
   }
 
-  async function send(name: string, input: unknown, signal: AbortSignal | undefined) {
+  async function send(name: string, input: unknown, signal: AbortSignal | undefined, accept = 'application/json') {
     const token = options.session.token();
     if (!token) signOut(0);
     try {
@@ -121,7 +122,7 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
         headers: {
           authorization: `Bearer ${token}`,
           'content-type': 'application/json',
-          accept: 'application/json',
+          accept,
         },
         body: JSON.stringify(input),
         credentials: 'omit',
@@ -175,5 +176,20 @@ export function createOperationsClient(options: ClientOptions): OperationsClient
     throw new OperationError(code, message(code, serverMessage || code), response.status);
   }
 
-  return { call: call as OperationsClient['call'] };
+  async function characterImage(slug: string, image: string, signal: AbortSignal): Promise<string> {
+    const response = await send('character.gallery', { slug, image }, signal, 'image/*');
+    if (response.status === 401) signOut(401);
+    const type = response.headers.get('content-type');
+    if (!response.ok || !type || !/^image\/(png|jpeg|webp)$/.test(type))
+      throw new OperationError('bad_response', message('bad_response', ''), response.status);
+    // The UI's CSP allows data images. Never put credentials in an image URL.
+    const blob = await response.blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+  return { characterImage, call: call as OperationsClient['call'] };
 }

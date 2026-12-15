@@ -387,7 +387,13 @@ export interface CallReviewRow {
 export interface Operations {
   'character.gallery': {
     input: { slug: string; image?: string };
-    output: { images: string[]; states: { state: string; image: string; fallback: boolean }[]; preview: string | null };
+    output: {
+      backgrounds: string[];
+      background: string | null;
+      images: string[];
+      states: { state: string; image: string; fallback: boolean }[];
+      preview: string | null;
+    };
   };
   'character.place': {
     input: { slug: string; state: string; image: string };

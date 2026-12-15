@@ -17,7 +17,11 @@ const folderArg = { name: 'folder', field: 'folder', description: 'path to the c
 export function registerCommands(program: Command): void {
   const group = characterShowOperation.name.split('.')[0] ?? 'characters';
   const character = program.command(group).description('Validate, show, import and remove receptionist characters.');
-  const image = { flags: '--image <id>', field: 'image', description: 'image ID from character gallery' };
+  const image = {
+    flags: '--image <id>',
+    field: 'image',
+    description: 'image ID or background colour from character gallery',
+  };
   registerOperationCommand(character, characterGalleryOperation, {
     name: 'gallery',
     arguments: [slug],
@@ -25,7 +29,7 @@ export function registerCommands(program: Command): void {
   });
   registerOperationCommand(character, characterPlaceOperation, {
     name: 'place',
-    arguments: [slug, { name: 'state', field: 'state', description: 'conversation state' }],
+    arguments: [slug, { name: 'state', field: 'state', description: 'conversation state or background' }],
     options: [image],
   });
   registerOperationCommand(character, characterShowOperation, { name: 'show', arguments: [slug] });

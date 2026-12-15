@@ -13,6 +13,7 @@ import type { UntrustedText } from '../api/operations';
 /** The event types this reducer reads. Every one is a server event type (`test/live/contract.test.ts`). */
 export const HANDLED_TYPES = [
   'session.started',
+  'character.state',
   'turn.heard',
   'reply.spoken',
   'action.decided',
@@ -120,6 +121,7 @@ export interface SessionInfo {
 }
 
 export interface SessionView {
+  characterState?: string;
   session: SessionInfo;
   lines: Line[];
   decision: Decision | null;
@@ -203,6 +205,9 @@ function apply(view: SessionView, event: StreamEvent) {
   const { data } = event;
   const base = { seq: event.seq, at: event.at };
   switch (event.type) {
+    case 'character.state':
+      if (typeof data.state === 'string') view.characterState = data.state;
+      break;
     case 'session.started': {
       view.session.startedAt = time(event.at);
       view.session.caller = textOf(event, 'caller');

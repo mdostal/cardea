@@ -1,0 +1,78 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { Character } from '../src/screens/Character';
+import { Talk } from '../src/screens/Talk';
+import { createFakeClient } from './support/fake-client';
+import { push, renderPanel } from './support/live';
+import { asSession, FIT_FORWARD } from './support/recorded';
+import { fakeServices } from './support/render';
+import { renderScreen } from './support/screens';
+
+const names = ['idle', 'listening', 'thinking', 'speaking', 'pleased', 'sorry', 'confused', 'goodbye'];
+const preview = (id: string) => `data:image/png;base64,${btoa(id)}`;
+function setup() {
+  const { client, calls } = createFakeClient({
+    'character.gallery': ({ image }) => ({
+      images: [...names, 'scene'],
+      states: names.map((state) => ({ state, image: state, fallback: false })),
+      backgrounds: ['scene', '#123'],
+      background: 'scene',
+      preview: image ? preview(image) : null,
+    }),
+    'character.place': () => ({
+      kind: 'pending_approval',
+      approval: { id: 'pending', summary: 'Background', expires_at: '' },
+      untrusted: {},
+    }),
+    'talk.start': () => ({ session_id: 'first' }),
+  });
+  return { services: fakeServices({ client }), calls };
+}
+function start(id: string, seq: number) {
+  const event = asSession(FIT_FORWARD, id, seq)[0];
+  if (!event) throw new Error('missing fixture');
+  return event;
+}
+const cue = (id: string, seq: number, state: string) => ({
+  ...start(id, seq),
+  type: 'character.state',
+  data: { state },
+});
+
+it('S9.50 shows each frame with its backdrop and follows the selected session', async () => {
+  const { services } = setup();
+  renderPanel({ services });
+  push(services, [start('first', 0)]);
+  for (const [index, name] of names.entries()) {
+    push(services, [cue('first', index + 1, name)]);
+    expect((await screen.findByAltText(`Character ${name}`)).getAttribute('src')).toBe(preview(name));
+  }
+  await waitFor(() => expect(screen.getByAltText('').getAttribute('src')).toBe(preview('scene')));
+  push(services, [start('second', 20), cue('second', 21, 'sorry')]);
+  const select = screen.getByLabelText('Live call');
+  fireEvent.change(select, { target: { value: 'first' } });
+  push(services, [cue('second', 22, 'thinking')]);
+  await screen.findByAltText('Character goodbye');
+  fireEvent.change(select, { target: { value: 'second' } });
+  await screen.findByAltText('Character thinking');
+});
+it('Talk uses the same panel for the test session', async () => {
+  const { services } = setup();
+  renderScreen(<Talk />, { services });
+  fireEvent.click(screen.getByText('Start'));
+  await waitFor(() => expect(services.stream.open()).toBe(1));
+  push(services, [start('first', 0), cue('first', 1, 'speaking'), cue('second', 2, 'sorry')]);
+  await screen.findByAltText('Character speaking');
+});
+it('requests a palette background and shows the terminal approval command', async () => {
+  const { services, calls } = setup();
+  renderScreen(<Character />, { services });
+  await screen.findByAltText('Background preview');
+  fireEvent.change(screen.getByLabelText('Background'), { target: { value: '#123' } });
+  fireEvent.click(screen.getByText('Request background'));
+  await screen.findByText('cardea approve pending');
+  expect(calls).toContainEqual({
+    name: 'character.place',
+    input: { slug: 'front-desk', state: 'background', image: '#123' },
+  });
+});

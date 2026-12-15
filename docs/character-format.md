@@ -105,3 +105,13 @@ An expression covers ordinary activity for 1,200 ms, then the latest activity re
 Open **Character** in the operator UI to preview an imported image for any state. Request a change, run the displayed `cardea approve <id>` in the terminal, then reload images. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
 
 The CLI equivalents are `cardea character gallery <slug>` and `cardea character place <slug> <state> --image <id>`. API and MCP operations are `character.gallery` (slug, optional image ID for a data URL) and `character.place` (slug, state, image ID). The latter queues an approval. IDs bind the validated relative path and bytes, so replacing the file invalidates an old choice. Placements live with the import metadata. A new import replaces them.
+
+### Live and Talk backgrounds
+
+Live and Talk show the selected conversation's character beside its transcript. Missing states use idle. Frame changes animate only when the browser reports no reduced-motion preference.
+
+On Character, choose an image or a plain colour under Background, select **Request background**, then run the displayed approval command in a terminal. Reload images to see the approved choice. Start a new conversation to load it. Each panel loads the gallery when opened.
+
+Use `cardea character gallery <slug>` to list `backgrounds` and the selected `background`. Use `cardea character place <slug> background --image '<value>'` with an offered image ID or quoted hex colour. The API and MCP use `character.place` with state `background` and the same value in `image`. The terminal must approve the change. Meeting camera consumers should read `readInstalledCharacter(home, slug).defaultBackground` when starting a meeting. It resolves the approved ID to a checked relative image path or a palette colour, falling back to the manifest default if the selection is stale.
+
+For binary image responses, POST the slug and image ID to `/api/v1/operations/character.gallery` with `Accept: image/*` and the session bearer header on the operator listener. The response type comes from the checked bytes. JSON previews remain available for other clients.
