@@ -1,5 +1,6 @@
 import { accessSync, constants, lstatSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
 
 export const BINARY = 'google-chrome-stable';
 
@@ -56,6 +57,5 @@ export function launchOptions(dir: string, executablePath: string) {
 export async function openChrome(dir: string) {
   const binary = stableChrome();
   if (!binary || !profileReady(dir) || process.env.CARDEA_TEST === '1') throw new Error('Meet profile unavailable');
-  const { chromium } = await import('playwright-core');
   return chromium.launchPersistentContext(profileOf(dir), launchOptions(dir, binary));
 }

@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
@@ -42,6 +42,10 @@ describe('receptionist.backup (M5.78)', () => {
       providerRecordingId: 'RE00000000000000000000000000000001',
       adapterFile: { dir: 'adapters/memory', name: 'note.txt', content: 'adapter data' },
     });
+
+    const profile = join(home, 'receptionists', slug, 'adapters', 'channel.meet-browser', 'chrome');
+    mkdirSync(profile, { recursive: true });
+    writeFileSync(join(profile, 'Cookies'), plantedSecret);
 
     // Simulate concurrent writes in progress while backup runs.
     const sys = await openSystemStore(home);
