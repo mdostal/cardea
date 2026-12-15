@@ -1,0 +1,89 @@
+# Cardea Character Format
+
+A character is a folder holding `character.yaml` and its image files. Cardea defines the format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits (D65, D66).
+
+Every character adapter (such as `character.local` and `character.flayr`) imports into this same format and copies the validated files into `<home>/receptionists/<slug>/character/`, so later changes to the source folder do nothing until the character is imported again.
+
+## Folder layout
+
+```text
+my-character/
+  character.yaml
+  idle.png
+  speaking.png       # optional
+  background.jpg     # optional
+```
+
+Every file path in `character.yaml` must be a relative path using forward slashes (`/`) that stays inside the character folder. Absolute paths, `..` traversal segments, and symlinks pointing outside the folder are refused.
+
+## `character.yaml` schema
+
+```yaml
+format_version: 1
+name: Doorway
+states:
+  idle: idle.png
+  listening: listening.png   # optional
+  thinking: thinking.png     # optional
+  speaking: speaking.png     # optional
+  pleased: pleased.png       # optional
+  sorry: sorry.png           # optional
+  confused: confused.png     # optional
+  goodbye: goodbye.png       # optional
+backgrounds:                 # optional
+  default: "#1e242b"         # hex colour (#rgb or #rrggbb) or relative image path
+palette:                     # optional
+  background: "#1e242b"
+  foreground: "#f4f6f8"
+  primary: "#2d6cdf"
+  accent: "#f59e0b"
+voice:                       # optional
+  provider: openai
+  model: gpt-4o-mini-tts
+  voice: alloy
+  instructions: Warm, calm and clear.
+persona:                     # optional
+  role: Front-desk receptionist
+  tone: Warm, clear and unhurried
+  bio: Helpful front-desk character for screening calls and meetings.
+  sample_lines:
+    - "Hello, how can I help you today?"
+  boundaries:
+    - "Never quote prices or promise availability."
+```
+
+### Required fields
+
+- `format_version`: must be `1`.
+- `name`: display name, 1 to 60 characters on one line.
+- `states.idle`: relative path to the required `idle` image.
+
+### Optional fields and fallbacks
+
+- `states`: optional images for `listening`, `thinking`, `speaking`, `pleased`, `sorry`, `confused`, and `goodbye`. Any omitted state falls back to `states.idle`.
+- `backgrounds`: map of up to 16 named backgrounds (lowercase letters, digits, `_`, `-`). Each value is either a hex colour (`#rgb` or `#rrggbb`) or a relative image path. If no background is configured, Cardea uses `palette.background` or the neutral colour `#1e242b`.
+- `palette`: optional hex colours (`background`, `foreground`, `primary`, `accent`).
+- `voice`: optional `{ provider, model, voice, instructions }`. `provider`, `model`, and `voice` are capped at 80 characters; `instructions` is capped at 300 characters.
+- `persona`: optional `{ role, tone, bio, sample_lines, boundaries }`. Every field is stripped of control characters and capped like the screening persona fields:
+  - `role`: at most 80 characters
+  - `tone`: at most 120 characters
+  - `bio`: at most 300 characters
+  - `sample_lines`: at most 10 lines, 200 characters each
+  - `boundaries`: at most 10 lines, 200 characters each
+
+## Image rules
+
+- **Formats**: PNG, JPEG, and WebP only, verified by their file bytes (magic headers and dimension headers). SVG, HTML, XML, and other formats are refused even if renamed to `.png`.
+- **Size limit**: at most 10 MiB (`10,485,760` bytes) per image.
+- **Dimension limit**: at least `1x1` and at most `4096x4096` pixels.
+- **Serving**: character images are stored under the receptionist's own directory (`<home>/receptionists/<slug>/character/`) and served only on the operator listener.
+
+## Trust and precedence rules
+
+- Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
+- Where a receptionist sets its own `role` or `tone`, the receptionist's own setting wins over the character's (D56).
+- Changing or removing a receptionist's character requires a person in the terminal (D41); over the API and MCP it creates a pending approval until `cardea approve <id>` is run.
+
+## Default character
+
+Cardea ships a plain default character drawn from the Doorway Voice logo (`.pHive/brand/logo/`) in this exact format. It can be selected in the setup wizard or imported with `cardea character import <slug> --default`.

@@ -17,6 +17,7 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'embeddings',
   'notes_source',
   'storage',
+  'character',
   'outreach_check',
 ] as const);
 

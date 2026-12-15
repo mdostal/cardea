@@ -1,0 +1,149 @@
+// Per-receptionist character storage under `<home>/receptionists/<slug>/character/` (s9-character-format, D65).
+// Copies validated files on import so later edits to the source folder do nothing until imported again.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import type { CharacterSourceMeta } from '../contracts/character.js';
+import type { HomePath } from '../home/resolve.js';
+import { containedReceptionistDir, parseSlug } from '../store/slug.js';
+import {
+  type CharacterManifest,
+  type CharacterValidationIssue,
+  type OptionalCharacterState,
+  type ValidatedImage,
+  validateCharacterFolder,
+} from './format.js';
+
+const SOURCE_META_FILE = 'source.json';
+const DIR_MODE = 0o700;
+const FILE_MODE = 0o600;
+
+/** Returns `<home>/receptionists/<slug>/character` after checking slug containment. */
+export function characterDirOf(home: HomePath, slug: string): string {
+  const parsed = parseSlug(slug);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  const dir = containedReceptionistDir(home, parsed.slug);
+  if (!dir.ok) throw new Error(dir.reason);
+  return join(dir.dir, 'character');
+}
+
+export interface InstalledCharacter {
+  dir: string;
+  manifest: CharacterManifest;
+  fallbacks: OptionalCharacterState[];
+  images: ValidatedImage[];
+  defaultBackground: string;
+  source: CharacterSourceMeta;
+}
+
+export type ImportCharacterResult =
+  { ok: true; character: InstalledCharacter } | { ok: false; errors: CharacterValidationIssue[] };
+
+/**
+ * Validates `sourceFolder` and copies `character.yaml` plus every validated image into
+ * `<home>/receptionists/<slug>/character/`. Replaces any previous character atomically.
+ */
+export function importCharacterFromFolder(
+  home: HomePath,
+  slug: string,
+  sourceFolder: string,
+  meta: { adapter: string; source: string; now?: Date },
+): ImportCharacterResult {
+  const validation = validateCharacterFolder(sourceFolder);
+  if (!validation.ok) {
+    return { ok: false, errors: validation.errors };
+  }
+
+  const targetDir = characterDirOf(home, slug);
+  const parentDir = dirname(targetDir);
+  mkdirSync(parentDir, { recursive: true, mode: DIR_MODE });
+
+  const stagingDir = join(parentDir, `.character-staging-${process.pid}-${Date.now()}`);
+  mkdirSync(stagingDir, { recursive: true, mode: DIR_MODE });
+
+  try {
+    const srcRoot = resolve(sourceFolder);
+    copyFileSync(join(srcRoot, 'character.yaml'), join(stagingDir, 'character.yaml'));
+
+    for (const img of validation.images) {
+      const dest = join(stagingDir, img.path);
+      mkdirSync(dirname(dest), { recursive: true, mode: DIR_MODE });
+      copyFileSync(join(srcRoot, img.path), dest);
+    }
+
+    const sourceMeta: CharacterSourceMeta = {
+      adapter: meta.adapter,
+      source: meta.source,
+      imported_at: (meta.now ?? new Date()).toISOString(),
+    };
+    writeFileSync(join(stagingDir, SOURCE_META_FILE), `${JSON.stringify(sourceMeta, null, 2)}\n`, {
+      mode: FILE_MODE,
+    });
+
+    if (existsSync(targetDir)) {
+      rmSync(targetDir, { recursive: true, force: true });
+    }
+    renameSync(stagingDir, targetDir);
+
+    return {
+      ok: true,
+      character: {
+        dir: targetDir,
+        manifest: validation.manifest,
+        fallbacks: validation.fallbacks,
+        images: validation.images,
+        defaultBackground: validation.defaultBackground,
+        source: sourceMeta,
+      },
+    };
+  } catch (err) {
+    rmSync(stagingDir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+/** Reads the installed character of `slug`, or returns `null` if none is installed. */
+export function readInstalledCharacter(home: HomePath, slug: string): InstalledCharacter | null {
+  const dir = characterDirOf(home, slug);
+  if (!existsSync(dir)) return null;
+
+  const validation = validateCharacterFolder(dir);
+  if (!validation.ok) return null;
+
+  let source: CharacterSourceMeta = {
+    adapter: 'character.local',
+    source: 'local',
+    imported_at: '',
+  };
+  const metaPath = join(dir, SOURCE_META_FILE);
+  if (existsSync(metaPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(metaPath, 'utf8')) as Partial<CharacterSourceMeta>;
+      if (typeof parsed.adapter === 'string' && typeof parsed.source === 'string') {
+        source = {
+          adapter: parsed.adapter,
+          source: parsed.source,
+          imported_at: typeof parsed.imported_at === 'string' ? parsed.imported_at : '',
+        };
+      }
+    } catch {
+      // Keep fallback meta if source.json is unreadable.
+    }
+  }
+
+  return {
+    dir,
+    manifest: validation.manifest,
+    fallbacks: validation.fallbacks,
+    images: validation.images,
+    defaultBackground: validation.defaultBackground,
+    source,
+  };
+}
+
+/** Removes the installed character of `slug`, if any. */
+export function removeInstalledCharacter(home: HomePath, slug: string): { removed: boolean } {
+  const dir = characterDirOf(home, slug);
+  if (!existsSync(dir)) return { removed: false };
+  rmSync(dir, { recursive: true, force: true });
+  return { removed: true };
+}

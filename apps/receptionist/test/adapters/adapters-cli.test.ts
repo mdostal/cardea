@@ -68,7 +68,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(16);
+    expect(capabilities).toHaveLength(17);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -120,16 +120,16 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, embeddings, notes_source, storage, outreach_check$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, embeddings, notes_source, storage, character, outreach_check$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active\s+-$/m);
     expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version\s+-$/m);
     expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active\s+-$/m);
     expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm$/m);
 
-    // With `secrets.local` alone, as the mechanism first shipped: fifteen capabilities have nothing.
+    // With `secrets.local` alone, as the mechanism first shipped: sixteen capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(16);
+    expect(only.adapters).toHaveLength(17);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -170,6 +170,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'embeddings',
       'notes_source',
       'storage',
+      'character',
       'outreach_check',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
@@ -189,9 +190,10 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'embeddings',
       'notes_source',
       'storage',
+      'character',
       'outreach_check',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(16);
+    expect(new Set(CAPABILITY_IDS).size).toBe(17);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);
@@ -497,6 +499,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'channels.disconnect',
       'meetings.joiners.add',
       'meetings.joiners.remove',
+      'character.import',
     ]);
     for (const name of ['meetings.joiners.add', 'meetings.joiners.remove']) {
       const named = (adapter: string) => operations.get(name)?.input.safeParse({ slug: 'studio', adapter }).success;

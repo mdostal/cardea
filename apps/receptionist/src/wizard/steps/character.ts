@@ -1,0 +1,55 @@
+// The wizard's character step (s9-character-format, D65, D66):
+// Asks whether the receptionist has a character: none, the default, a folder, or an adapter.
+// Says in one line that characters are made elsewhere.
+import type { AdapterDescriptor, Answers } from '@cardea/conversation';
+import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
+import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
+import type { CoreWizardStep } from '../plan.js';
+
+export const CHARACTER_STEP_ID = CHARACTER_CAPABILITY;
+export const CHARACTER_FOLDER_STEP_ID = 'character_folder';
+export const CHARACTER_MODE_KEY = 'character.mode';
+export const CHARACTER_FOLDER_KEY = 'character.folder';
+
+export const CHARACTER_ONE_LINE_HELP =
+  'Characters are made elsewhere (in a tool such as Flayr or your own folder) and imported into Cardea.';
+
+export function characterStep(adapters: readonly AdapterDescriptor<string>[]): CoreWizardStep {
+  const externalAdapters = adapters
+    .filter((a) => a.capability === CHARACTER_CAPABILITY && a.id !== CHARACTER_LOCAL_ID)
+    .map((a) => a.id);
+
+  return {
+    id: CHARACTER_STEP_ID,
+    title: 'Character',
+    help: CHARACTER_ONE_LINE_HELP,
+    fields: [
+      {
+        name: CHARACTER_MODE_KEY,
+        label: 'Does this receptionist have a character?',
+        kind: 'choice',
+        required: false,
+        default: 'none',
+        choices: ['none', 'default', 'folder', ...externalAdapters],
+      },
+    ],
+  };
+}
+
+export const CHARACTER_FOLDER_STEP: CoreWizardStep = {
+  id: CHARACTER_FOLDER_STEP_ID,
+  title: 'Character folder',
+  fields: [
+    {
+      name: CHARACTER_FOLDER_KEY,
+      label: 'Path to the character folder',
+      kind: 'text',
+      required: true,
+    },
+  ],
+};
+
+/** Returns true when the operator chose to import a character from a local folder. */
+export function wantsCharacterFolder(answers: Answers): boolean {
+  return answers[CHARACTER_MODE_KEY] === 'folder';
+}

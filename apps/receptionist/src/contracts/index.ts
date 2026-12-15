@@ -22,6 +22,7 @@ export {
   type ResolvedTarget,
   type ThreadRef,
 } from './channel.js';
+export * from './character.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';
 export {
@@ -51,6 +52,7 @@ export type {
   RouteHandlers,
 } from './public-routes.js';
 export {
+  type CharacterPersonaConfig,
   type ScreeningConfig,
   type ScreeningPolicy,
   SELLERS_DEFAULT_SIGNS,
