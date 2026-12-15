@@ -8,8 +8,6 @@ import type { SellersConfig } from '../contracts/index.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { getHeldReply, holdReply } from '../replies/store.js';
 import { createPitchController, PITCH_CLOSING_LINE } from '../screening/pitch.js';
-import { repliesExpireDaysOf, sellersOf } from '../settings/schema.js';
-import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
@@ -66,7 +64,11 @@ function sellerTurn(model: LlmAdapter, config: SellersConfig, state: { pitch: bo
   };
 }
 
-export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
+export function linkedinService(
+  mechanism: AdapterMechanism,
+  readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
+  live?: LiveSide,
+) {
   return {
     async paste(home: HomePath, slug: Slug, input: Paste) {
       if (!mechanism.stored) throw new RefusedOperationError('Stored settings are unavailable.');
@@ -77,13 +79,7 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
         }
         const file = await openReceptionistFile(home, slug);
         try {
-          const { document } = await readSettings(file.store);
-          const settings = sellersOf(document);
-          const sellers = {
-            signs: settings.signs,
-            keepLimit: settings.keep_limit,
-            ...(settings.standing_offer ? { standingOffer: settings.standing_offer } : {}),
-          };
+          const { sellers, expireDays } = await readPolicy(file.store);
           const state = { pitch: false, kept: 0 };
           const opened = await openReceptionistRuntime({
             home,
@@ -117,7 +113,7 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
               inReplyTo: state.pitch ? `pitch:${draft.inReplyTo}` : draft.inReplyTo,
               contactId: draft.contactId,
               draftText: draft.text,
-              expireDays: repliesExpireDaysOf(document),
+              expireDays,
             });
             if (!result.ok) throw new RefusedOperationError(result.reason);
             return result.reply;

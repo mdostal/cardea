@@ -47,7 +47,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
-import { meetingsOf, textLimitsOf } from '../settings/schema.js';
+import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -177,6 +177,19 @@ export function recordUiAudit(home: HomePath, kind: UiAuditKind): Promise<void> 
   return recordAudit(home, kind);
 }
 
+async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
+  const { document } = await readSettings(store);
+  const settings = sellersOf(document);
+  return {
+    expireDays: repliesExpireDaysOf(document),
+    sellers: {
+      signs: settings.signs,
+      keepLimit: settings.keep_limit,
+      ...(settings.standing_offer ? { standingOffer: settings.standing_offer } : {}),
+    },
+  };
+}
+
 /**
  * Every core function the operations layer calls, for the CLI and the running service alike; `env` is
  * what `doctor` checks the listener settings against. `startService` passes its own adapter mechanism.
@@ -275,7 +288,7 @@ export function instanceServices(
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
-    linkedin: linkedinService(mechanism),
+    linkedin: linkedinService(mechanism, linkedinPolicy),
     replies: createRepliesService({
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
@@ -466,7 +479,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
     ...baseServices,
-    linkedin: linkedinService(mechanism, live),
+    linkedin: linkedinService(mechanism, linkedinPolicy, live),
     ...live.services,
     ...(talk === undefined ? {} : { talk }),
     meetings: createMeetingsServices({
