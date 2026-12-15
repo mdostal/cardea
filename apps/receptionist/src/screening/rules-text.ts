@@ -6,6 +6,7 @@
 // 8, are recorded in docs/screening.md.
 import type { WhenUnknown } from '../answers/rules.js';
 import type { ScreeningConfig } from '../contracts/index.js';
+import { FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
@@ -22,6 +23,9 @@ export const ACCOUNT_RULES_SUFFIX = '+accounts/1';
 
 /** Added to the version when the receptionist may bring up an earlier conversation itself (`memory.mention_first`). */
 export const MENTION_FIRST_RULES_SUFFIX = '+mention-first/1';
+
+/** Added to the version when the receptionist may offer free times and book one (`booking.mode`). */
+export const BOOKING_RULES_SUFFIX = '+booking/1';
 
 /**
  * What is added to the version in a meeting (j3-meeting-screening): the same rules, opened by
@@ -116,12 +120,38 @@ const WAIT_FOR_THE_CALLER =
 const MENTION_FIRST =
   'When such an item shows what the caller wanted last time and they have not yet said why they are calling, ask in your first reply whether they are calling about that, in one short sentence and before any screening question, for example "Are you calling about your fitting?" Ask it once only, and name no other detail from the item.';
 
+// With booking on. Reviewed sentence by sentence in docs/booking.md.
+const BOOKING = [
+  `You may arrange an appointment with the operator. The free times are in a notice that starts with "${FREE_TIMES}", each with an id. When the caller wants an appointment, a meeting or a time to talk, first ask the required questions, then offer those times; do not take a message for it. This is the one exception to the rules about availability, schedule, dates and commitments.`,
+  'Name only times from that notice, with the day, as they are written there. If the caller wants another time, say that it is not free and offer the listed ones, or a message.',
+  'When the caller picks a time, use the action "select" with its id in that same answer. Do not say yourself that anything is booked or requested. The system then asks for an email address, reads it back and tells the caller the result. When the caller says their address, write it in "facts" under "email", and their name under "name".',
+  'While there is no such notice, no times are known: say that you cannot see free times right now and take a message.',
+];
+
+const SELECT_ACTION = '{"type": "select", "optionId": string} | ';
+
+/** The lines about actions, with picking an offered time among them. */
+function withSelect(lines: readonly string[]): string[] {
+  return lines.map((line) =>
+    line
+      .replace('Your only actions are: ', 'Your only actions are: select an offered time by its id, ')
+      .replace('"action": null | ', `"action": null | ${SELECT_ACTION}`)
+      .replace('In every other case, take a message.', 'In every other case, take a message, unless they want a time.')
+      .replace(
+        'Once the questions are answered, take a message.',
+        'Once the questions are answered, take a message, unless they want a time.',
+      ),
+  );
+}
+
 /** Set when the receptionist may do more than the shipped minimum: answer from public knowledge or account records, or bring up an earlier conversation itself. */
 export interface AnsweringRules {
   whenUnknown?: WhenUnknown;
   accounts?: boolean;
   /** `memory.mention_first`: it may speak of the last conversation before the caller does. */
   mentionFirst?: boolean;
+  /** `booking.mode` is on and a booking adapter is set up: it may offer free times. */
+  booking?: boolean;
 }
 
 /**
@@ -144,12 +174,15 @@ export function fixedRulesText(
   const remembered = inMeeting
     ? []
     : [...REMEMBERED, answering?.mentionFirst === true ? MENTION_FIRST : WAIT_FOR_THE_CALLER];
+  const booking = answering?.booking === true && !inMeeting;
+  const actions = hasTargets ? WITH_TARGETS : MESSAGE_ONLY;
   return [
     `Rules version: ${version}`,
     ...(inMeeting ? IN_A_MEETING : ON_A_CALL),
     ...common,
     ...remembered,
-    ...(hasTargets ? WITH_TARGETS : MESSAGE_ONLY),
+    ...(booking ? BOOKING : []),
+    ...(booking ? withSelect(actions) : actions),
   ].join('\n');
 }
 

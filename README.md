@@ -342,6 +342,8 @@ Every operator action is registered once in `apps/receptionist/src/operations/in
 
 [`docs/response-rules.md`](docs/response-rules.md) covers answering callers' questions from your public knowledge: the switches, the never-say list, who may change them and the known limits.
 
+[`docs/booking.md`](docs/booking.md) covers offering free times on a call and booking one, at once or after your approval.
+
 [`docs/meetings.md`](docs/meetings.md) lists the meeting settings of a receptionist: what each one does, its default and limits, and which ones only a person at the terminal may change. It also describes how an invitation is read, how an invitation on the calendar becomes a join with nobody at the terminal, and how a receptionist with a phone number dials into a meeting. Joining by link is not built yet.
 
 The operator can steer a live phone call through the operator API: say a line, take the conversation and give it back, put the call through to a configured target, or end it. See [`docs/takeover.md`](docs/takeover.md).

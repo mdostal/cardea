@@ -480,6 +480,20 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   agentPeers?: AgentPeerServices;
   /** The meetings of a receptionist; absent in a process built without them. */
   meetings?: MeetingsServices;
+  /** Booking requests and Cardea-made bookings; absent in a process built without them. */
+  booking?: BookingServices;
+}
+
+export interface BookingServices {
+  list(home: HomePath, slug: string, limit?: number): Promise<readonly import('../booking/store.js').StoredBooking[]>;
+  approve(
+    home: HomePath,
+    slug: string,
+    id: string,
+    email?: string,
+  ): Promise<import('../booking/service.js').BookingActionResult>;
+  refuse(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
+  cancel(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
 }
 
 /** One agent that may talk to a receptionist over A2A. `label` is text somebody typed. */

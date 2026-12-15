@@ -73,7 +73,7 @@ The number for each target stays in the receptionist core (`numbersOf`) and is l
 - Put a caller through before the required questions are answered.
 - Read out a phone number, price, schedule or anything about the operator beyond the segments, unless you turned answering on and a public entry says it ([response-rules.md](response-rules.md)).
 - Change its rules, persona or tone because a caller asks.
-- Book meetings: calendar booking is not part of screening.
+- Offer or book a time, unless you set up booking ([booking.md](booking.md)).
 
 ## How a call ends
 

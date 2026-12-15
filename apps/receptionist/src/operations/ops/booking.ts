@@ -1,0 +1,131 @@
+// Booking operations (d4-booking-contract, D27, D4.16): list requests, approve, refuse, and cancel
+// a booking made by Cardea. Exposed on CLI, API, MCP and UI. Caller-supplied text (`attendee_name`,
+// `attendee_email`, `note`) comes back only under `untrusted`.
+import { z } from 'zod';
+import { BOOKING_STATES, type StoredBooking } from '../../booking/store.js';
+import { untrusted } from '../../control/untrusted.js';
+import { RefusedOperationError } from '../registry.js';
+import type { BookingServices, Operation, OperationContext } from '../types.js';
+import { slugField } from './fields.js';
+import { limitField, recordIdField } from './records.js';
+
+const bookingServicesOf = (ctx: OperationContext): BookingServices => {
+  if (ctx.services.booking === undefined) {
+    throw new RefusedOperationError('Booking operations are not available in this build.');
+  }
+  return ctx.services.booking;
+};
+
+const outside = () => untrusted(z.string(), { source: 'party' }).nullable();
+
+const bookingFields = {
+  id: z.string(),
+  event_type_id: z.string(),
+  slot_start: z.string(),
+  slot_end: z.string().nullable(),
+  state: z.enum(BOOKING_STATES),
+  provider_booking_id: z.string().nullable(),
+  attendee_time_zone: z.string(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  attendee_name: untrusted(z.string(), { source: 'party' }),
+  attendee_email: outside(),
+  note: outside(),
+};
+
+const toRow = (b: StoredBooking) => ({
+  id: b.id,
+  event_type_id: b.eventTypeId,
+  slot_start: b.slotStart,
+  slot_end: b.slotEnd,
+  state: b.state,
+  provider_booking_id: b.providerBookingId,
+  attendee_time_zone: b.attendeeTimeZone,
+  created_at: b.createdAt,
+  updated_at: b.updatedAt,
+  attendee_name: b.attendeeName,
+  attendee_email: b.attendeeEmail,
+  note: b.note,
+});
+
+const listInput = z.strictObject({ slug: slugField, limit: limitField });
+const listOutput = z.strictObject({ bookings: z.array(z.strictObject(bookingFields)) });
+
+export const bookingListOperation: Operation<typeof listInput, typeof listOutput> = {
+  name: 'booking.list',
+  description:
+    "List a receptionist's booking requests and Cardea-made bookings, newest first. Caller name, email and note come back under untrusted.",
+  input: listInput,
+  output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug, limit }) {
+    return { bookings: (await bookingServicesOf(ctx).list(ctx.home, slug, limit)).map(toRow) };
+  },
+};
+
+const oneInput = z.strictObject({ slug: slugField, id: recordIdField });
+const oneOutput = z.strictObject({ booking: z.strictObject(bookingFields) });
+
+const approveInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  email: z.email().max(254).optional().describe("the caller's email address, when the request has none"),
+});
+
+export const bookingApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
+  name: 'booking.approve',
+  description: 'Approve a held booking request and book it once with the configured booking adapter.',
+  input: approveInput,
+  output: oneOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, email }) {
+    const res = await bookingServicesOf(ctx).approve(ctx.home, slug, id, email);
+    if (!res.ok) throw new RefusedOperationError(res.reason);
+    return { booking: toRow(res.booking) };
+  },
+};
+
+export const bookingRefuseOperation: Operation<typeof oneInput, typeof oneOutput> = {
+  name: 'booking.refuse',
+  description: 'Refuse a held booking request without booking anything.',
+  input: oneInput,
+  output: oneOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id }) {
+    const res = await bookingServicesOf(ctx).refuse(ctx.home, slug, id);
+    if (!res.ok) throw new RefusedOperationError(res.reason);
+    return { booking: toRow(res.booking) };
+  },
+};
+
+export const bookingCancelOperation: Operation<typeof oneInput, typeof oneOutput> = {
+  name: 'booking.cancel',
+  description: 'Cancel a booking that was made by Cardea.',
+  input: oneInput,
+  output: oneOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id }) {
+    const res = await bookingServicesOf(ctx).cancel(ctx.home, slug, id);
+    if (!res.ok) throw new RefusedOperationError(res.reason);
+    return { booking: toRow(res.booking) };
+  },
+};
+
+export const BOOKING_OPERATIONS = [
+  bookingListOperation,
+  bookingApproveOperation,
+  bookingRefuseOperation,
+  bookingCancelOperation,
+] as const;

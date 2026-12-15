@@ -11,12 +11,15 @@ import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
 import { createAnswersProvider } from '../answers/provider.js';
+import { createBookingSession, openBookingStore } from '../booking/index.js';
 import { createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
+import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
+import type { BookingAdapter } from '../contracts/booking.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
 import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
@@ -37,7 +40,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import { mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
+import { bookingOf, mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -409,6 +412,32 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         answers,
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
+        booking: async ({ contact }) => {
+          if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
+          const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
+          const cfg = bookingOf(doc);
+          if (cfg.mode === 'off' || !cfg.event_type) return undefined;
+          let adapter: BookingAdapter | undefined;
+          try {
+            const resolved = await runtime.resolver.get(slug, BOOKING_CAPABILITY);
+            if (resolved.ok) adapter = resolved.instance as BookingAdapter;
+          } catch {
+            return undefined;
+          }
+          if (!adapter) return undefined;
+          const bookingStore = await openBookingStore(store);
+          const session = createBookingSession({
+            adapter,
+            store: bookingStore,
+            settings: cfg,
+            contact,
+            now: () => clock.now(),
+          });
+          // Not awaited: the caller is answered at once, and the times join the conversation when they are
+          // there. Without them it runs as one that does not book.
+          session.refreshOffers(AbortSignal.timeout(10_000)).catch(() => {});
+          return session;
+        },
         memory,
         mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
         recall: {

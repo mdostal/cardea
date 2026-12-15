@@ -106,6 +106,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'channel',
       'voice_runtime',
       'calendar',
+      'booking',
       'email',
       'translation',
       'embeddings',

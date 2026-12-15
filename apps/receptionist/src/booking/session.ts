@@ -1,0 +1,312 @@
+// Booking coordinator for one conversation session (d4-booking-contract, D4.14–D4.17).
+//
+// - Holds the offered slots in code (`optionId -> BookingSlot`). The model only sees option IDs
+//   and formatted free times; it never sees calendar events, busy times, or other callers' bookings.
+// - Wraps the OutputGuard so if the model states a clock time not in the offered list, the reply
+//   is replaced with fixed text offering the real free times.
+// - Handles `{ type: 'select', optionId }`: books (in `book` mode) or holds (in `hold` mode),
+//   and on `slot_taken` refreshes free slots and offers two other times.
+// - Reads an email address back, and uses it only after the caller's own yes (`heard`).
+import {
+  type ContactRef,
+  type ContentPart,
+  type ConversationState,
+  type OutputGuard,
+  type ReplyEvent,
+  systemNotice,
+} from '@cardea/conversation';
+import { type BookingAdapter, BookingError, type BookingSlot } from '../contracts/booking.js';
+import { FREE_TIMES } from '../screening/free-times.js';
+import { emailFrom, givesNone, yesOrNo } from './email.js';
+import {
+  formatBookedLine,
+  formatEmailReadback,
+  formatHeldLine,
+  formatOfferLine,
+  formatSlotTakenLine,
+  formatSlotTime,
+  mentionsUnofferedTime,
+} from './format.js';
+import type { BookingStore, NewBookingRecord } from './store.js';
+import { mayBeBooked } from './uncertain.js';
+
+export interface BookingSessionSettings {
+  mode: 'off' | 'hold' | 'book';
+  event_type?: string;
+  days_ahead: number;
+  daily_limit: number;
+  time_zone: string;
+}
+
+export interface OfferedOption {
+  optionId: string;
+  slot: BookingSlot;
+  label: string;
+}
+
+export interface BookingSessionOptions {
+  adapter: BookingAdapter;
+  store: BookingStore;
+  settings: BookingSessionSettings;
+  contact: ContactRef;
+  /** Caller's IANA time zone when known; otherwise operator's `settings.time_zone` is used and said so. */
+  callerTimeZone?: string;
+  /** Current clock time in ms. */
+  now(): number;
+  /** Optional attested phone number from the channel (never the internal contactId). */
+  attestedPhone?: string;
+  /** Optional confirmed email address (after read-back). */
+  confirmedEmail?: string;
+}
+
+export interface BookingSession {
+  /** Loads up to 3 free slots for the configured event type and window. */
+  refreshOffers(signal: AbortSignal, maxCount?: number): Promise<readonly OfferedOption[]>;
+  /** What the caller just said, before the model reads it: their yes or no to an address read back to them. */
+  heard(line: string): void;
+  /** Currently offered option IDs for the conversation engine's `allowedOptions` hook. */
+  allowedOptions(): readonly string[];
+  /** Currently offered options (for inspection/tests). */
+  offered(): readonly OfferedOption[];
+  /** Context parts for the model: only free option IDs and times, never busy events or other callers. */
+  contextParts(): readonly ContentPart[];
+  /** Wraps an `OutputGuard` to block any model reply that mentions a time not in the offered list. */
+  wrapGuard(base: OutputGuard): OutputGuard;
+  /** Handles a valid `select` action from the conversation engine. */
+  onSelect(optionId: string, state: Readonly<ConversationState>): Promise<{ say: string; end?: boolean }>;
+}
+
+const MAX_INITIAL_OFFERS = 3;
+const MAX_RETRY_OFFERS = 2;
+/** How often the caller is asked for an address. After that the time is held without one, for the operator. */
+const MAX_EMAIL_ASKS = 2;
+
+const ASK_EMAIL =
+  'What email address should I use for the confirmation? If you have none, just say so and I will pass your request on.';
+const ASK_EMAIL_AGAIN =
+  'I do not have your email address yet. Please say it once more, slowly, or tell me that you would rather not give one.';
+
+export function createBookingSession(opts: BookingSessionOptions): BookingSession {
+  const { adapter, store, settings, contact } = opts;
+  const callerZoneKnown = Boolean(opts.callerTimeZone);
+  const displayTimeZone = opts.callerTimeZone ?? settings.time_zone;
+  let currentOffers: OfferedOption[] = [];
+  let offerSeq = 0;
+  /** The time the caller chose, while something about their address is still open. */
+  let chosenId: string | undefined;
+  let emailAsks = 0;
+  let askedLast = false;
+  let declined = false;
+  /** Read back to the caller, who has not answered yet. */
+  let readBack: string | undefined;
+  let confirmed = opts.confirmedEmail;
+  const refused = new Set<string>();
+
+  function setOffers(slots: readonly BookingSlot[], maxCount: number): readonly OfferedOption[] {
+    currentOffers = slots.slice(0, maxCount).map((slot) => {
+      offerSeq += 1;
+      return {
+        optionId: `slot-${offerSeq}`,
+        slot,
+        label: formatSlotTime(slot.start, displayTimeZone),
+      };
+    });
+    return currentOffers;
+  }
+
+  async function fetchSlots(signal: AbortSignal): Promise<BookingSlot[]> {
+    if (settings.mode === 'off' || !settings.event_type) return [];
+    const fromMs = opts.now();
+    const toMs = fromMs + settings.days_ahead * 86_400_000;
+    return adapter.slots(
+      {
+        eventTypeId: settings.event_type,
+        from: new Date(fromMs).toISOString(),
+        to: new Date(toMs).toISOString(),
+        timeZone: displayTimeZone,
+      },
+      signal,
+    );
+  }
+
+  /** The address to book with, undefined when there is none to be had, or what to say to get it. */
+  function settleEmail(optionId: string, noted: string | undefined): { say: string } | { address?: string } {
+    const address = noted === undefined ? undefined : emailFrom(noted);
+    const usable = address !== undefined && !refused.has(address) ? address : undefined;
+    if (confirmed !== undefined && (usable === undefined || usable === confirmed)) return { address: confirmed };
+    chosenId = optionId;
+    if (usable !== undefined) {
+      const again = readBack === usable;
+      readBack = usable;
+      return { say: formatEmailReadback(usable, again) };
+    }
+    if (declined || emailAsks >= MAX_EMAIL_ASKS) return {};
+    emailAsks += 1;
+    askedLast = true;
+    return { say: emailAsks === 1 ? ASK_EMAIL : ASK_EMAIL_AGAIN };
+  }
+
+  return {
+    async refreshOffers(signal: AbortSignal, maxCount = MAX_INITIAL_OFFERS): Promise<readonly OfferedOption[]> {
+      const slots = await fetchSlots(signal);
+      return setOffers(slots, maxCount);
+    },
+
+    heard(line: string): void {
+      if (askedLast) declined = givesNone(line);
+      askedLast = false;
+      if (readBack === undefined) return;
+      const answer = yesOrNo(line);
+      if (answer === undefined) return;
+      if (answer === 'yes') confirmed = readBack;
+      else refused.add(readBack);
+      readBack = undefined;
+    },
+
+    allowedOptions(): readonly string[] {
+      return currentOffers.map((o) => o.optionId);
+    },
+
+    offered(): readonly OfferedOption[] {
+      return currentOffers;
+    },
+
+    contextParts(): readonly ContentPart[] {
+      if (settings.mode === 'off' || currentOffers.length === 0) return [];
+      const lines = currentOffers.map((o) => `- ${o.optionId}: ${o.label}`);
+      const tzNote = callerZoneKnown
+        ? `Times are in the caller's time zone (${displayTimeZone}).`
+        : `Times are in the operator's time zone (${displayTimeZone}); state that clearly.`;
+      return [
+        systemNotice(
+          [
+            `${FREE_TIMES} (offer only these; never invent or state any other time, and never discuss anything else on the calendar):`,
+            ...lines,
+            tzNote,
+            'When the caller chooses one of these times, respond with action { "type": "select", "optionId": "<id>" }.',
+            'Write their email address in the fact "email" when they say it, corrected when they correct it.',
+            ...(chosenId === undefined
+              ? []
+              : [
+                  `The caller has chosen ${chosenId}. Unless they now want another time or none, respond again with action { "type": "select", "optionId": "${chosenId}" }, also when they only gave or confirmed their email address, or said they have none.`,
+                ]),
+          ].join('\n'),
+        ),
+      ];
+    },
+
+    wrapGuard(base: OutputGuard): OutputGuard {
+      return (event, ctx) => {
+        const baseResult = base(event, ctx);
+        if (currentOffers.length === 0) return baseResult;
+        if ('verdict' in baseResult && baseResult.verdict !== 'allow') return baseResult;
+        const reply: ReplyEvent = 'verdict' in baseResult ? event : baseResult;
+        if (reply.type !== 'reply') return baseResult;
+        const text = reply.reply.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        const labels = currentOffers.map((o) => o.label);
+        if (mentionsUnofferedTime(text, labels)) {
+          const replacement = formatOfferLine(
+            currentOffers.map((o) => o.slot),
+            displayTimeZone,
+            callerZoneKnown,
+          );
+          return {
+            type: 'reply',
+            reply: {
+              sessionId: reply.reply.sessionId,
+              parts: [{ type: 'text', text: replacement, origin: 'system_notice' }],
+            },
+          };
+        }
+        return baseResult;
+      };
+    },
+
+    async onSelect(optionId: string, state: Readonly<ConversationState>): Promise<{ say: string; end?: boolean }> {
+      const chosen = currentOffers.find((o) => o.optionId === optionId);
+      if (!chosen) {
+        return {
+          say:
+            currentOffers.length > 0
+              ? formatOfferLine(
+                  currentOffers.map((o) => o.slot),
+                  displayTimeZone,
+                  callerZoneKnown,
+                )
+              : 'That option is not available. I can take a message instead.',
+          end: false,
+        };
+      }
+
+      const email = settleEmail(chosen.optionId, state.facts.email);
+      if ('say' in email) return { say: email.say, end: false };
+
+      // Never the internal contactId (ct_...) as a phone number; only the channel-attested number.
+      const record: Omit<NewBookingRecord, 'state'> = {
+        contactId: contact.contactId,
+        eventTypeId: chosen.slot.eventTypeId,
+        slotStart: chosen.slot.start,
+        slotEnd: chosen.slot.end,
+        attendeeName: state.facts.name?.trim() || state.facts.caller_name?.trim() || 'Caller',
+        attendeeEmail: email.address,
+        attendeePhone: opts.attestedPhone,
+        attendeeTimeZone: displayTimeZone,
+        note: state.facts.reason?.trim() || state.facts.topic?.trim() || undefined,
+        now: new Date(opts.now()).toISOString(),
+      };
+      const held = { say: formatHeldLine(chosen.slot.start, displayTimeZone, callerZoneKnown), end: true };
+
+      // Held for the operator: in `hold` mode, over the daily limit, and without an address to book with.
+      const today = new Date(opts.now()).toISOString().slice(0, 10);
+      if (
+        settings.mode === 'hold' ||
+        email.address === undefined ||
+        (await store.countBookedOnDay(today)) >= settings.daily_limit
+      ) {
+        await store.create({ ...record, state: 'requested' });
+        currentOffers = [];
+        return held;
+      }
+
+      // Written down before the provider is asked, so a booking made there is never without a record here.
+      const { id } = await store.create({ ...record, state: 'booking' });
+      try {
+        const booked = await adapter.book(
+          {
+            slot: chosen.slot,
+            attendee: {
+              name: record.attendeeName,
+              email: email.address,
+              ...(record.attendeePhone ? { phone: record.attendeePhone } : {}),
+              timeZone: displayTimeZone,
+            },
+            ...(record.note ? { note: record.note } : {}),
+          },
+          AbortSignal.timeout(10_000),
+        );
+        await store.finishBooking(id, booked.bookingId);
+        currentOffers = [];
+        return { say: formatBookedLine(booked.start, displayTimeZone, callerZoneKnown), end: true };
+      } catch (error) {
+        if (error instanceof BookingError && error.reason === 'slot_taken') {
+          await store.dropClaim(id);
+          chosenId = undefined;
+          const fresh = await fetchSlots(AbortSignal.timeout(10_000));
+          const alternatives = fresh.filter(
+            (s) => new Date(s.start).getTime() !== new Date(chosen.slot.start).getTime(),
+          );
+          setOffers(alternatives, MAX_RETRY_OFFERS);
+          return {
+            say: formatSlotTakenLine(alternatives, displayTimeZone, callerZoneKnown),
+            end: alternatives.length === 0,
+          };
+        }
+        // The caller has done their part: the operator gets it as a request. When the provider may have
+        // booked it all the same, the record stays in `booking`, which says so.
+        if (!mayBeBooked(error)) await store.releaseBookingClaim(id);
+        currentOffers = [];
+        return held;
+      }
+    },
+  };
+}

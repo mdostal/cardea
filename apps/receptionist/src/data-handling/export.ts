@@ -49,6 +49,19 @@ export function exportTarget(home: HomePath, input: Pick<ExportInput, 'to' | 'su
 type Line =
   | ExportRecord
   | { type: 'remembered'; contactId: string; key: string; value: unknown; provenance: unknown }
+  | {
+      type: 'booking';
+      id: string;
+      contactId: string | null;
+      eventTypeId: string;
+      slotStart: string;
+      state: string;
+      attendeeName: string;
+      attendeeEmail: string | null;
+      attendeePhone: string | null;
+      note: string | null;
+      createdAt: string;
+    }
   | { type: 'trailer'; counts: ExportCounts };
 
 /** Opens a new private file; refuses one that exists, a symlink included. */
@@ -108,6 +121,39 @@ export async function exportKnowledge(
       for (const { contactId, key, record } of await rememberedOf(scope.db, person.contactIds)) {
         write({ type: 'remembered', contactId, key, value: record.value, provenance: record.provenance });
         counts.remembered++;
+      }
+      if (person.contactIds.length > 0) {
+        const bookings = await scope.db.all<{
+          id: string;
+          contact_id: string | null;
+          event_type_id: string;
+          slot_start: string;
+          state: string;
+          attendee_name: string;
+          attendee_email: string | null;
+          attendee_phone: string | null;
+          note: string | null;
+          created_at: string;
+        }>(
+          `select id, contact_id, event_type_id, slot_start, state, attendee_name, attendee_email, attendee_phone, note, created_at
+           from booking_requests where contact_id in (select value from json_each(?))`,
+          [JSON.stringify(person.contactIds)],
+        );
+        for (const b of bookings) {
+          write({
+            type: 'booking',
+            id: b.id,
+            contactId: b.contact_id,
+            eventTypeId: b.event_type_id,
+            slotStart: b.slot_start,
+            state: b.state,
+            attendeeName: b.attendee_name,
+            attendeeEmail: b.attendee_email,
+            attendeePhone: b.attendee_phone,
+            note: b.note,
+            createdAt: b.created_at,
+          });
+        }
       }
       notes.push('Calls and messages are not in this file: read them with cardea calls show and cardea messages show.');
     }

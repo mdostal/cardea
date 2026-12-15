@@ -46,6 +46,11 @@ export function createActionGate(config: ScreeningConfig): ScreeningGate {
   const required = config.questions.filter((q) => q.required).map((q) => q.id);
 
   const check = (action: DecisionAction, facts: Readonly<Record<string, string>>): GateResult => {
+    if (action.type === 'select') {
+      const answered = sanitiseFacts(config, facts);
+      if (!required.every((id) => (answered[id] ?? '') !== '')) return downgrade('screening incomplete');
+      return { action: { type: 'select', optionId: action.optionId } };
+    }
     if (action.type !== 'forward') return { action };
     if (!targets.has(action.targetId)) return downgrade('no such target');
     const answered = sanitiseFacts(config, facts);
