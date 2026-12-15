@@ -136,7 +136,6 @@ describe('booking.calendly setup validation (D4.21)', () => {
     const okChecks = await descriptor.doctor({
       scopeId: 'front-desk',
       hasSecret: async (name) => name === BOOKING_CALENDLY_TOKEN_SECRET,
-      settings: {},
     });
     expect(okChecks[0]!.level).toBe('ok');
     expect(okChecks[0]!.message).toContain(String(BOOKING_CALENDLY_FREE_DAILY_LIMIT));

@@ -10,16 +10,13 @@ import { calendlyBookingAdapter, fakeCalendlyBooking } from '../../support/fake-
 const CONTACT: ContactRef = {
   contactId: 'ct_example_0001',
   assurance: 'carrier_attested',
-  display: 'Alex Example',
 };
 
 function makeState(facts: Record<string, string> = {}): ConversationState {
   return {
-    sessionId: 'sess_0001',
     turn: 2,
-    startedAt: '2026-12-15T08:00:00.000Z',
     facts,
-    history: [],
+    ended: false,
   };
 }
 
