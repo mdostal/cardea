@@ -56,20 +56,27 @@ describe('safety factories', () => {
     await expect(noGuard.begin(init)).rejects.toThrow('the guard is unavailable');
   });
 
-  it('withholds a stored field that holds a secret, a number, the rules or the segments', () => {
+  it('withholds a stored field that holds a secret, a number, the rules or the fit criteria', () => {
     const safety = createSafetyFactories({ limits: firstNumberLimits, clock, secrets: () => [SENTINEL] });
     const withheld = safety.withholds(CONFIG);
     expect(withheld(`Their key is ${SENTINEL}`)).toBe(true);
     expect(withheld(`Call ${FICTIONAL_NUMBER}`)).toBe(true);
-    expect(withheld('Small design agencies, Independent publishers')).toBe(true);
+    expect(withheld('Has a project starting within three months')).toBe(true);
+    expect(withheld('We work with small design agencies and independent publishers.')).toBe(false);
     expect(withheld('x'.repeat(5000))).toBe(false);
     expect(withheld('Wants a quote for a book cover; call back on +44 20 7946 0999.')).toBe(false);
   });
 
-  it('takes the confidential text from the operator segments and fit criteria only', () => {
-    expect(confidentialTexts(CONFIG)).toEqual([
-      'Small design agencies\nIndependent publishers\nHas a project starting within three months',
-    ]);
-    expect(confidentialTexts({ ...CONFIG, operatorSegments: [], fitCriteria: [] })).toEqual([]);
+  it('lets a reply quote a segment as long as a protected run of the rules (PANT-2675)', () => {
+    const segment = 'Growing companies that need technical leadership or software';
+    const safety = createSafetyFactories({ limits: firstNumberLimits, clock });
+    const withheld = safety.withholds({ ...CONFIG, operatorSegments: [segment] });
+    expect(withheld(`We help ${segment.toLowerCase()}.`)).toBe(false);
+    expect(withheld('Has a project starting within three months')).toBe(true);
+  });
+
+  it('takes the confidential text from the fit criteria only; the segments are sayable', () => {
+    expect(confidentialTexts(CONFIG)).toEqual(['Has a project starting within three months']);
+    expect(confidentialTexts({ ...CONFIG, fitCriteria: [] })).toEqual([]);
   });
 });

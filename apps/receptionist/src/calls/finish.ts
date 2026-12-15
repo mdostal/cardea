@@ -10,7 +10,9 @@
 //   then took a message, otherwise `ended`;
 // - engine `take_message` is `message_taken` why `no_fit`, `limit_reached`
 //   when a limit, the monitor or the guard caused it, `operator_unavailable`
-//   when the model failed;
+//   when the model failed or the receptionist has no forward target (a
+//   message-only receptionist takes every caller's message, fit or not, so the
+//   message says nothing about fit: PANT-2675);
 // - engine `end` is `ended`, why the guard reason when there is one;
 // - no engine outcome: `ended` why `caller_hung_up` or `completed`;
 // - a conversation in which nobody said a word (a meeting with only the bridge's prompts in it) is
@@ -34,6 +36,8 @@ export interface FinishDeps {
   newMessageId: () => string;
   /** ISO 8601 time. */
   now: () => string;
+  /** No forward target is configured: a message is all the receptionist can take, so it is never `no_fit`. */
+  messageOnly?: boolean;
 }
 
 /** What `finishCall` needs from a conversation. The engine's `Conversation` has all of it but `contact`. */
@@ -48,7 +52,10 @@ export interface FinishingConversation {
 
 const PENDING_ID = '';
 
-function takeMessageWhy(cause: ConversationOutcome['cause']): Extract<CallOutcome, { kind: 'message_taken' }>['why'] {
+function takeMessageWhy(
+  cause: ConversationOutcome['cause'],
+  messageOnly: boolean,
+): Extract<CallOutcome, { kind: 'message_taken' }>['why'] {
   switch (cause) {
     case 'limit':
     case 'guard': // The monitor or the guard handed off (a loop, a limit, or a failure of either): not the caller's fit.
@@ -56,7 +63,7 @@ function takeMessageWhy(cause: ConversationOutcome['cause']): Extract<CallOutcom
     case 'model_failure':
       return 'operator_unavailable';
     default:
-      return 'no_fit';
+      return messageOnly ? 'operator_unavailable' : 'no_fit';
   }
 }
 
@@ -65,6 +72,7 @@ export function mapCallOutcome(
   engine: ConversationOutcome | undefined,
   how: EndHow,
   messageAfterForward: MessageFields | undefined,
+  messageOnly = false,
 ): { outcome: CallOutcome; message?: MessageFields } {
   if (how.by === 'operator_ended') return { outcome: { kind: 'ended', why: 'operator_ended' } };
   if (how.by === 'engine' && how.nobodySpoke === true) {
@@ -88,7 +96,7 @@ export function mapCallOutcome(
   }
   if (engine && action?.type === 'take_message') {
     return {
-      outcome: { kind: 'message_taken', messageId: PENDING_ID, why: takeMessageWhy(engine.cause) },
+      outcome: { kind: 'message_taken', messageId: PENDING_ID, why: takeMessageWhy(engine.cause, messageOnly) },
       message: action.message,
     };
   }
@@ -109,7 +117,12 @@ export async function finishCall(
   conversation: FinishingConversation,
   how: EndHow,
 ): Promise<CallOutcome> {
-  const mapped = mapCallOutcome(conversation.outcome(), how, conversation.messageAfterForward?.());
+  const mapped = mapCallOutcome(
+    conversation.outcome(),
+    how,
+    conversation.messageAfterForward?.(),
+    deps.messageOnly === true,
+  );
   const endedAt = deps.now();
   const summary = await summarise(deps.summary, {
     history: conversation.state().history,

@@ -86,6 +86,7 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
             return finishCall(
               {
                 ...deps.finish,
+                messageOnly: deps.engine.allowedTargets.length === 0,
                 ...(memory ? { memory } : {}),
                 ...(receptionistId !== undefined ? { receptionistId } : {}),
               },

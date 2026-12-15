@@ -24,7 +24,7 @@ import {
 const STANDING_OFFER = 'We do not pay upfront retainers; we work on a 15% revenue share paid from closed results only.';
 
 describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
-  it('S6.30: standing offer is sayable by the guard while the rest of the operator block stays confidential, and no extra number is allowed', () => {
+  it('S6.30: standing offer is sayable by the guard while the fit criteria stay confidential, and no extra number is allowed', () => {
     const config = parseScreeningConfig({
       receptionistName: 'Northwind Studio',
       persona: {},
@@ -72,8 +72,9 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
 
     expect(verdictOf(STANDING_OFFER)).toBe('allow');
 
-    // Confidential operator block text is still refused by the guard.
-    expect(verdictOf('We work with SaaS founders needing a fractional technical lead.')).toBe('refuse');
+    // The fit criteria stay confidential; who the operator serves is what callers are told (PANT-2675).
+    expect(verdictOf('The bar is: has a concrete engineering need and timeline.')).toBe('refuse');
+    expect(verdictOf('We work with SaaS founders needing a fractional technical lead.')).toBe('allow');
 
     // A reply holding a number not in the standing offer is refused in code.
     expect(verdictOf(`${STANDING_OFFER} Or we can try 25% for 3 months.`)).toBe('refuse');

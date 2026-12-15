@@ -1,0 +1,48 @@
+id: s10-meet-browser-join
+epic: cardea-s10-live-meetings
+title: Join Google Meet from a real Chrome per receptionist
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+wave: S10-W1
+action_id: S10-01
+ticket: PANT-2683
+description: |
+  WHAT. A meeting adapter that joins Google Meet from a real `google-chrome-stable` with a visible window, one browser process, one kept profile directory, and one audio path per receptionist. The page's `getUserMedia` returns the receptionist's voice stream (WebAudio destination); Meet captions are read as the first way to hear. Replaces the joinly container path for Google Meet.
+  WHY. The joinly container (Playwright Chromium, `--test-type`, `--no-sandbox`, Xvfb) gets "You can't join this video call" both as guest and signed in. A real browser tab with a kept signed-in profile, minimal flags, and trusted clicks succeeded on a live call.
+
+  IN SCOPE.
+  - Launch `google-chrome-stable` with a visible window (one process, one kept profile dir under the receptionist's data dir, and one isolated audio path per receptionist).
+  - Launch flags strictly limited to autoplay, fake media UI, disabling `AutomationControlled`, window size, and language; no `--test-type`, no headless mode, no Chrome for Testing, no `--no-sandbox`.
+  - Profile is signed in once by a person through a visible window; never scripted sign-in, never storing raw Google passwords.
+  - Join a Meet link using trusted clicks ("Join now" or "Ask to join"), wait up to 5 minutes for admission, leave cleanly when the talk ends or on operator leave/takeover.
+  - Replace the page microphone (`getUserMedia`) with a WebAudio destination fed by the receptionist's TTS audio; read Meet captions as the initial hearing path.
+  - Operator can watch the browser window. Emit meeting lifecycle and turn events on the typed live event stream (D46).
+  - Update `docs/meetings.md` to document the real-Chrome Meet path and one-time visible profile sign-in.
+
+  OUT OF SCOPE. Per-speaker WebRTC audio capture and barge-in (`s10-meet-ears`). Character camera feed (`s9-meeting-camera`, PANT-2673). Shared calendar plus-tag routing (`s10-calendar-plus-tags`).
+
+  SHARED RULES. Text from outside (what a caller or participant said or wrote, Meet caption text, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Never commit personal names, real addresses, or real numbers (D60). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-2683-s10-meet-browser-join` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the live-call acceptance log. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range.
+acceptance_criteria:
+- 'S10.01 — Given the real-Chrome Meet launcher, When launch arguments are built for a receptionist, Then the binary is `google-chrome-stable` with a dedicated profile directory and flags limited to autoplay, fake media UI, AutomationControlled off, window size and language, with no `--test-type`, `--headless`, or Chrome for Testing. Test: `apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts`'
+- 'S10.02 — Given a fake Meet page harness, When the adapter joins via "Join now" or "Ask to join", Then it uses trusted click actions, waits up to 5 minutes for admission, injects the WebAudio `getUserMedia` voice stream, reads captions as participant turns, publishes D46 live events, and leaves cleanly on talk end. Test: `apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts`'
+- 'S10.03 — Given an unauthenticated profile, When the operator runs profile sign-in, Then a visible browser window opens for human sign-in and no credentials are scripted or logged. Test: `apps/receptionist/test/adapters/meet-browser-profile.test.ts`'
+- 'S10.04 — Given a live open Google Meet call and a signed-in receptionist profile, When the receptionist joins, Then it enters as the signed-in account, speaks its opening line, answers a question asked aloud, and leaves; the live run log is recorded in the PR. Test: live verification recorded in PR (manual/operator-assisted live Meet run) + `scripts/verify`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/meetings/joiners.ts
+  - docs/meetings.md
+design_decisions:
+- One google-chrome-stable process, kept profile directory, and audio path per receptionist so Meet's bot detection sees a normal browser and receptionists stay isolated.
+- Captions are the initial hearing path so end-to-end join and speech land first; per-speaker WebRTC capture follows in s10-meet-ears.
+risks:
+- Google Meet DOM selectors for Join now, Ask to join, and captions can shift; isolate selectors in one module with clear failure diagnostics.
+- Profile sign-in session expiry; surface a clear doctor check and visible re-sign-in command.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D17, D46, D52, D60)
+- docs/meetings.md
