@@ -61,6 +61,14 @@ export {
   type SellersConfig,
 } from './screening.js';
 export {
+  assertValidStorageKey,
+  STORAGE_CAPABILITY,
+  type StorageAdapter,
+  type StorageCategory,
+  type StorageEntry,
+  StorageKeyError,
+} from './storage.js';
+export {
   LANGUAGE_CODE,
   TRANSLATION_CAPABILITY,
   type TranslateRequest,
