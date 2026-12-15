@@ -11,7 +11,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { ContactRef, ReplyEvent, Secret, Turn, TurnHandler } from '@cardea/conversation';
 import type { EventData } from '../events/types.js';
-import type { ElevationSettings } from '../settings/schema.js';
+
+/** Per-receptionist elevation flags; defined locally so the conversation graph never imports `settings/`. */
+export interface ElevationConfig {
+  readonly passphrase: boolean;
+  readonly internal_call: boolean;
+}
 
 /** Secret key for the per-receptionist elevation passphrase in the secret store. */
 export const ELEVATION_PASSPHRASE_SECRET = 'elevation.passphrase';
@@ -99,7 +104,7 @@ function said(sessionId: string, text: string): ReplyEvent {
 
 export function createElevationFilter(deps: {
   contact: ContactRef;
-  settings: ElevationSettings;
+  settings: ElevationConfig;
   loadPassphrase?: () => Promise<Secret | undefined>;
   internalCall?: boolean;
   maxAttempts?: number;
