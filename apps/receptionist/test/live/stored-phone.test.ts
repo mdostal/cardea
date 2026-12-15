@@ -137,13 +137,14 @@ describe('live events on the stored phone path', () => {
     const during = await phone.events(id);
     expect(during.events.filter((e) => !e.stored).map((e) => e.type)).toEqual([
       'reply.spoken',
-      'character.state',
       'turn.heard',
-      'character.state',
       'reply.spoken',
-      'character.state',
     ]);
 
+    for (const event of during.events.filter((e) => e.type === 'character.state')) {
+      expect(event.stored).toBe(true);
+      expect(Object.keys(event.data)).toEqual(['state']);
+    }
     await call.hangUp();
     let out = '';
     await until(async () => {
