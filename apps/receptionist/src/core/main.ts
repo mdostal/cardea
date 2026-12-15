@@ -5,6 +5,7 @@ import {
   createResolver,
   type DoctorFinding,
   type Registry,
+  type TtsAdapter,
 } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
@@ -912,6 +913,10 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     return storedHostedWiring({ home, slug: scope.id as Slug, runtime, bots: botsOf(runtime, scope.id) });
   });
   const wiredBrowser = meetBrowserDescriptor({
+    async tts(scope) {
+      const result = await made.get(scope)?.runtime.resolver.get(scope.id, 'tts');
+      return result?.ok ? (result.instance as TtsAdapter) : undefined;
+    },
     async resolveVoice(scope) {
       const origin = made.get(scope);
       if (origin === undefined) return undefined;

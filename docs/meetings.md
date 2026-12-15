@@ -244,7 +244,25 @@ A settings change during a meeting does not disturb it: the meeting stays with t
 
 ## Joining by link with a browser bot
 
-Some meetings have no dial-in number. A receptionist can open the meeting's link instead, as a guest in a browser. The browser is not part of Cardea: it runs in a separate program on your machine, [joinly](https://github.com/joinly-ai/joinly) (MIT), which Cardea talks to. Your meeting's sound stays on your machine: the bot turns speech into text and text into speech by itself. It joins Zoom, Google Meet and Teams.
+The browser joiner opens Google Meet in a visible window of Google Chrome Stable on the receptionist's desktop. Zoom and Teams use the separate [joinly](https://github.com/joinly-ai/joinly) container (MIT).
+
+### Google Meet in Chrome
+
+1. Install `google-chrome-stable` on the Linux desktop that runs Cardea. Start Cardea as the desktop user with access to its display. Configure the receptionist's voice with `cardea settings wizard studio tts`. Use English Meet controls and captions.
+2. Run `cardea meetings joiners add studio channel.meet-browser` and confirm in the terminal. Run the printed Chrome command in another terminal. Sign in to the dedicated receptionist account by hand, verify the account shown in Meet, then quit that Chrome window. Return to setup and press Enter. Skip Docker for Meet. API and MCP requests for the joiner still need terminal approval.
+3. To renew an expired sign-in, quit that receptionist's browser and repeat the command below with your actual home and slug. Sign-in is a local human action outside the API and MCP (D27). Never give Cardea a Google password. Keep this profile private and use it only for this receptionist. Cardea excludes it from receptionist backups. After restoring, sign in again.
+
+```bash
+google-chrome-stable --user-data-dir="$CARDEA_HOME/receptionists/studio/adapters/channel.meet-browser/chrome" https://meet.google.com/
+```
+
+Run `cardea doctor` to check local prerequisites. A profile on disk does not prove its session is current. A working joinly service can also pass the browser joiner check. For a live check, use `cardea meetings join` with an open Meet link and watch the account in the window. The signed-in account supplies the displayed name. Give it an AI assistant label.
+
+Cardea opens a separate Chrome process for the receptionist and uses a private control pipe for clicks. It clicks **Join now** or **Ask to join** and waits at most five minutes, less if `meetings.admit_wait_seconds` is shorter. An expired session may show `sign_in_required`. If the controls or captions are unavailable, check the window, language and account. Meet page changes can break the selectors.
+
+The opening line identifies the assistant. The receptionist sends its own lines to its configured speech provider and plays the audio into a dedicated WebAudio microphone. It hears participants through Meet captions. Ask a question aloud and listen for the reply. The live view shows the meeting and turns. Ending the conversation, leaving, or handing over closes the browser and keeps the profile. For verification, record the stages and times only. Omit account names, links, captions and speech.
+
+### Zoom and Teams with joinly
 
 **Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.
 
