@@ -5,7 +5,17 @@ import { routes } from '../../src/app/routes';
 import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { renderApp } from '../support/render';
 
-const LABELS = ['Live', 'Calls', 'Contacts', 'Messages', 'Waiting replies', 'Meetings', 'Talk', 'Settings', 'Approvals'];
+const LABELS = [
+  'Live',
+  'Calls',
+  'Contacts',
+  'Messages',
+  'Waiting replies',
+  'Meetings',
+  'Talk',
+  'Settings',
+  'Approvals',
+];
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
