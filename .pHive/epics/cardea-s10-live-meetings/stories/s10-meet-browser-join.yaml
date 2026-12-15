@@ -1,7 +1,7 @@
 id: s10-meet-browser-join
 epic: cardea-s10-live-meetings
 title: Join Google Meet from a real Chrome per receptionist
-status: pending
+status: in_review
 complexity: high
 methodology: bdd
 depends_on: []
@@ -14,7 +14,7 @@ description: |
 
   IN SCOPE.
   - Launch `google-chrome-stable` with a visible window (one process, one kept profile dir under the receptionist's data dir, and one isolated audio path per receptionist).
-  - Launch flags strictly limited to autoplay, fake media UI, disabling `AutomationControlled`, window size, and language; no `--test-type`, no headless mode, no Chrome for Testing, no `--no-sandbox`.
+  - Use the dedicated profile and allow only autoplay, fake media UI, disabling `AutomationControlled`, window size, language and `--remote-debugging-pipe`. Playwright uses the private pipe for trusted clicks without a listening TCP port. Never use `--remote-debugging-port`, `--test-type`, `--headless`, `--no-sandbox` or Chrome for Testing.
   - Profile is signed in once by a person through a visible window; never scripted sign-in, never storing raw Google passwords.
   - Join a Meet link using trusted clicks ("Join now" or "Ask to join"), wait up to 5 minutes for admission, leave cleanly when the talk ends or on operator leave/takeover.
   - Replace the page microphone (`getUserMedia`) with a WebAudio destination fed by the receptionist's TTS audio; read Meet captions as the initial hearing path.
@@ -25,9 +25,9 @@ description: |
 
   SHARED RULES. Text from outside (what a caller or participant said or wrote, Meet caption text, a provider's error text) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Never commit personal names, real addresses, or real numbers (D60). Update with `git merge origin/dev`, never rebase.
 
-  PROCESS (D43, D44, D45). Branch `pant-2683-s10-meet-browser-join` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the live-call acceptance log. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range.
+  PROCESS (D43, D44, D45). Branch `pant-2683-s10-meet-browser-join` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), with S10.04 marked pending during review. After code review the shepherd runs the live check with the operator and adds the redacted acceptance log to the PR. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range.
 acceptance_criteria:
-- 'S10.01 — Given the real-Chrome Meet launcher, When launch arguments are built for a receptionist, Then the binary is `google-chrome-stable` with a dedicated profile directory and flags limited to autoplay, fake media UI, AutomationControlled off, window size and language, with no `--test-type`, `--headless`, or Chrome for Testing. Test: `apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts`'
+- 'S10.01 — Given the real-Chrome Meet launcher, When launch arguments are built for a receptionist, Then the binary is `google-chrome-stable` with a dedicated profile directory and flags limited to autoplay, fake media UI, AutomationControlled off, window size, language and `--remote-debugging-pipe`. Never pass `--remote-debugging-port`, `--test-type`, `--headless` or `--no-sandbox`, and never use Chrome for Testing. Test: `apps/receptionist/test/adapters/meet-browser-chrome-launch.test.ts`'
 - 'S10.02 — Given a fake Meet page harness, When the adapter joins via "Join now" or "Ask to join", Then it uses trusted click actions, waits up to 5 minutes for admission, injects the WebAudio `getUserMedia` voice stream, reads captions as participant turns, publishes D46 live events, and leaves cleanly on talk end. Test: `apps/receptionist/test/adapters/meet-browser-chrome-join.test.ts`'
 - 'S10.03 — Given an unauthenticated profile, When the operator runs profile sign-in, Then a visible browser window opens for human sign-in and no credentials are scripted or logged. Test: `apps/receptionist/test/adapters/meet-browser-profile.test.ts`'
 - 'S10.04 — Given a live open Google Meet call and a signed-in receptionist profile, When the receptionist joins, Then it enters as the signed-in account, speaks its opening line, answers a question asked aloud, and leaves; the live run log is recorded in the PR. Test: live verification recorded in PR (manual/operator-assisted live Meet run) + `scripts/verify`'

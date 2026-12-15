@@ -19,6 +19,7 @@ import type {
   TextMeetingMedia,
 } from '../../../contracts/index.js';
 import { type BotConnection, BotGoneError, connectBot, type OpenWire } from './client.js';
+import type { googleMeet } from './google-meet.js';
 import { MEET_BROWSER_ID } from './settings.js';
 import { createEchoGuard, createTranscriptReader } from './speech.js';
 import { knownResult } from './states.js';
@@ -59,6 +60,7 @@ export interface MeetBrowserDeps {
   botUrl: string;
   clock: JoinerClock;
   openWire?: OpenWire;
+  meet?: ReturnType<typeof googleMeet>;
 }
 
 /** What a join settles with when Cardea itself stopped it. */
@@ -248,6 +250,10 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
   async function join({ meetingId, target, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
     if (!canJoin(target)) return { state: 'failed', reason: 'bad_target' };
     if (signal.aborted) return STOPPED;
+    if (target.platform === 'google_meet') {
+      if (!deps.meet) return { state: 'failed', reason: 'unreachable' };
+      return deps.meet.enter({ meetingId, target, signal, onWaiting });
+    }
     let bot: BotConnection;
     try {
       const { botUrl, openWire } = deps;
@@ -291,9 +297,11 @@ export function createMeetBrowserJoiner(deps: MeetBrowserDeps): MeetBrowserJoine
     abilities: Object.freeze({ can_wait: true, labels_speakers: true, reports_participants: true }),
     canJoin,
     join,
-    leave: async (meetingId) => open.get(meetingId)?.(),
+    async leave(meetingId) {
+      await Promise.all([open.get(meetingId)?.(), deps.meet?.leave(meetingId)]);
+    },
     async dispose() {
-      await Promise.all([...open.values()].map((leave) => leave()));
+      await Promise.all([deps.meet?.dispose(), ...[...open.values()].map((leave) => leave())]);
     },
   };
 }

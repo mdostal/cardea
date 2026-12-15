@@ -2,7 +2,7 @@
 // Enforces: no backups inside a git work tree, API/MCP targets strictly under <home>/backups/,
 // no symlinks followed when copying adapter/recording directories, and private 0700/0600 modes.
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
 import { isStrictlyInside } from '../store/slug.js';
 
@@ -77,6 +77,9 @@ export function copyTreeNoSymlinks(src: string, dst: string, opts: { skipNames?:
   const skip = opts.skipNames ?? new Set<string>();
   mkdirSync(dst, { recursive: true, mode: 0o700 });
   for (const name of readdirSync(src).sort()) {
+    // A signed-in Meet profile contains session cookies. Re-authenticate after a restore.
+    if (name === 'chrome' && basename(src) === 'channel.meet-browser' && basename(dirname(src)) === 'adapters')
+      continue;
     if (name === 'secrets.env' || skip.has(name)) continue;
     const srcPath = join(src, name);
     const dstPath = join(dst, name);
