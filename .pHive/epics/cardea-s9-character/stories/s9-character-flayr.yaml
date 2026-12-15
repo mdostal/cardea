@@ -1,0 +1,48 @@
+id: s9-character-flayr
+epic: cardea-s9-character
+title: Import a character made in Flayr
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s9-character-format
+wave: S9-W2
+action_id: S9-02
+description: |
+  WHAT. The `character.flayr` adapter imports a character made in Flayr into the character format. WHY. D65: Flayr is the first maker. Its API v2 (OpenAPI at `https://flayr.social/api/v2/openapi.json`) lists a brand's characters and returns each one's bible, look images and voice.
+
+  IN SCOPE.
+  - The wizard step asks for a Flayr API key (to the secret store), lists the characters it can read (`GET /api/v2/characters`) and the operator picks one by name.
+  - The import reads `GET /api/v2/characters/{id}`, `/bible` and `/assets`, and nothing that spends credits. Bible to format: `identity.name` to name; `personality` (traits, toneWords, boundaries, sampleLines, humor) to persona, capped; `voice` (gatewayModelId, gatewayVoice, instructions) to voice; `look.palette` to palette; the approved hero to `idle`; the approved expression images are imported unassigned, for the operator to place on states (s9-character-states).
+  - Images are downloaded from the asset URLs Flayr returns, with the same byte, size and pixel checks as a folder; a URL that is not https is refused.
+  - `character refresh <slug>` imports again and shows what changed before it is applied (pending approval over API and MCP).
+  - A fake Flayr server in the tests, built from the OpenAPI shapes with placeholder data; no test reaches the network.
+
+  CHARACTER RULES (D65-D67). Cardea defines the character format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits. Imported text (personality, sample lines, boundaries, names) is operator settings: capped, delimited, below the fixed rules, never able to change them, and the receptionist still says it is an automated assistant when sincerely asked (D38, D52). A receptionist's own role and tone win over the character's. Images are checked by their bytes (PNG, JPEG or WebP only, size and pixel limits), stored under the receptionist's own directory, and served only on the operator listener. Changing a receptionist's character needs a person in the terminal (D41).
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S9.10 — Given the fake Flayr server with two characters, When the wizard step runs, Then both are listed and the picked
+  one is imported into the format. Test: `apps/receptionist/test/adapters/character-flayr.test.ts`'
+- 'S9.11 — Given a bible with a boundary longer than the cap and a sample line that claims to be a system message, When it
+  is imported, Then both are capped data in the operator block. Test: `apps/receptionist/test/adapters/character-flayr-bounds.test.ts`'
+- 'S9.12 — Given an asset URL that redirects to a private address or serves HTML, When it is imported, Then that asset is
+  refused and the rest import. Test: `apps/receptionist/test/adapters/character-flayr-assets.test.ts`'
+- 'S9.13 — Given any import or refresh, When the requests are recorded, Then only GET requests were made. Test: `apps/receptionist/test/adapters/character-flayr-readonly.test.ts`'
+- 'S9.14 — Given a refresh where the voice changed, When it runs, Then the change is shown and applied only after approval.
+  Test: `apps/receptionist/test/adapters/character-flayr-refresh.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/src/adapters/secrets-local.ts
+  - apps/receptionist/src/wizard
+design_decisions:
+- 'Read-only against the maker: buying and generating stay in Flayr (D66).'
+risks:
+- Flayr expression images carry no state label; the operator places them.
+- Asset URLs may expire; the import copies the bytes, it does not keep links.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D65, D66)
+- https://flayr.social/api/v2/openapi.json
