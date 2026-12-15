@@ -31,6 +31,8 @@ context:
   - apps/receptionist/src/adapters/index.ts
   - apps/receptionist/test/adapters/adapters-cli.test.ts
 design_decisions:
+- PANT-2629 checks the local mark before remote lookups and again before drafting. Only confirmed provider answers are cached.
+- The combined wizard choice checks both tools. A profile without the email Instantly needs leaves membership unknown.
 - Asking the tool is more reliable than guessing from the mail.
 risks:
 - A new capability changes the capability counts in the adapter tests; update them in the same pull request.
