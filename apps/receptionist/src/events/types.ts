@@ -255,6 +255,7 @@ export const EVENT_SCHEMAS = {
         .enum([
           ...GUARD_REASONS,
           'caller_hung_up',
+          'pitch_kept',
           'completed',
           'no_fit',
           'forward_failed',

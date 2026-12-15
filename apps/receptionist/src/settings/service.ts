@@ -108,8 +108,13 @@ import {
   recallOf,
   repliesExpireDaysOf,
   retentionOf,
+  SELLERS_KEEP_LIMIT,
+  SELLERS_SIGN_MAX,
+  SELLERS_SIGNS_MAX,
+  SELLERS_STANDING_OFFER_MAX,
   type SettingsDocument,
   SettingsError,
+  sellersOf,
   TEXT_LIMITS,
   type TextLimitKey,
   TRUSTED_ORGANISERS_MAX,
@@ -732,7 +737,66 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).time_zone,
     write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
   } satisfies Settable<string>,
+  'sellers.signs.add': {
+    allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
+    parse: (value, document) => {
+      const trimmed = value.trim();
+      if (trimmed.length < 1 || trimmed.length > SELLERS_SIGN_MAX || /[\p{Cc}]/u.test(trimmed)) return INVALID;
+      const current = sellersOf(document).signs;
+      if (current.includes(trimmed)) return current;
+      return current.length >= SELLERS_SIGNS_MAX ? INVALID : [...current, trimmed];
+    },
+    read: (document) => sellersOf(document).signs,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, signs: [...value] } }),
+  } satisfies Settable<readonly string[]>,
+  'sellers.signs.remove': {
+    allowed: 'an existing pitch sign',
+    parse: (value, document) => {
+      const trimmed = value.trim();
+      if (trimmed.length < 1) return INVALID;
+      const current = sellersOf(document).signs;
+      return current.filter((s) => s !== trimmed);
+    },
+    read: (document) => sellersOf(document).signs,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, signs: [...value] } }),
+  } satisfies Settable<readonly string[]>,
+  'sellers.standing_offer': {
+    allowed: `the operator's standing offer (at most ${SELLERS_STANDING_OFFER_MAX} characters, or empty/none to clear)`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === '' || trimmed.toLowerCase() === 'none') return '';
+      if (trimmed.length > SELLERS_STANDING_OFFER_MAX || /[\p{Cc}]/u.test(trimmed)) return INVALID;
+      return trimmed;
+    },
+    read: (document) => sellersOf(document).standing_offer ?? '',
+    write: (document, value) => {
+      if (value === '') {
+        const { standing_offer: _removed, ...rest } = document.sellers ?? {};
+        return { ...document, sellers: rest };
+      }
+      return { ...document, sellers: { ...document.sellers, standing_offer: value } };
+    },
+  } satisfies Settable<string>,
+  'sellers.keep_limit': {
+    allowed: `a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
+    parse: (value) => {
+      if (!/^\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return Number.isSafeInteger(n) && n >= SELLERS_KEEP_LIMIT.min && n <= SELLERS_KEEP_LIMIT.max ? n : INVALID;
+    },
+    read: (document) => sellersOf(document).keep_limit,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
+  } satisfies Settable<number>,
 });
+
+function sellersRows(document: SettingsDocument): SettingsView['settings'] {
+  const s = sellersOf(document);
+  return [
+    { setting: 'sellers.signs', value: s.signs.length === 0 ? 'none' : s.signs.join('; ') },
+    { setting: 'sellers.standing_offer', value: s.standing_offer ?? 'none' },
+    { setting: 'sellers.keep_limit', value: s.keep_limit },
+  ];
+}
 
 function bookingRows(document: SettingsDocument): SettingsView['settings'] {
   const b = bookingOf(document);
@@ -850,6 +914,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
     ...meetingRows(document),
     ...bookingRows(document),
+    ...sellersRows(document),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {

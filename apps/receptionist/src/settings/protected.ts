@@ -5,7 +5,7 @@
 // confirmation and the settings service refuses a change made without it.
 
 export type ProtectedBlock =
-  'recording' | 'safety' | 'notices' | 'identity' | 'remembered' | 'meetings' | 'booking_settings';
+  'recording' | 'safety' | 'notices' | 'identity' | 'remembered' | 'meetings' | 'booking_settings' | 'sellers';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -40,6 +40,10 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'booking.daily_limit': 'booking_settings',
   'booking.notice_hours': 'booking_settings',
   'booking.time_zone': 'booking_settings',
+  'sellers.signs.add': 'sellers',
+  'sellers.signs.remove': 'sellers',
+  'sellers.standing_offer': 'sellers',
+  'sellers.keep_limit': 'sellers',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

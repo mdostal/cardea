@@ -15,6 +15,7 @@ import {
   operatorBlockText,
   RULES_VERSION,
   type ScreeningPlace,
+  SELLERS_RULES_SUFFIX,
 } from './rules-text.js';
 
 export interface ScreeningRulesProvider extends RulesProvider {
@@ -51,7 +52,8 @@ function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'ca
   const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
   const mention = answering.mentionFirst === true && place === 'call' ? MENTION_FIRST_RULES_SUFFIX : '';
   const booking = answering.booking === true && place === 'call' ? BOOKING_RULES_SUFFIX : '';
-  return `${base}${accounts}${mention}${booking}`;
+  const sellers = answering.sellers === true && place === 'call' ? SELLERS_RULES_SUFFIX : '';
+  return `${base}${accounts}${mention}${booking}${sellers}`;
 }
 
 /** The rules of a receptionist that may answer questions from its public knowledge and/or account records. */
