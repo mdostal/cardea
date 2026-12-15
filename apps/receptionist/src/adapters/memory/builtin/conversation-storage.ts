@@ -133,18 +133,31 @@ interface DbRecallRow {
   text: string;
 }
 
-/** SQLite-backed `ConversationStorage` over one receptionist's migrated database. */
-export function createSqliteConversationStorage(db: SqlStore): ConversationStorage {
+/** SQLite-backed `ConversationStorage` over an install memory database or a receptionist's migrated database. */
+export function createSqliteConversationStorage(
+  db: SqlStore,
+  opts: { graphDb?: SqlStore } = {},
+): ConversationStorage {
+  const graphDb = opts.graphDb ?? db;
   let secureDeleteReady = false;
+  let hasSourceCol: boolean | undefined;
   const ensureSecureDelete = async (): Promise<void> => {
     if (secureDeleteReady) return;
     await db.exec('pragma secure_delete = on');
     secureDeleteReady = true;
   };
+  const supportsSourceReceptionist = async (): Promise<boolean> => {
+    if (hasSourceCol !== undefined) return hasSourceCol;
+    const cols = await db.all<{ name: string }>('pragma table_info(memory_conversations)');
+    hasSourceCol = cols.some((col) => col.name === 'source_receptionist_id');
+    return hasSourceCol;
+  };
 
   const callerNameTokens = async (contactId: string): Promise<Set<string>> => {
     const tokens = new Set<string>();
-    const rows = await db.all<{ title: string }>(
+    const hasKg = await graphDb.get("select 1 as found from sqlite_master where type = 'table' and name = 'kg_nodes'");
+    if (hasKg === undefined) return tokens;
+    const rows = await graphDb.all<{ title: string }>(
       "select title from kg_nodes where kind = 'person' and contact_id = ?",
       [contactId],
     );
@@ -160,20 +173,37 @@ export function createSqliteConversationStorage(db: SqlStore): ConversationStora
       const day = dayOf(input.startedAt);
       const { text, spoken } = conversationTexts(input.turns);
       const now = new Date().toISOString();
+      const withSource = await supportsSourceReceptionist();
 
       await db.transaction(async (tx) => {
-        await tx.run(
-          `insert into memory_conversations (conversation_id, contact_id, day, started_at, channel, text, indexed_at)
-           values (?, ?, ?, ?, ?, ?, ?)
-           on conflict (conversation_id) do update set
-             contact_id = excluded.contact_id,
-             day = excluded.day,
-             started_at = excluded.started_at,
-             channel = excluded.channel,
-             text = excluded.text,
-             indexed_at = excluded.indexed_at`,
-          [input.conversationId, contactId, day, input.startedAt, input.channel, text, now],
-        );
+        if (withSource) {
+          await tx.run(
+            `insert into memory_conversations (conversation_id, contact_id, source_receptionist_id, day, started_at, channel, text, indexed_at)
+             values (?, ?, ?, ?, ?, ?, ?, ?)
+             on conflict (conversation_id) do update set
+               contact_id = excluded.contact_id,
+               source_receptionist_id = excluded.source_receptionist_id,
+               day = excluded.day,
+               started_at = excluded.started_at,
+               channel = excluded.channel,
+               text = excluded.text,
+               indexed_at = excluded.indexed_at`,
+            [input.conversationId, contactId, input.sourceReceptionistId ?? '', day, input.startedAt, input.channel, text, now],
+          );
+        } else {
+          await tx.run(
+            `insert into memory_conversations (conversation_id, contact_id, day, started_at, channel, text, indexed_at)
+             values (?, ?, ?, ?, ?, ?, ?)
+             on conflict (conversation_id) do update set
+               contact_id = excluded.contact_id,
+               day = excluded.day,
+               started_at = excluded.started_at,
+               channel = excluded.channel,
+               text = excluded.text,
+               indexed_at = excluded.indexed_at`,
+            [input.conversationId, contactId, day, input.startedAt, input.channel, text, now],
+          );
+        }
         await tx.run('delete from memory_conversations_fts where conversation_id = ?', [input.conversationId]);
         if (spoken.length > 0) {
           await tx.run(
@@ -197,6 +227,11 @@ export function createSqliteConversationStorage(db: SqlStore): ConversationStora
         excludeClause = 'and f.conversation_id != ?';
         params.push(recallOpts.excludeConversation);
       }
+      let sourceClause = '';
+      if (recallOpts.sourceReceptionistId !== undefined && (await supportsSourceReceptionist())) {
+        sourceClause = 'and c.source_receptionist_id = ?';
+        params.push(recallOpts.sourceReceptionistId);
+      }
       params.push(limit);
 
       const rows = await db.all<DbRecallRow>(
@@ -206,6 +241,7 @@ export function createSqliteConversationStorage(db: SqlStore): ConversationStora
          where f.contact_id = ?
            and memory_conversations_fts match ?
            ${excludeClause}
+           ${sourceClause}
          order by bm25(memory_conversations_fts), c.day desc
          limit ?`,
         params,

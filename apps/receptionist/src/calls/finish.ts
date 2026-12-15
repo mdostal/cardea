@@ -29,6 +29,8 @@ export interface FinishDeps {
   sink: OutcomeSink;
   /** The receptionist's memory; when absent nothing is remembered. */
   memory?: MemoryCapability;
+  /** Receptionist id, stamped on remembered records for `callers.shared_memory` filtering. */
+  receptionistId?: string;
   newMessageId: () => string;
   /** ISO 8601 time. */
   now: () => string;
@@ -128,12 +130,17 @@ export async function finishCall(
   }
 
   const memory: CallMemoryNote | undefined = deps.memory
-    ? await rememberCall(deps.memory, conversation.contact, {
-        callId: conversation.sessionId,
-        endedAt,
-        outcome: outcome.kind,
-        summary,
-      })
+    ? await rememberCall(
+        deps.memory,
+        conversation.contact,
+        {
+          callId: conversation.sessionId,
+          endedAt,
+          outcome: outcome.kind,
+          summary,
+        },
+        deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {},
+      )
     : undefined;
 
   await deps.sink.record({

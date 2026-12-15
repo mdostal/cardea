@@ -55,6 +55,10 @@ export interface RecallDeps {
   last(contact: ContactRef): Promise<LastConversation | undefined>;
   /** The `memory` numbers as stored now; read once per conversation. */
   settings(): Promise<RecallNumbers>;
+  /** Receptionist id, used to restrict recall when `callers.shared_memory` is off. */
+  receptionistId?: string;
+  /** Returns whether `callers.shared_memory` is enabled (default true per D58). */
+  sharedMemory?: () => Promise<boolean>;
   /** Told when a search was too late or failed. Never what was said or found. */
   skipped?(sessionId: string, why: RecallSkipped): void;
 }
@@ -76,6 +80,8 @@ export async function startRecall(
   const { sessionId, contact } = session;
   if (!mayHoldPrivate(contact)) return undefined;
   const { last_call_max_chars, recall_max_chars, recall_wait_ms } = await deps.settings();
+  const shared = deps.sharedMemory === undefined ? true : await deps.sharedMemory();
+  const sourceFilter = !shared && deps.receptionistId !== undefined ? { sourceReceptionistId: deps.receptionistId } : {};
 
   // Read while the greeting is spoken. Without it the search still runs.
   const last: Promise<{ id: string; item: string } | undefined> =
@@ -141,7 +147,7 @@ export async function startRecall(
         ? Promise.resolve().then(() => {
             wordSettled = { ok: true, hits: [] };
           })
-        : memory.recall(contact, said, { limit: FOUND_MAX, ...exclude }).then(
+        : memory.recall(contact, said, { limit: FOUND_MAX, ...exclude, ...sourceFilter }).then(
             (hits) => {
               wordSettled = { ok: true, hits };
             },
@@ -167,6 +173,7 @@ export async function startRecall(
                 queryVector,
                 limit: FOUND_MAX,
                 ...exclude,
+                ...sourceFilter,
               });
             } catch {
               // Provider down or late: fall back to words alone without failing the turn.

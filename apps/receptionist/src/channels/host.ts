@@ -76,6 +76,10 @@ export interface ConversationHostDeps {
   mentionFirst?(): Promise<boolean>;
   /** The receptionist's memory; the engine reads it, only `finish` writes. */
   memory?: MemoryCapability;
+  /** Receptionist id, used to filter install memory when `callers.shared_memory` is off. */
+  receptionistId?: string;
+  /** Returns whether `callers.shared_memory` is enabled (default true per D58). */
+  sharedMemory?: () => Promise<boolean>;
   /** The search through a caller's earlier conversations, asked before each turn (calls/recall.ts). Absent: none. */
   recall?: RecallDeps;
   clock: Clock;
@@ -265,6 +269,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           protectedTexts: [rules.text],
         },
         ...(deps.memory ? { memory: deps.memory } : {}),
+        ...(deps.receptionistId !== undefined ? { receptionistId: deps.receptionistId } : {}),
+        ...(deps.sharedMemory !== undefined ? { sharedMemory: deps.sharedMemory } : {}),
         finish: {
           summary: { llm: deps.summaryLlm ? await deps.summaryLlm() : noSummaryModel },
           sink: deps.outcomeSink,

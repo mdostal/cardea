@@ -7,6 +7,7 @@ import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTACT_SALT_KEY } from './contact-salt.js';
+import { type InstallMemoryStore, openInstallMemoryStore } from './install-memory-store.js';
 import { MigrationError, migrate } from './migrate.js';
 import { migrateContactIds } from './migrate-contact-ids.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
@@ -26,11 +27,17 @@ export interface ReceptionistStore extends Store {
   readonly slug: Slug;
   /** The install-wide contact salt from `instance.db` (D58). */
   readonly contactSalt?: string;
+  /** The install-wide caller memory store (`<home>/install/memory.db`, D58). */
+  readonly installMemory?: InstallMemoryStore;
+  /** Returns whether `callers.shared_memory` is enabled for this install (default true, D58). */
+  readonly sharedMemory?: () => Promise<boolean>;
 }
 
 export interface ReceptionistStoreOptions {
   /** Overrides the shipped migrations; tests use it to plant a failing migration. */
   migrationsDir?: string;
+  /** Shared install memory handle managed by `ReceptionistStores`; if omitted, one is opened and closed with this store. */
+  installMemory?: InstallMemoryStore;
 }
 
 function exists(path: string): boolean {
@@ -100,6 +107,7 @@ export async function openReceptionistStore(
   if (!exists(path)) throw new StoreOpenError('missing_file', `${path} is missing; restore it from a backup`);
 
   const store = await openStore(path, { applicationId: RECEPTIONIST_APPLICATION_ID });
+  let ownedInstallMemory: InstallMemoryStore | undefined;
   try {
     if ((await readMeta(store, 'receptionist_id')) !== row.id) {
       throw new StoreOpenError(
@@ -114,11 +122,28 @@ export async function openReceptionistStore(
     if ((await readMeta(store, CONTACT_SALT_KEY)) !== undefined) {
       await migrateContactIds({ store, installSalt: registry.contactSalt, dbPath: path });
     }
+    if (opts.installMemory === undefined) {
+      ownedInstallMemory = await openInstallMemoryStore(home, { instanceId: registry.instanceId });
+    }
   } catch (error) {
+    if (ownedInstallMemory !== undefined) await ownedInstallMemory.close();
     await store.close();
     throw error;
   }
-  return { ...store, receptionistId: row.id, slug: parsed.slug, contactSalt: registry.contactSalt };
+  const installMemory = opts.installMemory ?? ownedInstallMemory;
+  const close = async (): Promise<void> => {
+    await store.close();
+    if (ownedInstallMemory !== undefined) await ownedInstallMemory.close();
+  };
+  return {
+    ...store,
+    close,
+    receptionistId: row.id,
+    slug: parsed.slug,
+    contactSalt: registry.contactSalt,
+    sharedMemory: async () => (await registry.installSettings())['callers.shared_memory'] !== 'false',
+    ...(installMemory !== undefined ? { installMemory } : {}),
+  };
 }
 
 /**
@@ -163,6 +188,7 @@ export interface LoadResult {
 /** The lazy map of open receptionist handles: one per slug, opened on first use. */
 export class ReceptionistStores {
   private readonly handles = new Map<Slug, Promise<ReceptionistStore>>();
+  private installMemoryPromise: Promise<InstallMemoryStore> | undefined;
 
   constructor(
     private readonly home: HomePath,
@@ -170,11 +196,25 @@ export class ReceptionistStores {
     private readonly opts: ReceptionistStoreOptions = {},
   ) {}
 
+  /** The shared install memory store for this home, opened lazily on first use. */
+  installMemory(): Promise<InstallMemoryStore> {
+    if (this.opts.installMemory !== undefined) return Promise.resolve(this.opts.installMemory);
+    if (this.installMemoryPromise === undefined) {
+      this.installMemoryPromise = openInstallMemoryStore(this.home, { instanceId: this.registry.instanceId });
+      this.installMemoryPromise.catch(() => {
+        this.installMemoryPromise = undefined;
+      });
+    }
+    return this.installMemoryPromise;
+  }
+
   /** The handle for `slug`, opening it on first use. A failed open is not cached. */
   get(slug: Slug): Promise<ReceptionistStore> {
     let handle = this.handles.get(slug);
     if (handle === undefined) {
-      handle = openReceptionistStore(this.home, slug, this.registry, this.opts);
+      handle = this.installMemory().then((installMemory) =>
+        openReceptionistStore(this.home, slug, this.registry, { ...this.opts, installMemory }),
+      );
       this.handles.set(slug, handle);
       handle.catch(() => this.handles.delete(slug));
     }
@@ -229,6 +269,15 @@ export class ReceptionistStores {
     this.handles.clear();
     for (const handle of await Promise.allSettled(handles)) {
       if (handle.status === 'fulfilled') await handle.value.close();
+    }
+    const installMem = this.installMemoryPromise;
+    this.installMemoryPromise = undefined;
+    if (installMem !== undefined) {
+      try {
+        await (await installMem).close();
+      } catch {
+        // Install memory failed to open or was already closed.
+      }
     }
   }
 }
