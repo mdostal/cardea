@@ -75,8 +75,10 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
     expect(walk(IDENTITY)).toBe('type');
-    expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('adapters.memory');
-    const memory = { ...IDENTITY, type: 'incoming-calls', 'adapters.memory': 'memory.builtin' };
+    expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('storage_destination');
+    const storage = { ...IDENTITY, type: 'incoming-calls', 'storage.adapter': 'storage.local' };
+    expect(walk(storage)).toBe('adapters.memory');
+    const memory = { ...storage, 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('screening');
     const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
