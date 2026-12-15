@@ -72,6 +72,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking.event_type                  none',
         'booking.days_ahead                  14',
         'booking.daily_limit                 10',
+        'booking.notice_hours                4',
         'booking.time_zone                   UTC',
         'capability     adapter         settings',
         'secrets        secrets.local   fixed',

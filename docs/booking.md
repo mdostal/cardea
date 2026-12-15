@@ -15,6 +15,7 @@ cardea settings set <slug> booking.event_type <id>     # nothing is offered unti
 | `booking.event_type` | none | The id of the Cal.com event type |
 | `booking.days_ahead` | 14 | How far ahead times are offered, 1 to 90 |
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
+| `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
 
 `booking.mode` is approval-required: over the API or MCP a change only creates a pending approval.

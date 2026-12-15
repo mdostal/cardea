@@ -27,7 +27,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.dial_in.allowed_countries, meetings.dial_in.settle_seconds, meetings.sync_minutes, ' +
         'meetings.join_before_seconds, meetings.late_join_minutes, meetings.admit_wait_seconds, ' +
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.keep_days, ' +
-        'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.time_zone\n',
+        'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone\n',
     );
     // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
     expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(
