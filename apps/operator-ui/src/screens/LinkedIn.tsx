@@ -124,7 +124,7 @@ function PasteForm({ slug }: { slug: string }) {
             name="profile"
             required
             maxLength={2048}
-            placeholder="https://www.linkedin.com/in/example-person/"
+            placeholder="linkedin.com/in/example-person"
             disabled={busy}
           />
         </label>
