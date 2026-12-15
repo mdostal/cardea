@@ -24,8 +24,11 @@ function harness(label: string, hold = false) {
       return { audio: Buffer.from(text), format: 'wav' };
     },
   };
-  const waiting = Promise.withResolvers<void>();
-  const close = vi.fn(async () => waiting.resolve());
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const close = vi.fn(async () => release());
   const locator = (name: RegExp) => ({
     first() {
       return this;
@@ -43,7 +46,7 @@ function harness(label: string, hold = false) {
       return label;
     },
     async waitFor() {
-      if (hold && name.test('Leave call')) await waiting.promise;
+      if (hold && name.test('Leave call')) await waiting;
     },
   });
   const page = {
