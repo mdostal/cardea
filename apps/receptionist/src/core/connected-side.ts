@@ -136,6 +136,7 @@ export function createConnectedSide(deps: ConnectedSideDeps): ConnectedSide {
         if (bySlug.has(slug)) continue;
         const pairing = deps.live.pairing?.(slug);
         const channels = createConnectedChannels({
+          runtime: deps.runtime,
           slug,
           registry: deps.registry,
           read: () => deps.read(slug),
