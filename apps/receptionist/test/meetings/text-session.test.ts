@@ -34,7 +34,14 @@ describe('shared text session (J3.127)', () => {
       },
     };
 
-    const session = startTextSession({ media, conversation, contact, timers: clock });
+    const speakers: string[] = [];
+    const session = startTextSession({
+      media,
+      conversation,
+      contact,
+      timers: clock,
+      onSpeech: (_, who) => speakers.push(who),
+    });
     expect(session.runtimeId).toBe(MEETING_TEXT_RUNTIME_ID);
     await session.announced;
     expect(media.spoken).toEqual(['Hello, AI assistant here.']);
@@ -49,6 +56,7 @@ describe('shared text session (J3.127)', () => {
       'Reply to: Second utterance',
     ]);
 
+    expect(speakers).toEqual(['agent', 'none', 'caller', 'caller', 'agent', 'agent', 'none']);
     // Speech in progress is interrupted when a participant speaks.
     media.holdSpeech = true;
     media.hear('Trigger long speech');

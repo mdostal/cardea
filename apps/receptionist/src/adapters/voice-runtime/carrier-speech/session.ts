@@ -135,6 +135,8 @@ export function createRelaySession(
   /** When the line the carrier is speaking should be over; the carrier does not say when it is. */
   let speakingUntil = opts.clock.now() + speechMs(conversation.openingLine ?? '');
 
+  let speaking = Boolean(conversation.openingLine);
+  let listening = false;
   let resolveDone: (end: RelayEnd) => void = () => {};
   const done = new Promise<RelayEnd>((resolve) => {
     resolveDone = resolve;
@@ -177,6 +179,8 @@ export function createRelaySession(
   /** Sends one line to be spoken and counts the time that takes: a line waits for the one before it. */
   const say = (line: string, last: boolean): void => {
     send(textMessage(line, { last, interruptible: opts.interruptible }));
+    speaking = true;
+    listening = false;
     speakingUntil = Math.max(speakingUntil, opts.clock.now()) + speechMs(line);
   };
 
@@ -242,10 +246,15 @@ export function createRelaySession(
         if (message.voicePrompt.trim() === '') return;
         // An unfinished prompt says only that the caller is talking; a turn starts on the final one.
         if (!message.last) {
+          if (!listening) emit({ type: 'speech', speaker: 'caller' });
+          listening = true;
+          speaking = false;
           conversation.noteActivity?.();
           return;
         }
         // The caller has had their say, so the line before it is over, however long it was guessed to be.
+        speaking = false;
+        listening = false;
         speakingUntil = opts.clock.now();
         enqueue(partyTurn('text', { type: 'text', text: message.voicePrompt, origin: 'party' }));
         return;
@@ -263,6 +272,8 @@ export function createRelaySession(
       case 'interrupt':
         inFlight?.abort();
         speakingUntil = opts.clock.now();
+        speaking = false;
+        listening = true;
         conversation.noteInterrupted?.(message.utteranceUntilInterrupt);
         emit({ type: 'barge_in', heardText: message.utteranceUntilInterrupt });
         return;
@@ -278,6 +289,10 @@ export function createRelaySession(
     const handle = opts.timers.setInterval(() => {
       if (ended) return;
       if (opts.clock.now() < speakingUntil) conversation.noteActivity?.();
+      else if (speaking) {
+        speaking = false;
+        emit({ type: 'speech', speaker: 'none' });
+      }
       const verdict = conversation.tick();
       if (verdict && (verdict.verdict === 'end' || verdict.verdict === 'handoff')) {
         const line = conversation.outcome()?.finalLine;

@@ -7,6 +7,7 @@ import { defaultCharacterDir } from '../../character/default.js';
 import { CHARACTER_STATES, validateCharacterFolder } from '../../character/format.js';
 import { importCharacterFromFolder, readInstalledCharacter, removeInstalledCharacter } from '../../character/store.js';
 import { untrusted } from '../../control/untrusted.js';
+import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
 import { characterRefreshOperation } from './character-refresh.js';
 
 export { characterRefreshOperation };
@@ -214,6 +215,8 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
 };
 
 export const CHARACTER_OPERATIONS = [
+  characterGalleryOperation,
+  characterPlaceOperation,
   characterRefreshOperation,
   characterShowOperation,
   characterValidateOperation,

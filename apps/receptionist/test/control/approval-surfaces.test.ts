@@ -58,6 +58,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "character.place",
+          "when": "always",
+        },
+        {
           "operation": "character.refresh",
           "when": "always",
         },

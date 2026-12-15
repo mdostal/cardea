@@ -44,11 +44,15 @@ describe('a typed test conversation in the running service', () => {
     expect(JSON.stringify(said.body.untrusted)).toContain('Thank you, Riley.');
 
     const during = await p.events(id);
-    expect(during.events.map((e) => [e.type, e.data.turn])).toEqual([
+    expect(during.events.map((e) => [e.type, e.type === 'character.state' ? e.data.state : e.data.turn])).toEqual([
       ['session.started', undefined],
+      ['character.state', 'idle'],
       ['reply.spoken', 0],
+      ['character.state', 'speaking'],
       ['turn.heard', 1],
+      ['character.state', 'thinking'],
       ['reply.spoken', 1],
+      ['character.state', 'speaking'],
     ]);
     // The opening line the operation returned is the one in the transcript.
     const greeting = JSON.stringify(started.body.untrusted).match(/"(Hello[^"]+|[^"]{30,})"/)?.[1] ?? 'no greeting';

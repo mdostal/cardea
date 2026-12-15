@@ -1,13 +1,26 @@
 // Per-receptionist character storage under `<home>/receptionists/<slug>/character/` (s9-character-format, D65).
 // Copies validated files on import so later edits to the source folder do nothing until imported again.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { CharacterSourceMeta } from '../contracts/character.js';
 import type { HomePath } from '../home/resolve.js';
 import { containedReceptionistDir, parseSlug } from '../store/slug.js';
 import {
+  CHARACTER_STATES,
   type CharacterManifest,
+  type CharacterState,
   type CharacterValidationIssue,
+  fallbackStatesOf,
   type OptionalCharacterState,
   type ValidatedImage,
   validateCharacterFolder,
@@ -102,11 +115,15 @@ export function importCharacterFromFolder(
 }
 
 /** Reads the installed character of `slug`, or returns `null` if none is installed. */
-export function readInstalledCharacter(home: HomePath, slug: string): InstalledCharacter | null {
+export function readInstalledCharacter(
+  home: HomePath,
+  slug: string,
+  onImage?: (id: string, bytes: Buffer) => void,
+): InstalledCharacter | null {
   const dir = characterDirOf(home, slug);
-  if (!existsSync(dir)) return null;
+  if (!existsSync(dir) || !lstatSync(dir).isDirectory()) return null;
 
-  const validation = validateCharacterFolder(dir);
+  const validation = validateCharacterFolder(dir, onImage);
   if (!validation.ok) return null;
 
   let source: CharacterSourceMeta = {
@@ -117,7 +134,16 @@ export function readInstalledCharacter(home: HomePath, slug: string): InstalledC
   const metaPath = join(dir, SOURCE_META_FILE);
   if (existsSync(metaPath)) {
     try {
-      const parsed = JSON.parse(readFileSync(metaPath, 'utf8')) as Partial<CharacterSourceMeta>;
+      const parsed = JSON.parse(readFileSync(metaPath, 'utf8')) as Partial<CharacterSourceMeta> & {
+        placements?: Partial<Record<CharacterState, string>>;
+      };
+      // Only IDs of images validated in this import can override a state.
+      for (const state of CHARACTER_STATES) {
+        const id = parsed.placements?.[state];
+        if (!id) continue;
+        const image = validation.images.find((i) => i.id === id);
+        if (image) validation.manifest.states[state] = image.path;
+      }
       if (typeof parsed.adapter === 'string' && typeof parsed.source === 'string') {
         source = {
           adapter: parsed.adapter,
@@ -133,7 +159,7 @@ export function readInstalledCharacter(home: HomePath, slug: string): InstalledC
   return {
     dir,
     manifest: validation.manifest,
-    fallbacks: validation.fallbacks,
+    fallbacks: fallbackStatesOf(validation.manifest),
     images: validation.images,
     defaultBackground: validation.defaultBackground,
     source,
@@ -146,4 +172,23 @@ export function removeInstalledCharacter(home: HomePath, slug: string): { remove
   if (!existsSync(dir)) return { removed: false };
   rmSync(dir, { recursive: true, force: true });
   return { removed: true };
+}
+
+/** Keep the original manifest intact so even a displaced idle image stays available. */
+export function placeImage(character: InstalledCharacter, state: CharacterState, image: string): boolean {
+  if (!character.images.some((i) => i.id === image)) return false;
+  const placements: Partial<Record<CharacterState, string>> = {};
+  for (const key of CHARACTER_STATES) {
+    const current = character.images.find((i) => i.path === character.manifest.states[key]);
+    if (current) placements[key] = current.id;
+  }
+  placements[state] = image;
+  const temp = join(character.dir, `.placements-${randomUUID()}`);
+  try {
+    writeFileSync(temp, JSON.stringify({ ...character.source, placements }), { flag: 'wx', mode: FILE_MODE });
+    renameSync(temp, join(character.dir, SOURCE_META_FILE));
+  } finally {
+    rmSync(temp, { force: true });
+  }
+  return true;
 }

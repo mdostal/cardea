@@ -1,4 +1,5 @@
 // `cardea character ...`: thin wrappers over the character operations (s9-character-format, D27).
+
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
@@ -8,6 +9,7 @@ import {
   characterShowOperation,
   characterValidateOperation,
 } from '../../operations/ops/character.js';
+import { characterGalleryOperation, characterPlaceOperation } from '../../operations/ops/character-images.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const folderArg = { name: 'folder', field: 'folder', description: 'path to the character folder' } as const;
@@ -15,6 +17,17 @@ const folderArg = { name: 'folder', field: 'folder', description: 'path to the c
 export function registerCommands(program: Command): void {
   const group = characterShowOperation.name.split('.')[0] ?? 'characters';
   const character = program.command(group).description('Validate, show, import and remove receptionist characters.');
+  const image = { flags: '--image <id>', field: 'image', description: 'image ID from character gallery' };
+  registerOperationCommand(character, characterGalleryOperation, {
+    name: 'gallery',
+    arguments: [slug],
+    options: [image],
+  });
+  registerOperationCommand(character, characterPlaceOperation, {
+    name: 'place',
+    arguments: [slug, { name: 'state', field: 'state', description: 'conversation state' }],
+    options: [image],
+  });
   registerOperationCommand(character, characterShowOperation, { name: 'show', arguments: [slug] });
   registerOperationCommand(character, characterRefreshOperation, { name: 'refresh', arguments: [slug] });
   registerOperationCommand(character, characterValidateOperation, { name: 'validate', arguments: [folderArg] });

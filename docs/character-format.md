@@ -95,3 +95,13 @@ In the interactive setup wizard choose `character.flayr`. Open API keys at flayr
 The importer uses only GET requests. The approved hero becomes idle. Up to 32 approved expressions are listed in the optional `expressions` array as relative image paths, initially unassigned. Cardea checks them like state images. It skips unusable expressions and refuses an import without a usable hero. Downloads require an HTTPS hostname resolving to a public address and never follow redirects. The first four palette colors map to primary, accent, background and foreground in that order.
 
 Run `cardea character refresh <slug>` to review changes. API and MCP callers can request `character.refresh` with a slug. A person runs `cardea approve <id>` to see the changes and decide. The terminal reads the character again on confirmation and refuses to apply if the reviewed content changed. Remote clients can read the imported name and source under `untrusted` through `character.show`.
+
+## Conversation states and placements (PANT-2672)
+
+The operator stream carries `character.state` with `data.state` for each live session. Caller speech or interruption gives listening, a received turn gives thinking, and a reply or agent audio gives speaking. Silence returns to idle. Forwarding or a completed booking gives pleased, a refusal or no-fit gives sorry, and asking again gives confused. The last state is goodbye before the session closes. Only typed signals count. Transcripts never select a state.
+
+An expression covers ordinary activity for 1,200 ms, then the latest activity resumes. A new expression or the end of the session takes priority. Set `CARDEA_EXPRESSION_MS` to 100–10000 milliseconds at service startup to change the hold. This process-wide stream timer is excluded from runtime operations (D27). It is fixed when the shared event bus starts.
+
+Open **Character** in the operator UI to preview an imported image for any state. Request a change, run the displayed `cardea approve <id>` in the terminal, then reload images. Until approved, only the preview changes. Unassigned states follow idle, including after idle changes.
+
+The CLI equivalents are `cardea character gallery <slug>` and `cardea character place <slug> <state> --image <id>`. API and MCP operations are `character.gallery` (slug, optional image ID for a data URL) and `character.place` (slug, state, image ID). The latter queues an approval. IDs bind the validated relative path and bytes, so replacing the file invalidates an old choice. Placements live with the import metadata. A new import replaces them.

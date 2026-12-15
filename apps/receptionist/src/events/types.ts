@@ -8,7 +8,9 @@
 // `untrusted` as `{ text, source, truncated }`, stripped of control and
 // bidirectional characters and capped (D41). `dataSchemaFindings` enforces
 // the rule on every schema below and a test runs it at build time.
+
 import { z } from 'zod';
+import { CHARACTER_STATES } from '../character/format.js';
 import {
   type JoinFailure,
   JoinFailureSchema,
@@ -117,6 +119,14 @@ const by = z.enum(['model', 'operator']);
  * Schemas are strict: an unknown field is rejected.
  */
 export const EVENT_SCHEMAS = {
+  'conversation.signal': {
+    data: z.strictObject({ signal: z.enum(['booked', 'ask_again', 'refused']) }),
+    untrusted: untrusted({}),
+  },
+  'character.state': {
+    data: z.strictObject({ state: z.enum(CHARACTER_STATES) }),
+    untrusted: untrusted({}),
+  },
   'session.started': {
     data: z.strictObject({
       contactId: eventId(),
@@ -171,7 +181,7 @@ export const EVENT_SCHEMAS = {
   },
   'runtime.signal': {
     data: z.strictObject({
-      signal: z.enum(['first_audio', 'barge_in', 'silence', 'ended']),
+      signal: z.enum(['caller_speaking', 'agent_speaking', 'first_audio', 'barge_in', 'silence', 'ended']),
       ms: z.number().nonnegative().optional(),
       endedBy: z.enum(['caller', 'engine', 'carrier', 'error']).optional(),
     }),
