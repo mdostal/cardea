@@ -239,7 +239,7 @@ export const NO_ADAPTER = 'none';
 const opaqueId = z.uuid();
 
 /** A record or adapter id (a call, message, runtime or model id): no spaces, no free text. */
-const typedId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
+const typedId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/);
 
 /** A derived contact id: a hash, never an address. */
 const contactIdField = z.string().regex(/^ct_[0-9a-f]{24}$/);

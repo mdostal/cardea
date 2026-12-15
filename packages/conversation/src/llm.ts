@@ -59,6 +59,8 @@ export class LlmError extends Error {
 /** A model provider behind Cardea's own port (D33). `generate` throws `LlmError` only. */
 export interface LlmAdapter {
   readonly id: string;
+  /** The model name this adapter was created with, when it names one. */
+  readonly model?: string;
   generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>>;
   /**
    * Gets a model that has to be loaded ready to answer, so the first turn does not wait for it.

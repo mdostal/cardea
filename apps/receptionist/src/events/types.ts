@@ -55,7 +55,7 @@ export function untrustedText(text: string, source: UntrustedSource): UntrustedT
  * The shape of an id in `data`: no spaces, no free text. The pattern object
  * is shared so `dataSchemaFindings` can tell an id from a free-text string.
  */
-export const EVENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
+export const EVENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/;
 
 /** An id field: the only string a `data` schema may declare besides enums and literals. */
 export const eventId = () => z.string().regex(EVENT_ID_PATTERN);

@@ -404,7 +404,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         },
         async llm() {
           const model = await storedModel();
-          modelId = model.id;
+          modelId = modelIdOf(model);
           warmUp(model);
           return model;
         },
@@ -579,6 +579,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     await close().catch(() => undefined);
     throw error;
   }
+}
+
+function modelIdOf(adapter: Pick<LlmAdapter, 'id' | 'model'>): string {
+  const name = adapter.model?.trim();
+  if (!name) return adapter.id;
+  return name.startsWith(`${adapter.id}/`) ? name : `${adapter.id}/${name}`;
 }
 
 function randomSuffix(): string {
