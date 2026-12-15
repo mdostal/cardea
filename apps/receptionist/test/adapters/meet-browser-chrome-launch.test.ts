@@ -16,3 +16,11 @@ it('S10.01 uses stable Chrome, a private transport and one persistent profile pe
   ]);
   expect(launchOptions('/other', BINARY).args[0]).toBe('--user-data-dir=/other/chrome');
 });
+
+it('S10.01 excludes a debugging port, test mode, headless mode and sandbox overrides', () => {
+  const switches = launchOptions('/desk', BINARY).args.map((arg) => arg.split('=', 1)[0]);
+  expect(switches).toContain('--remote-debugging-pipe');
+  for (const forbidden of ['--remote-debugging-port', '--test-type', '--headless', '--no-sandbox']) {
+    expect(switches).not.toContain(forbidden);
+  }
+});
