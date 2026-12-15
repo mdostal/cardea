@@ -22,7 +22,11 @@ describe('stored call model_id (PANT-2604)', () => {
       ...googleLlm,
       create: async (_scope: unknown, settings: unknown) => {
         const { model } = googleLlm.settingsSchema.parse(settings);
-        return llmOverModel('google', model, mockModel(JSON.stringify({ say: 'Thank you, Riley.', action: null }), model));
+        return llmOverModel(
+          'google',
+          model,
+          mockModel(JSON.stringify({ say: 'Thank you, Riley.', action: null }), model),
+        );
       },
     };
 
