@@ -109,10 +109,8 @@ export function createAccountsProvider(deps: AccountsProviderDeps): AccountsProv
         const value = await deps.memory.get(key, { contact });
         if (value === undefined) continue;
         const rendered = renderValue(value);
-        if (settings.knowledge) {
-          if (!protect) continue;
-          protect(rendered);
-        }
+        if (!protect) continue;
+        protect(rendered);
         const line = `${key}: ${rendered}`;
         if (total + 1 + line.length > ACCOUNTS_MAX_CHARS) {
           const remaining = ACCOUNTS_MAX_CHARS - total - 1;

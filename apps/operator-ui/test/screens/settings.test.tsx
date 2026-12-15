@@ -21,6 +21,7 @@ describe('UI.79 settings', () => {
         ok({
           receptionist: SLUG,
           revision: 3,
+          knowledge_entries: [{ id: 'delivery', level: 'dispatch' }],
           settings: Object.entries(values).map(([setting, value]) => ({ setting, value })),
           adapters: [{ capability: 'cap-one', adapter: 'cap-one.sample', settings: '{}' }],
         }),
@@ -47,6 +48,8 @@ describe('UI.79 settings', () => {
     const shown = (name: string) => row(name).querySelector('[data-value]')?.textContent;
     await waitFor(() => expect(row('brand')).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
+    expect(screen.getByText('delivery').parentElement?.textContent).toContain('dispatch');
+    expect(isProtected('knowledge.levels')).toBe(true);
     // Groups from `settings.show`.
     expect([...container.querySelectorAll('[data-group]')].map((group) => group.getAttribute('data-group'))).toEqual([
       'receptionist',

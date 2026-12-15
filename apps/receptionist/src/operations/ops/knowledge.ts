@@ -141,7 +141,8 @@ export const knowledgeAddOperation: Operation<typeof addInput, typeof entryResul
     scriptable: false,
   },
   async handler(ctx, input) {
-    if (input.public || input.level !== undefined) requireTerminalApproval(ctx, 'Making an entry public');
+    if (input.public || input.level !== undefined)
+      requireTerminalApproval(ctx, input.level ? 'Assigning a knowledge level' : 'Making an entry public');
     return withKnowledge(ctx, input.slug, async (knowledge) => ({
       entry: present(
         await knowledge.addEntry({
@@ -198,7 +199,7 @@ export const knowledgeUpdateOperation: Operation<typeof updateInput, typeof entr
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   approvalRequiredWhen: madePublic,
-  approvalRequiredWhenLabel: 'public=true or level assigned',
+  approvalRequiredWhenLabel: 'public=true',
   scopes: ['write'],
   mutates: true,
   confirm: {

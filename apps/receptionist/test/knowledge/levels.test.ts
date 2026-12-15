@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createAccountsProvider } from '../../src/answers/accounts-provider.js';
 import { hostScriptedLines } from '../../src/channels/host.js';
 import { defaults } from '../../src/knowledge/catalogue.js';
 import { levelSearchFor, publicKnowledgeFor } from '../../src/knowledge/public-knowledge.js';
@@ -35,6 +36,31 @@ describe('D58 knowledge boundaries', () => {
     expect(JSON.stringify(run.model.requests)).not.toContain(note);
     expect(run.memory.flat()).toEqual([]);
     expect(await a.knowledge.reader().list()).toEqual([]);
+  });
+  it('checks the role grant before the account lookup and protects returned values', async () => {
+    const reads: string[] = [];
+    const levels: string[] = [];
+    const account = createAccountsProvider({
+      settings: async () => ({
+        type: 'internal-call-centre',
+        level: 'responding',
+        knowledge: { levels },
+        response_rules: { may_respond: true, accounts: { version: 1, min_assurance: 'verified', keys: ['plan'] } },
+      }),
+      memory: {
+        get: async (key) => {
+          reads.push(key);
+          return 'Amberstone';
+        },
+      },
+    });
+    const contact = { contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa', assurance: 'verified' } as const;
+    const protectedValues = new Set<string>();
+    expect(await account.contextFor(contact, (t) => protectedValues.add(t))).toEqual([]);
+    expect(reads).toEqual([]);
+    levels.push('role');
+    expect(await account.contextFor(contact, (t) => protectedValues.add(t))).toHaveLength(1);
+    expect(protectedValues.has('Amberstone')).toBe(true);
   });
   it('S8.21 refuses quoted judgement, including short quotes', async () => {
     for (const body of [note, 'Amberstone']) {
