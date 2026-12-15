@@ -106,10 +106,18 @@ export function fakeGmail() {
   };
 }
 
+function latch() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 // Advance exactly one 30-second interval per fake mailbox change.
 export function intervals() {
-  let step = Promise.withResolvers<void>();
-  let ready = Promise.withResolvers<void>();
+  let step = latch();
+  let ready = latch();
   return {
     wait(signal: AbortSignal) {
       const next = step;
@@ -120,8 +128,8 @@ export function intervals() {
     first: ready.promise,
     advance() {
       const before = step;
-      step = Promise.withResolvers<void>();
-      ready = Promise.withResolvers<void>();
+      step = latch();
+      ready = latch();
       before.resolve();
       return ready.promise;
     },
