@@ -18,7 +18,7 @@ const failed = () =>
   new NumbersError('unavailable', 'Plivo could not confirm this operation. Check the account before retrying.');
 export function plivoNumbers(id: string, token: string): NumbersAdapter {
   if (!/^[a-zA-Z0-9_-]+$/.test(id) || !token) throw new NumbersError('auth', 'Check the Plivo Auth ID and token.');
-  const authorization = 'Basic ' + Buffer.from(id + ':' + token).toString('base64');
+  const authorization = `Basic ${Buffer.from(`${id}:${token}`).toString('base64')}`;
   async function request<T>(path: string, schema: z.ZodType<T>, body?: Record<string, string>): Promise<T> {
     try {
       const response = await fetch(`https://api.plivo.com/v1/Account/${id}/${path}`, {
@@ -70,13 +70,13 @@ export function plivoNumbers(id: string, token: string): NumbersAdapter {
         limit: String(limit),
         ...(pattern ? { pattern } : {}),
       });
-      const result = await request('PhoneNumber/?' + params, page);
+      const result = await request(`PhoneNumber/?${params}`, page);
       return result.objects
         .filter((r) => r.voice_enabled === true)
         .slice(0, limit)
         .map((r) => ({
-          offerId: '+' + r.number,
-          e164: '+' + r.number,
+          offerId: `+${r.number}`,
+          e164: `+${r.number}`,
           capabilities: { voice: true },
           ...(r.city ? { locality: r.city } : {}),
           ...(r.monthly_rental_rate ? { monthlyPrice: { currency: 'USD', amount: r.monthly_rental_rate } } : {}),
@@ -85,9 +85,9 @@ export function plivoNumbers(id: string, token: string): NumbersAdapter {
     async list() {
       const owned: OwnedNumber[] = [];
       for (let offset = 0; offset < 10000; offset += 20) {
-        const result = await request('Number/?limit=20&offset=' + offset, page);
+        const result = await request(`Number/?limit=20&offset=${offset}`, page);
         for (const r of result.objects)
-          if (r.voice_enabled !== false) owned.push({ numberId: r.number, e164: '+' + r.number });
+          if (r.voice_enabled !== false) owned.push({ numberId: r.number, e164: `+${r.number}` });
         if (!result.meta?.next) return owned;
       }
       throw failed();
@@ -96,13 +96,13 @@ export function plivoNumbers(id: string, token: string): NumbersAdapter {
       if (!/^\+[1-9]\d{1,14}$/.test(offer) || confirmation?.e164 !== offer)
         throw new NumbersError('confirmation', 'Type the exact Plivo offer number to confirm.');
       const numberId = offer.slice(1);
-      await request('PhoneNumber/' + numberId + '/', z.object({ status: z.literal('fulfilled') }), {});
+      await request(`PhoneNumber/${numberId}/`, z.object({ status: z.literal('fulfilled') }), {});
       return { numberId, e164: offer };
     },
     async bind(numberId, b) {
       if (!digits.test(numberId) || !b.voiceUrl.startsWith('https://'))
         throw new NumbersError('invalid', 'Check the Plivo number and public HTTPS address.');
-      const path = 'Number/' + numberId + '/';
+      const path = `Number/${numberId}/`;
       const current = await request(path, z.object({ application: z.string().nullish() }));
       const app = current.application?.match(/(?:^|\/Application\/)(\d+)\/?$/)?.[1];
       // Stable per route and number, including when the tunnel hostname changes.
@@ -118,7 +118,7 @@ export function plivoNumbers(id: string, token: string): NumbersAdapter {
         ...(b.statusUrl ? { hangup_url: b.statusUrl, hangup_method: 'POST' } : {}),
       };
       if (app) {
-        const appPath = 'Application/' + app + '/';
+        const appPath = `Application/${app}/`;
         const active = await request(appPath, z.record(z.string(), z.unknown()));
         if (active.app_name === name) {
           if (!Object.entries(settings).every(([k, v]) => active[k] === v))

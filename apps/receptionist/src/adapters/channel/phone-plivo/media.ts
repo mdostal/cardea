@@ -33,7 +33,7 @@ export function deepgram(key: string): Speech {
           if (result.type !== 'Results') return;
           const text = result.channel.alternatives[0].transcript;
           if (typeof text !== 'string') return fail();
-          if (result.is_final) phrase = (phrase + ' ' + text).trim();
+          if (result.is_final) phrase = `${phrase} ${text}`.trim();
           if (phrase.length > 3000) return fail();
           if (result.speech_final && phrase) {
             receive(phrase, true);

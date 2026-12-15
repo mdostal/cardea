@@ -28,7 +28,7 @@ export const numbersPlivo: AdapterDescriptor<'numbers'> = {
   async doctor(ctx) {
     for (const { name } of fields)
       if (!(await ctx.hasSecret(name)))
-        return [{ level: 'fail', message: 'Missing Plivo ' + name, fix: 'Run the Plivo account step in setup.' }];
+        return [{ level: 'fail', message: `Missing Plivo ${name}`, fix: 'Run the Plivo account step in setup.' }];
     return [{ level: 'ok', message: 'Plivo credentials are set (offline check).' }];
   },
   async create(scope, settings) {

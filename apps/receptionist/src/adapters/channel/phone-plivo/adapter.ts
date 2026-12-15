@@ -63,7 +63,7 @@ const busy = xml('<Hangup reason="busy"/>');
 const hangup = xml('<Hangup/>');
 const refused = { status: 403 };
 const international = (value: string | null) =>
-  value && /^\+?[1-9]\d{1,14}$/.test(value) ? '+' + value.replace(/^\+/, '') : '';
+  value && /^\+?[1-9]\d{1,14}$/.test(value) ? `+${value.replace(/^\+/, '')}` : '';
 const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
 
 async function connect(call: Call, socket: PublicSocket, streamId: string) {
@@ -307,7 +307,7 @@ export function plivoChannel(
     },
     async forwardNow(session, targetId, opts) {
       const call = bySession(session);
-      if (!call || call.phase !== 'talking' || !(await wiring.forwardTargets.resolve(targetId)))
+      if (call?.phase !== 'talking' || !(await wiring.forwardTargets.resolve(targetId)))
         throw new Error('No live Plivo call or configured target');
       call.operator = targetId;
       await wiring.runtime.handOff(session, targetId, opts);
