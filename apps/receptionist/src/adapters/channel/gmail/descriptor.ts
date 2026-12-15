@@ -41,6 +41,7 @@ export async function createGmail(
   wait?: MailboxContext['wait'],
 ) {
   if (!ctx?.mailbox || !scope.storage) throw new Error('Gmail requires mailbox storage');
+  if (!ctx.stayOut) throw new Error('Gmail requires an outreach guard');
   const stop = new AbortController();
   const s = GmailSettings.parse(settings);
   let runner: TextChannel;
@@ -48,6 +49,7 @@ export async function createGmail(
     ...ctx,
     wait,
     mailbox: ctx.mailbox,
+    stayOut: ctx.stayOut,
     resume: (id) => runner.resumeHeldReply?.(id),
     settled: () => runner.settled(),
   });

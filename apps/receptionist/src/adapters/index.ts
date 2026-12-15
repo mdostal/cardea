@@ -30,6 +30,7 @@ import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
+import { bothOutreach, heyreach, instantly } from './outreach-check.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
@@ -86,6 +87,9 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   livekitRuntimeDescriptor(),
   translationLlmDescriptor,
   circleback,
+  instantly,
+  heyreach,
+  bothOutreach,
   calendarIcsFeedDescriptor(),
   calendarCalcomDescriptor(),
   calendarCaldavDescriptor(),

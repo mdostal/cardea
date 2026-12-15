@@ -44,6 +44,7 @@ export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
 export interface ChannelContext
   extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
+  stayOut?(person: string, thread: string): Promise<boolean>;
   mailbox?: {
     hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
     finish(id: string, sent: boolean): Promise<void>;

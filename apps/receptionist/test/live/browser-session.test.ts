@@ -214,6 +214,8 @@ describe('a browser signed in with a pairing code', () => {
       'numbers.bind',
       'numbers.buy',
       'numbers.search',
+      'outreach.mark',
+      'outreach.unmark',
       'receptionist.backup',
       'receptionist.release',
       'receptionist.remove',

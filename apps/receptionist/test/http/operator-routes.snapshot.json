@@ -82,6 +82,8 @@
   { "method": "POST", "url": "/api/v1/operations/numbers.bind" },
   { "method": "POST", "url": "/api/v1/operations/numbers.buy" },
   { "method": "POST", "url": "/api/v1/operations/numbers.search" },
+  { "method": "POST", "url": "/api/v1/operations/outreach.mark" },
+  { "method": "POST", "url": "/api/v1/operations/outreach.unmark" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.add" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.backup" },
   { "method": "POST", "url": "/api/v1/operations/receptionist.list" },

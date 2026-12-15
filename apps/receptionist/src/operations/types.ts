@@ -503,6 +503,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
 }
 
 export interface RepliesServices {
+  skipped?: import('../replies/service.js').RepliesService['skipped'];
   list(
     home: HomePath,
     slug: Slug,

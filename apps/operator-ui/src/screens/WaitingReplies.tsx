@@ -2,7 +2,13 @@
 // the operator, shows the draft and the conversation as plain text (never HTML), and lets the
 // operator approve, edit, or drop each held reply.
 import { useCallback, useEffect, useState } from 'react';
-import { type HeldReplyConversationLine, type HeldReplyRow, type Untrusted, untrustedAt } from '../api/operations';
+import {
+  type HeldReplyConversationLine,
+  type HeldReplyRow,
+  type SkippedThread,
+  type Untrusted,
+  untrustedAt,
+} from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -11,7 +17,10 @@ import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 import { ManualSend, replyText } from './LinkedIn';
 
-type Loaded = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; replies: HeldReplyRow[] };
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'ready'; replies: HeldReplyRow[]; skipped: (SkippedThread & { thread: string })[] };
 
 interface Detail {
   reply: HeldReplyRow;
@@ -40,6 +49,10 @@ export function WaitingReplies() {
         }
         setLoaded({
           kind: 'ready',
+          skipped: (res.data.skipped ?? []).map((row, i) => ({
+            ...row,
+            thread: untrustedAt(res.untrusted, `skipped[${i}].thread`)?.text ?? '',
+          })),
           replies: res.data.replies.map((row, i) => ({
             ...row,
             draft_text: replyText(res.untrusted, `replies[${i}]`)?.text ?? '',
@@ -162,6 +175,28 @@ export function WaitingReplies() {
         <p className="muted">Draft replies held for your approval before anything is sent.</p>
       </header>
 
+      {loaded.kind === 'ready' && loaded.skipped.length > 0 && (
+        <section aria-label="Skipped threads">
+          <h2>Skipped threads</h2>
+          <ul className="record-list">
+            {loaded.skipped.map((row) => (
+              <li key={row.channel + row.thread}>
+                <strong>{row.channel === 'channel.gmail' ? 'Gmail' : 'LinkedIn'}</strong> · {when(row.checked_at)}
+                <p>
+                  {
+                    {
+                      marked: 'Another tool marked this person for outreach.',
+                      campaign: 'This person is in an outreach campaign.',
+                      unknown: 'Cardea could not verify campaign membership.',
+                    }[row.reason]
+                  }
+                </p>
+                <UntrustedText source="party" label="Thread" text={row.thread} inline />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {notice && <StatusLine tone="ok">{notice}</StatusLine>}
       {loaded.kind === 'loading' && <StatusLine tone="warn">Loading waiting replies...</StatusLine>}
       {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}

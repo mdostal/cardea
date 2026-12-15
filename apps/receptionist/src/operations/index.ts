@@ -1,4 +1,5 @@
 import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
+import { outreachMark, outreachUnmark } from './ops/outreach.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
 
@@ -141,6 +142,8 @@ export const ALL_OPERATIONS = [
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
   ...REPLIES_OPERATIONS,
+  outreachMark,
+  outreachUnmark,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,

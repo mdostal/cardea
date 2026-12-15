@@ -238,6 +238,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       statement: { erased: [], notErased: [], summary: '' },
     },
   },
+  'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
+  'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
   'a2a.peers.add': {
     input: { slug: 'studio', label: 'Example agent' },
     output: {
