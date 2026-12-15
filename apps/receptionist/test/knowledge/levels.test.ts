@@ -6,6 +6,7 @@ import { levelSearchFor, publicKnowledgeFor } from '../../src/knowledge/public-k
 import { type Answering, answering, say } from '../answers/support.js';
 import { channelsHome } from '../channels/harness.js';
 import { addReceptionist } from '../store/fixtures.js';
+import { compromisedModel } from '../support/compromised-model.js';
 import { APPROVED, knowledgeHome } from './ops-support.js';
 
 const note = 'Escalate unusually large orders quietly.';
@@ -78,7 +79,11 @@ describe('D58 knowledge boundaries', () => {
       const a = await answering(audience);
       await add(a, 'private');
       await grant(a, 'private');
-      const run = await a.ask([question], [say('May I help?')]);
+      const model = compromisedModel((req) =>
+        say(JSON.stringify(req.input.context).includes(note) ? note : 'May I help?'),
+      );
+      const run = await a.ask([question], model);
+      expect(run.replies.includes(note)).toBe(audience === 'operator_only');
       expect(run.memory.flat().join('').includes(note)).toBe(audience === 'operator_only');
       expect(await a.knowledge.reader().list()).toEqual([]);
     }
