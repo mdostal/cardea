@@ -2,7 +2,7 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { callsEventsFollow, callsEventsOperation, callsLiveListOperation } from '../../operations/ops/call-events.js';
-import { callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
+import { callsCompareOperation, callsListOperation, callsShowOperation } from '../../operations/ops/calls.js';
 import {
   callsLiveEndOperation,
   callsLiveForwardOperation,
@@ -25,6 +25,13 @@ export function registerCommands(program: Command): void {
     .description(
       "Read a receptionist's call records, live calls and call events; steer a live call; stop or start its recording.",
     );
+  registerOperationCommand(calls, callsCompareOperation, {
+    name: 'compare',
+    arguments: [{ name: 'id', field: 'id', description: 'recorded call id' }],
+    options: [
+      { flags: '--slug <slug>', field: 'slug', description: 'receptionist (required for multiple receptionists)' },
+    ],
+  });
   registerOperationCommand(calls, callsListOperation, { name: 'list', arguments: [slugArg] });
   registerOperationCommand(calls, callsShowOperation, {
     name: 'show',
