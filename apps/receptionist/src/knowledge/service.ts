@@ -359,6 +359,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     },
     importFile: string | null,
     wasPublic: boolean,
+    deferProjection = false,
   ): Promise<KnowledgeEntry> => {
     checkPublicKind(entry.kind, entry.public);
     const props: Record<string, string> = { level: entry.level };
@@ -384,7 +385,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       await deps.builtin.put(key, { id: key }, { visibility: 'private', provenance: 'operator' });
       await deps.dropPublicRecord(key);
     }
-    if (entry.public || wasPublic) await deps.syncPublic?.();
+    if (!deferProjection && (entry.public || wasPublic)) await deps.syncPublic?.();
     return toEntry(node);
   };
 
@@ -633,6 +634,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
           },
           file,
           existing.get(entry.id)?.public === true,
+          true,
         );
       }
       for (const id of result.removed) {
@@ -643,7 +645,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         }
         await builtinGraph().removeNode(nodeId(id));
       }
-      if (result.removed.length) await deps.syncPublic?.();
+      if (change.size || result.removed.length) await deps.syncPublic?.();
       return result;
     },
 

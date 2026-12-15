@@ -53,7 +53,13 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, revision, settings, adapters } = result;
-    return { receptionist, revision, settings, adapters, knowledge_entries: result.knowledge_entries };
+    return {
+      receptionist,
+      revision,
+      settings,
+      adapters,
+      ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
+    };
   },
 };
 

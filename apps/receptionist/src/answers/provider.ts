@@ -1,7 +1,7 @@
 // Answers from public knowledge (memory and rules plan 4.6, D19, D38): on each turn, code looks up
-// the caller's words in the public knowledge and adds what it finds to the model's context as data.
-// The model gets no search tool, so it cannot be talked into looking anything up. Only the public
-// reader is asked; nothing else the receptionist stores is reachable from here.
+// the caller's words in authorised knowledge and adds what it finds to the model's context as data.
+// The model gets no search tool. Only the public
+// reader and scoped level search can supply entries here.
 //
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
 // block. With one of them off no knowledge is added, whatever the rules text says.

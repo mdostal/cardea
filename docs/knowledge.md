@@ -21,7 +21,7 @@ cardea knowledge add studio --level receptionist --kind info --title Dispatch --
 cardea knowledge import studio notes.yaml --level role
 ```
 
-For a per-contact entry supply `--contact-id` on add or `contact_id` on each YAML row. A row's `level` overrides the import default. The CLI, API and MCP share `settings.set`, `settings.install.set`, `knowledge.add` and `knowledge.import`. Grant and catalogue changes and explicit level assignments need terminal approval. Remote requests create pending approvals. Settings in the operator UI lists entry ids and levels without sending the bodies.
+For a per-contact entry supply `--contact-id` on add or `contact_id` on each YAML row. A row's `level` overrides the import default. The CLI, API and MCP share `settings.set`, `settings.install.set`, `knowledge.add` and `knowledge.import`. Grant and catalogue changes and explicit level assignments need terminal approval. Remote requests create pending approvals. The operator UI lists entry ids and levels without sending the bodies.
 
 ## Entries
 
@@ -84,7 +84,7 @@ Narrowing is confirmed, not approval-required: `knowledge update --private`, `kn
 
 | CLI | What it does |
 | --- | --- |
-| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public]` | Adds one entry |
+| `cardea knowledge add <slug> --kind <kind> --title <title> --body <body> [--id <id>] [--tags a,b] [--public] [--level <id>] [--contact-id <id>]` | Adds one entry |
 | `cardea knowledge update <slug> <id> [--kind] [--title] [--body] [--tags] [--public \| --private]` | Changes one entry |
 | `cardea knowledge list <slug> [--kind <kind>] [--tag <tag>] [--public]` | Lists entries |
 | `cardea knowledge show <slug> <id>` | Shows one entry |
