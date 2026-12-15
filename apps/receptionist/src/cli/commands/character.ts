@@ -3,6 +3,7 @@ import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   characterImportOperation,
+  characterRefreshOperation,
   characterRemoveOperation,
   characterShowOperation,
   characterValidateOperation,
@@ -15,6 +16,7 @@ export function registerCommands(program: Command): void {
   const group = characterShowOperation.name.split('.')[0] ?? 'characters';
   const character = program.command(group).description('Validate, show, import and remove receptionist characters.');
   registerOperationCommand(character, characterShowOperation, { name: 'show', arguments: [slug] });
+  registerOperationCommand(character, characterRefreshOperation, { name: 'refresh', arguments: [slug] });
   registerOperationCommand(character, characterValidateOperation, { name: 'validate', arguments: [folderArg] });
   registerOperationCommand(character, characterImportOperation, {
     name: 'import',

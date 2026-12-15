@@ -56,7 +56,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     return {
       receptionist,
       revision,
-      settings,
+      settings: ctx.via === 'cli' ? settings : settings.filter((row) => !row.setting.startsWith('character.')),
       adapters,
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
     };
