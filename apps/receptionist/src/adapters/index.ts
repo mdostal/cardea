@@ -27,6 +27,7 @@ import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
+import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
@@ -48,6 +49,7 @@ export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
 export { memoryBuiltin } from './memory/builtin/index.js';
 export { memoryMcp } from './memory/mcp/index.js';
+export { memoryMnemosyne } from './memory/mnemosyne/index.js';
 export { storageFolder } from './storage/folder.js';
 export { storageLocal } from './storage/local.js';
 
@@ -69,6 +71,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   secretsLocal,
   memoryBuiltin,
   memoryMcp,
+  memoryMnemosyne,
   openaiLlm,
   anthropicLlm,
   googleLlm,

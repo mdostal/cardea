@@ -10,6 +10,7 @@ import type { CallRecordsAccess } from '../calls/records.js';
 import type { TalkSessions } from '../channels/local/types.js';
 import type { AccountMemoryAccess } from '../core/account-memory.js';
 import type { CallerCardsAccess } from '../core/caller-cards.js';
+import type { MemoryMoveAccess } from '../core/memory-move.js';
 import type { DataHandlingAccess } from '../data-handling/types.js';
 import type { LiveCallsAccess } from '../events/live-calls.js';
 import type { UntrustedSource } from '../events/types.js';
@@ -475,6 +476,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   accountMemory?(home: HomePath, slug: Slug): Promise<AccountMemoryAccess>;
   /** The cards of callers, for `memory.cards.build`. The caller closes it. Absent in a stub. */
   callerCards?(home: HomePath, slug: Slug): Promise<CallerCardsAccess>;
+  /** Copies caller cards and conversations to another memory adapter (`memory.move`). Absent in a stub. */
+  memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
