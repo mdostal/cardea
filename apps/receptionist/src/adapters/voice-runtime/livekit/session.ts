@@ -162,6 +162,7 @@ export function createVoiceSession(
         return;
       case 'speaking':
         speaking[message.who] = message.on;
+        emit({ type: 'speech', speaker: speaking.caller ? 'caller' : speaking.agent ? 'agent' : 'none' });
         // Starting or stopping, the silence limit counts from this moment.
         conversation.noteActivity?.();
         return;

@@ -47,6 +47,7 @@ export interface OfferedOption {
 }
 
 export interface BookingSessionOptions {
+  onSignal?(signal: 'booked' | 'ask_again'): void;
   adapter: BookingAdapter;
   store: BookingStore;
   /** First handoff to the operator, after persistence. Approval retries do not go through this session. */
@@ -154,11 +155,13 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     chosenId = optionId;
     if (usable !== undefined) {
       const again = readBack === usable;
+      if (again) opts.onSignal?.('ask_again');
       readBack = usable;
       return { say: formatEmailReadback(usable, again) };
     }
     if (declined || emailAsks >= MAX_EMAIL_ASKS) return {};
     emailAsks += 1;
+    if (emailAsks > 1) opts.onSignal?.('ask_again');
     askedLast = true;
     return { say: emailAsks === 1 ? ASK_EMAIL : ASK_EMAIL_AGAIN };
   }
@@ -318,6 +321,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           AbortSignal.timeout(10_000),
         );
         await store.finishBooking(id, booked.bookingId);
+        opts.onSignal?.('booked');
         currentOffers = [];
         return { say: formatBookedLine(booked.start, displayTimeZone, callerZoneKnown), end: true };
       } catch (error) {

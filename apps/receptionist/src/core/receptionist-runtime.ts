@@ -24,7 +24,7 @@ import { readInstalledCharacter } from '../character/store.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
-import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
+import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
@@ -422,6 +422,12 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const { pairing } = deps;
 
     let nextId = 0;
+    const onSignal = (sessionId: string, signal: 'booked' | 'ask_again' | 'refused') => {
+      const bus = deps.live?.bus;
+      const ref = bus?.session(sessionId);
+      if (bus && ref && ref.scopeId === slug)
+        emitSafely(bus, { ...ref, type: 'conversation.signal', data: { signal } });
+    };
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
         recording,
@@ -440,7 +446,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         answers,
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
-        booking: async ({ contact }) => {
+        onSignal,
+        booking: async ({ contact, sessionId }) => {
           if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
@@ -455,6 +462,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           if (!adapter) return undefined;
           const bookingStore = await openBookingStore(store);
           const session = createBookingSession({
+            onSignal: (signal) => onSignal(sessionId, signal),
             adapter,
             store: bookingStore,
             onRequested: (request) => deps.live?.bookingRequested?.(slug, request),

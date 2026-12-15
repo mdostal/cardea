@@ -110,7 +110,8 @@ export interface ConversationHostDeps {
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
   /** Optional booking session factory for offering free times and booking on a call or chat. */
-  booking?(info: { contact: ContactRef }): Promise<BookingSession | undefined>;
+  onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
+  booking?(info: { contact: ContactRef; sessionId: string }): Promise<BookingSession | undefined>;
   /**
    * The keypad side of linking a chat account to a phone (channels/pairing-filter.ts), for a session on a
    * call. It sits between the recording and the conversation: what it says is in the transcript, and
@@ -200,7 +201,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
-      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
+      const sessionId = deps.newId();
+      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact, sessionId }) : undefined;
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
@@ -208,7 +210,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : answering,
       );
       const rules = policy.rules();
-      const sessionId = deps.newId();
+
       // First: an unanswered recording question refuses the session before anything is built.
       const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
       const llm = await deps.llm();
@@ -250,6 +252,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const calls = createCallHost({
         engine: {
           rules,
+          onSignal: (signal) => deps.onSignal?.(sessionId, signal),
           limits: deps.limits,
           llm: recording ? recording.llm(llm) : llm,
           guard,
