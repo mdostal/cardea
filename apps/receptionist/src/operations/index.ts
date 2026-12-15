@@ -47,6 +47,7 @@ import {
   tunnelStatusOperation,
 } from './ops/numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
+import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
 import {
   settingsAdapterOperation,
@@ -129,6 +130,7 @@ export const ALL_OPERATIONS = [
   ...MEMORY_CARDS_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...BOOKING_OPERATIONS,
+  ...REPLIES_OPERATIONS,
   meetingsSyncOperation,
 ] as const;
 

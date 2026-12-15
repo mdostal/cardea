@@ -487,6 +487,38 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetings?: MeetingsServices;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
+  /** Held replies waiting for operator approval; absent in a process built without them. */
+  replies?: RepliesServices;
+}
+
+export interface RepliesServices {
+  list(
+    home: HomePath,
+    slug: Slug,
+    opts?: { state?: import('../replies/store.js').HeldReplyState; limit?: number },
+  ): Promise<readonly import('../replies/store.js').StoredHeldReply[]>;
+  show(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+  ): Promise<import('../replies/service.js').HeldReplyWithConversation | undefined>;
+  edit(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+    text: string,
+  ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
+  approve(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+    text?: string,
+  ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
+  drop(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+  ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
 }
 
 export interface BookingServices {

@@ -46,6 +46,7 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../p
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
+import { createRepliesService } from '../replies/service.js';
 import { meetingsOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -272,6 +273,11 @@ export function instanceServices(
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
+    replies: createRepliesService({
+      deliver: async () => {
+        throw new Error('The receptionist service must be running to send an approved reply.');
+      },
+    }),
     recordUiAudit,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -470,6 +476,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          replies: createRepliesService({
+            deliver: async (slug, reply, text) => {
+              const instance = connected.get(slug)?.instance(reply.channelId);
+              if (instance?.deliver === undefined) {
+                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+              }
+              await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
+            },
+            resume: (slug, channelId, sessionId) => {
+              connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
+            },
+            notify: async (slug, text) => notices?.tell(slug, text),
+          }),
           channels: createChannelsServices({
             registry: mechanism.registry,
             settings: createSettingsServices({ registry: mechanism.registry }),
