@@ -160,7 +160,12 @@ export interface ReceptionistStatus {
   /** Why a blocked receptionist cannot be used: a short code, never a path or a secret. */
   reason?: string;
   /** Its connected text channels, when the running service answers. */
-  channels?: { adapter: string; state: 'running' | 'connecting' | 'failed' | 'not_started'; reason?: string }[];
+  channels?: {
+    adapter: string;
+    notify?: boolean;
+    state: 'running' | 'connecting' | 'failed' | 'not_started';
+    reason?: string;
+  }[];
   /** Set while its calendar cannot be read. */
   calendar?: { state: 'failing'; since: string; reason: SyncFailure };
 }

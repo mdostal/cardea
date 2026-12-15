@@ -2,8 +2,10 @@ import { expect, it } from 'vitest';
 import { createBookingSession } from '../../src/booking/index.js';
 import { createNoticeDispatcher, NOTICE_SUMMARY_MAX } from '../../src/channels/notices.js';
 import { TEXT_LINES } from '../../src/channels/text/lines.js';
+import { bookingNoticeFindings } from '../../src/core/service-view.js';
 import { createEventBus } from '../../src/events/index.js';
 import { bookingOf } from '../../src/settings/schema.js';
+import { channelsHome } from '../channels/harness.js';
 import { textRig } from '../channels/text/rig.js';
 import { onCleanup } from '../store/fixtures.js';
 import { bookingDb } from '../support/booking-store.js';
@@ -93,4 +95,16 @@ it('S6.03 a reply of approve on the operator channel leaves the request alone', 
   expect(r.texts()).toEqual([TEXT_LINES.operatorOnly]);
   expect(await store.list()).toEqual([request]);
   expect(server.state.bookings.size).toBe(0);
+});
+
+it('doctor warns when the only running operator channel lacks notify', async () => {
+  const h = await channelsHome([]);
+  onCleanup(() => h.close());
+  expect((await h.run(['settings', 'set', 'studio', 'booking.event_type', '101'], h.person)).code).toBe(0);
+  const rows = [{ slug: 'studio', channels: [{ adapter: 'channel.test', state: 'running' as const }] }];
+  expect(await bookingNoticeFindings(h.home, rows)).toContainEqual(
+    expect.objectContaining({ level: 'warn', message: expect.stringContaining('held bookings will wait unseen') }),
+  );
+  expect((await h.run(['settings', 'set', 'studio', 'booking.mode', 'off'], h.person)).code).toBe(0);
+  expect(await bookingNoticeFindings(h.home, [])).toEqual([]);
 });

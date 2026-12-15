@@ -97,7 +97,7 @@ import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
-import { channelFindings } from './service-view.js';
+import { bookingNoticeFindings, channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
@@ -487,7 +487,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           },
           async doctor(h) {
             const findings = await baseServices.doctor(h);
-            if (h === home) findings.push(...channelFindings(channelRows(connected)));
+            if (h === home) {
+              const rows = channelRows(connected);
+              findings.push(...channelFindings(rows), ...(await bookingNoticeFindings(h, rows)));
+            }
             return findings;
           },
         }),
@@ -920,9 +923,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
 const channelRows = (connected: ConnectedSide) =>
   connected.views().map(({ slug, channels }) => ({
     slug: slug as string,
-    channels: channels.map(({ id, state, reason }) => ({
+    channels: channels.map(({ id, state, reason, audience }) => ({
       adapter: id,
       state,
+      ...(state === 'running' &&
+      audience === 'operator_only' &&
+      typeof connected.get(slug)?.instance(id)?.notify === 'function'
+        ? { notify: true }
+        : {}),
       ...(reason === undefined ? {} : { reason }),
     })),
   }));

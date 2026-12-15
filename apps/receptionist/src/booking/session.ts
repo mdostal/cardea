@@ -302,8 +302,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
       }
 
       // Written down before the provider is asked, so a booking made there is never without a record here.
-      const claim = await store.create({ ...record, state: 'booking' });
-      const { id } = claim;
+      const { id } = await store.create({ ...record, state: 'booking' });
       try {
         const booked = await adapter.book(
           {
