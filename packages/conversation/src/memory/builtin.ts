@@ -157,7 +157,12 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     const contactId = contactIdOf(getOpts.contact);
     const target = storageFor(getOpts.scope);
     let record = await stored(contactId, key, target);
-    if (record === undefined && getOpts.scope === undefined && contactId !== undefined && installStorage !== undefined) {
+    if (
+      record === undefined &&
+      getOpts.scope === undefined &&
+      contactId !== undefined &&
+      installStorage !== undefined
+    ) {
       record = await stored(contactId, key, installStorage);
     }
     if (record === undefined) return undefined;
