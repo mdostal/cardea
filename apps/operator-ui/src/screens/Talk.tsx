@@ -17,6 +17,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
+import { CharacterPanel } from '../live/CharacterPanel';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { reduceEvents, selectSession } from '../live/reduce';
 import { targetLabel, words } from '../live/text';
@@ -168,7 +169,16 @@ function TalkWith({ slug }: { slug: string | null }) {
         <>
           {sessionId ? (
             <div className="live" data-session={sessionId}>
-              <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
+              <div className="conversation-body">
+                {slug && (
+                  <CharacterPanel
+                    key={JSON.stringify([slug, sessionId])}
+                    slug={slug}
+                    state={view?.characterState ?? 'idle'}
+                  />
+                )}
+                <LiveTranscript key={sessionId} lines={view?.lines ?? []} />
+              </div>
             </div>
           ) : null}
           {outcome ? <StatusLine tone="info">{talkOutcomeLine(outcome)}</StatusLine> : null}

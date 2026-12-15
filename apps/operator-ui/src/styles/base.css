@@ -1269,9 +1269,54 @@ textarea.field {
 .character-card h2 {
   text-transform: capitalize;
 }
+.character-card .colour-preview,
 .character-card img {
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
   background: var(--color-raised);
+}
+
+.conversation-body {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.live .conversation-body .live-log-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.character-panel {
+  position: relative;
+  width: min(30%, 16rem);
+  aspect-ratio: 1;
+  align-self: start;
+  overflow: hidden;
+  border-radius: var(--space-3);
+  background: var(--color-raised);
+}
+.character-panel img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.character-panel .backdrop {
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .character-panel img:last-child {
+    animation: character-appear 120ms ease-out;
+  }
+}
+@keyframes character-appear {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
 }
