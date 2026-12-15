@@ -77,7 +77,8 @@ describe('S9.21 meeting browser bot character voice and doctor check', () => {
     const envContent = readFileSync(envFile, 'utf8');
     expect(envContent).toContain(`GOOGLE_API_KEY=${secretValue}`);
 
-    const voiceConfig = { ...spec!, envFile };
+    if (spec === undefined) throw new Error('expected meeting bot voice spec');
+    const voiceConfig = { ...spec, envFile };
     const cmd = startCommand('http://127.0.0.1:8765', voiceConfig);
     expect(cmd).toContain('--tts google');
     expect(cmd).toContain('--tts-arg voice_name=Puck');
@@ -92,11 +93,12 @@ describe('S9.21 meeting browser bot character voice and doctor check', () => {
 
     // Descriptor create wires setup() with the resolved voice.
     const descriptor = meetBrowserDescriptor({ resolveVoice: () => voiceConfig });
-    const channel = (await descriptor.create(
-      { id: 'studio' } as Parameters<typeof descriptor.create>[0],
-      {},
-    )) as { setup(): string };
-    expect(channel.setup()).toContain('--tts google --tts-arg voice_name=Puck --tts-arg model_name=gemini-2.5-flash-preview-tts');
+    const channel = (await descriptor.create({ id: 'studio' } as Parameters<typeof descriptor.create>[0], {})) as {
+      setup(): string;
+    };
+    expect(channel.setup()).toContain(
+      '--tts google --tts-arg voice_name=Puck --tts-arg model_name=gemini-2.5-flash-preview-tts',
+    );
     expect(channel.setup()).not.toContain(secretValue);
 
     // Cleanup helper removes the env file.
@@ -127,7 +129,9 @@ describe('S9.21 meeting browser bot character voice and doctor check', () => {
       expect(mismatch.reason).toContain('Kore');
       expect(mismatch.reason).toContain('Puck');
       expect(mismatch.fix).toContain('docker stop cardea-meeting-bot');
-      expect(mismatch.fix).toContain('--tts google --tts-arg voice_name=Puck --tts-arg model_name=gemini-2.5-flash-preview-tts');
+      expect(mismatch.fix).toContain(
+        '--tts google --tts-arg voice_name=Puck --tts-arg model_name=gemini-2.5-flash-preview-tts',
+      );
       expect(mismatch.fix).toContain(`--env-file ${envFile}`);
     }
 

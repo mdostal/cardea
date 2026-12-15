@@ -62,7 +62,10 @@ export function applyCharacterVoiceToTtsChoice(
 
   const targetAdapterId = ttsAdapterIdForProvider(voice.provider) ?? choice?.adapterId ?? TTS_GOOGLE_ID;
   const baseSettings =
-    choice !== null && choice.adapterId === targetAdapterId && typeof choice.settings === 'object' && choice.settings !== null
+    choice !== null &&
+    choice.adapterId === targetAdapterId &&
+    typeof choice.settings === 'object' &&
+    choice.settings !== null
       ? { ...(choice.settings as Record<string, unknown>) }
       : {};
 
