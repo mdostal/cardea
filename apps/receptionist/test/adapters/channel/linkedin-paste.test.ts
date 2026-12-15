@@ -141,7 +141,7 @@ it('keeps names, turns and drafts under untrusted across API and MCP', async () 
 });
 
 it('honours local outreach marks and queues remote removal for terminal approval', async () => {
-  expect((await h.run(['outreach', 'mark', SLUG, profile])).code).toBe(0);
+  expect((await h.run(['outreach', 'mark', SLUG, profile])).err).toBe('');
   const deps = { home: h.home, services: h.services };
   const mcp = createMcpServer(
     operations,

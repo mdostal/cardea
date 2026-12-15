@@ -129,8 +129,6 @@ function descriptor(id: string, selected: Provider[]): AdapterDescriptor<'outrea
     },
   };
 }
-export const outreachAdapters = [
-  descriptor('instantly', ['instantly']),
-  descriptor('heyreach', ['heyreach']),
-  descriptor('both', ['instantly', 'heyreach']),
-];
+export const instantly = descriptor('instantly', ['instantly']);
+export const heyreach = descriptor('heyreach', ['heyreach']);
+export const bothOutreach = descriptor('both', ['instantly', 'heyreach']);
