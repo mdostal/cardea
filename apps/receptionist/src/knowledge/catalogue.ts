@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 // Grants and entries reference immutable ids. Renaming a display name cannot transfer access.
-export const levelId = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
+export const levelId = z
+  .string()
+  .regex(/^[a-z][a-z0-9_-]{0,39}$/)
+  .refine((id) => id !== 'none');
 export const grants = z
   .array(levelId)
   .max(64)

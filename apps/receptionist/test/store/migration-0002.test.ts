@@ -253,6 +253,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     const upgraded = (await contents(join(home, INSTANCE_DB))) as Record<string, unknown[]>;
     expect(Object.keys(upgraded).sort()).toEqual([
       'approvals',
+      'install_knowledge',
       'install_settings',
       'meta',
       'receptionists',
@@ -281,6 +282,7 @@ describe('R0.4 forward migrations on an existing home', () => {
     expect(await service.showInstallSettings(home)).toEqual({
       ok: true,
       public_base_url: 'https://cardea.example.com',
+      knowledge_levels: expect.arrayContaining([expect.objectContaining({ id: 'public', kind: 'sayable' })]),
     });
   });
 });

@@ -5,7 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
-import { levelSchema } from '../../knowledge/catalogue.js';
+import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
@@ -101,6 +101,13 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
 const mayShorten = (key: string, value: string): boolean =>
   isKeepPeriod(key) && value !== 'keep' && !(key === 'retention.card_follows_transcripts' && value === 'false');
 
+function grantSummary(slug: string, value: string): string {
+  const result = grants.safeParse(value.split(',').map((id) => id.trim()));
+  if (value === 'none') return 'Withdraw all knowledge levels from ' + slug + '.';
+  if (!result.success) return 'Invalid knowledge levels.';
+  return 'Allow ' + slug + ' to read these levels across the install — ' + result.data.join(', ') + '.';
+}
+
 const protectedChange = (key: string): string | undefined => {
   const block = protectedBlockOf(key);
   return block === undefined ? undefined : PROTECTED[block];
@@ -131,11 +138,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
       mayShorten(key, value) ||
       isRepliesHoldOff(key, value),
     describe: ({ slug, key, value }) =>
-      mayShorten(key, value)
-        ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
-        : isRepliesHoldOff(key, value)
-          ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
-          : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+      key === 'knowledge.levels'
+        ? grantSummary(slug, value)
+        : mayShorten(key, value)
+          ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
+          : isRepliesHoldOff(key, value)
+            ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
+            : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
@@ -251,7 +260,17 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
   confirm: {
     required: ({ key }) => key === 'knowledge_levels',
     scriptable: false,
-    describe: () => 'Add or rename install knowledge levels.',
+    describe: ({ key, value }) => {
+      if (key !== 'knowledge_levels') return 'Run settings.install.set.';
+      try {
+        const labels = catalogue(value).map(
+          (l) => l.id + ' (' + l.name + ', ' + l.kind + (l.per_contact ? ', per contact' : '') + ')',
+        );
+        return 'Run settings.install.set with these knowledge levels — ' + labels.join(', ');
+      } catch {
+        return 'Invalid knowledge level definitions.';
+      }
+    },
   },
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));

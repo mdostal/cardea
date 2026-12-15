@@ -600,7 +600,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, identity: { self_pairing: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
-  // Protected: whoever calls from a shared number would then hear what the last caller wanted.
+  // An explicit grant replaces owner-only access.
   'knowledge.levels': {
     allowed: 'comma-separated knowledge level ids or none',
     parse: (value) => {
@@ -610,6 +610,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => document.knowledge?.levels,
     write: (document, levels) => ({ ...document, knowledge: { levels: levels ?? [] } }),
   } satisfies Settable<string[] | undefined>,
+  // Protected: whoever calls from a shared number would then hear what the last caller wanted.
   'memory.mention_first': {
     allowed: 'true or false',
     parse: bool,
