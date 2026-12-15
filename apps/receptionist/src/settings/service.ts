@@ -59,7 +59,7 @@ import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
-import { isKeepPeriod, protectedBlockOf } from './protected.js';
+import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {
   fixedRulesFor,
   rulesHashOf,
@@ -79,6 +79,10 @@ import {
   bookingOf,
   CHANNELS_MAX,
   type ChannelEntry,
+  defaultRepliesHold,
+  effectiveRepliesHold,
+  REPLIES_EXPIRE_DAYS,
+  repliesExpireDaysOf,
   DIAL_IN_COUNTRIES_MAX,
   describeIssues,
   type InvitationsChoice,
@@ -560,6 +564,28 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     write: (document, value) => ({ ...document, notices: { include_summary: value } }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  'replies.hold': {
+    allowed: 'on or off (or true or false)',
+    parse: (value) => {
+      const v = value.trim().toLowerCase();
+      if (v === 'on' || v === 'true') return true;
+      if (v === 'off' || v === 'false') return false;
+      return INVALID;
+    },
+    read: (document) => document.replies?.hold ?? false,
+    write: (document, value) => ({ ...document, replies: { ...document.replies, hold: value } }),
+    raises: (from, to) => from && !to,
+  } satisfies Settable<boolean>,
+  'replies.expire_days': {
+    allowed: `a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
+    parse: (value) => {
+      if (!/^[1-9][0-9]{0,2}$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= REPLIES_EXPIRE_DAYS.min && n <= REPLIES_EXPIRE_DAYS.max ? n : INVALID;
+    },
+    read: repliesExpireDaysOf,
+    write: (document, value) => ({ ...document, replies: { ...document.replies, expire_days: value } }),
+  } satisfies Settable<number>,
   // Protected: with it on, a person can link their own chat account to their own phone.
   'identity.self_pairing': {
     allowed: 'true or false',
@@ -978,7 +1004,34 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
 
     setSetting: (home, { slug, key, value }, by) =>
       apply(home, slug, (current) => {
-        const settable = Object.hasOwn(SETTABLE, key) ? SETTABLE[key] : undefined;
+        const channelHoldId =
+          isRepliesHoldKey(key) && key !== 'replies.hold' ? key.slice('replies.hold.'.length) : undefined;
+        const settable: Settable<any> | undefined =
+          channelHoldId !== undefined
+            ? {
+                allowed: 'on or off (or true or false)',
+                parse: (raw: string) => {
+                  const v = raw.trim().toLowerCase();
+                  if (v === 'on' || v === 'true') return true;
+                  if (v === 'off' || v === 'false') return false;
+                  return INVALID;
+                },
+                read: (document: SettingsDocument) => {
+                  const entry = (document.channels ?? []).find((c) => c.id === channelHoldId);
+                  if (entry === undefined) throw new SettingsError(`${channelHoldId} is not connected to ${slug}`);
+                  return effectiveRepliesHold(entry, document);
+                },
+                write: (document: SettingsDocument, nextVal: boolean) => ({
+                  ...document,
+                  channels: (document.channels ?? []).map((c) =>
+                    c.id === channelHoldId ? { ...c, replies_hold: nextVal } : c,
+                  ),
+                }),
+                raises: (from: boolean, to: boolean) => from && !to,
+              }
+            : Object.hasOwn(SETTABLE, key)
+              ? SETTABLE[key]
+              : undefined;
         if (key === 'meetings.joiners') {
           throw new SettingsError(
             'meetings.joiners is not a setting to type: a joiner is added with its own questions and secrets, by the operation meetings.joiners.add',
@@ -992,7 +1045,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           );
         }
         // A protected key is refused before its value is read: no script, API or MCP call changes it.
-        const isProtected = protectedBlockOf(key) !== undefined;
+        const isProtected = protectedBlockOf(key) !== undefined || isRepliesHoldOff(key, value);
         if (isProtected && !(by.via === 'cli' && by.confirmedVia === 'prompt')) throw needsAPerson(key);
         const to: unknown = settable.parse(value, current);
         if (to === INVALID) {
@@ -1116,7 +1169,12 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           if (channels.length >= CHANNELS_MAX) {
             throw new SettingsError(`a receptionist has at most ${CHANNELS_MAX} connected channels`);
           }
-          const added: ChannelEntry = { id: adapterId, settings: change.settings, audience: 'operator_only' };
+          const added: ChannelEntry = {
+            id: adapterId,
+            settings: change.settings,
+            audience: 'operator_only',
+            replies_hold: defaultRepliesHold(adapterId),
+          };
           const problem = channelProblem(added, registry);
           if (problem !== undefined) {
             throw new SettingsError(
