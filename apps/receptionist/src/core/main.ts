@@ -14,6 +14,7 @@ import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descript
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  loadMeetCameraConfig,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
@@ -926,6 +927,18 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const apiKey = await runtime.access.secretsFor(scope.id, googleSpeech).get(LLM_KEY_SECRET);
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
+    },
+    camera(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      return loadMeetCameraConfig(origin.home, scope.id);
+    },
+    subscribeCharacterState(scope, onState) {
+      const bus = made.get(scope)?.live?.bus;
+      if (bus === undefined) return () => {};
+      return bus.subscribe({ scopeId: scope.id }, (event) => {
+        if (event.type === 'character.state') onState(event.data.state);
+      });
     },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([

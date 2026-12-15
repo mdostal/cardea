@@ -1,5 +1,7 @@
 import type { Page } from 'playwright-core';
+import type { CharacterState } from '../../../character/format.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
+import type { MeetCameraConfig } from './camera.js';
 
 // These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
 interface AudioSource {
@@ -10,36 +12,199 @@ interface AudioSource {
   disconnect(): void;
   onended: () => void;
 }
+interface PageAnalyser {
+  fftSize: number;
+  getByteTimeDomainData(array: Uint8Array): void;
+}
+interface PageStream {
+  clone(): PageStream;
+  getTracks?(): unknown[];
+}
+interface PageCanvasContext {
+  fillStyle: string;
+  strokeStyle: string;
+  lineWidth: number;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
+  beginPath(): void;
+  arc(x: number, y: number, r: number, start: number, end: number): void;
+  ellipse?(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number): void;
+  fill(): void;
+  stroke(): void;
+}
+interface PageCanvas {
+  width: number;
+  height: number;
+  getContext(type: '2d', opts?: { alpha?: boolean }): PageCanvasContext | null;
+  captureStream?(fps?: number): PageStream;
+}
+interface PageImage {
+  src: string;
+  complete: boolean;
+  naturalWidth: number;
+  naturalHeight: number;
+}
 declare const AudioContext: new () => {
-  createMediaStreamDestination(): { stream: { clone(): unknown } };
+  createMediaStreamDestination(): { stream: PageStream };
   createBufferSource(): AudioSource;
+  createAnalyser?(): PageAnalyser;
   resume(): Promise<void>;
   decodeAudioData(data: ArrayBuffer): Promise<unknown>;
 };
-declare const navigator: { mediaDevices: { getUserMedia(request?: { audio?: unknown }): Promise<unknown> } };
+declare const MediaStream: (new (tracks?: unknown[]) => PageStream) | undefined;
+declare const Image: (new () => PageImage) | undefined;
+declare const navigator: {
+  mediaDevices: { getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown> };
+};
 declare const location: { origin: string };
 declare const window: MeetWindow;
 interface CaptionElement {
   textContent: string | null;
   querySelector(selector: string): CaptionElement | null;
 }
-declare const document: CaptionElement & { querySelectorAll(selector: string): ArrayLike<CaptionElement> };
+declare const document: CaptionElement & {
+  querySelectorAll(selector: string): ArrayLike<CaptionElement>;
+  createElement?(tag: string): PageCanvas;
+};
 
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
-export function installVoice() {
+export function installVoice(camera?: MeetCameraConfig) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
-  navigator.mediaDevices.getUserMedia = async (request) => {
-    if (!request?.audio) throw new DOMException('No camera', 'NotFoundError');
-    return output.stream.clone();
-  };
+  const analyser = typeof context.createAnalyser === 'function' ? context.createAnalyser() : undefined;
+  if (analyser) analyser.fftSize = 256;
+  const samples = analyser ? new Uint8Array(analyser.fftSize) : undefined;
+
   let current: AudioSource | undefined;
   let generation = 0;
+  let cameraStream: PageStream | undefined;
+  let cameraTimer: ReturnType<typeof setInterval> | undefined;
+  let currentState = 'idle';
+
+  if (camera && typeof document?.createElement === 'function') {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1280;
+      canvas.height = 720;
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const stream = ctx && typeof canvas.captureStream === 'function' ? canvas.captureStream(15) : undefined;
+      if (ctx && stream) {
+        cameraStream = stream;
+        const images = new Map<string, PageImage>();
+        const load = (key: string, uri: string | undefined) => {
+          if (!uri || typeof Image !== 'function') return;
+          const img = new Image();
+          img.src = uri;
+          images.set(key, img);
+        };
+        if (camera.background.startsWith('data:')) load('__bg__', camera.background);
+        for (const [state, uri] of Object.entries(camera.states)) load(state, uri);
+
+        let tick = 0;
+        const draw = () => {
+          tick++;
+          let level = 0;
+          if (current && analyser && samples) {
+            analyser.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) {
+              const v = ((samples[i] ?? 128) - 128) / 128;
+              sum += v * v;
+            }
+            level = Math.min(1, Math.sqrt(sum / samples.length) * 3.5);
+          }
+
+          const bgImg = images.get('__bg__');
+          if (bgImg?.complete && bgImg.naturalWidth > 0) {
+            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.fillStyle = camera.background.startsWith('#') ? camera.background : '#111827';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+
+          const bounce = Math.round(level * 12);
+          if (level > 0.04) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
+            ctx.lineWidth = 6 + Math.round(level * 10);
+            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 240 + Math.round(level * 18), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          const sprite = images.get(currentState) ?? images.get('idle');
+          if (sprite?.complete && sprite.naturalWidth > 0) {
+            const maxH = 540;
+            const scale = Math.min(maxH / sprite.naturalHeight, 720 / sprite.naturalWidth);
+            const w = Math.round(sprite.naturalWidth * scale);
+            const h = Math.round(sprite.naturalHeight * scale);
+            ctx.drawImage(sprite, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounce, w, h);
+          } else {
+            // 2D fallback silhouette when images have not decoded yet.
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 180, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Mouth openness driven by TTS audio loudness while speaking.
+          if (level > 0.04 && typeof ctx.ellipse === 'function') {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.beginPath();
+            ctx.ellipse(
+              canvas.width / 2,
+              canvas.height / 2 + 120 - bounce,
+              28 + Math.round(level * 14),
+              6 + Math.round(level * 22),
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+          }
+
+          // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
+          if (!current && tick % 60 >= 58) {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+            ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
+          }
+        };
+
+        draw();
+        cameraTimer = setInterval(draw, Math.round(1000 / 15));
+      }
+    } catch {
+      cameraStream = undefined;
+    }
+  }
+
+  navigator.mediaDevices.getUserMedia = async (request) => {
+    const wantAudio = Boolean(request?.audio);
+    const wantVideo = Boolean(request?.video) && Boolean(cameraStream);
+    if (wantAudio && wantVideo && cameraStream) {
+      const audioClone = output.stream.clone();
+      const videoClone = cameraStream.clone();
+      if (typeof MediaStream === 'function' && audioClone.getTracks && videoClone.getTracks) {
+        return new MediaStream([...audioClone.getTracks(), ...videoClone.getTracks()]);
+      }
+      return audioClone;
+    }
+    if (wantVideo && cameraStream) return cameraStream.clone();
+    if (wantAudio) return output.stream.clone();
+    throw new DOMException('No camera', 'NotFoundError');
+  };
+
   const stop = () => {
     generation++;
     current?.stop();
     current = undefined;
+  };
+  const stopCamera = () => {
+    if (cameraTimer !== undefined) {
+      clearInterval(cameraTimer);
+      cameraTimer = undefined;
+    }
+    cameraStream = undefined;
   };
   Object.assign(window, {
     cardeaVoice: {
@@ -54,6 +219,7 @@ export function installVoice() {
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(output);
+        if (analyser) source.connect(analyser);
         current = source;
         await new Promise<void>((resolve) => {
           source.onended = () => {
@@ -65,12 +231,24 @@ export function installVoice() {
         });
       },
     },
+    ...(cameraStream
+      ? {
+          cardeaCamera: {
+            setState(next: string) {
+              currentState = next;
+            },
+            state: () => currentState,
+            stop: stopCamera,
+          },
+        }
+      : {}),
   });
 }
 
 interface MeetWindow {
   top: MeetWindow;
   cardeaVoice: { play(encoded: string): Promise<void>; stop(): void };
+  cardeaCamera?: { setState(state: string): void; state(): string; stop(): void };
   captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
 }
@@ -130,8 +308,9 @@ export function meetPage(page: Page) {
 
   let admitted = false;
   return {
-    async enter(url: string, waiting: () => void): Promise<JoinRefusal | undefined> {
-      await page.addInitScript(installVoice);
+    async enter(url: string, waiting: () => void, camera?: MeetCameraConfig): Promise<JoinRefusal | undefined> {
+      if (camera) await page.addInitScript(installVoice, camera);
+      else await page.addInitScript(installVoice);
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
@@ -164,9 +343,12 @@ export function meetPage(page: Page) {
     play: (audio: Uint8Array) =>
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
+    setCameraState: (state: CharacterState) => page.evaluate((next) => window.cardeaCamera?.setState(next), state),
     async leave() {
-      if (admitted && new URL(page.url()).origin === 'https://meet.google.com' && (await hangup.isVisible()))
-        await hangup.click({ timeout: 2000 });
+      if (admitted && new URL(page.url()).origin === 'https://meet.google.com') {
+        await page.evaluate(() => window.cardeaCamera?.stop()).catch(() => {});
+        if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
+      }
     },
   };
 }

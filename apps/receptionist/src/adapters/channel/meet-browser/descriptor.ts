@@ -2,8 +2,10 @@
 // none to ask for), and the step that says what to start. It is added with `meetings.joiners.add` and
 // never chosen as the receptionist's phone channel.
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
+import type { CharacterState } from '../../../character/format.js';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
+import type { MeetCameraConfig } from './camera.js';
 import { profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
 import { googleMeet } from './google-meet.js';
@@ -40,6 +42,10 @@ export interface MeetBrowserOptions {
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
+  /** Optional hook that resolves the receptionist's character camera payload for Google Meet. */
+  camera?: (scope: Scope) => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
+  /** Optional hook that subscribes to `character.state` events for this receptionist. */
+  subscribeCharacterState?: (scope: Scope, onState: (state: CharacterState) => void) => () => void;
 }
 
 interface BotHealth {
@@ -136,7 +142,12 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const joiner = createMeetBrowserJoiner({
         botUrl,
         clock,
-        meet: googleMeet(scope.dir, tts, clock),
+        meet: googleMeet(scope.dir, tts, clock, undefined, {
+          resolveCamera: () => opts.camera?.(scope),
+          ...(opts.subscribeCharacterState === undefined
+            ? {}
+            : { subscribeState: (fn) => opts.subscribeCharacterState?.(scope, fn) ?? (() => {}) }),
+        }),
         ...(openWire === undefined ? {} : { openWire }),
       });
       const login = () => signInCommand(scope.dir);
