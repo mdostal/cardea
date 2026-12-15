@@ -33,6 +33,7 @@ function Editor({ slug }: { slug: string }) {
   const [choices, choose] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [requests, setRequests] = useState<Record<string, string>>({});
+  const background = choices.background ?? gallery?.background;
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -53,19 +54,20 @@ function Editor({ slug }: { slug: string }) {
       for (const image of ids) {
         if (signal.aborted) return;
         if (images[image]) continue;
-        const result = await client.call('character.gallery', { slug, image }, { signal });
+        const preview = await client.characterImage(slug, image, signal);
         if (signal.aborted) return;
-        const preview = result.kind === 'done' && result.data.preview;
         if (!preview || !/^data:image\/(?:png|jpeg|webp);base64,/.test(preview)) throw new Error();
         setImages((old) => ({ ...old, [image]: preview }));
         return;
       }
     }
-    load(new Set(gallery.states.map((row) => choices[row.state] ?? row.image))).catch(() => {
+    const ids = new Set(gallery.states.map((row) => choices[row.state] ?? row.image));
+    if (background && !background.startsWith('#')) ids.add(background);
+    load(ids).catch(() => {
       if (!signal.aborted) setError(true);
     });
     return () => controller.abort();
-  }, [client, slug, gallery, choices, images]);
+  }, [client, slug, gallery, choices, images, background]);
 
   async function request(state: string, image: string) {
     setBusy(true);
@@ -87,6 +89,44 @@ function Editor({ slug }: { slug: string }) {
     );
   return (
     <div className="character-grid">
+      {background && (
+        <article className="character-card stack">
+          <h2>Background</h2>
+          {background.startsWith('#') ? (
+            <div className="colour-preview" style={{ backgroundColor: background }} />
+          ) : images[background] ? (
+            <img src={images[background]} alt="Background preview" />
+          ) : (
+            <p>Loading image…</p>
+          )}
+          <select
+            className="field"
+            aria-label="Background"
+            value={background}
+            disabled={busy || !!requests.background}
+            onChange={(event) => choose({ ...choices, background: event.target.value })}
+          >
+            {gallery.backgrounds.map((id) => (
+              <option key={id} value={id}>
+                {id.startsWith('#') ? `Colour ${id}` : `Image ${gallery.images.indexOf(id) + 1}`}
+                {id === gallery.background ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+          {requests.background ? (
+            <code>cardea approve {requests.background}</code>
+          ) : (
+            <Button
+              disabled={
+                busy || background === gallery.background || (!background.startsWith('#') && !images[background])
+              }
+              onClick={() => request('background', background)}
+            >
+              Request background
+            </Button>
+          )}
+        </article>
+      )}
       {gallery.states.map(({ state, image, fallback }) => {
         const selected = choices[state] ?? image;
         const changed = selected !== image || (fallback && choices[state] !== undefined);
