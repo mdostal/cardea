@@ -35,7 +35,13 @@ describe('what may be said from memory', () => {
     expect(rules).toMatch(/one exception to the rules about dates/);
     // A caller's claim is not a note: without this a model said "I noted that you were promised" of a promise nobody made.
     expect(rules).toMatch(/Say "I noted" only about what stands in such an item/);
-    expect(rules).toMatch(/a detail that no such item holds, say that you cannot tell them that/);
+    // Other words for the same thing: without this a model said "I cannot tell you that" with the answer in an item.
+    expect(rules).toMatch(/Match what they ask by its meaning/);
+    expect(rules).toMatch(
+      /Only when no such item is about what the caller asks, in any words, say that you cannot tell them that/,
+    );
+    // No example a model can repeat word for word: the guard refuses a reply that holds 8 words of the rules.
+    expect(rules).not.toMatch(/"I noted that [^"]+\."/);
     expect(rules).not.toContain(DELIVERY);
   });
 

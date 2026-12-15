@@ -3,8 +3,8 @@ export declare const CALLERS_FILE: string;
 export declare const MODULES: Readonly<Record<string, string>>;
 
 export interface BenchQuestion {
-  words: 'own' | 'other';
-  kind: 'early' | 'changed' | 'detail';
+  words: 'own' | 'other' | 'claim';
+  kind: 'early' | 'changed' | 'detail' | 'claim';
   question: string;
   answer: string;
 }
