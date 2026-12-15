@@ -127,6 +127,7 @@ export const CharacterManifestSchema = z.strictObject({
   format_version: z.literal(CHARACTER_FORMAT_VERSION),
   name: operatorText(CHARACTER_CAPS.name),
   states: CharacterStatesSchema,
+  expressions: z.array(relativeFilePath).max(32).optional(),
   backgrounds: z
     .record(
       z.string().regex(BACKGROUND_KEY, 'background key must be lowercase letters, digits, _ or -'),
@@ -435,7 +436,7 @@ export function validateCharacterFolder(folder: string): CharacterValidationResu
   const images: ValidatedImage[] = [];
   const seenPaths = new Set<string>();
 
-  const imagePaths: string[] = [];
+  const imagePaths: string[] = [...(manifest.expressions ?? [])];
   for (const state of CHARACTER_STATES) {
     const p = manifest.states[state];
     if (p !== undefined) imagePaths.push(p);
