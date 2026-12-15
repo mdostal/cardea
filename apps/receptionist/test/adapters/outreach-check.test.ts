@@ -34,6 +34,10 @@ it('S6.50 no model or draft for a campaign, with reason and isolated thread refe
   expect(JSON.stringify(envelope.data)).not.toContain('thread1');
   expect(await tool.check(person)).toBe('campaign');
   expect(http).toHaveBeenCalledTimes(1);
+  expect(http).toHaveBeenCalledWith(
+    'https://api.instantly.ai/api/v2/leads/list',
+    expect.objectContaining({ body: JSON.stringify({ contacts: [person], in_campaign: true, limit: 1 }) }),
+  );
   vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 181000);
   await tool.check(person);
   expect(http).toHaveBeenCalledTimes(2);

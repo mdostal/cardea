@@ -35,7 +35,7 @@ async function lookup(provider: Provider, key: Secret, person: string, signal: A
       },
       body: JSON.stringify(
         instantly
-          ? { search: person, in_campaign: true, limit: 100 }
+          ? { contacts: [person], in_campaign: true, limit: 1 }
           : { [profile ? 'profileUrl' : 'email']: person, offset: 0, limit: 1 },
       ),
     },
@@ -48,12 +48,12 @@ async function lookup(provider: Provider, key: Secret, person: string, signal: A
       .parse(data);
     return totalCount || items.length ? 'campaign' : 'clear';
   }
-  // Search also matches names and prefixes. Never clear an incomplete page.
+  // Only a complete empty result proves absence for this exact address.
   const { items, next_starting_after: next } = z
     .object({ items: z.array(z.object({ email: z.email() })), next_starting_after: z.string().nullish() })
     .parse(data);
   if (items.some((row) => row.email.toLowerCase() === person)) return 'campaign';
-  return next || items.length >= 100 ? 'unknown' : 'clear';
+  return next || items.length ? 'unknown' : 'clear';
 }
 
 export function outreachCheck(keys: readonly [Provider, Secret][], timeout = 4000): OutreachCheck {
