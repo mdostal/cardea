@@ -42,6 +42,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'adapters.calendar',
       'adapters.booking',
       'adapters.translation',
+      'adapters.embeddings',
       'screening.fit_criteria',
       'screening.greeting',
       'forward.number',

@@ -4,6 +4,7 @@
 // number, whether to buy) has none: it must be answered.
 //
 // Plain data: the only imports are the adapters' own names and lists.
+import { EMBEDDINGS_MODEL_SUGGESTIONS, EMBEDDINGS_REUSE_FIELD } from '../adapters/embeddings/index.js';
 import { MODEL_SUGGESTIONS } from '../adapters/llm/models.js';
 import { REUSE_FIELD, SPEECH_MODELS, SPEECH_VOICES, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 
@@ -26,6 +27,18 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'llm.anthropic': Object.freeze({ model: MODEL_SUGGESTIONS.anthropic.default }),
     'llm.google': Object.freeze({ model: MODEL_SUGGESTIONS.google.default }),
     'llm.openai-compatible': Object.freeze({ model: MODEL_SUGGESTIONS['openai-compatible'].default }),
+    'embeddings.google': Object.freeze({
+      model: EMBEDDINGS_MODEL_SUGGESTIONS.google.default,
+      [EMBEDDINGS_REUSE_FIELD]: false,
+    }),
+    'embeddings.openai': Object.freeze({
+      model: EMBEDDINGS_MODEL_SUGGESTIONS.openai.default,
+      [EMBEDDINGS_REUSE_FIELD]: false,
+    }),
+    'embeddings.openai-compatible': Object.freeze({
+      model: EMBEDDINGS_MODEL_SUGGESTIONS['openai-compatible'].default,
+      [EMBEDDINGS_REUSE_FIELD]: false,
+    }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
     // Copying a key is an explicit yes.
     [TTS_OPENAI_ID]: Object.freeze({

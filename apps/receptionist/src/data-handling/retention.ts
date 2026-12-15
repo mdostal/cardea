@@ -181,6 +181,7 @@ export async function sweep(
       const ids = JSON.stringify(transcripts);
       await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
+      await tx.run('delete from conversation_vectors where call_id in (select value from json_each(?))', [ids]);
       await tx.run('update calls set summary = null where id in (select value from json_each(?))', [ids]);
       if (transcripts.length > 0) {
         await tx.run('delete from memory_conversations where conversation_id in (select value from json_each(?))', [

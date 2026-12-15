@@ -15,6 +15,9 @@ import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
+import { googleEmbeddings } from './embeddings/google.js';
+import { openaiEmbeddings } from './embeddings/openai.js';
+import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
 import { anthropicLlm } from './llm/anthropic.js';
 import { googleLlm } from './llm/google.js';
 import { openaiLlm } from './llm/openai.js';
@@ -28,6 +31,9 @@ import { openaiSpeech } from './tts/openai.js';
 import { carrierSpeechDescriptor } from './voice-runtime/carrier-speech/descriptor.js';
 import { livekitRuntimeDescriptor } from './voice-runtime/livekit/descriptor.js';
 
+export { googleEmbeddings } from './embeddings/google.js';
+export { openaiEmbeddings } from './embeddings/openai.js';
+export { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
 export { anthropicLlm } from './llm/anthropic.js';
 export { googleLlm } from './llm/google.js';
 export { openaiLlm } from './llm/openai.js';
@@ -57,6 +63,9 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   anthropicLlm,
   googleLlm,
   openaiCompatibleLlm,
+  googleEmbeddings,
+  openaiEmbeddings,
+  openaiCompatibleEmbeddings,
   openaiSpeech,
   numbersTwilioDescriptor(),
   phoneTwilioUnwired,
