@@ -72,6 +72,7 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
+import { createRepliesService } from '../replies/service.js';
 import { createBookingServices } from './booking.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { createChannelsServices } from './channels-services.js';
@@ -272,6 +273,11 @@ export function instanceServices(
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
+    replies: createRepliesService({
+      deliver: async () => {
+        throw new Error('The receptionist service must be running to send an approved reply.');
+      },
+    }),
     recordUiAudit,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -465,6 +471,23 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          replies: createRepliesService({
+            deliver: async (slug, reply, text) => {
+              const instance = connected.get(slug)?.instance(reply.channelId);
+              if (instance?.deliver === undefined) {
+                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+              }
+              await instance.deliver(
+                { id: reply.threadId, kind: reply.threadKind },
+                text,
+                reply.inReplyTo ?? undefined,
+              );
+            },
+            resume: (slug, channelId, sessionId) => {
+              connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
+            },
+            notify: async (slug, text) => notices?.tell(slug, text),
+          }),
           channels: createChannelsServices({
             registry: mechanism.registry,
             settings: createSettingsServices({ registry: mechanism.registry }),

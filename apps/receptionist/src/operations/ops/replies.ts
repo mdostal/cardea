@@ -1,0 +1,187 @@
+// Held replies operations (s6-replies-that-wait, D27, D61): list, show, approve, edit, and drop
+// held replies waiting for the operator. Exposed on CLI, API, MCP, and operator UI.
+// Conversation lines from outside parties come back only under `untrusted`.
+import { z } from 'zod';
+import { untrusted } from '../../control/untrusted.js';
+import { HELD_REPLY_STATES, type StoredHeldReply } from '../../replies/store.js';
+import { RefusedOperationError } from '../registry.js';
+import type { Operation, OperationContext, RepliesServices } from '../types.js';
+import { slugField } from './fields.js';
+import { limitField, recordIdField } from './records.js';
+
+const repliesServicesOf = (ctx: OperationContext): RepliesServices => {
+  if (ctx.services.replies === undefined) {
+    throw new RefusedOperationError('Held reply operations are not available in this build.');
+  }
+  return ctx.services.replies;
+};
+
+const replyFields = {
+  id: z.string(),
+  session_id: z.string(),
+  channel_id: z.string(),
+  thread_id: z.string(),
+  contact_id: z.string(),
+  state: z.enum(HELD_REPLY_STATES),
+  draft_text: z.string(),
+  edited_text: z.string().nullable(),
+  sent_text: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  expires_at: z.string(),
+  sent_at: z.string().nullable(),
+  dropped_at: z.string().nullable(),
+  drop_reason: z.string().nullable(),
+};
+
+const toRow = (r: StoredHeldReply) => ({
+  id: r.id,
+  session_id: r.sessionId,
+  channel_id: r.channelId,
+  thread_id: r.threadId,
+  contact_id: r.contactId,
+  state: r.state,
+  draft_text: r.draftText,
+  edited_text: r.editedText,
+  sent_text: r.sentText,
+  created_at: r.createdAt,
+  updated_at: r.updatedAt,
+  expires_at: r.expiresAt,
+  sent_at: r.sentAt,
+  dropped_at: r.droppedAt,
+  drop_reason: r.dropReason,
+});
+
+const conversationLineSchema = z.strictObject({
+  speaker: z.enum(['party', 'receptionist', 'operator']),
+  text: untrusted(z.string(), { source: 'party' }),
+  at: z.string(),
+});
+
+const listInput = z.strictObject({
+  slug: slugField,
+  state: z.enum(HELD_REPLY_STATES).optional().describe('filter by state: held, sent, or dropped'),
+  limit: limitField,
+});
+const listOutput = z.strictObject({ replies: z.array(z.strictObject(replyFields)) });
+
+export const repliesListOperation: Operation<typeof listInput, typeof listOutput> = {
+  name: 'replies.list',
+  description: "List a receptionist's held replies (waiting, sent, or dropped), newest first.",
+  input: listInput,
+  output: listOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug, state, limit }) {
+    const rows = await repliesServicesOf(ctx).list(ctx.home, slug, {
+      ...(state === undefined ? {} : { state }),
+      ...(limit === undefined ? {} : { limit }),
+    });
+    return { replies: rows.map(toRow) };
+  },
+};
+
+const oneInput = z.strictObject({ slug: slugField, id: recordIdField });
+const showOutput = z.strictObject({
+  reply: z.strictObject(replyFields),
+  conversation: z.array(conversationLineSchema),
+});
+
+export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput> = {
+  name: 'replies.show',
+  description:
+    'Show one held reply with its draft, edited and sent text, and the conversation lines as text (conversation text comes back under untrusted).',
+  input: oneInput,
+  output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug, id }) {
+    const found = await repliesServicesOf(ctx).show(ctx.home, slug, id);
+    if (found === undefined) throw new RefusedOperationError(`No held reply ${id}.`);
+    return {
+      reply: toRow(found.reply),
+      conversation: found.conversation.map((line) => ({
+        speaker: line.speaker,
+        text: line.text,
+        at: line.at,
+      })),
+    };
+  },
+};
+
+const oneOutput = z.strictObject({ reply: z.strictObject(replyFields) });
+
+const replyTextField = z.string().min(1, 'reply text cannot be empty').max(8000);
+
+const editInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  text: replyTextField.describe('the edited reply text; the original draft is kept'),
+});
+
+export const repliesEditOperation: Operation<typeof editInput, typeof oneOutput> = {
+  name: 'replies.edit',
+  description: 'Edit a held reply before approving it; both the original draft and the edited text are kept.',
+  input: editInput,
+  output: oneOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, text }) {
+    const res = await repliesServicesOf(ctx).edit(ctx.home, slug, id, text);
+    if (!res.ok) throw new RefusedOperationError(res.reason);
+    return { reply: toRow(res.reply) };
+  },
+};
+
+const approveInput = z.strictObject({
+  slug: slugField,
+  id: recordIdField,
+  text: replyTextField.optional().describe('optional edited text to send instead of the draft; both texts are kept'),
+});
+
+export const repliesApproveOperation: Operation<typeof approveInput, typeof oneOutput> = {
+  name: 'replies.approve',
+  description:
+    'Approve a held reply and send it once on its channel. Approving twice sends once. Optional text overrides the draft while keeping both texts.',
+  input: approveInput,
+  output: oneOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id, text }) {
+    const res = await repliesServicesOf(ctx).approve(ctx.home, slug, id, text);
+    if (!res.ok) throw new RefusedOperationError(res.reason);
+    return { reply: toRow(res.reply) };
+  },
+};
+
+export const repliesDropOperation: Operation<typeof oneInput, typeof oneOutput> = {
+  name: 'replies.drop',
+  description: 'Drop a held reply without sending anything.',
+  input: oneInput,
+  output: oneOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  async handler(ctx, { slug, id }) {
+    const res = await repliesServicesOf(ctx).drop(ctx.home, slug, id);
+    if (!res.ok) throw new RefusedOperationError(res.reason);
+    return { reply: toRow(res.reply) };
+  },
+};
+
+export const REPLIES_OPERATIONS = [
+  repliesListOperation,
+  repliesShowOperation,
+  repliesApproveOperation,
+  repliesEditOperation,
+  repliesDropOperation,
+] as const;

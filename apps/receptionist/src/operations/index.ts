@@ -5,6 +5,7 @@ import { A2A_OPERATIONS } from './ops/a2a.js';
 import { adaptersCheckOperation, adaptersListOperation, adaptersShowOperation } from './ops/adapters.js';
 import { approvalsListOperation } from './ops/approvals.js';
 import { BOOKING_OPERATIONS } from './ops/booking.js';
+import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { callsEventsOperation, callsLiveListOperation } from './ops/call-events.js';
 import { callsListOperation, callsShowOperation } from './ops/calls.js';
 import {
@@ -129,6 +130,7 @@ export const ALL_OPERATIONS = [
   ...MEMORY_CARDS_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...BOOKING_OPERATIONS,
+  ...REPLIES_OPERATIONS,
   meetingsSyncOperation,
 ] as const;
 
