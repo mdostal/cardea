@@ -140,8 +140,11 @@ export function readInstalledCharacter(
         background?: string;
         placements?: Partial<Record<CharacterState, string>>;
       };
-      if (parsed.background && backgroundOptions(validation).includes(parsed.background)) {
-        validation.defaultBackground = parsed.background;
+      if (parsed.background) {
+        const selected = backgroundOptions(validation).find(
+          (value) => backgroundId(validation, value) === parsed.background,
+        );
+        if (selected) validation.defaultBackground = selected;
       }
       // Only IDs of images validated in this import can override a state.
       for (const state of CHARACTER_STATES) {
@@ -191,7 +194,7 @@ export function backgroundOptions({ manifest }: Pick<InstalledCharacter, 'manife
   ];
 }
 
-export function backgroundId(character: InstalledCharacter, value: string): string {
+export function backgroundId(character: Pick<InstalledCharacter, 'images'>, value: string): string {
   if (isHexColor(value)) return value;
   const image = character.images.find((i) => i.path === value);
   if (!image) throw new Error('Invalid background');
@@ -204,11 +207,11 @@ export function placeImage(
   state: CharacterState | 'background',
   image: string,
 ): boolean {
-  let background = character.defaultBackground;
+  let background = backgroundId(character, character.defaultBackground);
   if (state === 'background') {
     const value = backgroundOptions(character).find((value) => backgroundId(character, value) === image);
     if (!value) return false;
-    background = value;
+    background = image;
   } else if (!character.images.some((i) => i.id === image)) return false;
   const placements: Partial<Record<CharacterState, string>> = {};
   for (const key of CHARACTER_STATES) {
