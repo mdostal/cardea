@@ -43,11 +43,17 @@ describe('live events on the stored phone path', () => {
     expect(during.source).toBe('live');
     expect(during.events.map((e) => e.type)).toEqual([
       'session.started',
+      'character.state',
       'reply.spoken',
+      'character.state',
       'turn.heard',
+      'character.state',
       'reply.spoken',
+      'character.state',
       'turn.heard',
+      'character.state',
       'reply.spoken',
+      'character.state',
     ]);
     expect(during.events[0]?.data).toMatchObject({ mode: 'screen', modelId: 'llm.openai' });
     expect(during.events[0]?.data.rulesHash).toMatch(/^[0-9a-f]{64}$/);
@@ -75,12 +81,19 @@ describe('live events on the stored phone path', () => {
     expect(stored.source).toBe('store');
     expect(stored.events.map((e) => e.type)).toEqual([
       'session.started',
+      'character.state',
       'reply.spoken',
+      'character.state',
       'turn.heard',
+      'character.state',
       'reply.spoken',
+      'character.state',
       'turn.heard',
+      'character.state',
       'reply.spoken',
+      'character.state',
       'runtime.signal',
+      'character.state',
       'action.decided',
       'session.ended',
     ]);
@@ -98,10 +111,13 @@ describe('live events on the stored phone path', () => {
     await sayAll(relay, [LINES[0] as string]);
     const id = (await phone.live())[0]?.session_id ?? '';
     const { events } = await phone.events(id);
-    expect(events.map((e) => [e.type, e.data.turn])).toEqual([
+    expect(events.map((e) => [e.type, e.type === 'character.state' ? e.data.state : e.data.turn])).toEqual([
       ['session.started', undefined],
+      ['character.state', 'idle'],
       ['turn.heard', 1],
+      ['character.state', 'thinking'],
       ['reply.spoken', 1],
+      ['character.state', 'speaking'],
     ]);
     await call.hangUp();
   });
@@ -121,8 +137,11 @@ describe('live events on the stored phone path', () => {
     const during = await phone.events(id);
     expect(during.events.filter((e) => !e.stored).map((e) => e.type)).toEqual([
       'reply.spoken',
+      'character.state',
       'turn.heard',
+      'character.state',
       'reply.spoken',
+      'character.state',
     ]);
 
     await call.hangUp();
