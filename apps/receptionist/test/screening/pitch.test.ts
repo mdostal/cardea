@@ -57,7 +57,10 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
     const ctx = { sessionId: 'sess-s630', turn: 1 };
     const verdictOf = (text: string) => {
       const res = guard(
-        { type: 'reply', reply: { sessionId: ctx.sessionId, parts: [{ type: 'text', text, origin: 'system_notice' }] } },
+        {
+          type: 'reply',
+          reply: { sessionId: ctx.sessionId, parts: [{ type: 'text', text, origin: 'system_notice' }] },
+        },
         ctx,
       );
       return 'verdict' in res ? res.verdict : undefined;
