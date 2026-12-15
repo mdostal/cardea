@@ -199,8 +199,8 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
         counts.kgNodes += res.changes;
       }
 
-      const orgs = await tx.all<{ id: string; name: string; props_json: string }>(
-        "select id, name, props_json from kg_nodes where kind = 'organisation'",
+      const orgs = await tx.all<{ id: string; title: string; props_json: string }>(
+        "select id, title, props_json from kg_nodes where kind in ('organization', 'organisation')",
       );
       for (const org of orgs) {
         let domain: string | undefined;
@@ -210,9 +210,9 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
             domain = props.domain;
           }
         } catch {
-          // Use name alone if props_json is not valid JSON.
+          // Use title alone if props_json is not valid JSON.
         }
-        const newOrgId = orgNodeId(installSalt, org.name, domain);
+        const newOrgId = orgNodeId(installSalt, org.title, domain);
         if (newOrgId === org.id) continue;
         const collision = await tx.get('select 1 as found from kg_nodes where id = ?', [newOrgId]);
         if (collision !== undefined) continue;
@@ -256,11 +256,11 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
       const links = await tx.all<{
         alias_contact_id: string;
         contact_id: string;
-        channel_id: string;
-        linked_at: string;
+        alias_kind: string;
         linked_by: string;
-        via: string;
-      }>('select alias_contact_id, contact_id, channel_id, linked_at, linked_by, via from contact_links');
+        approval_id: string | null;
+        created_at: string;
+      }>('select alias_contact_id, contact_id, alias_kind, linked_by, approval_id, created_at from contact_links');
       for (const link of links) {
         const newAlias = oldToNew.get(link.alias_contact_id) ?? link.alias_contact_id;
         const newContact = oldToNew.get(link.contact_id) ?? link.contact_id;
@@ -268,8 +268,8 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
         await tx.run('delete from contact_links where alias_contact_id = ?', [link.alias_contact_id]);
         if (newAlias !== newContact) {
           await tx.run(
-            'insert or replace into contact_links (alias_contact_id, contact_id, channel_id, linked_at, linked_by, via) values (?, ?, ?, ?, ?, ?)',
-            [newAlias, newContact, link.channel_id, link.linked_at, link.linked_by, link.via],
+            'insert or replace into contact_links (alias_contact_id, contact_id, alias_kind, linked_by, approval_id, created_at) values (?, ?, ?, ?, ?, ?)',
+            [newAlias, newContact, link.alias_kind, link.linked_by, link.approval_id, link.created_at],
           );
         }
         counts.contactLinks++;
@@ -288,10 +288,7 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
     if (await hasTable(tx, 'memory_conversations')) {
       const hasFts = await hasTable(tx, 'memory_conversations_fts');
       for (const [oldId, newId] of oldToNew) {
-        const res = await tx.run('update memory_conversations set contact_id = ? where contact_id = ?', [
-          newId,
-          oldId,
-        ]);
+        const res = await tx.run('update memory_conversations set contact_id = ? where contact_id = ?', [newId, oldId]);
         if (res.changes > 0) {
           counts.memoryConversations += res.changes;
           if (hasFts) {
@@ -316,16 +313,13 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
     // 8. Update `conversation_vectors.contact_id`.
     if (await hasTable(tx, 'conversation_vectors')) {
       for (const [oldId, newId] of oldToNew) {
-        const res = await tx.run('update conversation_vectors set contact_id = ? where contact_id = ?', [
-          newId,
-          oldId,
-        ]);
+        const res = await tx.run('update conversation_vectors set contact_id = ? where contact_id = ?', [newId, oldId]);
         counts.conversationVectors += res.changes;
       }
     }
 
     // 9. Update `adapter_kv` keys and values containing old contact ids.
-    if (await hasTable(tx, 'adapter_kv') && oldToNew.size > 0) {
+    if ((await hasTable(tx, 'adapter_kv')) && oldToNew.size > 0) {
       const kvRows = await tx.all<{ key: string; value: string }>('select key, value from adapter_kv');
       for (const row of kvRows) {
         const newKey = replaceAllIds(row.key, oldToNew);
@@ -340,16 +334,19 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
       }
     }
 
-    // 10. Update `call_events.data`.
-    if (await hasTable(tx, 'call_events') && oldToNew.size > 0) {
-      const eventRows = await tx.all<{ rowid: number; data: string | null }>(
-        'select rowid, data from call_events where data is not null',
+    // 10. Update `call_events.data_json`.
+    if ((await hasTable(tx, 'call_events')) && oldToNew.size > 0) {
+      const eventRows = await tx.all<{ call_id: string; seq: number; data_json: string }>(
+        'select call_id, seq, data_json from call_events',
       );
       for (const row of eventRows) {
-        if (row.data === null) continue;
-        const nextData = replaceAllIds(row.data, oldToNew);
-        if (nextData === row.data) continue;
-        await tx.run('update call_events set data = ? where rowid = ?', [nextData, row.rowid]);
+        const nextData = replaceAllIds(row.data_json, oldToNew);
+        if (nextData === row.data_json) continue;
+        await tx.run('update call_events set data_json = ? where call_id = ? and seq = ?', [
+          nextData,
+          row.call_id,
+          row.seq,
+        ]);
         counts.callEvents++;
       }
     }
@@ -364,10 +361,10 @@ export async function migrateContactIds(opts: MigrateContactIdsOptions): Promise
     }
 
     // 12. Mark migration complete and remove the obsolete per-receptionist salt.
-    await tx.run(
-      'insert into meta (key, value) values (?, ?) on conflict (key) do update set value = excluded.value',
-      [MIGRATED_MARKER_KEY, targetFingerprint],
-    );
+    await tx.run('insert into meta (key, value) values (?, ?) on conflict (key) do update set value = excluded.value', [
+      MIGRATED_MARKER_KEY,
+      targetFingerprint,
+    ]);
     await tx.run('delete from meta where key = ?', [CONTACT_SALT_KEY]);
   });
 

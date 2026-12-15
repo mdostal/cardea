@@ -1,6 +1,6 @@
-// The contact of a meeting (j3-meeting-join-contract, D10, D30): one meeting is one contact per
-// receptionist, keyed on the invitation's event uid, or for a join by hand on the normalised link or
-// number. The id is derived with the receptionist's salt, so two receptionists never share it, and it
+// The contact of a meeting (j3-meeting-join-contract, D10, D30, D58): one meeting is one contact per
+// install, keyed on the invitation's event uid, or for a join by hand on the normalised link or
+// number. The id is derived with the install's salt, so two installs never share it, and it
 // is never a joiner's session id. Its assurance is `claimed`: an invitation proves nothing about who
 // is in the room.
 import type { ContactRef } from '@cardea/conversation';
@@ -31,7 +31,7 @@ function normaliseLink(link: string): string {
   }
 }
 
-/** The meeting's contact for one receptionist (`salt`), assurance `claimed`. */
+/** The meeting's contact for one install (`salt`), assurance `claimed`. */
 export function meetingContact(salt: string, source: MeetingSource): ContactRef {
   return { contactId: deriveContactId(salt, 'meeting', meetingKey(source)), assurance: 'claimed' };
 }

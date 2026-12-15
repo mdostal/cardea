@@ -12,8 +12,8 @@ export type ContactIdKind =
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the
- * receptionist's salt, over `kind:normalised`. Stable per receptionist,
- * different across receptionists, opaque: it never contains the number and
+ * install's salt (D58), over `kind:normalised`. Stable per install,
+ * different across installs, opaque: it never contains the number and
  * is never a channel session id.
  */
 export function deriveContactId(salt: string, kind: ContactIdKind, normalised: string): string {

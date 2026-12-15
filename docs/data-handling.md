@@ -19,7 +19,7 @@ Everything below is in the receptionist's own directory, `<home>/receptionists/<
 | Recordings | the carrier, under your account; a local copy in `recordings/` when there is one | audio |
 | Audit | `cardea.db` | what was done and when, with ids; never what was said |
 
-A caller is keyed on a contact id, a hash of the phone number made with a salt of that receptionist.
+A caller is keyed on a contact id, a hash of the phone number made with the install's salt (per install, D58).
 
 ## Erase one person
 

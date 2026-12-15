@@ -1,5 +1,5 @@
-// The single place that turns a phone number or email into a receptionist-salted contact id
-// (plan section 4.11, M5.93). Every operator command and phone key row uses this helper so a call
+// The single place that turns a phone number or email into an install-salted contact id
+// (D58, plan section 4.11, M5.93). Every operator command and phone key row uses this helper so a call
 // from a number and a person node stored with that number resolve to the exact same contact id.
 import { normaliseKey } from '@cardea/conversation/public';
 import { type ChannelIdentity, type ContactIdKind, deriveContactId } from '../contracts/contact.js';
@@ -28,7 +28,7 @@ function saltOf(scope: ContactIdScope): string {
 }
 
 /**
- * Normalises `value` for `kind` and derives the receptionist-scoped contact id via `deriveContactId`.
+ * Normalises `value` for `kind` and derives the install-scoped contact id via `deriveContactId`.
  * For `phone`, produces the exact same `ct_<24 hex>` id that the phone channel adapter derives; for an
  * account on a text channel, the one that channel's sessions get.
  */

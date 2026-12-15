@@ -21,7 +21,7 @@ The built-in memory stores a per-receptionist knowledge graph in `kg_nodes`, `kg
 - **Node kinds**: `person`, `organization`, `offer`, `faq`, `info`, `policy`, `interaction`, and the engine's generic `note`.
 - **Edge relations**: `works_at`, `relates_to_operator`, `referred_by`, `about`, `offers`, and `same_as`.
 - **`relates_to_operator` values**: `client`, `past_client`, `partner`, `colleague`, `vendor`, `friend`, `imported`, and `unknown`. (`imported` is a value of `relates_to_operator`, never a relation name.)
-- **Lookup keys**: `email`, `phone`, `domain`, and `name`, stored normalised in `kg_node_keys`. Phone keys also carry the receptionist-salted `contact_id` derived via `contactIdFor` so an incoming call from a number resolves to the same person node.
+- **Lookup keys**: `email`, `phone`, `domain`, and `name`, stored normalised in `kg_node_keys`. Phone keys also carry the install-salted `contact_id` derived via `contactIdFor` (per install, D58) so an incoming call from a number resolves to the same person node.
 - **Visibility and provenance**: every node and edge is `private` by default; provenance (`operator`, `transcript`, `summary`, `external`) is stamped by the writer role, never by caller input.
 
 ## How search works
