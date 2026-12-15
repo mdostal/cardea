@@ -30,6 +30,11 @@ import type { SyncOutcome } from '../meetings/sync.js';
 import { type HandWay, withinPolicy } from '../meetings/ways.js';
 import type { ChangeBy, HandJoin, MeetingActionResult } from '../operations/types.js';
 import { RecordingNotChosenError, recordingPolicyOf } from '../recording/index.js';
+import {
+  INSTALL_MAX_CONCURRENT_MEETINGS,
+  installMaxConcurrentMeetings,
+  openInstalledRegistry,
+} from '../settings/install.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { readSettings } from '../settings/service.js';
@@ -52,6 +57,8 @@ export interface LiveMeetingsDeps {
   /** Receives failures, never a link, a number or anything that was said. */
   warn(slug: string, error: unknown, message: string): void;
   clock?: MeetingRunnerClock;
+  /** Override for install-wide concurrent meeting cap; defaults to reading install settings. */
+  installMaxConcurrent?: () => Promise<number>;
 }
 
 export interface LiveMeetings {
@@ -149,6 +156,29 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   const watches = new Map<Slug, MeetingWatch>();
   let closing: Promise<void> | undefined;
 
+  const maxInstallConcurrent = async (): Promise<number> => {
+    if (deps.installMaxConcurrent !== undefined) return deps.installMaxConcurrent();
+    try {
+      const registry = await openInstalledRegistry(home);
+      try {
+        return installMaxConcurrentMeetings(await registry.installSettings());
+      } finally {
+        await registry.close();
+      }
+    } catch {
+      return INSTALL_MAX_CONCURRENT_MEETINGS.default;
+    }
+  };
+
+  const assertInstallCapacity = async (): Promise<void> => {
+    const cap = await maxInstallConcurrent();
+    if (runs.size >= cap) {
+      throw new MeetingRefusal(
+        `The meeting cannot be joined: the install is already at its concurrent meeting limit (${cap}; install setting max_concurrent_meetings).`,
+      );
+    }
+  };
+
   const openedJoiners = (
     slug: Slug,
     runtime: HomeRuntime,
@@ -226,6 +256,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
   };
 
   const begin = async (slug: Slug, { way: given }: HandJoin, by: ChangeBy): Promise<MeetingActionResult> => {
+    await assertInstallCapacity();
     const from = await openFor(slug);
     const { store, meetings, document, settings, joiners, opened } = from;
     try {
@@ -419,6 +450,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
     let from: Opened | undefined;
     try {
       if (closing !== undefined) throw new MeetingRefusal('The service is stopping.');
+      await assertInstallCapacity();
       from = await openFor(slug);
       await enter(slug, from, {
         id,
@@ -434,7 +466,11 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       if (from !== undefined) await closeAll(slug, from.opened);
       deps.warn(slug, error, 'a meeting that was due could not be joined');
       const [to, reason] =
-        closing === undefined ? (['failed', 'provider_error'] as const) : (['ended', 'drain'] as const);
+        closing !== undefined
+          ? (['ended', 'drain'] as const)
+          : error instanceof MeetingRefusal && error.message.includes('max_concurrent_meetings')
+            ? (['failed', 'busy'] as const)
+            : (['failed', 'provider_error'] as const);
       const failed = await withReceptionistFile(home, slug, (store) =>
         createMeetingStore(store, () => clock.now()).move(id, to, { reason }),
       );

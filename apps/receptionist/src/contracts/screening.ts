@@ -2,12 +2,23 @@
 // segments, questions and the code gate on the model's proposed action.
 import type { ActionGate, TrustedRules } from '@cardea/conversation';
 
+/** Optional personality and role profile for a receptionist (operator settings only). */
+export interface ReceptionistPersona {
+  /** Role scope (e.g. front-desk/screening, technical sales/demo, scheduling/triage). */
+  role?: string;
+  /** Speaking tone and style (e.g. warm and concise, direct and technical). */
+  tone?: string;
+  /** Short persona bio describing who this receptionist represents and how they help. */
+  bio?: string;
+}
+
 /**
  * One receptionist's screening setup, from operator settings only. Forward
  * targets here are ids and labels; their numbers stay in core.
  */
 export interface ScreeningConfig {
   receptionistName: string;
+  persona?: ReceptionistPersona;
   operatorSegments: readonly string[];
   fitCriteria: readonly string[];
   questions: readonly { id: string; ask: string; required: boolean }[];

@@ -16,6 +16,7 @@ const PROTECTED: Readonly<Record<string, string>> = {
   'meetings.order': 'dial_in,browser,hosted',
   'meetings.max_minutes': '<minutes>',
   'meetings.max_joins_per_day': '<number>',
+  'meetings.max_concurrent_meetings': '<number>',
   'meetings.opening_line': '<line>',
   'meetings.display_name': '<name>',
   'meetings.ai_clients_may_join': 'true|false',

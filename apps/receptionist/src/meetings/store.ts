@@ -208,6 +208,8 @@ export interface StartFacts {
   joined: number;
   /** It is in another meeting, or walking into one. */
   occupied: boolean;
+  /** How many other meetings this receptionist is currently joining or in. */
+  activeCount?: number;
 }
 
 export type DecideStart = (facts: StartFacts) => { to: MeetingStoreState; reason?: MeetingReason } | undefined;
@@ -436,12 +438,17 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
              and exists (select 1 from meeting_states s where s.meeting_id = m.id and s.state = 'joining')`,
           [id, from, until],
         );
-        const other = await tx.get("select 1 from meetings where id <> ? and state in ('joining', 'in_meeting')", [id]);
+        const other = await tx.get<{ n: number }>(
+          "select count(*) as n from meetings where id <> ? and state in ('joining', 'in_meeting')",
+          [id],
+        );
+        const activeCount = Number(other?.n ?? 0);
         const move = decide({
           meeting: toMeeting(row),
           target: await readTarget(tx, id),
           joined: Number(joined?.n ?? 0),
-          occupied: other !== undefined,
+          occupied: activeCount > 0,
+          activeCount,
         });
         if (move === undefined) return undefined;
         return moveIn(tx, id, move.to, move.reason === undefined ? {} : { reason: move.reason });

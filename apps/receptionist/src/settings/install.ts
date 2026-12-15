@@ -8,14 +8,19 @@ import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-
 import { validateOwnUrl } from '../tunnel/own-url.js';
 import { SettingsError } from './schema.js';
 
-export const INSTALL_KEYS = ['public_base_url'] as const;
+export const INSTALL_KEYS = ['public_base_url', 'max_concurrent_meetings'] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
 export const PUBLIC_BASE_URL_ENV = 'CARDEA_PUBLIC_BASE_URL';
 
+/** Install-wide cap on simultaneous meetings across all receptionists. */
+export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
+
 export interface InstallDocument {
   /** An https URL with no credentials, query or fragment. */
   public_base_url?: string;
+  /** Maximum simultaneous meetings across all receptionists in this install. */
+  max_concurrent_meetings?: number;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -31,10 +36,28 @@ function checkedPublicBaseUrl(value: string): string {
 
 /** Validates one install-level setting; throws a SettingsError naming the key or the rule that failed. */
 export function parseInstallSetting(key: string, value: string): { key: InstallKey; value: string } {
-  if (key !== 'public_base_url') {
-    throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
+  if (key === 'public_base_url') {
+    return { key, value: checkedPublicBaseUrl(value) };
   }
-  return { key, value: checkedPublicBaseUrl(value) };
+  if (key === 'max_concurrent_meetings') {
+    const { min, max } = INSTALL_MAX_CONCURRENT_MEETINGS;
+    const trimmed = value.trim();
+    const n = Number(trimmed);
+    if (!/^\d+$/.test(trimmed) || !Number.isInteger(n) || n < min || n > max) {
+      throw new SettingsError(`max_concurrent_meetings must be a whole number from ${min} to ${max}`);
+    }
+    return { key, value: String(n) };
+  }
+  throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
+}
+
+/** Reads the install-wide concurrent meeting cap from stored install settings, with its default. */
+export function installMaxConcurrentMeetings(stored: Readonly<Record<string, string>>): number {
+  const raw = stored.max_concurrent_meetings;
+  if (raw === undefined) return INSTALL_MAX_CONCURRENT_MEETINGS.default;
+  const n = Number(raw);
+  const { min, max } = INSTALL_MAX_CONCURRENT_MEETINGS;
+  return Number.isInteger(n) && n >= min && n <= max ? n : INSTALL_MAX_CONCURRENT_MEETINGS.default;
 }
 
 /** Opens the registry of an initialised home; a check or a setting never creates one. */
@@ -50,7 +73,12 @@ export async function openInstalledRegistry(home: HomePath): Promise<SystemStore
 /** The install-level document as stored. */
 export async function readInstallDocument(registry: SystemStore): Promise<InstallDocument> {
   const stored = await registry.installSettings();
-  return stored.public_base_url === undefined ? {} : { public_base_url: stored.public_base_url };
+  const doc: InstallDocument = {};
+  if (stored.public_base_url !== undefined) doc.public_base_url = stored.public_base_url;
+  if (stored.max_concurrent_meetings !== undefined) {
+    doc.max_concurrent_meetings = installMaxConcurrentMeetings(stored);
+  }
+  return doc;
 }
 
 export interface InstallFinding {

@@ -36,6 +36,7 @@ export interface SettingsConfigSource extends ConfigSource {
 
 const KNOWN_KEYS = [
   'receptionistName',
+  'persona',
   'fitCriteria',
   'questions',
   'forwardTargets',

@@ -182,6 +182,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.operator_wait_seconds': 120,
       'meetings.max_minutes': 60,
       'meetings.max_joins_per_day': 8,
+      'meetings.max_concurrent_meetings': 1,
       'meetings.keep_days': 30,
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
