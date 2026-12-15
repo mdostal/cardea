@@ -17,7 +17,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'recording.audio_default, recording.per_call_override, recording.announce, ' +
         'retention.transcripts_days, retention.contacts_days, retention.recordings_days, ' +
         'retention.card_follows_transcripts, safety.rules_version, ' +
-        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, replies.hold, replies.expire_days, identity.self_pairing, ' +
+        'safety.operator_segments.add, safety.operator_segments.remove, notices.include_summary, replies.hold, replies.expire_days, identity.self_pairing, knowledge.levels, ' +
         'memory.mention_first, memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms, ' +
         'text.idle_minutes, ' +
         'text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day, meetings.auto_join, ' +
