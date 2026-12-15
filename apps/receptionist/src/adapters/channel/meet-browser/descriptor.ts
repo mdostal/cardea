@@ -1,7 +1,7 @@
 // The `channel.meet-browser` descriptor (j3-browser-join): one optional setting, no secret (the bot has
 // none to ask for), and the step that says what to start. It is added with `meetings.joiners.add` and
 // never chosen as the receptionist's phone channel.
-import type { AdapterDescriptor } from '@cardea/conversation';
+import type { AdapterDescriptor, Scope } from '@cardea/conversation';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
@@ -13,6 +13,7 @@ import {
   ONLY_MEETINGS,
 } from './joiner.js';
 import {
+  type BotVoiceConfig,
   DEFAULT_BOT_URL,
   MEET_BROWSER_ID,
   MEETING_BOT_VERSION,
@@ -34,6 +35,17 @@ export interface MeetBrowserOptions {
   /** Test seams. Production leaves them unset. */
   openWire?: OpenWire;
   clock?: JoinerClock;
+  /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
+  resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
+}
+
+interface BotHealth {
+  status?: unknown;
+  tts?: {
+    provider?: unknown;
+    voice_name?: unknown;
+    model_name?: unknown;
+  };
 }
 
 /** Asks the bot whether it is there and, for `usable`, opens one connection and reads what it offers. */
@@ -41,13 +53,32 @@ export async function checkBot(
   botUrl: string,
   depth: 'reachable' | 'usable',
   openWire?: OpenWire,
+  expectedVoice?: BotVoiceConfig,
 ): Promise<JoinerCheck> {
-  const fix = `Start it with: ${startCommand(botUrl)}`;
+  const start = startCommand(botUrl, expectedVoice);
+  const fix = `Start it with: ${start}`;
   try {
     const response = await loopbackFetch(new URL('/health', botUrl), { signal: AbortSignal.timeout(HEALTH_MS) });
-    const health = response.ok ? ((await response.json()) as { status?: unknown } | null) : null;
+    const health = response.ok ? ((await response.json()) as BotHealth | null) : null;
     if (health?.status !== 'healthy') {
       return { ok: false, reason: 'something else answers at the address of the meeting bot on this machine.', fix };
+    }
+    if (expectedVoice !== undefined && health.tts !== undefined) {
+      const runningProvider = typeof health.tts.provider === 'string' ? health.tts.provider : undefined;
+      const runningVoice = typeof health.tts.voice_name === 'string' ? health.tts.voice_name : undefined;
+      const runningModel = typeof health.tts.model_name === 'string' ? health.tts.model_name : undefined;
+      if (
+        runningProvider !== expectedVoice.provider ||
+        runningVoice !== expectedVoice.voiceName ||
+        runningModel !== expectedVoice.modelName
+      ) {
+        const runningDesc = runningVoice ?? runningProvider ?? 'another voice';
+        return {
+          ok: false,
+          reason: `the running meeting bot speaks with ${runningDesc} instead of the character's voice (${expectedVoice.voiceName} on ${expectedVoice.modelName}).`,
+          fix: `Restart it with: docker stop cardea-meeting-bot && ${start}`,
+        };
+      }
     }
   } catch {
     return { ok: false, reason: 'the meeting bot is not reachable on this machine.', fix };
@@ -93,15 +124,16 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
     async doctor() {
       return [{ level: 'ok', message: `${MEET_BROWSER_ID}: no secret to set; the bot itself is checked apart.` }];
     },
-    async create(_scope, settings): Promise<MeetBrowserChannel> {
+    async create(scope, settings): Promise<MeetBrowserChannel> {
       const { loopback_url: botUrl } = MeetBrowserSettingsSchema.parse(settings ?? {});
-      const { openWire, clock = realClock } = opts;
+      const { openWire, clock = realClock, resolveVoice } = opts;
+      const voice = await resolveVoice?.(scope);
       const joiner = createMeetBrowserJoiner({ botUrl, clock, ...(openWire === undefined ? {} : { openWire }) });
       return {
         ...joiner,
         traits: Object.freeze({ kind: 'live', features: Object.freeze(['can_join_meeting'] as const) }),
-        setup: () => setupText(botUrl),
-        check: (depth) => checkBot(botUrl, depth === 'reachable' ? depth : 'usable', openWire),
+        setup: () => setupText(botUrl, voice),
+        check: (depth) => checkBot(botUrl, depth === 'reachable' ? depth : 'usable', openWire, voice),
         run: () => Promise.reject(new Error(ONLY_MEETINGS)),
         forward: () => Promise.reject(new Error(ONLY_MEETINGS)),
       };

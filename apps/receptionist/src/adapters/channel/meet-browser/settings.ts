@@ -48,22 +48,54 @@ export const MeetBrowserSettingsSchema = z.strictObject({
 });
 export type MeetBrowserSettings = z.infer<typeof MeetBrowserSettingsSchema>;
 
+/** Optional character voice configuration for the joinly browser bot. */
+export interface BotVoiceConfig {
+  /** TTS provider name accepted by joinly (`--tts`), e.g. `google`. */
+  provider: 'google';
+  /** Prebuilt voice name (`--tts-arg voice_name=<voice>`), e.g. `Puck`. */
+  voiceName: string;
+  /** Speech model name (`--tts-arg model_name=<model>`), e.g. `gemini-2.5-flash-preview-tts`. */
+  modelName: string;
+  /** Path to the 0600 env file under the home holding the speech key (`--env-file`). */
+  envFile: string;
+}
+
+function shellArg(value: string): string {
+  return /^[a-zA-Z0-9_./:@=-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
+}
+
 /** The one command that starts the bot for `botUrl`, bound to this machine only. */
-export function startCommand(botUrl: string): string {
+export function startCommand(botUrl: string, voice?: BotVoiceConfig): string {
   const { hostname, port } = new URL(botUrl);
   const host = hostname === 'localhost' ? '127.0.0.1' : hostname;
-  return `docker run --rm -d --name cardea-meeting-bot -p ${host}:${port || '80'}:${BOT_PORT} ${MEETING_BOT_IMAGE}`;
+  if (voice === undefined) {
+    return `docker run --rm -d --name cardea-meeting-bot -p ${host}:${port || '80'}:${BOT_PORT} ${MEETING_BOT_IMAGE}`;
+  }
+  return [
+    'docker run --rm -d --name cardea-meeting-bot',
+    `--env-file ${shellArg(voice.envFile)}`,
+    `-p ${host}:${port || '80'}:${BOT_PORT}`,
+    MEETING_BOT_IMAGE,
+    `--tts ${shellArg(voice.provider)}`,
+    `--tts-arg voice_name=${shellArg(voice.voiceName)}`,
+    `--tts-arg model_name=${shellArg(voice.modelName)}`,
+  ].join(' ');
 }
 
 /** What the operator reads before the joiner is added. */
-export function setupText(botUrl: string): string {
+export function setupText(botUrl: string, voice?: BotVoiceConfig): string {
   return [
     'This way in opens the meeting link in a browser that runs on this machine, in a separate program: joinly, open source (MIT).',
     'It needs a container runtime such as Docker or Podman, about 2.5 GB of disk and a machine that can run a browser with sound. It joins one meeting at a time.',
     'Cardea does not start, stop or download it. Start it yourself with this command, in another terminal:',
     '',
-    `  ${startCommand(botUrl)}`,
+    `  ${startCommand(botUrl, voice)}`,
     '',
+    ...(voice === undefined
+      ? []
+      : [
+          `With a character voice (${voice.voiceName} on ${voice.provider}), the bot sends the receptionist’s own words, and nothing callers say, to that speech provider using the key in ${voice.envFile}.`,
+        ]),
     'It joins as a guest with a name that says it is an AI assistant, and signs in to no account of yours.',
     'Some meeting services do not allow automated participants, and they change their pages: check their terms, and prefer dial-in where a meeting has a number.',
     'The bot has no password. While it runs, any program on this machine can use it, so do not open its port to other machines.',

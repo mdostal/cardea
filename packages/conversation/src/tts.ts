@@ -13,6 +13,8 @@ export interface SpeechRequest {
   /** For the whole call, retries included. */
   timeoutMs: number;
   signal: AbortSignal;
+  /** Optional speaking style prompt (operator-controlled, capped and delimited; never caller text). */
+  instructions?: string;
 }
 
 /** The whole audio of one text. `audio` starts with the signature of `format`. */
