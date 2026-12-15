@@ -45,7 +45,13 @@ describe('the frozen message contract (C4.95)', () => {
   it('all adapters', async () => {
     // Every message channel this build ships has a harness here, so none is trusted without the suite.
     const shipped = ADAPTERS.filter((one) => channelKindOf(one) === 'message').map(({ id }) => id);
-    expect(shipped.sort()).toEqual(['channel.a2a', 'channel.discord', 'channel.slack', 'channel.telegram']);
+    expect(shipped.sort()).toEqual([
+      'channel.a2a',
+      'channel.discord',
+      'channel.gmail',
+      'channel.slack',
+      'channel.telegram',
+    ]);
     expect(HARNESSES.map(({ id }) => id).sort()).toEqual(
       [...shipped, 'channel.console', 'channel.text-scripted'].sort(),
     );

@@ -225,6 +225,7 @@ export async function textRig(opts: TextRigOptions = {}) {
 
   return {
     home: f.home,
+    host,
     slug,
     store,
     memory,

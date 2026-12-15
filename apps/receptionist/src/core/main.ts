@@ -460,7 +460,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           async read(slug) {
             // Asked every few seconds while calls are live, so it must never take a write lock.
             const { document } = await readReceptionistFile(home, slug, readSettings);
-            return { channels: document.channels ?? [], text: textLimitsOf(document) };
+            return {
+              channels: document.channels ?? [],
+              text: textLimitsOf(document),
+              expireDays: repliesExpireDaysOf(document),
+            };
           },
           ...(opts.channelsPollMs === undefined ? {} : { pollMs: opts.channelsPollMs }),
           peers: (slug) => createAgentPeers(home, slug),

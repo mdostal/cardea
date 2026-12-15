@@ -209,41 +209,50 @@ export function WaitingReplies() {
               )}
 
               <h3>Draft reply</h3>
-              <textarea
-                aria-label="Reply text"
-                rows={5}
-                value={draftEdit}
-                onChange={(e) => setDraftEdit(e.target.value)}
-                disabled={busy}
-              />
-
-              <div className="actions">
-                {detail.reply.channel_id === 'channel.linkedin-paste' ? (
-                  <ManualSend
-                    key={detail.reply.id}
-                    slug={slug}
-                    id={detail.reply.id}
-                    text={draftEdit}
-                    disabled={busy || !draftEdit || draftEdit !== replyText(detail.untrusted)?.text}
-                    onSent={(at) => {
-                      setSelectedId(null);
-                      setDetail(null);
-                      setNotice(`Marked sent ${when(at)}`);
-                      void reload(slug);
-                    }}
+              {detail.reply.channel_id === 'channel.gmail' ? (
+                <>
+                  <p>Review, edit, send or delete this draft in Gmail. Cardea shows the original draft here.</p>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{replyText(detail.untrusted)?.text}</p>
+                </>
+              ) : (
+                <>
+                  <textarea
+                    aria-label="Reply text"
+                    rows={5}
+                    value={draftEdit}
+                    onChange={(e) => setDraftEdit(e.target.value)}
+                    disabled={busy}
                   />
-                ) : (
-                  <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
-                    Approve and send
-                  </Button>
-                )}
-                <Button variant="secondary" onClick={handleSaveEdit} disabled={busy || !draftEdit.trim()}>
-                  Save edit
-                </Button>
-                <Button variant="danger" onClick={handleDrop} disabled={busy}>
-                  Drop
-                </Button>
-              </div>
+
+                  <div className="actions">
+                    {detail.reply.channel_id === 'channel.linkedin-paste' ? (
+                      <ManualSend
+                        key={detail.reply.id}
+                        slug={slug}
+                        id={detail.reply.id}
+                        text={draftEdit}
+                        disabled={busy || !draftEdit || draftEdit !== replyText(detail.untrusted)?.text}
+                        onSent={(at) => {
+                          setSelectedId(null);
+                          setDetail(null);
+                          setNotice(`Marked sent ${when(at)}`);
+                          void reload(slug);
+                        }}
+                      />
+                    ) : (
+                      <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
+                        Approve and send
+                      </Button>
+                    )}
+                    <Button variant="secondary" onClick={handleSaveEdit} disabled={busy || !draftEdit.trim()}>
+                      Save edit
+                    </Button>
+                    <Button variant="danger" onClick={handleDrop} disabled={busy}>
+                      Drop
+                    </Button>
+                  </div>
+                </>
+              )}
             </section>
           )}
         </div>
