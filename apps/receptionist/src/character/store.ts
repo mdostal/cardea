@@ -16,11 +16,13 @@ import type { CharacterSourceMeta } from '../contracts/character.js';
 import type { HomePath } from '../home/resolve.js';
 import { containedReceptionistDir, parseSlug } from '../store/slug.js';
 import {
+  CHARACTER_DEFAULT_BACKGROUND,
   CHARACTER_STATES,
   type CharacterManifest,
   type CharacterState,
   type CharacterValidationIssue,
   fallbackStatesOf,
+  isHexColor,
   type OptionalCharacterState,
   type ValidatedImage,
   validateCharacterFolder,
@@ -135,8 +137,12 @@ export function readInstalledCharacter(
   if (existsSync(metaPath)) {
     try {
       const parsed = JSON.parse(readFileSync(metaPath, 'utf8')) as Partial<CharacterSourceMeta> & {
+        background?: string;
         placements?: Partial<Record<CharacterState, string>>;
       };
+      if (parsed.background && backgroundOptions(validation).includes(parsed.background)) {
+        validation.defaultBackground = parsed.background;
+      }
       // Only IDs of images validated in this import can override a state.
       for (const state of CHARACTER_STATES) {
         const id = parsed.placements?.[state];
@@ -174,18 +180,48 @@ export function removeInstalledCharacter(home: HomePath, slug: string): { remove
   return { removed: true };
 }
 
+/** Only offer manifest backgrounds and plain palette colours. Keep file paths local. */
+export function backgroundOptions({ manifest }: Pick<InstalledCharacter, 'manifest'>): string[] {
+  return [
+    ...new Set([
+      ...Object.values(manifest.backgrounds ?? {}),
+      ...Object.values(manifest.palette ?? {}),
+      manifest.palette?.background ?? CHARACTER_DEFAULT_BACKGROUND,
+    ]),
+  ];
+}
+
+export function backgroundId(character: InstalledCharacter, value: string): string {
+  if (isHexColor(value)) return value;
+  const image = character.images.find((i) => i.path === value);
+  if (!image) throw new Error('Invalid background');
+  return image.id;
+}
+
 /** Keep the original manifest intact so even a displaced idle image stays available. */
-export function placeImage(character: InstalledCharacter, state: CharacterState, image: string): boolean {
-  if (!character.images.some((i) => i.id === image)) return false;
+export function placeImage(
+  character: InstalledCharacter,
+  state: CharacterState | 'background',
+  image: string,
+): boolean {
+  let background = character.defaultBackground;
+  if (state === 'background') {
+    const value = backgroundOptions(character).find((value) => backgroundId(character, value) === image);
+    if (!value) return false;
+    background = value;
+  } else if (!character.images.some((i) => i.id === image)) return false;
   const placements: Partial<Record<CharacterState, string>> = {};
   for (const key of CHARACTER_STATES) {
     const current = character.images.find((i) => i.path === character.manifest.states[key]);
     if (current) placements[key] = current.id;
   }
-  placements[state] = image;
+  if (state !== 'background') placements[state] = image;
   const temp = join(character.dir, `.placements-${randomUUID()}`);
   try {
-    writeFileSync(temp, JSON.stringify({ ...character.source, placements }), { flag: 'wx', mode: FILE_MODE });
+    writeFileSync(temp, JSON.stringify({ ...character.source, placements, background }), {
+      flag: 'wx',
+      mode: FILE_MODE,
+    });
     renameSync(temp, join(character.dir, SOURCE_META_FILE));
   } finally {
     rmSync(temp, { force: true });
