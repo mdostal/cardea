@@ -847,12 +847,10 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
       const b = await f.open('scope-b', LIVE);
       if (!a.features().installScope || !b.features().installScope) return;
 
-      await a.put(
-        'card',
-        { note: 'from A' },
-        { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-a' },
-      );
-      expect(await b.get('card', { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-b' })).toBeUndefined();
+      await a.put('card', { note: 'from A' }, { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-a' });
+      expect(
+        await b.get('card', { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-b' }),
+      ).toBeUndefined();
       expect(await a.get('card', { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-a' })).toEqual({
         note: 'from A',
       });

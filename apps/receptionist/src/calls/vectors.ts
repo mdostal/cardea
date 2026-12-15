@@ -200,9 +200,12 @@ export async function callsNeedingVectors(store: Store, model: string, vectorSto
     );
     if (calls.length === 0) return [];
     const existing = new Set(
-      (await vectorStore.all<{ call_id: string }>('select distinct call_id from conversation_vectors where model = ?', [model])).map(
-        (r) => r.call_id,
-      ),
+      (
+        await vectorStore.all<{ call_id: string }>(
+          'select distinct call_id from conversation_vectors where model = ?',
+          [model],
+        )
+      ).map((r) => r.call_id),
     );
     return calls.map((c) => c.id).filter((id) => !existing.has(id));
   }

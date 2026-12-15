@@ -81,7 +81,8 @@ export async function startRecall(
   if (!mayHoldPrivate(contact)) return undefined;
   const { last_call_max_chars, recall_max_chars, recall_wait_ms } = await deps.settings();
   const shared = deps.sharedMemory === undefined ? true : await deps.sharedMemory();
-  const sourceFilter = !shared && deps.receptionistId !== undefined ? { sourceReceptionistId: deps.receptionistId } : {};
+  const sourceFilter =
+    !shared && deps.receptionistId !== undefined ? { sourceReceptionistId: deps.receptionistId } : {};
 
   // Read while the greeting is spoken. Without it the search still runs.
   const last: Promise<{ id: string; item: string } | undefined> =

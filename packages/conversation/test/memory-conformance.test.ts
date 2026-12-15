@@ -338,8 +338,10 @@ describe('R0.8 memory conformance', () => {
   });
 
   it('no memory method takes a session id', () => {
-    expectTypeOf<keyof MemoryPutOptions>().toEqualTypeOf<'visibility' | 'contact' | 'provenance'>();
-    expectTypeOf<keyof MemoryGetOptions>().toEqualTypeOf<'contact'>();
+    expectTypeOf<keyof MemoryPutOptions>().toEqualTypeOf<
+      'visibility' | 'contact' | 'provenance' | 'scope' | 'sourceReceptionistId'
+    >();
+    expectTypeOf<keyof MemoryGetOptions>().toEqualTypeOf<'contact' | 'scope' | 'sourceReceptionistId'>();
     expectTypeOf<keyof ContactRef>().toEqualTypeOf<'contactId' | 'assurance'>();
     expectTypeOf<Parameters<MemoryCapability['put']>>().toEqualTypeOf<
       [key: string, value: unknown, opts?: MemoryPutOptions]

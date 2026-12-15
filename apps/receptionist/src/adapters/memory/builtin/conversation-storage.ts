@@ -134,10 +134,7 @@ interface DbRecallRow {
 }
 
 /** SQLite-backed `ConversationStorage` over an install memory database or a receptionist's migrated database. */
-export function createSqliteConversationStorage(
-  db: SqlStore,
-  opts: { graphDb?: SqlStore } = {},
-): ConversationStorage {
+export function createSqliteConversationStorage(db: SqlStore, opts: { graphDb?: SqlStore } = {}): ConversationStorage {
   const graphDb = opts.graphDb ?? db;
   let secureDeleteReady = false;
   let hasSourceCol: boolean | undefined;
@@ -188,7 +185,16 @@ export function createSqliteConversationStorage(
                channel = excluded.channel,
                text = excluded.text,
                indexed_at = excluded.indexed_at`,
-            [input.conversationId, contactId, input.sourceReceptionistId ?? '', day, input.startedAt, input.channel, text, now],
+            [
+              input.conversationId,
+              contactId,
+              input.sourceReceptionistId ?? '',
+              day,
+              input.startedAt,
+              input.channel,
+              text,
+              now,
+            ],
           );
         } else {
           await tx.run(

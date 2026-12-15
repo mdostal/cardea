@@ -56,7 +56,8 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
             (await memory.get(key, { ...opts, scope: 'install' })) ??
             (shared ? await memory.get(key, opts) : undefined);
           const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
-          const visible = !shared && receptionistId !== undefined ? filterCardByReceptionist(parsed, receptionistId) : parsed;
+          const visible =
+            !shared && receptionistId !== undefined ? filterCardByReceptionist(parsed, receptionistId) : parsed;
           card = renderCard(visible);
           return card === '' ? undefined : card;
         },

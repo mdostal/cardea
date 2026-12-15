@@ -5,7 +5,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ContactRef, LlmRequest, MemoryCapability, TextPart } from '@cardea/conversation';
+import type { ContactRef, ContentPart, LlmRequest, MemoryCapability } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryBuiltinDescriptor } from '../../src/adapters/memory/builtin/index.js';
 import { applyChanges, CARD_KEY, type CallerCard, EMPTY_CARD, mergeCards } from '../../src/calls/card.js';
@@ -32,7 +32,7 @@ afterEach(() => {
 function memoryPartsOf(req: LlmRequest<unknown> | undefined): string[] {
   if (req === undefined) return [];
   return req.input.context
-    .filter((p): p is TextPart => p.type === 'text' && p.origin === 'memory')
+    .filter((p): p is Extract<ContentPart, { type: 'text' }> => p.type === 'text' && p.origin === 'memory')
     .map((p) => p.text);
 }
 
@@ -52,11 +52,19 @@ describe('install-wide caller memory (S8.10, S8.11, S8.12)', () => {
       const storeB = await stores.get(deskB);
       const descriptor = createMemoryBuiltinDescriptor();
       const memA = (await descriptor.create(
-        { id: deskA, secrets: { get: async () => undefined }, storage: createSqliteScopeStorage(storeA, descriptor.id) } as never,
+        {
+          id: deskA,
+          secrets: { get: async () => undefined },
+          storage: createSqliteScopeStorage(storeA, descriptor.id),
+        } as never,
         descriptor.settingsSchema.parse({}),
       )) as MemoryCapability;
       const memB = (await descriptor.create(
-        { id: deskB, secrets: { get: async () => undefined }, storage: createSqliteScopeStorage(storeB, descriptor.id) } as never,
+        {
+          id: deskB,
+          secrets: { get: async () => undefined },
+          storage: createSqliteScopeStorage(storeB, descriptor.id),
+        } as never,
         descriptor.settingsSchema.parse({}),
       )) as MemoryCapability;
 
@@ -131,11 +139,19 @@ describe('install-wide caller memory (S8.10, S8.11, S8.12)', () => {
       const storeB = await stores.get(deskB);
       const descriptor = createMemoryBuiltinDescriptor();
       const memA = (await descriptor.create(
-        { id: deskA, secrets: { get: async () => undefined }, storage: createSqliteScopeStorage(storeA, descriptor.id) } as never,
+        {
+          id: deskA,
+          secrets: { get: async () => undefined },
+          storage: createSqliteScopeStorage(storeA, descriptor.id),
+        } as never,
         descriptor.settingsSchema.parse({}),
       )) as MemoryCapability;
       const memB = (await descriptor.create(
-        { id: deskB, secrets: { get: async () => undefined }, storage: createSqliteScopeStorage(storeB, descriptor.id) } as never,
+        {
+          id: deskB,
+          secrets: { get: async () => undefined },
+          storage: createSqliteScopeStorage(storeB, descriptor.id),
+        } as never,
         descriptor.settingsSchema.parse({}),
       )) as MemoryCapability;
 
@@ -200,11 +216,19 @@ describe('install-wide caller memory (S8.10, S8.11, S8.12)', () => {
       const storeB = await stores.get(deskB);
       const descriptor = createMemoryBuiltinDescriptor();
       const memA = (await descriptor.create(
-        { id: deskA, secrets: { get: async () => undefined }, storage: createSqliteScopeStorage(storeA, descriptor.id) } as never,
+        {
+          id: deskA,
+          secrets: { get: async () => undefined },
+          storage: createSqliteScopeStorage(storeA, descriptor.id),
+        } as never,
         descriptor.settingsSchema.parse({}),
       )) as MemoryCapability;
       const memB = (await descriptor.create(
-        { id: deskB, secrets: { get: async () => undefined }, storage: createSqliteScopeStorage(storeB, descriptor.id) } as never,
+        {
+          id: deskB,
+          secrets: { get: async () => undefined },
+          storage: createSqliteScopeStorage(storeB, descriptor.id),
+        } as never,
         descriptor.settingsSchema.parse({}),
       )) as MemoryCapability;
 
@@ -294,7 +318,7 @@ describe('install-wide caller memory (S8.10, S8.11, S8.12)', () => {
 
       const row = await installMemory.get<{ value: string }>('select value from adapter_kv where key = ?', [kvKey]);
       expect(row).toBeDefined();
-      const parsed = JSON.parse(row!.value) as { value: CallerCard };
+      const parsed = JSON.parse(row?.value ?? '{}') as { value: CallerCard };
       expect(parsed.value.lines).toHaveLength(2);
       expect(parsed.value.lines.map((l) => l.receptionist)).toEqual([storeA.receptionistId, storeB.receptionistId]);
 

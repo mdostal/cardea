@@ -158,9 +158,15 @@ describe('forget after migration (S8.05)', () => {
             { actor: 'operator', via: 'cli' },
           );
 
-          expect(await store.installMemory?.all('select * from memory_conversations where contact_id = ?', [contactId])).toEqual([]);
-          expect(await store.installMemory?.all('select * from caller_last_receptionist where contact_id = ?', [contactId])).toEqual([]);
-          expect(await store.installMemory?.all('select * from conversation_vectors where contact_id = ?', [contactId])).toEqual([]);
+          expect(
+            await store.installMemory?.all('select * from memory_conversations where contact_id = ?', [contactId]),
+          ).toEqual([]);
+          expect(
+            await store.installMemory?.all('select * from caller_last_receptionist where contact_id = ?', [contactId]),
+          ).toEqual([]);
+          expect(
+            await store.installMemory?.all('select * from conversation_vectors where contact_id = ?', [contactId]),
+          ).toEqual([]);
         } finally {
           await store.close();
         }
