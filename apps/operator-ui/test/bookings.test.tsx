@@ -101,6 +101,7 @@ describe('D4.22 booking requests in the operator UI', () => {
       return el;
     });
 
+    expect(card.id).toBe('front-desk/bk-1');
     // Clicking Approve without an email asks for an address instead of calling booking.approve yet.
     fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
     expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(0);

@@ -21,6 +21,7 @@ import { registerCommands as registerMemoryServer } from './commands/memory-serv
 import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
+import { registerCommands as registerReplies } from './commands/replies.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
@@ -46,6 +47,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerApprovals(program);
   registerSettings(program);
   registerChannels(program);
+  registerReplies(program);
   registerStart(program);
   registerMcp(program);
   registerMemoryServer(program);

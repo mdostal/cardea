@@ -143,6 +143,32 @@ const channelEntry = z.strictObject({
   id: adapterId.refine((id) => id.startsWith('channel.'), 'a connected channel is a channel adapter'),
   settings: z.record(z.string(), z.unknown()),
   audience: z.enum(AUDIENCES, { error: () => 'audience must be operator_only or guests' }),
+  replies_hold: z.boolean().optional(),
+});
+
+/** Mail and LinkedIn channels start with `replies.hold` on; existing chat channels keep it off (D61). */
+const HOLD_BY_DEFAULT = /^channel\.(gmail|mail|email|linkedin)([._-]|$)/;
+export const defaultRepliesHold = (adapterIdValue: string): boolean => HOLD_BY_DEFAULT.test(adapterIdValue);
+
+export const REPLIES_EXPIRE_DAYS = { default: 7, min: 1, max: 365 } as const;
+
+const replies = z.strictObject({
+  hold: flag('replies.hold').optional(),
+  expire_days: z
+    .number({
+      error: () =>
+        `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
+    })
+    .int(`replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`)
+    .min(
+      REPLIES_EXPIRE_DAYS.min,
+      `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
+    )
+    .max(
+      REPLIES_EXPIRE_DAYS.max,
+      `replies.expire_days must be a whole number from ${REPLIES_EXPIRE_DAYS.min} to ${REPLIES_EXPIRE_DAYS.max}`,
+    )
+    .optional(),
 });
 
 const channels = z
@@ -404,11 +430,27 @@ export const settingsDocument = z.strictObject({
   memory: memory.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
+  replies: replies.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export type AdapterChoice = z.infer<typeof adapterChoice>;
 export type ChannelEntry = z.infer<typeof channelEntry>;
+
+/** Effective `replies.hold` for a connected channel: its own flag, then receptionist default, then channel default. */
+export function effectiveRepliesHold(
+  entry: Pick<ChannelEntry, 'id' | 'replies_hold'>,
+  document?: Pick<SettingsDocument, 'replies'>,
+): boolean {
+  if (entry.replies_hold !== undefined) return entry.replies_hold;
+  if (document?.replies?.hold !== undefined) return document.replies.hold;
+  return defaultRepliesHold(entry.id);
+}
+
+/** How many days a held reply waits before it is dropped and the conversation is marked for the operator. */
+export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>): number {
+  return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
+}
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 export function mentionFirstOf(document: object): boolean {
   return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;

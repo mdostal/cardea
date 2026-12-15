@@ -48,3 +48,15 @@ export const protectedBlockOf = (key: string): ProtectedBlock | undefined =>
 
 /** True for a setting of how long stored data is kept: a change that deletes sooner needs a confirmation. */
 export const isKeepPeriod = (key: string): boolean => key.startsWith('retention.') || key === 'meetings.keep_days';
+
+const REPLIES_HOLD_CHANNEL = /^replies\.hold\.channel\.[a-z0-9][a-z0-9_-]*$/;
+
+/** True for `replies.hold` or a per-channel `replies.hold.<channelId>` key. */
+export const isRepliesHoldKey = (key: string): boolean => key === 'replies.hold' || REPLIES_HOLD_CHANNEL.test(key);
+
+/** Turning `replies.hold` off widens what the receptionist sends on its own and needs a person in the terminal (D41). */
+export const isRepliesHoldOff = (key: string, value: string): boolean => {
+  if (!isRepliesHoldKey(key)) return false;
+  const v = value.trim().toLowerCase();
+  return v === 'off' || v === 'false';
+};

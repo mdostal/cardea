@@ -340,6 +340,32 @@ export interface ContactCardRemoveOutput {
   removed: boolean;
 }
 
+export type HeldReplyState = 'held' | 'sent' | 'dropped';
+
+export interface HeldReplyRow {
+  id: string;
+  session_id: string;
+  channel_id: string;
+  thread_id: string;
+  contact_id: string;
+  state: HeldReplyState;
+  draft_text: string;
+  edited_text: string | null;
+  sent_text: string | null;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+  sent_at: string | null;
+  dropped_at: string | null;
+  drop_reason: string | null;
+}
+
+export interface HeldReplyConversationLine {
+  speaker: 'party' | 'receptionist' | 'operator';
+  at: string;
+  text?: string;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
@@ -392,6 +418,17 @@ export interface Operations {
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
+  'replies.list': {
+    input: { slug: string; state?: HeldReplyState; limit?: number };
+    output: { replies: HeldReplyRow[] };
+  };
+  'replies.show': {
+    input: { slug: string; id: string };
+    output: { reply: HeldReplyRow; conversation: HeldReplyConversationLine[] };
+  };
+  'replies.approve': { input: { slug: string; id: string; text?: string }; output: { reply: HeldReplyRow } };
+  'replies.edit': { input: { slug: string; id: string; text: string }; output: { reply: HeldReplyRow } };
+  'replies.drop': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
   'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
   'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
 

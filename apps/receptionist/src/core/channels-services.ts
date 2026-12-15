@@ -9,7 +9,7 @@
 // then removes the entry, its secrets and its route binding. A process that is not the running
 // service (a CLI call while `cardea start` runs elsewhere) changes the settings only; the running
 // service reads them again within seconds and starts or stops the channel itself.
-import type { AdapterDescriptor, Registry } from '@cardea/conversation';
+import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
 import { channelKindOf } from '../channels/kind.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
@@ -19,9 +19,12 @@ import type {
   ChannelSettings,
   ChannelsListResult,
   ChannelsServices,
+  ReceptionistStatus,
   TerminalSecretField,
 } from '../operations/types.js';
+import { bookingOf } from '../settings/schema.js';
 import { receptionistSettings } from '../settings/service.js';
+import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import {
   deleteSecrets,
@@ -33,6 +36,35 @@ import {
 } from './adapter-secrets.js';
 import type { HomeRuntime } from './adapters.js';
 import type { ConnectedChannels } from './connected-channels.js';
+import { isInitialised } from './init.js';
+import { receptionistStatus } from './status.js';
+
+// A configured channel can be down, serving guests, or missing its notice destination.
+// Only the running service can report that an operator channel actually has notify.
+export async function bookingNoticeFindings(
+  home: HomePath,
+  rows: readonly { slug: string; channels?: ReceptionistStatus['channels'] }[],
+): Promise<DoctorFinding[]> {
+  if (!isInitialised(home)) return [];
+  const findings: DoctorFinding[] = [];
+  for (const { slug, state } of await receptionistStatus(home)) {
+    if (
+      state !== 'ready' ||
+      rows.find((row) => row.slug === slug)?.channels?.some((c) => c.state === 'running' && c.notify)
+    )
+      continue;
+    const stored = await receptionistSettings(home, slug as Slug);
+    if (!stored.ok) continue;
+    const booking = bookingOf(stored.settings.document);
+    if (booking.mode === 'off' || !booking.event_type) continue;
+    findings.push({
+      level: 'warn',
+      message: `${slug}: held bookings will wait unseen because no operator channel is running with notices.`,
+      fix: `Check cardea booking list ${slug} and connect an operator_only channel with a notice destination.`,
+    });
+  }
+  return findings;
+}
 
 export interface ChannelsServicesDeps {
   registry: Registry;

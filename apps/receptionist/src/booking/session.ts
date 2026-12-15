@@ -28,7 +28,7 @@ import {
   mentionsUnofferedTime,
 } from './format.js';
 import { filterByNotice, pickAskedSlots, pickSpreadSlots } from './pick.js';
-import type { BookingStore, NewBookingRecord } from './store.js';
+import type { BookingStore, NewBookingRecord, StoredBooking } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
 export interface BookingSessionSettings {
@@ -49,6 +49,8 @@ export interface OfferedOption {
 export interface BookingSessionOptions {
   adapter: BookingAdapter;
   store: BookingStore;
+  /** First handoff to the operator, after persistence. Approval retries do not go through this session. */
+  onRequested?(request: StoredBooking): void;
   settings: BookingSessionSettings;
   contact: ContactRef;
   /** Caller's IANA time zone when known; otherwise operator's `settings.time_zone` is used and said so. */
@@ -293,7 +295,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         email.address === undefined ||
         (await store.countBookedOnDay(today)) >= effectiveDailyLimit
       ) {
-        await store.create({ ...record, state: 'requested' });
+        const request = await store.create({ ...record, state: 'requested' });
+        opts.onRequested?.(request);
         currentOffers = [];
         return held;
       }
@@ -337,7 +340,11 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
         }
         // The caller has done their part: the operator gets it as a request. When the provider may have
         // booked it all the same, the record stays in `booking`, which says so.
-        if (!mayBeBooked(error)) await store.releaseBookingClaim(id);
+        if (!mayBeBooked(error)) {
+          await store.releaseBookingClaim(id);
+          const request = await store.get(id);
+          if (request?.state === 'requested') opts.onRequested?.(request);
+        }
         currentOffers = [];
         return held;
       }

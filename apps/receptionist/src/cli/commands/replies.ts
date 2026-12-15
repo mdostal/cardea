@@ -1,0 +1,33 @@
+// `cardea replies ...`: thin wrappers over the held replies operations (s6-replies-that-wait, D27).
+import type { Command } from 'commander';
+import { registerOperationCommand } from '../../operations/commander.js';
+import {
+  repliesApproveOperation,
+  repliesDropOperation,
+  repliesEditOperation,
+  repliesListOperation,
+  repliesShowOperation,
+} from '../../operations/ops/replies.js';
+
+const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
+const id = { name: 'id', field: 'id', description: 'the held reply id, from cardea replies list' } as const;
+const text = { name: 'text', field: 'text', description: 'the edited reply text' } as const;
+
+export function registerCommands(program: Command): void {
+  const replies = program.command('replies').description('List, show, approve, edit and drop held replies.');
+  registerOperationCommand(replies, repliesListOperation, {
+    name: 'list',
+    arguments: [slug],
+    options: [{ flags: '--state <state>', field: 'state', description: 'filter by state: held, sent, or dropped' }],
+  });
+  registerOperationCommand(replies, repliesShowOperation, { name: 'show', arguments: [slug, id] });
+  registerOperationCommand(replies, repliesApproveOperation, {
+    name: 'approve',
+    arguments: [slug, id],
+    options: [
+      { flags: '--text <text>', field: 'text', description: 'optional edited text to send instead of the draft' },
+    ],
+  });
+  registerOperationCommand(replies, repliesEditOperation, { name: 'edit', arguments: [slug, id, text] });
+  registerOperationCommand(replies, repliesDropOperation, { name: 'drop', arguments: [slug, id] });
+}

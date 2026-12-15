@@ -31,8 +31,8 @@ function files(dir: string): string[] {
   );
 }
 
-/** Operations with such a name that the Meetings screen calls (neither is a D41 approval). */
-const ALLOWED_APPROVE_OPS = ['meetings.approve', 'booking.approve'] as const;
+/** Operations with such a name that the Meetings and Waiting replies screens call (none is a D41 approval). */
+const ALLOWED_APPROVE_OPS = ['meetings.approve', 'booking.approve', 'replies.approve'] as const;
 
 function scan(dir: string): string[] {
   const found: string[] = [];

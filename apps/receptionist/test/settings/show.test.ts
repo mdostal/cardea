@@ -89,6 +89,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'email          -               -',
         'translation    -               -',
         'embeddings     -               -',
+        'notes_source   -               -',
         '',
       ].join('\n'),
     );

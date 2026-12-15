@@ -41,7 +41,8 @@ export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
  * `src/core/connected-channels.ts` passes it as the third argument of `create`, which the engine's
  * descriptor type leaves out, so a descriptor that ignores it still fits.
  */
-export interface ChannelContext extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing'> {
+export interface ChannelContext
+  extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
   audience(): TextAudience;
   /** The `text` limits as stored now, each value or its default. */

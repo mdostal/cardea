@@ -46,6 +46,7 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../p
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
+import { createRepliesService } from '../replies/service.js';
 import { meetingsOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -74,7 +75,7 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
-import { createChannelsServices } from './channels-services.js';
+import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
@@ -273,6 +274,11 @@ export function instanceServices(
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
+    replies: createRepliesService({
+      deliver: async () => {
+        throw new Error('The receptionist service must be running to send an approved reply.');
+      },
+    }),
     recordUiAudit,
     async doctor(home: HomePath): Promise<DoctorFinding[]> {
       const findings = await runDoctor({ home, env });
@@ -400,7 +406,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     notify: async (slug, text) => notices?.tell(slug, text),
     warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
   });
-  const live = createLiveSide({ bus, journal, pairing });
+  const live = createLiveSide({
+    bus,
+    journal,
+    pairing,
+    bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
+  });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
   const openedHome = (): HomeRuntime => {
@@ -466,6 +477,19 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     ...(connected === undefined
       ? {}
       : {
+          replies: createRepliesService({
+            deliver: async (slug, reply, text) => {
+              const instance = connected.get(slug)?.instance(reply.channelId);
+              if (instance?.deliver === undefined) {
+                throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
+              }
+              await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
+            },
+            resume: (slug, channelId, sessionId) => {
+              connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);
+            },
+            notify: async (slug, text) => notices?.tell(slug, text),
+          }),
           channels: createChannelsServices({
             registry: mechanism.registry,
             settings: createSettingsServices({ registry: mechanism.registry }),
@@ -483,7 +507,10 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
           },
           async doctor(h) {
             const findings = await baseServices.doctor(h);
-            if (h === home) findings.push(...channelFindings(channelRows(connected)));
+            if (h === home) {
+              const rows = channelRows(connected);
+              findings.push(...channelFindings(rows), ...(await bookingNoticeFindings(h, rows)));
+            }
             return findings;
           },
         }),
@@ -921,9 +948,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
 const channelRows = (connected: ConnectedSide) =>
   connected.views().map(({ slug, channels }) => ({
     slug: slug as string,
-    channels: channels.map(({ id, state, reason }) => ({
+    channels: channels.map(({ id, state, reason, audience }) => ({
       adapter: id,
       state,
+      ...(state === 'running' &&
+      audience === 'operator_only' &&
+      typeof connected.get(slug)?.instance(id)?.notify === 'function'
+        ? { notify: true }
+        : {}),
       ...(reason === undefined ? {} : { reason }),
     })),
   }));
