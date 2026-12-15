@@ -253,11 +253,17 @@ export function localVoiceAdapter(registry: Registry, answers: Answers): Adapter
   return registry.byCapability(VOICE_RUNTIME_CAPABILITY).find((adapter) => adapter.id === LOCAL_VOICE_ADAPTER);
 }
 
+export interface WizardPlanOptions {
+  /** When true, a running Mnemosyne server was detected on this machine and is suggested first (M6-08). */
+  readonly mnemosyneRunning?: boolean;
+}
+
 function resolve(
   registry: Registry,
   preset: TypePreset,
   answers: Answers,
   only?: string,
+  opts?: WizardPlanOptions,
 ): { steps: ResolvedStep[]; unavailable: string[]; notes: string[] } {
   // Two groups: the capabilities asked before the conversation steps (the model among them), and
   // the ones that follow from how people reach the receptionist (channel, numbers, voice runtime).
@@ -279,13 +285,20 @@ function resolve(
       continue;
     }
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
-    const adapters = isInternalMemory
+    const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneRunning === true;
+    const adapters = preferMnemosyne
       ? [...rawAdapters].sort((a, b) => {
-          const aBuiltin = a.id === 'memory.builtin' ? 1 : 0;
-          const bBuiltin = b.id === 'memory.builtin' ? 1 : 0;
-          return aBuiltin - bBuiltin;
+          const aMnem = a.id === 'memory.mnemosyne' ? 0 : 1;
+          const bMnem = b.id === 'memory.mnemosyne' ? 0 : 1;
+          return aMnem - bMnem;
         })
-      : rawAdapters;
+      : isInternalMemory
+        ? [...rawAdapters].sort((a, b) => {
+            const aBuiltin = a.id === 'memory.builtin' ? 1 : 0;
+            const bBuiltin = b.id === 'memory.builtin' ? 1 : 0;
+            return aBuiltin - bBuiltin;
+          })
+        : rawAdapters;
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
     const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
     group.choices.push(
@@ -457,8 +470,14 @@ function problemsOf(step: ResolvedStep, answers: Answers): string[] {
  * With `only`, the plan reconfigures that one capability of an existing receptionist (B6.8): its
  * adapter choice, the chosen adapter's steps, review and apply. Nothing else is asked.
  */
-export function buildWizardPlan(registry: Registry, preset: TypePreset, answers: Answers, only?: string): WizardPlan {
-  const { steps, unavailable, notes } = resolve(registry, preset, answers, only);
+export function buildWizardPlan(
+  registry: Registry,
+  preset: TypePreset,
+  answers: Answers,
+  only?: string,
+  opts?: WizardPlanOptions,
+): WizardPlan {
+  const { steps, unavailable, notes } = resolve(registry, preset, answers, only, opts);
   const next = steps.find((step) => problemsOf(step, answers).length > 0);
   return {
     steps: steps.map((step) => step.view),
