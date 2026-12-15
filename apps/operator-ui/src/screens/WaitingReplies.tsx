@@ -33,11 +33,11 @@ export function WaitingReplies() {
       setLoaded({ kind: 'loading' });
       try {
         const res = await client.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
-        if (res.kind !== 'ok') {
+        if (res.kind !== 'done') {
           setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
           return;
         }
-        setLoaded({ kind: 'ready', replies: res.result.replies });
+        setLoaded({ kind: 'ready', replies: res.data.replies });
       } catch {
         setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
       }
@@ -62,13 +62,13 @@ export function WaitingReplies() {
     void (async () => {
       try {
         const res = await client.call('replies.show', { slug, id: selectedId });
-        if (cancelled || res.kind !== 'ok') return;
+        if (cancelled || res.kind !== 'done') return;
         setDetail({
-          reply: res.result.reply,
-          conversation: res.result.conversation,
+          reply: res.data.reply,
+          conversation: res.data.conversation,
           untrusted: res.untrusted,
         });
-        setDraftEdit(res.result.reply.edited_text ?? res.result.reply.draft_text);
+        setDraftEdit(res.data.reply.edited_text ?? res.data.reply.draft_text);
       } catch {
         if (!cancelled) setNotice('Could not load reply details.');
       }
@@ -92,8 +92,8 @@ export function WaitingReplies() {
     setNotice(null);
     try {
       const res = await client.call('replies.edit', { slug, id: detail.reply.id, text: draftEdit });
-      if (res.kind === 'ok') {
-        setDetail({ ...detail, reply: res.result.reply });
+      if (res.kind === 'done') {
+        setDetail({ ...detail, reply: res.data.reply });
         setNotice('Draft updated.');
       }
     } catch {
@@ -114,7 +114,7 @@ export function WaitingReplies() {
         id: detail.reply.id,
         ...(changed && draftEdit.trim() ? { text: draftEdit.trim() } : {}),
       });
-      if (res.kind === 'ok') {
+      if (res.kind === 'done') {
         setNotice('Reply sent.');
         setSelectedId(null);
         setDetail(null);
@@ -133,7 +133,7 @@ export function WaitingReplies() {
     setNotice(null);
     try {
       const res = await client.call('replies.drop', { slug, id: detail.reply.id });
-      if (res.kind === 'ok') {
+      if (res.kind === 'done') {
         setNotice('Reply dropped.');
         setSelectedId(null);
         setDetail(null);
@@ -154,7 +154,7 @@ export function WaitingReplies() {
       </header>
 
       {notice && <StatusLine tone="ok">{notice}</StatusLine>}
-      {loaded.kind === 'loading' && <StatusLine tone="idle">Loading waiting replies...</StatusLine>}
+      {loaded.kind === 'loading' && <StatusLine tone="warn">Loading waiting replies...</StatusLine>}
       {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
       {loaded.kind === 'ready' && loaded.replies.length === 0 && (
         <EmptyState title="No waiting replies">
