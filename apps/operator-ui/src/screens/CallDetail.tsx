@@ -19,6 +19,7 @@ import { Transcript } from '../components/Transcript';
 import { UntrustedText } from '../components/UntrustedText';
 import { type EventLine, reduceEvents } from '../live/reduce';
 import { eventLineText, shortId } from '../live/text';
+import { CallReviewPanel } from '../records/CallReview';
 import { ComparisonPanel } from '../records/Comparison';
 import {
   counterLabel,
@@ -237,6 +238,7 @@ export function CallDetail({ id }: { id: string }) {
         <dt>Recording</dt>
         <dd>{call.recording_state}</dd>
       </dl>
+      {slug ? <CallReviewPanel key={`review:${slug}:${id}`} slug={slug} id={id} withheld={withheld} /> : null}
       {!withheld && slug ? <ComparisonPanel key={JSON.stringify([slug, id])} slug={slug} id={id} /> : null}
       <h2>Transcript</h2>
       {withheld ? (

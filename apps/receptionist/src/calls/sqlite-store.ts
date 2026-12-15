@@ -19,7 +19,15 @@ import type { ReceptionistStore, ReceptionistStores } from '../store/receptionis
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
-import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from './records.js';
+import type {
+  CallRecordsAccess,
+  CallReviewRating,
+  CallReviewTag,
+  StoredCall,
+  StoredCallReview,
+  StoredMessage,
+  StoredTurn,
+} from './records.js';
 
 /** What the call host knows about a call besides its outcome; gathered in memory while it runs. */
 export interface CallFacts {
@@ -290,6 +298,24 @@ interface CallRow {
   message_id: string | null;
 }
 
+interface ReviewRow {
+  call_id: string;
+  rating: CallReviewRating;
+  note: string;
+  tags_json: string;
+  reviewed_at: string;
+  updated_at: string;
+}
+
+const toStoredReview = (row: ReviewRow): StoredCallReview => ({
+  callId: row.call_id,
+  rating: row.rating,
+  note: row.note,
+  tags: JSON.parse(row.tags_json) as CallReviewTag[],
+  reviewedAt: row.reviewed_at,
+  updatedAt: row.updated_at,
+});
+
 const MESSAGE_COLUMNS =
   'id, call_id, contact_id, caller_name, callback_number, reason, note, summary, created_at, read_at';
 const CALL_SELECT = `select c.id, c.contact_id, c.started_at, c.ended_at, c.channel_id, c.runtime_id, c.model_id,
@@ -403,6 +429,65 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
       const row = await store.get<{ id: string }>('select id from calls where id = ?', [callId]);
       if (row === undefined) return undefined;
       return events.list(callId, afterSeq, limit);
+    },
+    async reviewCall(callId, review) {
+      return store.transaction(async (tx) => {
+        const exists = await tx.get<{ id: string }>('select id from calls where id = ?', [callId]);
+        if (exists === undefined) return undefined;
+        const uniqueTags = [...new Set(review.tags)];
+        const tagsJson = JSON.stringify(uniqueTags);
+        const existing = await tx.get<{ reviewed_at: string }>(
+          'select reviewed_at from call_reviews where call_id = ?',
+          [callId],
+        );
+        const reviewedAt = existing?.reviewed_at ?? review.at;
+        await tx.run(
+          `insert into call_reviews (call_id, rating, note, tags_json, reviewed_at, updated_at)
+             values (?, ?, ?, ?, ?, ?)
+             on conflict(call_id) do update set
+               rating = excluded.rating,
+               note = excluded.note,
+               tags_json = excluded.tags_json,
+               updated_at = excluded.updated_at`,
+          [callId, review.rating, review.note, tagsJson, reviewedAt, review.at],
+        );
+        return {
+          callId,
+          rating: review.rating,
+          note: review.note,
+          tags: uniqueTags,
+          reviewedAt,
+          updatedAt: review.at,
+        };
+      });
+    },
+    async getReview(callId) {
+      const row = await store.get<ReviewRow>(
+        'select call_id, rating, note, tags_json, reviewed_at, updated_at from call_reviews where call_id = ?',
+        [callId],
+      );
+      return row ? toStoredReview(row) : undefined;
+    },
+    async listReviews({ rating, tag, limit }) {
+      const conditions: string[] = [];
+      const params: (string | number)[] = [];
+      if (rating !== undefined) {
+        conditions.push('rating = ?');
+        params.push(rating);
+      }
+      if (tag !== undefined) {
+        conditions.push('exists (select 1 from json_each(tags_json) where value = ?)');
+        params.push(tag);
+      }
+      const where = conditions.length > 0 ? `where ${conditions.join(' and ')}` : '';
+      params.push(limit);
+      const rows = await store.all<ReviewRow>(
+        `select call_id, rating, note, tags_json, reviewed_at, updated_at
+           from call_reviews ${where}
+           order by reviewed_at desc, call_id desc limit ?`,
+        params,
+      );
+      return rows.map(toStoredReview);
     },
   };
 }

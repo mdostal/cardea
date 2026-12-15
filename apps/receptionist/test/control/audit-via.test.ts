@@ -132,6 +132,28 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', session_id: 'call-1' },
     output: { session_id: 'call-1', recording: 'recording' },
   },
+  'calls.review': {
+    input: { slug: 'studio', id: 'call-1', rating: 'good', note: 'Solid call.', tags: ['tone'] },
+    output: {
+      review: {
+        call_id: 'call-1',
+        rating: 'good',
+        note: 'Solid call.',
+        tags: ['tone'],
+        reviewed_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+      },
+    },
+  },
+  'calls.review.export': {
+    input: { slug: 'studio', id: 'call-1' },
+    output: {
+      call_id: 'call-1',
+      file: null,
+      written: false,
+      fixture: '{"name":"reviewed call call-1","caller":[],"model":[],"expect":{"outcome":"ended"}}\n',
+    },
+  },
   'calls.live.say': {
     input: { slug: 'studio', session_id: 'call-1', line: 'One moment please.' },
     output: { session_id: 'call-1', spoken: true, mode: 'model' },
