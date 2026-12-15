@@ -1,0 +1,66 @@
+import type { Scope } from '@cardea/conversation';
+import { z } from 'zod';
+import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
+import { runTextChannel, type TextChannel } from '../../../channels/text/runner.js';
+import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
+import { gmailApi } from './api.js';
+import { gmailChannel } from './channel.js';
+import { GMAIL, GMAIL_GRANT, GmailSettings, gmailStep } from './settings.js';
+
+export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
+  descriptorVersion: 1,
+  id: GMAIL,
+  capability: 'channel',
+  channelKind: 'message',
+  title: 'Gmail',
+  identity: { kind: 'email', normalise: (value) => z.email().parse(value.trim().toLowerCase()) },
+  summary: 'Read mail and prepare held replies for review in Gmail.',
+  firstParty: false,
+  needsStorage: true,
+  settingsVersion: 1,
+  settingsSchema: GmailSettings,
+  secrets: [
+    { name: GOOGLE_CLIENT_SECRET, purpose: 'Google Desktop client secret', required: true, receptionistOnly: true },
+    { name: GMAIL_GRANT, purpose: 'Gmail permission granted in the terminal', required: true, receptionistOnly: true },
+  ],
+  wizardSteps: [gmailStep],
+  async doctor(ctx) {
+    const ready = (await ctx.hasSecret(GOOGLE_CLIENT_SECRET)) && (await ctx.hasSecret(GMAIL_GRANT));
+    return ready
+      ? [{ level: 'ok', message: 'Gmail credentials present.' }]
+      : [{ level: 'fail', message: 'Gmail credentials missing.', fix: 'Connect Gmail at the terminal.' }];
+  },
+  async create(scope: Scope, settings: unknown, ctx?: ChannelContext) {
+    if (!ctx?.mailbox || !scope.storage) throw new Error('Gmail requires mailbox storage');
+    const stop = new AbortController();
+    const s = GmailSettings.parse(settings);
+    let runner: TextChannel;
+    const mail = gmailChannel(gmailApi(scope, s, stop.signal), scope.storage, s, {
+      ...ctx,
+      mailbox: ctx.mailbox,
+      resume: (id) => runner.resumeHeldReply?.(id),
+      settled: () => runner.settled(),
+    });
+    // Runner notices, takeover lines and generic approvals cannot create mail.
+    runner = runTextChannel(
+      {
+        ...mail.parts,
+        async deliver() {
+          throw new Error('Manage drafts in Gmail');
+        },
+      },
+      {
+        ...ctx,
+        repliesHold: () => true,
+        onHoldReply: mail.hold,
+      },
+    );
+    return {
+      ...runner,
+      async dispose() {
+        stop.abort();
+        await runner.dispose();
+      },
+    };
+  },
+};
