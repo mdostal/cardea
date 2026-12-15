@@ -138,7 +138,13 @@ export function installVoice(camera?: MeetCameraConfig) {
             const scale = Math.min(maxH / sprite.naturalHeight, 720 / sprite.naturalWidth);
             const w = Math.round(sprite.naturalWidth * scale);
             const h = Math.round(sprite.naturalHeight * scale);
-            ctx.drawImage(sprite, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounce, w, h);
+            ctx.drawImage(
+              sprite,
+              Math.round((canvas.width - w) / 2),
+              Math.round((canvas.height - h) / 2) - bounce,
+              w,
+              h,
+            );
           } else {
             // 2D fallback silhouette when images have not decoded yet.
             ctx.fillStyle = '#334155';
