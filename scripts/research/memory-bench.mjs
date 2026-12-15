@@ -66,7 +66,9 @@ export function historyOf(data, index, today = new Date()) {
   const first = who.name.split(' ')[0];
   const { best_time: time, assistant, promised } = who;
   const asked = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 10);
-  const weekly = asked - 38 * WEEK_MS;
+  // One call a week; callers.json does not say, so 38. The unit test asks for fewer.
+  const weeks = data.weeks ?? 38;
+  const weekly = asked - weeks * WEEK_MS;
   const firstCalls = [weekly - 4 * WEEK_MS, weekly - WEEK_MS].map((ms) => new Date(ms).toISOString());
   // Not on the day of a call either.
   const before = dayAndYear(Date.parse(firstCalls[0]) + 7 * WEEK_MS + (2 + index) * DAY_MS);
@@ -90,7 +92,7 @@ export function historyOf(data, index, today = new Date()) {
         : ['I am sorry. I will pass that on.', 'I will note that. Goodbye.'],
   }));
   const about = [];
-  for (let week = 0; week < 38; week++) {
+  for (let week = 0; week < weeks; week++) {
     const at = new Date(weekly + week * WEEK_MS).toISOString();
     if (week === data.date_moves_in) {
       const moved = `It's ${first} from ${who.company}. Plans changed on our side: the delivery date is not ${before} any more, it moves to ${after}.`;

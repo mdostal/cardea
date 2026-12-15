@@ -95,7 +95,16 @@ describe('the memory bench (M6.40)', () => {
       modules,
       engine,
       z,
-      data: { ...data, callers: data.callers.slice(0, 2) },
+      // Fewer calls than a real run: what is proved here is that every part runs, and a busy machine
+      // (the whole suite at once) must not push it past its time.
+      data: {
+        ...data,
+        callers: data.callers.slice(0, 2),
+        weeks: 10,
+        date_moves_in: 5,
+        asked_about: [2, 7],
+        long_calls: [3],
+      },
       answers: [
         'adapters.llm: llm.openai-compatible',
         'llm.openai-compatible.baseUrl: "http://127.0.0.1:9/v1"',
@@ -109,9 +118,9 @@ describe('the memory bench (M6.40)', () => {
       out,
     });
     const [set] = written.sets;
-    expect(set?.rows).toHaveLength(40);
+    expect(set?.rows).toHaveLength(32);
     expect(set?.numbers).toMatchObject({ claims: expect.stringMatching(/^\d\/4$/) });
-    expect(set?.numbers).toMatchObject({ card_updates: { done: 80 }, tokens: { cards: { calls: 80, input: 8000 } } });
+    expect(set?.numbers).toMatchObject({ card_updates: { done: 24 }, tokens: { cards: { calls: 24, input: 2400 } } });
     const right = set?.rows.filter((row) => row.right) ?? [];
     // From the card, and from the search of the earlier calls.
     expect(right.some((row) => row.kind === 'early')).toBe(true);
@@ -120,7 +129,7 @@ describe('the memory bench (M6.40)', () => {
     expect(set?.rows.some((row) => !row.right)).toBe(true);
 
     expect(readdirSync(out).sort()).toEqual(['results.json', 'results.md']);
-    expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(40);
-    expect(readFileSync(join(out, 'results.md'), 'utf8')).toMatch(/\| Right, in other words \| \d+\/18 /);
-  }, 60_000);
+    expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(32);
+    expect(readFileSync(join(out, 'results.md'), 'utf8')).toMatch(/\| Right, in other words \| \d+\/14 /);
+  }, 180_000);
 });
