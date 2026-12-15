@@ -64,6 +64,17 @@ describe('finishCall', () => {
     }
   });
 
+  it('a message-only receptionist takes every message, so a decision there is not no_fit (PANT-2675)', async () => {
+    const decided = endedConversation({ action: MESSAGE, cause: 'decision' });
+    const messageOnly = await finishCall(finishDeps({ messageOnly: true }), decided, { by: 'engine' });
+    expect(messageOnly).toMatchObject({ kind: 'message_taken', why: 'operator_unavailable' });
+    // A limit still says so.
+    const limited = endedConversation({ action: MESSAGE, cause: 'limit' });
+    expect(await finishCall(finishDeps({ messageOnly: true }), limited, { by: 'engine' })).toMatchObject({
+      why: 'limit_reached',
+    });
+  });
+
   it('failed forward becomes a message or an end', async () => {
     const engine: ConversationOutcome = { action: { type: 'forward', targetId: 'desk' }, cause: 'decision' };
 

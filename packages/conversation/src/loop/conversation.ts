@@ -221,6 +221,8 @@ const MONITOR_FAILED: GuardVerdict = Object.freeze({ verdict: 'handoff', reason:
 
 const TAKE_MESSAGE: DecisionAction = Object.freeze({ type: 'take_message', message: Object.freeze({}) });
 const END_NO_FIT: DecisionAction = Object.freeze({ type: 'end', reason: 'no_fit' });
+/** A reply that asks the caller something: a question mark, or a request worded without one. */
+const ASKS = /\?|\b(?:let me know|tell me|may i have|could you|can you|please (?:share|give|send|provide))\b/i;
 
 /** The history line for a party turn: its text, with DTMF digits marked as keypad input. */
 function partyLine(turn: Turn): string {
@@ -318,6 +320,7 @@ export async function createConversation(
   let activeTurns = 0;
   let turns = 0;
   let consecutiveFailures = 0;
+  let heldMessage = false;
   let current: ConversationOutcome | undefined;
   const history: HistoryMessage[] = [];
   const facts: Record<string, string> = {};
@@ -628,6 +631,18 @@ export async function createConversation(
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
       }
+    }
+
+    // A message the model takes in a reply that still asks the caller something would end the call before the
+    // answer (PANT-2675): hold it once, so the caller can answer; the next take_message ends the call.
+    if (
+      action?.type === 'take_message' &&
+      decision.action?.type === 'take_message' &&
+      !heldMessage &&
+      ASKS.test(text)
+    ) {
+      heldMessage = true;
+      action = null;
     }
 
     // 5. Count the reply (repeats, output characters) and show it to the monitor.

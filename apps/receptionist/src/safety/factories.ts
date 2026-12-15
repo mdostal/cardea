@@ -50,9 +50,12 @@ export function targetNumbers(config: ScreeningConfig): string[] {
   });
 }
 
-/** The operator's segments and fit criteria, in the order the rules list them: the distinctive part of the rules. */
+/**
+ * The fit criteria: the distinctive, internal part of the rules. The operator's segments say who the operator
+ * serves, which the receptionist tells callers, so they are not withheld (PANT-2675).
+ */
 export function confidentialTexts(config: ScreeningConfig): string[] {
-  const lines = [...config.operatorSegments, ...config.fitCriteria];
+  const lines = [...config.fitCriteria];
   return lines.length === 0 ? [] : [lines.join('\n')];
 }
 
@@ -82,7 +85,12 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
     ],
     confidentialTexts: confidentialTexts(config),
-    ...(config.sellers?.standingOffer ? { sayableTexts: [config.sellers.standingOffer] } : {}),
+    // Who the operator serves is told to callers; it is also a line of the protected rules text, so it is
+    // sayable, or a reply quoting it would be refused (PANT-2675).
+    sayableTexts: [
+      ...config.operatorSegments,
+      ...(config.sellers?.standingOffer ? [config.sellers.standingOffer] : []),
+    ],
     forbiddenSubstrings: [
       ...(deps.secrets?.() ?? []),
       ...numbersOf(config),
