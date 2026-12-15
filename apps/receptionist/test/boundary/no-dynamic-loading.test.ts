@@ -27,6 +27,8 @@ const DIRECTORY_LISTERS: Readonly<Record<string, string>> = {
   [join('lifecycle', 'paths.ts')]:
     'adapter and recording directories copied into a backup (never symlinks or adapters)',
   [join('lifecycle', 'backup-restore.ts')]: 'entries of a backup directory being restored',
+  [join('lifecycle', 'storage-copy.ts')]: 'backup and recording files copied to the install storage adapter',
+  [join('adapters', 'storage', 'fs-store.ts')]: 'files stored in a local or folder storage adapter',
   [join('data-handling', 'recordings.ts')]: 'the local recording files of a call being erased',
 };
 

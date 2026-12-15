@@ -34,6 +34,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers).toEqual({
       ...IDENTITY,
       type: 'incoming-calls',
+      'storage.adapter': 'storage.local',
       'adapters.memory': 'memory.builtin',
       'adapters.numbers': 'none',
       'recording.audio_default': true,
@@ -179,6 +180,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'slug',
       'blurb',
       'type',
+      'storage.adapter',
       'adapters.memory',
       'screening.fit_criteria',
       'screening.greeting',
