@@ -123,7 +123,10 @@ describe('the silence limit in the LiveKit runtime', () => {
       expect(r.worker.isOpen()).toBe(true);
       await r.elapse(4000);
       expect(r.worker.isOpen()).toBe(false);
-      expect(r.events).toEqual([{ type: 'ended', by: 'engine' }]);
+      expect(r.events).toEqual([
+        { type: 'speech', speaker: who },
+        { type: 'ended', by: 'engine' },
+      ]);
       expect(await r.stopped()).toBe(true);
     },
   );
@@ -137,7 +140,10 @@ describe('the silence limit in the LiveKit runtime', () => {
     // The worker process is gone: its end of the link closes without a `speaking` off.
     r.worker.hangUp();
     await settle();
-    expect(r.events).toEqual([{ type: 'ended', by: 'caller' }]);
+    expect(r.events).toEqual([
+      { type: 'speech', speaker: 'agent' },
+      { type: 'ended', by: 'caller' },
+    ]);
     expect((await r.session.done).reasonCode).toBe('caller_hung_up');
     await r.outcome;
     expect(await r.stopped()).toBe(true);
