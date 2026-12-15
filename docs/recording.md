@@ -99,3 +99,13 @@ Every change is a `recording.state` event with `from`, `to` and the reason: `cal
 - `cardea start` records as the receptionist's stored default says. `cardea dev-phone` has no stored settings and reads `"recordAudio": true` from its config file instead (off when left out).
 - `cardea talk` and `cardea talk --voice` keep nothing after the session, as before.
 - Starting a carrier recording while the call is connected to the conversation relay, at the start of a call or later, has been tested against a fake carrier only. The first real call with audio on must check that the announcement is heard, that the carrier shows the recording, that it stops when asked, and that you can start it again.
+
+## Compare a recording with Circleback
+
+Run `cardea settings wizard <slug> notes_source` and choose Circleback. The wizard explains how to create a key under Circleback Settings → API keys. The receptionist stores the key in its secret store. `cardea doctor` checks it with one meeting list request. No webhook or public listener is needed.
+
+With the service running, Cardea checks roughly once a minute for an hour after a recorded meeting or voice call. It uses [Circleback’s creation time](https://circleback.ai/docs/api/meetings/list-meetings) as a proxy for start time and requires a difference of at most ten minutes and a shared attendee. Cardea can use the invitation organiser, recorded speaker labels or a matching caller identity. Without a shared identifier it leaves the call unmatched. The nearest recording wins unless there is a tie.
+
+The receptionist’s model receives both records in a separate comparison request. The comparison stays out of conversation memory. Calls with recording off or stopped at the end are skipped. Transcript retention also removes the comparison.
+
+Open the call in the operator UI or run `cardea calls compare <id>` (add `--slug <slug>` for multiple receptionists). The API and MCP operation `calls.compare` takes `slug` and `id` and requires `read_sensitive`. Outside text is under `untrusted` and long fields can be shortened. A state of `no_match` means no matching recording was ready by the deadline. For `failed`, check the notes source and model with `cardea doctor`.

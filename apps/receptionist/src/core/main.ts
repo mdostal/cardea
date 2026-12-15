@@ -76,6 +76,7 @@ import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from 
 import { createBookingServices } from './booking.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
+import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { createContactLinksServices } from './contact-links.js';
@@ -683,6 +684,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     log: logger,
   });
   // What the last run did not finish: calls that cannot be searched yet, and card updates.
+  const comparisons = startComparisons(
+    mechanism,
+    home,
+    receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
+  );
   const cardRetries = startCardRetries({
     receptionists: receptionists.filter((r) => r.state === 'ready').map((r) => r.slug as Slug),
     waiting: (slug) => hasWaitingMemory(home, slug),
@@ -709,7 +715,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         removeRunFile(home, process.pid);
         streams.dispose();
         live.close();
-        await Promise.all([retention.stop(), cardRetries.stop()]);
+        await Promise.all([retention.stop(), cardRetries.stop(), comparisons.stop()]);
         await stopHooks();
         await Promise.all([listeners.operator.close(), listeners.public?.close()]);
         // Open test conversations are hung up and written like any other call.

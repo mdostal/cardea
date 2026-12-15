@@ -25,6 +25,7 @@ import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
+import { circleback } from './notes-source/circleback.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
@@ -75,6 +76,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   carrierSpeechDescriptor,
   livekitRuntimeDescriptor(),
   translationLlmDescriptor,
+  circleback,
   calendarIcsFeedDescriptor(),
   calendarCalcomDescriptor(),
   calendarCaldavDescriptor(),

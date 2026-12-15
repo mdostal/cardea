@@ -10,7 +10,11 @@ import { describe, expect, it } from 'vitest';
 import { Route } from 'wouter';
 import { untrustedPaths } from '../../../receptionist/src/control/untrusted.ts';
 import INDEX from '../../../receptionist/src/operations/index.ts?raw';
-import { callsListOperation, callsShowOperation } from '../../../receptionist/src/operations/ops/calls.ts';
+import {
+  callsCompareOperation,
+  callsListOperation,
+  callsShowOperation,
+} from '../../../receptionist/src/operations/ops/calls.ts';
 import {
   messagesListOperation,
   messagesMarkReadOperation,
@@ -43,6 +47,7 @@ import { renderScreen } from '../support/screens';
 const SCREEN_OPERATIONS = {
   callsListOperation,
   callsShowOperation,
+  callsCompareOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
@@ -50,7 +55,14 @@ const SCREEN_OPERATIONS = {
 const operations = createOperationRegistry(Object.values(SCREEN_OPERATIONS));
 
 /** The operations these screens call. `calls.events` is checked only once the server registers it. */
-const USED = ['calls.list', 'calls.show', 'messages.list', 'messages.show', 'messages.mark_read'] as const;
+const USED = [
+  'calls.list',
+  'calls.show',
+  'calls.compare',
+  'messages.list',
+  'messages.show',
+  'messages.mark_read',
+] as const;
 const PENDING = ['calls.events'] as const;
 
 const ROWS = [callRow(1, taken('m-1'), 5), callRow(2, FORWARDED, 15), callRow(3, ENDED, 25)];
@@ -77,6 +89,19 @@ interface Exchange {
 /** Answers from the fixtures and records each input with the answer the screen got. */
 function recordingHandlers(log: Exchange[]): Handlers {
   const answers: Record<string, (input: never) => CallResult<unknown>> = {
+    'calls.compare': () =>
+      done(
+        { state: 'compared', cardea: { seconds: 95 }, circleback: { seconds: 98 } },
+        Object.fromEntries(
+          [
+            'missed',
+            'matches',
+            ...['cardea', 'circleback'].flatMap((name) =>
+              ['attendees', 'actions', 'decisions', 'notes', 'transcript'].map((field) => `${name}.${field}`),
+            ),
+          ].map((path) => [path, { source: 'summary' as const, text: 'Example data', truncated: false }]),
+        ),
+      ),
     'calls.list': () => done({ calls: ROWS }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
     'messages.list': () => done({ messages: MESSAGES }, MESSAGES_UNTRUSTED),

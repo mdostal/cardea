@@ -371,6 +371,14 @@ export interface Operations {
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
   'calls.list': { input: { slug: string; limit?: number }; output: { calls: CallSummary[] } };
   'calls.show': { input: { slug: string; id: string }; output: { call: CallRecord } };
+  'calls.compare': {
+    input: { slug: string; id: string };
+    output: {
+      state: 'unavailable' | 'waiting' | 'compared' | 'no_match' | 'failed';
+      cardea?: { seconds: number };
+      circleback?: { seconds: number };
+    };
+  };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
   'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };
   'calls.live.take': { input: LiveCallRef; output: { session_id: string; mode: 'operator' } };

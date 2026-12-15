@@ -12,6 +12,7 @@ import type {
   MessageStorePort,
   OutcomeSink,
 } from '../contracts/index.js';
+import type { ComparisonRow } from '../contracts/notes-source.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
@@ -193,6 +194,20 @@ export async function recordCall(
     ) {
       await tx.run("insert into card_updates (call_id, state) values (?, 'waiting')", [call.callId]);
     }
+    // Never import a second recorder's full transcript after a stop or opt-out.
+    if (
+      facts.recordingState === 'on' &&
+      (facts.meeting ||
+        facts.channelId.startsWith('channel.phone-') ||
+        (facts.channelId === 'channel.local' && facts.runtimeId !== 'text'))
+    ) {
+      await tx.run(
+        `insert into call_comparisons(call_id,source)
+        select ?,json_extract(document,'$.adapters.notes_source.id') from settings
+        where json_extract(document,'$.adapters.notes_source.id') is not null`,
+        [call.callId],
+      );
+    }
     if (call.message) await insertMessage(tx, call.message, call.callId);
     if (inTransaction) await inTransaction(tx, call.callId);
     await writeAudit(tx, {
@@ -368,6 +383,9 @@ export function createCallRecordsAccess(store: ReceptionistStore): CallRecordsAc
     async listCalls({ limit }) {
       const rows = await store.all<CallRow>(`${CALL_SELECT} order by c.ended_at desc, c.id desc limit ?`, [limit]);
       return rows.map(toStoredCall);
+    },
+    comparison(id) {
+      return store.get<ComparisonRow>('select state,result from call_comparisons where call_id=?', [id]);
     },
     async getCall(id) {
       const row = await store.get<CallRow>(`${CALL_SELECT} where c.id = ?`, [id]);
