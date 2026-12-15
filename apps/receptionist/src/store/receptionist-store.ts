@@ -6,7 +6,9 @@
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONTACT_SALT_KEY } from './contact-salt.js';
 import { MigrationError, migrate } from './migrate.js';
+import { migrateContactIds } from './migrate-contact-ids.js';
 import { containedReceptionistDir, type HomePath, parseSlug, type ReceptionistDir, type Slug } from './slug.js';
 import { openStore, openStoreForReading, type Store, StoreOpenError } from './sqlite.js';
 import { openSystemStore, SETUP_INCOMPLETE, type SystemStore } from './system-store.js';
@@ -109,6 +111,9 @@ export async function openReceptionistStore(
       throw new StoreOpenError('wrong_instance_id', `${path} belongs to another Cardea instance; move it aside`);
     }
     await migrate(store, opts.migrationsDir ?? RECEPTIONIST_MIGRATIONS);
+    if ((await readMeta(store, CONTACT_SALT_KEY)) !== undefined) {
+      await migrateContactIds({ store, installSalt: registry.contactSalt, dbPath: path });
+    }
   } catch (error) {
     await store.close();
     throw error;
