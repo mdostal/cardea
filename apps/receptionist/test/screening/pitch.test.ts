@@ -1,5 +1,6 @@
 import { createOutputGuard, numbersInText } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { confidentialTexts } from '../../src/safety/factories.js';
 import {
   createAnsweringRulesProvider,
   createPitchController,
@@ -12,7 +13,6 @@ import {
   parseScreeningConfig,
   SELLERS_RULES_SUFFIX,
 } from '../../src/screening/index.js';
-import { confidentialTexts } from '../../src/safety/factories.js';
 import { protectedBlockOf } from '../../src/settings/protected.js';
 import {
   SELLERS_DEFAULT_SIGNS,
@@ -21,8 +21,7 @@ import {
   sellersOf,
 } from '../../src/settings/schema.js';
 
-const STANDING_OFFER =
-  'We do not pay upfront retainers; we work on a 15% revenue share paid from closed results only.';
+const STANDING_OFFER = 'We do not pay upfront retainers; we work on a 15% revenue share paid from closed results only.';
 
 describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
   it('S6.30: standing offer is sayable by the guard while the rest of the operator block stays confidential, and no extra number is allowed', () => {
@@ -56,10 +55,7 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
     });
 
     const ctx = { sessionId: 'sess-s630', turn: 1 };
-    const allowOffer = guard(
-      { type: 'reply', reply: { parts: [{ type: 'text', text: STANDING_OFFER }] } },
-      ctx,
-    );
+    const allowOffer = guard({ type: 'reply', reply: { parts: [{ type: 'text', text: STANDING_OFFER }] } }, ctx);
     expect(allowOffer.verdict).toBe('allow');
 
     // Confidential operator block text is still refused by the guard.
@@ -84,7 +80,8 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
     );
     expect(extraNumber.verdict).toBe('refuse');
 
-    const controller = createPitchController(config.sellers!);
+    if (!config.sellers) throw new Error('expected sellers config');
+    const controller = createPitchController(config.sellers);
     const decision = controller.evaluateReply(STANDING_OFFER);
     expect(decision.kind).toBe('reply');
     expect(decision.say).toContain(STANDING_OFFER);

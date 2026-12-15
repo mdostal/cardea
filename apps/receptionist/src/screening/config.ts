@@ -117,7 +117,12 @@ const SellersConfigSchema = z.strictObject({
     .max(SELLERS_SIGNS_MAX, `at most ${SELLERS_SIGNS_MAX} signs`)
     .default(() => [...SELLERS_DEFAULT_SIGNS]),
   standingOffer: operatorText(SELLERS_STANDING_OFFER_MAX).optional(),
-  keepLimit: z.number().int().min(SELLERS_KEEP_LIMIT.min).max(SELLERS_KEEP_LIMIT.max).default(SELLERS_KEEP_LIMIT.default),
+  keepLimit: z
+    .number()
+    .int()
+    .min(SELLERS_KEEP_LIMIT.min)
+    .max(SELLERS_KEEP_LIMIT.max)
+    .default(SELLERS_KEEP_LIMIT.default),
 });
 
 /** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */

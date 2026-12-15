@@ -5,14 +5,7 @@
 // confirmation and the settings service refuses a change made without it.
 
 export type ProtectedBlock =
-  | 'recording'
-  | 'safety'
-  | 'notices'
-  | 'identity'
-  | 'remembered'
-  | 'meetings'
-  | 'booking_settings'
-  | 'sellers';
+  'recording' | 'safety' | 'notices' | 'identity' | 'remembered' | 'meetings' | 'booking_settings' | 'sellers';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',

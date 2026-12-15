@@ -117,8 +117,8 @@ export { CONFIDENTIAL_RUN_WORDS, firstNumberLimits, PROTECTED_RUN_WORDS } from '
 export {
   createOutputGuard,
   createOutputMatcher,
-  numbersInText,
   type GuardFinding,
+  numbersInText,
   type OutputGuardOptions,
   type OutputMatcher,
 } from './safety/guard.js';

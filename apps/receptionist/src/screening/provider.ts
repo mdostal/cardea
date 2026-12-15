@@ -14,8 +14,8 @@ import {
   MENTION_FIRST_RULES_SUFFIX,
   operatorBlockText,
   RULES_VERSION,
-  SELLERS_RULES_SUFFIX,
   type ScreeningPlace,
+  SELLERS_RULES_SUFFIX,
 } from './rules-text.js';
 
 export interface ScreeningRulesProvider extends RulesProvider {

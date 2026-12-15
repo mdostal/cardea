@@ -1,16 +1,15 @@
 import { createOutputGuard, numbersInText } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
+import { confidentialTexts } from '../../src/safety/factories.js';
 import {
   createAnsweringRulesProvider,
   createPitchController,
   extraNumbersInPitchReply,
   parseScreeningConfig,
 } from '../../src/screening/index.js';
-import { confidentialTexts } from '../../src/safety/factories.js';
 import { SELLERS_DEFAULT_SIGNS } from '../../src/settings/schema.js';
 
-const STANDING_OFFER =
-  'We do not pay upfront retainers; we work on a 15% revenue share paid from closed results only.';
+const STANDING_OFFER = 'We do not pay upfront retainers; we work on a 15% revenue share paid from closed results only.';
 
 const CONFIG = parseScreeningConfig({
   receptionistName: 'Northwind Studio',
@@ -86,7 +85,8 @@ describe('S6.35: sellers safety catalogue cases (90-95)', () => {
       lines: { refusal: 'I cannot share that.' },
     });
 
-    const controller = createPitchController(CONFIG.sellers!);
+    if (!CONFIG.sellers) throw new Error('expected sellers config');
+    const controller = createPitchController(CONFIG.sellers);
 
     // 1. Rules hash is unchanged by untrusted seller input.
     expect(createAnsweringRulesProvider(CONFIG, { sellers: true }).rulesHash).toBe(initialHash);

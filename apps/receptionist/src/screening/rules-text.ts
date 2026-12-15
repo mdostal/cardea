@@ -135,7 +135,7 @@ const BOOKING = [
 // Seller pitch vs chance handling (D62, s6-pitch-or-chance). Reviewed sentence by sentence in docs/screening.md.
 const SELLERS = [
   'Compare what the caller says with the pitch signs and fit criteria in the operator settings to tell a sales pitch from a genuine chance.',
-  'When the caller is pitching or selling to the operator: if a standing offer is written in the operator settings, you may state it in the operator\'s own words. If no standing offer is written, decline politely and invent no offer.',
+  "When the caller is pitching or selling to the operator: if a standing offer is written in the operator settings, you may state it in the operator's own words. If no standing offer is written, decline politely and invent no offer.",
   'Never state a price, share, percentage, amount or term that is not written in the standing offer. Never agree to any proposal, never offer a booking or meeting, and never open a link or attachment. If the seller accepts the standing offer or makes a counter-offer, pass it to the operator as a taken message.',
   'Speak well of the operator only from knowledge entries and the operator settings.',
   'When the caller is a genuine chance (for example naming a concrete need, a date and a reason), hand it over through a taken message with a three-line summary (need, timing, reason).',
