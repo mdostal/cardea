@@ -116,6 +116,21 @@ export async function findPerson(
   }
   // The chat accounts linked to this person are this person, with whatever they wrote before the link.
   for (const id of await aliasesOf(db, contactIds)) contactIds.add(id);
+  // Pre-migration contact ids mapped to or from this person's ids are this person too (S8.05).
+  const hasOldIds = await db.get(
+    "select 1 as found from sqlite_master where type = 'table' and name = 'old_contact_ids'",
+  );
+  if (hasOldIds !== undefined && contactIds.size > 0) {
+    const current = list(contactIds);
+    const mapped = await db.all<{ old_contact_id: string; new_contact_id: string }>(
+      `select old_contact_id, new_contact_id from old_contact_ids where new_contact_id in ${IN()} or old_contact_id in ${IN()}`,
+      [current, current],
+    );
+    for (const row of mapped) {
+      contactIds.add(row.old_contact_id);
+      contactIds.add(row.new_contact_id);
+    }
+  }
   const organisers = ref.email === undefined ? [] : [ref.email, ...matched.flatMap((person) => person.emails)];
   return {
     contactIds: [...contactIds],
@@ -266,6 +281,15 @@ export async function deletePerson(
   await tx.run(`delete from calls where id in ${IN()}`, [callIds]);
   await deleteMeetings(tx, meetings);
   for (const id of found.contactIds) await removeForContact(tx, id);
+  const hasOldIds = await tx.get(
+    "select 1 as found from sqlite_master where type = 'table' and name = 'old_contact_ids'",
+  );
+  if (hasOldIds !== undefined) {
+    await tx.run(`delete from old_contact_ids where old_contact_id in ${IN()} or new_contact_id in ${IN()}`, [
+      contacts,
+      contacts,
+    ]);
+  }
 
   let knowledge = 0;
   const nodes = list(found.localNodeIds);

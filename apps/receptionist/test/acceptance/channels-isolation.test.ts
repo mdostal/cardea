@@ -79,14 +79,15 @@ describe('two receptionists of one install (C4.98)', () => {
     }
     expect(model.turns.length).toBe(asked + 6);
 
-    // The same account is another contact at the other receptionist.
+    // D58: one contact identity per install — the same Slack and Telegram accounts have the same
+    // contact id at both receptionists of one install, while each A2A peer has its own peer id.
     const contacts = (name: string) =>
       new Set(
         i.events.flatMap((e) => (e.receptionist === name && e.type === 'session.started' ? [e.data.contactId] : [])),
       );
     const [first, second] = [contacts(SLUG), contacts(OTHER_SLUG)];
     expect([first.size, second.size]).toEqual([3, 3]);
-    expect([...first].filter((id) => second.has(id))).toEqual([]);
+    expect([...first].filter((id) => second.has(id))).toHaveLength(2);
 
     // A token is good at its own receptionist only.
     expect((await i.rpc(peers[SLUG].token, 'message/send', {}, OTHER_SLUG)).status).toBe(401);

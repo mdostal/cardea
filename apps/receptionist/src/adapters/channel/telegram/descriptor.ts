@@ -1,7 +1,7 @@
 // The `channel.telegram` descriptor (c4-telegram-adapter, plan section 4.7): long polling only, so it
 // declares no route and needs no public address. All Chat SDK imports stay in `adapters/channel/chat-sdk/`.
 import type { DoctorFinding, Scope } from '@cardea/conversation';
-import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
+import { type ChannelContext, type MessageChannelDescriptor, resolveChannelSalt } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter } from '../../../contracts/index.js';
 import {
@@ -97,7 +97,11 @@ export function telegramChannelDescriptor(opts: TelegramDescriptorOptions = {}):
       });
       const channel = runTextChannel(
         boundary.parts,
-        context ?? { salt: scope.id, audience: () => 'operator_only' as const, clock: { now: () => Date.now() } },
+        context ?? {
+          salt: await resolveChannelSalt(scope.storage, scope.id),
+          audience: () => 'operator_only' as const,
+          clock: { now: () => Date.now() },
+        },
       );
       return Object.assign(channel, { status: () => boundary.status() });
     },

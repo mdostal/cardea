@@ -2,7 +2,7 @@
 // - Outbound gateway only: no public address and no HTTP route bound.
 // - All Chat SDK imports stay inside `adapters/channel/chat-sdk/`.
 import type { DoctorFinding, Scope } from '@cardea/conversation';
-import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
+import { type ChannelContext, type MessageChannelDescriptor, resolveChannelSalt } from '../../../channels/kind.js';
 import { runTextChannel } from '../../../channels/text/runner.js';
 import type { MessageChannelAdapter } from '../../../contracts/index.js';
 import {
@@ -110,7 +110,7 @@ export function discordChannelDescriptor(opts: DiscordDescriptorOptions = {}): D
       });
 
       const runnerDeps = context ?? {
-        salt: scope.id,
+        salt: await resolveChannelSalt(scope.storage, scope.id),
         audience: () => 'operator_only' as const,
         clock: { now: () => Date.now() },
       };

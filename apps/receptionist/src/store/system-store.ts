@@ -14,6 +14,7 @@ import {
   UNFINISHED_RECEPTIONIST_REMOVED,
   writeSystemAudit,
 } from '../log/audit.js';
+import { ensureContactSalt } from './contact-salt.js';
 import { migrate } from './migrate.js';
 import { type HomePath, parseSlug, type Slug } from './slug.js';
 import { openStore, type Store, StoreOpenError } from './sqlite.js';
@@ -77,6 +78,8 @@ export interface SystemStore {
   readonly home: HomePath;
   /** Generated on the first open and stored in the registry `meta`; every receptionist file carries it too. */
   readonly instanceId: string;
+  /** Generated on the first open and stored in the registry `meta`; every receptionist of this install shares it (D58). */
+  readonly contactSalt: string;
   /** Registry migrations this open applied (empty when the registry was already current). */
   readonly applied: readonly string[];
   listReceptionists(): Promise<ReceptionistRow[]>;
@@ -230,6 +233,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
 
   const store = await openStore(join(home, INSTANCE_DB), { applicationId: REGISTRY_APPLICATION_ID });
   let instanceId: string;
+  let contactSalt: string;
   let applied: string[];
   try {
     ({ applied } = await migrate(store, opts.migrationsDir ?? REGISTRY_MIGRATIONS));
@@ -242,6 +246,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
       ]);
     }
     instanceId = (await known())?.value ?? '';
+    contactSalt = await ensureContactSalt(store);
   } catch (error) {
     await store.close();
     throw error;
@@ -250,6 +255,7 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
   return {
     home,
     instanceId,
+    contactSalt,
     applied,
     listReceptionists: async () =>
       (await store.all<RawRow>(`${SELECT_ROW} order by created_at, slug`)).map((raw) => toRow(raw)),
