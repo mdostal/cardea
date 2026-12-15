@@ -70,7 +70,7 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { desk, id } = call;
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
-  const bridge = mediaBridge(socket, streamId, id, desk.speech);
+  const bridge = mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible);
   socket.onMessage(bridge.frame);
   const caller = phoneContact({
     salt: await wiring.contactSalt(),
@@ -83,7 +83,11 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   if (!socket.isOpen()) return call.finish({ by: 'caller_hung_up' });
   const live = await host.begin({ channelSessionRef: id, contact, mode: 'screen' });
   if (!socket.isOpen() || call.phase !== 'talking') {
-    await live.finish({ by: 'caller_hung_up' });
+    try {
+      await live.finish({ by: 'caller_hung_up' });
+    } finally {
+      await call.finish({ by: 'caller_hung_up' });
+    }
     return;
   }
   call.live = live;
@@ -328,7 +332,12 @@ export function plivoChannel(
       if (call?.phase !== 'talking' || !(await wiring.forwardTargets.resolve(targetId)))
         throw new Error('No live Plivo call or configured target');
       call.operator = targetId;
-      await wiring.runtime.handOff(session, targetId, opts);
+      try {
+        await wiring.runtime.handOff(session, targetId, opts);
+      } catch (error) {
+        delete call.operator;
+        throw error;
+      }
     },
     async forward(session, target, mode) {
       const call = bySession(session);

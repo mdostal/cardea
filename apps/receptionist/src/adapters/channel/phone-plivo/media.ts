@@ -81,7 +81,13 @@ export function deepgram(key: string): Speech {
   };
 }
 
-export function mediaBridge(socket: PublicSocket, streamId: string, callId: string, speech: Speech) {
+export function mediaBridge(
+  socket: PublicSocket,
+  streamId: string,
+  callId: string,
+  speech: Speech,
+  interruptible = true,
+) {
   const controller = new AbortController();
   // Audio may arrive before host.begin has finished loading receptionist state.
   const pending: string[] = [];
@@ -94,11 +100,20 @@ export function mediaBridge(socket: PublicSocket, streamId: string, callId: stri
   let completed: (() => void) | undefined;
   let sequence = 0;
   let queued = 0;
+  let generation = 0;
   const fail = () => {
     if (socket.isOpen()) socket.close(1011);
   };
   const listener = speech.listen((voicePrompt, last) => {
-    if (!closing) deliver(JSON.stringify({ type: 'prompt', voicePrompt, last }));
+    if (closing) return;
+    if (interruptible && queued > 0) {
+      generation++;
+      queued = 0;
+      socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
+      completed?.();
+      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
+    }
+    deliver(JSON.stringify({ type: 'prompt', voicePrompt, last }));
   }, fail);
   socket.onClose(() => {
     controller.abort();
@@ -117,11 +132,12 @@ export function mediaBridge(socket: PublicSocket, streamId: string, callId: stri
       const message = JSON.parse(frame);
       if (message.type !== 'text' || !message.token.trim()) return;
       if (++queued > 32) return fail();
+      const turn = generation;
       playback = playback
         .then(async () => {
-          if (!socket.isOpen()) return;
+          if (turn !== generation || !socket.isOpen()) return;
           const bytes = await speech.speak(message.token, controller.signal);
-          if (!socket.isOpen()) return;
+          if (turn !== generation || !socket.isOpen()) return;
           for (let i = 0; i < bytes.length; i += 8000)
             socket.send(
               JSON.stringify({
@@ -143,7 +159,7 @@ export function mediaBridge(socket: PublicSocket, streamId: string, callId: stri
             };
             socket.send(JSON.stringify({ event: 'checkpoint', streamId, name: String(++sequence) }));
           });
-          queued--;
+          if (turn === generation) queued--;
         })
         .catch(fail);
     },

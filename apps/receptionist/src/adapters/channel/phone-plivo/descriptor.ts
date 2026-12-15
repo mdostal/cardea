@@ -3,13 +3,16 @@ import { PLIVO, type PlivoWiring, plivoChannel, settingsSchema } from './adapter
 import { deepgram } from './media.js';
 
 export function routing(own: Answers) {
-  const map = (value: unknown) =>
-    Object.fromEntries(
-      String(value ?? '')
-        .split(',')
-        .filter((s) => s.trim())
-        .map((s) => s.split('=').map((part) => part.trim())),
-    );
+  function map(value: unknown) {
+    const entries = new Map<string, string>();
+    for (const item of String(value ?? '').split(',')) {
+      if (!item.trim()) continue;
+      const [key, target, ...extra] = item.split('=').map((part) => part.trim());
+      if (!key || !target || extra.length || entries.has(key)) return null;
+      entries.set(key, target);
+    }
+    return Object.fromEntries(entries);
+  }
   return settingsSchema.safeParse({
     callers: map(own.callers),
     menu: map(own.menu),
