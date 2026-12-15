@@ -399,7 +399,12 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
     notify: async (slug, text) => notices?.tell(slug, text),
     warn: (slug, error, message) => logger.warn({ err: error, receptionist: slug }, message),
   });
-  const live = createLiveSide({ bus, journal, pairing });
+  const live = createLiveSide({
+    bus,
+    journal,
+    pairing,
+    bookingRequested: (slug, request) => notices?.bookingRequested(slug, request),
+  });
   // One adapter mechanism for the process: the public mount and the operations the UI calls share it.
   let runtime: HomeRuntime | undefined;
   const openedHome = (): HomeRuntime => {

@@ -50,6 +50,12 @@ export function BookingsSection({ slug }: { slug: string }) {
   const running = useRef(false);
   const emailFieldId = useId();
 
+  // A notice links to a row that arrives after the browser first follows the fragment.
+  useEffect(() => {
+    const request = list?.bookings.find(({ id }) => window.location.hash === `#${id}`);
+    if (request) document.getElementById(request.id)?.scrollIntoView();
+  }, [list]);
+
   const reload = useCallback(async () => {
     const mine = ++latest.current;
     try {
@@ -139,7 +145,13 @@ export function BookingsSection({ slug }: { slug: string }) {
           const hasEmail = Boolean(untrustedAt(list.untrusted, `${at}.attendee_email`)?.text.trim());
           const asking = askingEmailFor === booking.id;
           return (
-            <li key={booking.id} className="meeting" data-booking={booking.id} data-state={booking.state}>
+            <li
+              key={booking.id}
+              id={booking.id}
+              className="meeting"
+              data-booking={booking.id}
+              data-state={booking.state}
+            >
               <p className="meeting-h">
                 <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
                 <span className="small muted">{booking.attendee_time_zone}</span>
