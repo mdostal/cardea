@@ -151,6 +151,7 @@ export interface WizardNext {
 
 /** What `settings.show` returns (f5-settings-model). */
 export interface SettingsView {
+  knowledge_entries?: { id: string; level: string }[];
   receptionist: string;
   revision: number;
   settings: { setting: string; value: string | number | boolean }[];

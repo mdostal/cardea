@@ -1088,6 +1088,9 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         withReceptionist(home, slug, async (store) => ({
           ok: true as const,
           ...view(slug, await readSettings(store), registry),
+          knowledge_entries: await store.all<{ id: string; level: string }>(`select substr(id,4) id,
+          coalesce(json_extract(props_json,'$.level'),case visibility when 'public' then 'public' else 'private' end) level
+          from kg_nodes where id glob 'kn-*' and kind in ('info','offer','faq','policy') and provenance='operator' order by id`),
         })),
       ),
 

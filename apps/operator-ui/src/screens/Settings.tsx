@@ -198,6 +198,18 @@ function ReceptionistSettings({ slug }: { slug: string }) {
 
   return (
     <>
+      {settings.knowledge_entries?.length ? (
+        <section className="card settings-group" aria-label="Knowledge entries">
+          <h2>Knowledge entries</h2>
+          <ul className="settings">
+            {settings.knowledge_entries.map(({ id, level }) => (
+              <li className="setting" key={id}>
+                <span className="setting-name">{id}</span> <span className="setting-value">{level}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {[...groups].map(([group, rows]) => (
         <section key={group} className="card settings-group" aria-label={group} data-group={group}>
           <h2>{group}</h2>
@@ -248,7 +260,7 @@ function ReceptionistSettings({ slug }: { slug: string }) {
               <SettingRow
                 key={key}
                 name={key}
-                value={value}
+                value={Array.isArray(value) ? JSON.stringify(value) : value}
                 locked
                 save={saving((next, confirm) => client.call('settings.install.set', { key, value: next }, { confirm }))}
               />

@@ -31,6 +31,7 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
 const showInput = z.strictObject({ slug: slugField });
 
 const showOutput = z.strictObject({
+  knowledge_entries: z.array(z.strictObject({ id: z.string(), level: z.string() })).optional(),
   receptionist: z.string(),
   revision: z.number(),
   settings: z.array(z.strictObject({ setting: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })),
@@ -52,7 +53,7 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, revision, settings, adapters } = result;
-    return { receptionist, revision, settings, adapters };
+    return { receptionist, revision, settings, adapters, knowledge_entries: result.knowledge_entries };
   },
 };
 

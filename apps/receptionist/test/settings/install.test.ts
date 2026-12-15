@@ -26,7 +26,7 @@ describe('R0.15 settings: install-level public_base_url (B5.14)', () => {
       }
     };
 
-    expect((await install('show')).out).toBe('public_base_url: -\n');
+    expect((await install('show')).out).toContain('public_base_url: -\n');
     expect(await registryFile()).toMatchObject({ settings: [], audit: [] });
 
     // An invalid address fails naming the rule; the address is not echoed and nothing is stored.
@@ -45,7 +45,7 @@ describe('R0.15 settings: install-level public_base_url (B5.14)', () => {
       expect(refused.err, address).not.toContain('example.com');
     }
     expect((await install('set', 'private_base_url', ADDRESS)).err).toBe(
-      'error: that is not an install-level setting; choose one of: public_base_url, max_concurrent_meetings\n',
+      'error: that is not an install-level setting; choose one of: public_base_url, max_concurrent_meetings, knowledge_levels\n',
     );
     expect(await registryFile()).toMatchObject({ settings: [], audit: [] });
 
@@ -71,8 +71,11 @@ describe('R0.15 settings: install-level public_base_url (B5.14)', () => {
     expect(after.all).not.toContain('example.com');
 
     // `settings install show` prints it.
-    expect((await install('show')).out).toBe(`public_base_url: ${ADDRESS}\n`);
-    expect(JSON.parse((await install('show', '--json')).out)).toEqual({ public_base_url: ADDRESS });
+    expect((await install('show')).out).toContain(`public_base_url: ${ADDRESS}\n`);
+    expect(JSON.parse((await install('show', '--json')).out)).toMatchObject({
+      public_base_url: ADDRESS,
+      knowledge_levels: expect.arrayContaining([expect.objectContaining({ id: 'role', per_contact: true })]),
+    });
 
     // The same value again changes nothing and writes no row; a new value writes a second row.
     expect(JSON.parse((await install('set', 'public_base_url', ADDRESS, '--json')).out)).toMatchObject({
