@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { openSystemStore } from '../../../src/store/system-store.js';
 import { memoryTexts, sharedMemoryRig } from './rig.js';
 
 describe('receptionist isolation for links and memory (C4.76)', () => {
   it('links stay inside one receptionist', async () => {
     const r = await sharedMemoryRig(['studio', 'annex']);
+    // Under D58, callers.shared_memory defaults to on; turn it off to verify per-receptionist isolation.
+    const sys = await openSystemStore(r.home);
+    try {
+      await sys.setInstallSetting('callers.shared_memory', 'false', { surface: 'cli' });
+    } finally {
+      await sys.close();
+    }
 
     // Link the person in receptionist A ('studio') only.
     await r.link(r.chatId(undefined, 'studio'), r.phoneId(undefined, 'studio'), 'studio');

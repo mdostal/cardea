@@ -19,7 +19,7 @@ describe('rememberCall', () => {
     const opts = { contact: ATTESTED, visibility: 'private', provenance: 'summary' };
     expect(memory.puts).toEqual([
       { key: 'call/session-1', value: RECORD, opts },
-      { key: 'last_call', value: RECORD, opts },
+      { key: 'last_call', value: RECORD, opts: { ...opts, scope: 'install' } },
     ]);
     expect(await memory.get('last_call', { contact: ATTESTED })).toEqual(RECORD);
     expect(await memory.get('last_call', { contact: CLAIMED })).toBeUndefined();

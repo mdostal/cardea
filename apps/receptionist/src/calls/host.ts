@@ -10,7 +10,7 @@
 import { type ContactRef, type ConversationConfig, createConversation, type ExchangedLine } from '@cardea/conversation';
 import type { CallOutcome, ConversationHost, EndHow, LiveConversation } from '../contracts/index.js';
 import { ABOUT_CALLER } from '../screening/memory-items.js';
-import { CARD_KEY, readCard, renderCard } from './card.js';
+import { CARD_KEY, filterCardByReceptionist, readCard, renderCard } from './card.js';
 import { type FinishDeps, finishCall } from './finish.js';
 import type { MemoryCapability } from './memory-seam.js';
 import { LAST_CALL_KEY } from './memory-writer.js';
@@ -20,6 +20,10 @@ export interface CallHostDeps {
   engine: Omit<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'>;
   /** The receptionist's memory. Only `finish` writes to it. */
   memory?: MemoryCapability;
+  /** The receptionist id, used to filter install memory when `callers.shared_memory` is off. */
+  receptionistId?: string;
+  /** Returns whether `callers.shared_memory` is enabled (default true per D58). */
+  sharedMemory?: () => Promise<boolean>;
   finish: Omit<FinishDeps, 'memory'>;
   newSessionId: () => string;
 }
@@ -28,7 +32,7 @@ export interface CallHostDeps {
 const MEMORY_LABELS = Object.freeze({ [CARD_KEY]: ABOUT_CALLER, [LAST_CALL_KEY]: ABOUT_CALLER });
 
 export function createCallHost(deps: CallHostDeps): ConversationHost {
-  const { memory } = deps;
+  const { memory, receptionistId, sharedMemory } = deps;
   // The engine gets `get` only, so nothing on the model-facing path can write.
   // One view per conversation: the card as text, or `last_call` when there is no card.
   const startWith = (contact: ContactRef): Pick<ConversationConfig, 'memory' | 'memoryKeys' | 'memoryLabels'> => {
@@ -40,8 +44,21 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
       memory: Object.freeze({
         async get(key: string, opts: { contact: ContactRef }) {
           if (opts.contact.contactId !== contact.contactId) return undefined;
-          if (key === LAST_CALL_KEY) return card === '' ? memory.get(key, opts) : undefined;
-          card = renderCard(readCard(await memory.get(key, opts)) ?? { v: 1, lines: [] });
+          const shared = sharedMemory === undefined ? true : await sharedMemory();
+          const sourceFilter = !shared && receptionistId !== undefined ? { sourceReceptionistId: receptionistId } : {};
+          if (key === LAST_CALL_KEY) {
+            if (card !== '') return undefined;
+            const fromInstall = await memory.get(key, { ...opts, scope: 'install', ...sourceFilter });
+            if (fromInstall !== undefined) return fromInstall;
+            return shared ? memory.get(key, opts) : undefined;
+          }
+          const rawCard =
+            (await memory.get(key, { ...opts, scope: 'install' })) ??
+            (shared ? await memory.get(key, opts) : undefined);
+          const parsed = readCard(rawCard) ?? { v: 1, lines: [] };
+          const visible =
+            !shared && receptionistId !== undefined ? filterCardByReceptionist(parsed, receptionistId) : parsed;
+          card = renderCard(visible);
           return card === '' ? undefined : card;
         },
       }),
@@ -67,7 +84,11 @@ export function createCallHost(deps: CallHostDeps): ConversationHost {
           finished ??= (async () => {
             if (!conversation.outcome() && how.by === 'caller_hung_up') conversation.end('caller_ended');
             return finishCall(
-              { ...deps.finish, ...(memory ? { memory } : {}) },
+              {
+                ...deps.finish,
+                ...(memory ? { memory } : {}),
+                ...(receptionistId !== undefined ? { receptionistId } : {}),
+              },
               {
                 sessionId: conversation.sessionId,
                 contact: init.contact,

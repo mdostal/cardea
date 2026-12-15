@@ -30,13 +30,19 @@ export async function rememberCall(
   memory: MemoryCapability,
   contact: ContactRef,
   record: RememberedCall,
+  opts: { receptionistId?: string } = {},
 ): Promise<CallMemoryNote> {
   if (!mayHoldPrivate(contact)) return 'not remembered: assurance';
   const value = Object.freeze({ ...record });
-  const opts: MemoryPutOptions = { contact, visibility: 'private', provenance: 'summary' };
+  const baseOpts: MemoryPutOptions = {
+    contact,
+    visibility: 'private',
+    provenance: 'summary',
+    ...(opts.receptionistId !== undefined ? { sourceReceptionistId: opts.receptionistId } : {}),
+  };
   try {
-    await memory.put(callMemoryKey(record.callId), value, opts);
-    await memory.put(LAST_CALL_KEY, value, opts);
+    await memory.put(callMemoryKey(record.callId), value, baseOpts);
+    await memory.put(LAST_CALL_KEY, value, { ...baseOpts, scope: 'install' });
     return 'remembered';
   } catch (error) {
     return error instanceof MemoryRefusedError ? 'not remembered: assurance' : 'not remembered: error';

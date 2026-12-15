@@ -367,6 +367,18 @@ export interface HeldReplyConversationLine {
   text?: string;
 }
 
+export type CallReviewRating = 'good' | 'needs_work';
+export type CallReviewTag = 'pitch' | 'booking' | 'memory' | 'tone';
+
+export interface CallReviewRow {
+  call_id: string;
+  rating: CallReviewRating;
+  note: string;
+  tags: CallReviewTag[];
+  reviewed_at: string;
+  updated_at: string;
+}
+
 export interface Operations {
   'receptionist.list': { input: Record<string, never>; output: { receptionists: ReceptionistSummary[] } };
   'approvals.list': { input: Record<string, never>; output: { approvals: PendingApprovalEntry[] } };
@@ -379,6 +391,18 @@ export interface Operations {
       cardea?: { seconds: number };
       circleback?: { seconds: number };
     };
+  };
+  'calls.review': {
+    input: { slug: string; id: string; rating: CallReviewRating; note?: string; tags?: CallReviewTag[] };
+    output: { review: CallReviewRow };
+  };
+  'calls.reviews': {
+    input: { slug: string; rating?: CallReviewRating; tag?: CallReviewTag; limit?: number };
+    output: { reviews: CallReviewRow[] };
+  };
+  'calls.review.export': {
+    input: { slug: string; id: string; to?: string; name?: string };
+    output: { call_id: string; file: string | null; written: boolean; fixture?: string };
   };
   'calls.live.list': { input: { slug: string }; output: { sessions: LiveCallSummary[] } };
   'calls.live.say': { input: LiveCallRef & { line: string }; output: { session_id: string; spoken: true } };

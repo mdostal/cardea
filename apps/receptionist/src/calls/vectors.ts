@@ -86,29 +86,53 @@ export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
+async function hasSourceReceptionistColumn(store: Store): Promise<boolean> {
+  const cols = await store.all<{ name: string }>('pragma table_info(conversation_vectors)');
+  return cols.some((col) => col.name === 'source_receptionist_id');
+}
+
 /** Replaces all stored passage vectors for one call in a single transaction. */
 export async function writeConversationVectors(
   store: Store,
   input: {
     callId: string;
     contactId: string;
+    sourceReceptionistId?: string;
     day: string;
     model: string;
     passages: readonly string[];
     vectors: readonly Float32Array[];
   },
 ): Promise<void> {
+  const withSource = await hasSourceReceptionistColumn(store);
   await store.transaction(async (tx) => {
     await tx.run('delete from conversation_vectors where call_id = ?', [input.callId]);
     for (let i = 0; i < input.passages.length; i++) {
       const passage = input.passages[i];
       const vector = input.vectors[i];
       if (passage === undefined || vector === undefined) continue;
-      await tx.run(
-        `insert into conversation_vectors (call_id, passage_idx, contact_id, day, model, passage, vector)
-         values (?, ?, ?, ?, ?, ?, ?)`,
-        [input.callId, i, input.contactId, input.day, input.model, passage, encodeVector(vector)],
-      );
+      if (withSource) {
+        await tx.run(
+          `insert into conversation_vectors (call_id, passage_idx, contact_id, source_receptionist_id, day, model, passage, vector)
+           values (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            input.callId,
+            i,
+            input.contactId,
+            input.sourceReceptionistId ?? '',
+            input.day,
+            input.model,
+            passage,
+            encodeVector(vector),
+          ],
+        );
+      } else {
+        await tx.run(
+          `insert into conversation_vectors (call_id, passage_idx, contact_id, day, model, passage, vector)
+           values (?, ?, ?, ?, ?, ?, ?)`,
+          [input.callId, i, input.contactId, input.day, input.model, passage, encodeVector(vector)],
+        );
+      }
     }
   });
 }
@@ -130,23 +154,26 @@ export async function searchConversationVectors(
     queryVector: Float32Array;
     limit: number;
     excludeConversation?: string;
+    sourceReceptionistId?: string;
     minScore?: number;
   },
 ): Promise<VectorRecallHit[]> {
   if (!mayHoldPrivate(opts.contact) || opts.limit <= 0 || opts.queryVector.length === 0) return [];
   const minScore = opts.minScore ?? DEFAULT_MIN_SCORE;
-  const rows =
-    opts.excludeConversation === undefined
-      ? await store.all<{ call_id: string; day: string; passage: string; vector: Uint8Array }>(
-          `select call_id, day, passage, vector from conversation_vectors
-           where contact_id = ? and model = ?`,
-          [opts.contact.contactId, opts.model],
-        )
-      : await store.all<{ call_id: string; day: string; passage: string; vector: Uint8Array }>(
-          `select call_id, day, passage, vector from conversation_vectors
-           where contact_id = ? and model = ? and call_id != ?`,
-          [opts.contact.contactId, opts.model, opts.excludeConversation],
-        );
+  const params: unknown[] = [opts.contact.contactId, opts.model];
+  let where = 'where contact_id = ? and model = ?';
+  if (opts.excludeConversation !== undefined) {
+    where += ' and call_id != ?';
+    params.push(opts.excludeConversation);
+  }
+  if (opts.sourceReceptionistId !== undefined && (await hasSourceReceptionistColumn(store))) {
+    where += ' and source_receptionist_id = ?';
+    params.push(opts.sourceReceptionistId);
+  }
+  const rows = await store.all<{ call_id: string; day: string; passage: string; vector: Uint8Array }>(
+    `select call_id, day, passage, vector from conversation_vectors ${where}`,
+    params,
+  );
 
   const bestByCall = new Map<string, VectorRecallHit>();
   for (const row of rows) {
@@ -166,7 +193,22 @@ export async function searchConversationVectors(
 }
 
 /** Vouched-for calls with kept turns that have no vectors for `model` yet, oldest first. */
-export async function callsNeedingVectors(store: Store, model: string): Promise<string[]> {
+export async function callsNeedingVectors(store: Store, model: string, vectorStore?: Store): Promise<string[]> {
+  if (vectorStore !== undefined && vectorStore !== store) {
+    const calls = await store.all<{ id: string }>(
+      `select c.id from calls c where ${VOUCHED} and ${HAS_TURNS} order by c.ended_at, c.id`,
+    );
+    if (calls.length === 0) return [];
+    const existing = new Set(
+      (
+        await vectorStore.all<{ call_id: string }>(
+          'select distinct call_id from conversation_vectors where model = ?',
+          [model],
+        )
+      ).map((r) => r.call_id),
+    );
+    return calls.map((c) => c.id).filter((id) => !existing.has(id));
+  }
   const rows = await store.all<{ id: string }>(
     `select c.id from calls c
      where ${VOUCHED} and ${HAS_TURNS}

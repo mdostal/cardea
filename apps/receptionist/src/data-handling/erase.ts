@@ -6,6 +6,7 @@
 import type { MemoryCapability } from '@cardea/conversation';
 import { unprojectNode } from '../knowledge/projection.js';
 import { CONTACT_ERASED, writeAudit } from '../log/audit.js';
+import type { InstallMemoryStore } from '../store/install-memory-store.js';
 import { clearWriteAheadLog, type Store } from '../store/sqlite.js';
 import { ERASE_PENDING_KEY } from './pending.js';
 import { callsOf, countPerson, deletePerson, type FoundPerson, findPerson } from './person.js';
@@ -102,6 +103,11 @@ export async function eraseFound(scope: DataScope, person: FoundPerson, by: Data
     const report = await memory.forget?.(contactId);
     remembered.knowledge += report?.nodesRemoved ?? 0;
     remembered.memory += report?.recordsRemoved ?? 0;
+  }
+  const installMemory = (db as Store & { installMemory?: InstallMemoryStore }).installMemory;
+  if (installMemory !== undefined && found.contactIds.length > 0) {
+    const erasedInstall = await installMemory.forgetContacts(found.contactIds);
+    remembered.memory += erasedInstall.recordsRemoved;
   }
   // A person known by email alone has no contact id in the graph: their node is removed by its own id.
   const graph = memory.features().graph ? memory.graph?.('operator') : undefined;
