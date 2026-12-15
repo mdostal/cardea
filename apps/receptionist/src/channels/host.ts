@@ -26,7 +26,7 @@ import type { AnswersProvider } from '../answers/provider.js';
 import type { BookingSession } from '../booking/session.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
-import { type RecallDeps, startRecall } from '../calls/recall.js';
+import { type RecallDeps, type RecallHook, startRecall } from '../calls/recall.js';
 import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
 import type { HostRecording } from '../recording/host.js';
 import {
@@ -78,6 +78,8 @@ export interface ConversationHostDeps {
   memory?: MemoryCapability;
   /** The search through a caller's earlier conversations, asked before each turn (calls/recall.ts). Absent: none. */
   recall?: RecallDeps;
+  /** A manual channel may supply its own thread history in place of private recall. */
+  threadHistory?: RecallHook;
   clock: Clock;
   newId(): string;
   outcomeSink: OutcomeSink;
@@ -193,8 +195,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
       const policy = makePolicy(
         effective,
-        mentionFirst || bookingSession !== undefined
-          ? { ...answering, mentionFirst, booking: bookingSession !== undefined }
+        mentionFirst || bookingSession !== undefined || config.sellers !== undefined
+          ? { ...answering, mentionFirst, booking: bookingSession !== undefined, sellers: config.sellers !== undefined }
           : answering,
       );
       const rules = policy.rules();
@@ -232,7 +234,9 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             };
 
       // A conversation is never refused for want of its memory.
-      const recall = await (deps.recall && startRecall(deps.recall, { sessionId, contact }).catch(() => undefined));
+      const recall =
+        deps.threadHistory ??
+        (await (deps.recall && startRecall(deps.recall, { sessionId, contact }).catch(() => undefined)));
 
       const calls = createCallHost({
         engine: {

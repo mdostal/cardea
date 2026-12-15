@@ -18,7 +18,8 @@ export type ContactIdKind =
   | 'slack'
   | 'telegram'
   | 'discord'
-  | 'a2a';
+  | 'a2a'
+  | 'linkedin';
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the

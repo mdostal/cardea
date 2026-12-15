@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
 import { ContactCardScreen } from '../screens/ContactCard';
+import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
 import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
@@ -27,6 +28,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/messages', label: 'Messages', screen: <Messages /> },
   { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
+  { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
   { path: '/meetings', label: 'Meetings', screen: <Meetings /> },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },

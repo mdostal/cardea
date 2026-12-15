@@ -94,6 +94,10 @@ export interface ReceptionistRuntimeDeps {
    * the caller closes after this. Without it the runtime opens its own.
    */
   store?: ReceptionistStore;
+  /** Optional channel-specific screening applied before the normal output guard. */
+  sellers?: import('../contracts/index.js').SellersConfig;
+  turnModel?(model: LlmAdapter): LlmAdapter;
+  threadHistory?: import('../calls/recall.js').RecallHook;
   /** The path the conversations arrive on, for the recording decision and the call record. */
   path: {
     channelId: string;
@@ -400,13 +404,14 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         recording,
         async loadConfig() {
           await refreshForbidden();
-          return screening();
+          const config = await screening();
+          return deps.sellers ? { ...config, sellers: deps.sellers } : config;
         },
         async llm() {
           const model = await storedModel();
           modelId = modelIdOf(model);
           warmUp(model);
-          return model;
+          return deps.turnModel?.(model) ?? model;
         },
         summaryLlm: storedModel,
         answers,
@@ -440,6 +445,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return session;
         },
         memory,
+        ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
         mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
         recall: {
           memory,

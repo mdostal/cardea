@@ -337,3 +337,17 @@ It asks for two kinds of event and no others: `DirectMessages` and `GuildMessage
 ## Other agents (`channel.a2a`)
 
 `channel.a2a` lets another AI agent leave a message over the A2A protocol, with a token you make for it. It has its own page: [a2a.md](a2a.md).
+
+## LinkedIn (`channel.linkedin-paste`)
+
+Choose a receptionist and open **LinkedIn**. Paste the sender's profile address, name and message. Choose **Draft reply**, review the text and copy it. Send it yourself on LinkedIn, then select **Mark sent**. To edit or drop a draft, open **Waiting replies**. Save edits before copying. Cardea never signs in to LinkedIn.
+
+The same workflow in the terminal uses the reply ID returned by the first command.
+
+```sh
+cardea linkedin paste studio https://www.linkedin.com/in/example-person/ "Riley Example" "Could we discuss a project?"
+cardea linkedin mark-sent studio <reply-id>
+cardea replies list studio --state sent
+```
+
+The operator API and write-enabled MCP expose `linkedin.paste` (slug, profile, name, text) and `linkedin.mark_sent` (slug, id). Read drafts from `untrusted` at `reply.draft_text`. Each paste runs one message turn. The thread uses the receptionist's salted profile ID and can recall up to six recent recorded messages with their confirmed replies. A pasted address is a claimed identity and grants no access to private contact memory.
