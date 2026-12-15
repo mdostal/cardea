@@ -15,6 +15,9 @@ export interface BenchCaller {
 export interface BenchData {
   callers: BenchCaller[];
   date_moves_in: number;
+  /** Weekly calls after the first two; 38 when left out. */
+  weeks?: number;
+  asked_about?: number[];
   long_calls: number[];
 }
 export declare function historyOf(
