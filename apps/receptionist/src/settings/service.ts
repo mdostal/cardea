@@ -1173,7 +1173,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             id: adapterId,
             settings: change.settings,
             audience: 'operator_only',
-            replies_hold: defaultRepliesHold(adapterId),
+            ...(defaultRepliesHold(adapterId) ? { replies_hold: true } : {}),
           };
           const problem = channelProblem(added, registry);
           if (problem !== undefined) {
