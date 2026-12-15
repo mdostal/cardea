@@ -1,8 +1,8 @@
 import type { LlmAdapter } from '@cardea/conversation';
-import { compareWaiting } from '../calls/compare.js';
 import type { NotesSource } from '../contracts/notes-source.js';
 import { openReceptionistFile, readReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
+import { compareWaiting } from './compare-notes.js';
 import type { AdapterMechanism } from './main.js';
 
 async function poll(mechanism: AdapterMechanism, home: HomePath, slug: Slug, signal: AbortSignal) {

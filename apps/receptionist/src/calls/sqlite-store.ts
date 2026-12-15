@@ -12,12 +12,12 @@ import type {
   MessageStorePort,
   OutcomeSink,
 } from '../contracts/index.js';
+import type { ComparisonRow } from '../contracts/notes-source.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { type AuditActor, writeAudit } from '../log/audit.js';
 import type { ReceptionistStore, ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
-import type { ComparisonRow } from './compare.js';
 import type { CallRecord, CallRecordPort } from './ports.js';
 import type { CallRecordsAccess, StoredCall, StoredMessage, StoredTurn } from './records.js';
 

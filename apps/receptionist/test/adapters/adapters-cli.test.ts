@@ -64,11 +64,11 @@ async function auditRows(home: HomePath, slug: string): Promise<Record<string, u
 }
 
 describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
-  it('lists all thirteen capabilities', async () => {
+  it('lists all fourteen capabilities', async () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(13);
+    expect(capabilities).toHaveLength(14);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -120,16 +120,16 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, embeddings$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, booking, email, translation, embeddings, notes_source$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active\s+-$/m);
     expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version\s+-$/m);
     expect(plain.out).toMatch(/^memory\s+memory\.builtin\s+Built-in memory\s+active\s+-$/m);
     expect(plain.out).toMatch(/^llm\s+llm\.openai\s+.+\s+can be chosen\s+cardea settings wizard <slug> llm$/m);
 
-    // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
+    // With `secrets.local` alone, as the mechanism first shipped: thirteen capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(13);
+    expect(only.adapters).toHaveLength(14);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );

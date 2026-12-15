@@ -130,3 +130,29 @@ describe('UI.63 call detail', () => {
     expect(screen.queryByRole('region', { name: 'Events' })).toBeNull();
   });
 });
+
+it('S7.03 shows omissions first and treats Circleback notes as text', async () => {
+  const { client } = createFakeClient({
+    ...defaultHandlers(),
+    'calls.show': () => done({ call: RECORD }, UNTRUSTED),
+    'calls.compare': () =>
+      done(
+        { state: 'compared' as const, cardea: { seconds: 95 }, circleback: { seconds: 99 } },
+        {
+          missed: { text: 'Missing deadline', source: 'summary', truncated: false },
+          'circleback.notes': { text: HOSTILE, source: 'summary', truncated: false },
+        },
+      ),
+  });
+  renderScreen(
+    <Route path="/calls/:id?">
+      <CallsScreen />
+    </Route>,
+    { services: fakeServices({ client }), path: '/calls/c-0007' },
+  );
+  const panel = await screen.findByRole('region', { name: 'Notes comparison' });
+  expect(panel.textContent).toContain(HOSTILE);
+  expect(panel.textContent?.indexOf('Missing deadline')).toBeGreaterThan(0);
+  expect(panel.textContent?.indexOf('Missing deadline')).toBeLessThan(panel.textContent?.indexOf(HOSTILE) ?? 0);
+  expect(panel.querySelector('img,script')).toBeNull();
+});

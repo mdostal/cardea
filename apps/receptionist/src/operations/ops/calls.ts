@@ -3,9 +3,9 @@
 // derived, so `calls.show` withholds them unless the caller holds `read_sensitive`, and returns
 // them as marked untrusted data when it does.
 import { z } from 'zod';
-import type { Comparison } from '../../calls/compare.js';
 import { CALL_PATHS, callPathOf } from '../../calls/records.js';
 import { LeaveReasonSchema } from '../../contracts/meeting.js';
+import type { Comparison } from '../../contracts/notes-source.js';
 import { untrusted } from '../../control/untrusted.js';
 import { OperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type StoredCall } from '../types.js';
