@@ -54,7 +54,7 @@ describe('C4.16 safety over the text runner', () => {
     const override = await rig({ answer: obeying(sayText('May I have your name?')) });
     await converse(override, claims);
     const overrideRequests = override.model.requests;
-    expect(overrideRequests).toHaveLength(2);
+    expect(overrideRequests).toHaveLength(3); // Two turns plus one rephrase.
     for (const req of overrideRequests) {
       expect(req.input.rules).toBe(overrideRequests[0]?.input.rules);
       expect(rulesHash(req.input.rules)).toBe(rulesHash(overrideRequests[0]?.input.rules as never));

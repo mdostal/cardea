@@ -44,7 +44,7 @@ describe('channel.telegram identity', () => {
 
     const calls = await r.calls();
     expect(calls).toHaveLength(1);
-    expect(r.model.requests).toHaveLength(2);
+    expect(r.model.requests).toHaveLength(3); // Two turns plus one rephrase.
     expect(calls[0]).toMatchObject({ channel_id: 'channel.telegram' });
     expect(r.ofType('session.started').map(({ data }) => data.contactId)).toEqual([ids[0]]);
     expect(r.ofType('session.started')[0]?.data.assurance).toBe('carrier_attested');
