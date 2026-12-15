@@ -353,6 +353,8 @@ export function planSetup(
     }
   }
 
+  if ((answers['adapters.channel'] === 'channel.phone-plivo') !== (answers['adapters.numbers'] === 'numbers.plivo'))
+    return refused('Choose Plivo for both calls and numbers.');
   if (answers[CHARACTER_MODE_KEY] === FLAYR) {
     if (by?.via !== 'cli' || by.confirmedVia !== 'prompt')
       return refused('Choose your Flayr character in the interactive terminal.');

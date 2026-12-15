@@ -220,7 +220,12 @@ function choiceStep(
   else if (!ask.required) field.default = NO_ADAPTER;
   // Not asked when the phone path was chosen, or when the phone path's adapter is all there is to
   // choose from: the answer to "how people reach it" already said it.
-  if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
+  if (
+    decided &&
+    field.default !== undefined &&
+    (reach.chosen || ids.filter((id) => id !== 'numbers.plivo' && id !== 'channel.phone-plivo').length === 1)
+  )
+    field.silent = true;
   if (later && field.default !== undefined) field.silent = true;
   const adapterLines = adapters.map((adapter) => `${adapter.id}: ${adapter.title}. ${adapter.summary}`).join('\n');
   return {
@@ -303,7 +308,15 @@ function resolve(
           })
         : rawAdapters;
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
-    const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
+    const phoneAdapter =
+      answers['reach.carrier'] === 'plivo'
+        ? (
+            { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' } as Record<
+              string,
+              string
+            >
+          )[ask.capability]
+        : PHONE_PATH_ADAPTERS[ask.capability];
     group.choices.push(
       choiceStep(
         ask,
@@ -405,6 +418,25 @@ function resolve(
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
       coreStep(REACH_STEP),
+      ...(byPhone && registry.get('numbers.plivo')
+        ? [
+            coreStep({
+              id: 'carrier',
+              title: 'Phone carrier',
+              help: 'Twilio includes speech. Plivo streams audio to Deepgram for speech and supports shared numbers.',
+              fields: [
+                {
+                  name: 'reach.carrier',
+                  kind: 'choice',
+                  label: 'Carrier',
+                  required: true,
+                  choices: ['twilio', 'plivo'],
+                  default: 'twilio',
+                },
+              ],
+            }),
+          ]
+        : []),
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,

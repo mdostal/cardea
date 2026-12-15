@@ -7,6 +7,7 @@
 //
 // This is application data about this build's adapters. The engine's descriptor is unchanged.
 import type { Answers } from '@cardea/conversation';
+import { routing } from '../adapters/channel/phone-plivo/descriptor.js';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
 import {
   EMBEDDINGS_REUSE_FIELD,
@@ -120,6 +121,13 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   'embeddings.google': embeddings('google'),
   'embeddings.openai': embeddings('openai'),
   'embeddings.openai-compatible': embeddings('openai-compatible'),
+  'numbers.plivo': numbersTwilio,
+  'channel.phone-plivo': (own) => {
+    const parsed = routing(own);
+    if (!parsed.success || own[SAME_ACCOUNT_FIELD] !== true)
+      return { ok: false, reason: 'Check Plivo routing and confirm use of the number account token.' };
+    return { ok: true, settings: parsed.data, copies: [{ name: 'AUTH_TOKEN', from: 'numbers.plivo.AUTH_TOKEN' }] };
+  },
   'channel.phone-twilio': phoneTwilio,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,

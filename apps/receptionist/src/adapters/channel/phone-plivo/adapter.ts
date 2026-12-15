@@ -1,0 +1,319 @@
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import type {
+  ConversationHost,
+  EndHow,
+  ForwardResult,
+  LiveChannelAdapter,
+  LiveConversation,
+  RoutedAdapterInstance,
+} from '../../../contracts/index.js';
+import type { PublicHttpHandler, PublicSocket } from '../../../contracts/public-routes.js';
+import { publicRoutePath } from '../../../public/route-grammar.js';
+import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
+import { phoneContact, WHISPER_LINE } from '../phone-twilio/handlers.js';
+import { mediaBridge, type Speech } from './media.js';
+import { escapeXml, verifiedForm, xml } from './protocol.js';
+
+export const PLIVO = 'channel.phone-plivo';
+const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
+export const settingsSchema = z.strictObject({
+  callers: z.record(z.string().regex(/^\+[1-9]\d{1,14}$/), slug).default({}),
+  menu: z.record(z.string().regex(/^\d$/), slug).default({}),
+  acceptFrom: slug.optional(),
+  maxConcurrentCalls: z.number().int().min(1).max(20).default(3),
+});
+type Settings = z.infer<typeof settingsSchema>;
+export interface PlivoWiring extends PhoneTwilioWiring {
+  resolveLine(slug: string): Promise<object | undefined>;
+}
+interface Desk {
+  settings: Settings;
+  wiring: PlivoWiring;
+  speech: Speech;
+  host: ConversationHost | undefined;
+  calls: Map<string, Call>;
+  draining: boolean;
+}
+interface Call {
+  id: string;
+  from: string;
+  desk: Desk;
+  owner: Desk;
+  phase: 'waiting' | 'talking' | 'forward' | 'dialling' | 'ending';
+  ticket: string;
+  socket?: PublicSocket;
+  live?: LiveConversation;
+  target?: string;
+  operator?: string;
+  timer: ReturnType<typeof setTimeout>;
+  release(): void;
+  result: Promise<ForwardResult>;
+  settle(result: ForwardResult): void;
+  finish(how: EndHow): Promise<void>;
+}
+// A line can only delegate within its own install, through resolveLine. Both ends
+// count the call, but only the selected desk opens a conversation and resolves targets.
+const desks = new WeakMap<object, Desk>();
+const busy = xml('<Hangup reason="busy"/>');
+const hangup = xml('<Hangup/>');
+const refused = { status: 403 };
+const international = (value: string | null) =>
+  value && /^\+?[1-9]\d{1,14}$/.test(value) ? '+' + value.replace(/^\+/, '') : '';
+const full = (desk: Desk) => desk.draining || !desk.host || desk.calls.size >= desk.settings.maxConcurrentCalls;
+
+async function connect(call: Call, socket: PublicSocket, streamId: string) {
+  const { desk, id } = call;
+  const { wiring, host } = desk;
+  if (!host) throw new Error('No host');
+  const bridge = mediaBridge(socket, streamId, id, desk.speech);
+  socket.onMessage(bridge.frame);
+  const caller = phoneContact({
+    salt: await wiring.contactSalt(),
+    from: call.from,
+    signatureValid: true,
+    stirVerstat: undefined,
+    callSid: id,
+  });
+  const contact = { ...caller, contactId: (await wiring.resolveContact?.(caller.contactId)) ?? caller.contactId };
+  if (!socket.isOpen()) return call.finish({ by: 'caller_hung_up' });
+  const live = await host.begin({ channelSessionRef: id, contact, mode: 'screen' });
+  if (!socket.isOpen() || call.phase !== 'talking') {
+    await live.finish({ by: 'caller_hung_up' });
+    return;
+  }
+  call.live = live;
+  const { sessionId } = live;
+  wiring.runtime.bindSocket(sessionId, bridge.relay);
+  await wiring.runtime.attach({
+    sessionId,
+    contact,
+    conversation: live,
+    onEvent: (e) => wiring.reports?.runtime(sessionId, e),
+  });
+  const session = wiring.runtime.session(sessionId);
+  if (!session) throw new Error('No session');
+  const end = await session.done;
+  const action = live.outcome()?.action;
+  const target = call.operator ?? (action?.type === 'forward' ? action.targetId : undefined);
+  if (end.handoff?.kind === 'forward' && target && call.phase === 'talking') {
+    call.target = target;
+    call.phase = 'forward';
+    call.timer = setTimeout(() => void call.finish({ by: 'engine' }), 60000);
+    return;
+  }
+  await call.finish({ by: end.by === 'caller' ? 'caller_hung_up' : 'engine' });
+}
+
+export function plivoChannel(
+  slugId: string,
+  settings: Settings,
+  wiring: PlivoWiring,
+  speech: Speech,
+  token: () => Promise<string | undefined>,
+) {
+  const calls = new Map<string, Call>();
+  const self: Desk = { settings, wiring, speech, host: wiring.host, calls, draining: false };
+  const menus = new Map<string, { from: string; expires: number }>();
+  const bySession = (session: string) =>
+    [...calls.values()].find((c) => c.desk === self && c.live?.sessionId === session);
+  const http: PublicHttpHandler = async (req) => {
+    const base = (await wiring.publicBaseUrl())?.replace(/\/+$/, '');
+    if (!base?.startsWith('https://')) return refused;
+    const params = verifiedForm(req, base, await token());
+    if (!params) return refused;
+    const route = req.pathSuffix;
+    const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
+    if (route === 'confirm') return xml(`<Speak>${WHISPER_LINE}</Speak>`);
+    const id = (route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID');
+    if (!id || !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
+    const current = calls.get(id);
+    if (current && current.owner !== self) return refused;
+    if (route === 'action') {
+      if (current?.phase !== 'forward' || !current.target) return hangup;
+      current.phase = 'dialling';
+      const target = await current.desk.wiring.forwardTargets.resolve(current.target);
+      if (!target || !/^\+[1-9]\d{1,14}$/.test(target.e164) || calls.get(id) !== current) {
+        await current.finish({ by: 'engine' });
+        return hangup;
+      }
+      clearTimeout(current.timer);
+      current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
+      current.desk.wiring.reports?.forwardAttempted(
+        current.live?.sessionId ?? '',
+        target.id,
+        current.operator ? 'operator' : 'model',
+      );
+      return xml(
+        `<Dial timeout="25" confirmKey="1" confirmSound="${hook('confirm')}" action="${hook('result')}" method="POST"><Number>${target.e164}</Number></Dial>`,
+      );
+    }
+    if (route === 'result') {
+      if (current?.phase !== 'dialling' || !current.target) return hangup;
+      const reached = params.get('DialStatus') === 'completed' ? 'yes' : 'no';
+      current.desk.wiring.reports?.forwardResult(current.live?.sessionId ?? '', current.target, reached);
+      await current.finish({
+        by: 'forward_result',
+        result: { mode: 'cold', targetId: current.target, reached, by: current.operator ? 'operator' : 'model' },
+      });
+      return hangup;
+    }
+    if (current || full(self)) return busy;
+    const from = international(params.get('From'));
+    const now = wiring.clock.now();
+    for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);
+    let selected = settings.callers[from];
+    if (route === 'menu') {
+      const pending = menus.get(id);
+      if (!pending || pending.from !== from) return refused;
+      menus.delete(id);
+      const digit = params.get('Digits') ?? '';
+      selected = /^\d$/.test(digit) ? settings.menu[digit] : undefined;
+    } else if (!selected && Object.keys(settings.menu).length) {
+      if (menus.size >= 100) return busy;
+      menus.set(id, { from, expires: now + 60000 });
+      const prompt = Object.entries(settings.menu)
+        .map(([digit, slug]) => `Press ${digit} for ${slug}.`)
+        .join(' ');
+      return xml(
+        `<GetDigits action="${hook('menu')}" method="POST" numDigits="1" timeout="5"><Speak>${prompt} Or wait for reception.</Speak></GetDigits><Redirect method="POST">${hook('menu')}</Redirect>`,
+      );
+    }
+    let desk = self;
+    if (selected && selected !== slugId) {
+      const instance = await wiring.resolveLine(selected);
+      const other = instance && desks.get(instance);
+      if (!other || other.settings.acceptFrom !== slugId) return busy;
+      desk = other;
+    }
+    let greeting: string | undefined;
+    try {
+      if (await desk.wiring.recordingAnnouncement?.()) return busy;
+      greeting = await desk.wiring.openingLine('screen');
+    } catch {
+      return busy;
+    }
+    if (full(self) || full(desk) || calls.has(id) || desk.calls.has(id)) return busy;
+    const ticket = randomBytes(24).toString('hex');
+    const stream = escapeXml(base.replace(/^https:/, 'wss:') + publicRoutePath('ws', req.routeId, 'media'));
+    let settle!: Call['settle'];
+    const result = new Promise<ForwardResult>((resolve) => {
+      settle = resolve;
+    });
+    let finishing: Promise<void> | undefined;
+    const call: Call = {
+      id,
+      from,
+      desk,
+      owner: self,
+      ticket,
+      phase: 'waiting',
+      release: desk.wiring.runtime.hold(),
+      result,
+      settle,
+      timer: setTimeout(() => void call.finish({ by: 'caller_hung_up' }), 60000),
+      finish(how) {
+        finishing ??= (async () => {
+          call.phase = 'ending';
+          clearTimeout(call.timer);
+          call.settle(
+            how.by === 'forward_result' ? how.result : { mode: 'cold', targetId: call.target ?? '', reached: 'no' },
+          );
+          try {
+            await call.live?.finish(how);
+          } catch {
+            desk.wiring.log?.warn({}, 'Plivo call outcome failed');
+          } finally {
+            calls.delete(id);
+            desk.calls.delete(id);
+            call.release();
+          }
+        })();
+        return finishing;
+      },
+    };
+    calls.set(id, call);
+    desk.calls.set(id, call);
+    return xml(
+      `${greeting ? `<Speak>${escapeXml(greeting)}</Speak>` : ''}<Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-mulaw;rate=8000" extraHeaders="ticket=${ticket}">${stream}</Stream><Redirect method="POST">${hook('action')}</Redirect>`,
+    );
+  };
+  const media = (socket: PublicSocket) => {
+    const timer = setTimeout(() => socket.close(1008), 5000);
+    socket.onClose(() => clearTimeout(timer));
+    socket.onMessage((text) => {
+      clearTimeout(timer);
+      try {
+        const frame = JSON.parse(text);
+        const call = calls.get(frame.start?.callId);
+        if (
+          frame.event !== 'start' ||
+          !call ||
+          call.owner !== self ||
+          call.phase !== 'waiting' ||
+          frame.extra_headers !== `ticket=${call.ticket}` ||
+          typeof frame.start.streamId !== 'string' ||
+          !frame.start.streamId
+        )
+          return socket.close(1008);
+        clearTimeout(call.timer);
+        call.phase = 'talking';
+        call.socket = socket;
+        void connect(call, socket, frame.start.streamId).catch(() => {
+          socket.close(1011);
+          void call.finish({ by: 'engine' });
+        });
+      } catch {
+        socket.close(1008);
+      }
+    });
+  };
+  const channel: LiveChannelAdapter &
+    RoutedAdapterInstance & {
+      forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
+      activeCalls(): number;
+      refuse(): void;
+      stop(): Promise<void>;
+    } = {
+    traits: { kind: 'live', features: ['audio', 'dtmf'] },
+    routeHandlers: { http: { voice: http, menu: http, action: http, result: http, confirm: http }, ws: { media } },
+    activeCalls: () => calls.size,
+    refuse() {
+      self.draining = true;
+    },
+    async stop() {
+      self.draining = true;
+      await Promise.all(
+        [...calls.values()].map((c) => {
+          c.socket?.close(1001);
+          return c.finish({ by: 'caller_hung_up' });
+        }),
+      );
+    },
+    async run(host, signal) {
+      self.host = host;
+      if (!signal.aborted)
+        await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+      await channel.stop();
+    },
+    async dispose() {
+      await channel.stop();
+      await wiring.close?.();
+    },
+    async forwardNow(session, targetId, opts) {
+      const call = bySession(session);
+      if (!call || call.phase !== 'talking' || !(await wiring.forwardTargets.resolve(targetId)))
+        throw new Error('No live Plivo call or configured target');
+      call.operator = targetId;
+      await wiring.runtime.handOff(session, targetId, opts);
+    },
+    async forward(session, target, mode) {
+      const call = bySession(session);
+      if (!call || mode !== 'cold' || call.target !== target.id) throw new Error('No matching Plivo handoff');
+      return call.result;
+    },
+  };
+  desks.set(channel, self);
+  wiring.opened?.(channel);
+  return channel;
+}

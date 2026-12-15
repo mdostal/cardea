@@ -103,6 +103,7 @@ export async function storedRecorder(
  */
 export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwilioWiring> {
   const { home, slug, runtime, registry } = deps;
+  const channelId = (await runtime.choose(slug, 'channel'))?.adapterId ?? PHONE_TWILIO_ID;
   const voice = await runtime.resolver.get(slug, 'voice_runtime');
   if (!voice.ok || voice.adapterId !== CARRIER_SPEECH_RUNTIME_ID) {
     throw new Error(
@@ -132,7 +133,7 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
   const clock = { now: () => Date.now() };
   const pairing = deps.live?.pairing?.(slug);
   // The channel is opened over this wiring, so the operator's output gets to know it afterwards.
-  let channel: PhoneTwilioChannel | undefined;
+  let channel: Pick<PhoneTwilioChannel, 'forwardNow' | 'activeCalls' | 'refuse' | 'stop'> | undefined;
   // A removal asks the live side for this receptionist's channels: to refuse new calls, then to end them.
   let unhold: (() => void) | undefined;
   const receptionist: ReceptionistRuntime = await openReceptionistRuntime({
@@ -142,9 +143,9 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     registry,
     settings: deps.settings,
     path: {
-      channelId: PHONE_TWILIO_ID,
+      channelId,
       runtimeId: CARRIER_SPEECH_RUNTIME_ID,
-      runtimeAudioRecording: speechRuntime.capabilities.audioRecording,
+      runtimeAudioRecording: channelId === PHONE_TWILIO_ID && speechRuntime.capabilities.audioRecording,
       // A call that came back from a forward nobody answered opens with its own line.
       opening: async (line, mode) => {
         if (mode === 'message_only') return forwardFailedLine(await receptionist.screening());

@@ -40,6 +40,8 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
       model: EMBEDDINGS_MODEL_SUGGESTIONS['openai-compatible'].default,
       [EMBEDDINGS_REUSE_FIELD]: false,
     }),
+    'numbers.plivo': Object.freeze({ country: 'US' }),
+    'channel.phone-plivo': Object.freeze({ same_account_as_number: true }),
     'numbers.twilio': Object.freeze({ country: 'US' }),
     // Copying a key is an explicit yes.
     [TTS_OPENAI_ID]: Object.freeze({
