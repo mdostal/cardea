@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, MemoryCapability, MemoryWriter } from '@cardea/conversation';
 import { z } from 'zod';
+import { defaults, type KnowledgeLevel, levelId } from '../settings/knowledge.js';
 import { type ContactLookupKind, contactIdFor } from './contact-id.js';
 import { type ContactImportOptions, type ContactImportReport, runContactImport } from './contact-import/import.js';
 import { OPERATOR_RELATION_VALUES, type OperatorRelationValue } from './kinds.js';
@@ -49,6 +50,8 @@ export interface KnowledgeEntry {
   readonly body: string;
   readonly tags: readonly string[];
   readonly public: boolean;
+  readonly level: string;
+  readonly contact_id?: string;
   readonly provenance: string;
   /** The file name of the import that wrote it, or null when typed by the operator. */
   readonly import_file: string | null;
@@ -56,6 +59,8 @@ export interface KnowledgeEntry {
 }
 
 export interface EntryInput {
+  readonly level?: string | undefined;
+  readonly contact_id?: string | undefined;
   readonly id?: string | undefined;
   readonly kind: EntryKind;
   readonly title: string;
@@ -110,6 +115,9 @@ function toEntry(node: KnowledgeNode): KnowledgeEntry {
     title: node.title,
     body: node.body ?? '',
     tags: splitTags(node.props.tags),
+    level:
+      typeof node.props.level === 'string' ? node.props.level : node.visibility === 'public' ? 'public' : 'private',
+    ...(node.contactId ? { contact_id: node.contactId } : {}),
     public: node.visibility === 'public',
     provenance: node.provenance,
     import_file: typeof importFile === 'string' ? importFile : null,
@@ -134,6 +142,11 @@ const importEntrySchema = z.strictObject({
   body: entryBodySchema,
   tags: tagsSchema.optional(),
   public: z.boolean().optional(),
+  level: levelId.optional(),
+  contact_id: z
+    .string()
+    .regex(/^ct_[a-f0-9]{24}$/)
+    .optional(),
 });
 export type ImportEntry = z.infer<typeof importEntrySchema>;
 
@@ -255,6 +268,8 @@ function str(value: unknown): string | null {
 // --- the service -----------------------------------------------------------------------------
 
 export interface KnowledgeServiceDeps {
+  readonly levels?: readonly KnowledgeLevel[];
+  readonly syncPublic?: () => Promise<void>;
   /** The receptionist's own built-in memory: entries always go here. */
   readonly builtin: MemoryCapability;
   /** Removes a public mirror record from the built-in store (the contract has no delete). */
@@ -316,14 +331,37 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     return node !== undefined && isEntryKind(node.kind) ? toEntry(node) : undefined;
   };
 
+  function placement(input: Pick<EntryInput, 'public' | 'level' | 'contact_id' | 'kind'>) {
+    const level = input.level ?? (input.public ? 'public' : 'private');
+    const definition = (deps.levels ?? defaults).find((l) => l.id === level);
+    if (!definition || (input.public && level !== 'public'))
+      throw new KnowledgeRefusal('Unknown or conflicting knowledge level.');
+    if (
+      definition.per_contact !== (input.contact_id !== undefined) ||
+      (input.contact_id !== undefined && !/^ct_[a-f0-9]{24}$/.test(input.contact_id))
+    )
+      throw new KnowledgeRefusal('Supply a contact id exactly for per-contact levels.');
+    checkPublicKind(input.kind, definition.kind === 'sayable');
+    return { level, public: level === 'public', contact_id: input.contact_id };
+  }
+
   /** Writes one entry node and keeps its public mirror in step. */
   const writeEntry = async (
-    entry: { id: string; kind: EntryKind; title: string; body: string; tags: readonly string[]; public: boolean },
+    entry: {
+      id: string;
+      kind: EntryKind;
+      title: string;
+      body: string;
+      tags: readonly string[];
+      level: string;
+      contact_id: string | undefined;
+      public: boolean;
+    },
     importFile: string | null,
     wasPublic: boolean,
   ): Promise<KnowledgeEntry> => {
     checkPublicKind(entry.kind, entry.public);
-    const props: Record<string, string> = {};
+    const props: Record<string, string> = { level: entry.level };
     if (entry.tags.length > 0) props.tags = [...new Set(entry.tags)].join(',');
     if (importFile !== null) props.import_file = importFile;
     const node = await builtinGraph().upsertNode({
@@ -332,6 +370,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       title: entry.title,
       body: entry.body,
       props,
+      ...(entry.contact_id ? { contactId: entry.contact_id } : {}),
       visibility: entry.public ? 'public' : 'private',
     });
     const key = nodeId(entry.id);
@@ -345,6 +384,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       await deps.builtin.put(key, { id: key }, { visibility: 'private', provenance: 'operator' });
       await deps.dropPublicRecord(key);
     }
+    if (entry.public || wasPublic) await deps.syncPublic?.();
     return toEntry(node);
   };
 
@@ -363,7 +403,8 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
     a.kind === b.kind &&
     a.title === b.title &&
     a.body === b.body &&
-    a.public === (b.public ?? false) &&
+    a.level === placement(b).level &&
+    a.contact_id === b.contact_id &&
     a.tags.join(',') === [...new Set(b.tags ?? [])].join(',');
 
   const plan = async (file: string, entries: readonly ImportEntry[], prune: boolean): Promise<ImportPlan> => {
@@ -377,7 +418,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
       if (current === undefined) added.push(entry.id);
       else if (same(current, entry) && current.import_file === file) unchanged.push(entry.id);
       else updated.push(entry.id);
-      if (entry.public === true && current?.public !== true) madePublic.push(entry.id);
+      if (placement(entry).public && current?.public !== true) madePublic.push(entry.id);
     }
     const inFile = new Set(entries.map((e) => e.id));
     const removed = prune
@@ -513,7 +554,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
           title: input.title,
           body: input.body,
           tags: input.tags ?? [],
-          public: input.public === true,
+          ...placement(input),
         },
         null,
         false,
@@ -530,7 +571,12 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
           title: patch.title ?? current.title,
           body: patch.body ?? current.body,
           tags: patch.tags ?? current.tags,
-          public: patch.public ?? current.public,
+          ...placement({
+            kind: patch.kind ?? current.kind,
+            ...(patch.public === undefined
+              ? { level: current.level, contact_id: current.contact_id }
+              : { public: patch.public }),
+          }),
         },
         current.import_file,
         current.public,
@@ -563,7 +609,9 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         await deps.builtin.put(nodeId(id), { id: nodeId(id) }, { visibility: 'private', provenance: 'operator' });
         await deps.dropPublicRecord(nodeId(id));
       }
-      return builtinGraph().removeNode(nodeId(id));
+      const removed = await builtinGraph().removeNode(nodeId(id));
+      if (current.public) await deps.syncPublic?.();
+      return removed;
     },
 
     planImport: plan,
@@ -581,7 +629,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
             title: entry.title,
             body: entry.body,
             tags: entry.tags ?? [],
-            public: entry.public === true,
+            ...placement(entry),
           },
           file,
           existing.get(entry.id)?.public === true,
@@ -595,6 +643,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         }
         await builtinGraph().removeNode(nodeId(id));
       }
+      if (result.removed.length) await deps.syncPublic?.();
       return result;
     },
 
