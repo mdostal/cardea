@@ -1,7 +1,7 @@
 // Waiting replies screen (s6-replies-that-wait, D61): lists held text-channel replies waiting for
 // the operator, shows the draft and the conversation as plain text (never HTML), and lets the
 // operator approve, edit, or drop each held reply.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type HeldReplyConversationLine, type HeldReplyRow, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -28,19 +28,22 @@ export function WaitingReplies() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const reload = async (currentSlug: string) => {
-    setLoaded({ kind: 'loading' });
-    try {
-      const res = await api.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
-      if (res.kind !== 'ok') {
+  const reload = useCallback(
+    async (currentSlug: string) => {
+      setLoaded({ kind: 'loading' });
+      try {
+        const res = await api.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
+        if (res.kind !== 'ok') {
+          setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
+          return;
+        }
+        setLoaded({ kind: 'ready', replies: res.result.replies });
+      } catch {
         setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
-        return;
       }
-      setLoaded({ kind: 'ready', replies: res.result.replies });
-    } catch {
-      setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
-    }
-  };
+    },
+    [api],
+  );
 
   useEffect(() => {
     if (!slug) return;
@@ -48,7 +51,7 @@ export function WaitingReplies() {
     setDetail(null);
     setNotice(null);
     void reload(slug);
-  }, [slug]);
+  }, [slug, reload]);
 
   useEffect(() => {
     if (!slug || !selectedId) {
@@ -73,7 +76,7 @@ export function WaitingReplies() {
     return () => {
       cancelled = true;
     };
-  }, [slug, selectedId]);
+  }, [slug, selectedId, api]);
 
   if (!slug) {
     return <EmptyState heading="Waiting replies" body="Choose a receptionist to view waiting replies." />;
@@ -182,7 +185,7 @@ export function WaitingReplies() {
                   {detail.conversation.map((line, i) => {
                     const text = untrustedAt(detail.untrusted, `conversation[${i}].text`)?.text ?? line.text ?? '';
                     return (
-                      <li key={`${line.at}-${i}`}>
+                      <li key={`${line.at}-${line.speaker}-${text.slice(0, 16)}`}>
                         <UntrustedText label={`${line.speaker}, untrusted data`} text={text} />
                       </li>
                     );
