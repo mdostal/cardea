@@ -8,6 +8,15 @@ import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
+import {
+  SELLERS_DEFAULT_SIGNS,
+  SELLERS_KEEP_LIMIT,
+  SELLERS_SIGN_MAX,
+  SELLERS_SIGNS_MAX,
+  SELLERS_STANDING_OFFER_MAX,
+} from '../contracts/screening.js';
+
+export { SELLERS_DEFAULT_SIGNS, SELLERS_KEEP_LIMIT, SELLERS_SIGN_MAX, SELLERS_SIGNS_MAX, SELLERS_STANDING_OFFER_MAX };
 
 export const SETTINGS_VERSION = 1;
 
@@ -411,19 +420,6 @@ const booking = z.strictObject({
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
 });
-
-/** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
-export const SELLERS_DEFAULT_SIGNS: readonly string[] = Object.freeze([
-  'Vague about who they are, or changes when asked',
-  'Could be sent to anyone; names nothing specific to this operator',
-  'Answers a direct question with another offer',
-  'Asks for money, a login, a file, or another app',
-]);
-
-export const SELLERS_STANDING_OFFER_MAX = 600;
-export const SELLERS_SIGNS_MAX = 20;
-export const SELLERS_SIGN_MAX = 200;
-export const SELLERS_KEEP_LIMIT = { default: 6, min: 1, max: 20 } as const;
 
 const sellers = z.strictObject({
   signs: z

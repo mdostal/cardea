@@ -4,14 +4,14 @@
 // stay in core (`numbersOf`); the rules text sees target ids and labels only.
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
-import type { ScreeningConfig } from '../contracts/index.js';
 import {
+  type ScreeningConfig,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
-} from '../settings/schema.js';
+} from '../contracts/index.js';
 
 /** Default tone for a receptionist's persona (D62, s6-pitch-or-chance): a setting default, not code in rules. */
 export const DEFAULT_PERSONA_TONE = "warm, direct and firm about the operator's time";
