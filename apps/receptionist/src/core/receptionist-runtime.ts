@@ -336,6 +336,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     // what this process does not finish is done at the next start (core/caller-cards.ts).
     const index = createRecallIndex({
       store,
+      ...(store.installMemory !== undefined ? { installMemory: store.installMemory } : {}),
       receptionistId: store.receptionistId,
       memory,
       embeddings: embeddingsAdapter,
@@ -352,10 +353,26 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       signal: closing.signal,
     });
     const updates = new Set<Promise<void>>();
-    const rememberAfter = (callId: string): void => {
-      for (const work of [index.add(callId), cards.run(callId)]) {
-        const update = work.finally(() => updates.delete(update));
-        updates.add(update);
+    const rememberAfter = (entry: { sessionId: string; contactId?: string; callerAssurance?: string }): void => {
+      const tasks: Promise<unknown>[] = [index.add(entry.sessionId), cards.run(entry.sessionId)];
+      if (
+        store.installMemory !== undefined &&
+        entry.contactId !== undefined &&
+        (entry.callerAssurance === 'carrier_attested' || entry.callerAssurance === 'verified')
+      ) {
+        tasks.push(
+          store.installMemory.setLastReceptionist(entry.contactId, store.receptionistId, now()).catch((error) => {
+            warn(error, 'could not record last_receptionist for caller');
+          }),
+        );
+      }
+      for (const work of tasks) {
+        const update = work.then(
+          () => {},
+          () => {},
+        );
+        const tracked = update.finally(() => updates.delete(tracked));
+        updates.add(tracked);
       }
     };
 
@@ -445,13 +462,17 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return session;
         },
         memory,
+        receptionistId: store.receptionistId,
+        ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
         ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
         mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
         recall: {
           memory,
-          vectors: { store, embeddings: embeddingsAdapter },
+          vectors: { store: store.installMemory ?? store, embeddings: embeddingsAdapter },
           last: (contact) => lastConversation(store, contact),
           settings: async () => recallOf(await deps.settings.document(store)),
+          receptionistId: store.receptionistId,
+          ...(store.sharedMemory !== undefined ? { sharedMemory: store.sharedMemory } : {}),
           skipped: (sessionId, reason) =>
             deps.live?.bus.publish({
               scopeId: slug,
@@ -494,7 +515,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       return buildHost({
         async record(entry) {
           await stored.record(entry);
-          rememberAfter(entry.sessionId);
+          rememberAfter(entry);
           await deps.alsoRecord?.record(entry);
         },
       });
@@ -534,7 +555,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           facts,
           now,
           async onStored(entry) {
-            rememberAfter(entry.sessionId);
+            rememberAfter(entry);
             await alsoRecord?.record(entry);
           },
         },

@@ -24,4 +24,7 @@ conversations: putConversation refuses claimed contact and recall returns nothin
 conversations: two contacts with the same words never see each other
 conversations: a recalled passage says who spoke, and the labels are never searched
 conversations: excludeConversation, removeConversation and forget
+install scope: shared across scopes of the same install and still gated on assurance
+install scope: sourceReceptionistId filters reads to the writing receptionist
+install scope: receptionist-scoped records stay isolated from other scopes
 disposes cleanly

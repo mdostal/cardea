@@ -26,6 +26,12 @@ export function storeForScopeStorage(storage: ScopeStorage): Store | undefined {
   return STORE_BY_STORAGE.get(storage);
 }
 
+/** Returns the install memory `Store` attached to the receptionist `Store` behind `storage`, if any. */
+export function installMemoryForScopeStorage(storage: ScopeStorage): Store | undefined {
+  const store = STORE_BY_STORAGE.get(storage) as (Store & { installMemory?: Store }) | undefined;
+  return store?.installMemory;
+}
+
 /**
  * Records that `scoped` (the sealed copy `createScope` hands an adapter) reaches the same file as
  * `storage`, so the built-in memory finds its receptionist's Store through either handle.
@@ -37,6 +43,8 @@ export function linkScopeStorage(scoped: ScopeStorage, storage: ScopeStorage): v
 
 registerBuiltinSqliteHost({
   storeForScopeStorage,
+  installMemoryForScopeStorage,
+  createInstallScopeStorage: (installStore, adapterId) => createSqliteScopeStorage(installStore as Store, adapterId),
   ensureContactSalt: (store) => ensureContactSalt(store as Store),
   hasFts5: hasSqliteFts5,
 });

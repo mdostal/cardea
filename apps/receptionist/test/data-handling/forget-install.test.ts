@@ -96,4 +96,83 @@ describe('forget after migration (S8.05)', () => {
       await sys.close();
     }
   });
+
+  it('S8.13: erases a person from the install memory store and every receptionist file', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cardea-s8-13-')) as HomePath;
+    dirs.push(home);
+    const desks = [slug('front'), slug('sales')] as const;
+    await initInstance(home, { slug: desks[0], brand: 'Example Front', blurb: 'Front' });
+    await createReceptionist(home, { slug: desks[1], brand: 'Example Sales', blurb: 'Sales' });
+
+    const sys = await openSystemStore(home);
+    try {
+      const contactId = contactIdFor(sys.contactSalt, 'phone', CALLER_PHONE);
+      const now = '2026-12-15T11:00:00.000Z';
+
+      for (const d of desks) {
+        const store = await openReceptionistStore(home, d, sys);
+        try {
+          const descriptor = createMemoryBuiltinDescriptor();
+          const storage = createSqliteScopeStorage(store, descriptor.id);
+          const memory = (await descriptor.create(
+            { id: d, secrets: { get: async () => undefined }, storage } as never,
+            descriptor.settingsSchema.parse({}),
+          )) as MemoryCapability;
+
+          await memory.put(
+            'card',
+            { v: 1, lines: [] },
+            {
+              contact: { contactId, assurance: 'carrier_attested' },
+              scope: 'install',
+              sourceReceptionistId: store.receptionistId,
+              visibility: 'private',
+              provenance: 'summary',
+            },
+          );
+          await memory.putConversation?.(
+            { contactId, assurance: 'carrier_attested' },
+            {
+              conversationId: `conv-${d}`,
+              startedAt: now,
+              channel: 'phone',
+              sourceReceptionistId: store.receptionistId,
+              turns: [{ role: 'party', text: 'Forget me from install memory' }],
+            },
+          );
+          await store.installMemory?.setLastReceptionist(contactId, store.receptionistId, now);
+
+          await erasePerson(
+            {
+              db: store,
+              receptionistId: store.receptionistId,
+              dir: join(home, 'receptionists', d),
+              adapterId: descriptor.id,
+              memory,
+              ownGraph: true,
+              salt: sys.contactSalt,
+              erasers: () => undefined,
+              now: () => new Date(now),
+            },
+            { phone: CALLER_PHONE },
+            { actor: 'operator', via: 'cli' },
+          );
+
+          expect(
+            await store.installMemory?.all('select * from memory_conversations where contact_id = ?', [contactId]),
+          ).toEqual([]);
+          expect(
+            await store.installMemory?.all('select * from caller_last_receptionist where contact_id = ?', [contactId]),
+          ).toEqual([]);
+          expect(
+            await store.installMemory?.all('select * from conversation_vectors where contact_id = ?', [contactId]),
+          ).toEqual([]);
+        } finally {
+          await store.close();
+        }
+      }
+    } finally {
+      await sys.close();
+    }
+  });
 });

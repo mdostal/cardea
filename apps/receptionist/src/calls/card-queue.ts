@@ -81,8 +81,13 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
    * empty card written then would replace the real one: right after a call its own note must be there.
    */
   const cardOf = async (contact: ContactRef, justCalled: boolean): Promise<CallerCard> => {
-    const stored = await memory.get(CARD_KEY, { contact });
-    if (stored === undefined && justCalled && (await memory.get(LAST_CALL_KEY, { contact })) === undefined) {
+    const stored = await memory.get(CARD_KEY, { contact, scope: 'install' });
+    if (
+      stored === undefined &&
+      justCalled &&
+      (await memory.get(LAST_CALL_KEY, { contact, scope: 'install' })) === undefined &&
+      (await memory.get(LAST_CALL_KEY, { contact })) === undefined
+    ) {
       throw new Error('the memory does not answer');
     }
     return readCard(stored) ?? EMPTY_CARD;
@@ -95,7 +100,12 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
   ): Promise<Outcome> => {
     const contact = contactOf(job);
     if (await erased(job)) return 'gone';
-    await memory.put(CARD_KEY, change(await cardOf(contact, justCalled)), { contact, ...PRIVATE });
+    await memory.put(CARD_KEY, change(await cardOf(contact, justCalled)), {
+      contact,
+      scope: 'install',
+      sourceReceptionistId: deps.receptionistId,
+      ...PRIVATE,
+    });
     if (!(await erased(job))) return 'done';
     // The erase ran between the check and the write.
     await memory.forget?.(job.contact_id);
@@ -126,7 +136,7 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
         { card: await cardOf(contactOf(job), justCalled), turns, endedAt: job.ended_at },
         deps.signal === undefined ? {} : { signal: deps.signal },
       );
-      const source = { id: callId, endedAt: job.ended_at };
+      const source = { id: callId, endedAt: job.ended_at, receptionistId: deps.receptionistId };
       // Applied to the card as it is now: the operator's command may have written it meanwhile.
       const outcome = await write(job, (card) => applyChanges(card, changes, source), justCalled);
       if (outcome === 'done') await setState(callId, 'done');
@@ -171,7 +181,7 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
     const hasCard = new Map<string, boolean>();
     for (const row of rows) {
       if (hasCard.has(row.contact_id)) continue;
-      const stored = await memory.get(CARD_KEY, { contact: contactOf(row) });
+      const stored = await memory.get(CARD_KEY, { contact: contactOf(row), scope: 'install' });
       hasCard.set(row.contact_id, readCard(stored) !== undefined);
     }
     return rows.filter((row) => row.state !== 'done' || hasCard.get(row.contact_id) === false).map((row) => row.id);
@@ -215,7 +225,7 @@ export function createCardQueue(deps: CardQueueDeps): CardQueue {
         for (const jobs of byContact.values()) {
           const [job] = jobs as [JobRow];
           const gone = new Set(jobs.map((row) => row.call_id));
-          const stored = readCard(await memory.get(CARD_KEY, { contact: contactOf(job) }));
+          const stored = readCard(await memory.get(CARD_KEY, { contact: contactOf(job), scope: 'install' }));
           if (stored === undefined) continue; // Nothing to take off, or a memory that does not answer: again next time.
           if (withoutCalls(stored, gone) !== undefined) {
             await write(job, (card) => withoutCalls(card, gone) ?? card, false);

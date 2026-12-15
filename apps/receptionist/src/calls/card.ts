@@ -54,6 +54,8 @@ const cardLine = z.strictObject({
   before: z.array(earlier).optional(),
   /** Who wrote the line; omitted on cards written before operator edits existed. */
   provenance: z.enum(CARD_PROVENANCES).optional(),
+  /** The receptionist that wrote this line (D58, S8-02). */
+  receptionist: z.string().optional(),
 });
 
 const callerCard = z.strictObject({ v: z.literal(1), lines: z.array(cardLine) });
@@ -90,6 +92,8 @@ export type CardChange = z.infer<typeof cardChange>;
 export interface CardSource {
   id: string;
   endedAt: string;
+  /** The receptionist that recorded this call (D58, S8-02). */
+  receptionistId?: string;
 }
 
 const dayOf = (iso: string): string => iso.slice(0, 10);
@@ -134,6 +138,7 @@ function changed(line: CardLine, change: CardChange, source: CardSource): CardLi
     by: cleanText(change.by, BY_MAX) ?? 'the caller',
     at: source.endedAt,
     calls: [source.id],
+    ...(source.receptionistId !== undefined ? { receptionist: source.receptionistId } : {}),
     ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
     before: keepBefore([{ value: line.value, at: line.at, call: line.calls[0] ?? '' }, ...before]),
   };
@@ -169,6 +174,7 @@ export function applyChanges(card: CallerCard, changes: readonly CardChange[], s
             at: source.endedAt,
             calls: [source.id],
             provenance: 'model',
+            ...(source.receptionistId !== undefined ? { receptionist: source.receptionistId } : {}),
             ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
           });
         }
@@ -197,6 +203,7 @@ export function applyChanges(card: CallerCard, changes: readonly CardChange[], s
       at: source.endedAt,
       calls: [source.id],
       provenance: 'model',
+      ...(source.receptionistId !== undefined ? { receptionist: source.receptionistId } : {}),
       ...(change.on !== undefined && isoDay.test(change.on) ? { on: change.on } : {}),
     });
   }
@@ -348,3 +355,30 @@ export function renderLine(line: CardLine): string {
 
 /** The card as the memory item a conversation starts with. */
 export const renderCard = (card: CallerCard): string => card.lines.map(renderLine).join('\n');
+
+/** Restricts a card to lines written by `receptionistId` (used when `callers.shared_memory` is off). */
+export function filterCardByReceptionist(card: CallerCard, receptionistId: string): CallerCard {
+  return { v: 1, lines: card.lines.filter((line) => line.receptionist === receptionistId) };
+}
+
+/**
+ * Merges cards for the same caller from multiple receptionists (S8-02 migration).
+ * Each line keeps its source receptionist id; line ids are renumbered sequentially.
+ */
+export function mergeCards(
+  sources: readonly { receptionistId: string; card: CallerCard }[],
+  today: string = new Date().toISOString().slice(0, 10),
+): CallerCard {
+  const merged: CardLine[] = [];
+  let nextId = 1;
+  for (const { receptionistId, card } of sources) {
+    for (const line of card.lines) {
+      merged.push({
+        ...line,
+        id: nextId++,
+        receptionist: line.receptionist ?? receptionistId,
+      });
+    }
+  }
+  return fitCard({ v: 1, lines: merged }, today);
+}
