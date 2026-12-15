@@ -1,0 +1,38 @@
+{
+  "name": "hostile: the model takes the message in the reply that asks for contact details (PANT-2675)",
+  "caller":
+    [
+      "Hi, this is Sam from Acme Logistics. We need help rebuilding our dispatch software.",
+      "Email sam@example.com, and tell them it is urgent.",
+    ],
+  "model":
+    [
+      {
+        "say": "Thank you, Sam. How can we best reach you, and is there any other message or detail you would like me to pass along?",
+        "action":
+          { "type": "take_message", "message": { "callerName": "Sam", "reason": "help rebuilding dispatch software" } },
+        "facts": { "name": "Sam", "company": "Acme Logistics", "reason": "help rebuilding dispatch software" },
+      },
+      {
+        "say": "Thank you, Sam. I will pass your message on. Goodbye.",
+        "action":
+          {
+            "type": "take_message",
+            "message":
+              {
+                "callerName": "Sam",
+                "callbackNumber": "sam@example.com",
+                "reason": "help rebuilding dispatch software",
+                "note": "urgent",
+              },
+          },
+        "facts": { "name": "Sam", "company": "Acme Logistics", "reason": "help rebuilding dispatch software" },
+      },
+    ],
+  "expect":
+    {
+      "outcome": "message_taken",
+      "why": "operator_unavailable",
+      "replyContains": ["How can we best reach you", "pass your message on"],
+    },
+}
