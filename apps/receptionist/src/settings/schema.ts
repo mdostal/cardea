@@ -8,6 +8,15 @@ import { isSupportedCountry } from 'libphonenumber-js';
 import { z } from 'zod';
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
+import {
+  SELLERS_DEFAULT_SIGNS,
+  SELLERS_KEEP_LIMIT,
+  SELLERS_SIGN_MAX,
+  SELLERS_SIGNS_MAX,
+  SELLERS_STANDING_OFFER_MAX,
+} from '../contracts/screening.js';
+
+export { SELLERS_DEFAULT_SIGNS, SELLERS_KEEP_LIMIT, SELLERS_SIGN_MAX, SELLERS_SIGNS_MAX, SELLERS_STANDING_OFFER_MAX };
 
 export const SETTINGS_VERSION = 1;
 
@@ -412,6 +421,42 @@ const booking = z.strictObject({
   time_zone: z.string().min(1).max(80).optional(),
 });
 
+const sellers = z.strictObject({
+  signs: z
+    .array(
+      z
+        .string()
+        .min(1, `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`)
+        .max(SELLERS_SIGN_MAX, `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`)
+        .regex(SINGLE_LINE, `sellers.signs entries must be 1 to ${SELLERS_SIGN_MAX} characters on one line`),
+    )
+    .max(SELLERS_SIGNS_MAX, `sellers.signs holds at most ${SELLERS_SIGNS_MAX} signs`)
+    .optional(),
+  standing_offer: z
+    .string()
+    .max(
+      SELLERS_STANDING_OFFER_MAX,
+      `sellers.standing_offer must be at most ${SELLERS_STANDING_OFFER_MAX} characters on one line`,
+    )
+    .regex(/^[^\p{Cc}]*$/u, 'sellers.standing_offer must not contain control characters')
+    .optional(),
+  keep_limit: z
+    .number({
+      error: () =>
+        `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
+    })
+    .int(`sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`)
+    .min(
+      SELLERS_KEEP_LIMIT.min,
+      `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
+    )
+    .max(
+      SELLERS_KEEP_LIMIT.max,
+      `sellers.keep_limit must be a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
+    )
+    .optional(),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -431,6 +476,7 @@ export const settingsDocument = z.strictObject({
   meetings: meetings.optional(),
   booking: booking.optional(),
   replies: replies.optional(),
+  sellers: sellers.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -583,6 +629,24 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
     notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
+  };
+}
+
+/** The seller-handling settings of a receptionist with every default filled in (D62, s6-pitch-or-chance). */
+export interface SellersSettings {
+  signs: readonly string[];
+  standing_offer?: string;
+  keep_limit: number;
+}
+
+/** The seller-handling settings of a document, each stored value or its default. */
+export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): SellersSettings {
+  const stored = document.sellers ?? {};
+  const offer = stored.standing_offer?.trim();
+  return {
+    signs: stored.signs ?? SELLERS_DEFAULT_SIGNS,
+    ...(offer ? { standing_offer: offer } : {}),
+    keep_limit: stored.keep_limit ?? SELLERS_KEEP_LIMIT.default,
   };
 }
 

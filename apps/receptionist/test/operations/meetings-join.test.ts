@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { meetingContact } from '../../src/meetings/contact.js';
+import { ensureContactSalt } from '../../src/store/contact-salt.js';
 import { SLUG } from '../support/fake-providers.js';
 import { DIGITS, LINK, MARKER, type MeetingsHome, meetingsHome, NUMBER } from './meetings-home.js';
 
@@ -72,7 +73,7 @@ describe('meetings.join (J3.36)', () => {
     expect(calls[0].channel_id).toBe('channel.test-meet');
     const contacts = await h.withStore(async (_meetings, store) => ({
       stored: await store.all<{ contact_id: string }>('select contact_id from calls'),
-      salt: (await store.get<{ value: string }>("select value from meta where key = 'contact_salt'"))?.value ?? '',
+      salt: await ensureContactSalt(store),
     }));
     const { contactId } = meetingContact(contacts.salt, { manual: { link: LINK } });
     expect(contacts.stored).toEqual([{ contact_id: contactId }]);

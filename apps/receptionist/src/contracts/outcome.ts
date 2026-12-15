@@ -20,7 +20,7 @@ export type CallOutcome =
       messageId: string;
       why: 'no_fit' | 'forward_failed' | 'operator_unavailable' | 'limit_reached' | 'caller_chose';
     }
-  | { kind: 'ended'; why: GuardReasonCode | 'caller_hung_up' | 'completed' | typeof OPERATOR_ENDED };
+  | { kind: 'ended'; why: GuardReasonCode | 'caller_hung_up' | 'completed' | 'pitch_kept' | typeof OPERATOR_ENDED };
 
 /**
  * A message taken for the operator. `contactId` is opaque; `callerName`,

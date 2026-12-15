@@ -8,12 +8,22 @@ import { createHmac } from 'node:crypto';
  * is another agent, keyed on the peer its token belongs to (c4-a2a-exposure).
  */
 export type ContactIdKind =
-  'phone' | 'console' | 'voice-local' | 'local' | 'scripted' | 'meeting' | 'slack' | 'telegram' | 'discord' | 'a2a';
+  | 'email'
+  | 'phone'
+  | 'console'
+  | 'voice-local'
+  | 'local'
+  | 'scripted'
+  | 'meeting'
+  | 'slack'
+  | 'telegram'
+  | 'discord'
+  | 'a2a';
 
 /**
  * `ct_` plus the first 24 hex characters of HMAC-SHA-256, keyed with the
- * receptionist's salt, over `kind:normalised`. Stable per receptionist,
- * different across receptionists, opaque: it never contains the number and
+ * install's salt (D58), over `kind:normalised`. Stable per install,
+ * different across installs, opaque: it never contains the number and
  * is never a channel session id.
  */
 export function deriveContactId(salt: string, kind: ContactIdKind, normalised: string): string {

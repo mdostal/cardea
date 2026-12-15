@@ -4,6 +4,7 @@
 // adapters never read another's. There is no way to list keys.
 import { adapterStorageKey, type ScopeStorage } from '@cardea/conversation';
 import { registerBuiltinSqliteHost } from '../adapters/memory/builtin/index.js';
+import { registerChannelSaltResolver } from '../channels/kind.js';
 import { ensureContactSalt } from './contact-salt.js';
 import { hasSqliteFts5, type Store } from './sqlite.js';
 
@@ -38,6 +39,11 @@ registerBuiltinSqliteHost({
   storeForScopeStorage,
   ensureContactSalt: (store) => ensureContactSalt(store as Store),
   hasFts5: hasSqliteFts5,
+});
+
+registerChannelSaltResolver(async (storage) => {
+  const store = storeForScopeStorage(storage);
+  return store === undefined ? undefined : ensureContactSalt(store);
 });
 
 /** One adapter's storage in one receptionist's file. `store` is that receptionist's own Store. */

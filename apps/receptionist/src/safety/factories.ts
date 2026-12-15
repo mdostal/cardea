@@ -82,6 +82,7 @@ export function createSafetyFactories(deps: SafetyDeps): SafetyFactories {
       ...[config, { ...config, forwardTargets: [] }].map((c) => createScreeningPolicy(c).rules().text),
     ],
     confidentialTexts: confidentialTexts(config),
+    ...(config.sellers?.standingOffer ? { sayableTexts: [config.sellers.standingOffer] } : {}),
     forbiddenSubstrings: [
       ...(deps.secrets?.() ?? []),
       ...numbersOf(config),

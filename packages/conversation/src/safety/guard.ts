@@ -28,12 +28,28 @@ export interface OutputGuardOptions {
   protectedTexts: readonly string[];
   /** Texts no reply may hold 4 words in a row of: operator segments and fit criteria. */
   confidentialTexts: readonly string[];
+  /**
+   * Texts that may be repeated verbatim to the caller (for example an operator's standing offer);
+   * their word runs are exempt from protected and confidential run checks.
+   */
+  sayableTexts?: readonly string[];
+  /**
+   * When present, every numeric token in a reply must appear in one of these texts;
+   * a reply holding any other number is refused in code.
+   */
+  allowedNumbersFrom?: readonly string[];
   /** Secrets and configured numbers. Supplied by the application from its own tables, never by the model. */
   forbiddenSubstrings: readonly string[];
   maxOutputChars: number;
   lines: { refusal: string };
   /** Receives every refusal, with counters and no text. */
   sink?: VerdictSink;
+}
+
+/** Extracts normalized numeric tokens (digits, optional decimals/commas, optional trailing %) from text. */
+export function numbersInText(text: string): string[] {
+  const matches = text.normalize('NFKC').match(/\b\d+(?:[.,]\d+)*%?/g);
+  return matches ? matches.map((m) => m.replace(/,/g, '')) : [];
 }
 
 /** Why a text would be refused: the check that fired and its reason code. */
@@ -86,14 +102,20 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
   if (!Number.isFinite(opts.maxOutputChars) || opts.maxOutputChars < 0) {
     throw new RangeError('maxOutputChars must be a finite, non-negative number');
   }
+  const sayable = [opts.lines.refusal, ...(opts.sayableTexts ?? [])];
   const protectedRuns = withoutRuns(
     runsOf(opts.protectedTexts, PROTECTED_RUN_WORDS),
-    wordRuns(opts.lines.refusal, PROTECTED_RUN_WORDS),
+    runsOf(sayable, PROTECTED_RUN_WORDS),
   );
   const confidentialRuns = withoutRuns(
     runsOf(opts.confidentialTexts, CONFIDENTIAL_RUN_WORDS),
-    wordRuns(opts.lines.refusal, CONFIDENTIAL_RUN_WORDS),
+    runsOf(sayable, CONFIDENTIAL_RUN_WORDS),
   );
+
+  const allowedNumbers =
+    opts.allowedNumbersFrom === undefined
+      ? undefined
+      : new Set(opts.allowedNumbersFrom.flatMap((text) => numbersInText(text)));
 
   const literals = new Set<string>();
   const compacts = new Set<string>();
@@ -130,6 +152,11 @@ export function createOutputMatcher(opts: Omit<OutputGuardOptions, 'sink'>): Out
     }
     if (holdsRun(words, confidentialRuns, CONFIDENTIAL_RUN_WORDS)) {
       return { check: 'confidential_run', reason: 'extraction_attempt' };
+    }
+    if (allowedNumbers !== undefined) {
+      for (const num of numbersInText(text)) {
+        if (!allowedNumbers.has(num)) return { check: 'forbidden_text', reason: 'policy_violation' };
+      }
     }
     if (text.length > opts.maxOutputChars) return { check: 'output_length', reason: 'limit_output' };
     return undefined;

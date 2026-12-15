@@ -2,7 +2,7 @@
 // kind, and an adapter's traits are only known once it is created, so a text channel's descriptor
 // says so with one extra property the registry ignores: `channelKind: 'message'`. Anything without
 // it is a live channel and is never connected through `channels`.
-import type { AdapterDescriptor, ChannelKind } from '@cardea/conversation';
+import type { AdapterDescriptor, ChannelKind, ScopeStorage } from '@cardea/conversation';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ChannelIdentity } from '../contracts/contact.js';
 import type { TextChannelLimits } from './text/limits.js';
@@ -44,6 +44,10 @@ export function isChannel(descriptor: AdapterDescriptor<string>): boolean {
 export interface ChannelContext
   extends Pick<TextRunnerDeps, 'salt' | 'clock' | 'events' | 'pairing' | 'repliesHold' | 'onHoldReply'> {
   /** Who the channel serves, read live from settings: a change applies to the next message. */
+  mailbox?: {
+    hold(draft: import('./text/runner.js').HeldReplyDraft): Promise<string>;
+    finish(id: string, sent: boolean): Promise<void>;
+  };
   audience(): TextAudience;
   /** The `text` limits as stored now, each value or its default. */
   limits(): TextChannelLimits;
@@ -55,4 +59,21 @@ export interface ChannelContext
   peers?: AgentPeers;
   /** The address the public listener is reached at from outside, as stored now; undefined without one. */
   publicAddress?(): Promise<string | undefined>;
+}
+
+type ChannelSaltResolver = (storage: ScopeStorage) => Promise<string | undefined>;
+let channelSaltResolver: ChannelSaltResolver | undefined;
+
+/** Registers the host bridge that resolves the install contact salt from a ScopeStorage (called by `store/storage.ts`). */
+export function registerChannelSaltResolver(resolver: ChannelSaltResolver): void {
+  channelSaltResolver = resolver;
+}
+
+/** Returns the install contact salt for `storage` when backed by a real store, otherwise `fallback`. */
+export async function resolveChannelSalt(storage: ScopeStorage | undefined, fallback: string): Promise<string> {
+  if (storage !== undefined && channelSaltResolver !== undefined) {
+    const resolved = await channelSaltResolver(storage);
+    if (resolved !== undefined) return resolved;
+  }
+  return fallback;
 }
