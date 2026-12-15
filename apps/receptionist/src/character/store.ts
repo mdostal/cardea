@@ -36,8 +36,7 @@ export interface InstalledCharacter {
 }
 
 export type ImportCharacterResult =
-  | { ok: true; character: InstalledCharacter }
-  | { ok: false; errors: CharacterValidationIssue[] };
+  { ok: true; character: InstalledCharacter } | { ok: false; errors: CharacterValidationIssue[] };
 
 /**
  * Validates `sourceFolder` and copies `character.yaml` plus every validated image into

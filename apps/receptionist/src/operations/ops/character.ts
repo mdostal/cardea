@@ -5,11 +5,7 @@ import { z } from 'zod';
 import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { defaultCharacterDir } from '../../character/default.js';
 import { CHARACTER_STATES, validateCharacterFolder } from '../../character/format.js';
-import {
-  importCharacterFromFolder,
-  readInstalledCharacter,
-  removeInstalledCharacter,
-} from '../../character/store.js';
+import { importCharacterFromFolder, readInstalledCharacter, removeInstalledCharacter } from '../../character/store.js';
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
@@ -154,7 +150,7 @@ export const characterImportOperation: Operation<typeof importInput, typeof impo
       throw new OperationError('Specify --folder <path> or --default to import a character.');
     }
 
-    const sourceFolder = useDefault ? defaultCharacterDir() : resolve(folder!);
+    const sourceFolder = useDefault ? defaultCharacterDir() : resolve(folder ?? '');
     const resolvedAdapter = useDefault ? 'default' : (adapter ?? CHARACTER_LOCAL_ID);
     const resolvedSource = useDefault ? 'default' : sourceFolder;
 

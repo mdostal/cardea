@@ -393,7 +393,7 @@ function resolve(
       ...meetingRecording,
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
-      coreStep(characterStep(registry.list('character'))),
+      coreStep(characterStep(registry.byCapability('character'))),
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),

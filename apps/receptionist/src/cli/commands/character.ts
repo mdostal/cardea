@@ -12,7 +12,9 @@ const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as
 const folderArg = { name: 'folder', field: 'folder', description: 'path to the character folder' } as const;
 
 export function registerCommands(program: Command): void {
-  const character = program.command('character').description('Validate, show, import and remove receptionist characters.');
+  const character = program
+    .command('character')
+    .description('Validate, show, import and remove receptionist characters.');
   registerOperationCommand(character, characterShowOperation, { name: 'show', arguments: [slug] });
   registerOperationCommand(character, characterValidateOperation, { name: 'validate', arguments: [folderArg] });
   registerOperationCommand(character, characterImportOperation, {

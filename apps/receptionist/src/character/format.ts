@@ -1,7 +1,7 @@
 // Character format schema, byte-level image validation and folder validator (s9-character-format, D65-D67).
 // Cardea defines the character format and checks every character against it; it makes no art.
 // Image parsing checks magic bytes, file size and pixel dimensions without rendering SVG or HTML.
-import { lstatSync, openSync, readFileSync, readSync, realpathSync, closeSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
@@ -128,8 +128,14 @@ export const CharacterManifestSchema = z.strictObject({
   name: operatorText(CHARACTER_CAPS.name),
   states: CharacterStatesSchema,
   backgrounds: z
-    .record(z.string().regex(BACKGROUND_KEY, 'background key must be lowercase letters, digits, _ or -'), backgroundValue)
-    .refine((bg) => Object.keys(bg).length <= CHARACTER_CAPS.backgrounds, `at most ${CHARACTER_CAPS.backgrounds} backgrounds`)
+    .record(
+      z.string().regex(BACKGROUND_KEY, 'background key must be lowercase letters, digits, _ or -'),
+      backgroundValue,
+    )
+    .refine(
+      (bg) => Object.keys(bg).length <= CHARACTER_CAPS.backgrounds,
+      `at most ${CHARACTER_CAPS.backgrounds} backgrounds`,
+    )
     .optional(),
   palette: CharacterPaletteSchema.optional(),
   voice: CharacterVoiceSchema.optional(),
@@ -186,7 +192,12 @@ export function resolveStateImage(manifest: CharacterManifest, state: CharacterS
 
 /** Resolves a background (image path or hex colour), falling back to palette.background or neutral. */
 export function resolveBackground(manifest: CharacterManifest, name = 'default'): string {
-  return manifest.backgrounds?.[name] ?? manifest.backgrounds?.default ?? manifest.palette?.background ?? CHARACTER_DEFAULT_BACKGROUND;
+  return (
+    manifest.backgrounds?.[name] ??
+    manifest.backgrounds?.default ??
+    manifest.palette?.background ??
+    CHARACTER_DEFAULT_BACKGROUND
+  );
 }
 
 /** Lists the optional states not provided by `manifest` that will fall back to `idle`. */
@@ -201,7 +212,9 @@ export function fallbackStatesOf(manifest: CharacterManifest): OptionalCharacter
 export function inspectImageBytes(
   bytes: Buffer,
   fileLabel: string,
-): { ok: true; format: SupportedImageFormat; width: number; height: number; bytes: number } | { ok: false; issue: CharacterValidationIssue } {
+):
+  | { ok: true; format: SupportedImageFormat; width: number; height: number; bytes: number }
+  | { ok: false; issue: CharacterValidationIssue } {
   if (bytes.length === 0) {
     return { ok: false, issue: { file: fileLabel, message: 'image file is empty' } };
   }
@@ -276,7 +289,8 @@ function parseJpeg(buf: Buffer): { format: 'jpeg'; width: number; height: number
     // Skip fill bytes
     while (offset < buf.length && buf[offset] === 0xff) offset += 1;
     if (offset >= buf.length) return null;
-    const marker = buf[offset]!;
+    const marker = buf[offset];
+    if (marker === undefined) return null;
     offset += 1;
     // Standalone markers without length
     if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
@@ -323,8 +337,8 @@ function parseWebp(buf: Buffer): { format: 'webp'; width: number; height: number
   }
   if (chunk === 'VP8X') {
     // Extended VP8X: 24-bit width-1 at 24..26, 24-bit height-1 at 27..29
-    const width = 1 + (buf[24]! | (buf[25]! << 8) | (buf[26]! << 16));
-    const height = 1 + (buf[27]! | (buf[28]! << 8) | (buf[29]! << 16));
+    const width = 1 + ((buf[24] ?? 0) | ((buf[25] ?? 0) << 8) | ((buf[26] ?? 0) << 16));
+    const height = 1 + ((buf[27] ?? 0) | ((buf[28] ?? 0) << 8) | ((buf[29] ?? 0) << 16));
     return { format: 'webp', width, height };
   }
   return null;
@@ -387,7 +401,9 @@ export function validateCharacterFolder(folder: string): CharacterValidationResu
   if (manifestStat.size > CHARACTER_MANIFEST_MAX_BYTES) {
     return {
       ok: false,
-      errors: [{ file: 'character.yaml', message: `manifest exceeds maximum size of ${CHARACTER_MANIFEST_MAX_BYTES} bytes` }],
+      errors: [
+        { file: 'character.yaml', message: `manifest exceeds maximum size of ${CHARACTER_MANIFEST_MAX_BYTES} bytes` },
+      ],
     };
   }
 
@@ -397,7 +413,9 @@ export function validateCharacterFolder(folder: string): CharacterValidationResu
   } catch (err) {
     return {
       ok: false,
-      errors: [{ file: 'character.yaml', message: `invalid YAML: ${err instanceof Error ? err.message : String(err)}` }],
+      errors: [
+        { file: 'character.yaml', message: `invalid YAML: ${err instanceof Error ? err.message : String(err)}` },
+      ],
     };
   }
 
