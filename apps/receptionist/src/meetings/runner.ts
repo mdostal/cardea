@@ -99,8 +99,8 @@ export interface MeetingRunnerDeps {
   operatorWaitSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: number;
-  /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSpeech?: TextSessionDeps['onSpeech'];
+  /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSaid?: (sessionId: string, line: string) => void;
   /** True while nothing may be said over somebody: an operator is speaking through the receptionist. */
   holds?: (sessionId: string) => boolean;

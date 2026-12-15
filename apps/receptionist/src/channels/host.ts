@@ -109,8 +109,8 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
-  /** Optional booking session factory for offering free times and booking on a call or chat. */
   onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
+  /** Optional booking session factory for offering free times and booking on a call or chat. */
   booking?(info: { contact: ContactRef; sessionId: string }): Promise<BookingSession | undefined>;
   /**
    * The keypad side of linking a chat account to a phone (channels/pairing-filter.ts), for a session on a

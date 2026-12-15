@@ -40,7 +40,9 @@ function Editor({ slug }: { slug: string }) {
       const result = await client.call('character.gallery', { slug }, { signal });
       if (result.kind === 'done' && !signal.aborted) setGallery(result.data);
     }
-    load().catch(() => setError(true));
+    load().catch(() => {
+      if (!signal.aborted) setError(true);
+    });
     return () => controller.abort();
   }, [client, slug]);
   useEffect(() => {
@@ -87,7 +89,7 @@ function Editor({ slug }: { slug: string }) {
     <div className="character-grid">
       {gallery.states.map(({ state, image, fallback }) => {
         const selected = choices[state] ?? image;
-        const changed = selected !== image;
+        const changed = selected !== image || (fallback && choices[state] !== undefined);
         return (
           <article className="character-card stack" key={state}>
             <h2>{state}</h2>
@@ -96,14 +98,19 @@ function Editor({ slug }: { slug: string }) {
             <select
               className="field"
               aria-label={`Image for ${state}`}
-              value={selected}
+              value={fallback && !changed ? '' : selected}
               disabled={busy || !!requests[state]}
               onChange={(e) => choose({ ...choices, [state]: e.target.value })}
             >
+              {fallback && (
+                <option value="" disabled>
+                  Use idle
+                </option>
+              )}
               {gallery.images.map((id, i) => (
                 <option value={id} key={id}>
                   Image {i + 1}
-                  {id === image ? ' (current)' : ''}
+                  {id === image && !fallback ? ' (current)' : ''}
                 </option>
               ))}
             </select>

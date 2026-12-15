@@ -10,7 +10,8 @@ import { fakeFlayr, install } from '../adapters/flayr-fake.js';
 it('S9.32 API and MCP queue placements and only the approved state changes', async () => {
   const { requests } = fakeFlayr();
   const { h, read } = await install();
-  const image = read()?.images.find((i) => i.path === read()?.manifest.expressions?.[0])?.id;
+  const installed = read();
+  const image = installed?.images.find((i) => i.path === installed.manifest.expressions?.[0])?.id;
   expect(image).toBeTruthy();
   const count = requests.length;
   const deps = { home: h.home, services: h.services };
