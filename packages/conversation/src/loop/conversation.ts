@@ -312,6 +312,7 @@ export async function createConversation(
   let activeTurns = 0;
   let turns = 0;
   let consecutiveFailures = 0;
+  let heldMessage = false;
   let current: ConversationOutcome | undefined;
   const history: HistoryMessage[] = [];
   const facts: Record<string, string> = {};
@@ -616,6 +617,13 @@ export async function createConversation(
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
       }
+    }
+
+    // A message the model takes in a reply that still asks the caller something would end the call before the
+    // answer (PANT-2675): hold it once, so the caller can answer; the next take_message ends the call.
+    if (action?.type === 'take_message' && decision.action?.type === 'take_message' && !heldMessage && text.includes('?')) {
+      heldMessage = true;
+      action = null;
     }
 
     // 5. Count the reply (repeats, output characters) and show it to the monitor.
