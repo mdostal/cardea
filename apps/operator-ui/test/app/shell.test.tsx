@@ -50,6 +50,21 @@ describe('UI.24 shell layout', () => {
     }
   });
 
+  it.each([
+    ['studio', 'studio'],
+    ['unavailable', 'front-desk'],
+  ])('opens a booking notice for %s within the session', async (target, selected) => {
+    const previous = window.location.hash;
+    try {
+      window.location.hash = `#${target}/bk_example`;
+      renderApp({ path: '/meetings' });
+      const select = await screen.findByRole('combobox', { name: 'Receptionist' });
+      await waitFor(() => expect((select as HTMLSelectElement).value).toBe(selected));
+    } finally {
+      window.location.hash = previous;
+    }
+  });
+
   it('the switcher lists receptionists and pop out opens a narrow window', async () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);

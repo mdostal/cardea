@@ -429,6 +429,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           const session = createBookingSession({
             adapter,
             store: bookingStore,
+            onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
             settings: cfg,
             contact,
             now: () => clock.now(),

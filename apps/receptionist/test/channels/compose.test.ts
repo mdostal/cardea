@@ -39,6 +39,7 @@ describe('C4.19 connected channels in the running service', () => {
       expect(connected.exitCode, id).toBe(0);
     }
 
+    expect((await h.run(['settings', 'set', SLUG, 'booking.event_type', '101'], person)).exitCode).toBe(0);
     expect((await h.run(['start'])).err).toBe('');
     const service = h.started[0];
     if (service === undefined) throw new Error('the service did not start');
@@ -76,7 +77,7 @@ describe('C4.19 connected channels in the running service', () => {
     ).data.receptionists.find((r) => r.slug === SLUG);
     expect(row?.state).toBe('ready');
     expect(row?.channels).toEqual([
-      { adapter: CHAT, state: 'running' },
+      { adapter: CHAT, state: 'running', notify: true },
       { adapter: OTHER, state: 'failed', reason: expect.stringContaining(REFUSED) },
     ]);
     const doctor = await op('doctor.run');
@@ -84,6 +85,7 @@ describe('C4.19 connected channels in the running service', () => {
     const findings = JSON.stringify(doctor.json());
     expect(findings).toContain(`${SLUG} ${OTHER}: did not start: `);
     expect(findings).toContain(REFUSED);
+    expect(findings).not.toContain('held bookings will wait unseen');
     expect(findings).toContain(`${SLUG} ${CHAT}: running.`);
 
     // Stopping the service aborts the running channel's signal exactly once.

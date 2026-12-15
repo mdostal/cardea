@@ -8,6 +8,7 @@
 // A notice is sent after the outcome is stored and never awaited by the conversation: a `notify` that
 // throws is logged without any text and changes nothing. Text written back to a notice is never a
 // command; nothing here reads it.
+import type { StoredBooking } from '../booking/store.js';
 import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
 
 /** The longest summary a notice carries, in characters (code points). */
@@ -38,6 +39,7 @@ export interface NoticeDeps {
 }
 
 export interface NoticeDispatcher {
+  bookingRequested(slug: string, request: StoredBooking): void;
   /** Sends one fixed line about this receptionist to the same channels; never rejects. */
   tell(slug: string, text: string): Promise<void>;
   /** Resolves once every notice begun so far has been sent or has failed (tests, drain). */
@@ -131,6 +133,26 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
     await deliver(slug, targets, noticeText(kind, event, link, summary));
   };
 
+  const sendBooking = async (slug: string, request: StoredBooking): Promise<void> => {
+    const targets = targetsOf(slug);
+    if (!targets.length) return;
+    const lines = [`Booking requested at ${request.createdAt}.`, `Slot: ${request.slotStart}`];
+    const base = deps.operatorUrl?.();
+    if (base)
+      lines.push(
+        `${base.replace(/\/$/, '')}/ui/meetings#${encodeURIComponent(slug)}/${encodeURIComponent(request.id)}`,
+      );
+    try {
+      if (await deps.includeSummary(slug)) {
+        const caller = [request.attendeeName, request.attendeeEmail].filter(Boolean).join(' ');
+        lines.push(`Caller: ${plainSummary(caller)}`);
+      }
+    } catch {
+      deps.warn({ receptionist: slug, channel: 'booking' }, 'notice preferences could not be read');
+    }
+    await deliver(slug, targets, lines.join('\n'));
+  };
+
   const unsubscribe = deps.bus.subscribeAll((event) => {
     const kind = noticeKind(event);
     if (kind === undefined) return;
@@ -138,6 +160,9 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
   });
 
   return {
+    bookingRequested(slug, request) {
+      void follow(sendBooking(slug, request));
+    },
     tell: (slug, text) => follow(deliver(slug, targetsOf(slug), text)),
     async settled() {
       while (pending.size > 0) await Promise.all([...pending]);
