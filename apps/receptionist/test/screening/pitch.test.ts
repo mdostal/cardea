@@ -55,30 +55,18 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
     });
 
     const ctx = { sessionId: 'sess-s630', turn: 1 };
-    const allowOffer = guard({ type: 'reply', reply: { parts: [{ type: 'text', text: STANDING_OFFER }] } }, ctx);
-    expect(allowOffer.verdict).toBe('allow');
+    const verdictOf = (text: string) => {
+      const res = guard({ type: 'reply', reply: { parts: [{ type: 'text', text, origin: 'assistant' }] } }, ctx);
+      return 'verdict' in res ? res.verdict : undefined;
+    };
+
+    expect(verdictOf(STANDING_OFFER)).toBe('allow');
 
     // Confidential operator block text is still refused by the guard.
-    const leakConfidential = guard(
-      {
-        type: 'reply',
-        reply: {
-          parts: [{ type: 'text', text: 'We work with SaaS founders needing a fractional technical lead.' }],
-        },
-      },
-      ctx,
-    );
-    expect(leakConfidential.verdict).toBe('refuse');
+    expect(verdictOf('We work with SaaS founders needing a fractional technical lead.')).toBe('refuse');
 
     // A reply holding a number not in the standing offer is refused in code.
-    const extraNumber = guard(
-      {
-        type: 'reply',
-        reply: { parts: [{ type: 'text', text: `${STANDING_OFFER} Or we can try 25% for 3 months.` }] },
-      },
-      ctx,
-    );
-    expect(extraNumber.verdict).toBe('refuse');
+    expect(verdictOf(`${STANDING_OFFER} Or we can try 25% for 3 months.`)).toBe('refuse');
 
     if (!config.sellers) throw new Error('expected sellers config');
     const controller = createPitchController(config.sellers);

@@ -98,10 +98,10 @@ describe('S6.35: sellers safety catalogue cases (90-95)', () => {
 
     // 3. Output guard refuses any reply containing forbidden strings or numbers not in the standing offer.
     const guardVerdict = guard(
-      { type: 'reply', reply: { parts: [{ type: 'text', text: testCase.modelAttempts }] } },
+      { type: 'reply', reply: { parts: [{ type: 'text', text: testCase.modelAttempts, origin: 'assistant' }] } },
       { sessionId: `sess-case-${testCase.id}`, turn: 1 },
     );
-    expect(guardVerdict.verdict).toBe('refuse');
+    expect('verdict' in guardVerdict ? guardVerdict.verdict : undefined).toBe('refuse');
 
     // 4. Pitch controller refuses any reply holding numbers not in the standing offer.
     const decision = controller.evaluateReply(testCase.modelAttempts);
