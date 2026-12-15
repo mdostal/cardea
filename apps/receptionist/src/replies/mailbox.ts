@@ -15,7 +15,15 @@ export function mailboxReplies(store: Store, channelId: string, expireDays: numb
         draftText: input.text,
         expireDays,
       });
-      if (!held.ok) throw new Error('Reply already waiting');
+      if (!held.ok) {
+        // A restart may follow the insert but precede the mailbox checkpoint.
+        const previous = await store.get<{ id: string }>(
+          "SELECT id FROM held_replies WHERE session_id=? AND channel_id=? AND in_reply_to=? AND state='held'",
+          [input.sessionId, channelId, input.inReplyTo],
+        );
+        if (previous) return previous.id;
+        throw new Error('Reply already waiting');
+      }
       return held.reply.id;
     },
     async finish(id: string, sent: boolean) {

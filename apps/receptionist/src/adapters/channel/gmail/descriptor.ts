@@ -67,6 +67,10 @@ export async function createGmail(
   );
   return {
     ...runner,
+    async run(host: Parameters<TextChannel['run']>[0], signal: AbortSignal) {
+      signal.addEventListener('abort', () => stop.abort(), { once: true });
+      await runner.run(host, signal);
+    },
     async dispose() {
       stop.abort();
       await runner.dispose();

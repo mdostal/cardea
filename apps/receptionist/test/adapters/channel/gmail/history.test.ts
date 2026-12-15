@@ -18,3 +18,16 @@ it('S6.22 scans once after stale history and never replays a deleted draft', asy
   expect(r.model.requests).toHaveLength(1);
   expect(r.fake.writes).toEqual(['drafts']);
 });
+
+it('retries a failed write without repeating the model turn or logging provider text', async ({ onTestFinished }) => {
+  const r = await mailRig((f) => {
+    f.failWrite = true;
+  });
+  onTestFinished(() => r.close());
+  expect(r.errors.map(String)).toEqual(['Error: Gmail synchronization failed']);
+  r.fake.failWrite = false;
+  await r.advance();
+  expect(r.model.requests).toHaveLength(1);
+  expect(r.fake.drafts).toHaveLength(1);
+  expect(await r.replies()).toHaveLength(1);
+});

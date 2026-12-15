@@ -55,6 +55,7 @@ export function fakeGmail() {
     drafts: [] as { threadId: string; raw: string }[],
     exists: true,
     expired: false,
+    failWrite: false,
     reads: 0,
     beforeRead: () => {},
     queries: [] as URL[],
@@ -68,6 +69,7 @@ export function fakeGmail() {
       if (init?.method === 'POST') {
         fake.writes.push(path ?? '');
         if (path !== 'drafts') throw new Error('Unexpected write');
+        if (fake.failWrite) return new Response('outside error', { status: 503 });
         const { message } = JSON.parse(String(init.body));
         fake.drafts.push({ ...message, raw: Buffer.from(message.raw, 'base64url').toString() });
         return Response.json({ id: 'd' + fake.drafts.length });

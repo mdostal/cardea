@@ -43,9 +43,9 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     }
   }
   async function current(thread: string) {
-    if (ctx.audience() !== 'guests' || waiting.some((w) => w.thread === thread)) return;
+    if (stop.signal.aborted || ctx.audience() !== 'guests' || waiting.some((w) => w.thread === thread)) return;
     const mail = candidate(await api.thread(thread), address, s);
-    if (mail?.thread === thread && ctx.audience() === 'guests') return mail;
+    if (!stop.signal.aborted && mail?.thread === thread && ctx.audience() === 'guests') return mail;
   }
   async function write(thread: string, text: string, ref?: string) {
     // The operator may have replied or started drafting during the model turn.
@@ -54,22 +54,34 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     const draft = await api.create(mail, address, text);
     return { draft, mail };
   }
+  // The runner swallows delivery errors. Persist one turn before doing network I/O,
+  // then flush it from the serial poll loop before advancing the mailbox cursor.
   async function hold(input: HeldReplyDraft) {
-    const text = signed(input.text, s);
-    const result = await write(input.thread.id, text, input.inReplyTo);
-    if (!result) {
-      ctx.resume(input.sessionId);
-      return;
+    await storage.set(prefix + 'pending', JSON.stringify({ ...input, text: signed(input.text, s) }));
+  }
+  async function flush() {
+    const key = prefix + 'pending';
+    const raw = await storage.get(key);
+    if (!raw) return;
+    const input = JSON.parse(raw) as HeldReplyDraft & { created?: { draft: string; parent: string } };
+    const thread = input.thread.id;
+    if (!input.created) {
+      const result = await write(thread, input.text, input.inReplyTo);
+      if (!result) {
+        await storage.delete(key);
+        ctx.resume(input.sessionId);
+        return;
+      }
+      input.created = { draft: result.draft, parent: result.mail.parent };
+      await storage.set(key, JSON.stringify(input));
     }
-    const held = await ctx.mailbox.hold({ ...input, text });
-    waiting.push({
-      held,
-      session: input.sessionId,
-      draft: result.draft,
-      thread: input.thread.id,
-      parent: result.mail.parent,
-    });
-    await save();
+    if (!waiting.some((w) => w.draft === input.created?.draft)) {
+      const held = await ctx.mailbox.hold(input);
+      waiting.push({ held, session: input.sessionId, thread, ...input.created });
+      await save();
+    }
+    await storage.set(prefix + 'seen/' + input.inReplyTo, '1');
+    await storage.delete(key);
   }
   async function poll(sink: InboundSink) {
     if (ctx.audience() !== 'guests' && !prefix) return;
@@ -82,6 +94,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
     // Snapshot before listing so changes during a rescan arrive in the next poll.
     const changes = (cursor ? await api.changes(cursor) : undefined) ?? (await api.changes(undefined));
     if (!changes) throw new Error('Gmail history unavailable');
+    if (ctx.audience() === 'guests') await flush();
     await reconcile();
     if (ctx.audience() !== 'guests') return;
     for (const thread of new Set(changes.refs.values())) {
@@ -100,6 +113,7 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
         text: mail.text,
       });
       await ctx.settled();
+      await flush();
       await storage.set(seen, '1');
     }
     await storage.set(key, changes.checkpoint ?? profile.historyId);
