@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, 
 import { dirname, join, resolve } from 'node:path';
 import type { CharacterSourceMeta } from '../contracts/character.js';
 import type { HomePath } from '../home/resolve.js';
-import { assertValidSlug } from '../store/slug.js';
+import { containedReceptionistDir, parseSlug } from '../store/slug.js';
 import {
   type CharacterManifest,
   type CharacterValidationIssue,
@@ -19,8 +19,11 @@ const FILE_MODE = 0o600;
 
 /** Returns `<home>/receptionists/<slug>/character` after checking slug containment. */
 export function characterDirOf(home: HomePath, slug: string): string {
-  assertValidSlug(slug);
-  return join(home, 'receptionists', slug, 'character');
+  const parsed = parseSlug(slug);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  const dir = containedReceptionistDir(home, parsed.slug);
+  if (!dir.ok) throw new Error(dir.reason);
+  return join(dir.dir, 'character');
 }
 
 export interface InstalledCharacter {
