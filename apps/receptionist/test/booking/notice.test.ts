@@ -34,7 +34,7 @@ async function hold(includeSummary = false, name = 'Alex Example', rejected = fa
   onCleanup(() => server.close());
   const { db, store } = await bookingDb();
   onCleanup(async () => db.close());
-  const adapter = calcomBookingAdapter(server);
+  const adapter = { ...calcomBookingAdapter(server) };
   if (rejected)
     adapter.book = async () => {
       throw new BookingError('invalid_request');
