@@ -58,6 +58,7 @@ import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
+import { catalogue, grants, preservesLevels } from './knowledge.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {
@@ -600,6 +601,15 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
   // Protected: whoever calls from a shared number would then hear what the last caller wanted.
+  'knowledge.levels': {
+    allowed: 'comma-separated knowledge level ids or none',
+    parse: (value) => {
+      const result = grants.safeParse(value === 'none' ? [] : value.split(',').map((id) => id.trim()));
+      return result.success ? result.data : INVALID;
+    },
+    read: (document) => document.knowledge?.levels,
+    write: (document, levels) => ({ ...document, knowledge: { levels: levels ?? [] } }),
+  } satisfies Settable<string[] | undefined>,
   'memory.mention_first': {
     allowed: 'true or false',
     parse: bool,
@@ -907,6 +917,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
         }))),
     { setting: 'notices.include_summary', value: document.notices?.include_summary ?? false },
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
+    {
+      setting: 'knowledge.levels',
+      value: document.knowledge === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
+    },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),
@@ -1051,6 +1065,16 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
           }
           // The whole document is checked against the schema here; the one adapter a change names
           // was checked against the registry by its plan. Nothing is written when either fails.
+          if (change.setting === 'knowledge.levels') {
+            const system = await openInstalledRegistry(home);
+            try {
+              const levels = catalogue((await system.installSettings()).knowledge_levels);
+              if (change.next.knowledge?.levels.some((id) => !levels.some((l) => l.id === id)))
+                throw new SettingsError('Unknown knowledge level. Check settings install show.');
+            } finally {
+              await system.close();
+            }
+          }
           const revision = await writeSettings(tx, change.next);
           for (const row of [change.audit({ receptionistId: store.receptionistId })].flat()) await writeAudit(tx, row);
           return { ok: true, receptionist: slug, setting: change.setting, changed: true, revision };
@@ -1433,7 +1457,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const system = await openInstalledRegistry(home);
         try {
           const document = await readInstallDocument(system);
-          return { ok: true as const, public_base_url: document.public_base_url ?? null };
+          return {
+            ok: true as const,
+            public_base_url: document.public_base_url ?? null,
+            knowledge_levels: [...catalogue((await system.installSettings()).knowledge_levels)],
+          };
         } finally {
           await system.close();
         }
@@ -1444,6 +1472,11 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
         const { key, value } = parseInstallSetting(input.key, input.value);
         const system = await openInstalledRegistry(home);
         try {
+          if (key === 'knowledge_levels') {
+            if (by.via !== 'cli' || by.confirmedVia !== 'prompt') throw needsAPerson(key);
+            if (!preservesLevels(catalogue((await system.installSettings()).knowledge_levels), catalogue(value)))
+              throw new SettingsError('Existing levels can only be renamed.');
+          }
           const changed = await system.setInstallSetting(key, value, { surface: by.via, osUser: osUser() });
           return { ok: true as const, setting: key, changed };
         } finally {

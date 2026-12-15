@@ -300,7 +300,9 @@ export type SettingsWizardResult =
     }
   | Refused;
 
-export type InstallShowResult = { ok: true; public_base_url: string | null } | Refused;
+export type InstallShowResult =
+  | { ok: true; public_base_url: string | null; knowledge_levels?: import('../settings/knowledge.js').KnowledgeLevel[] }
+  | Refused;
 
 export type InstallSetResult = { ok: true; setting: string; changed: boolean } | Refused;
 

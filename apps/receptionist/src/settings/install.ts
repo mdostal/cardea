@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
+import { catalogue } from './knowledge.js';
 import { SettingsError } from './schema.js';
 
-export const INSTALL_KEYS = ['public_base_url', 'max_concurrent_meetings'] as const;
+export const INSTALL_KEYS = ['public_base_url', 'max_concurrent_meetings', 'knowledge_levels'] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
 export const PUBLIC_BASE_URL_ENV = 'CARDEA_PUBLIC_BASE_URL';
@@ -36,6 +37,15 @@ function checkedPublicBaseUrl(value: string): string {
 
 /** Validates one install-level setting; throws a SettingsError naming the key or the rule that failed. */
 export function parseInstallSetting(key: string, value: string): { key: InstallKey; value: string } {
+  if (key === 'knowledge_levels') {
+    try {
+      return { key, value: JSON.stringify(catalogue(value)) };
+    } catch {
+      throw new SettingsError(
+        'knowledge_levels needs a JSON array of distinct levels including the four built-in ids and their original kinds and contact restrictions',
+      );
+    }
+  }
   if (key === 'public_base_url') {
     return { key, value: checkedPublicBaseUrl(value) };
   }

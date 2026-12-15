@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { levelSchema } from '../../settings/knowledge.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
@@ -84,6 +85,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
   identity:
     'Change whether people can link their own chat account to their own phone, with a code they write for and key on a call; the two are then one contact, with one memory.',
+  knowledge: 'Change which levels this receptionist can read across the install.',
   remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
   meetings:
@@ -120,7 +122,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
@@ -209,7 +211,10 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
 
 const installShowInput = z.strictObject({});
 
-const installShowOutput = z.strictObject({ public_base_url: z.string().nullable() });
+const installShowOutput = z.strictObject({
+  public_base_url: z.string().nullable(),
+  knowledge_levels: z.array(levelSchema).optional(),
+});
 
 /** Shows the install-level settings. */
 export const settingsInstallShowOperation: Operation<typeof installShowInput, typeof installShowOutput> = {
@@ -223,11 +228,11 @@ export const settingsInstallShowOperation: Operation<typeof installShowInput, ty
   async handler(ctx) {
     const result = await ctx.services.showInstallSettings(ctx.home);
     if (!result.ok) throw new OperationError(result.reason);
-    return { public_base_url: result.public_base_url };
+    return { public_base_url: result.public_base_url, knowledge_levels: result.knowledge_levels };
   },
 };
 
-const installSetInput = z.strictObject({ key: z.string().min(1).max(64), value: z.string().max(2048) });
+const installSetInput = z.strictObject({ key: z.string().min(1).max(64), value: z.string().max(16384) });
 
 const installSetOutput = z.strictObject({ setting: z.string(), changed: z.boolean(), next: z.string() });
 
@@ -242,6 +247,11 @@ export const settingsInstallSetOperation: Operation<typeof installSetInput, type
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  confirm: {
+    required: ({ key }) => key === 'knowledge_levels',
+    scriptable: false,
+    describe: () => 'Add or rename install knowledge levels.',
+  },
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));
     if (!result.ok) throw new OperationError(result.reason);

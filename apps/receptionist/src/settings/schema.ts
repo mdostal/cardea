@@ -15,6 +15,7 @@ import {
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
+import { grants } from './knowledge.js';
 
 export { SELLERS_DEFAULT_SIGNS, SELLERS_KEEP_LIMIT, SELLERS_SIGN_MAX, SELLERS_SIGNS_MAX, SELLERS_STANDING_OFFER_MAX };
 
@@ -472,6 +473,7 @@ export const settingsDocument = z.strictObject({
   text: text.optional(),
   notices: notices.optional(),
   identity: identity.optional(),
+  knowledge: z.strictObject({ levels: grants }).optional(),
   memory: memory.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
