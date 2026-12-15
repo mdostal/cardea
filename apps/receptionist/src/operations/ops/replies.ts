@@ -6,6 +6,7 @@ import { untrusted } from '../../control/untrusted.js';
 import { HELD_REPLY_STATES, type StoredHeldReply } from '../../replies/store.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext, RepliesServices } from '../types.js';
+import { maySeeSensitive } from '../types.js';
 import { slugField } from './fields.js';
 import { limitField, recordIdField } from './records.js';
 
@@ -23,9 +24,9 @@ const replyFields = {
   thread_id: z.string(),
   contact_id: z.string(),
   state: z.enum(HELD_REPLY_STATES),
-  draft_text: z.string(),
-  edited_text: z.string().nullable(),
-  sent_text: z.string().nullable(),
+  draft_text: untrusted(z.string(), { source: 'assistant' }),
+  edited_text: untrusted(z.string(), { source: 'operator' }).nullable(),
+  sent_text: untrusted(z.string(), { source: 'assistant' }).nullable(),
   created_at: z.string(),
   updated_at: z.string(),
   expires_at: z.string(),
@@ -34,7 +35,7 @@ const replyFields = {
   drop_reason: z.string().nullable(),
 };
 
-const toRow = (r: StoredHeldReply) => ({
+export const toRow = (r: StoredHeldReply) => ({
   id: r.id,
   session_id: r.sessionId,
   channel_id: r.channelId,
@@ -104,7 +105,7 @@ export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput>
     if (found === undefined) throw new RefusedOperationError(`No held reply ${id}.`);
     return {
       reply: toRow(found.reply),
-      conversation: found.conversation.map((line) => ({
+      conversation: (maySeeSensitive(ctx) ? found.conversation : []).map((line) => ({
         speaker: line.speaker,
         text: line.text,
         at: line.at,
@@ -113,7 +114,7 @@ export const repliesShowOperation: Operation<typeof oneInput, typeof showOutput>
   },
 };
 
-const oneOutput = z.strictObject({ reply: z.strictObject(replyFields) });
+export const oneOutput = z.strictObject({ reply: z.strictObject(replyFields) });
 
 const replyTextField = z.string().min(1, 'reply text cannot be empty').max(8000);
 

@@ -20,27 +20,45 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
           throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
         }
         const opened = await openReceptionistRuntime({
-          home, slug, runtime, registry: mechanism.registry, settings: mechanism.stored,
+          home,
+          slug,
+          runtime,
+          registry: mechanism.registry,
+          settings: mechanism.stored,
           path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
-          limits: TEXT_CONVERSATION_LIMITS, warn: () => {}, ...(live ? { live } : {}),
+          limits: TEXT_CONVERSATION_LIMITS,
+          warn: () => {},
+          ...(live ? { live } : {}),
         });
         try {
           const draft = await linkedinPaste(opened.host, opened.salt, input);
           const file = await openReceptionistFile(home, slug);
           try {
             const result = await holdReply(file.store, {
-              sessionId: draft.sessionId, channelId: LINKEDIN, threadId: draft.thread.id,
-              inReplyTo: draft.inReplyTo, contactId: draft.contactId, draftText: draft.text,
+              sessionId: draft.sessionId,
+              channelId: LINKEDIN,
+              threadId: draft.thread.id,
+              inReplyTo: draft.inReplyTo,
+              contactId: draft.contactId,
+              draftText: draft.text,
               expireDays: repliesExpireDaysOf((await readSettings(file.store)).document),
             });
             if (!result.ok) throw new RefusedOperationError(result.reason);
             return result.reply;
-          } finally { await file.close(); }
-        } finally { await opened.close(); }
+          } finally {
+            await file.close();
+          }
+        } finally {
+          await opened.close();
+        }
       } catch (error) {
         if (error instanceof RefusedOperationError) throw error;
-        throw new RefusedOperationError('Could not draft a LinkedIn reply. Check model and recording setup with cardea doctor.');
-      } finally { await runtime.close(); }
+        throw new RefusedOperationError(
+          'Could not draft a LinkedIn reply. Check model and recording setup with cardea doctor.',
+        );
+      } finally {
+        await runtime.close();
+      }
     },
 
     // A single conditional write records the operator's action. There is no delivery step.
@@ -56,7 +74,9 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
         const reply = result.changes ? await getHeldReply(file.store, id) : undefined;
         if (!reply) throw new RefusedOperationError('No waiting LinkedIn reply with that id.');
         return reply;
-      } finally { await file.close(); }
+      } finally {
+        await file.close();
+      }
     },
   };
 }

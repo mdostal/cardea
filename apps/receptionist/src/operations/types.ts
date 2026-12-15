@@ -488,7 +488,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
   /** Held replies waiting for operator approval; absent in a process built without them. */
-  linkedin?: ReturnType<typeof import("../core/linkedin.js").linkedinService>;
+  linkedin?: ReturnType<typeof import('../core/linkedin.js').linkedinService>;
   replies?: RepliesServices;
 }
 

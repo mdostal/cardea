@@ -57,6 +57,8 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'booking.refuse': 'run',
   'booking.cancel': 'run',
   // Waiting replies screen (s6-replies-that-wait).
+  'linkedin.paste': 'run',
+  'linkedin.mark_sent': 'run',
   'replies.list': 'run',
   'replies.show': 'run',
   'replies.approve': 'run',

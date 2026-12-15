@@ -1,4 +1,3 @@
-import { linkedinService } from './linkedin.js';
 import type { AddressInfo } from 'node:net';
 import {
   type AdapterDescriptor,
@@ -92,6 +91,7 @@ import {
   publicKnowledgeFindings,
 } from './init.js';
 import { openKnowledge } from './knowledge.js';
+import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';

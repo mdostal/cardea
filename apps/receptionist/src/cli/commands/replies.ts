@@ -1,6 +1,7 @@
 // `cardea replies ...`: thin wrappers over the held replies operations (s6-replies-that-wait, D27).
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
+import { linkedinMarkSentOperation, linkedinPasteOperation } from '../../operations/ops/linkedin.js';
 import {
   repliesApproveOperation,
   repliesDropOperation,
@@ -14,6 +15,17 @@ const id = { name: 'id', field: 'id', description: 'the held reply id, from card
 const text = { name: 'text', field: 'text', description: 'the edited reply text' } as const;
 
 export function registerCommands(program: Command): void {
+  const linkedin = program.command('linkedin').description('Draft replies for manual sending on LinkedIn.');
+  registerOperationCommand(linkedin, linkedinPasteOperation, {
+    name: 'paste',
+    arguments: [
+      slug,
+      { name: 'profile', field: 'profile', description: 'LinkedIn profile address' },
+      { name: 'name', field: 'name', description: 'sender name' },
+      { name: 'text', field: 'text', description: 'pasted message' },
+    ],
+  });
+  registerOperationCommand(linkedin, linkedinMarkSentOperation, { name: 'mark-sent', arguments: [slug, id] });
   const replies = program.command('replies').description('List, show, approve, edit and drop held replies.');
   registerOperationCommand(replies, repliesListOperation, {
     name: 'list',

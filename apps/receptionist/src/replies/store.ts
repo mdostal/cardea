@@ -1,9 +1,9 @@
-import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 // Held replies store (s6-replies-that-wait, D61): persists text-channel drafts that wait for the
 // operator to approve, edit or drop. Enforces one held reply per conversation at a time, preserves
 // both the original draft and any edited text, guarantees single-send on concurrent approvals via
 // an atomic `held -> sending` claim, and drops expired drafts after `replies.expire_days`.
 import { randomUUID } from 'node:crypto';
+import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import type { Store } from '../store/sqlite.js';
 
 export const HELD_REPLY_STATES = ['held', 'sent', 'dropped'] as const;
