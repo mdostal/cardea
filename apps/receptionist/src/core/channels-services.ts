@@ -10,6 +10,7 @@
 // service (a CLI call while `cardea start` runs elsewhere) changes the settings only; the running
 // service reads them again within seconds and starts or stops the channel itself.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
+import { GMAIL, GMAIL_GRANT, grantGmail } from '../adapters/channel/gmail/settings.js';
 import { channelKindOf } from '../channels/kind.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
@@ -91,7 +92,9 @@ function messageAdapter(registry: Registry, id: string): AdapterDescriptor<strin
 
 /** The secret fields of a text channel adapter, labelled from its wizard step where it names them. */
 export function channelSecretFields(registry: Registry, adapterId: string): TerminalSecretField[] {
-  return terminalSecretFields(messageAdapter(registry, adapterId));
+  return terminalSecretFields(messageAdapter(registry, adapterId)).filter(
+    (field) => adapterId !== GMAIL || field.name !== GMAIL_GRANT,
+  );
 }
 
 export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServices {
@@ -152,7 +155,23 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
           reason: 'connecting a channel needs a person to confirm it in an interactive terminal; nothing changed.',
         };
       }
-      const refused = missingSecrets(descriptor, secrets) ?? refusedSecrets(descriptor, settings, secrets);
+      const typed = new Map(secrets);
+      if (adapter === GMAIL) {
+        try {
+          typed.set(
+            GMAIL_GRANT,
+            await grantGmail(settings, secrets, (address) =>
+              process.stderr.write(`Open on this machine to grant Gmail access: ${address}\n`),
+            ),
+          );
+        } catch {
+          return {
+            ok: false,
+            reason: 'Gmail setup failed. Check the client, mail settings and both permissions. Nothing changed.',
+          };
+        }
+      }
+      const refused = missingSecrets(descriptor, typed) ?? refusedSecrets(descriptor, settings, typed);
       if (refused !== undefined) return { ok: false, reason: refused };
       const change = () => deps.settings.setChannel(home, { slug, adapter, change: { kind: 'connect', settings } }, by);
       // One that is already connected keeps the token it runs with: the change is refused as it is.
@@ -160,7 +179,7 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       const held = current.ok && (current.settings.document.channels ?? []).some((entry) => entry.id === adapter);
       const result = held
         ? await change()
-        : await storedWith(deps.open, home, { slug, adapter: descriptor, typed: secrets }, change);
+        : await storedWith(deps.open, home, { slug, adapter: descriptor, typed }, change);
       await deps.running?.(home, slug)?.sync();
       return changed(result, adapter, [`${adapter} connected to ${slug} for the operator only.`]);
     },
