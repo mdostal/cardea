@@ -36,6 +36,7 @@ import {
   type ScreeningPolicyHandle,
 } from '../screening/index.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
+import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
 
 export type HostMode = 'screen' | 'message_only';
@@ -118,6 +119,16 @@ export interface ConversationHostDeps {
    * what it holds reaches neither the model nor the engine.
    */
   pairing?(session: { sessionId: string; contact: ContactRef; live: LiveConversation }): PairingFilter;
+  /**
+   * In-call knowledge elevation and re-lock filter (PANT-2677): checks a passphrase outside the
+   * model, elevates an internal call when enabled, and drops back to the caller's own levels when
+   * an outside party joins.
+   */
+  elevation?(session: {
+    sessionId: string;
+    contact: ContactRef;
+    internalCall?: boolean;
+  }): Promise<ElevationFilter | undefined> | ElevationFilter | undefined;
 }
 
 /** A `LiveConversation` as the host builds it: the contact, the mode and the opening line are always set. */
@@ -125,10 +136,19 @@ export interface HostedConversation extends LiveConversation {
   readonly contact: ContactRef;
   readonly mode: HostMode;
   readonly openingLine: string;
+  /** Drops any in-call elevation when an outside party is present or joins; returns the re-lock announcement. */
+  noteOutsideParty?(): string | undefined;
+  /** True while the session has unlocked internal knowledge levels. */
+  isElevated?(): boolean;
 }
 
 export interface HostedConversationHost extends ConversationHost {
-  begin(init: { channelSessionRef: string; contact: ContactRef; mode?: HostMode }): Promise<HostedConversation>;
+  begin(init: {
+    channelSessionRef: string;
+    contact: ContactRef;
+    mode?: HostMode;
+    internalCall?: boolean;
+  }): Promise<HostedConversation>;
 }
 
 /** What a booking needs to know about the caller, also when no screening question asks for it. */
@@ -164,9 +184,16 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
   const makePolicy = deps.policy ?? createScreeningPolicy;
 
   return {
-    async begin({ channelSessionRef, contact, mode = 'screen' }) {
+    async begin({ channelSessionRef, contact, mode = 'screen', internalCall }) {
       if (channelSessionRef.length === 0) throw new TypeError('a channel session needs a reference');
       const config = await deps.loadConfig();
+      const sessionId = deps.newId();
+      const elevation = await deps.elevation?.({
+        sessionId,
+        contact,
+        ...(internalCall !== undefined ? { internalCall } : {}),
+      });
+      const effectiveContact = (): ContactRef => elevation?.currentContact() ?? contact;
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
@@ -193,15 +220,14 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : async (turn: Turn): Promise<readonly ContentPart[]> => {
               const parts: ContentPart[] = [];
               if (accountsActive && deps.accounts !== undefined) {
-                parts.push(...(await deps.accounts.contextFor(contact, protect)));
+                parts.push(...(await deps.accounts.contextFor(effectiveContact(), protect)));
               }
               if (publicAnswering !== undefined && deps.answers !== undefined) {
-                parts.push(...(await deps.answers.context({ ...turn, contact }, protect)));
+                parts.push(...(await deps.answers.context({ ...turn, contact: effectiveContact() }, protect)));
               }
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
-      const sessionId = deps.newId();
       const bookingSession = mode === 'screen' ? await deps.booking?.({ contact, sessionId }) : undefined;
       const policy = makePolicy(
         effective,
@@ -210,7 +236,6 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           : answering,
       );
       const rules = policy.rules();
-
       // First: an unanswered recording question refuses the session before anything is built.
       const recording = await deps.recording?.begin({ sessionId, channelSessionRef });
       const llm = await deps.llm();
@@ -295,17 +320,24 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
 
       const openingLine = policy.openingLine(mode);
       const pairing = deps.pairing?.({ sessionId, contact, live });
-      const handler = pairing === undefined ? live.handler : pairing.handler(live.handler);
+      const pairedHandler = pairing === undefined ? live.handler : pairing.handler(live.handler);
+      const handler = elevation === undefined ? pairedHandler : elevation.handler(pairedHandler);
       return Object.freeze({
         sessionId: live.sessionId,
         handler: recording ? recording.handler(handler) : handler,
         signal: live.signal,
         tick: () => live.tick(),
         outcome: () => live.outcome(),
-        // The engine keeps no line of the keypad's, so an interruption of one is not about its last reply.
+        // The engine keeps no line of the keypad's or elevation filter's, so an interruption is not about its last reply.
         noteInterrupted: (heardText: string) => {
-          if (pairing?.spokeLast() !== true) live.noteInterrupted?.(heardText);
+          if (pairing?.spokeLast() !== true && elevation?.spokeLast() !== true) live.noteInterrupted?.(heardText);
         },
+        ...(elevation
+          ? {
+              noteOutsideParty: () => elevation.noteOutsideParty(),
+              isElevated: () => elevation.isElevated(),
+            }
+          : {}),
         noteActivity: () => live.noteActivity?.(),
         noteSpeaker: (label: string) => {
           recording?.noteSpeaker(label);

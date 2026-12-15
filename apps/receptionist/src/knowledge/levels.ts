@@ -132,5 +132,5 @@ export async function grantedLevels(scope: Store): Promise<string[] | undefined>
   const row = await scope.get<{ document: string }>('select document from settings where singleton=1');
   if (!row) return undefined;
   const { knowledge } = JSON.parse(row.document);
-  return knowledge === undefined ? undefined : grants.parse(knowledge.levels);
+  return knowledge?.levels === undefined ? undefined : grants.parse(knowledge.levels);
 }

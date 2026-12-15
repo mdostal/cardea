@@ -28,6 +28,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'identity.self_pairing': 'identity',
   // A number can be shared: whoever picks it up would hear what somebody else called about.
   'knowledge.levels': 'knowledge',
+  'knowledge.elevation.passphrase': 'knowledge',
+  'knowledge.elevation.internal_call': 'knowledge',
   'memory.mention_first': 'remembered',
   'meetings.auto_join': 'meetings',
   'meetings.trusted_organisers.add': 'meetings',
