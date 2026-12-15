@@ -7,6 +7,7 @@ import { type ReceptionistStore, readReceptionistFile } from '../store/reception
 import type { Store } from '../store/sqlite.js';
 import { catalogue, grants, type KnowledgeLevel } from './catalogue.js';
 import { projectionReader } from './projection.js';
+import { relevance, stemsOf } from './relevance.js';
 
 export type AnswerEntry = PublicEntry & { confidential?: boolean };
 export type Audience = 'guests' | 'operator_only';
@@ -63,14 +64,11 @@ async function named(
       JSON.stringify(levels.filter((l) => l.per_contact).map((l) => l.id)),
     ],
   );
-  const tokens = words?.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  const stems = words === undefined ? undefined : stemsOf(words);
   return rows.flatMap(({ level, ...row }) => {
     const definition = levels.find((l) => l.id === level);
-    if (
-      !definition ||
-      (words !== undefined && !tokens?.some((t) => (row.title + ' ' + row.body).toLowerCase().includes(t)))
-    )
-      return [];
+    // Stems, as the public search's porter tokenizer does: "working" finds "Work in progress" (PANT-2678).
+    if (!definition || (stems !== undefined && relevance(stems, row) === 0)) return [];
     const parsed = PublicEntrySchema.safeParse({
       ...row,
       kind: String(row.kind) === 'policy' && definition.kind !== 'sayable' ? 'info' : row.kind,

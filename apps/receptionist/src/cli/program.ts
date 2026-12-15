@@ -9,6 +9,7 @@ import { registerCommands as registerApprovals } from './commands/approvals.js';
 import { registerCommands as registerBooking } from './commands/booking.js';
 import { registerCommands as registerCalls } from './commands/calls.js';
 import { registerCommands as registerChannels } from './commands/channels.js';
+import { registerCommands as registerCharacter } from './commands/character.js';
 import { registerCommands as registerContacts } from './commands/contacts.js';
 import { registerCommands as registerDataHandling } from './commands/data-handling.js';
 import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
@@ -67,5 +68,6 @@ export function createProgram(runtime: CliRuntime): Command {
   registerNumbers(program);
   registerDevPhone(program);
   registerBooking(program);
+  registerCharacter(program);
   return program;
 }

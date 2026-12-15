@@ -16,6 +16,7 @@ interface Waiting {
   parent: string;
 }
 export interface MailboxContext {
+  stayOut: NonNullable<ChannelContext['stayOut']>;
   audience: ChannelContext['audience'];
   mailbox: NonNullable<ChannelContext['mailbox']>;
   resume(session: string): void;
@@ -45,7 +46,9 @@ export function gmailChannel(api: GmailApi, storage: ScopeStorage, s: MailSettin
   async function current(thread: string) {
     if (stop.signal.aborted || ctx.audience() !== 'guests' || waiting.some((w) => w.thread === thread)) return;
     const mail = candidate(await api.thread(thread), address, s);
-    if (!stop.signal.aborted && mail?.thread === thread && ctx.audience() === 'guests') return mail;
+    if (!mail || mail.thread !== thread || stop.signal.aborted || ctx.audience() !== 'guests') return;
+    if (await ctx.stayOut(mail.sender, thread)) return;
+    if (!stop.signal.aborted && ctx.audience() === 'guests') return mail;
   }
   async function write(thread: string, text: string, ref?: string) {
     // The operator may have replied or started drafting during the model turn.

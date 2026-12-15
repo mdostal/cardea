@@ -139,6 +139,7 @@ export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
     apology: 'Sorry, I did not catch that. Could you say it again?',
     limit: config.closingLines.limit,
     refusal: 'I cannot help with that, but I can take a message.',
+    replyRedirect: 'Sorry, I am repeating myself. Could you put that another way, or shall I take a message?',
     notForwarded: `I cannot put you through right now, but I will take a message for ${config.receptionistName}.`,
     handoff: `I am having trouble right now, so I will take a message for ${config.receptionistName}.`,
   });

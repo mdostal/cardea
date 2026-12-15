@@ -1,0 +1,19 @@
+{
+  "story": "m6-mnemosyne-adapter",
+  "criterion": "M6.73",
+  "mode": "CARDEA_TEST=1 (in-memory fixture, zero network)",
+  "dataset": "docs/research/memory-study/callers.json",
+  "builtin": {
+    "adapter": "memory.builtin",
+    "questions": 45,
+    "recalled": 45
+  },
+  "mnemosyne": {
+    "adapter": "memory.mnemosyne",
+    "questions": 45,
+    "recalled": 45
+  },
+  "delta": 0,
+  "max_allowed_regression": 2,
+  "passed": true
+}

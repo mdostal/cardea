@@ -1,0 +1,31 @@
+// `cardea character ...`: thin wrappers over the character operations (s9-character-format, D27).
+import type { Command } from 'commander';
+import { registerOperationCommand } from '../../operations/commander.js';
+import {
+  characterImportOperation,
+  characterRefreshOperation,
+  characterRemoveOperation,
+  characterShowOperation,
+  characterValidateOperation,
+} from '../../operations/ops/character.js';
+
+const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
+const folderArg = { name: 'folder', field: 'folder', description: 'path to the character folder' } as const;
+
+export function registerCommands(program: Command): void {
+  const group = characterShowOperation.name.split('.')[0] ?? 'characters';
+  const character = program.command(group).description('Validate, show, import and remove receptionist characters.');
+  registerOperationCommand(character, characterShowOperation, { name: 'show', arguments: [slug] });
+  registerOperationCommand(character, characterRefreshOperation, { name: 'refresh', arguments: [slug] });
+  registerOperationCommand(character, characterValidateOperation, { name: 'validate', arguments: [folderArg] });
+  registerOperationCommand(character, characterImportOperation, {
+    name: 'import',
+    arguments: [slug],
+    options: [
+      { flags: '--folder <path>', field: 'folder', description: 'path to a local character folder' },
+      { flags: '--default', field: 'default', description: 'import the bundled default Doorway Voice character' },
+      { flags: '--adapter <id>', field: 'adapter', description: 'character adapter id (default: character.local)' },
+    ],
+  });
+  registerOperationCommand(character, characterRemoveOperation, { name: 'remove', arguments: [slug] });
+}

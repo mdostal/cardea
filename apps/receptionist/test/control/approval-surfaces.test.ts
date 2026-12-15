@@ -54,6 +54,18 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "character.import",
+          "when": "always",
+        },
+        {
+          "operation": "character.refresh",
+          "when": "always",
+        },
+        {
+          "operation": "character.remove",
+          "when": "always",
+        },
+        {
           "operation": "contacts.forget",
           "when": "always",
         },
@@ -91,6 +103,14 @@ describe('R0.18 approval-required surfaces', () => {
         },
         {
           "operation": "memory.export",
+          "when": "always",
+        },
+        {
+          "operation": "memory.move",
+          "when": "copies caller cards and conversations to another memory adapter",
+        },
+        {
+          "operation": "outreach.unmark",
           "when": "always",
         },
         {

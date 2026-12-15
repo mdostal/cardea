@@ -41,6 +41,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'recording',
       'reach',
       'adapters.numbers',
+      'character',
       'review',
       'apply',
       'verify',
@@ -65,6 +66,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'adapters.numbers',
       'numbers.alpha.account',
       'numbers.alpha.region',
+      'character',
       'review',
       'apply',
       'verify',
@@ -92,7 +94,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(chosen)).toBe('numbers.alpha.account');
     const account = { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[provided]', 'numbers.alpha.plan': 'local' };
     expect(walk(account)).toBe('numbers.alpha.region');
-    const done = { ...account, 'numbers.alpha.region': 'ny' };
+    const done = { ...account, 'numbers.alpha.region': 'ny', 'character.mode': 'none' };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.
@@ -115,6 +117,8 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'translation',
       'embeddings',
       'notes_source',
+      'character',
+      'outreach_check',
     ]);
     for (const capability of plan.unavailable) {
       expect(ids(plan.steps)).not.toContain(`adapters.${capability}`);

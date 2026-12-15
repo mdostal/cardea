@@ -64,7 +64,17 @@ const listInput = z.strictObject({
   state: z.enum(HELD_REPLY_STATES).optional().describe('filter by state: held, sent, or dropped'),
   limit: limitField,
 });
-const listOutput = z.strictObject({ replies: z.array(z.strictObject(replyFields)) });
+const listOutput = z.strictObject({
+  skipped: z.array(
+    z.strictObject({
+      channel: z.enum(['channel.gmail', 'channel.linkedin-paste']),
+      thread: untrusted(z.string(), { source: 'party' }),
+      reason: z.enum(['marked', 'campaign', 'unknown']),
+      checked_at: z.string(),
+    }),
+  ),
+  replies: z.array(z.strictObject(replyFields)),
+});
 
 export const repliesListOperation: Operation<typeof listInput, typeof listOutput> = {
   name: 'replies.list',
@@ -80,7 +90,8 @@ export const repliesListOperation: Operation<typeof listInput, typeof listOutput
       ...(state === undefined ? {} : { state }),
       ...(limit === undefined ? {} : { limit }),
     });
-    return { replies: rows.map(toRow) };
+    const skipped = (await repliesServicesOf(ctx).skipped?.(ctx.home, slug)) ?? [];
+    return { replies: rows.map(toRow), skipped };
   },
 };
 

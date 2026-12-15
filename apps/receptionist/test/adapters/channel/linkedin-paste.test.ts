@@ -139,3 +139,26 @@ it('keeps names, turns and drafts under untrusted across API and MCP', async () 
     await app.close();
   }
 });
+
+it('honours local outreach marks and queues remote removal for terminal approval', async () => {
+  expect((await h.run(['outreach', 'mark', SLUG, profile])).err).toBe('');
+  const deps = { home: h.home, services: h.services };
+  const approvals = createTerminalApprovals({ ...deps, ops: operations });
+  const mcp = createMcpServer(operations, { ...deps, approvals }, { scope: 'full' });
+  try {
+    const result = await mcp.callTool('outreach.unmark', { slug: SLUG, person: profile });
+    expect(result.content[0]?.text).toContain('pending_approval');
+    await expect(
+      linkedin.paste(h.home, studio, { profile: profile.toUpperCase(), name, text: 'Hello' }),
+    ).rejects.toThrow('Outreach check');
+    expect(h.asked).toHaveLength(0);
+    expect(await replies.list(h.home, studio)).toEqual([]);
+    const [pending] = await approvals.list();
+    if (!pending) throw new Error('Expected pending removal');
+    expect((await approvals.approve(pending.id, 'operator')).ok).toBe(true);
+    await paste('Ready for a draft');
+    expect(await replies.skipped?.(h.home, studio)).toEqual([]);
+  } finally {
+    await mcp.close();
+  }
+});

@@ -22,6 +22,7 @@ import {
 import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
 import { isChannel } from '../channels/kind.js';
+import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue, grants, preservesLevels } from '../knowledge/catalogue.js';
@@ -877,7 +878,12 @@ function shownAdapterSettings(settings: Record<string, unknown>): string {
 }
 
 /** The rows `settings show` prints. Built here so nothing outside src/settings reads a reserved block. */
-function view(receptionist: Slug, stored: StoredSettings, registry: Registry): SettingsView {
+function view(
+  receptionist: Slug,
+  stored: StoredSettings,
+  registry: Registry,
+  character: InstalledCharacter | null = null,
+): SettingsView {
   const { document } = stored;
   const { version, may_respond, ...blocks } = document.response_rules;
   const settings: SettingsView['settings'] = [
@@ -930,6 +936,10 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),
+    { setting: 'character.name', value: character ? character.manifest.name : 'none' },
+    ...(character
+      ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]
+      : []),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {
@@ -1088,7 +1098,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
       guarded(() =>
         withReceptionist(home, slug, async (store) => ({
           ok: true as const,
-          ...view(slug, await readSettings(store), registry),
+          ...view(slug, await readSettings(store), registry, readInstalledCharacter(home, slug)),
           knowledge_entries: await store.all<{ id: string; level: string }>(`select substr(id,4) id,
           coalesce(json_extract(props_json,'$.level'),case visibility when 'public' then 'public' else 'private' end) level
           from kg_nodes where id glob 'kn-*' and kind in ('info','offer','faq','policy') and provenance='operator' order by id`),

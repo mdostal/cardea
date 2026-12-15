@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ASSET = /\.sql$/;
+const ASSET = /\.(sql|yaml|png)$/;
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 function packageDirs() {

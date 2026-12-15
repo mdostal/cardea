@@ -13,10 +13,13 @@ import { a2aChannelDescriptor } from './channel/a2a/descriptor.js';
 import { discordChannelDescriptor } from './channel/discord/descriptor.js';
 import { gmailDescriptor } from './channel/gmail/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
+import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
+import { characterFlayrDescriptor } from './character/flayr.js';
+import { characterLocalDescriptor } from './character/local.js';
 import { googleEmbeddings } from './embeddings/google.js';
 import { openaiEmbeddings } from './embeddings/openai.js';
 import { openaiCompatibleEmbeddings } from './embeddings/openai-compatible.js';
@@ -26,8 +29,10 @@ import { openaiLlm } from './llm/openai.js';
 import { openaiCompatibleLlm } from './llm/openai-compatible.js';
 import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
+import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
+import { bothOutreach, heyreach, instantly } from './outreach-check.js';
 import { secretsLocal } from './secrets-local.js';
 import { storageFolder } from './storage/folder.js';
 import { storageLocal } from './storage/local.js';
@@ -46,6 +51,7 @@ export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
 export { memoryBuiltin } from './memory/builtin/index.js';
 export { memoryMcp } from './memory/mcp/index.js';
+export { memoryMnemosyne } from './memory/mnemosyne/index.js';
 export { storageFolder } from './storage/folder.js';
 export { storageLocal } from './storage/local.js';
 
@@ -54,6 +60,10 @@ export { storageLocal } from './storage/local.js';
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
+
+/** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
+export const meetBrowserUnwired = meetBrowserDescriptor();
+export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
 export const meetHostedUnwired = meetHostedDescriptor();
@@ -67,6 +77,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   secretsLocal,
   memoryBuiltin,
   memoryMcp,
+  memoryMnemosyne,
   openaiLlm,
   anthropicLlm,
   googleLlm,
@@ -82,6 +93,9 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   livekitRuntimeDescriptor(),
   translationLlmDescriptor,
   circleback,
+  instantly,
+  heyreach,
+  bothOutreach,
   calendarIcsFeedDescriptor(),
   calendarCalcomDescriptor(),
   calendarCaldavDescriptor(),
@@ -89,7 +103,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
-  meetBrowserDescriptor(),
+  meetBrowserUnwired,
   meetHostedUnwired,
   slackChannelDescriptor(),
   gmailDescriptor,
@@ -98,4 +112,6 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   a2aChannelDescriptor(),
   storageLocal,
   storageFolder,
+  characterLocalDescriptor,
+  characterFlayrDescriptor,
 ]);

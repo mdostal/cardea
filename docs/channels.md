@@ -42,6 +42,21 @@ cardea channels audience studio channel.example guests          # a person confi
 cardea channels audience studio channel.example operator_only   # narrow it again
 ```
 
+## Leave outreach conversations alone
+
+Run `cardea settings wizard <slug> outreach_check` to choose Instantly, HeyReach or both. The wizard explains where to create the keys and saves them in the receptionist’s secret store. These adapters only look up campaign membership. They send the sender’s email or LinkedIn profile to the selected tool. They never share message text.
+
+Cardea checks before starting a turn and again before saving a Gmail or pasted LinkedIn draft. A campaign match, an error or a four-second timeout stops the reply. Instantly requires an email, so selecting it also stops profile-only LinkedIn drafts even if HeyReach reports no campaign. Choose HeyReach alone if it handles all your outreach and you need profile lookups. Provider answers are cached for three minutes per running adapter. The **Waiting replies** screen and `replies.list` show up to 50 recently skipped threads and the reason for each.
+
+Other tools can mark an email or LinkedIn profile locally, even without a provider key. Local marks take effect immediately and remain until removed.
+
+```sh
+cardea outreach mark studio guest@example.com
+cardea outreach unmark studio guest@example.com
+```
+
+The API and MCP operations `outreach.mark` and `outreach.unmark` take `slug` and `person`. Removal requires terminal approval. Compare the SHA-256 in the approval with the exact trimmed address from the request, without a trailing newline. Removing a mark leaves provider checks in place. It does not replay old mail.
+
 ## Gmail
 
 Cardea uses your own Google Desktop client in Personal mode. The model provider you chose reads the mail Cardea handles. In [Google Cloud](https://console.cloud.google.com/apis/library), enable the Gmail API. Reuse your Calendar Desktop client or create one under Google Auth Platform → Clients. Save the non-secret settings as `gmail.json`, replacing the example values.

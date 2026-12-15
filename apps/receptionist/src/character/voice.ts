@@ -1,0 +1,154 @@
+// Character voice resolution, style-prompt delimiting and meeting-bot env file management (s9-character-voice, D67).
+// When a character defines a voice, it overrides the TTS model, voice and speaking style instructions
+// (capped and delimited like the persona). With no character voice, nothing changes from today.
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { ResolverChoice, Secret } from '@cardea/conversation';
+import { GOOGLE_SPEECH_MODELS, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
+import { TTS_OPENAI_ID } from '../adapters/tts/openai.js';
+import type { HomePath } from '../home/resolve.js';
+import { stripControl } from '../screening/config.js';
+import { containedReceptionistDir, parseSlug } from '../store/slug.js';
+import { CHARACTER_CAPS, type CharacterVoice } from './format.js';
+import { type InstalledCharacter, readInstalledCharacter } from './store.js';
+
+export const VOICE_STYLE_BEGIN = '--- BEGIN VOICE STYLE ---';
+export const VOICE_STYLE_END = '--- END VOICE STYLE ---';
+
+const ENV_FILE_NAME = 'meeting-bot.env';
+const DIR_MODE = 0o700;
+const FILE_MODE = 0o600;
+
+/**
+ * Caps and delimits speaking style instructions like the persona block.
+ * Returns `undefined` when `raw` is absent or empty after stripping control characters.
+ */
+export function formatVoiceInstructions(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const cleaned = stripControl(raw).slice(0, CHARACTER_CAPS.voiceInstructions).trim();
+  if (cleaned === '') return undefined;
+  return `${VOICE_STYLE_BEGIN}\n${cleaned}\n${VOICE_STYLE_END}`;
+}
+
+/** True when `voice` sets at least one voice field. */
+export function hasCharacterVoice(voice: CharacterVoice | undefined): voice is CharacterVoice {
+  if (voice === undefined) return false;
+  return (
+    voice.provider !== undefined ||
+    voice.model !== undefined ||
+    voice.voice !== undefined ||
+    voice.instructions !== undefined
+  );
+}
+
+/** Maps a character's `voice.provider` label to a Cardea TTS adapter id, if recognised. */
+export function ttsAdapterIdForProvider(provider: string | undefined): string | undefined {
+  if (provider === undefined) return undefined;
+  const normalized = provider.trim().toLowerCase();
+  if (normalized === 'google' || normalized === 'gemini' || normalized === TTS_GOOGLE_ID) return TTS_GOOGLE_ID;
+  if (normalized === 'openai' || normalized === TTS_OPENAI_ID) return TTS_OPENAI_ID;
+  return undefined;
+}
+
+/**
+ * Applies a character's voice to a receptionist's resolved `tts` adapter choice.
+ * With no character voice, returns `choice` unchanged.
+ */
+export function applyCharacterVoiceToTtsChoice(
+  choice: ResolverChoice | null,
+  voice: CharacterVoice | undefined,
+): ResolverChoice | null {
+  if (!hasCharacterVoice(voice)) return choice;
+
+  const targetAdapterId = ttsAdapterIdForProvider(voice.provider) ?? choice?.adapterId ?? TTS_GOOGLE_ID;
+  const baseSettings =
+    choice !== null &&
+    choice.adapterId === targetAdapterId &&
+    typeof choice.settings === 'object' &&
+    choice.settings !== null
+      ? { ...(choice.settings as Record<string, unknown>) }
+      : {};
+
+  if (voice.model !== undefined) baseSettings.model = voice.model;
+  if (voice.voice !== undefined) baseSettings.voice = voice.voice;
+  const instructions = formatVoiceInstructions(voice.instructions);
+  if (instructions !== undefined) baseSettings.instructions = instructions;
+
+  return {
+    adapterId: targetAdapterId,
+    settings: baseSettings,
+    revision: choice?.revision ?? 1,
+  };
+}
+
+/**
+ * Wraps a `choose` function so `tts` resolution applies the receptionist's installed character voice
+ * when one is present, and leaves all other capabilities and characters without a voice untouched.
+ */
+export function withCharacterVoice<
+  TChoose extends (scopeId: string, capability: string) => ResolverChoice | null | Promise<ResolverChoice | null>,
+>(home: HomePath, inner: TChoose): TChoose {
+  return (async (scopeId: string, capability: string) => {
+    const base = await inner(scopeId, capability);
+    if (capability !== 'tts') return base;
+    const parsed = parseSlug(scopeId);
+    if (!parsed.ok) return base;
+    const installed = readInstalledCharacter(home, parsed.slug);
+    return applyCharacterVoiceToTtsChoice(base, installed?.manifest.voice);
+  }) as TChoose;
+}
+
+/** Resolved voice settings for the joinly meeting bot (`--tts google --tts-arg ...`). */
+export interface MeetingBotVoiceSpec {
+  provider: 'google';
+  voiceName: string;
+  modelName: string;
+}
+
+/**
+ * Extracts the joinly meeting-bot Google voice spec from an installed character, or `undefined`
+ * when the character has no Google/Gemini voice configured.
+ */
+export function meetingBotVoiceOf(character: InstalledCharacter | null): MeetingBotVoiceSpec | undefined {
+  const voice = character?.manifest.voice;
+  if (!hasCharacterVoice(voice)) return undefined;
+  const adapterId = ttsAdapterIdForProvider(voice.provider);
+  if (adapterId !== undefined && adapterId !== TTS_GOOGLE_ID) return undefined;
+  if (voice.voice === undefined) return undefined;
+  return {
+    provider: 'google',
+    voiceName: voice.voice,
+    modelName: voice.model ?? GOOGLE_SPEECH_MODELS[0],
+  };
+}
+
+/** Path to `<home>/receptionists/<slug>/meeting-bot.env` after checking slug containment. */
+export function meetingBotEnvPath(home: HomePath, slug: string): string {
+  const parsed = parseSlug(slug);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  const dir = containedReceptionistDir(home, parsed.slug);
+  if (!dir.ok) throw new Error(dir.reason);
+  return join(dir.dir, ENV_FILE_NAME);
+}
+
+/**
+ * Writes `<home>/receptionists/<slug>/meeting-bot.env` with mode `0600` so the printed `docker run`
+ * command can pass `--env-file` without ever putting an API key on the command line.
+ */
+export function writeMeetingBotEnvFile(home: HomePath, slug: string, apiKey: Secret | undefined): string {
+  const filePath = meetingBotEnvPath(home, slug);
+  mkdirSync(dirname(filePath), { recursive: true, mode: DIR_MODE });
+  const content =
+    apiKey === undefined
+      ? '# Set GOOGLE_API_KEY and GEMINI_API_KEY for the meeting bot speech provider.\n'
+      : `GOOGLE_API_KEY=${apiKey.reveal()}\nGEMINI_API_KEY=${apiKey.reveal()}\n`;
+  writeFileSync(filePath, content, { mode: FILE_MODE });
+  chmodSync(filePath, FILE_MODE);
+  return filePath;
+}
+
+/** Removes `<home>/receptionists/<slug>/meeting-bot.env` when present. */
+export function removeMeetingBotEnvFile(home: HomePath, slug: string): void {
+  const filePath = meetingBotEnvPath(home, slug);
+  if (existsSync(filePath)) rmSync(filePath, { force: true });
+}

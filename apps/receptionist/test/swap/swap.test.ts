@@ -31,7 +31,7 @@ describe('R0.14 memory swap (B5.11)', () => {
     const result = await cli.run('adapters', 'list', '--capability', 'memory', '--json');
     expect(JSON.parse(result.out)).toMatchObject({
       capabilities: ['memory'],
-      adapters: [{ adapter: 'memory.builtin' }, { adapter: 'memory.mcp' }],
+      adapters: [{ adapter: 'memory.builtin' }, { adapter: 'memory.mcp' }, { adapter: 'memory.mnemosyne' }],
     });
     const check = await cli.run('adapters', 'check', 'studio', 'memory');
     expect(check.code).toBe(0);

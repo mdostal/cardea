@@ -82,6 +82,7 @@ export const GoogleSpeechSettingsSchema = z.strictObject({
     .max(64, 'voice must be at most 64 characters')
     .regex(SINGLE_LINE_ID, 'voice must be a single line')
     .default(GOOGLE_SPEECH_VOICES[0]),
+  instructions: z.string().trim().min(1).max(400).optional(),
 });
 
 const STEPS: readonly WizardStep[] = Object.freeze([
@@ -138,11 +139,12 @@ export const googleSpeech: AdapterDescriptor<'tts'> = Object.freeze({
     ];
   },
   async create(scope: Scope, settings: unknown): Promise<TtsAdapter> {
-    const { model, voice } = GoogleSpeechSettingsSchema.parse(settings ?? {});
+    const { model, voice, instructions } = GoogleSpeechSettingsSchema.parse(settings ?? {});
     return createGoogleSpeech({
       id: TTS_GOOGLE_ID,
       model,
       voice,
+      ...(instructions === undefined ? {} : { instructions }),
       formats: ['wav'],
       maxChars: GOOGLE_SPEECH_MAX_CHARS,
       apiKey: await scope.secrets.get(LLM_KEY_SECRET),

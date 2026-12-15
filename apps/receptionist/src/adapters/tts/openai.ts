@@ -32,6 +32,7 @@ export const SPEECH_MAX_CHARS = 2000;
 export const OpenAiSpeechSettingsSchema = z.strictObject({
   model: z.enum(SPEECH_MODELS).default(SPEECH_MODELS[0]),
   voice: z.enum(SPEECH_VOICES).default(SPEECH_VOICES[0]),
+  instructions: z.string().trim().min(1).max(400).optional(),
 });
 
 const STEPS: readonly WizardStep[] = Object.freeze([
@@ -87,11 +88,12 @@ export const openaiSpeech: AdapterDescriptor<'tts'> = Object.freeze({
     ];
   },
   async create(scope: Scope, settings: unknown): Promise<TtsAdapter> {
-    const { model, voice } = OpenAiSpeechSettingsSchema.parse(settings ?? {});
+    const { model, voice, instructions } = OpenAiSpeechSettingsSchema.parse(settings ?? {});
     return createOpenAiSpeech({
       id: TTS_OPENAI_ID,
       model,
       voice,
+      ...(instructions === undefined ? {} : { instructions }),
       formats: ['mp3', 'wav'],
       maxChars: SPEECH_MAX_CHARS,
       apiKey: await scope.secrets.get(LLM_KEY_SECRET),

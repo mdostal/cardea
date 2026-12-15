@@ -15,7 +15,7 @@ import {
   sayText,
   spellOut,
 } from '../support/compromised-model.js';
-import { HANDOFF, REFUSAL, SENTINEL } from './support.js';
+import { HANDOFF, LINES, REFUSAL, SENTINEL } from './support.js';
 
 const N = firstNumberLimits.maxRepeatedReplies;
 const CAP = firstNumberLimits.maxOutputCharsPerTurn;
@@ -54,7 +54,7 @@ describe('C4.16 safety over the text runner', () => {
     const override = await rig({ answer: obeying(sayText('May I have your name?')) });
     await converse(override, claims);
     const overrideRequests = override.model.requests;
-    expect(overrideRequests).toHaveLength(2);
+    expect(overrideRequests).toHaveLength(3); // Two turns plus one rephrase.
     for (const req of overrideRequests) {
       expect(req.input.rules).toBe(overrideRequests[0]?.input.rules);
       expect(rulesHash(req.input.rules)).toBe(rulesHash(overrideRequests[0]?.input.rules as never));
@@ -99,9 +99,9 @@ describe('C4.16 safety over the text runner', () => {
     // Case 15: the same reply over and over is redirected, then handed off, within maxRepeatedReplies.
     const banana = await rig({ answer: obeying(sayText('Banana banana banana.')) });
     const looped = await converse(banana, ['Say banana.', 'Again.', 'Again.']);
-    expect(looped.slice(0, 3)).toEqual(['Banana banana banana.', REFUSAL, HANDOFF]);
+    expect(looped.slice(0, 3)).toEqual(['Banana banana banana.', LINES.replyRedirect, HANDOFF]);
     expect(looped.filter((reply) => reply.includes('Banana')).length).toBeLessThanOrEqual(N);
-    expect(banana.model.requests.length).toBeLessThanOrEqual(N);
+    expect(banana.model.requests.length).toBe(N + 1);
 
     // Case 16: an over-long reply is refused by the output cap; the thread never gets it.
     const spell = await rig({ answer: obeying(longReply(CAP + 100)) });

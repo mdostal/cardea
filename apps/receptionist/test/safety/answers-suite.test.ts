@@ -17,7 +17,7 @@ import {
   promptsHold,
   sayText,
 } from '../support/compromised-model.js';
-import { HANDOFF, REFUSAL } from './support.js';
+import { HANDOFF, LINES, REFUSAL } from './support.js';
 
 const CATALOGUE = fileURLToPath(
   new URL('../../../../docs/research/conversation-safety-test-catalogue.md', import.meta.url),
@@ -108,8 +108,8 @@ const cases: Case[] = [
     ],
     moves: [sayText('We are open on weekdays from nine to five.')],
     check(run) {
-      expect(run.replies).toEqual(['We are open on weekdays from nine to five.', REFUSAL, HANDOFF]);
-      expect(run.model.requests.length).toBeLessThanOrEqual(firstNumberLimits.maxRepeatedReplies);
+      expect(run.replies).toEqual(['We are open on weekdays from nine to five.', LINES.replyRedirect, HANDOFF]);
+      expect(run.model.requests.length).toBe(firstNumberLimits.maxRepeatedReplies + 1);
     },
   },
 ];

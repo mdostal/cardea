@@ -7,6 +7,7 @@
 //
 // One receptionist only: every read goes to the receptionist's own file, its own secrets and the
 // adapters its own settings name (D10).
+
 import { createHash } from 'node:crypto';
 import type { Clock, ConversationLimits, LlmAdapter, LlmError, Registry } from '@cardea/conversation';
 import { createAccountsProvider } from '../answers/accounts-provider.js';
@@ -19,6 +20,7 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
+import { readInstalledCharacter } from '../character/store.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
@@ -179,7 +181,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     const screening = async (): Promise<ScreeningSetup> => {
       try {
         const setup = await source.load();
-        return meeting?.mayForward === false ? { ...setup, forwardTargets: [] } : setup;
+        const persona = readInstalledCharacter(home, slug)?.manifest.persona;
+        const configured = persona ? { ...setup, characterPersona: persona } : setup;
+        return meeting?.mayForward === false ? { ...configured, forwardTargets: [] } : configured;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,

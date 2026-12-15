@@ -187,6 +187,7 @@ describe('R0.15 settings: the recording block (B5.22)', () => {
       join('core', 'meetings-live.ts'),
       join('core', 'meetings-watch.ts'),
       join('core', 'meetings.ts'),
+      join('core', 'outreach.ts'),
       join('core', 'receptionist-runtime.ts'),
       join('lifecycle', 'backup-restore.ts'),
       join('lifecycle', 'remove.ts'),

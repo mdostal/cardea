@@ -1,4 +1,5 @@
 import { linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
+import { outreachMark, outreachUnmark } from './ops/outreach.js';
 // The one operations registry. Add an operation by defining it under ops/ and listing it here; the
 // CLI wraps it with registerOperationCommand and F6b exposes it on the operator API and MCP.
 
@@ -23,6 +24,7 @@ import {
   channelsDisconnectOperation,
   channelsListOperation,
 } from './ops/channels.js';
+import { CHARACTER_OPERATIONS } from './ops/character.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
@@ -41,6 +43,7 @@ import { MEETINGS_OPERATIONS } from './ops/meetings.js';
 import { meetingsSyncOperation } from './ops/meetings-sync.js';
 import { MEMORY_ACCOUNT_OPERATIONS } from './ops/memory-account.js';
 import { MEMORY_CARDS_OPERATIONS } from './ops/memory-cards.js';
+import { MEMORY_MOVE_OPERATIONS } from './ops/memory-move.js';
 import { messagesListOperation, messagesMarkReadOperation, messagesShowOperation } from './ops/messages.js';
 import {
   numbersBindOperation,
@@ -134,9 +137,13 @@ export const ALL_OPERATIONS = [
   ...RULES_OPERATIONS,
   ...MEMORY_ACCOUNT_OPERATIONS,
   ...MEMORY_CARDS_OPERATIONS,
+  ...MEMORY_MOVE_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...BOOKING_OPERATIONS,
+  ...CHARACTER_OPERATIONS,
   ...REPLIES_OPERATIONS,
+  outreachMark,
+  outreachUnmark,
   linkedinPasteOperation,
   linkedinMarkSentOperation,
   meetingsSyncOperation,

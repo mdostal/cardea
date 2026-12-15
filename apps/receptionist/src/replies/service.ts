@@ -6,6 +6,7 @@ import type { ThreadRef } from '../contracts/channel.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
+import { outreachSkips } from './outreach.js';
 import {
   claimHeldReplyForSend,
   dropHeldReply,
@@ -43,6 +44,7 @@ export interface RepliesServiceDeps {
 }
 
 export interface RepliesService {
+  skipped(home: HomePath, slug: Slug): ReturnType<typeof outreachSkips>;
   hold(
     home: HomePath,
     slug: Slug,
@@ -131,6 +133,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     });
 
   return {
+    skipped: (home, slug) => withStore(home, slug, outreachSkips),
     async hold(home, slug, input) {
       const res = await withStore(home, slug, (store) =>
         holdReply(store, {
