@@ -31,6 +31,20 @@ describe('a message taken while asking (PANT-2675)', () => {
     expect(second.at(-1)).toMatchObject({ type: 'end', reason: 'action:take_message' });
   });
 
+  it('holds a reply that asks without a question mark', async () => {
+    const conversation = await start({
+      llm: scriptedLlm([
+        say('Please tell me the best number to reach you.', MESSAGE),
+        say('Thanks, I have passed that on.', MESSAGE),
+      ]),
+    });
+    const first = await turn(conversation, 'I need help with a project.');
+    expect(first.map((e) => e.type)).toEqual(['reply']);
+    expect(conversation.outcome()).toBeUndefined();
+    const second = await turn(conversation, 'The office line.');
+    expect(second.at(-1)).toMatchObject({ type: 'end', reason: 'action:take_message' });
+  });
+
   it('ends at once when the reply asks nothing', async () => {
     const conversation = await start({ llm: scriptedLlm([say('I have taken your message.', MESSAGE)]) });
     const events = await turn(conversation, 'Please tell them I called.');
