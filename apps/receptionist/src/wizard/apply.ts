@@ -36,8 +36,10 @@ import {
   type SecretKey,
   secretKey,
 } from '@cardea/conversation';
+import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/character/flayr.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
+import { importCharacterFromFolder } from '../character/store.js';
 import {
   createReceptionist,
   discardUnfinished,
@@ -85,6 +87,7 @@ import {
   answersChange,
 } from './steps/answers.js';
 import { invitationsFrom } from './steps/calendar.js';
+import { CHARACTER_MODE_KEY } from './steps/character.js';
 import {
   BLURB_KEY,
   BRAND_KEY,
@@ -350,6 +353,21 @@ export function planSetup(
     }
   }
 
+  if (answers[CHARACTER_MODE_KEY] === FLAYR) {
+    if (by?.via !== 'cli' || by.confirmedVia !== 'prompt')
+      return refused('Choose your Flayr character in the interactive terminal.');
+    const adapter = registry.get(FLAYR);
+    if (!adapter) return refused('Flayr is unavailable.');
+    const setup = adapterSetup(
+      adapter,
+      slug.slug,
+      fields.filter((field) => field.name.startsWith(adapterFieldKey(FLAYR, ''))),
+      input,
+    );
+    if (!setup.ok) return setup;
+    secrets.push(...setup.secrets);
+  }
+
   // Browser voice beside another active runtime: its settings are held in a rule block and its key
   // under its own adapter id, so `voice_runtime` stays the phone's runtime (the documented fallback).
   const rules: Record<string, Record<string, unknown>> = { screening };
@@ -495,6 +513,23 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
         written.push({ secret, before: before.get(secret) });
       }
       await faults?.hit('after-secrets');
+      if (input.answers[CHARACTER_MODE_KEY] === FLAYR) {
+        stage = 'importing the Flayr character';
+        const key = input.secrets.get(adapterFieldKey(FLAYR, FLAYR_KEY));
+        if (!key) throw new Error('Missing Flayr key.');
+        const prepared = await createFlayrAdapter(key).prepareFolder({
+          [FLAYR_PICK]: input.answers[adapterFieldKey(FLAYR, FLAYR_PICK)],
+        });
+        try {
+          const result = importCharacterFromFolder(home, slug, prepared.folder, {
+            adapter: FLAYR,
+            source: prepared.source,
+          });
+          if (!result.ok) throw new Error('Invalid Flayr character.');
+        } finally {
+          await prepared.cleanup?.();
+        }
+      }
       stage = 'marking the receptionist ready';
       await finishSetup(home, slug);
     }

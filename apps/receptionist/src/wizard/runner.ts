@@ -8,6 +8,7 @@
 // answers; a scripted run takes it from the `secrets` map its caller read from files. Either way the
 // answers document holds only the marker that the value is held.
 import type { Answers, Registry, Secret } from '@cardea/conversation';
+import { FLAYR, FLAYR_KEY, FLAYR_PICK, listFlayr } from '../adapters/character/flayr.js';
 import { NOT_AVAILABLE } from '../capabilities.js';
 import {
   type AnswerValue,
@@ -210,6 +211,16 @@ async function askStep(
           secrets.set(field.name, secret);
           answers[field.name] = SECRET_PROVIDED;
         }
+      } else if (field.name === `${FLAYR}.${FLAYR_PICK}`) {
+        const key = secrets.get(`${FLAYR}.${FLAYR_KEY}`);
+        if (!key) continue;
+        const list = await listFlayr(key);
+        if (!list.length) throw new Error('No readable Flayr characters for this brand.');
+        const choices = list.map((item, i) => `${i + 1}. ${item.name}`);
+        const pick = await prompter.ask({ ...field, kind: 'choice', choices }, (value) =>
+          choices.includes(String(value)) ? undefined : 'Choose a listed character.',
+        );
+        answers[field.name] = list[choices.indexOf(String(pick))]?.id ?? '';
       } else {
         answers[field.name] = await prompter.ask(field, (value) => fieldProblem(field, value));
       }

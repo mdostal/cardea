@@ -8,6 +8,7 @@
 // the adapter's `when` and `check` still see their fields under the names the adapter gave them.
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
+import { FLAYR } from '../adapters/character/flayr.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
@@ -22,7 +23,7 @@ import {
   inviteAddressStep,
   openingLineStep,
 } from './steps/calendar.js';
-import { CHARACTER_FOLDER_STEP, characterStep, wantsCharacterFolder } from './steps/character.js';
+import { CHARACTER_FOLDER_STEP, CHARACTER_MODE_KEY, characterStep, wantsCharacterFolder } from './steps/character.js';
 import {
   APPLY_STEP,
   ASKED_LATER,
@@ -398,6 +399,12 @@ function resolve(
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
       coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY))),
+      ...(answers[CHARACTER_MODE_KEY] === FLAYR
+        ? registry
+            .byCapability(CHARACTER_CAPABILITY)
+            .filter((a) => a.id === FLAYR)
+            .flatMap((a) => a.wizardSteps.map((step) => adapterStep(a, step)))
+        : []),
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),

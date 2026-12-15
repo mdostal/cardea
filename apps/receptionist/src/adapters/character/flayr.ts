@@ -15,7 +15,7 @@ import { stripControl } from '../../screening/config.js';
 import { readAsset, readFlayr } from './flayr-http.js';
 
 export const FLAYR = 'character.flayr';
-export const FLAYR_KEY = 'api_key';
+export const FLAYR_KEY = 'API_KEY';
 export const FLAYR_PICK = 'character_id';
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const words = z.array(z.string()).default([]);
