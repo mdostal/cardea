@@ -135,7 +135,10 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
       lines.push('webhook: the number is bound to the public address.');
     } else {
       // The route exists now; the tunnel's address is known, and bound, when the service starts.
-      await deps.bindings.bindRoute({ receptionistId: deps.receptionistId }, 'channel.phone-twilio');
+      await deps.bindings.bindRoute(
+        { receptionistId: deps.receptionistId },
+        numbers.channelId ?? 'channel.phone-twilio',
+      );
       lines.push('webhook: bound by cardea start, once the tunnel has its address.');
     }
     return { ok: true, lines };

@@ -162,7 +162,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         const publicBaseUrl = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
         if (publicBaseUrl === undefined) {
           // The route exists now; the tunnel's address is known, and bound, when the service starts.
-          await bindings.bindRoute({ receptionistId }, 'channel.phone-twilio');
+          await bindings.bindRoute({ receptionistId }, numbers.channelId ?? 'channel.phone-twilio');
           return { e164: stored.e164, bound: 'at_start' };
         }
         await bindPhoneNumber({ bindings, numbers }, { receptionistId, numberId: stored.numberId, publicBaseUrl });
