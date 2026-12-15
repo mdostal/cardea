@@ -1,0 +1,220 @@
+// Character operations (s9-character-format, D27, D41, D65):
+// character.show, character.validate, character.import (approval_required), character.remove (approval_required).
+import { resolve } from 'node:path';
+import { z } from 'zod';
+import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
+import { defaultCharacterDir } from '../../character/default.js';
+import { CHARACTER_STATES, validateCharacterFolder } from '../../character/format.js';
+import {
+  importCharacterFromFolder,
+  readInstalledCharacter,
+  removeInstalledCharacter,
+} from '../../character/store.js';
+import { OperationError } from '../registry.js';
+import type { Operation } from '../types.js';
+import { slugField } from './fields.js';
+
+const showInput = z.strictObject({ slug: slugField });
+const showOutput = z.strictObject({
+  receptionist: z.string(),
+  installed: z.boolean(),
+  name: z.string().nullable(),
+  adapter: z.string().nullable(),
+  source: z.string().nullable(),
+  states: z.array(z.string()),
+  fallbacks: z.array(z.string()),
+  defaultBackground: z.string().nullable(),
+});
+
+/** Shows the character currently installed on a receptionist, if any. */
+export const characterShowOperation: Operation<typeof showInput, typeof showOutput> = {
+  name: 'character.show',
+  description: 'Show the character installed on a receptionist, its source, states and fallbacks.',
+  input: showInput,
+  output: showOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  slugArg: 'slug',
+  scopes: ['read'],
+  mutates: false,
+  async handler(ctx, { slug }) {
+    const installed = readInstalledCharacter(ctx.home, slug);
+    if (!installed) {
+      return {
+        receptionist: slug,
+        installed: false,
+        name: null,
+        adapter: null,
+        source: null,
+        states: [],
+        fallbacks: [],
+        defaultBackground: null,
+      };
+    }
+    const providedStates = CHARACTER_STATES.filter((s) => installed.manifest.states[s] !== undefined);
+    return {
+      receptionist: slug,
+      installed: true,
+      name: installed.manifest.name,
+      adapter: installed.source.adapter,
+      source: installed.source.source,
+      states: [...providedStates],
+      fallbacks: [...installed.fallbacks],
+      defaultBackground: installed.defaultBackground,
+    };
+  },
+};
+
+const validateInput = z.strictObject({ folder: z.string().min(1).max(1024) });
+const validateOutput = z.strictObject({
+  ok: z.boolean(),
+  name: z.string().nullable(),
+  states: z.array(z.string()),
+  fallbacks: z.array(z.string()),
+  defaultBackground: z.string().nullable(),
+  images: z.number(),
+  errors: z.array(z.strictObject({ file: z.string(), message: z.string() })),
+});
+
+/** Validates a character folder against the Cardea character format. */
+export const characterValidateOperation: Operation<typeof validateInput, typeof validateOutput> = {
+  name: 'character.validate',
+  description: 'Validate a character folder (character.yaml and its images) and list states that fall back to idle.',
+  input: validateInput,
+  output: validateOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  scopes: ['read'],
+  mutates: false,
+  async handler(_ctx, { folder }) {
+    const result = validateCharacterFolder(resolve(folder));
+    if (!result.ok) {
+      return {
+        ok: false,
+        name: null,
+        states: [],
+        fallbacks: [],
+        defaultBackground: null,
+        images: 0,
+        errors: result.errors,
+      };
+    }
+    const providedStates = CHARACTER_STATES.filter((s) => result.manifest.states[s] !== undefined);
+    return {
+      ok: true,
+      name: result.manifest.name,
+      states: [...providedStates],
+      fallbacks: [...result.fallbacks],
+      defaultBackground: result.defaultBackground,
+      images: result.images.length,
+      errors: [],
+    };
+  },
+};
+
+const importInput = z.strictObject({
+  slug: slugField,
+  folder: z.string().min(1).max(1024).optional(),
+  default: z.boolean().optional(),
+  adapter: z.string().min(1).max(64).optional(),
+});
+
+const importOutput = z.strictObject({
+  receptionist: z.string(),
+  name: z.string(),
+  adapter: z.string(),
+  source: z.string(),
+  fallbacks: z.array(z.string()),
+  next: z.string(),
+});
+
+/** Imports a validated character into a receptionist's own directory (D41: approval_required over API/MCP). */
+export const characterImportOperation: Operation<typeof importInput, typeof importOutput> = {
+  name: 'character.import',
+  description:
+    'Import a character from a local folder (or the bundled default character) into a receptionist. Requires terminal confirmation or approval.',
+  input: importInput,
+  output: importOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug, folder, default: useDefault }) =>
+      useDefault
+        ? `Import the default Doorway Voice character into ${slug}.`
+        : `Import the character from ${folder ?? '(folder)'} into ${slug}.`,
+    scriptable: false,
+  },
+  async handler(ctx, { slug, folder, default: useDefault, adapter }) {
+    if (useDefault && folder) {
+      throw new OperationError('Specify either --default or --folder, not both.');
+    }
+    if (!useDefault && !folder) {
+      throw new OperationError('Specify --folder <path> or --default to import a character.');
+    }
+
+    const sourceFolder = useDefault ? defaultCharacterDir() : resolve(folder!);
+    const resolvedAdapter = useDefault ? 'default' : (adapter ?? CHARACTER_LOCAL_ID);
+    const resolvedSource = useDefault ? 'default' : sourceFolder;
+
+    const imported = importCharacterFromFolder(ctx.home, slug, sourceFolder, {
+      adapter: resolvedAdapter,
+      source: resolvedSource,
+    });
+
+    if (!imported.ok) {
+      const detail = imported.errors.map((e) => `${e.file}: ${e.message}`).join('; ');
+      throw new OperationError(`character validation failed: ${detail}`);
+    }
+
+    return {
+      receptionist: slug,
+      name: imported.character.manifest.name,
+      adapter: imported.character.source.adapter,
+      source: imported.character.source.source,
+      fallbacks: [...imported.character.fallbacks],
+      next: `cardea character show ${slug}`,
+    };
+  },
+};
+
+const removeInput = z.strictObject({ slug: slugField });
+const removeOutput = z.strictObject({
+  receptionist: z.string(),
+  removed: z.boolean(),
+  next: z.string(),
+});
+
+/** Removes the installed character from a receptionist (D41: approval_required over API/MCP). */
+export const characterRemoveOperation: Operation<typeof removeInput, typeof removeOutput> = {
+  name: 'character.remove',
+  description: 'Remove the installed character from a receptionist. Requires terminal confirmation or approval.',
+  input: removeInput,
+  output: removeOutput,
+  surfaces: { cli: true, api: true, mcp: true },
+  class: 'approval_required',
+  slugArg: 'slug',
+  scopes: ['write'],
+  mutates: true,
+  confirm: {
+    required: () => true,
+    describe: ({ slug }) => `Remove the installed character from ${slug}.`,
+    scriptable: false,
+  },
+  async handler(ctx, { slug }) {
+    const { removed } = removeInstalledCharacter(ctx.home, slug);
+    return {
+      receptionist: slug,
+      removed,
+      next: `cardea settings show ${slug}`,
+    };
+  },
+};
+
+export const CHARACTER_OPERATIONS = [
+  characterShowOperation,
+  characterValidateOperation,
+  characterImportOperation,
+  characterRemoveOperation,
+] as const;

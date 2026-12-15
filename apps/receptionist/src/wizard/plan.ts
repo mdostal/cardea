@@ -21,6 +21,7 @@ import {
   inviteAddressStep,
   openingLineStep,
 } from './steps/calendar.js';
+import { CHARACTER_FOLDER_STEP, characterStep, wantsCharacterFolder } from './steps/character.js';
 import {
   APPLY_STEP,
   ASKED_LATER,
@@ -392,6 +393,8 @@ function resolve(
       ...meetingRecording,
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
+      coreStep(characterStep(registry.list('character'))),
+      ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),
       coreStep(VERIFY_STEP),
