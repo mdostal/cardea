@@ -18,6 +18,10 @@ import { escapeXml, verifiedForm, xml } from './protocol.js';
 export const PLIVO = 'channel.phone-plivo';
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
 export const settingsSchema = z.strictObject({
+  numberE164: z
+    .string()
+    .regex(/^\+[1-9]\d{1,14}$/)
+    .optional(),
   callers: z.record(z.string().regex(/^\+[1-9]\d{1,14}$/), slug).default({}),
   menu: z.record(z.string().regex(/^\d$/), slug).default({}),
   acceptFrom: slug.optional(),
@@ -159,6 +163,7 @@ export function plivoChannel(
       return hangup;
     }
     if (current || full(self)) return busy;
+    if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);

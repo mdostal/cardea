@@ -83,7 +83,12 @@ export function deepgram(key: string): Speech {
 
 export function mediaBridge(socket: PublicSocket, streamId: string, callId: string, speech: Speech) {
   const controller = new AbortController();
-  let deliver: (frame: string) => void = () => {};
+  // Audio may arrive before host.begin has finished loading receptionist state.
+  const pending: string[] = [];
+  let deliver: (frame: string) => void = (frame) => {
+    if (pending.length >= 64) return fail();
+    pending.push(frame);
+  };
   let closing = false;
   let playback = Promise.resolve();
   let completed: (() => void) | undefined;
@@ -106,6 +111,7 @@ export function mediaBridge(socket: PublicSocket, streamId: string, callId: stri
     onMessage(cb) {
       deliver = cb;
       cb(JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }));
+      for (const frame of pending.splice(0)) cb(frame);
     },
     send(frame) {
       const message = JSON.parse(frame);

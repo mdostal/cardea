@@ -31,7 +31,7 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
         kind: 'http' as const,
         method: 'POST' as const,
         pathSuffix,
-        rawBody: true,
+        rawBody: true as const,
       })),
       { kind: 'ws', method: 'GET', pathSuffix: 'media' },
     ],
