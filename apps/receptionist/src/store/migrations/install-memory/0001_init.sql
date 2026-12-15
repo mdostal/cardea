@@ -3,6 +3,12 @@
 -- conversation_index and conversation_vectors. Calls and transcripts stay in each receptionist's file.
 -- Forward-only: never edit this file after it ships; add the next number instead.
 
+create table schema_migrations (
+  version text primary key,
+  name text not null,
+  applied_at text not null
+) strict;
+
 create table meta (
   key text primary key,
   value text not null
