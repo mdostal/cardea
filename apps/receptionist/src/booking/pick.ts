@@ -1,0 +1,145 @@
+// Picks which free slots to offer: enforces the notice period, spreads initial offers across days,
+// and surfaces up to three matching slots when the caller names a day or part of the day.
+import type { BookingSlot } from '../contracts/booking.js';
+
+interface LocalParts {
+  dayKey: string;
+  weekday: string;
+  hour: number;
+}
+
+function localParts(isoUtc: string, timeZone: string): LocalParts {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'long',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: 'numeric',
+    hour12: false,
+  }).formatToParts(new Date(isoUtc));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const hour = Number(get('hour')) % 24;
+  return {
+    dayKey: `${get('year')}-${get('month')}-${get('day')}`,
+    weekday: get('weekday').toLowerCase(),
+    hour,
+  };
+}
+
+function nextCalendarDay(dayKey: string): string {
+  const [y = 0, m = 1, d = 1] = dayKey.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return next.toISOString().slice(0, 10);
+}
+
+/** Keeps only slots at or after `nowMs + noticeHours * 3_600_000`, ordered earliest first. */
+export function filterByNotice(slots: readonly BookingSlot[], nowMs: number, noticeHours: number): BookingSlot[] {
+  const cutoff = nowMs + noticeHours * 3_600_000;
+  return slots.filter((s) => Date.parse(s.start) >= cutoff).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
+/**
+ * Picks at most one slot per day (in `timeZone`) for the first `maxCount` days that have a free
+ * time; fills up from the earliest remaining slots only when there are fewer days.
+ */
+export function pickSpreadSlots(eligible: readonly BookingSlot[], timeZone: string, maxCount: number): BookingSlot[] {
+  const picked: BookingSlot[] = [];
+  const seenDays = new Set<string>();
+  for (const slot of eligible) {
+    if (picked.length >= maxCount) break;
+    const { dayKey } = localParts(slot.start, timeZone);
+    if (seenDays.has(dayKey)) continue;
+    seenDays.add(dayKey);
+    picked.push(slot);
+  }
+  if (picked.length < maxCount) {
+    const pickedSet = new Set(picked);
+    for (const slot of eligible) {
+      if (picked.length >= maxCount) break;
+      if (pickedSet.has(slot)) continue;
+      picked.push(slot);
+      pickedSet.add(slot);
+    }
+  }
+  return picked;
+}
+
+type DayPart = 'morning' | 'afternoon' | 'evening';
+
+const WEEKDAY_ALIASES: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:monday|mon)\b/i, 'monday'],
+  [/\b(?:tuesday|tues?)\b/i, 'tuesday'],
+  [/\b(?:wednesday|wed)\b/i, 'wednesday'],
+  [/\b(?:thursday|thurs?)\b/i, 'thursday'],
+  [/\b(?:friday|fri)\b/i, 'friday'],
+  [/\b(?:saturday|sat)\b/i, 'saturday'],
+  [/\b(?:sunday|sun)\b/i, 'sunday'],
+];
+
+function parseAsked(line: string): {
+  relativeDay?: 'today' | 'tomorrow';
+  weekday?: string;
+  part?: DayPart;
+} {
+  let relativeDay: 'today' | 'tomorrow' | undefined;
+  if (/\btoday\b/i.test(line)) relativeDay = 'today';
+  else if (/\btomorrow\b/i.test(line)) relativeDay = 'tomorrow';
+
+  let weekday: string | undefined;
+  for (const [re, name] of WEEKDAY_ALIASES) {
+    if (re.test(line)) {
+      weekday = name;
+      break;
+    }
+  }
+
+  let part: DayPart | undefined;
+  if (/\bmorning\b/i.test(line)) part = 'morning';
+  else if (/\bafternoon\b/i.test(line)) part = 'afternoon';
+  else if (/\bevening\b/i.test(line)) part = 'evening';
+
+  return { relativeDay, weekday, part };
+}
+
+function matchesPart(hour: number, part: DayPart): boolean {
+  if (part === 'morning') return hour < 12;
+  if (part === 'afternoon') return hour >= 12 && hour < 17;
+  return hour >= 17;
+}
+
+/**
+ * When the caller names a day or part of the day that has free times outside `currentSlots`,
+ * returns up to `maxCount` matching slots; otherwise returns undefined.
+ */
+export function pickAskedSlots(
+  line: string,
+  eligible: readonly BookingSlot[],
+  currentSlots: readonly BookingSlot[],
+  nowMs: number,
+  timeZone: string,
+  maxCount: number,
+): BookingSlot[] | undefined {
+  const { relativeDay, weekday, part } = parseAsked(line);
+  if (!relativeDay && !weekday && !part) return undefined;
+
+  const todayKey = localParts(new Date(nowMs).toISOString(), timeZone).dayKey;
+  const targetDayKey =
+    relativeDay === 'today' ? todayKey : relativeDay === 'tomorrow' ? nextCalendarDay(todayKey) : undefined;
+
+  const matches = eligible.filter((slot) => {
+    const lp = localParts(slot.start, timeZone);
+    if (targetDayKey !== undefined && lp.dayKey !== targetDayKey) return false;
+    if (weekday !== undefined && lp.weekday !== weekday) return false;
+    if (part !== undefined && !matchesPart(lp.hour, part)) return false;
+    return true;
+  });
+  if (matches.length === 0) return undefined;
+
+  const currentStarts = new Set(currentSlots.map((s) => s.start));
+  if (!matches.some((m) => !currentStarts.has(m.start))) return undefined;
+
+  return targetDayKey !== undefined || weekday !== undefined
+    ? matches.slice(0, maxCount)
+    : pickSpreadSlots(matches, timeZone, maxCount);
+}

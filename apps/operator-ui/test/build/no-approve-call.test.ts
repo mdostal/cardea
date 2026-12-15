@@ -31,13 +31,16 @@ function files(dir: string): string[] {
   );
 }
 
-/** The one operation with such a name that the Meetings screen calls (j3-meetings-ui). */
-const ONE_MEETING = 'meetings.approve';
+/** Operations with such a name that the Meetings screen calls (neither is a D41 approval). */
+const ALLOWED_APPROVE_OPS = ['meetings.approve', 'booking.approve'] as const;
 
 function scan(dir: string): string[] {
   const found: string[] = [];
   for (const file of files(dir)) {
-    const text = readFileSync(file, 'utf8').replaceAll(new RegExp(`(["'\`])${ONE_MEETING}\\1`, 'g'), '""');
+    let text = readFileSync(file, 'utf8');
+    for (const allowed of ALLOWED_APPROVE_OPS) {
+      text = text.replaceAll(new RegExp(`(["'\`])${allowed}\\1`, 'g'), '""');
+    }
     for (const pattern of FORBIDDEN) {
       const match = pattern.exec(text);
       if (match) found.push(`${relative(dir, file)}: ${match[0]}`);
@@ -70,7 +73,7 @@ describe('UI.83 no approve call', () => {
     const body = /export interface Operations \{([\s\S]*?)\n\}/.exec(operations)?.[1] ?? '';
     const names = [...body.matchAll(/^\s*'([^']+)':/gm)].map((match) => match[1] as string);
     expect(names).toContain('approvals.list');
-    expect(names.filter((name) => DECIDING_NAME.test(name))).toEqual([ONE_MEETING]);
+    expect(names.filter((name) => DECIDING_NAME.test(name))).toEqual([...ALLOWED_APPROVE_OPS]);
 
     // The source and the built bundle.
     expect(scan(src)).toEqual([]);

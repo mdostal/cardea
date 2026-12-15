@@ -27,6 +27,7 @@ import {
   formatSlotTime,
   mentionsUnofferedTime,
 } from './format.js';
+import { filterByNotice, pickAskedSlots, pickSpreadSlots } from './pick.js';
 import type { BookingStore, NewBookingRecord } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
@@ -35,6 +36,7 @@ export interface BookingSessionSettings {
   event_type?: string;
   days_ahead: number;
   daily_limit: number;
+  notice_hours?: number;
   time_zone: string;
 }
 
@@ -78,6 +80,7 @@ export interface BookingSession {
 
 const MAX_INITIAL_OFFERS = 3;
 const MAX_RETRY_OFFERS = 2;
+const DEFAULT_NOTICE_HOURS = 4;
 /** How often the caller is asked for an address. After that the time is held without one, for the operator. */
 const MAX_EMAIL_ASKS = 2;
 
@@ -90,6 +93,8 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   const { adapter, store, settings, contact } = opts;
   const callerZoneKnown = Boolean(opts.callerTimeZone);
   const displayTimeZone = opts.callerTimeZone ?? settings.time_zone;
+  const noticeHours = settings.notice_hours ?? DEFAULT_NOTICE_HOURS;
+  let availableSlots: BookingSlot[] = [];
   let currentOffers: OfferedOption[] = [];
   let offerSeq = 0;
   /** The time the caller chose, while something about their address is still open. */
@@ -102,8 +107,11 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   let confirmed = opts.confirmedEmail;
   const refused = new Set<string>();
 
-  function setOffers(slots: readonly BookingSlot[], maxCount: number): readonly OfferedOption[] {
-    currentOffers = slots.slice(0, maxCount).map((slot) => {
+  function assignOffers(slots: readonly BookingSlot[]): readonly OfferedOption[] {
+    const existingByStart = new Map(currentOffers.map((o) => [o.slot.start, o]));
+    currentOffers = slots.map((slot) => {
+      const existing = existingByStart.get(slot.start);
+      if (existing) return existing;
       offerSeq += 1;
       return {
         optionId: `slot-${offerSeq}`,
@@ -114,10 +122,17 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     return currentOffers;
   }
 
+  function setOffers(slots: readonly BookingSlot[], maxCount: number): readonly OfferedOption[] {
+    availableSlots = filterByNotice(slots, opts.now(), noticeHours);
+    return assignOffers(pickSpreadSlots(availableSlots, displayTimeZone, maxCount));
+  }
+
   async function fetchSlots(signal: AbortSignal): Promise<BookingSlot[]> {
     if (settings.mode === 'off' || !settings.event_type) return [];
-    const fromMs = opts.now();
-    const toMs = fromMs + settings.days_ahead * 86_400_000;
+    const nowMs = opts.now();
+    const fromMs = nowMs + noticeHours * 3_600_000;
+    const toMs = nowMs + settings.days_ahead * 86_400_000;
+    if (toMs <= fromMs) return [];
     return adapter.slots(
       {
         eventTypeId: settings.event_type,
@@ -155,12 +170,25 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
     heard(line: string): void {
       if (askedLast) declined = givesNone(line);
       askedLast = false;
-      if (readBack === undefined) return;
-      const answer = yesOrNo(line);
-      if (answer === undefined) return;
-      if (answer === 'yes') confirmed = readBack;
-      else refused.add(readBack);
-      readBack = undefined;
+      if (readBack !== undefined) {
+        const answer = yesOrNo(line);
+        if (answer === undefined) return;
+        if (answer === 'yes') confirmed = readBack;
+        else refused.add(readBack);
+        readBack = undefined;
+        return;
+      }
+      if (availableSlots.length > 0) {
+        const asked = pickAskedSlots(
+          line,
+          availableSlots,
+          currentOffers.map((o) => o.slot),
+          opts.now(),
+          displayTimeZone,
+          MAX_INITIAL_OFFERS,
+        );
+        if (asked) assignOffers(asked);
+      }
     },
 
     allowedOptions(): readonly string[] {
@@ -297,10 +325,14 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
           const alternatives = fresh.filter(
             (s) => new Date(s.start).getTime() !== new Date(chosen.slot.start).getTime(),
           );
-          setOffers(alternatives, MAX_RETRY_OFFERS);
+          const offered = setOffers(alternatives, MAX_RETRY_OFFERS);
           return {
-            say: formatSlotTakenLine(alternatives, displayTimeZone, callerZoneKnown),
-            end: alternatives.length === 0,
+            say: formatSlotTakenLine(
+              offered.map((o) => o.slot),
+              displayTimeZone,
+              callerZoneKnown,
+            ),
+            end: offered.length === 0,
           };
         }
         // The caller has done their part: the operator gets it as a request. When the provider may have

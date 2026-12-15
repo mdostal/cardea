@@ -74,6 +74,7 @@ import {
   BOOKING_DAILY_LIMIT_MAX,
   BOOKING_DAYS_AHEAD_MAX,
   BOOKING_MODES,
+  BOOKING_NOTICE_HOURS_MAX,
   type BookingMode,
   bookingOf,
   CHANNELS_MAX,
@@ -680,6 +681,16 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).daily_limit,
     write: (document, value) => ({ ...document, booking: { ...document.booking, daily_limit: value } }),
   } satisfies Settable<number>,
+  'booking.notice_hours': {
+    allowed: `a whole number from 0 to ${BOOKING_NOTICE_HOURS_MAX}`,
+    parse: (value) => {
+      if (!/^\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return Number.isSafeInteger(n) && n >= 0 && n <= BOOKING_NOTICE_HOURS_MAX ? n : INVALID;
+    },
+    read: (document) => bookingOf(document).notice_hours,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, notice_hours: value } }),
+  } satisfies Settable<number>,
   'booking.time_zone': {
     allowed: 'an IANA time zone name (for example UTC or America/New_York)',
     parse: (value) => {
@@ -704,6 +715,7 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.event_type', value: b.event_type ?? 'none' },
     { setting: 'booking.days_ahead', value: b.days_ahead },
     { setting: 'booking.daily_limit', value: b.daily_limit },
+    { setting: 'booking.notice_hours', value: b.notice_hours },
     { setting: 'booking.time_zone', value: b.time_zone },
   ];
 }

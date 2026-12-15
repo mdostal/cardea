@@ -357,6 +357,8 @@ export const BOOKING_DAYS_AHEAD_DEFAULT = 14;
 export const BOOKING_DAYS_AHEAD_MAX = 90;
 export const BOOKING_DAILY_LIMIT_DEFAULT = 10;
 export const BOOKING_DAILY_LIMIT_MAX = 50;
+export const BOOKING_NOTICE_HOURS_DEFAULT = 4;
+export const BOOKING_NOTICE_HOURS_MAX = 168;
 
 const booking = z.strictObject({
   mode: z.enum(BOOKING_MODES, { error: () => 'booking.mode must be off, hold or book' }).optional(),
@@ -372,6 +374,12 @@ const booking = z.strictObject({
     .int()
     .min(1)
     .max(BOOKING_DAILY_LIMIT_MAX)
+    .optional(),
+  notice_hours: z
+    .number({ error: () => `booking.notice_hours must be a whole number from 0 to ${BOOKING_NOTICE_HOURS_MAX}` })
+    .int()
+    .min(0)
+    .max(BOOKING_NOTICE_HOURS_MAX)
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
 });
@@ -515,6 +523,7 @@ export interface BookingSettings {
   event_type?: string;
   days_ahead: number;
   daily_limit: number;
+  notice_hours: number;
   time_zone: string;
 }
 
@@ -526,6 +535,7 @@ export function bookingOf(document: { booking?: z.infer<typeof booking> }): Book
     ...(stored.event_type === undefined ? {} : { event_type: stored.event_type }),
     days_ahead: stored.days_ahead ?? BOOKING_DAYS_AHEAD_DEFAULT,
     daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
+    notice_hours: stored.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT,
     time_zone: stored.time_zone ?? 'UTC',
   };
 }

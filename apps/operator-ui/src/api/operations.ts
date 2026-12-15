@@ -246,6 +246,28 @@ export interface MeetingActed {
   changed: boolean;
 }
 
+/** The states a booking request or Cardea-made booking is stored in. */
+export type BookingState = 'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed';
+
+/**
+ * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked
+ * fields: the API moves them to `untrusted` (`bookings[<i>].attendee_name`, ...).
+ */
+export interface BookingRow {
+  id: string;
+  event_type_id: string;
+  slot_start: string;
+  slot_end: string | null;
+  state: BookingState;
+  provider_booking_id: string | null;
+  attendee_time_zone: string;
+  created_at: string;
+  updated_at: string;
+  attendee_name?: string;
+  attendee_email?: string | null;
+  note?: string | null;
+}
+
 export type CardKind = 'identity' | 'contact' | 'preference' | 'project' | 'date' | 'promise' | 'other';
 export type CardProvenance = 'model' | 'operator';
 
@@ -358,6 +380,10 @@ export interface Operations {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };
   };
+  'booking.list': { input: { slug: string; limit?: number }; output: { bookings: BookingRow[] } };
+  'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
+  'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
+  'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'ui.sessions.list': { input: Record<string, never>; output: { sessions: UiSessionSummary[] } };
   'ui.sessions.revoke': { input: { id: string; confirm?: string }; output: { revoked: true; id: string } };
 

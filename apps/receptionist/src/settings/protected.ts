@@ -37,6 +37,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'booking.event_type': 'booking_settings',
   'booking.days_ahead': 'booking_settings',
   'booking.daily_limit': 'booking_settings',
+  'booking.notice_hours': 'booking_settings',
   'booking.time_zone': 'booking_settings',
 });
 
