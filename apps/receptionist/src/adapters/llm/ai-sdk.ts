@@ -106,6 +106,7 @@ export function createAiSdkLlm(opts: AiSdkLlmOptions): LlmAdapter {
   if (opts.providerId !== 'openai-compatible' && opts.apiKey === undefined) {
     return Object.freeze({
       id,
+      model: opts.model,
       generate: () => Promise.reject(toLlmError(id, { type: 'no_key' })),
     });
   }
@@ -147,6 +148,7 @@ export function llmOverModel(providerId: LlmProviderId, modelId: string, model: 
   const providerOptions = PROVIDER_OPTIONS[providerId];
   return Object.freeze({
     id,
+    model: modelId,
     async generate<T>(req: LlmRequest<T>): Promise<LlmResponse<T>> {
       // A cancelled call never starts, and its answer is never used, even from a model that ignores the signal.
       if (req.signal.aborted) throw toLlmError(id, { type: 'aborted' });
