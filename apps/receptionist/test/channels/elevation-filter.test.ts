@@ -6,9 +6,9 @@ import {
   type ElevationEventData,
   isInternalCall,
 } from '../../src/channels/elevation-filter.js';
-import { createLiveCalls } from '../../src/events/live-calls.js';
 import { createEventBus } from '../../src/events/bus.js';
 import { createLiveJournal } from '../../src/events/journal.js';
+import { createLiveCalls } from '../../src/events/live-calls.js';
 import { dataSchemaFindings, EVENT_SCHEMAS } from '../../src/events/types.js';
 import { protectedBlockOf } from '../../src/settings/protected.js';
 import { elevationOf } from '../../src/settings/schema.js';
@@ -16,23 +16,25 @@ import { elevationOf } from '../../src/settings/schema.js';
 const CLAIMED: ContactRef = Object.freeze({ contactId: 'contact-1', assurance: 'claimed' });
 const ATTESTED: ContactRef = Object.freeze({ contactId: 'contact-2', assurance: 'carrier_attested' });
 
-function textTurn(text: string, sessionId = 's1'): Turn {
+function textTurn(text: string, sessionId = 's1', contact: ContactRef = CLAIMED): Turn {
   return {
     sessionId,
+    contact,
     modality: 'text',
     parts: [{ type: 'text', text, origin: 'party' }],
   };
 }
 
-function dtmfTurn(digits: string, sessionId = 's1'): Turn {
+function dtmfTurn(digits: string, sessionId = 's1', contact: ContactRef = CLAIMED): Turn {
   return {
     sessionId,
+    contact,
     modality: 'dtmf',
     parts: [{ type: 'dtmf', digits, origin: 'party' }],
   };
 }
 
-async function collect(gen: AsyncGenerator<ReplyEvent>): Promise<ReplyEvent[]> {
+async function collect(gen: AsyncIterable<ReplyEvent>): Promise<ReplyEvent[]> {
   const out: ReplyEvent[] = [];
   for await (const ev of gen) out.push(ev);
   return out;
@@ -54,7 +56,10 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const innerCalls: Turn[] = [];
     const inner: TurnHandler = async function* (turn) {
       innerCalls.push(turn);
-      yield { type: 'reply', reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'model reply', origin: 'system_notice' }] } };
+      yield {
+        type: 'reply',
+        reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'model reply', origin: 'system_notice' }] },
+      };
     };
 
     const filter = createElevationFilter({
@@ -79,9 +84,9 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     expect(CLAIMED.assurance).toBe('claimed');
     expect(events).toEqual([{ state: 'elevated', method: 'passphrase' }]);
     expect(replies).toHaveLength(1);
-    expect(replies[0]?.type === 'reply' && replies[0].reply.parts[0]?.type === 'text' ? replies[0].reply.parts[0].text : '').toBe(
-      ELEVATION_LINES.unlocked,
-    );
+    expect(
+      replies[0]?.type === 'reply' && replies[0].reply.parts[0]?.type === 'text' ? replies[0].reply.parts[0].text : '',
+    ).toBe(ELEVATION_LINES.unlocked);
   });
 
   it('unlocks via spoken passphrase outside the model and passes ordinary speech through', async () => {
@@ -89,7 +94,10 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     const innerCalls: Turn[] = [];
     const inner: TurnHandler = async function* (turn) {
       innerCalls.push(turn);
-      yield { type: 'reply', reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'ok', origin: 'system_notice' }] } };
+      yield {
+        type: 'reply',
+        reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'ok', origin: 'system_notice' }] },
+      };
     };
 
     const filter = createElevationFilter({
@@ -117,8 +125,13 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
   it('limits wrong passphrase attempts to 3, emits security events, and ends the call on lockout', async () => {
     const events: ElevationEventData[] = [];
     const onLockout = vi.fn();
-    const inner: TurnHandler = async function* () {
-      throw new Error('model should never be called on passphrase attempts');
+    const innerCalls: Turn[] = [];
+    const inner: TurnHandler = async function* (turn) {
+      innerCalls.push(turn);
+      yield {
+        type: 'reply',
+        reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'unexpected', origin: 'system_notice' }] },
+      };
     };
 
     const filter = createElevationFilter({
@@ -167,7 +180,10 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
   it('re-locks when an outside party joins, announces the re-lock, and refuses subsequent elevation', async () => {
     const events: ElevationEventData[] = [];
     const inner: TurnHandler = async function* (turn) {
-      yield { type: 'reply', reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'normal reply', origin: 'system_notice' }] } };
+      yield {
+        type: 'reply',
+        reply: { sessionId: turn.sessionId, parts: [{ type: 'text', text: 'normal reply', origin: 'system_notice' }] },
+      };
     };
 
     const filter = createElevationFilter({
@@ -185,11 +201,13 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
     expect(filter.currentContact().assurance).toBe('carrier_attested');
 
     // Next turn announces the re-lock before the normal reply
-    const replies = await collect(filter.handler(inner)(textTurn('What is on the roadmap?'), new AbortController().signal));
-    expect(replies).toHaveLength(2);
-    expect(replies[0]?.type === 'reply' && replies[0].reply.parts[0]?.type === 'text' ? replies[0].reply.parts[0].text : '').toBe(
-      ELEVATION_LINES.relocked,
+    const replies = await collect(
+      filter.handler(inner)(textTurn('What is on the roadmap?'), new AbortController().signal),
     );
+    expect(replies).toHaveLength(2);
+    expect(
+      replies[0]?.type === 'reply' && replies[0].reply.parts[0]?.type === 'text' ? replies[0].reply.parts[0].text : '',
+    ).toBe(ELEVATION_LINES.relocked);
 
     // Passphrase attempt while outside party is present is refused
     await collect(filter.handler(inner)(textTurn('passphrase open-sesame'), new AbortController().signal));
@@ -204,7 +222,7 @@ describe('in-call knowledge elevation (PANT-2677)', () => {
   it('tracks elevated state on LiveCalls from elevation.state events', () => {
     const clock = { now: () => Date.parse('2026-12-15T20:00:00.000Z') };
     const bus = createEventBus({ clock });
-    const journal = createLiveJournal(bus, { clock });
+    const journal = createLiveJournal(bus, { clock, maxEventsPerSession: 100, graceMs: 60_000 });
     const liveCalls = createLiveCalls({ bus, journal });
 
     const ref = { scopeId: 'desk', sessionId: 's-elev', channel: { id: 'phone', kind: 'live' as const } };

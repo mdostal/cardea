@@ -85,6 +85,7 @@ import {
   defaultRepliesHold,
   describeIssues,
   effectiveRepliesHold,
+  elevationOf,
   type InvitationsChoice,
   JOIN_KINDS,
   JOINERS_MAX,
@@ -107,7 +108,6 @@ import {
   type RecallKey,
   type RetentionSettings,
   RULE_BLOCK_NAME,
-  elevationOf,
   recallOf,
   repliesExpireDaysOf,
   retentionOf,
@@ -953,8 +953,7 @@ function view(
     { setting: 'identity.self_pairing', value: document.identity?.self_pairing ?? false },
     {
       setting: 'knowledge.levels',
-      value:
-        document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
+      value: document.knowledge?.levels === undefined ? 'owner default' : document.knowledge.levels.join(',') || 'none',
     },
     { setting: 'knowledge.elevation.passphrase', value: elevationOf(document).passphrase },
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
@@ -1110,7 +1109,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             const system = await openInstalledRegistry(home);
             try {
               const levels = catalogue((await system.installSettings()).knowledge_levels);
-              if (change.next.knowledge?.levels.some((id) => !levels.some((l) => l.id === id)))
+              if (change.next.knowledge?.levels?.some((id) => !levels.some((l) => l.id === id)))
                 throw new SettingsError('Unknown knowledge level. Check settings install show.');
             } finally {
               await system.close();

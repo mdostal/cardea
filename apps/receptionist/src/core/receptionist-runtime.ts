@@ -192,6 +192,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
     };
 
+    const elevationSecretOwner = {
+      id: 'knowledge.elevation',
+      secrets: [{ name: 'PASSPHRASE', required: false, purpose: 'in-call knowledge elevation passphrase' }],
+    } as unknown as Parameters<typeof runtime.access.secretsFor>[1];
     // What no reply may carry: every protected value of the adapters this receptionist uses, and
     // the names of its model. Read again as each session starts, so a rotated key is covered.
     let secrets: string[] = [];
@@ -218,7 +222,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
       const passphraseValue = (
         await runtime.access
-          .secretsFor(slug, { id: 'knowledge.elevation', secrets: [{ name: 'PASSPHRASE', required: false }] })
+          .secretsFor(slug, elevationSecretOwner)
           .get('PASSPHRASE')
       )?.reveal();
       if (passphraseValue !== undefined && passphraseValue !== '') held.push(passphraseValue);
@@ -427,10 +431,6 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
     /** The keypad filter of each live call, so that what it holds is published covered. */
     const filters = new Map<string, PairingFilter>();
     const elevationFilters = new Map<string, ElevationFilter>();
-    const elevationSecretOwner = {
-      id: 'knowledge.elevation',
-      secrets: [{ name: 'PASSPHRASE', required: false }],
-    } as const;
     const { pairing } = deps;
 
     let nextId = 0;
@@ -524,7 +524,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
               },
             }),
         elevation: async ({ sessionId, contact, internalCall }) => {
-          const doc = await deps.settings.document(store);
+          const doc = (await deps.settings.document(store)) as {
+            knowledge?: Parameters<typeof elevationOf>[0]['knowledge'];
+          };
           const settings = elevationOf(doc);
           if (!settings.passphrase && !settings.internal_call) return undefined;
           const filter = createElevationFilter({

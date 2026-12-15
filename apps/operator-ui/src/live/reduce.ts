@@ -54,14 +54,7 @@ const MEETING_RUNTIME = 'meeting';
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
 export type EventLineKind =
-  | 'decision'
-  | 'verdict'
-  | 'forward'
-  | 'forward_result'
-  | 'recording'
-  | 'takeover'
-  | 'memory'
-  | 'elevation';
+  'decision' | 'verdict' | 'forward' | 'forward_result' | 'recording' | 'takeover' | 'memory' | 'elevation';
 
 /** An inline event line. `code` and `detail` are trusted enums; `text.ts` turns them into words. */
 export interface EventLine {

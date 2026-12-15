@@ -57,7 +57,7 @@ export interface ElevationFilter {
   spokeLast(): boolean;
 }
 
-const SPOKEN_PREFIX = /^(?:passphrase|access\s+code|secret\s+code|unlock\s+code|code)\s*[:\-]?\s+(.+)$/i;
+const SPOKEN_PREFIX = /^(?:passphrase|access\s+code|secret\s+code|unlock\s+code|code)\s*[:-]?\s+(.+)$/i;
 
 function normalise(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
