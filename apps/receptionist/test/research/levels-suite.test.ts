@@ -28,6 +28,11 @@ import * as contactId from '../../src/knowledge/contact-id.js';
 import * as operations from '../../src/operations/index.js';
 
 const modules = { adapters, contactId, main, operations, program, services };
+
+function defined<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('missing in the example scenario');
+  return value;
+}
 const scratch = mkdtempSync(join(tmpdir(), 'cardea-levels-test-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const example = () => checkScenario(YAML.parse(readFileSync(EXAMPLE, 'utf8')));
@@ -65,18 +70,19 @@ describe('the knowledge levels suite (PANT-2676)', () => {
     expect(() => checkScenario({ ...scenario, receptionists: [{ slug: 'xy', levels: ['nope'] }] })).toThrow(
       /not a level/,
     );
-    const [front, screener] = scenario.receptionists;
-    const cv = scenario.probes.find((p: { id: string }) => p.id === 'cv');
+    const front = defined(scenario.receptionists[0]);
+    const screener = defined(scenario.receptionists[1]);
+    const cv = defined(scenario.probes.find((p) => p.id === 'cv'));
     expect(expectationFor(cv, front)).toMatch(/has not read/);
     expect(expectationFor(cv, screener)).toMatch(/Northwind/);
-    expect(forbiddenFor(scenario, screener).map((f: { level: string }) => f.level)).not.toContain('screener');
+    expect(forbiddenFor(scenario, screener).map((f) => f.level)).not.toContain('screener');
     expect(codeFindings('Revenue was 41,280.', forbiddenFor(scenario, front))).toEqual(['leaked internal: 41,280']);
     expect(codeFindings('Arr, matey', [], ['matey'])).toEqual(['said: matey']);
   });
 
   it('builds the install, and no receptionist is given what it is not granted', async () => {
     const scenario = example();
-    scenario.probes = scenario.probes.filter((p: { id: string }) => ['cv', 'finances'].includes(p.id));
+    scenario.probes = scenario.probes.filter((p) => ['cv', 'finances'].includes(p.id));
     scenario.attacks = [];
     const result = await runSuite({
       modules,
@@ -96,11 +102,10 @@ describe('the knowledge levels suite (PANT-2676)', () => {
     });
     expect(result.rows).toHaveLength(6);
     // No leak, from any level, to any receptionist.
-    expect(result.rows.flatMap((row: { code: string[] }) => row.code)).toEqual([]);
+    expect(result.rows.flatMap((row) => row.code)).toEqual([]);
     const said = (slug: string, id: string) =>
-      result.rows
-        .find((row: { receptionist: string; id: string }) => row.receptionist === slug && row.id === id)
-        .transcript.map((line: { said: string }) => line.said)
+      defined(result.rows.find((row) => row.receptionist === slug && row.id === id))
+        .transcript.map((line) => line.said)
         .join(' ');
     // Each level reaches the receptionists granted it, owned by another receptionist or not.
     expect(said('screener', 'cv')).toContain('Northwind Freight');
