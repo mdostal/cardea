@@ -3,7 +3,7 @@ import { createBookingSession } from '../../src/booking/index.js';
 import { createNoticeDispatcher, NOTICE_SUMMARY_MAX } from '../../src/channels/notices.js';
 import { TEXT_LINES } from '../../src/channels/text/lines.js';
 import { BookingError } from '../../src/contracts/booking.js';
-import { bookingNoticeFindings } from '../../src/core/service-view.js';
+import { bookingNoticeFindings } from '../../src/core/channels-services.js';
 import { createEventBus } from '../../src/events/index.js';
 import { bookingOf } from '../../src/settings/schema.js';
 import { channelsHome } from '../channels/harness.js';

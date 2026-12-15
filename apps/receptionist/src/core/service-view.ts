@@ -6,44 +6,13 @@ import type { DoctorFinding } from '@cardea/conversation';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import type { ChannelRow, OperationServices, ReceptionistStatus } from '../operations/types.js';
-import { bookingOf } from '../settings/schema.js';
-import { receptionistSettings } from '../settings/service.js';
-import type { Slug } from '../store/slug.js';
-import { isInitialised } from './init.js';
-import { receptionistStatus } from './status.js';
+import { bookingNoticeFindings } from './channels-services.js';
 
 /** How long a command waits for the service before it shows what it knows by itself. */
 const ANSWER_MS = 5_000;
 const NO_ANSWER = 'the running service did not answer';
 
 type ChannelStates = NonNullable<ReceptionistStatus['channels']>;
-
-// A configured channel can be down, serving guests, or missing its notice destination.
-// Only the running service can report that an operator channel actually has notify.
-export async function bookingNoticeFindings(
-  home: HomePath,
-  rows: readonly { slug: string; channels?: ChannelStates }[],
-): Promise<DoctorFinding[]> {
-  if (!isInitialised(home)) return [];
-  const findings: DoctorFinding[] = [];
-  for (const { slug, state } of await receptionistStatus(home)) {
-    if (
-      state !== 'ready' ||
-      rows.find((row) => row.slug === slug)?.channels?.some((c) => c.state === 'running' && c.notify)
-    )
-      continue;
-    const stored = await receptionistSettings(home, slug as Slug);
-    if (!stored.ok) continue;
-    const booking = bookingOf(stored.settings.document);
-    if (booking.mode === 'off' || !booking.event_type) continue;
-    findings.push({
-      level: 'warn',
-      message: `${slug}: held bookings will wait unseen because no operator channel is running with notices.`,
-      fix: `Check cardea booking list ${slug} and connect an operator_only channel with a notice destination.`,
-    });
-  }
-  return findings;
-}
 
 /** What `doctor` says of each connected channel of the running service. */
 export function channelFindings(

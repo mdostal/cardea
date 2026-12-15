@@ -74,7 +74,7 @@ import {
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
 import { createBookingServices } from './booking.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
-import { createChannelsServices } from './channels-services.js';
+import { bookingNoticeFindings, createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
 import { createContactLinksServices } from './contact-links.js';
@@ -97,7 +97,7 @@ import { createLiveMeetings } from './meetings-live.js';
 import { createLiveMemory } from './memory.js';
 import { createPairingSide } from './pairing-side.js';
 import type { StoredSettingsAccess } from './receptionist-runtime.js';
-import { bookingNoticeFindings, channelFindings } from './service-view.js';
+import { channelFindings } from './service-view.js';
 import { runStartHooks, type StartHook, type StartHookContext, startHooks } from './start-hooks.js';
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
