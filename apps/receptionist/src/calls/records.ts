@@ -72,6 +72,24 @@ export interface StoredTurn {
   speaker?: string;
 }
 
+/** Operator rating of a finished call or meeting (s7-call-review, D63). */
+export const CALL_REVIEW_RATINGS = ['good', 'needs_work'] as const;
+export type CallReviewRating = (typeof CALL_REVIEW_RATINGS)[number];
+
+/** Closed tag set for call reviews (s7-call-review, D63). */
+export const CALL_REVIEW_TAGS = ['pitch', 'booking', 'memory', 'tone'] as const;
+export type CallReviewTag = (typeof CALL_REVIEW_TAGS)[number];
+
+/** One operator review attached to a finished call or meeting. */
+export interface StoredCallReview {
+  callId: string;
+  rating: CallReviewRating;
+  note: string;
+  tags: readonly CallReviewTag[];
+  reviewedAt: string;
+  updatedAt: string;
+}
+
 /** One receptionist's calls and messages, read from its own database file only (D10). */
 export interface CallRecordsAccess {
   listMessages(opts: { unreadOnly: boolean; limit: number }): Promise<StoredMessage[]>;
@@ -87,4 +105,17 @@ export interface CallRecordsAccess {
   getCall(id: string): Promise<{ call: StoredCall; turns: StoredTurn[] } | undefined>;
   /** The kept conversation events of a call with `seq > afterSeq`, oldest first; undefined when no such call. */
   listEvents(callId: string, afterSeq: number, limit: number): Promise<CallEvent[] | undefined>;
+  /** Stores or updates the operator review for a finished call; undefined when no such call exists. */
+  reviewCall(
+    callId: string,
+    review: { rating: CallReviewRating; note: string; tags: readonly CallReviewTag[]; at: string },
+  ): Promise<StoredCallReview | undefined>;
+  /** Returns the review for one call, or undefined when the call has not been reviewed. */
+  getReview(callId: string): Promise<StoredCallReview | undefined>;
+  /** Lists call reviews, newest first, optionally filtered by rating and/or tag. */
+  listReviews(opts: {
+    rating?: CallReviewRating;
+    tag?: CallReviewTag;
+    limit: number;
+  }): Promise<StoredCallReview[]>;
 }
