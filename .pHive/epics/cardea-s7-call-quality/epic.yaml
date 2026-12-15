@@ -1,0 +1,28 @@
+name: cardea-s7-call-quality
+title: 'Its calls get better: compared with Circleback, reviewed, and turned into tests'
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s2-meetings
+version_bump: minor
+decisions:
+- D27
+- D38
+- D59
+- D63
+done_when: After a meeting both recorded, the operator sees Cardea's notes beside Circleback's with what Cardea missed, and
+  can turn a reviewed call into a test case.
+tracks:
+  Q:
+    name: Quality
+    stories:
+    - s7-circleback-compare
+    - s7-call-review
+critical_path:
+- s7-circleback-compare
+grill:
+- challenge: Why poll and not use Circleback's webhook?
+  answer: A webhook needs a public address and has no retries; asking for an hour after the meeting works on this machine
+    alone.
+deferred:
+- 'Replacing Circleback: once the comparisons show Cardea is as good, the operator decides.'

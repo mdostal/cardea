@@ -1,0 +1,50 @@
+name: cardea-s6-mail-and-sellers
+title: 'It answers the mail and the sellers: booking notices, replies that wait, Gmail, the standing offer, LinkedIn paste'
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s4-daily-use
+version_bump: minor
+decisions:
+- D38
+- D41
+- D54
+- D55
+- D60
+- D61
+- D62
+- D64
+done_when: A cold pitch in the operator's Gmail gets a draft that holds the operator's standing offer and nothing more, the
+  operator sends it from Gmail, and a held booking reaches the operator as a notice.
+tracks:
+  B:
+    name: Bookings
+    stories:
+    - s6-booking-notice
+  R:
+    name: Replies
+    stories:
+    - s6-replies-that-wait
+    - s6-gmail
+    - s6-linkedin-paste
+    - s6-who-else-is-talking
+  S:
+    name: Sellers
+    stories:
+    - s6-pitch-or-chance
+critical_path:
+- s6-replies-that-wait
+- s6-gmail
+- s6-pitch-or-chance
+grill:
+- challenge: Why drafts and not sending?
+  answer: Mail is the widest door for hidden instructions and the first replies have to prove themselves; sending is a later
+    setting (D41).
+- challenge: Could the receptionist promise a share the operator did not offer?
+  answer: It may only repeat the operator's words; a reply with a number not in them is refused in code (S6.30, S6.31).
+- challenge: Why not HeyReach for LinkedIn?
+  answer: D60 keeps Cardea separate from the outreach of other products, and LinkedIn forbids automation; paste and send carries
+    no risk to the account.
+deferred:
+- Sending mail from Cardea (needs the send scope and a person in the terminal)
+- Other mail providers over IMAP and SMTP (contributors)

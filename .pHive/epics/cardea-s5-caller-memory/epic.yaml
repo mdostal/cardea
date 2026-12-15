@@ -24,14 +24,14 @@ grill:
   - {challenge: "A caller could plant instructions in memory.", answer: "Memory reaches the model only as data (D38, D42), and m6-caller-card tests exactly that."}
   - {challenge: "Building it into Cardea is wasted once Mnemosyne is the memory.", answer: "The card and the per-turn search are behaviour of the receptionist and run on every adapter; only storage and search move."}
 needs_from_mnemosyne:
-  - "A space per client with its own key; today reading and writing need no login on the local port"
+  - "A space per install, with a key per receptionist limited to its levels (D58); today reading and writing need no login on the local port"
   - "Exact records per person; today there is only search"
   - "Forget a person in every layer, with a report; today nothing can be deleted"
   - "Search within one person, on a local Qdrant; today the index is in Qdrant Cloud"
   - "Links between people, companies, files and conversations, for the operator to see"
 operator_questions:
-  - {id: Q1, question: "Does each receptionist get its own walled-off space in Mnemosyne?", recommended: "Yes. Decided: pending"}
-  - {id: Q2, question: "May what callers say be stored in Qdrant Cloud, or only on your machine?", recommended: "Only on your machine. Decided: pending"}
+  - {id: Q1, question: "Does each receptionist get its own walled-off space in Mnemosyne?", recommended: "Yes. Decided 2026-12-15 (D58): the wall is the install, with knowledge levels inside it"}
+  - {id: Q2, question: "May what callers say be stored in Qdrant Cloud, or only on your machine?", recommended: "Only on your machine. Decided 2026-12-15 (D59): this machine first, a remote store chosen in the wizard later"}
 deferred:
   - "Plugins that use whole conversations (call back, routing, note taker): after this epic"
   - "mem0 or Hindsight as a layer in Mnemosyne, if the bench shows that it is worth its service"

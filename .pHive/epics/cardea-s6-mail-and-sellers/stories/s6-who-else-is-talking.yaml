@@ -1,0 +1,38 @@
+id: s6-who-else-is-talking
+epic: cardea-s6-mail-and-sellers
+title: Stay out of conversations another tool is running
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s6-gmail
+wave: S6-W3
+action_id: S6-06
+description: |
+  WHAT. Before Cardea answers a mail or LinkedIn thread, it asks the outreach tools the operator connected whether that person is in one of their campaigns, and stays out if yes or unknown. WHY. D54 and D60: Cardea never touches a conversation another tool runs. The operator's other products use Instantly and HeyReach, and the operator can give keys that only read.
+
+  IN SCOPE.
+  - A capability `outreach_check` with adapters `outreach_check.instantly` and `outreach_check.heyreach`, keys from the wizard, read only.
+  - A local list other products can write (`outreach mark|unmark` on the CLI, the API and MCP) for tools without an interface.
+  - Answers are cached for a few minutes. An error or timeout means stay out.
+  - A thread Cardea stays out of shows why in the operator UI.
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S6.50 — Given a person in a campaign of a fake tool, When their mail arrives, Then no draft is written and the reason is
+  shown. Test: `apps/receptionist/test/adapters/outreach-check.test.ts`'
+- 'S6.51 — Given a tool that does not answer, When mail arrives, Then Cardea stays out. Test: `apps/receptionist/test/adapters/outreach-check.test.ts`'
+- 'S6.52 — Given the keys, When they are stored, Then they are only in the secret store. Test: `apps/receptionist/test/adapters/outreach-check.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/capabilities.ts
+  - apps/receptionist/src/adapters/index.ts
+  - apps/receptionist/test/adapters/adapters-cli.test.ts
+design_decisions:
+- Asking the tool is more reliable than guessing from the mail.
+risks:
+- A new capability changes the capability counts in the adapter tests; update them in the same pull request.
+references:
+- docs/research/linkedin-gmail-channels.md (Staying out of another tool's conversations)
