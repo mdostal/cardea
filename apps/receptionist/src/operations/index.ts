@@ -23,6 +23,7 @@ import {
   channelsDisconnectOperation,
   channelsListOperation,
 } from './ops/channels.js';
+import { CHARACTER_OPERATIONS } from './ops/character.js';
 import { CONTACTS_OPERATIONS } from './ops/contacts.js';
 import { CONTACTS_CARD_OPERATIONS } from './ops/contacts-card.js';
 import { contactsImportOperation } from './ops/contacts-import.js';
@@ -136,6 +137,7 @@ export const ALL_OPERATIONS = [
   ...MEMORY_CARDS_OPERATIONS,
   ...MEETINGS_OPERATIONS,
   ...BOOKING_OPERATIONS,
+  ...CHARACTER_OPERATIONS,
   ...REPLIES_OPERATIONS,
   linkedinPasteOperation,
   linkedinMarkSentOperation,

@@ -17,6 +17,7 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'embeddings',
   'notes_source',
   'storage',
+  'character',
 ] as const);
 
 export type ApplicationCapabilityId = (typeof APPLICATION_CAPABILITY_IDS)[number];

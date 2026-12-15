@@ -12,6 +12,15 @@ export interface ReceptionistPersona {
   bio?: string;
 }
 
+/** Optional character persona imported from a character folder (operator settings only, D65). */
+export interface CharacterPersonaConfig {
+  role?: string;
+  tone?: string;
+  bio?: string;
+  sample_lines?: readonly string[];
+  boundaries?: readonly string[];
+}
+
 /** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
 export const SELLERS_DEFAULT_SIGNS: readonly string[] = Object.freeze([
   'Vague about who they are, or changes when asked',
@@ -42,6 +51,8 @@ export interface SellersConfig {
 export interface ScreeningConfig {
   receptionistName: string;
   persona?: ReceptionistPersona;
+  /** Character persona imported from `<home>/receptionists/<slug>/character/`; receptionist's own role and tone win. */
+  characterPersona?: CharacterPersonaConfig;
   operatorSegments: readonly string[];
   fitCriteria: readonly string[];
   questions: readonly { id: string; ask: string; required: boolean }[];

@@ -659,6 +659,21 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       skipped: { count: 0, rows: [], reasons: {} },
     },
   },
+  'character.import': {
+    input: { slug: 'studio', default: true },
+    output: {
+      receptionist: 'studio',
+      name: 'Doorway',
+      adapter: 'default',
+      source: 'default',
+      fallbacks: [],
+      next: 'cardea character show studio',
+    },
+  },
+  'character.remove': {
+    input: { slug: 'studio' },
+    output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
+  },
 };
 
 describe('control/audit-via (B6b.10)', () => {

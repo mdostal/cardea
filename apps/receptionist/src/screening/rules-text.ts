@@ -210,12 +210,20 @@ export function fixedRulesText(
  */
 export function operatorBlockText(config: ScreeningConfig): string {
   const list = (items: readonly string[]) => (items.length > 0 ? items.map((item) => `- ${item}`) : ['- (none)']);
+  // Receptionist's own role and tone win over the character's (D65).
+  const role = config.persona?.role ?? config.characterPersona?.role;
+  const tone = config.persona?.tone ?? config.characterPersona?.tone;
+  const bio = config.persona?.bio ?? config.characterPersona?.bio;
+  const sampleLines = config.characterPersona?.sample_lines ?? [];
+  const boundaries = config.characterPersona?.boundaries ?? [];
   const lines = [
     OPERATOR_BLOCK_START,
     `Receptionist: ${config.receptionistName}`,
-    ...(config.persona?.role ? [`Role: ${config.persona.role}`] : []),
-    ...(config.persona?.tone ? [`Tone: ${config.persona.tone}`] : []),
-    ...(config.persona?.bio ? [`Persona: ${config.persona.bio}`] : []),
+    ...(role ? [`Role: ${role}`] : []),
+    ...(tone ? [`Tone: ${tone}`] : []),
+    ...(bio ? [`Persona: ${bio}`] : []),
+    ...(sampleLines.length > 0 ? ['Sample lines:', ...list(sampleLines)] : []),
+    ...(boundaries.length > 0 ? ['Boundaries:', ...list(boundaries)] : []),
     'Who the operator serves:',
     ...list(config.operatorSegments),
     'Fit criteria:',
