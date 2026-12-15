@@ -9,7 +9,6 @@ import {
   isHexColor,
 } from '../../../character/format.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../../character/store.js';
-import type { HomePath } from '../../../home/resolve.js';
 
 export const MEET_CAMERA_WIDTH = 1280;
 export const MEET_CAMERA_HEIGHT = 720;
@@ -56,7 +55,10 @@ export function cameraConfigFromCharacter(
 }
 
 /** Reads the receptionist's installed character and returns its Meet camera payload, or undefined if none. */
-export function loadMeetCameraConfig(home: HomePath, slug: string): MeetCameraConfig | undefined {
+export function loadMeetCameraConfig(
+  home: Parameters<typeof readInstalledCharacter>[0],
+  slug: string,
+): MeetCameraConfig | undefined {
   const imageBytes = new Map<string, Buffer>();
   const character = readInstalledCharacter(home, slug, (id, bytes) => {
     imageBytes.set(id, bytes);
