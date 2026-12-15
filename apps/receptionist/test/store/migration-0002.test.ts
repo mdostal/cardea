@@ -147,6 +147,8 @@ describe('R0.4 forward migrations on an existing home', () => {
       'messages',
       'meta',
       'old_contact_ids',
+      'outreach_marks',
+      'outreach_skips',
       'pairing_attempts',
       'pairing_codes',
       'profile',

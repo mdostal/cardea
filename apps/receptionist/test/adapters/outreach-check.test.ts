@@ -4,9 +4,12 @@ import { Secret } from '@cardea/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
 import { outreachCheck } from '../../src/adapters/outreach-check.js';
 import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
+import { outreachGuard } from '../../src/core/outreach.js';
 import { repliesListOperation } from '../../src/operations/ops/replies.js';
 import { outreachSkips } from '../../src/replies/outreach.js';
+import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
+import { slug } from '../store/fixtures.js';
 import { files, setupHome } from '../wizard/setup-support.js';
 import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
 import { mailRig } from './channel/gmail/rig.js';
@@ -76,12 +79,16 @@ it('S6.52 wizard keeps both keys only in secrets.env and resolves both providers
   );
   vi.stubGlobal('fetch', http);
   const runtime = h.mechanism.open(h.home);
+  const file = await openReceptionistFile(h.home, slug('studio'));
   try {
-    const result = await runtime.resolver.get('studio', 'outreach_check');
-    if (!result.ok) throw new Error('Failed to resolve outreach');
-    expect(await (result.instance as ReturnType<typeof outreachCheck>).check(person)).toBe('campaign');
+    const guard = outreachGuard(runtime, 'studio', file.store, 'channel.gmail');
+    expect(await guard(person, 'thread1')).toBe(true);
+    expect(await outreachSkips(file.store)).toMatchObject([{ reason: 'campaign' }]);
+    expect(http).toHaveBeenCalledTimes(2);
+    expect(await guard(person, 'thread2')).toBe(true);
     expect(http).toHaveBeenCalledTimes(2);
   } finally {
+    await file.close();
     await runtime.close();
   }
 });
