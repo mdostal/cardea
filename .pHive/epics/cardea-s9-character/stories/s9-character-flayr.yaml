@@ -1,7 +1,7 @@
 id: s9-character-flayr
 epic: cardea-s9-character
 title: Import a character made in Flayr
-status: pending
+status: in_review
 complexity: medium
 methodology: bdd
 depends_on:

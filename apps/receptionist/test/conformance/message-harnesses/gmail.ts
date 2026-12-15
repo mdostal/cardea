@@ -10,6 +10,7 @@ export const harness: MessageHarnessFile = {
     let seq = 0;
     const { parts } = gmailChannel(api, storage, settings, {
       audience: () => 'guests',
+      stayOut: async () => false,
       wait: time.wait,
       async settled() {},
       resume() {},

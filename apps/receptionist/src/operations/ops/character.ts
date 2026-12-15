@@ -6,6 +6,11 @@ import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { defaultCharacterDir } from '../../character/default.js';
 import { CHARACTER_STATES, validateCharacterFolder } from '../../character/format.js';
 import { importCharacterFromFolder, readInstalledCharacter, removeInstalledCharacter } from '../../character/store.js';
+import { untrusted } from '../../control/untrusted.js';
+import { characterRefreshOperation } from './character-refresh.js';
+
+export { characterRefreshOperation };
+
 import { OperationError } from '../registry.js';
 import type { Operation } from '../types.js';
 import { slugField } from './fields.js';
@@ -14,9 +19,9 @@ const showInput = z.strictObject({ slug: slugField });
 const showOutput = z.strictObject({
   receptionist: z.string(),
   installed: z.boolean(),
-  name: z.string().nullable(),
+  name: untrusted(z.string(), { source: 'operator' }).nullable(),
   adapter: z.string().nullable(),
-  source: z.string().nullable(),
+  source: untrusted(z.string(), { source: 'operator' }).nullable(),
   states: z.array(z.string()),
   fallbacks: z.array(z.string()),
   defaultBackground: z.string().nullable(),
@@ -63,7 +68,7 @@ export const characterShowOperation: Operation<typeof showInput, typeof showOutp
 const validateInput = z.strictObject({ folder: z.string().min(1).max(1024) });
 const validateOutput = z.strictObject({
   ok: z.boolean(),
-  name: z.string().nullable(),
+  name: untrusted(z.string(), { source: 'operator' }).nullable(),
   states: z.array(z.string()),
   fallbacks: z.array(z.string()),
   defaultBackground: z.string().nullable(),
@@ -209,6 +214,7 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
 };
 
 export const CHARACTER_OPERATIONS = [
+  characterRefreshOperation,
   characterShowOperation,
   characterValidateOperation,
   characterImportOperation,

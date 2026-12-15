@@ -1,11 +1,17 @@
 import { createGmail } from '../../../../src/adapters/channel/gmail/descriptor.js';
 import { TEXT_LIMIT_DEFAULTS } from '../../../../src/channels/text/limits.js';
+import type { OutreachCheck } from '../../../../src/contracts/outreach.js';
 import { mailboxReplies } from '../../../../src/replies/mailbox.js';
+import { stayOut } from '../../../../src/replies/outreach.js';
 import { listHeldReplies } from '../../../../src/replies/store.js';
 import { TEXT_SALT, textRig } from '../../../channels/text/rig.js';
 import { fakeGmail, intervals, settings } from '../../../support/fake-gmail.js';
 
-export async function mailRig(configure?: (fake: ReturnType<typeof fakeGmail>['fake']) => void, overrides = {}) {
+export async function mailRig(
+  configure?: (fake: ReturnType<typeof fakeGmail>['fake']) => void,
+  overrides = {},
+  tool?: OutreachCheck,
+) {
   const rig = await textRig({ channelId: 'channel.gmail' });
   const { fake, scope } = fakeGmail();
   configure?.(fake);
@@ -19,6 +25,7 @@ export async function mailRig(configure?: (fake: ReturnType<typeof fakeGmail>['f
       limits: () => TEXT_LIMIT_DEFAULTS,
       resolveContact: (id) => id,
       audience: () => rig.audience.now,
+      stayOut: (person, thread) => stayOut(rig.store, 'channel.gmail', thread, person, async () => tool),
       mailbox: mailboxReplies(rig.store, 'channel.gmail', 7),
       onError: (e) => void rig.errors.push(e),
     },

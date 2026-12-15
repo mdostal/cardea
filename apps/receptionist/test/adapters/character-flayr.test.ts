@@ -1,0 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { fakeFlayr, install, KEY } from './flayr-fake.js';
+
+it('S9.10 lists two characters by name and installs the selected one', async () => {
+  fakeFlayr();
+  const { read, h, ask, shown, result } = await install();
+  expect(ask.mock.calls.find(([field]) => field.name === 'character.flayr.character_id')?.[0].choices).toEqual([
+    '1. Example One',
+    '2. Example Two',
+  ]);
+  expect(read()).toMatchObject({
+    source: { adapter: 'character.flayr', source: 'two' },
+    manifest: {
+      name: 'Example Desk',
+      persona: { tone: 'warm', bio: 'kind. dry' },
+      voice: { model: 'example-model', voice: 'first', instructions: 'Calm' },
+      palette: { primary: '#123456', accent: '#abcdef' },
+      states: { idle: 'idle.png' },
+      expressions: ['expression-1.png'],
+    },
+  });
+  expect(readFileSync(join(h.home, 'secrets.env'), 'utf8')).toContain(KEY);
+  expect(JSON.stringify([result, shown, read(), await h.settings('studio'), await h.audit('studio')])).not.toContain(
+    KEY,
+  );
+});

@@ -28,6 +28,8 @@ import {
   type TextLimits,
 } from '../settings/schema.js';
 import { storeForScopeStorage } from '../store/storage.js';
+import type { HomeRuntime } from './adapters.js';
+import { outreachGuard } from './outreach.js';
 
 /** `connecting` is a channel that is started and has no connection to its platform: it keeps trying. */
 export type ChannelState = 'running' | 'connecting' | 'failed' | 'not_started';
@@ -70,6 +72,7 @@ export interface ConnectedSettings {
 }
 
 export interface ConnectedChannelsDeps {
+  runtime?(): HomeRuntime;
   slug: string;
   registry: Registry;
   /** The receptionist's `channels` and `text` settings as stored now. */
@@ -227,6 +230,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const scope = await deps.scopeFor(adapter);
       if (adapter.id === 'channel.gmail' && scope.storage) {
         const store = storeForScopeStorage(scope.storage);
+        if (store && deps.runtime) context.stayOut = outreachGuard(deps.runtime(), deps.slug, store, adapter.id);
         if (store) context.mailbox = mailboxReplies(store, adapter.id, (await deps.read()).expireDays ?? 7);
       }
       const instance = await create(scope, settings, context);

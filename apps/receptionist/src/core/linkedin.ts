@@ -13,6 +13,7 @@ import type { HomePath, Slug } from '../store/slug.js';
 import type { Store } from '../store/sqlite.js';
 import type { LiveSide } from './live-side.js';
 import type { AdapterMechanism } from './main.js';
+import { outreachGuard } from './outreach.js';
 import { openReceptionistRuntime } from './receptionist-runtime.js';
 
 // Pasted profiles are claimed. Never raise assurance or read private contact
@@ -99,12 +100,19 @@ export function linkedinService(
             const profile = normaliseProfile(input.profile);
             if (!profile) throw new RefusedOperationError('Expected a LinkedIn profile address.');
             const threadId = deriveContactId(opened.salt, 'linkedin', profile);
+            const check = outreachGuard(runtime, slug, file.store, LINKEDIN);
+            const guard = async () => {
+              if (await check(profile, threadId))
+                throw new RefusedOperationError('Outreach check stopped this reply. See Waiting replies.');
+            };
+            await guard();
             const count = await file.store.get<{ n: number }>(
               "SELECT count(*) AS n FROM held_replies WHERE channel_id=? AND thread_id=? AND state='sent' AND in_reply_to LIKE 'pitch:%'",
               [LINKEDIN, threadId],
             );
             state.kept = count?.n ?? 0;
             const draft = await linkedinPaste(opened.host, opened.salt, input);
+            await guard();
 
             const result = await holdReply(file.store, {
               sessionId: draft.sessionId,

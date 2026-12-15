@@ -238,6 +238,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       statement: { erased: [], notErased: [], summary: '' },
     },
   },
+  'outreach.mark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: true } },
+  'outreach.unmark': { input: { slug: 'studio', person: 'guest@example.com' }, output: { marked: false } },
   'a2a.peers.add': {
     input: { slug: 'studio', label: 'Example agent' },
     output: {
@@ -646,6 +648,18 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio', dry_run: true },
     output: { receptionist: 'studio', dry_run: true, model_calls: 2, updated: 0, failed: 0 },
   },
+  'memory.move': {
+    input: { slug: 'studio', to: 'memory.mnemosyne' },
+    output: {
+      receptionist: 'studio',
+      to: 'memory.mnemosyne',
+      cards_found: 1,
+      cards_copied: 1,
+      conversations_found: 1,
+      conversations_copied: 1,
+      counts_match: true,
+    },
+  },
   'memory.account.import': {
     input: {
       slug: 'studio',
@@ -669,6 +683,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       fallbacks: [],
       next: 'cardea character show studio',
     },
+  },
+  'character.refresh': {
+    input: { slug: 'studio' },
+    output: { receptionist: 'studio', changed: ['voice'] },
   },
   'character.remove': {
     input: { slug: 'studio' },
