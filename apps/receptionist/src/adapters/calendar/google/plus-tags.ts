@@ -58,11 +58,7 @@ export function parsePlusTag(address: string, conciergeAccount: string): string 
 }
 
 /** True when any attendee on `event` carries a plus-tag for `conciergeAccount` matching one of `tags`. */
-export function matchesPlusTag(
-  event: CalendarEvent,
-  conciergeAccount: string,
-  tags: readonly string[],
-): boolean {
+export function matchesPlusTag(event: CalendarEvent, conciergeAccount: string, tags: readonly string[]): boolean {
   const wanted = new Set(tags.map((t) => t.trim().toLowerCase()).filter((t) => t !== ''));
   if (wanted.size === 0) return false;
   return event.attendees.some((attendee) => {

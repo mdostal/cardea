@@ -16,11 +16,7 @@ import {
 } from '../../../contracts/booking.js';
 import { type CalendarErrorReason, CalendarReadError } from '../../../contracts/calendar.js';
 import { fetchIcsFeed } from '../ics-feed/index.js';
-import {
-  GOOGLE_CALENDARS_CREATE_URL,
-  GOOGLE_CALENDARS_URL,
-  GOOGLE_FREEBUSY_URL,
-} from './settings.js';
+import { GOOGLE_CALENDARS_CREATE_URL, GOOGLE_CALENDARS_URL, GOOGLE_FREEBUSY_URL } from './settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from './tokens.js';
 
 export interface GoogleSecondaryCalendar {
