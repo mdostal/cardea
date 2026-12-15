@@ -76,7 +76,10 @@ function Switcher() {
 
   useEffect(() => {
     const first = list?.[0];
-    if (first && (slug === null || !list.some((r) => r.slug === slug))) select(first.slug);
+    if (!first || list.some((r) => r.slug === slug)) return;
+    // A booking notice opens #<receptionist>/<request>. Only select a receptionist this session can see.
+    const linked = /^#([^/]+)\/bk_[^/]+$/.exec(window.location.hash)?.[1];
+    select(list.find((r) => r.slug === linked)?.slug ?? first.slug);
   }, [list, slug, select]);
 
   if (failed) return <StatusLine tone="warn">Receptionists unavailable</StatusLine>;

@@ -51,10 +51,11 @@ export function BookingsSection({ slug }: { slug: string }) {
   const emailFieldId = useId();
 
   // A notice links to a row that arrives after the browser first follows the fragment.
+  const linked = list?.bookings.find(({ id }) => window.location.hash === `#${slug}/${id}`);
+  const anchor = linked && `${slug}/${linked.id}`;
   useEffect(() => {
-    const request = list?.bookings.find(({ id }) => window.location.hash === `#${id}`);
-    if (request) document.getElementById(request.id)?.scrollIntoView();
-  }, [list]);
+    if (anchor) document.getElementById(anchor)?.scrollIntoView();
+  }, [anchor]);
 
   const reload = useCallback(async () => {
     const mine = ++latest.current;
@@ -147,7 +148,7 @@ export function BookingsSection({ slug }: { slug: string }) {
           return (
             <li
               key={booking.id}
-              id={booking.id}
+              id={`${slug}/${booking.id}`}
               className="meeting"
               data-booking={booking.id}
               data-state={booking.state}

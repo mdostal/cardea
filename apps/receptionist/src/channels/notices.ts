@@ -138,7 +138,10 @@ export function createNoticeDispatcher(deps: NoticeDeps): NoticeDispatcher {
     if (!targets.length) return;
     const lines = [`Booking requested at ${request.createdAt}.`, `Slot: ${request.slotStart}`];
     const base = deps.operatorUrl?.();
-    if (base) lines.push(`${base.replace(/\/$/, '')}/ui/meetings#${encodeURIComponent(request.id)}`);
+    if (base)
+      lines.push(
+        `${base.replace(/\/$/, '')}/ui/meetings#${encodeURIComponent(slug)}/${encodeURIComponent(request.id)}`,
+      );
     try {
       if (await deps.includeSummary(slug)) {
         const caller = [request.attendeeName, request.attendeeEmail].filter(Boolean).join(' ');

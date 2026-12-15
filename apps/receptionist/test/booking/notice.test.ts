@@ -80,7 +80,7 @@ async function hold(includeSummary = false, name = 'Alex Example', rejected = fa
 it('S6.01 sends one slot and request link without caller text after confirmation', async () => {
   const { r, request } = await hold();
   expect(r.platform.notices).toEqual([
-    `Booking requested at ${now}.\nSlot: ${slot}\nhttp://127.0.0.1:4100/ui/meetings#${request.id}`,
+    `Booking requested at ${now}.\nSlot: ${slot}\nhttp://127.0.0.1:4100/ui/meetings#${r.slug}/${request.id}`,
   ]);
 });
 
