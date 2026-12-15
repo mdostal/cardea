@@ -14,7 +14,7 @@ const CONTACT: ContactRef = {
 
 function makeState(facts: Record<string, string> = {}): ConversationState {
   return {
-    turn: 2,
+    turns: 2,
     facts,
     ended: false,
   };

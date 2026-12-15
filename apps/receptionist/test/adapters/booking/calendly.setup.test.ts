@@ -135,6 +135,9 @@ describe('booking.calendly setup validation (D4.21)', () => {
 
     const okChecks = await descriptor.doctor({
       scopeId: 'front-desk',
+      displayName: 'Front Desk',
+      dir: '/nonexistent',
+      env: () => undefined,
       hasSecret: async (name) => name === BOOKING_CALENDLY_TOKEN_SECRET,
     });
     expect(okChecks[0]!.level).toBe('ok');
