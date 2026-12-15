@@ -1,7 +1,29 @@
-/// <reference lib="dom" />
-/// <reference lib="dom.asynciterable" />
 import type { Page } from 'playwright-core';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
+
+// These globals exist only inside the serialized page callbacks. Keep the server's Node types intact.
+interface AudioSource {
+  buffer: unknown;
+  connect(destination: unknown): void;
+  start(): void;
+  stop(): void;
+  disconnect(): void;
+  onended: () => void;
+}
+declare const AudioContext: new () => {
+  createMediaStreamDestination(): { stream: { clone(): unknown } };
+  createBufferSource(): AudioSource;
+  resume(): Promise<void>;
+  decodeAudioData(data: ArrayBuffer): Promise<unknown>;
+};
+declare const navigator: { mediaDevices: { getUserMedia(request?: { audio?: unknown }): Promise<unknown> } };
+declare const location: { origin: string };
+declare const window: MeetWindow;
+interface CaptionElement {
+  textContent: string | null;
+  querySelector(selector: string): CaptionElement | null;
+}
+declare const document: CaptionElement & { querySelectorAll(selector: string): ArrayLike<CaptionElement> };
 
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
 export function installVoice() {
@@ -12,7 +34,7 @@ export function installVoice() {
     if (!request?.audio) throw new DOMException('No camera', 'NotFoundError');
     return output.stream.clone();
   };
-  let current: AudioBufferSourceNode | undefined;
+  let current: AudioSource | undefined;
   let generation = 0;
   const stop = () => {
     generation++;
@@ -46,15 +68,16 @@ export function installVoice() {
   });
 }
 
-interface MeetWindow extends Window {
+interface MeetWindow {
+  top: MeetWindow;
   cardeaVoice: { play(encoded: string): Promise<void>; stop(): void };
-  captionIds?: WeakMap<Element, number>;
+  captionIds?: WeakMap<CaptionElement, number>;
   lastId?: number;
 }
 
 // Read only caption rows, never chat, notices or arbitrary live regions.
 export function snapshot() {
-  const state = window as unknown as MeetWindow;
+  const state = window;
   state.captionIds ??= new WeakMap();
   const ids = state.captionIds;
   const captions = Array.from(document.querySelectorAll('.nMcdL, [data-caption-id]'), (row) => {
@@ -115,7 +138,7 @@ export function meetPage(page: Page) {
       if (
         (await guest.isVisible()) ||
         (await signIn.isVisible()) ||
-        !(await page.evaluate(() => Boolean((window as unknown as MeetWindow).cardeaVoice)))
+        !(await page.evaluate(() => Boolean(window.cardeaVoice)))
       )
         return 'sign_in_required';
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
@@ -137,11 +160,8 @@ export function meetPage(page: Page) {
       return page.evaluate(snapshot);
     },
     play: (audio: Uint8Array) =>
-      page.evaluate(
-        (data) => (window as unknown as MeetWindow).cardeaVoice.play(data),
-        Buffer.from(audio).toString('base64'),
-      ),
-    stop: () => page.evaluate(() => (window as unknown as MeetWindow).cardeaVoice.stop()),
+      page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
+    stop: () => page.evaluate(() => window.cardeaVoice.stop()),
     async leave() {
       if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
     },

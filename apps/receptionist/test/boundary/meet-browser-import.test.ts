@@ -25,13 +25,25 @@ describe('the meeting bot behind its adapter (J3.99)', () => {
     // The other one is the memory adapter's own wrapper (M5.55).
     expect(importers.sort()).toEqual([`${HERE}${sep}client.ts`, ['adapters', 'memory', 'mcp', 'client.ts'].join(sep)]);
 
-    // Whatever else the adapter uses is Cardea's own, a schema library or a part of Node that starts nothing.
+    // Only the browser adapter controls Chrome.
+    expect(manifest.dependencies['playwright-core']).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(files.filter(({ uses, file }) => uses.includes('playwright-core') && !file.startsWith(HERE + sep))).toEqual(
+      [],
+    );
     const packages = new Set(
       files
         .filter(({ file }) => file.startsWith(`${HERE}${sep}`))
         .flatMap(({ uses }) => uses.filter((u) => !u.startsWith('.'))),
     );
-    expect([...packages].sort()).toEqual(['@cardea/conversation', CLIENT, 'node:net', 'zod']);
+    expect([...packages].sort()).toEqual([
+      '@cardea/conversation',
+      CLIENT,
+      'node:fs',
+      'node:net',
+      'node:path',
+      'playwright-core',
+      'zod',
+    ]);
     // And nobody but the adapter list reaches into it.
     const inside = files.filter(
       ({ file, uses }) => !file.startsWith(HERE) && uses.some((name) => name.includes('/meet-browser/')),
