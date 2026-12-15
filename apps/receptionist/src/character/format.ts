@@ -1,6 +1,7 @@
 // Character format schema, byte-level image validation and folder validator (s9-character-format, D65-D67).
 // Cardea defines the character format and checks every character against it; it makes no art.
 // Image parsing checks magic bytes, file size and pixel dimensions without rendering SVG or HTML.
+import { createHash } from 'node:crypto';
 import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
@@ -151,6 +152,7 @@ export type CharacterPalette = z.infer<typeof CharacterPaletteSchema>;
 export type SupportedImageFormat = 'png' | 'jpeg' | 'webp';
 
 export interface ValidatedImage {
+  id: string;
   /** Relative path as declared in `character.yaml`. */
   path: string;
   format: SupportedImageFormat;
@@ -382,7 +384,10 @@ export function resolveContainedFile(
 }
 
 /** Validates a character folder on disk: `character.yaml` schema, path containment and image bytes. */
-export function validateCharacterFolder(folder: string): CharacterValidationResult {
+export function validateCharacterFolder(
+  folder: string,
+  onImage?: (id: string, bytes: Buffer) => void,
+): CharacterValidationResult {
   let realRoot: string;
   try {
     realRoot = realpathSync(folder);
@@ -484,7 +489,10 @@ export function validateCharacterFolder(folder: string): CharacterValidationResu
       continue;
     }
 
+    const id = createHash('sha256').update(relPath).update('\0').update(buf).digest('hex');
+    onImage?.(id, buf);
     images.push({
+      id,
       path: relPath,
       format: inspected.format,
       width: inspected.width,

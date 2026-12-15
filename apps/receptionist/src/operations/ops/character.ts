@@ -213,7 +213,10 @@ export const characterRemoveOperation: Operation<typeof removeInput, typeof remo
   },
 };
 
+import { characterGalleryOperation, characterPlaceOperation } from './character-images.js';
 export const CHARACTER_OPERATIONS = [
+  characterGalleryOperation,
+  characterPlaceOperation,
   characterRefreshOperation,
   characterShowOperation,
   characterValidateOperation,
