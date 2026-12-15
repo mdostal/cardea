@@ -82,6 +82,7 @@ describe('contact assurance (B4.35)', () => {
       'memoryPart',
       'normaliseReply',
       'normaliseText',
+      'numbersInText',
       'parseSecretKey',
       'routesViolation',
       'rulesHash',

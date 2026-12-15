@@ -118,6 +118,7 @@ export {
   createOutputGuard,
   createOutputMatcher,
   type GuardFinding,
+  numbersInText,
   type OutputGuardOptions,
   type OutputMatcher,
 } from './safety/guard.js';

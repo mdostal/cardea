@@ -12,6 +12,29 @@ export interface ReceptionistPersona {
   bio?: string;
 }
 
+/** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
+export const SELLERS_DEFAULT_SIGNS: readonly string[] = Object.freeze([
+  'Vague about who they are, or changes when asked',
+  'Could be sent to anyone; names nothing specific to this operator',
+  'Answers a direct question with another offer',
+  'Asks for money, a login, a file, or another app',
+]);
+
+export const SELLERS_STANDING_OFFER_MAX = 600;
+export const SELLERS_SIGNS_MAX = 20;
+export const SELLERS_SIGN_MAX = 200;
+export const SELLERS_KEEP_LIMIT = { default: 6, min: 1, max: 20 } as const;
+
+/** Seller-handling configuration derived from operator settings (`sellers.*`, D62). */
+export interface SellersConfig {
+  /** Editable list of pitch signs. */
+  signs: readonly string[];
+  /** Operator's own standing offer to sellers, at most 600 characters; absent means decline politely. */
+  standingOffer?: string;
+  /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
+  keepLimit: number;
+}
+
 /**
  * One receptionist's screening setup, from operator settings only. Forward
  * targets here are ids and labels; their numbers stay in core.
@@ -25,6 +48,7 @@ export interface ScreeningConfig {
   forwardTargets: readonly { id: string; label: string }[];
   greeting: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
+  sellers?: SellersConfig;
 }
 
 /** The screening behaviour the host plugs into the engine. */

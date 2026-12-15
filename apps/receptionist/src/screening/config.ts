@@ -4,7 +4,17 @@
 // stay in core (`numbersOf`); the rules text sees target ids and labels only.
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
-import type { ScreeningConfig } from '../contracts/index.js';
+import {
+  type ScreeningConfig,
+  SELLERS_DEFAULT_SIGNS,
+  SELLERS_KEEP_LIMIT,
+  SELLERS_SIGN_MAX,
+  SELLERS_SIGNS_MAX,
+  SELLERS_STANDING_OFFER_MAX,
+} from '../contracts/index.js';
+
+/** Default tone for a receptionist's persona (D62, s6-pitch-or-chance): a setting default, not code in rules. */
+export const DEFAULT_PERSONA_TONE = "warm, direct and firm about the operator's time";
 
 /** Caps on the operator's screening fields, in characters unless stated. */
 export const SCREENING_CAPS = Object.freeze({
@@ -97,8 +107,22 @@ const ClosingLinesSchema = z.strictObject({
 
 const PersonaSchema = z.strictObject({
   role: operatorText(SCREENING_CAPS.personaRole).optional(),
-  tone: operatorText(SCREENING_CAPS.personaTone).optional(),
+  tone: operatorText(SCREENING_CAPS.personaTone).default(DEFAULT_PERSONA_TONE),
   bio: operatorText(SCREENING_CAPS.personaBio).optional(),
+});
+
+const SellersConfigSchema = z.strictObject({
+  signs: z
+    .array(operatorText(SELLERS_SIGN_MAX))
+    .max(SELLERS_SIGNS_MAX, `at most ${SELLERS_SIGNS_MAX} signs`)
+    .default(() => [...SELLERS_DEFAULT_SIGNS]),
+  standingOffer: operatorText(SELLERS_STANDING_OFFER_MAX).optional(),
+  keepLimit: z
+    .number()
+    .int()
+    .min(SELLERS_KEEP_LIMIT.min)
+    .max(SELLERS_KEEP_LIMIT.max)
+    .default(SELLERS_KEEP_LIMIT.default),
 });
 
 /** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */
@@ -119,6 +143,7 @@ export const ScreeningConfigSchema = z
       .default([]),
     greeting: operatorText(SCREENING_CAPS.greeting).optional(),
     closingLines: ClosingLinesSchema.default({ ...DEFAULT_CLOSING_LINES }),
+    sellers: SellersConfigSchema.optional(),
   })
   .superRefine((config, ctx) => {
     duplicates(config.questions, 'questions', ctx);
