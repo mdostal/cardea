@@ -6,9 +6,14 @@
 // `recall`, `removeConversation`) and optional `conversationsRemoved` on `ForgetReport`.
 // Adapters without `conversations` keep passing without change.
 //
+// Version note (S8-02): added `MemoryScopeKind` (`'receptionist' | 'install'`), optional
+// `installScope` feature on `MemoryFeatures`, optional `scope` and `sourceReceptionistId` on
+// `MemoryPutOptions`, `MemoryGetOptions`, `MemoryEntry`, `ConversationRecordInput`, and `RecallOptions`.
+// Adapters without `installScope` keep passing without change.
+//
 // Rules every memory adapter keeps:
-// - Memory belongs to one scope (one receptionist). An instance reads and
-//   writes only the scope it was created with.
+// - Memory belongs to one scope (one receptionist, or one install when `scope: 'install'` is used).
+//   An instance reads and writes only the scope it was created with (and its install scope when wired).
 // - A record about a person is keyed on the contact. No method takes or
 //   stores a channel session id: the same contact reached in two sessions, on
 //   two channels, has one memory (B5.23).
@@ -27,6 +32,9 @@ import type { PublicKnowledgeReader } from './public-entry.js';
 
 export type MemoryVisibility = 'public' | 'private';
 
+/** Whether a record belongs to one receptionist or is shared across the install (D58). */
+export type MemoryScopeKind = 'receptionist' | 'install';
+
 /** Where a stored value came from. `operator` is what the operator typed; everything else is text from outside. */
 export type MemoryProvenance = 'operator' | 'transcript' | 'summary' | 'external';
 
@@ -37,6 +45,7 @@ export interface MemoryFeatures {
   readonly erase: boolean;
   readonly export: boolean;
   readonly conversations?: boolean;
+  readonly installScope?: boolean;
 }
 
 /** The writer role passed to `graph(writer)`. Provenance is stamped from the role, never from caller input. */
@@ -144,12 +153,16 @@ export interface ConversationRecordInput {
   readonly startedAt: string;
   readonly channel: string;
   readonly turns: readonly ConversationTurnInput[];
+  /** Receptionist that recorded this conversation, used when `callers.shared_memory` is off. */
+  readonly sourceReceptionistId?: string;
 }
 
 /** Options for `recall`. */
 export interface RecallOptions {
   readonly limit?: number;
   readonly excludeConversation?: string;
+  /** When set, restricts recall to conversations written by this receptionist. */
+  readonly sourceReceptionistId?: string;
 }
 
 /** One passage returned by `recall`: `text` has one line per turn, `Caller: …` or `Assistant: …`. */
@@ -172,10 +185,18 @@ export interface MemoryPutOptions {
   contact?: ContactRef;
   /** Default `external`. */
   provenance?: MemoryProvenance;
+  /** Default `receptionist`. `install` stores in the install-wide scope (D58). */
+  scope?: MemoryScopeKind;
+  /** Receptionist that wrote this record, for per-receptionist filtering when shared memory is off. */
+  sourceReceptionistId?: string;
 }
 
 export interface MemoryGetOptions {
   contact?: ContactRef;
+  /** Default `receptionist`. `install` reads from the install-wide scope (D58). */
+  scope?: MemoryScopeKind;
+  /** When set, returns the record only if it was written by this receptionist. */
+  sourceReceptionistId?: string;
 }
 
 /** One stored record as an adapter reports it. */
@@ -183,6 +204,7 @@ export interface MemoryEntry {
   readonly value: unknown;
   readonly visibility: MemoryVisibility;
   readonly provenance: MemoryProvenance;
+  readonly sourceReceptionistId?: string;
 }
 
 /** The memory of one scope. Values are JSON data. */

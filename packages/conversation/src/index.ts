@@ -98,6 +98,7 @@ export {
   type MemoryProvenance,
   type MemoryPutOptions,
   MemoryRefusedError,
+  type MemoryScopeKind,
   type MemoryVisibility,
   type MemoryWriter,
   mayHoldPrivate,

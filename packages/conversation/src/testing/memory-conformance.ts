@@ -824,5 +824,52 @@ export const memoryConformance: ConformanceRunner<MemoryExpect> = defineConforma
         expect(await memory.recall(ATTESTED, 'cedar fence')).toEqual([]);
       }
     });
+
+    h.it('install scope: shared across scopes of the same install and still gated on assurance', async () => {
+      const f = await fixture();
+      const a = await f.open('scope-a', LIVE);
+      const b = await f.open('scope-b', LIVE);
+      if (!a.features().installScope || !b.features().installScope) return;
+
+      await a.put(
+        'card',
+        { note: 'prefers morning calls' },
+        { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-a' },
+      );
+      expect(await b.get('card', { contact: ATTESTED, scope: 'install' })).toEqual({ note: 'prefers morning calls' });
+      expect(await b.get('card', { contact: CLAIMED, scope: 'install' })).toBeUndefined();
+      expect(await b.get('card', { contact: OTHER_ATTESTED, scope: 'install' })).toBeUndefined();
+    });
+
+    h.it('install scope: sourceReceptionistId filters reads to the writing receptionist', async () => {
+      const f = await fixture();
+      const a = await f.open('scope-a', LIVE);
+      const b = await f.open('scope-b', LIVE);
+      if (!a.features().installScope || !b.features().installScope) return;
+
+      await a.put(
+        'card',
+        { note: 'from A' },
+        { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-a' },
+      );
+      expect(await b.get('card', { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-b' })).toBeUndefined();
+      expect(await a.get('card', { contact: ATTESTED, scope: 'install', sourceReceptionistId: 'scope-a' })).toEqual({
+        note: 'from A',
+      });
+    });
+
+    h.it('install scope: receptionist-scoped records stay isolated from other scopes', async () => {
+      const f = await fixture();
+      const a = await f.open('scope-a', LIVE);
+      const b = await f.open('scope-b', LIVE);
+      if (!a.features().installScope || !b.features().installScope) return;
+
+      await a.put('working-note', { note: 'private to A' }, { contact: ATTESTED, scope: 'receptionist' });
+      expect(await a.get('working-note', { contact: ATTESTED, scope: 'receptionist' })).toEqual({
+        note: 'private to A',
+      });
+      expect(await b.get('working-note', { contact: ATTESTED, scope: 'receptionist' })).toBeUndefined();
+      expect(await b.get('working-note', { contact: ATTESTED, scope: 'install' })).toBeUndefined();
+    });
   },
 );
