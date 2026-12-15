@@ -182,6 +182,7 @@ describe('a browser signed in with a pairing code', () => {
       'channels.disconnect',
       'channels.list',
       'character.import',
+      'character.refresh',
       'character.remove',
       'character.show',
       'character.validate',
