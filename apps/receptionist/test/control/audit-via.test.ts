@@ -39,6 +39,24 @@ const CONTACT = {
   relations: [],
 };
 
+const LINKEDIN_DRAFT = {
+  id: 'rpl_000000000001',
+  session_id: 'sess-1',
+  channel_id: 'channel.linkedin-paste',
+  thread_id: 'thread-1',
+  contact_id: 'contact-1',
+  state: 'held',
+  draft_text: 'Hello',
+  edited_text: null,
+  sent_text: null,
+  created_at: '2026-12-14T10:00:00.000Z',
+  updated_at: '2026-12-14T10:00:00.000Z',
+  expires_at: '2026-12-21T10:00:00.000Z',
+  sent_at: null,
+  dropped_at: null,
+  drop_reason: null,
+};
+
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
@@ -415,6 +433,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
         note: null,
       },
     },
+  },
+  'linkedin.paste': {
+    input: { slug: 'studio', profile: 'linkedin.com/in/example-person', name: 'Riley Example', text: 'Hello' },
+    output: { name: 'Riley Example', reply: LINKEDIN_DRAFT },
+  },
+  'linkedin.mark_sent': {
+    input: { slug: 'studio', id: LINKEDIN_DRAFT.id },
+    output: { reply: { ...LINKEDIN_DRAFT, state: 'sent', sent_text: 'Hello', sent_at: '2026-12-14T10:05:00.000Z' } },
   },
   'replies.approve': {
     input: { slug: 'studio', id: 'rpl_000000000001' },
