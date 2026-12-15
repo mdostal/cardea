@@ -118,6 +118,8 @@ describe('cardea init', () => {
     // The layout: nothing else is left behind (no work directory, no journal files). The check after
     // setup opened the built-in memory, which made that adapter's own directory.
     expect(tree(home)).toEqual([
+      'install',
+      'install/memory.db',
       'instance.db',
       'receptionists',
       join('receptionists', 'studio'),

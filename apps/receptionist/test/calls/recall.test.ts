@@ -151,7 +151,7 @@ describe('M6.23 calls from before this version', () => {
 
     await start(r);
     expect(await found(r)).toEqual(once);
-    expect(await r.store.all('select * from memory_conversations_fts')).toHaveLength(5);
+    expect(await (r.store.installMemory ?? r.store).all('select * from memory_conversations_fts')).toHaveLength(5);
     expect(await found(r, 'claimed')).toEqual([]);
   });
 });

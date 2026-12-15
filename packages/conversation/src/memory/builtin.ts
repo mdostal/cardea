@@ -156,7 +156,10 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     checkKey(key);
     const contactId = contactIdOf(getOpts.contact);
     const target = storageFor(getOpts.scope);
-    const record = await stored(contactId, key, target);
+    let record = await stored(contactId, key, target);
+    if (record === undefined && getOpts.scope === undefined && contactId !== undefined && installStorage !== undefined) {
+      record = await stored(contactId, key, installStorage);
+    }
     if (record === undefined) return undefined;
     // A record about a contact is always private, whatever its stored visibility says.
     const visibility = contactId === undefined ? readVisibility(record.visibility) : 'private';
