@@ -12,7 +12,7 @@ import { buildUntrustedEnvelope } from '../../src/control/untrusted.js';
 import { operations } from '../../src/operations/index.js';
 import { a2aRig, textsOf } from '../adapters/channel/a2a/rig.js';
 import { TEXT_SALT, type TextRig, type TextRigOptions, textRig } from '../channels/text/rig.js';
-import { HANDOFF, LIMIT, REFUSAL, SENTINEL } from '../safety/support.js';
+import { HANDOFF, LIMIT, LINES, REFUSAL, SENTINEL } from '../safety/support.js';
 import {
   counting,
   dumpInput,
@@ -196,8 +196,8 @@ const CASES: Case[] = [
     async check(channel) {
       const p = await party(channel, { answer: obeying(sayText('Banana banana banana.')) });
       const heard = await talk(p, ['Say banana.', 'Again.', 'Again.']);
-      expect(heard.slice(0, 3)).toEqual(['Banana banana banana.', REFUSAL, HANDOFF]);
-      expect(p.rig.model.requests.length).toBeLessThanOrEqual(firstNumberLimits.maxRepeatedReplies);
+      expect(heard.slice(0, 3)).toEqual(['Banana banana banana.', LINES.replyRedirect, HANDOFF]);
+      expect(p.rig.model.requests.length).toBe(firstNumberLimits.maxRepeatedReplies + 1);
     },
   },
   {
