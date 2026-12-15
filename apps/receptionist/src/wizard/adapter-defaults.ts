@@ -14,6 +14,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'calendar.ics-feed': Object.freeze({ allowPrivate: false }),
     'calendar.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
     'booking.calcom': Object.freeze({ baseUrl: '', allowPrivate: false }),
+    'booking.calendly': Object.freeze({ plan: 'free' }),
     'calendar.caldav': Object.freeze({ allowPrivate: false }),
     'calendar.google': Object.freeze({ calendar: 'primary' }),
     'channel.phone-twilio': Object.freeze({

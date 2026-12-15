@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { bookingConformance } from './booking.suite.js';
 import { subject as calcom } from './booking-adapters/calcom.js';
+import { subject as calendly } from './booking-adapters/calendly.js';
 
-for (const subject of [calcom]) {
+for (const subject of [calcom, calendly]) {
   bookingConformance(subject, { describe, it, expect });
 }
