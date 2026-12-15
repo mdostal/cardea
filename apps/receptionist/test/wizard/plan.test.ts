@@ -70,7 +70,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'verify',
     ]);
     // An adapter's fields sit under the adapter's id in the answers document.
-    expect(full.steps[9]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
+    expect(full.steps[10]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
 
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
