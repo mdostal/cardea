@@ -1,0 +1,47 @@
+id: s10-calendar-plus-tags
+epic: cardea-s10-live-meetings
+title: Shared concierge calendar with plus tags per receptionist
+status: pending
+complexity: high
+methodology: bdd
+depends_on: []
+wave: S10-W1
+action_id: S10-04
+ticket: PANT-2686
+description: |
+  WHAT. One Google Calendar OAuth grant on the install's shared concierge account; invitations sent to `<account>+<receptionist>@<domain>` are routed to that receptionist; each receptionist books on its own secondary calendar in that account. Polling uses incremental sync (`syncToken`) every 30 to 60 seconds and joins about a minute before start.
+  WHY. Receptionists must join invitations by themselves and book their own meetings, with two or more receptionists sharing one concierge Google account via plus tags.
+
+  IN SCOPE.
+  - Install-level shared concierge Google Calendar grant (one OAuth grant stored in the secret store, reusable by all receptionists in the install).
+  - Route incoming invitations on the concierge account by matching attendee plus-tag `<account>+<receptionist>@<domain>` (case-insensitive) to the receptionist's slug/alias; invitations without a matching tag are not routed to another receptionist.
+  - Provision or bind one secondary Google Calendar per receptionist inside the shared concierge account so each receptionist's bookings land on its own calendar and free/busy checks only block its own time.
+  - Incremental polling with Google Calendar `syncToken` every 30 to 60 seconds (handling 410 Gone by falling back to a full sync), scheduling meeting join roughly 60 seconds before event start.
+  - Wizard and settings support for configuring the shared concierge account and per-receptionist plus-tag routing, exposed on CLI, API, and MCP (D27, D41, D45).
+  - Update `docs/calendar.md` with the shared concierge plus-tag setup.
+
+  OUT OF SCOPE. Running two live Chrome meetings concurrently (`s10-two-at-once`). Microsoft or Apple calendars (D49).
+
+  SHARED RULES. Text from outside (event titles, descriptions, attendee names and addresses) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. OAuth tokens go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Never commit personal names, real addresses, or real numbers (D60). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-2686-s10-calendar-plus-tags` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S10.12 — Given two receptionists on one install sharing a concierge Google account and two invitations sent to `concierge+alpha@example.com` and `concierge+beta@example.com`, When the calendar sync runs, Then each invitation routes only to its matching receptionist and schedules join ~60 s before start. Test: `apps/receptionist/test/adapters/calendar/google-plus-tags.test.ts`'
+- 'S10.13 — Given a booking created by receptionist `alpha`, When it is written to Google Calendar, Then it appears on `alpha`''s secondary calendar and blocks only `alpha`''s availability, leaving `beta`''s free/busy unaffected. Test: `apps/receptionist/test/adapters/calendar/google-secondary-booking.test.ts`'
+- 'S10.14 — Given an incremental sync loop with `syncToken` polling every 30-60 s, When a second poll runs and when Google returns 410 Gone, Then normal polls pass `syncToken` and a 410 triggers a clean full resync without duplicate joins. Test: `apps/receptionist/test/adapters/calendar/google-sync-token.test.ts`'
+- 'S10.15 — Given `docs/calendar.md`, When `npm run -s docs-check` runs, Then the shared concierge plus-tag setup is documented and checks pass. Test: `npm run -s docs-check`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/calendar/google/
+  - apps/receptionist/src/meetings/sync.ts
+  - apps/receptionist/src/meetings/scheduler.ts
+  - apps/receptionist/src/settings/install.ts
+  - docs/calendar.md
+design_decisions:
+- One OAuth grant at the install level avoids duplicating Google OAuth consent per receptionist while secondary calendars keep each receptionist's bookings isolated.
+- Incremental syncToken polling every 30-60 s meets near-real-time join latency without requiring a public webhook endpoint (D45).
+risks:
+- Google Calendar may strip or normalize plus-tags in some organizer clients; document exact attendee-header matching and log unmatched concierge invites at debug level without PII.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D27, D41, D45, D58, D60)
+- docs/calendar.md

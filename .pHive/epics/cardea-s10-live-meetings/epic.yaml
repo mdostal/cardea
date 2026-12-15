@@ -1,0 +1,54 @@
+name: cardea-s10-live-meetings
+title: 'Live meetings from a real browser: join, per-speaker ears, name pronunciation, shared concierge calendar, and two at once'
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s2-meetings
+version_bump: minor
+decisions:
+- D10
+- D17
+- D27
+- D38
+- D41
+- D43
+- D44
+- D45
+- D46
+- D52
+- D58
+- D60
+done_when: Two receptionists on one install each receive an invitation through the shared concierge calendar's plus tags, join two different live Google Meet calls at the same time from their own real google-chrome-stable windows and kept profiles, hear each participant separately with barge-in and sub-second replies, pronounce operator-configured names as directed, and keep transcripts, memory and knowledge strictly apart.
+tracks:
+  M:
+    name: Meet browser and ears
+    stories:
+    - s10-meet-browser-join
+    - s10-meet-ears
+  S:
+    name: Speech and calendar routing
+    stories:
+    - s10-name-pronunciation
+    - s10-calendar-plus-tags
+  C:
+    name: Concurrency
+    stories:
+    - s10-two-at-once
+critical_path:
+- s10-meet-browser-join
+- s10-meet-ears
+- s10-calendar-plus-tags
+- s10-two-at-once
+grill:
+- challenge: Why replace the joinly container path for Google Meet with a real google-chrome-stable window per receptionist?
+  answer: Containers with Playwright Chromium, --test-type, --no-sandbox, Xvfb, or scripted sign-in are refused by Google Meet's bot check ("You can't join this video call") both as guest and signed in. Established meeting-bot projects (Attendee, Vexa, Recall.ai) run real google-chrome-stable with a window per bot, a kept signed-in profile, minimal flags, and trusted clicks.
+- challenge: Why capture per-speaker WebRTC audio tracks instead of relying on Meet captions?
+  answer: Meet captions introduce roughly 2 seconds of latency from end of speech to reply and lack reliable end-of-turn signals. Tapping each remote RTCPeerConnection audio track into per-speaker PCM for streaming STT targets 500-800 ms replies (under 1.2 s median) and enables barge-in within 300 ms, while keeping captions as fallback.
+- challenge: Could a caller hijack name pronunciation to inject prompt instructions or force embarrassing speech?
+  answer: No (D38). Pronunciation hints are an operator-only setting applied solely to TTS input text, never passed to the LLM as instructions. Callers cannot modify or override them, and an adversarial test case enforces this.
+- challenge: Can one Google account safely serve multiple receptionists' calendars and concurrent meetings?
+  answer: Yes. One Google Calendar OAuth grant on the install's shared concierge account routes invitations addressed to <account>+<receptionist>@ to the matching receptionist, while each receptionist books on its own secondary calendar. Each receptionist runs its own browser process, profile directory, and audio path so transcripts, memory, and knowledge remain isolated (D10, D58).
+deferred:
+- Character camera feed in meetings stays in epic s9 (s9-meeting-camera, PANT-2673).
+- Non-Meet browser platforms (Zoom, Microsoft Teams) behind the real-Chrome joiner.
+- Scaling beyond two concurrent meetings per host (50+ bots per account with pool orchestration).
