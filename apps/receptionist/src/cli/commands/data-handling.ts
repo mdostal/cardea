@@ -12,6 +12,7 @@ import {
   memoryAccountShowOperation,
 } from '../../operations/ops/memory-account.js';
 import { memoryCardsBuildOperation } from '../../operations/ops/memory-cards.js';
+import { memoryMoveOperation } from '../../operations/ops/memory-move.js';
 
 const SLUG = { name: 'slug', field: 'slug', description: 'the receptionist' };
 
@@ -83,6 +84,13 @@ export function registerCommands(program: Command): void {
     name: 'build',
     arguments: [SLUG],
     options: [{ flags: '--dry-run', field: 'dry_run', description: 'show how many model calls it takes; make none' }],
+  });
+  registerOperationCommand(memory, memoryMoveOperation, {
+    name: 'move',
+    arguments: [SLUG],
+    options: [
+      { flags: '--to <adapter>', field: 'to', description: 'target memory adapter (for example memory.mnemosyne)' },
+    ],
   });
   registerOperationCommand(
     group(program, retentionRunOperation, 'How long a receptionist keeps what it stores about callers.'),

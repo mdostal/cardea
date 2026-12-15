@@ -102,6 +102,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "memory.move",
+          "when": "copies caller cards and conversations to another memory adapter",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },

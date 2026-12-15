@@ -104,6 +104,13 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
         state: 'alternative',
         choose: 'cardea settings wizard <slug> memory',
       },
+      {
+        capability: 'memory',
+        adapter: 'memory.mnemosyne',
+        title: 'Mnemosyne',
+        state: 'alternative',
+        choose: 'cardea settings wizard <slug> memory',
+      },
     ]);
 
     // Every adapter of the static list is shown under its own capability.

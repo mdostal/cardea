@@ -210,6 +210,7 @@ describe('a browser signed in with a pairing code', () => {
       'memory.account.show',
       'memory.cards.build',
       'memory.export',
+      'memory.move',
       'numbers.bind',
       'numbers.buy',
       'numbers.search',

@@ -50,6 +50,7 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
     dry_run: false,
   },
   'memory.cards.build': { slug: 'studio', dry_run: false },
+  'memory.move': { slug: 'studio', to: 'memory.mnemosyne' },
 };
 
 const KNOWLEDGE_ENTRY = {
@@ -194,6 +195,17 @@ function makeRecordingRegistry(op: AnyOperation) {
       }
       if (op.name === 'memory.cards.build') {
         return { receptionist: 'studio', dry_run: false, model_calls: 2, updated: 2, failed: 0 };
+      }
+      if (op.name === 'memory.move') {
+        return {
+          receptionist: 'studio',
+          to: 'memory.mnemosyne',
+          cards_found: 1,
+          cards_copied: 1,
+          conversations_found: 1,
+          conversations_copied: 1,
+          counts_match: true,
+        };
       }
       throw new Error(`Add sample output for ${op.name}`);
     },
