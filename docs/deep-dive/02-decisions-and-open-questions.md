@@ -125,6 +125,16 @@
 
 73. **D67 — In meetings the character is on camera and speaks with its own voice (LOCKED 2026-12-15).** joinly (MIT) draws its own logo on the bot's virtual camera. Cardea ships a small layer on the pinned joinly image that draws the character instead: the frame for the conversation's state (listening, thinking, speaking and the expressions), moving with the speech volume, over the chosen background. The change is also offered to joinly upstream. The bot speaks with the character's voice through joinly's Google speech option. The operator UI and the browser talk page show the same character in the same states, live from the event stream (D46).
 
+74. **D68 — Contacts and the pipeline stay in the operator's job-search product for now (LOCKED 2026-12-15).** That product already tracks interviews, projects and clients. It carries the active work, a small outreach version follows, and either is moved into its own product once it grows. Cardea builds no CRM: it keeps each contact's level and the reason for it, shows basic lists of the people waiting at each level, and takes people in and hands them back through its operations (D27, D55).
+
+75. **D69 — Each receptionist shows its own name in meetings (LOCKED 2026-12-15).** All receptionists of an install may share one Workspace account, told apart by plus addresses. In a meeting each one still appears under its own persona name, with the organisation's concierge title beside it. More identities can be added later to separate other areas. How Meet is made to show that name is an implementation choice (guest name, a free identity in the same Workspace, and the camera).
+
+76. **D70 — Every character gets a full profile (LOCKED 2026-12-15).** A receptionist's character is as complete as a public open character: a character sheet, wiki pages, look, voice, expressions per state, layered 2D art and 3D models. It is made elsewhere and imported (D65, D66), always labelled as AI and always an adult. The first roster is a dragon mascot, a realistic AI-generated human, and a third, more assertive persona; their names are set in the install (D60).
+
+77. **D71 — Independent carriers first (LOCKED 2026-12-15).** The operator prefers independent providers to the largest companies. Plivo is the first carrier adapter (about $0.50 a month per US local number, audio streaming included), Twilio stays as an adapter, and a cost-benefit study of independent carriers follows (D40).
+
+78. **D72 — The epic 5 defaults stand (LOCKED 2026-12-15).** The recommended answers that epic 5 (memory and rules) was built on are kept; each can change later as a small story. The operator's job-search product keeps its own memory store with an optional second backend, so Cardea needs no adapter for it.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)
