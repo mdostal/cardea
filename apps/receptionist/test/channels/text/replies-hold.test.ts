@@ -133,7 +133,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
     const held = await replies.hold(home, SLUG, {
       sessionId: 'sess-edit-1',
       channelId: 'channel.gmail',
-      thread: { id: 'thread-2', kind: 'direct' },
+      thread: { id: 'thread-2' },
       inReplyTo: 'msg-2',
       contactId: 'contact-2',
       draftText: 'Original draft reply.',
@@ -174,7 +174,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
     const held = await replies.hold(home, SLUG, {
       sessionId: 'sess-race-1',
       channelId: 'channel.linkedin',
-      thread: { id: 'thread-3', kind: 'direct' },
+      thread: { id: 'thread-3' },
       contactId: 'contact-3',
       draftText: 'Thanks for reaching out.',
       expireDays: 7,
@@ -269,7 +269,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
     const first = await replies.hold(home, SLUG, {
       sessionId: 'sess-one-1',
       channelId: 'channel.gmail',
-      thread: { id: 'thread-4', kind: 'direct' },
+      thread: { id: 'thread-4' },
       contactId: 'contact-4',
       draftText: 'First draft',
       expireDays: 7,
@@ -280,7 +280,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
     const second = await replies.hold(home, SLUG, {
       sessionId: 'sess-one-1',
       channelId: 'channel.gmail',
-      thread: { id: 'thread-4', kind: 'direct' },
+      thread: { id: 'thread-4' },
       contactId: 'contact-4',
       draftText: 'Second draft',
       expireDays: 7,
