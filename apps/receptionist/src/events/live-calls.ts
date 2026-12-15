@@ -18,6 +18,8 @@ export interface LiveCallInfo {
   controls: (typeof SESSION_CONTROLS)[number][];
   /** The caller label as the channel gave it: untrusted text. */
   caller: UntrustedText | null;
+  /** True while the session has unlocked internal knowledge levels (PANT-2677). */
+  elevated: boolean;
   lastSeq: number;
 }
 
@@ -58,6 +60,7 @@ interface SessionState {
   recordingMode: 'audio' | 'transcript_only' | null;
   controls: (typeof SESSION_CONTROLS)[number][];
   caller: UntrustedText | null;
+  elevated: boolean;
   ended: boolean;
 }
 
@@ -89,6 +92,7 @@ export function createLiveCalls(deps: {
         recordingMode: null,
         controls: [],
         caller: null,
+        elevated: false,
         ended: false,
       };
       states.set(event.sessionId, state);
@@ -109,8 +113,13 @@ export function createLiveCalls(deps: {
           if (event.data.to === 'transcript_only') state.recordingMode = 'transcript_only';
           else if (event.data.to === 'recording') state.recordingMode = 'audio';
           break;
+        case 'elevation.state':
+          if (event.data.state === 'elevated') state.elevated = true;
+          else if (event.data.state === 'relocked' || event.data.state === 'locked_out') state.elevated = false;
+          break;
         case 'session.ended':
           state.ended = true;
+          state.elevated = false;
           break;
       }
     }
@@ -145,6 +154,7 @@ export function createLiveCalls(deps: {
           recordingMode: state?.recordingMode ?? null,
           controls: [...(state?.controls ?? [])],
           caller: state?.caller ?? null,
+          elevated: state?.elevated ?? false,
           lastSeq: s.lastSeq,
         };
       });

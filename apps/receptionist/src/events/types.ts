@@ -248,6 +248,17 @@ export const EVENT_SCHEMAS = {
     data: z.strictObject({ reason: z.enum(['late', 'failed']) }),
     untrusted: untrusted({}),
   },
+  'elevation.state': {
+    // In-call knowledge level elevation and re-lock security events (PANT-2677).
+    // Never carries a passphrase or any free text.
+    data: z.strictObject({
+      state: z.enum(['elevated', 'relocked', 'failed', 'locked_out', 'refused']),
+      method: z.enum(['passphrase', 'internal_call', 'outside_party']),
+      attempts: count().optional(),
+      maxAttempts: count().optional(),
+    }),
+    untrusted: untrusted({}),
+  },
   'session.ended': {
     data: z.strictObject({
       outcome: z.enum(['forwarded', 'message_taken', 'ended']),

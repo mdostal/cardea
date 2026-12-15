@@ -110,6 +110,16 @@ export function eventLineText(line: EventLine): string {
       return line.reason === 'late'
         ? 'answered without earlier conversations: the search took too long'
         : 'answered without earlier conversations: the search failed';
+    case 'elevation':
+      if (line.code === 'elevated') {
+        return line.reason === 'internal_call'
+          ? 'elevated: internal call'
+          : 'elevated: passphrase accepted';
+      }
+      if (line.code === 'relocked') return 're-locked: outside party present';
+      if (line.code === 'locked_out') return 'passphrase locked out after too many failed attempts';
+      if (line.code === 'refused') return 'elevation refused: outside party present';
+      return 'passphrase attempt failed';
   }
 }
 
