@@ -46,7 +46,7 @@ import { DEFAULT_MAX_MINUTES, leaveRule } from './behaviour/leave-rules.js';
 import { meetingLeavingLine, meetingOperatorAskedLine } from './behaviour/lines.js';
 import { type MeetingSource, meetingContact } from './contact.js';
 import type { MeetingStorePort, StoredMeetingRunState } from './store-port.js';
-import { startTextSession, type TextSession, type TextSessionTimers } from './text-session.js';
+import { startTextSession, type TextSession, type TextSessionDeps, type TextSessionTimers } from './text-session.js';
 
 /** The default bound on the wait to be let in (`meetings.admit_wait_seconds`). */
 export const DEFAULT_ADMIT_WAIT_SECONDS = 300;
@@ -99,6 +99,7 @@ export interface MeetingRunnerDeps {
   operatorWaitSeconds?: number;
   /** `meetings.max_minutes`. */
   maxMinutes?: number;
+  onSpeech?: TextSessionDeps['onSpeech'];
   /** Told of each fixed line said outside a turn, for the transcript and the event stream. */
   onSaid?: (sessionId: string, line: string) => void;
   /** True while nothing may be said over somebody: an operator is speaking through the receptionist. */
@@ -474,6 +475,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
               contact,
               timers: deps.clock,
               finish: () => finish(first),
+              onSpeech: deps.onSpeech,
               onSaid: said,
               forward: {
                 // This way in cannot ring anybody: the operator is told, and joins by themselves or not.

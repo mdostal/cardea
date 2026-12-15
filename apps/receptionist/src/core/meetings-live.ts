@@ -9,7 +9,7 @@
 import { type ConversationLimits, firstNumberLimits, type Registry } from '@cardea/conversation';
 import type { ConversationHost } from '../contracts/channel.js';
 import type { LeaveReason } from '../contracts/meeting.js';
-import { forwardReports } from '../events/index.js';
+import { forwardReports, runtimeEventSink } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { newOpaqueId } from '../log/audit.js';
 import { createMeetingBehaviour } from '../meetings/behaviour/behaviour.js';
@@ -403,6 +403,7 @@ export function createLiveMeetings(deps: LiveMeetingsDeps): LiveMeetings {
       store: port,
       host,
       events: live.bus,
+      onSpeech: (sessionId, speaker) => runtimeEventSink(live.bus, sessionId)({ type: 'speech', speaker }),
       admitWaitSeconds: settings.admit_wait_seconds,
       operatorWaitSeconds: settings.operator_wait_seconds,
       maxMinutes: settings.max_minutes,

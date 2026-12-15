@@ -416,7 +416,11 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   // The event stream (ui-sse-stream) follows this process's bus: live sessions from the journal,
   // finished calls from the receptionist's own file. It is mounted on the operator listener only.
   const clock = { now: () => Date.now() };
-  const bus = createEventBus({ clock });
+  const hold = Number(env.CARDEA_EXPRESSION_MS);
+  const bus = createEventBus({
+    clock,
+    characterHoldMs: Number.isInteger(hold) && hold >= 100 && hold <= 10000 ? hold : 1200,
+  });
   const journal = createLiveJournal(bus, { ...LIVE_JOURNAL_DEFAULTS, clock });
   // The same bus and journal go to the receptionists that take calls here, so their conversations
   // are what the stream, the live list and the operator's live operations show and act on.

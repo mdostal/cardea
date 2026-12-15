@@ -17,6 +17,7 @@ import { createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, lastConversation } from '../calls/recall-index.js';
 import { type CallFacts, createSqliteOutcomeSink, UNKNOWN_CALL_FACTS } from '../calls/sqlite-store.js';
 import { BOOKING_CAPABILITY } from '../capabilities.js';
+import { createElevationFilter, type ElevationFilter } from '../channels/elevation-filter.js';
 import { createConversationHost, fixedLinesOf, type HostedConversationHost } from '../channels/host.js';
 import type { PhonePairing } from '../channels/pairing.js';
 import { createPairingFilter, type PairingFilter } from '../channels/pairing-filter.js';
@@ -24,7 +25,7 @@ import { readInstalledCharacter } from '../character/store.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import type { ConversationHost, OutcomeSink } from '../contracts/index.js';
-import { composeEvents, type HostEventMeta, recordingReports } from '../events/index.js';
+import { composeEvents, emitSafely, type HostEventMeta, recordingReports } from '../events/index.js';
 import type { HomePath } from '../home/resolve.js';
 import { levelSearchFor, publicKnowledgeFor } from '../knowledge/public-knowledge.js';
 import { writeAudit } from '../log/audit.js';
@@ -42,7 +43,7 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import { bookingOf, mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
+import { bookingOf, elevationOf, mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -191,6 +192,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       }
     };
 
+    const elevationSecretOwner = {
+      id: 'knowledge.elevation',
+      secrets: [{ name: 'PASSPHRASE', required: false, purpose: 'in-call knowledge elevation passphrase' }],
+    } as unknown as Parameters<typeof runtime.access.secretsFor>[1];
     // What no reply may carry: every protected value of the adapters this receptionist uses, and
     // the names of its model. Read again as each session starts, so a rotated key is covered.
     let secrets: string[] = [];
@@ -215,6 +220,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           }
         }
       }
+      const passphraseValue = (await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'))?.reveal();
+      if (passphraseValue !== undefined && passphraseValue !== '') held.push(passphraseValue);
       secrets = held;
       names = internal;
     };
@@ -419,9 +426,16 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
 
     /** The keypad filter of each live call, so that what it holds is published covered. */
     const filters = new Map<string, PairingFilter>();
+    const elevationFilters = new Map<string, ElevationFilter>();
     const { pairing } = deps;
 
     let nextId = 0;
+    const onSignal = (sessionId: string, signal: 'booked' | 'ask_again' | 'refused') => {
+      const bus = deps.live?.bus;
+      const ref = bus?.session(sessionId);
+      if (bus && ref && ref.scopeId === slug)
+        emitSafely(bus, { ...ref, type: 'conversation.signal', data: { signal } });
+    };
     const buildHost = (outcomeSink: OutcomeSink): HostedConversationHost =>
       createConversationHost({
         recording,
@@ -440,7 +454,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
         answers,
         accounts,
         receptionistType: async () => ((await deps.settings.document(store)).type as TypeId) ?? 'incoming-calls',
-        booking: async ({ contact }) => {
+        onSignal,
+        booking: async ({ contact, sessionId }) => {
           if (meeting !== undefined) return undefined; // Nobody in a meeting is vouched for, and several may speak.
           const doc = (await deps.settings.document(store)) as { booking?: Parameters<typeof bookingOf>[0]['booking'] };
           const cfg = bookingOf(doc);
@@ -455,6 +470,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           if (!adapter) return undefined;
           const bookingStore = await openBookingStore(store);
           const session = createBookingSession({
+            onSignal: (signal) => onSignal(sessionId, signal),
             adapter,
             store: bookingStore,
             onRequested: (request) => deps.live?.bookingRequested?.(slug, request),
@@ -511,6 +527,30 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
                 return filter;
               },
             }),
+        elevation: async ({ sessionId, contact, internalCall }) => {
+          const doc = (await deps.settings.document(store)) as {
+            knowledge?: Parameters<typeof elevationOf>[0]['knowledge'];
+          };
+          const settings = elevationOf(doc);
+          if (!settings.passphrase && !settings.internal_call) return undefined;
+          const filter = createElevationFilter({
+            contact,
+            settings,
+            ...(internalCall !== undefined ? { internalCall } : {}),
+            loadPassphrase: () => runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'),
+            onEvent: (data) => {
+              deps.live?.bus.publish({
+                scopeId: slug,
+                sessionId,
+                channel: { id: deps.path.channelId, kind: deps.path.channelKind ?? 'live' },
+                type: 'elevation.state',
+                data,
+              });
+            },
+          });
+          elevationFilters.set(sessionId, filter);
+          return filter;
+        },
         ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
         ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
       });
@@ -538,7 +578,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           clock,
           runtimeId: deps.path.runtimeId,
           opening: deps.path.opening ?? ((line) => line),
-          covered: (sessionId, turn) => filters.get(sessionId)?.mask(turn),
+          covered: (sessionId, turn) =>
+            elevationFilters.get(sessionId)?.mask(turn) ?? filters.get(sessionId)?.mask(turn),
           session: (sessionId, mode) => {
             const begun = started.get(sessionId);
             const kept = sessions.mode(sessionId);

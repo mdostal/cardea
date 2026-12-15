@@ -473,7 +473,17 @@ export const settingsDocument = z.strictObject({
   text: text.optional(),
   notices: notices.optional(),
   identity: identity.optional(),
-  knowledge: z.strictObject({ levels: grants }).optional(),
+  knowledge: z
+    .strictObject({
+      levels: grants.optional(),
+      elevation: z
+        .strictObject({
+          passphrase: flag('knowledge.elevation.passphrase').default(false),
+          internal_call: flag('knowledge.elevation.internal_call').default(false),
+        })
+        .optional(),
+    })
+    .optional(),
   memory: memory.optional(),
   meetings: meetings.optional(),
   booking: booking.optional(),
@@ -484,6 +494,19 @@ export const settingsDocument = z.strictObject({
 export type SettingsDocument = z.infer<typeof settingsDocument>;
 export type AdapterChoice = z.infer<typeof adapterChoice>;
 export type ChannelEntry = z.infer<typeof channelEntry>;
+
+export interface ElevationSettings {
+  passphrase: boolean;
+  internal_call: boolean;
+}
+
+/** Per-receptionist in-call knowledge elevation settings (D56: both off by default). */
+export function elevationOf(document: Pick<SettingsDocument, 'knowledge'>): ElevationSettings {
+  return {
+    passphrase: document.knowledge?.elevation?.passphrase ?? false,
+    internal_call: document.knowledge?.elevation?.internal_call ?? false,
+  };
+}
 
 /** Effective `replies.hold` for a connected channel: its own flag, then receptionist default, then channel default. */
 export function effectiveRepliesHold(

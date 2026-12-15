@@ -684,6 +684,10 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       next: 'cardea character show studio',
     },
   },
+  'character.place': {
+    input: { slug: 'studio', state: 'idle', image: 'a'.repeat(64) },
+    output: { receptionist: 'studio', state: 'idle' },
+  },
   'character.refresh': {
     input: { slug: 'studio' },
     output: { receptionist: 'studio', changed: ['voice'] },

@@ -14,6 +14,7 @@ const LABELS = [
   'LinkedIn',
   'Meetings',
   'Talk',
+  'Character',
   'Settings',
   'Approvals',
 ];
