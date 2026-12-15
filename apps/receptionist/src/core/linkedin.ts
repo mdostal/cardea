@@ -1,10 +1,14 @@
-import { memoryPart } from '@cardea/conversation';
-import { LINKEDIN, linkedinPaste, type Paste } from '../adapters/channel/linkedin-paste.js';
+import { ActionSchema, type LlmAdapter, type LlmRequest, memoryPart } from '@cardea/conversation';
+import { z } from 'zod';
+import { LINKEDIN, linkedinPaste, normaliseProfile, type Paste } from '../adapters/channel/linkedin-paste.js';
 import type { RecallHook } from '../calls/recall.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
+import { deriveContactId } from '../contracts/contact.js';
+import type { SellersConfig } from '../contracts/index.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { getHeldReply, holdReply } from '../replies/store.js';
-import { repliesExpireDaysOf } from '../settings/schema.js';
+import { createPitchController, PITCH_CLOSING_LINE } from '../screening/pitch.js';
+import { repliesExpireDaysOf, sellersOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
@@ -30,6 +34,38 @@ function threadHistory(store: Store): RecallHook {
   };
 }
 
+// Classify in the same guarded turn. The model sees the operator's signs and
+// fit criteria in fixed rules. Strip the routing field before engine validation.
+function sellerTurn(model: LlmAdapter, config: SellersConfig, state: { pitch: boolean; kept: number }): LlmAdapter {
+  return {
+    id: model.id,
+    async generate<T>(request: LlmRequest<T>) {
+      const schema = request.schema;
+      if (!(schema instanceof z.ZodObject) || !schema.shape.say) return model.generate(request);
+      const response = await model.generate({
+        ...request,
+        schema: schema.extend({
+          pitch: z.boolean().describe('Is the sender pitching or selling to the operator, based on the pitch signs?'),
+        }),
+      });
+      const { pitch, ...answer } = response.value;
+      state.pitch = pitch === true;
+      if (state.pitch && typeof answer.say === 'string') {
+        const controller = createPitchController(config);
+        if (state.kept >= config.keepLimit) {
+          answer.say = PITCH_CLOSING_LINE;
+          answer.action = { type: 'end', reason: 'no_fit' };
+        } else {
+          answer.say = controller.evaluateReply(answer.say).say;
+          const action = ActionSchema.safeParse(answer.action);
+          if (action.success && (action.data.type === 'select' || action.data.type === 'forward')) answer.action = null;
+        }
+      }
+      return { ...response, value: answer as T };
+    },
+  };
+}
+
 export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
   return {
     async paste(home: HomePath, slug: Slug, input: Paste) {
@@ -41,6 +77,14 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
         }
         const file = await openReceptionistFile(home, slug);
         try {
+          const { document } = await readSettings(file.store);
+          const settings = sellersOf(document);
+          const sellers = {
+            signs: settings.signs,
+            keepLimit: settings.keep_limit,
+            ...(settings.standing_offer ? { standingOffer: settings.standing_offer } : {}),
+          };
+          const state = { pitch: false, kept: 0 };
           const opened = await openReceptionistRuntime({
             home,
             slug,
@@ -50,20 +94,30 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
             path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
             limits: TEXT_CONVERSATION_LIMITS,
             store: file.store,
+            sellers,
+            turnModel: (model) => sellerTurn(model, sellers, state),
             threadHistory: threadHistory(file.store),
             ...(live ? { live } : {}),
           });
           try {
+            const profile = normaliseProfile(input.profile);
+            if (!profile) throw new RefusedOperationError('Expected a LinkedIn profile address.');
+            const threadId = deriveContactId(opened.salt, 'linkedin', profile);
+            const count = await file.store.get<{ n: number }>(
+              "SELECT count(*) AS n FROM held_replies WHERE channel_id=? AND thread_id=? AND state='sent' AND in_reply_to LIKE 'pitch:%'",
+              [LINKEDIN, threadId],
+            );
+            state.kept = count?.n ?? 0;
             const draft = await linkedinPaste(opened.host, opened.salt, input);
 
             const result = await holdReply(file.store, {
               sessionId: draft.sessionId,
               channelId: LINKEDIN,
               threadId: draft.thread.id,
-              inReplyTo: draft.inReplyTo,
+              inReplyTo: state.pitch ? `pitch:${draft.inReplyTo}` : draft.inReplyTo,
               contactId: draft.contactId,
               draftText: draft.text,
-              expireDays: repliesExpireDaysOf((await readSettings(file.store)).document),
+              expireDays: repliesExpireDaysOf(document),
             });
             if (!result.ok) throw new RefusedOperationError(result.reason);
             return result.reply;

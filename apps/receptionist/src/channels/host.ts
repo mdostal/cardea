@@ -195,8 +195,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
       const policy = makePolicy(
         effective,
-        mentionFirst || bookingSession !== undefined
-          ? { ...answering, mentionFirst, booking: bookingSession !== undefined }
+        mentionFirst || bookingSession !== undefined || config.sellers !== undefined
+          ? { ...answering, mentionFirst, booking: bookingSession !== undefined, sellers: config.sellers !== undefined }
           : answering,
       );
       const rules = policy.rules();

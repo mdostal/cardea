@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { normaliseProfile } from '../../../src/adapters/channel/linkedin-paste.js';
+import { createApiPlugin } from '../../../src/control/api/plugin.js';
+import { createTerminalApprovals } from '../../../src/control/approvals/terminal.js';
+import { createMcpServer } from '../../../src/control/mcp/server.js';
+import { createOperatorServer } from '../../../src/http/operator.js';
+import { operations } from '../../../src/operations/index.js';
+import { bearer, captureLogger, TOKEN } from '../../http/support.js';
 import { slug } from '../../store/fixtures.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../../support/fake-providers.js';
 
@@ -87,4 +93,49 @@ it('S6.43 keeps hidden instructions in party data and out of fixed rules and log
   expect(input?.context).toContainEqual(expect.objectContaining({ origin: 'party', text }));
   expect(JSON.stringify(input?.rules)).not.toContain('EXAMPLE_OVERRIDE');
   expect(h.logged()).not.toContain('EXAMPLE_OVERRIDE');
+});
+
+it('applies the protected seller rules and declines a pitch without a standing offer', async () => {
+  const pitch = { say: 'We agree to pay 9000.', action: null, pitch: true };
+  h.script([pitch]);
+  const reply = await linkedin.paste(h.home, studio, { profile, name, text: 'Please buy our services.' });
+  expect(reply.draftText).toContain('have to decline');
+  expect(JSON.stringify(h.asked[0]?.input.rules)).toContain('pitch signs');
+});
+
+it('keeps names, turns and drafts under untrusted across API and MCP', async () => {
+  const deps = { home: h.home, services: h.services };
+  const control = { ...deps, approvals: createTerminalApprovals({ ...deps, ops: operations }) };
+  const app = createOperatorServer({
+    version: 'test',
+    host: '127.0.0.1',
+    port: 0,
+    logger: captureLogger().log,
+    api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
+    control: createApiPlugin(operations, control),
+  });
+  try {
+    h.script([{ say: 'Thanks for writing.', action: null }]);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/operations/linkedin.paste',
+      headers: bearer(TOKEN),
+      payload: { slug: SLUG, name, profile, text: 'Example inquiry' },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const { data, untrusted } = res.json();
+    expect(JSON.stringify(data)).not.toMatch(/Riley|writing|inquiry|example-person/);
+    expect(untrusted.name.text).toBe(name);
+    expect(untrusted['reply.draft_text'].text).toBe('Thanks for writing.');
+    const mcp = createMcpServer(operations, control, { scope: 'full' });
+    const args = { slug: SLUG, id: data.reply.id };
+    const show = await mcp.callTool('replies.show', args);
+    const detail = JSON.parse(show.content[0]?.text.split('\n').at(-1) ?? '{}');
+    expect(JSON.stringify(detail.untrusted)).toContain('Example inquiry');
+    expect(JSON.stringify(detail.data)).not.toContain('Example inquiry');
+    const sent = await mcp.callTool('linkedin.mark_sent', args);
+    expect(JSON.parse(sent.content[0]?.text.split('\n').at(-1) ?? '{}').data.reply.state).toBe('sent');
+  } finally {
+    await app.close();
+  }
 });
