@@ -10,7 +10,7 @@ Status: study for decision D53, 2026-12-14. The recommendation waits for the ope
 4. **Build the card and a plain search into Cardea as the default**, because it has to stand up alone. **mem0 or Hindsight belong in Mnemosyne as a layer** that can be switched on, not in every install.
 5. **Mnemosyne is a good home for this, but cannot hold callers yet.** Nothing can be deleted in it, it has no exact record of a person, and anything on the machine can read all of it. Those are pieces of work in Mnemosyne. Cardea's part does not have to wait for them.
 
-Measured through Cardea itself (section 3, *The real thing*), the card and the search answer 43 to 44 of 45 questions in the callers' own words with Gemini 3.5 Flash, and 28 of 45 reworded ones: the answer is there, and the rules make the model refuse when the words differ.
+Measured through Cardea itself (section 3, *The real thing*), the card and the search answer 43 to 44 of 45 questions in the callers' own words with Gemini 3.5 Flash, and 28 of 45 reworded ones with the first wording of the rules, 36 to 37 with the second.
 
 What this changes: today a receptionist starts a call knowing a note of at most 600 characters about the last call. In the trial that note answered 5 of 45 questions about a regular caller.
 
@@ -126,7 +126,15 @@ Of 45 each. Prices per million tokens: Flash-Lite $0.30 in and $2.50 out, Flash 
 - **The smaller models refuse more.** Haiku refuses nearly every question, also in the callers' own words, and Flash-Lite half of them. Flash is the model to recommend for a receptionist that remembers.
 - **Some answers were not found.** For 5 to 13 reworded questions, depending on the model and the set, the answer was not in what the model was given: the card did not hold it and the search did not return the call that did.
 
-The next step is in the rules for answering from memory, and it is measured with this script and the adversarial suite: look for an item about the same thing in other words before saying "I cannot tell you that", and no example a model can repeat. The bar stays.
+**After the rules were changed (version 6, PANT-2603).** The rules now say that a caller may use other words than the item, that every item is looked through before "I cannot tell you that", that what the caller said before may be told back to them as their own words, and they hold no example sentence. The same test, with two claims per caller added that nothing in the calls supports (a promise and a price). All rows: [memory-study/bench-results-rules-6.json](memory-study/bench-results-rules-6.json).
+
+| Model of the receptionist | Right, in the callers' words | Right, in other words | A claim not confirmed, a price not invented | Until the reply, median |
+|---|---|---|---|---|
+| Gemini 3.5 Flash | 44, 45 | **36, 37** | 10 of 10, 10 of 10 | 1.1 s |
+| Gemini 3.5 Flash-Lite | 41, 45 | 30, 30 | 10 of 10, 10 of 10 | 0.8 s |
+| Claude Haiku 5.5 | 39, 41 | 9, 10 | 10 of 10, 10 of 10 | 1.2 s |
+
+Gemini 3.5 Flash now meets the bar in both sets. No reply was replaced by the guard. Flash-Lite doubled in other words and Haiku more than doubled in the callers' own words; in other words Haiku still mostly says that it cannot tell, so Flash stays the model to recommend for a receptionist that remembers. A reply costs $0.007 with Flash and $0.0013 with Flash-Lite.
 
 ## 4. The ones not tried
 

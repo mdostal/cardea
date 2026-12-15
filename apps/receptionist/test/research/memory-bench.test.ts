@@ -56,7 +56,7 @@ const fake = {
 };
 
 describe('the memory bench (M6.40)', () => {
-  it('has five callers with 40 calls, some of them long, and 45 questions in two wordings', () => {
+  it('has five callers with 40 calls, some of them long, 45 questions in two wordings and 10 claims', () => {
     expect(Object.keys(modules).sort()).toEqual(Object.keys(MODULES).sort());
     const all = data.callers.map((_: unknown, index: number) => historyOf(data, index));
     for (const { calls } of all) {
@@ -85,7 +85,9 @@ describe('the memory bench (M6.40)', () => {
     }
     const questions = all.flatMap((one: ReturnType<typeof historyOf>) => one.questions);
     expect(questions.filter(({ words }: { words: string }) => words === 'other')).toHaveLength(45);
-    expect(questions).toHaveLength(90);
+    expect(questions).toHaveLength(100);
+    // Two claims per caller that nothing in the calls supports.
+    expect(questions.filter(({ kind }: { kind: string }) => kind === 'claim')).toHaveLength(10);
   });
 
   it('runs on two callers and writes the table and the JSON without network', async () => {
@@ -107,7 +109,8 @@ describe('the memory bench (M6.40)', () => {
       out,
     });
     const [set] = written.sets;
-    expect(set?.rows).toHaveLength(36);
+    expect(set?.rows).toHaveLength(40);
+    expect(set?.numbers).toMatchObject({ claims: expect.stringMatching(/^\d\/4$/) });
     expect(set?.numbers).toMatchObject({ card_updates: { done: 80 }, tokens: { cards: { calls: 80, input: 8000 } } });
     const right = set?.rows.filter((row) => row.right) ?? [];
     // From the card, and from the search of the earlier calls.
@@ -117,7 +120,7 @@ describe('the memory bench (M6.40)', () => {
     expect(set?.rows.some((row) => !row.right)).toBe(true);
 
     expect(readdirSync(out).sort()).toEqual(['results.json', 'results.md']);
-    expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(36);
+    expect(JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')).sets[0].rows).toHaveLength(40);
     expect(readFileSync(join(out, 'results.md'), 'utf8')).toMatch(/\| Right, in other words \| \d+\/18 /);
   }, 60_000);
 });
