@@ -220,11 +220,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           }
         }
       }
-      const passphraseValue = (
-        await runtime.access
-          .secretsFor(slug, elevationSecretOwner)
-          .get('PASSPHRASE')
-      )?.reveal();
+      const passphraseValue = (await runtime.access.secretsFor(slug, elevationSecretOwner).get('PASSPHRASE'))?.reveal();
       if (passphraseValue !== undefined && passphraseValue !== '') held.push(passphraseValue);
       secrets = held;
       names = internal;
