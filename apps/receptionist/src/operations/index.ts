@@ -16,6 +16,7 @@ import {
   callsLiveTakeOperation,
 } from './ops/calls-live.js';
 import { callsRecordingStartOperation, callsRecordingStopOperation } from './ops/calls-recording.js';
+import { callsReviewExportOperation, callsReviewOperation, callsReviewsOperation } from './ops/calls-review.js';
 import {
   channelsAudienceOperation,
   channelsConnectOperation,
@@ -97,6 +98,9 @@ export const ALL_OPERATIONS = [
   callsListOperation,
   callsShowOperation,
   callsCompareOperation,
+  callsReviewOperation,
+  callsReviewsOperation,
+  callsReviewExportOperation,
   callsLiveListOperation,
   callsEventsOperation,
   uiSessionsListOperation,

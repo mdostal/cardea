@@ -29,6 +29,8 @@ const MISSING_FTS5_FIX = 'Use an official Node build that includes SQLite with F
 /** Host-provided SQLite bridge registered by `store/storage.ts` so this adapter never imports `store/`. */
 export interface BuiltinSqliteHost {
   storeForScopeStorage(storage: ScopeStorage): SqlStore | undefined;
+  installMemoryForScopeStorage?(storage: ScopeStorage): SqlStore | undefined;
+  createInstallScopeStorage?(installStore: SqlStore, adapterId: string): ScopeStorage;
   ensureContactSalt(store: SqlStore): Promise<string>;
   hasFts5(): boolean;
 }
@@ -88,12 +90,23 @@ export function createMemoryBuiltinDescriptor(opts: MemoryBuiltinDescriptorOptio
             : undefined;
         const graph = createSqliteGraphStorage(store, contactSalt !== undefined ? { contactSalt } : {});
         await moveKvToGraph(store, graph);
-        const conversations = (await hasTable(store, 'memory_conversations'))
-          ? createSqliteConversationStorage(store)
-          : undefined;
+        const installStore = sqliteHost?.installMemoryForScopeStorage?.(scope.storage);
+        const installStorage =
+          installStore !== undefined && sqliteHost?.createInstallScopeStorage !== undefined
+            ? sqliteHost.createInstallScopeStorage(installStore, MEMORY_BUILTIN_ID)
+            : undefined;
+        const convStore =
+          installStore !== undefined && (await hasTable(installStore, 'memory_conversations'))
+            ? installStore
+            : (await hasTable(store, 'memory_conversations'))
+              ? store
+              : undefined;
+        const conversations =
+          convStore !== undefined ? createSqliteConversationStorage(convStore, { graphDb: store }) : undefined;
         return createBuiltinMemory(scope.storage, {
           graph,
           ...(conversations !== undefined ? { conversations } : {}),
+          ...(installStorage !== undefined ? { installStorage } : {}),
         });
       }
       return createBuiltinMemory(scope.storage, {

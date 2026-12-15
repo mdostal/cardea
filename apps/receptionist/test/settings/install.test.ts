@@ -45,7 +45,7 @@ describe('R0.15 settings: install-level public_base_url (B5.14)', () => {
       expect(refused.err, address).not.toContain('example.com');
     }
     expect((await install('set', 'private_base_url', ADDRESS)).err).toBe(
-      'error: that is not an install-level setting; choose one of: public_base_url, max_concurrent_meetings, storage_adapter, storage_folder\n',
+      'error: that is not an install-level setting; choose one of: public_base_url, max_concurrent_meetings, callers.shared_memory, callers.keep_receptionist, storage_adapter, storage_folder\n',
     );
     expect(await registryFile()).toMatchObject({ settings: [], audit: [] });
 

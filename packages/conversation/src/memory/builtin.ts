@@ -28,6 +28,7 @@ import {
   type MemoryFeatures,
   type MemoryGetOptions,
   MemoryRefusedError,
+  type MemoryScopeKind,
   type MemoryWriter,
   mayHoldPrivate,
   type RecallOptions,
@@ -105,12 +106,18 @@ export interface BuiltinMemoryOptions {
   graph?: GraphStorage;
   /** Optional conversation storage port; when provided, the `conversations` feature is enabled. */
   conversations?: ConversationStorage;
+  /** Optional install-wide storage port; when provided, `scope: 'install'` reads and writes here (D58). */
+  installStorage?: ScopeStorage;
 }
 
-/** The memory of one scope over that scope's storage, with optional graph and conversation storage. */
+/** The memory of one scope over that scope's storage, with optional graph, conversation and install storage. */
 export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryOptions): MemoryCapability {
   const graphStorage = opts?.graph;
   const conversationStorage = opts?.conversations;
+  const installStorage = opts?.installStorage;
+
+  const storageFor = (scope: MemoryScopeKind | undefined): ScopeStorage =>
+    scope === 'install' && installStorage !== undefined ? installStorage : storage;
 
   // Writes run one after another, so two puts cannot interleave on the indexes.
   let writes: Promise<void> = Promise.resolve();
@@ -123,33 +130,56 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     return run;
   };
 
-  const readStringList = async (indexKey: string): Promise<string[]> => {
-    const stored = parse(await storage.get(indexKey));
+  const readStringList = async (indexKey: string, target: ScopeStorage = storage): Promise<string[]> => {
+    const stored = parse(await target.get(indexKey));
     return Array.isArray(stored) ? stored.filter((key): key is string => typeof key === 'string') : [];
   };
 
-  const trackContactKey = async (contactId: string, key: string): Promise<void> => {
+  const trackContactKey = async (contactId: string, key: string, target: ScopeStorage = storage): Promise<void> => {
     const indexKey = contactIndexKey(contactId);
-    const list = await readStringList(indexKey);
+    const list = await readStringList(indexKey, target);
     if (!list.includes(key)) {
-      await storage.set(indexKey, JSON.stringify([...list, key]));
+      await target.set(indexKey, JSON.stringify([...list, key]));
     }
   };
 
-  const stored = async (contactId: string | undefined, key: string): Promise<Record<string, unknown> | undefined> => {
-    const record = parse(await storage.get(slot(contactId, key)));
+  const stored = async (
+    contactId: string | undefined,
+    key: string,
+    target: ScopeStorage = storage,
+  ): Promise<Record<string, unknown> | undefined> => {
+    const record = parse(await target.get(slot(contactId, key)));
     return isRecord(record) && 'value' in record ? record : undefined;
   };
 
   const entry = async (key: string, getOpts: MemoryGetOptions = {}): Promise<MemoryEntry | undefined> => {
     checkKey(key);
     const contactId = contactIdOf(getOpts.contact);
-    const record = await stored(contactId, key);
+    const target = storageFor(getOpts.scope);
+    let record = await stored(contactId, key, target);
+    if (
+      record === undefined &&
+      getOpts.scope === undefined &&
+      contactId !== undefined &&
+      installStorage !== undefined
+    ) {
+      record = await stored(contactId, key, installStorage);
+    }
     if (record === undefined) return undefined;
     // A record about a contact is always private, whatever its stored visibility says.
     const visibility = contactId === undefined ? readVisibility(record.visibility) : 'private';
     if (contactId !== undefined && !mayHoldPrivate(getOpts.contact)) return undefined;
-    return Object.freeze({ value: record.value, visibility, provenance: readProvenance(record.provenance) });
+    const sourceReceptionistId =
+      typeof record.sourceReceptionistId === 'string' ? record.sourceReceptionistId : undefined;
+    if (getOpts.sourceReceptionistId !== undefined && sourceReceptionistId !== getOpts.sourceReceptionistId) {
+      return undefined;
+    }
+    return Object.freeze({
+      value: record.value,
+      visibility,
+      provenance: readProvenance(record.provenance),
+      ...(sourceReceptionistId !== undefined ? { sourceReceptionistId } : {}),
+    });
   };
 
   const publicEntries = async (): Promise<readonly PublicEntry[]> => {
@@ -230,6 +260,7 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     erase: graphStorage !== undefined,
     export: graphStorage !== undefined,
     conversations: conversationStorage !== undefined,
+    ...(installStorage !== undefined ? { installScope: true } : {}),
   });
 
   const makeGraph = (writer: MemoryWriter): KnowledgeGraph => {
@@ -413,6 +444,16 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
             if (kvKeys.length > 0) {
               await storage.delete(contactIndexKey(contactId));
             }
+            if (installStorage !== undefined) {
+              const installKeys = await readStringList(contactIndexKey(contactId), installStorage);
+              for (const key of installKeys) {
+                await installStorage.delete(slot(contactId, key));
+                recordsRemoved++;
+              }
+              if (installKeys.length > 0) {
+                await installStorage.delete(contactIndexKey(contactId));
+              }
+            }
             const conversationsRemoved =
               conversationStorage !== undefined ? await conversationStorage.forgetConversations(contactId) : undefined;
             return Object.freeze({
@@ -490,13 +531,29 @@ export function createBuiltinMemory(storage: ScopeStorage, opts?: BuiltinMemoryO
     async put(key, value, putOpts) {
       const { json, contactId, visibility, provenance } = checkPut(key, value, putOpts);
       const parsedValue: unknown = JSON.parse(json);
+      const target = storageFor(putOpts?.scope);
       await serial(async () => {
-        const before = contactId === undefined ? parsePublicEntry((await stored(undefined, key))?.value) : undefined;
-        await storage.set(slot(contactId, key), JSON.stringify({ v: 1, value: parsedValue, visibility, provenance }));
+        const before =
+          contactId === undefined && target === storage
+            ? parsePublicEntry((await stored(undefined, key))?.value)
+            : undefined;
+        await target.set(
+          slot(contactId, key),
+          JSON.stringify({
+            v: 1,
+            value: parsedValue,
+            visibility,
+            provenance,
+            ...(putOpts?.sourceReceptionistId !== undefined
+              ? { sourceReceptionistId: putOpts.sourceReceptionistId }
+              : {}),
+          }),
+        );
         if (contactId !== undefined) {
-          await trackContactKey(contactId, key);
+          await trackContactKey(contactId, key, target);
           return;
         }
+        if (target !== storage) return;
         const index = await readStringList(PUBLIC_INDEX);
         const listed = index.includes(key);
         const parsedPublic = visibility === 'public' ? parsePublicEntry(parsedValue) : undefined;

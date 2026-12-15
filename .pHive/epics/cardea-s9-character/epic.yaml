@@ -1,0 +1,51 @@
+name: cardea-s9-character
+title: 'A receptionist with a character: its look, expressions, backgrounds and voice, imported from any maker'
+status: planned
+target_codebase: .
+methodology: bdd
+depends_on_epic: cardea-s2-meetings
+version_bump: minor
+decisions:
+- D8
+- D17
+- D38
+- D41
+- D46
+- D52
+- D65
+- D66
+- D67
+done_when: A receptionist imported from Flayr or from a folder joins a Google Meet showing its character on camera, changing
+  expression with the conversation, and speaks with the character's voice; the operator sees the same character live in the
+  operator UI.
+tracks:
+  C:
+    name: Character
+    stories:
+    - s9-character-format
+    - s9-character-flayr
+    - s9-character-states
+  V:
+    name: Voice and camera
+    stories:
+    - s9-character-voice
+    - s9-meeting-camera
+    - s9-operator-ui-character
+critical_path:
+- s9-character-format
+- s9-character-flayr
+- s9-character-states
+- s9-meeting-camera
+grill:
+- challenge: Why not generate characters inside Cardea?
+  answer: 'D8 and D66: making art and charging for it belong to other products; Cardea sets the format and imports.'
+- challenge: Could a character persona weaken the screening rules?
+  answer: It is capped operator settings text below the fixed rules, the receptionist tone wins, and the adversarial catalogue
+    runs against an imported character (S9.03).
+- challenge: Why patch joinly instead of a separate virtual camera?
+  answer: joinly already draws a camera canvas driven by speech volume; replacing its logo is the smallest change, and it
+    is offered upstream.
+deferred:
+- Animated loops (idle, talking) from a maker's motion library, once a maker exports them in a format Cardea can check.
+- Lip sync beyond the volume-driven movement.
+- 'Other makers'' adapters: anyone can add one against the same format.'

@@ -11,6 +11,8 @@ import { SettingsError } from './schema.js';
 export const INSTALL_KEYS = [
   'public_base_url',
   'max_concurrent_meetings',
+  'callers.shared_memory',
+  'callers.keep_receptionist',
   'storage_adapter',
   'storage_folder',
 ] as const;
@@ -28,6 +30,11 @@ export interface InstallDocument {
   public_base_url?: string;
   /** Maximum simultaneous meetings across all receptionists in this install. */
   max_concurrent_meetings?: number;
+  /** Caller memory sharing and receptionist affinity defaults (D58). */
+  callers?: {
+    shared_memory: boolean;
+    keep_receptionist: boolean;
+  };
   /** Install-level storage adapter id (defaults to `storage.local`). */
   storage_adapter?: string;
   /** Folder path when `storage_adapter` is `storage.folder`. */
@@ -64,6 +71,12 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     }
     return { key, value: String(n) };
   }
+  if (key === 'callers.shared_memory' || key === 'callers.keep_receptionist') {
+    const trimmed = value.trim().toLowerCase();
+    if (trimmed === 'true' || trimmed === 'on' || trimmed === '1') return { key, value: 'true' };
+    if (trimmed === 'false' || trimmed === 'off' || trimmed === '0') return { key, value: 'false' };
+    throw new SettingsError(`${key} must be true or false`);
+  }
   if (key === 'storage_adapter') {
     const trimmed = value.trim();
     if (!STORAGE_ADAPTER_ID.test(trimmed)) {
@@ -79,6 +92,16 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     return { key, value: trimmed };
   }
   throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
+}
+
+/** Reads `callers.shared_memory` from stored install settings (default true per D58). */
+export function installSharedMemory(stored: Readonly<Record<string, string>>): boolean {
+  return stored['callers.shared_memory'] !== 'false';
+}
+
+/** Reads `callers.keep_receptionist` from stored install settings (default true per D58). */
+export function installKeepReceptionist(stored: Readonly<Record<string, string>>): boolean {
+  return stored['callers.keep_receptionist'] !== 'false';
 }
 
 /** Reads the install-level storage choice from stored install settings, defaulting to `storage.local`. */
@@ -129,7 +152,12 @@ export async function openInstalledRegistry(home: HomePath): Promise<SystemStore
 /** The install-level document as stored. */
 export async function readInstallDocument(registry: SystemStore): Promise<InstallDocument> {
   const stored = await registry.installSettings();
-  const doc: InstallDocument = {};
+  const doc: InstallDocument = {
+    callers: {
+      shared_memory: installSharedMemory(stored),
+      keep_receptionist: installKeepReceptionist(stored),
+    },
+  };
   if (stored.public_base_url !== undefined) doc.public_base_url = stored.public_base_url;
   if (stored.max_concurrent_meetings !== undefined) {
     doc.max_concurrent_meetings = installMaxConcurrentMeetings(stored);

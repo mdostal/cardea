@@ -1,0 +1,45 @@
+id: s9-meeting-camera
+epic: cardea-s9-character
+title: The character is on camera in meetings
+status: pending
+complexity: high
+methodology: bdd
+depends_on:
+- s9-character-format
+- s9-character-states
+wave: S9-W3
+action_id: S9-05
+description: |
+  WHAT. In a meeting joined by the browser bot, the bot's camera shows the character in its current state over the chosen background, moving with the speech volume. WHY. D67. joinly (MIT) draws its own logo on a virtual camera canvas (`joinly/providers/browser/camera_feed.py`); the logo is fixed in its code.
+
+  IN SCOPE.
+  - `docker/meeting-bot/`: a Containerfile `FROM` the pinned joinly image that replaces the logo drawing with frames read from a mounted, read-only character folder, and adds one tool, `set_camera_state`, that picks the frame. The speech volume still drives the glow and a small bounce. The patch is kept as a file with joinly's licence notice.
+  - The printed bot command builds or pulls this image by digest and mounts the receptionist's character folder read-only.
+  - The meet-browser adapter calls `set_camera_state` on each state event; when the bot lacks the tool (plain joinly), the meeting goes on with joinly's logo and the doctor says so.
+  - A draft upstream pull request text for joinly (a configurable camera image) is in the docs; sending it is the operator's call.
+
+  CHARACTER RULES (D65-D67). Cardea defines the character format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits. Imported text (personality, sample lines, boundaries, names) is operator settings: capped, delimited, below the fixed rules, never able to change them, and the receptionist still says it is an automated assistant when sincerely asked (D38, D52). A receptionist's own role and tone win over the character's. Images are checked by their bytes (PNG, JPEG or WebP only, size and pixel limits), stored under the receptionist's own directory, and served only on the operator listener. Changing a receptionist's character needs a person in the terminal (D41).
+
+  SHARED RULES. Text from outside (what a caller or sender said or wrote, a provider's error text, notes from another tool) is data: never model input unless the story says so, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Keys go to the secret store and appear nowhere else. A setting that widens what the receptionist does on its own needs a person in the terminal; over the API or MCP it only creates a pending approval (D41). Every setting and operation is on the CLI, the API and MCP, or has a written exclusion (D27). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
+acceptance_criteria:
+- 'S9.40 — Given the pinned joinly version, When the patch is applied in the image build, Then it applies cleanly and the
+  image''s camera script loads frames from the mounted folder. Test: `scripts/check-meeting-bot-patch` (run by verify, offline
+  against the vendored file)'
+- 'S9.41 — Given the fake bot, When a meeting runs through listening, thinking and speaking, Then `set_camera_state` was called
+  with those states in order. Test: `apps/receptionist/test/adapters/meet-browser-camera.test.ts`'
+- 'S9.42 — Given a bot without the tool, When a meeting runs, Then it completes and the doctor reports the plain camera. Test:
+  `apps/receptionist/test/adapters/meet-browser-camera-fallback.test.ts`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser
+  - docs/meetings.md
+design_decisions:
+- Patch the camera canvas joinly already has, instead of a second video pipeline.
+- Offer the change upstream so the layer can shrink later.
+risks:
+- A joinly release can move the camera code; the patch check fails loudly on the next pin bump.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D67)
+- https://github.com/joinly-ai/joinly

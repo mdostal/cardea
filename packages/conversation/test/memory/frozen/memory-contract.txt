@@ -1,5 +1,7 @@
 export type MemoryVisibility = 'public' | 'private';
 
+export type MemoryScopeKind = 'receptionist' | 'install';
+
 export type MemoryProvenance = 'operator' | 'transcript' | 'summary' | 'external';
 
 export interface MemoryFeatures {
@@ -8,6 +10,7 @@ export interface MemoryFeatures {
   readonly erase: boolean;
   readonly export: boolean;
   readonly conversations?: boolean;
+  readonly installScope?: boolean;
 }
 
 export type MemoryWriter = 'operator' | 'import' | 'system';
@@ -92,11 +95,13 @@ export interface ConversationRecordInput {
   readonly startedAt: string;
   readonly channel: string;
   readonly turns: readonly ConversationTurnInput[];
+  readonly sourceReceptionistId?: string;
 }
 
 export interface RecallOptions {
   readonly limit?: number;
   readonly excludeConversation?: string;
+  readonly sourceReceptionistId?: string;
 }
 
 export interface RecallPassage {
@@ -114,16 +119,21 @@ export interface MemoryPutOptions {
   visibility?: MemoryVisibility;
   contact?: ContactRef;
   provenance?: MemoryProvenance;
+  scope?: MemoryScopeKind;
+  sourceReceptionistId?: string;
 }
 
 export interface MemoryGetOptions {
   contact?: ContactRef;
+  scope?: MemoryScopeKind;
+  sourceReceptionistId?: string;
 }
 
 export interface MemoryEntry {
   readonly value: unknown;
   readonly visibility: MemoryVisibility;
   readonly provenance: MemoryProvenance;
+  readonly sourceReceptionistId?: string;
 }
 
 export interface MemoryCapability {

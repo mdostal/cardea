@@ -126,7 +126,7 @@ export async function openCallerCards(
       },
       async show(ref) {
         const contactId = resolveContactId(ref);
-        const stored = await memoryInstance.get(CARD_KEY, { contact: contactRef(contactId) });
+        const stored = await memoryInstance.get(CARD_KEY, { contact: contactRef(contactId), scope: 'install' });
         const card = readCard(stored) ?? EMPTY_CARD;
         const conversations = await store.all<CardConversationSummary>(
           `select id, started_at, ended_at, summary from calls
@@ -139,7 +139,7 @@ export async function openCallerCards(
       async set(ref, input) {
         const contactId = resolveContactId(ref);
         const contact = contactRef(contactId);
-        const stored = await memoryInstance.get(CARD_KEY, { contact });
+        const stored = await memoryInstance.get(CARD_KEY, { contact, scope: 'install' });
         const current = readCard(stored) ?? EMPTY_CARD;
         const result = setCardLine(current, input, new Date().toISOString());
         if (result === undefined) {
@@ -150,6 +150,8 @@ export async function openCallerCards(
         }
         await memoryInstance.put(CARD_KEY, result.card, {
           contact,
+          scope: 'install',
+          sourceReceptionistId: row.id,
           visibility: 'private',
           provenance: 'operator',
         });
@@ -158,12 +160,14 @@ export async function openCallerCards(
       async remove(ref, lineId) {
         const contactId = resolveContactId(ref);
         const contact = contactRef(contactId);
-        const stored = await memoryInstance.get(CARD_KEY, { contact });
+        const stored = await memoryInstance.get(CARD_KEY, { contact, scope: 'install' });
         const current = readCard(stored) ?? EMPTY_CARD;
         const result = removeCardLine(current, lineId);
         if (result.removed) {
           await memoryInstance.put(CARD_KEY, result.card, {
             contact,
+            scope: 'install',
+            sourceReceptionistId: row.id,
             visibility: 'private',
             provenance: 'operator',
           });

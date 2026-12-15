@@ -19,6 +19,8 @@ import { callsNeedingVectors, chunkTurns, removeConversationVectors, writeConver
 export interface RecallIndexDeps {
   /** The receptionist's own file. */
   store: Store;
+  /** Optional install-wide memory store (`<home>/install/memory.db`, D58). */
+  installMemory?: Store;
   receptionistId: string;
   memory: Omit<ConversationMemory, 'recall'>;
   /** Optional embeddings adapter for indexing passage vectors alongside word search. */
@@ -83,6 +85,7 @@ export async function lastConversation(store: Store, contact: ContactRef): Promi
 
 export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
   const { store, memory, receptionistId } = deps;
+  const vectorStore = deps.installMemory ?? store;
   const warn = deps.warn ?? (() => {});
 
   const handOver = async (callId: string, leaveOut: ReadonlySet<string>): Promise<void> => {
@@ -106,6 +109,7 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
         startedAt: call.started_at,
         channel: call.channel_id,
         turns: await keptTurns(store, callId, leaveOut),
+        sourceReceptionistId: receptionistId,
       },
     );
     // An erase or a sweep in another process may have run between the read and the write.
@@ -115,6 +119,12 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
       return;
     }
     await store.run('insert or ignore into conversation_index (call_id) values (?)', [callId]);
+    if (deps.installMemory !== undefined) {
+      await deps.installMemory.run(
+        'insert or ignore into conversation_index (call_id, contact_id, source_receptionist_id) values (?, ?, ?)',
+        [callId, call.contact_id, receptionistId],
+      );
+    }
   };
 
   const embedCall = async (
@@ -139,9 +149,10 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
       texts: passages,
       ...(deps.signal === undefined ? {} : { signal: deps.signal }),
     });
-    await writeConversationVectors(store, {
+    await writeConversationVectors(vectorStore, {
       callId,
       contactId: call.contact_id,
+      sourceReceptionistId: receptionistId,
       day: call.started_at.slice(0, 10),
       model: adapter.model,
       passages,
@@ -150,7 +161,7 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
     // An erase or a sweep in another process may have run between the read and the write.
     const erased = await isErased(store, person);
     if (erased || (await keptTurns(store, callId)).length === 0) {
-      await removeConversationVectors(store, callId);
+      await removeConversationVectors(vectorStore, callId);
     }
   };
 
@@ -229,7 +240,7 @@ export function createRecallIndex(deps: RecallIndexDeps): RecallIndex {
         );
         return rows.map((row) => row.id);
       });
-      await embedAll((model) => callsNeedingVectors(store, model));
+      await embedAll((model) => callsNeedingVectors(store, model, vectorStore));
     },
   };
 }

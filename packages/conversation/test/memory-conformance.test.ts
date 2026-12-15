@@ -75,6 +75,9 @@ const CASES = [
   'conversations: two contacts with the same words never see each other',
   'conversations: a recalled passage says who spoke, and the labels are never searched',
   'conversations: excludeConversation, removeConversation and forget',
+  'install scope: shared across scopes of the same install and still gated on assurance',
+  'install scope: sourceReceptionistId filters reads to the writing receptionist',
+  'install scope: receptionist-scoped records stay isolated from other scopes',
   'disposes cleanly',
 ];
 
@@ -335,8 +338,10 @@ describe('R0.8 memory conformance', () => {
   });
 
   it('no memory method takes a session id', () => {
-    expectTypeOf<keyof MemoryPutOptions>().toEqualTypeOf<'visibility' | 'contact' | 'provenance'>();
-    expectTypeOf<keyof MemoryGetOptions>().toEqualTypeOf<'contact'>();
+    expectTypeOf<keyof MemoryPutOptions>().toEqualTypeOf<
+      'visibility' | 'contact' | 'provenance' | 'scope' | 'sourceReceptionistId'
+    >();
+    expectTypeOf<keyof MemoryGetOptions>().toEqualTypeOf<'contact' | 'scope' | 'sourceReceptionistId'>();
     expectTypeOf<keyof ContactRef>().toEqualTypeOf<'contactId' | 'assurance'>();
     expectTypeOf<Parameters<MemoryCapability['put']>>().toEqualTypeOf<
       [key: string, value: unknown, opts?: MemoryPutOptions]

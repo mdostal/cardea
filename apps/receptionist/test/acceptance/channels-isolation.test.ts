@@ -1,6 +1,7 @@
 // C4.98: two receptionists of one install with the same person on the same platform and an agent with the
 // same label. They share nothing, and what each listener serves is exactly what it should.
 import { afterEach, describe, expect, it } from 'vitest';
+import { openSystemStore } from '../../src/store/system-store.js';
 import { slug as toSlug } from '../store/fixtures.js';
 import {
   A2A,
@@ -30,6 +31,13 @@ describe('two receptionists of one install (C4.98)', () => {
   it('receptionists and listeners stay separate', async () => {
     c = await channelsInstall();
     const i = c;
+    // Under D58, callers.shared_memory defaults to on; turn it off to test per-receptionist memory isolation.
+    const sys = await openSystemStore(i.h.home);
+    try {
+      await sys.setInstallSetting('callers.shared_memory', 'false', { surface: 'cli' });
+    } finally {
+      await sys.close();
+    }
     const model = thinking((said) => ({ say: `Noted, ${said.slice(0, 12)}. What else?`, action: null }));
     i.h.script(model);
     // The second one was added with no model; the scripted one needs no key.

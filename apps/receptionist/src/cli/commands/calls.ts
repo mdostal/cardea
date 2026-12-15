@@ -11,6 +11,11 @@ import {
   callsLiveTakeOperation,
 } from '../../operations/ops/calls-live.js';
 import { callsRecordingStartOperation, callsRecordingStopOperation } from '../../operations/ops/calls-recording.js';
+import {
+  callsReviewExportOperation,
+  callsReviewOperation,
+  callsReviewsOperation,
+} from '../../operations/ops/calls-review.js';
 
 const sessionArg = {
   name: 'id',
@@ -36,6 +41,32 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(calls, callsShowOperation, {
     name: 'show',
     arguments: [slugArg, { name: 'id', field: 'id', description: 'the call id, from cardea calls list' }],
+  });
+  registerOperationCommand(calls, callsReviewOperation, {
+    name: 'review',
+    arguments: [slugArg, { name: 'id', field: 'id', description: 'the call id, from cardea calls list' }],
+    options: [
+      { flags: '--rating <rating>', field: 'rating', description: 'good or needs_work' },
+      { flags: '--note <text>', field: 'note', description: 'review note' },
+      { flags: '--tags <tags>', field: 'tags', description: 'comma-separated tags (pitch,booking,memory,tone)' },
+    ],
+  });
+  registerOperationCommand(calls, callsReviewsOperation, {
+    name: 'reviews',
+    arguments: [slugArg],
+    options: [
+      { flags: '--rating <rating>', field: 'rating', description: 'filter by good or needs_work' },
+      { flags: '--tag <tag>', field: 'tag', description: 'filter by tag (pitch, booking, memory, tone)' },
+      { flags: '--limit <n>', field: 'limit', description: 'at most this many reviews' },
+    ],
+  });
+  registerOperationCommand(calls, callsReviewExportOperation, {
+    name: 'review-export',
+    arguments: [slugArg, { name: 'id', field: 'id', description: 'the reviewed call id' }],
+    options: [
+      { flags: '--to <file>', field: 'to', description: 'write the fixture to this local file path' },
+      { flags: '--name <title>', field: 'name', description: 'optional name for the exported conversation fixture' },
+    ],
   });
   registerOperationCommand(calls, callsLiveListOperation, { name: 'live', arguments: [slugArg] });
   registerOperationCommand(calls, callsEventsOperation, {
