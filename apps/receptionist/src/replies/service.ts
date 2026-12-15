@@ -135,7 +135,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
           sessionId: input.sessionId,
           channelId: input.channelId,
           threadId: input.thread.id,
-          threadKind: input.thread.kind,
+          threadKind: 'direct',
           inReplyTo: input.inReplyTo ?? null,
           contactId: input.contactId,
           draftText: input.draftText,

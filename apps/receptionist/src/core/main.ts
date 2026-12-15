@@ -477,11 +477,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
               if (instance?.deliver === undefined) {
                 throw new Error(`Channel ${reply.channelId} is not running for ${slug}.`);
               }
-              await instance.deliver(
-                { id: reply.threadId, kind: reply.threadKind },
-                text,
-                reply.inReplyTo ?? undefined,
-              );
+              await instance.deliver({ id: reply.threadId }, text, reply.inReplyTo ?? undefined);
             },
             resume: (slug, channelId, sessionId) => {
               connected.get(slug)?.instance(channelId)?.resumeHeldReply?.(sessionId);

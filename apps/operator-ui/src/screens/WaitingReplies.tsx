@@ -19,8 +19,8 @@ interface Detail {
 }
 
 export function WaitingReplies() {
-  const { api } = useServices();
-  const slug = useSelection();
+  const { client } = useServices();
+  const { slug } = useSelection();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -32,7 +32,7 @@ export function WaitingReplies() {
     async (currentSlug: string) => {
       setLoaded({ kind: 'loading' });
       try {
-        const res = await api.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
+        const res = await client.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
         if (res.kind !== 'ok') {
           setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
           return;
@@ -42,7 +42,7 @@ export function WaitingReplies() {
         setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
       }
     },
-    [api],
+    [client],
   );
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export function WaitingReplies() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await api.call('replies.show', { slug, id: selectedId });
+        const res = await client.call('replies.show', { slug, id: selectedId });
         if (cancelled || res.kind !== 'ok') return;
         setDetail({
           reply: res.result.reply,
@@ -76,10 +76,14 @@ export function WaitingReplies() {
     return () => {
       cancelled = true;
     };
-  }, [slug, selectedId, api]);
+  }, [slug, selectedId, client]);
 
   if (!slug) {
-    return <EmptyState heading="Waiting replies" body="Choose a receptionist to view waiting replies." />;
+    return (
+      <EmptyState title="Waiting replies">
+        <p>Choose a receptionist to view waiting replies.</p>
+      </EmptyState>
+    );
   }
 
   const handleSaveEdit = async () => {
@@ -87,7 +91,7 @@ export function WaitingReplies() {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await api.call('replies.edit', { slug, id: detail.reply.id, text: draftEdit });
+      const res = await client.call('replies.edit', { slug, id: detail.reply.id, text: draftEdit });
       if (res.kind === 'ok') {
         setDetail({ ...detail, reply: res.result.reply });
         setNotice('Draft updated.');
@@ -105,7 +109,7 @@ export function WaitingReplies() {
     setNotice(null);
     try {
       const changed = draftEdit.trim() !== (detail.reply.edited_text ?? detail.reply.draft_text).trim();
-      const res = await api.call('replies.approve', {
+      const res = await client.call('replies.approve', {
         slug,
         id: detail.reply.id,
         ...(changed && draftEdit.trim() ? { text: draftEdit.trim() } : {}),
@@ -128,7 +132,7 @@ export function WaitingReplies() {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await api.call('replies.drop', { slug, id: detail.reply.id });
+      const res = await client.call('replies.drop', { slug, id: detail.reply.id });
       if (res.kind === 'ok') {
         setNotice('Reply dropped.');
         setSelectedId(null);
@@ -149,11 +153,13 @@ export function WaitingReplies() {
         <p className="muted">Draft replies held for your approval before anything is sent.</p>
       </header>
 
-      {notice && <StatusLine tone="ok" text={notice} />}
-      {loaded.kind === 'loading' && <StatusLine tone="neutral" text="Loading waiting replies..." />}
-      {loaded.kind === 'failed' && <StatusLine tone="bad" text={loaded.message} />}
+      {notice && <StatusLine tone="ok">{notice}</StatusLine>}
+      {loaded.kind === 'loading' && <StatusLine tone="idle">Loading waiting replies...</StatusLine>}
+      {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
       {loaded.kind === 'ready' && loaded.replies.length === 0 && (
-        <EmptyState heading="No waiting replies" body="All held replies have been handled." />
+        <EmptyState title="No waiting replies">
+          <p>All held replies have been handled.</p>
+        </EmptyState>
       )}
 
       {loaded.kind === 'ready' && loaded.replies.length > 0 && (
@@ -186,7 +192,7 @@ export function WaitingReplies() {
                     const text = untrustedAt(detail.untrusted, `conversation[${i}].text`)?.text ?? line.text ?? '';
                     return (
                       <li key={`${line.at}-${line.speaker}-${text.slice(0, 16)}`}>
-                        <UntrustedText label={`${line.speaker}, untrusted data`} text={text} />
+                        <UntrustedText label={`${line.speaker}, untrusted data`} source="party" text={text} />
                       </li>
                     );
                   })}
