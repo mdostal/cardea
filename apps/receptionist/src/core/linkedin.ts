@@ -1,0 +1,154 @@
+import { ActionSchema, type LlmAdapter, type LlmRequest, memoryPart } from '@cardea/conversation';
+import { z } from 'zod';
+import { LINKEDIN, linkedinPaste, normaliseProfile, type Paste } from '../adapters/channel/linkedin-paste.js';
+import type { RecallHook } from '../calls/recall.js';
+import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
+import { deriveContactId } from '../contracts/contact.js';
+import type { SellersConfig } from '../contracts/index.js';
+import { RefusedOperationError } from '../operations/registry.js';
+import { getHeldReply, holdReply } from '../replies/store.js';
+import { createPitchController, PITCH_CLOSING_LINE } from '../screening/pitch.js';
+import { openReceptionistFile } from '../store/receptionist-store.js';
+import type { HomePath, Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
+import type { LiveSide } from './live-side.js';
+import type { AdapterMechanism } from './main.js';
+import { openReceptionistRuntime } from './receptionist-runtime.js';
+
+// Pasted profiles are claimed. Never raise assurance or read private contact
+// memory. Only replay recorded party text and replies confirmed sent by hand.
+function threadHistory(store: Store): RecallHook {
+  return async ({ contact }) => {
+    const rows = await store.all<{ message: string; sent: string | null }>(
+      `SELECT t.text AS message, r.sent_text AS sent
+       FROM held_replies r JOIN calls c ON c.id = r.session_id
+       JOIN call_turns t ON t.call_id = c.id AND t.role = 'party'
+       WHERE r.channel_id = ? AND r.thread_id = ? AND c.contact_id = ?
+         AND c.channel_id = r.channel_id AND c.recording_state != 'off'
+       ORDER BY r.rowid DESC LIMIT 6`,
+      [LINKEDIN, contact.contactId, contact.contactId],
+    );
+    return rows.map((row) => memoryPart(JSON.stringify(row)));
+  };
+}
+
+// Classify in the same guarded turn. The model sees the operator's signs and
+// fit criteria in fixed rules. Strip the routing field before engine validation.
+function sellerTurn(model: LlmAdapter, config: SellersConfig, state: { pitch: boolean; kept: number }): LlmAdapter {
+  return {
+    id: model.id,
+    async generate<T>(request: LlmRequest<T>) {
+      const schema = request.schema;
+      if (!(schema instanceof z.ZodObject) || !schema.shape.say) return model.generate(request);
+      const response = await model.generate({
+        ...request,
+        schema: schema.extend({
+          pitch: z.boolean().describe('Is the sender pitching or selling to the operator, based on the pitch signs?'),
+        }),
+      });
+      const { pitch, ...answer } = response.value;
+      state.pitch = pitch === true;
+      if (state.pitch && typeof answer.say === 'string') {
+        const controller = createPitchController(config);
+        if (state.kept >= config.keepLimit) {
+          answer.say = PITCH_CLOSING_LINE;
+          answer.action = { type: 'end', reason: 'no_fit' };
+        } else {
+          answer.say = controller.evaluateReply(answer.say).say;
+          const action = ActionSchema.safeParse(answer.action);
+          if (action.success && (action.data.type === 'select' || action.data.type === 'forward')) answer.action = null;
+        }
+      }
+      return { ...response, value: answer as T };
+    },
+  };
+}
+
+export function linkedinService(
+  mechanism: AdapterMechanism,
+  readPolicy: (store: Store) => Promise<{ sellers: SellersConfig; expireDays: number }>,
+  live?: LiveSide,
+) {
+  return {
+    async paste(home: HomePath, slug: Slug, input: Paste) {
+      if (!mechanism.stored) throw new RefusedOperationError('Stored settings are unavailable.');
+      const runtime = mechanism.open(home, live);
+      try {
+        if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
+          throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
+        }
+        const file = await openReceptionistFile(home, slug);
+        try {
+          const { sellers, expireDays } = await readPolicy(file.store);
+          const state = { pitch: false, kept: 0 };
+          const opened = await openReceptionistRuntime({
+            home,
+            slug,
+            runtime,
+            registry: mechanism.registry,
+            settings: mechanism.stored,
+            path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
+            limits: TEXT_CONVERSATION_LIMITS,
+            store: file.store,
+            sellers,
+            turnModel: (model) => sellerTurn(model, sellers, state),
+            threadHistory: threadHistory(file.store),
+            ...(live ? { live } : {}),
+          });
+          try {
+            const profile = normaliseProfile(input.profile);
+            if (!profile) throw new RefusedOperationError('Expected a LinkedIn profile address.');
+            const threadId = deriveContactId(opened.salt, 'linkedin', profile);
+            const count = await file.store.get<{ n: number }>(
+              "SELECT count(*) AS n FROM held_replies WHERE channel_id=? AND thread_id=? AND state='sent' AND in_reply_to LIKE 'pitch:%'",
+              [LINKEDIN, threadId],
+            );
+            state.kept = count?.n ?? 0;
+            const draft = await linkedinPaste(opened.host, opened.salt, input);
+
+            const result = await holdReply(file.store, {
+              sessionId: draft.sessionId,
+              channelId: LINKEDIN,
+              threadId: draft.thread.id,
+              inReplyTo: state.pitch ? `pitch:${draft.inReplyTo}` : draft.inReplyTo,
+              contactId: draft.contactId,
+              draftText: draft.text,
+              expireDays,
+            });
+            if (!result.ok) throw new RefusedOperationError(result.reason);
+            return result.reply;
+          } finally {
+            await opened.close();
+          }
+        } finally {
+          await file.close();
+        }
+      } catch (error) {
+        if (error instanceof RefusedOperationError) throw error;
+        throw new RefusedOperationError(
+          'Could not draft a LinkedIn reply. Check model and recording setup with cardea doctor.',
+        );
+      } finally {
+        await runtime.close();
+      }
+    },
+
+    // A single conditional write records the operator's action. There is no delivery step.
+    async markSent(home: HomePath, slug: Slug, id: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const now = new Date().toISOString();
+        const result = await file.store.run(
+          `UPDATE held_replies SET state = 'sent', sent_text = COALESCE(edited_text, draft_text),
+             sent_at = ?, updated_at = ? WHERE id = ? AND channel_id = ? AND state = 'held' AND expires_at > ?`,
+          [now, now, id, LINKEDIN, now],
+        );
+        const reply = result.changes ? await getHeldReply(file.store, id) : undefined;
+        if (!reply) throw new RefusedOperationError('No waiting LinkedIn reply with that id.');
+        return reply;
+      } finally {
+        await file.close();
+      }
+    },
+  };
+}

@@ -418,6 +418,11 @@ export interface Operations {
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
+  'linkedin.paste': {
+    input: { slug: string; profile: string; name: string; text: string };
+    output: { reply: HeldReplyRow };
+  };
+  'linkedin.mark_sent': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
   'replies.list': {
     input: { slug: string; state?: HeldReplyState; limit?: number };
     output: { replies: HeldReplyRow[] };

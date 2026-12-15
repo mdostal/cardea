@@ -3,6 +3,7 @@
 // both the original draft and any edited text, guarantees single-send on concurrent approvals via
 // an atomic `held -> sending` claim, and drops expired drafts after `replies.expire_days`.
 import { randomUUID } from 'node:crypto';
+import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 import type { Store } from '../store/sqlite.js';
 
 export const HELD_REPLY_STATES = ['held', 'sent', 'dropped'] as const;
@@ -204,6 +205,9 @@ export async function claimHeldReplyForSend(
   }
 
   return store.transaction(async (tx) => {
+    if ((await getHeldReply(tx, id))?.channelId === LINKEDIN) {
+      return { ok: false as const, reason: 'Send manually on LinkedIn, then use linkedin mark-sent.' };
+    }
     const res =
       edited !== undefined
         ? await tx.run(

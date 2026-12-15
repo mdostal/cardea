@@ -11,6 +11,7 @@ const LABELS = [
   'Contacts',
   'Messages',
   'Waiting replies',
+  'LinkedIn',
   'Meetings',
   'Talk',
   'Settings',

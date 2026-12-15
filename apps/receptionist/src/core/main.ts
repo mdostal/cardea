@@ -47,7 +47,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
-import { meetingsOf, repliesExpireDaysOf, textLimitsOf } from '../settings/schema.js';
+import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -91,6 +91,7 @@ import {
   publicKnowledgeFindings,
 } from './init.js';
 import { openKnowledge } from './knowledge.js';
+import { linkedinService } from './linkedin.js';
 import { type ListenConfig, resolveListenConfig, withDefaultPublicListener } from './listen-config.js';
 import { createLiveRemoval } from './live-removal.js';
 import { createLiveSide, type LiveSide } from './live-side.js';
@@ -174,6 +175,19 @@ async function recordAudit(home: HomePath, kind: InstallAuditKind): Promise<void
 /** Writes the `system_audit` row of a browser-session change (ui-auth-session). */
 export function recordUiAudit(home: HomePath, kind: UiAuditKind): Promise<void> {
   return recordAudit(home, kind);
+}
+
+async function linkedinPolicy(store: import('../store/sqlite.js').Store) {
+  const { document } = await readSettings(store);
+  const settings = sellersOf(document);
+  return {
+    expireDays: repliesExpireDaysOf(document),
+    sellers: {
+      signs: settings.signs,
+      keepLimit: settings.keep_limit,
+      ...(settings.standing_offer ? { standingOffer: settings.standing_offer } : {}),
+    },
+  };
 }
 
 /**
@@ -274,6 +288,7 @@ export function instanceServices(
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
+    linkedin: linkedinService(mechanism, linkedinPolicy),
     replies: createRepliesService({
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
@@ -468,6 +483,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
     ...baseServices,
+    linkedin: linkedinService(mechanism, linkedinPolicy, live),
     ...live.services,
     ...(talk === undefined ? {} : { talk }),
     meetings: createMeetingsServices({
