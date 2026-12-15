@@ -118,7 +118,10 @@ export async function holdReply(
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.includes('UNIQUE') || msg.includes('unique')) {
-      return { ok: false, reason: `Conversation ${input.sessionId} already has a held reply waiting for the operator.` };
+      return {
+        ok: false,
+        reason: `Conversation ${input.sessionId} already has a held reply waiting for the operator.`,
+      };
     }
     throw error;
   }
@@ -139,10 +142,9 @@ export async function listHeldReplies(
           'SELECT * FROM held_replies WHERE state = ? ORDER BY created_at DESC, rowid DESC LIMIT ?',
           [opts.state, limit],
         )
-      : await store.all<HeldReplyRow>(
-          'SELECT * FROM held_replies ORDER BY created_at DESC, rowid DESC LIMIT ?',
-          [limit],
-        );
+      : await store.all<HeldReplyRow>('SELECT * FROM held_replies ORDER BY created_at DESC, rowid DESC LIMIT ?', [
+          limit,
+        ]);
   return rows.map(mapRow);
 }
 
@@ -208,10 +210,10 @@ export async function claimHeldReplyForSend(
             "UPDATE held_replies SET state = 'sending', edited_text = ?, updated_at = ? WHERE id = ? AND state = 'held'",
             [edited, nowIso, id],
           )
-        : await tx.run(
-            "UPDATE held_replies SET state = 'sending', updated_at = ? WHERE id = ? AND state = 'held'",
-            [nowIso, id],
-          );
+        : await tx.run("UPDATE held_replies SET state = 'sending', updated_at = ? WHERE id = ? AND state = 'held'", [
+            nowIso,
+            id,
+          ]);
     if (res.changes === 0) {
       const row = await tx.get<HeldReplyRow>('SELECT * FROM held_replies WHERE id = ?', [id]);
       if (row === undefined) return { ok: false as const, reason: `No held reply ${id}.` };
@@ -244,10 +246,10 @@ export async function markHeldReplySent(
 }
 
 export async function releaseHeldReplyClaim(store: Store, id: string, now: Date = new Date()): Promise<void> {
-  await store.run(
-    "UPDATE held_replies SET state = 'held', updated_at = ? WHERE id = ? AND state = 'sending'",
-    [now.toISOString(), id],
-  );
+  await store.run("UPDATE held_replies SET state = 'held', updated_at = ? WHERE id = ? AND state = 'sending'", [
+    now.toISOString(),
+    id,
+  ]);
 }
 
 export async function dropHeldReply(

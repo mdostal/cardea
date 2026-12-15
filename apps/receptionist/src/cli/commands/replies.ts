@@ -24,7 +24,9 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(replies, repliesApproveOperation, {
     name: 'approve',
     arguments: [slug, id],
-    options: [{ flags: '--text <text>', field: 'text', description: 'optional edited text to send instead of the draft' }],
+    options: [
+      { flags: '--text <text>', field: 'text', description: 'optional edited text to send instead of the draft' },
+    ],
   });
   registerOperationCommand(replies, repliesEditOperation, { name: 'edit', arguments: [slug, id, text] });
   registerOperationCommand(replies, repliesDropOperation, { name: 'drop', arguments: [slug, id] });

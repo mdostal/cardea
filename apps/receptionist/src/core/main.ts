@@ -46,6 +46,7 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, storedPhoneWiring } from '../p
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
+import { createRepliesService } from '../replies/service.js';
 import { meetingsOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
@@ -72,7 +73,6 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
-import { createRepliesService } from '../replies/service.js';
 import { createBookingServices } from './booking.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { createChannelsServices } from './channels-services.js';

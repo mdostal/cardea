@@ -90,8 +90,7 @@ async function readConversationLines(store: Store, sessionId: string): Promise<C
     try {
       const data = JSON.parse(row.data_json) as { text?: unknown };
       if (typeof data.text !== 'string' || data.text.length === 0) continue;
-      const speaker =
-        row.type === 'turn.party' ? 'party' : row.type === 'turn.operator' ? 'operator' : 'receptionist';
+      const speaker = row.type === 'turn.party' ? 'party' : row.type === 'turn.operator' ? 'operator' : 'receptionist';
       lines.push({ speaker, text: data.text, at: row.at });
     } catch {
       // Ignore malformed event rows.
@@ -145,10 +144,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
         }),
       );
       if (res.ok) {
-        await deps.notify?.(
-          slug,
-          `A reply is waiting for your approval on ${input.channelId} (${res.reply.id}).`,
-        );
+        await deps.notify?.(slug, `A reply is waiting for your approval on ${input.channelId} (${res.reply.id}).`);
       }
       return res;
     },
@@ -189,9 +185,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
         return { ok: false, reason: `Could not send reply ${id}: ${msg}` };
       }
 
-      const sent = await withStore(home, slug, (store) =>
-        markHeldReplySent(store, id, claimed.textToSend, nowDate()),
-      );
+      const sent = await withStore(home, slug, (store) => markHeldReplySent(store, id, claimed.textToSend, nowDate()));
       deps.resume?.(slug, sent.channelId, sent.sessionId);
       return { ok: true, reply: sent };
     },

@@ -492,7 +492,11 @@ export interface RepliesServices {
     slug: Slug,
     opts?: { state?: import('../replies/store.js').HeldReplyState; limit?: number },
   ): Promise<readonly import('../replies/store.js').StoredHeldReply[]>;
-  show(home: HomePath, slug: Slug, id: string): Promise<import('../replies/service.js').HeldReplyWithConversation | undefined>;
+  show(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+  ): Promise<import('../replies/service.js').HeldReplyWithConversation | undefined>;
   edit(
     home: HomePath,
     slug: Slug,

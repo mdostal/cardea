@@ -48,148 +48,150 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
   it('S6.10: given replies.hold on, nothing is sent until the reply is approved', async () => {
     const { home } = await settingsHome();
     const time = fakeTime();
-      const delivered: { threadId: string; text: string }[] = [];
-      const notices: string[] = [];
+    const delivered: { threadId: string; text: string }[] = [];
+    const notices: string[] = [];
 
-      const replies = createRepliesService({
-        deliver: async (_slug, reply, text) => {
-          delivered.push({ threadId: reply.threadId, text });
-        },
-        notify: async (_slug, text) => {
-          notices.push(text);
-        },
-        clock: time.clock,
-      });
+    const replies = createRepliesService({
+      deliver: async (_slug, reply, text) => {
+        delivered.push({ threadId: reply.threadId, text });
+      },
+      notify: async (_slug, text) => {
+        notices.push(text);
+      },
+      clock: time.clock,
+    });
 
-      const scripted = scriptedTextChannel();
-      const channel = runTextChannel(scripted.parts, {
-        salt: 'salt-s6-10',
-        audience: () => 'guests',
-        repliesHold: () => true,
-        onHoldReply: async (draft) => {
-          await replies.hold(home, SLUG, {
-            sessionId: draft.sessionId,
-            channelId: 'channel.gmail',
-            thread: draft.thread,
-            inReplyTo: draft.inReplyTo,
-            contactId: draft.contactId,
-            draftText: draft.text,
-            expireDays: 7,
-          });
-        },
-        clock: time.clock,
-        timers: time.timers,
-      });
+    const scripted = scriptedTextChannel();
+    const channel = runTextChannel(scripted.parts, {
+      salt: 'salt-s6-10',
+      audience: () => 'guests',
+      repliesHold: () => true,
+      onHoldReply: async (draft) => {
+        await replies.hold(home, SLUG, {
+          sessionId: draft.sessionId,
+          channelId: 'channel.gmail',
+          thread: draft.thread,
+          inReplyTo: draft.inReplyTo,
+          contactId: draft.contactId,
+          draftText: draft.text,
+          expireDays: 7,
+        });
+      },
+      clock: time.clock,
+      timers: time.timers,
+    });
 
-      const stop = new AbortController();
-      const running = channel.run(fakeHost('Hello from the receptionist!') as never, stop.signal);
+    const stop = new AbortController();
+    const running = channel.run(fakeHost('Hello from the receptionist!') as never, stop.signal);
 
-      await scripted.platform.post({
-        thread: 'thread-1',
-        direct: true,
-        from: 'alice@example.com',
-        text: 'Hi, is anyone available?',
-      });
-      await channel.settled();
+    await scripted.platform.post({
+      thread: 'thread-1',
+      direct: true,
+      from: 'alice@example.com',
+      text: 'Hi, is anyone available?',
+    });
+    await channel.settled();
 
-      // Nothing was sent to the channel yet!
-      expect(scripted.platform.delivered).toHaveLength(0);
-      expect(delivered).toHaveLength(0);
+    // Nothing was sent to the channel yet!
+    expect(scripted.platform.delivered).toHaveLength(0);
+    expect(delivered).toHaveLength(0);
 
-      // A notice was sent to the operator.
-      expect(notices).toHaveLength(1);
-      expect(notices[0]).toContain('waiting for your approval');
+    // A notice was sent to the operator.
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain('waiting for your approval');
 
-      // One held reply is stored.
-      const listed = await replies.list(home, SLUG, { state: 'held' });
-      expect(listed).toHaveLength(1);
-      expect(listed[0]?.draftText).toBe('Hello from the receptionist!');
-      expect(listed[0]?.state).toBe('held');
+    // One held reply is stored.
+    const listed = await replies.list(home, SLUG, { state: 'held' });
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.draftText).toBe('Hello from the receptionist!');
+    expect(listed[0]?.state).toBe('held');
 
-      // Approve it -> now it is sent!
-      const approved = await replies.approve(home, SLUG, listed[0]!.id);
-      expect(approved.ok).toBe(true);
-      if (approved.ok) {
-        expect(approved.reply.state).toBe('sent');
-        expect(approved.reply.sentText).toBe('Hello from the receptionist!');
-      }
-      expect(delivered).toEqual([{ threadId: 'thread-1', text: 'Hello from the receptionist!' }]);
+    // Approve it -> now it is sent!
+    const first = listed[0];
+    expect(first).toBeDefined();
+    const approved = await replies.approve(home, SLUG, first ? first.id : '');
+    expect(approved.ok).toBe(true);
+    if (approved.ok) {
+      expect(approved.reply.state).toBe('sent');
+      expect(approved.reply.sentText).toBe('Hello from the receptionist!');
+    }
+    expect(delivered).toEqual([{ threadId: 'thread-1', text: 'Hello from the receptionist!' }]);
 
-      stop.abort();
-      await running;
+    stop.abort();
+    await running;
   });
 
   it('S6.11: editing and approving a held reply sends the edited text and keeps both texts', async () => {
     const { home } = await settingsHome();
     const delivered: string[] = [];
-      const replies = createRepliesService({
-        deliver: async (_slug, _reply, text) => {
-          delivered.push(text);
-        },
-      });
+    const replies = createRepliesService({
+      deliver: async (_slug, _reply, text) => {
+        delivered.push(text);
+      },
+    });
 
-      const held = await replies.hold(home, SLUG, {
-        sessionId: 'sess-edit-1',
-        channelId: 'channel.gmail',
-        thread: { id: 'thread-2', kind: 'direct' },
-        inReplyTo: 'msg-2',
-        contactId: 'contact-2',
-        draftText: 'Original draft reply.',
-        expireDays: 7,
-      });
-      expect(held.ok).toBe(true);
-      if (!held.ok) return;
+    const held = await replies.hold(home, SLUG, {
+      sessionId: 'sess-edit-1',
+      channelId: 'channel.gmail',
+      thread: { id: 'thread-2', kind: 'direct' },
+      inReplyTo: 'msg-2',
+      contactId: 'contact-2',
+      draftText: 'Original draft reply.',
+      expireDays: 7,
+    });
+    expect(held.ok).toBe(true);
+    if (!held.ok) return;
 
-      const edited = await replies.edit(home, SLUG, held.reply.id, 'Edited reply from operator.');
-      expect(edited.ok).toBe(true);
-      if (edited.ok) {
-        expect(edited.reply.draftText).toBe('Original draft reply.');
-        expect(edited.reply.editedText).toBe('Edited reply from operator.');
-        expect(edited.reply.state).toBe('held');
-      }
+    const edited = await replies.edit(home, SLUG, held.reply.id, 'Edited reply from operator.');
+    expect(edited.ok).toBe(true);
+    if (edited.ok) {
+      expect(edited.reply.draftText).toBe('Original draft reply.');
+      expect(edited.reply.editedText).toBe('Edited reply from operator.');
+      expect(edited.reply.state).toBe('held');
+    }
 
-      const approved = await replies.approve(home, SLUG, held.reply.id);
-      expect(approved.ok).toBe(true);
-      if (approved.ok) {
-        expect(approved.reply.state).toBe('sent');
-        expect(approved.reply.draftText).toBe('Original draft reply.');
-        expect(approved.reply.editedText).toBe('Edited reply from operator.');
-        expect(approved.reply.sentText).toBe('Edited reply from operator.');
-      }
-      expect(delivered).toEqual(['Edited reply from operator.']);
+    const approved = await replies.approve(home, SLUG, held.reply.id);
+    expect(approved.ok).toBe(true);
+    if (approved.ok) {
+      expect(approved.reply.state).toBe('sent');
+      expect(approved.reply.draftText).toBe('Original draft reply.');
+      expect(approved.reply.editedText).toBe('Edited reply from operator.');
+      expect(approved.reply.sentText).toBe('Edited reply from operator.');
+    }
+    expect(delivered).toEqual(['Edited reply from operator.']);
   });
 
   it('S6.12: two concurrent approvals send the reply exactly once', async () => {
     const { home } = await settingsHome();
     let sendCount = 0;
-      const replies = createRepliesService({
-        deliver: async () => {
-          sendCount += 1;
-          await new Promise((r) => setTimeout(r, 20));
-        },
-      });
+    const replies = createRepliesService({
+      deliver: async () => {
+        sendCount += 1;
+        await new Promise((r) => setTimeout(r, 20));
+      },
+    });
 
-      const held = await replies.hold(home, SLUG, {
-        sessionId: 'sess-race-1',
-        channelId: 'channel.linkedin',
-        thread: { id: 'thread-3', kind: 'direct' },
-        contactId: 'contact-3',
-        draftText: 'Thanks for reaching out.',
-        expireDays: 7,
-      });
-      expect(held.ok).toBe(true);
-      if (!held.ok) return;
+    const held = await replies.hold(home, SLUG, {
+      sessionId: 'sess-race-1',
+      channelId: 'channel.linkedin',
+      thread: { id: 'thread-3', kind: 'direct' },
+      contactId: 'contact-3',
+      draftText: 'Thanks for reaching out.',
+      expireDays: 7,
+    });
+    expect(held.ok).toBe(true);
+    if (!held.ok) return;
 
-      const [r1, r2] = await Promise.all([
-        replies.approve(home, SLUG, held.reply.id),
-        replies.approve(home, SLUG, held.reply.id),
-      ]);
+    const [r1, r2] = await Promise.all([
+      replies.approve(home, SLUG, held.reply.id),
+      replies.approve(home, SLUG, held.reply.id),
+    ]);
 
-      const successes = [r1, r2].filter((r) => r.ok);
-      const failures = [r1, r2].filter((r) => !r.ok);
-      expect(successes).toHaveLength(1);
-      expect(failures).toHaveLength(1);
-      expect(sendCount).toBe(1);
+    const successes = [r1, r2].filter((r) => r.ok);
+    const failures = [r1, r2].filter((r) => !r.ok);
+    expect(successes).toHaveLength(1);
+    expect(failures).toHaveLength(1);
+    expect(sendCount).toBe(1);
   });
 
   it('S6.13: replies.hold off over the API or MCP only creates a pending approval', async () => {
@@ -255,42 +257,42 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
 
     const { home } = await settingsHome();
     let nowMs = Date.parse('2026-12-01T12:00:00.000Z');
-      const notices: string[] = [];
-      const replies = createRepliesService({
-        deliver: async () => {},
-        notify: async (_slug, text) => {
-          notices.push(text);
-        },
-        clock: { now: () => nowMs },
-      });
+    const notices: string[] = [];
+    const replies = createRepliesService({
+      deliver: async () => {},
+      notify: async (_slug, text) => {
+        notices.push(text);
+      },
+      clock: { now: () => nowMs },
+    });
 
-      const first = await replies.hold(home, SLUG, {
-        sessionId: 'sess-one-1',
-        channelId: 'channel.gmail',
-        thread: { id: 'thread-4', kind: 'direct' },
-        contactId: 'contact-4',
-        draftText: 'First draft',
-        expireDays: 7,
-      });
-      expect(first.ok).toBe(true);
+    const first = await replies.hold(home, SLUG, {
+      sessionId: 'sess-one-1',
+      channelId: 'channel.gmail',
+      thread: { id: 'thread-4', kind: 'direct' },
+      contactId: 'contact-4',
+      draftText: 'First draft',
+      expireDays: 7,
+    });
+    expect(first.ok).toBe(true);
 
-      // Second held reply on the same conversation is refused.
-      const second = await replies.hold(home, SLUG, {
-        sessionId: 'sess-one-1',
-        channelId: 'channel.gmail',
-        thread: { id: 'thread-4', kind: 'direct' },
-        contactId: 'contact-4',
-        draftText: 'Second draft',
-        expireDays: 7,
-      });
-      expect(second.ok).toBe(false);
+    // Second held reply on the same conversation is refused.
+    const second = await replies.hold(home, SLUG, {
+      sessionId: 'sess-one-1',
+      channelId: 'channel.gmail',
+      thread: { id: 'thread-4', kind: 'direct' },
+      contactId: 'contact-4',
+      draftText: 'Second draft',
+      expireDays: 7,
+    });
+    expect(second.ok).toBe(false);
 
-      // Advance clock by 8 days -> expired and dropped, operator notified.
-      nowMs += 8 * 24 * 60 * 60 * 1000;
-      const expired = await replies.expire(home, SLUG);
-      expect(expired).toHaveLength(1);
-      expect(expired[0]?.state).toBe('dropped');
-      expect(expired[0]?.dropReason).toBe('expired');
-      expect(notices.some((n) => n.includes('expired'))).toBe(true);
+    // Advance clock by 8 days -> expired and dropped, operator notified.
+    nowMs += 8 * 24 * 60 * 60 * 1000;
+    const expired = await replies.expire(home, SLUG);
+    expect(expired).toHaveLength(1);
+    expect(expired[0]?.state).toBe('dropped');
+    expect(expired[0]?.dropReason).toBe('expired');
+    expect(notices.some((n) => n.includes('expired'))).toBe(true);
   });
 });

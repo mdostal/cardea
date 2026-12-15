@@ -2,12 +2,7 @@
 // the operator, shows the draft and the conversation as plain text (never HTML), and lets the
 // operator approve, edit, or drop each held reply.
 import { useEffect, useState } from 'react';
-import {
-  type HeldReplyConversationLine,
-  type HeldReplyRow,
-  type Untrusted,
-  untrustedAt,
-} from '../api/operations';
+import { type HeldReplyConversationLine, type HeldReplyRow, type Untrusted, untrustedAt } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -15,10 +10,7 @@ import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
 
-type Loaded =
-  | { kind: 'loading' }
-  | { kind: 'failed'; message: string }
-  | { kind: 'ready'; replies: HeldReplyRow[] };
+type Loaded = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; replies: HeldReplyRow[] };
 
 interface Detail {
   reply: HeldReplyRow;
@@ -176,7 +168,7 @@ export function WaitingReplies() {
           </ul>
 
           {detail && (
-            <div className="reply-detail" aria-label="Selected held reply">
+            <section className="reply-detail" aria-label="Selected held reply">
               <h2>
                 {detail.reply.channel_id} — {detail.reply.id}
               </h2>
@@ -218,7 +210,7 @@ export function WaitingReplies() {
                   Drop
                 </Button>
               </div>
-            </div>
+            </section>
           )}
         </div>
       )}

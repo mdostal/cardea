@@ -201,13 +201,12 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       return;
     }
     try {
+      const onHoldReply = deps.onHoldReply;
       const context: ChannelContext = {
         salt: await deps.salt(),
         audience: () => item.audience,
         repliesHold: () => item.repliesHold,
-        ...(deps.onHoldReply === undefined
-          ? {}
-          : { onHoldReply: (draft) => deps.onHoldReply!(item.entry.id, draft) }),
+        ...(onHoldReply === undefined ? {} : { onHoldReply: (draft) => onHoldReply(item.entry.id, draft) }),
         limits: () => runnerLimits(limits),
         clock,
         resolveContact,
