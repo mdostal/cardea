@@ -1,4 +1,6 @@
+import { memoryPart } from '@cardea/conversation';
 import { LINKEDIN, linkedinPaste, type Paste } from '../adapters/channel/linkedin-paste.js';
+import type { RecallHook } from '../calls/recall.js';
 import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
 import { RefusedOperationError } from '../operations/registry.js';
 import { getHeldReply, holdReply } from '../replies/store.js';
@@ -6,9 +8,27 @@ import { repliesExpireDaysOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';
+import type { Store } from '../store/sqlite.js';
 import type { LiveSide } from './live-side.js';
 import type { AdapterMechanism } from './main.js';
 import { openReceptionistRuntime } from './receptionist-runtime.js';
+
+// Pasted profiles are claimed. Never raise assurance or read private contact
+// memory. Only replay recorded party text and replies confirmed sent by hand.
+function threadHistory(store: Store): RecallHook {
+  return async ({ contact }) => {
+    const rows = await store.all<{ message: string; sent: string | null }>(
+      `SELECT t.text AS message, r.sent_text AS sent
+       FROM held_replies r JOIN calls c ON c.id = r.session_id
+       JOIN call_turns t ON t.call_id = c.id AND t.role = 'party'
+       WHERE r.channel_id = ? AND r.thread_id = ? AND c.contact_id = ?
+         AND c.channel_id = r.channel_id AND c.recording_state != 'off'
+       ORDER BY r.rowid DESC LIMIT 6`,
+      [LINKEDIN, contact.contactId, contact.contactId],
+    );
+    return rows.map((row) => memoryPart(JSON.stringify(row)));
+  };
+}
 
 export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
   return {
@@ -19,21 +39,23 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
         if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
           throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
         }
-        const opened = await openReceptionistRuntime({
-          home,
-          slug,
-          runtime,
-          registry: mechanism.registry,
-          settings: mechanism.stored,
-          path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
-          limits: TEXT_CONVERSATION_LIMITS,
-          warn: () => {},
-          ...(live ? { live } : {}),
-        });
+        const file = await openReceptionistFile(home, slug);
         try {
-          const draft = await linkedinPaste(opened.host, opened.salt, input);
-          const file = await openReceptionistFile(home, slug);
+          const opened = await openReceptionistRuntime({
+            home,
+            slug,
+            runtime,
+            registry: mechanism.registry,
+            settings: mechanism.stored,
+            path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
+            limits: TEXT_CONVERSATION_LIMITS,
+            store: file.store,
+            threadHistory: threadHistory(file.store),
+            ...(live ? { live } : {}),
+          });
           try {
+            const draft = await linkedinPaste(opened.host, opened.salt, input);
+
             const result = await holdReply(file.store, {
               sessionId: draft.sessionId,
               channelId: LINKEDIN,
@@ -46,10 +68,10 @@ export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
             if (!result.ok) throw new RefusedOperationError(result.reason);
             return result.reply;
           } finally {
-            await file.close();
+            await opened.close();
           }
         } finally {
-          await opened.close();
+          await file.close();
         }
       } catch (error) {
         if (error instanceof RefusedOperationError) throw error;

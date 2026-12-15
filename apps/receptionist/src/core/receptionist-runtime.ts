@@ -94,6 +94,7 @@ export interface ReceptionistRuntimeDeps {
    * the caller closes after this. Without it the runtime opens its own.
    */
   store?: ReceptionistStore;
+  threadHistory?: import('../calls/recall.js').RecallHook;
   /** The path the conversations arrive on, for the recording decision and the call record. */
   path: {
     channelId: string;
@@ -440,6 +441,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return session;
         },
         memory,
+        ...(deps.threadHistory ? { threadHistory: deps.threadHistory } : {}),
         mentionFirst: async () => mentionFirstOf(await deps.settings.document(store)),
         recall: {
           memory,
