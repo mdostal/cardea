@@ -119,8 +119,8 @@ export const circleback: AdapterDescriptor<'notes_source'> = {
       fields: [{ name: 'API_KEY', label: 'Circleback API key', kind: 'secret', required: true }],
     },
   ],
-  async doctor() {
-    return [];
+  async doctor(ctx) {
+    return (await ctx.hasSecret('API_KEY')) ? [{ level: 'note', message: 'Circleback key is set.' }] : [];
   },
   async create(scope) {
     const key = await scope.secrets.get('API_KEY');

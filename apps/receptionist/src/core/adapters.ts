@@ -26,6 +26,7 @@ import { CALENDAR_CALCOM_ID, CalcomSettingsSchema, calcomAddressProblem } from '
 import { CALENDAR_CALDAV_ID, CaldavSettingsSchema, caldavAddressProblem } from '../adapters/calendar/caldav/index.js';
 import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../adapters/calendar/ics-feed/index.js';
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
+import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { CalendarReadError } from '../contracts/calendar.js';
 import { writeAudit } from '../log/audit.js';
@@ -273,7 +274,7 @@ async function chosen(choose: ChooseAdapter, scopeId: string, capability: string
   }
 }
 
-/** The adapter findings of every receptionist in a home: each capability's configured adapter, checked offline. */
+/** The adapter findings of every receptionist in a home: each capability's configured adapter. Only Circleback probes a remote key (S7.04). */
 export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePath): Promise<AdapterFinding[]> {
   const runtime = core.open(home);
   try {
@@ -297,6 +298,11 @@ export async function homeAdapterFindings(core: AdapterCoreOptions, home: HomePa
         try {
           const target = runtime.access.doctorTarget(row, adapter);
           targets.push(target);
+          // Keep generic adapter checks offline and the DoctorContext presence-only.
+          if (adapter === circleback) {
+            const key = await runtime.access.secretsFor(row.slug, adapter).get('API_KEY');
+            if (key) findings.push({ receptionist: row.slug, adapter: adapter.id, ...(await checkCircleback(key)) });
+          }
           if (capability === 'calendar') {
             // Offline calendar checks (J3.26, J3.131): address well-formed and invite_address set when select is attendee.
             if (adapter.id === CALENDAR_ICS_FEED_ID) {
