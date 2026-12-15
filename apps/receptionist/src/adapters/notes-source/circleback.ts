@@ -18,7 +18,7 @@ const windowMs = 600_000;
 
 async function get(key: Secret, url: URL, signal: AbortSignal) {
   const response = await fetch(url, {
-    headers: { Authorization: 'Bearer ' + key.reveal() },
+    headers: { Authorization: `Bearer ${key.reveal()}` },
     redirect: 'error',
     signal,
   });
@@ -85,7 +85,7 @@ export function circlebackSource(key: Secret): NotesSource {
         !match.actionItems
       )
         return;
-      const response = await get(key, new URL('https://circleback.ai/api/meeting/' + match.id + '/transcript'), signal);
+      const response = await get(key, new URL(`https://circleback.ai/api/meeting/${match.id}/transcript`), signal);
       const turns = transcript.parse(await response.json());
       if (!turns.length) return;
       return {
@@ -93,7 +93,7 @@ export function circlebackSource(key: Secret): NotesSource {
         seconds: match.duration,
         attendees: match.attendees.map((a) => [a.name, a.email].filter(Boolean).join(' ')).filter(Boolean),
         actions: match.actionItems.map((a) => [a.title, a.description].filter(Boolean).join(' — ')),
-        transcript: turns.map((t) => t.speaker + ': ' + t.text).join('\n'),
+        transcript: turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
       };
     },
   };

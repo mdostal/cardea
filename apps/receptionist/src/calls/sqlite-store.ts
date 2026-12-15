@@ -193,6 +193,20 @@ export async function recordCall(
     ) {
       await tx.run("insert into card_updates (call_id, state) values (?, 'waiting')", [call.callId]);
     }
+    // Never import a second recorder's full transcript after a stop or opt-out.
+    if (
+      facts.recordingState === 'on' &&
+      (facts.meeting ||
+        facts.channelId.startsWith('channel.phone-') ||
+        (facts.channelId === 'channel.local' && facts.runtimeId !== 'text'))
+    ) {
+      await tx.run(
+        `insert into call_comparisons(call_id,source)
+        select ?,json_extract(document,'$.adapters.notes_source.id') from settings
+        where json_extract(document,'$.adapters.notes_source.id') is not null`,
+        [call.callId],
+      );
+    }
     if (call.message) await insertMessage(tx, call.message, call.callId);
     if (inTransaction) await inTransaction(tx, call.callId);
     await writeAudit(tx, {

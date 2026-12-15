@@ -114,6 +114,7 @@ export async function sweep(
   if (periods.transcripts_days !== null) {
     const rows = await db.all<{ id: string }>(
       `select id from calls c where ended_at < ? and (summary is not null
+         or exists (select 1 from call_comparisons j where j.call_id = c.id)
          or exists (select 1 from call_turns t where t.call_id = c.id)
          or exists (select 1 from call_events e where e.call_id = c.id))`,
       [before(now, periods.transcripts_days)],
@@ -179,6 +180,7 @@ export async function sweep(
     for (const callId of transcripts) await scope.memory.removeConversation?.(callId);
     await db.transaction(async (tx) => {
       const ids = JSON.stringify(transcripts);
+      await tx.run('delete from call_comparisons where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_turns where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from call_events where call_id in (select value from json_each(?))', [ids]);
       await tx.run('delete from conversation_vectors where call_id in (select value from json_each(?))', [ids]);
