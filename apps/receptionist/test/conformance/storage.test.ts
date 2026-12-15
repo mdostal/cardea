@@ -26,7 +26,7 @@ storageConformance(
     id: storageLocal.id,
     create: async () => {
       const dir = freshDir('cardea-storage-local-');
-      const scope = { ...testScope({ id: '_install' }), dir };
+      const scope = { ...testScope('_install', storageLocal.id), dir };
       return storageLocal.create(scope, {});
     },
   },
@@ -38,7 +38,7 @@ storageConformance(
     id: storageFolder.id,
     create: async () => {
       const dir = freshDir('cardea-storage-folder-');
-      const scope = testScope({ id: '_install', dir: freshDir('cardea-storage-scope-') });
+      const scope = { ...testScope('_install', storageFolder.id), dir: freshDir('cardea-storage-scope-') };
       return storageFolder.create(scope, { path: dir });
     },
   },

@@ -34,6 +34,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(first.steps)).toEqual([
       'identity',
       'type',
+      'storage_destination',
       'adapters.memory',
       'screening',
       'forward_target',
@@ -54,6 +55,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(full.steps)).toEqual([
       'identity',
       'type',
+      'storage_destination',
       'adapters.memory',
       'memory.builtin.info',
       'screening',
@@ -177,6 +179,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const centre = buildWizardPlan(registry, preset('internal-call-centre'), {
       ...IDENTITY,
       type: 'internal-call-centre',
+      'storage.adapter': 'storage.local',
     });
     const memory = field(centre.steps, 'adapters.memory');
     expect(memory).toMatchObject({ kind: 'choice', required: true, choices: ['memory.other', 'memory.builtin'] });

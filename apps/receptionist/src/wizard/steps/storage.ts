@@ -5,7 +5,7 @@ import type { Answers } from '@cardea/conversation';
 import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import type { CoreWizardStep } from '../plan.js';
 
-export const STORAGE_STEP_ID = 'storage';
+export const STORAGE_STEP_ID = 'storage_destination';
 export const STORAGE_FOLDER_STEP_ID = 'storage.folder';
 export const STORAGE_ADAPTER_KEY = 'storage.adapter';
 export const STORAGE_FOLDER_KEY = 'storage.folder';

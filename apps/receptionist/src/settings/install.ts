@@ -89,6 +89,24 @@ export function installStorageChoice(stored: Readonly<Record<string, string>>): 
   return folder !== undefined && folder.length > 0 ? { adapter, folder } : { adapter };
 }
 
+/** Persists a non-default install-level storage choice to the registry. */
+export async function saveInstallStorage(
+  home: HomePath,
+  choice: InstallStorageChoice,
+  by: { surface?: 'cli' | 'api' | 'mcp'; osUser?: string },
+): Promise<void> {
+  if (choice.adapter === DEFAULT_STORAGE_ADAPTER && choice.folder === undefined) return;
+  const sys = await openSystemStore(home);
+  try {
+    await sys.setInstallSetting('storage_adapter', choice.adapter, by);
+    if (choice.folder !== undefined) {
+      await sys.setInstallSetting('storage_folder', choice.folder, by);
+    }
+  } finally {
+    await sys.close();
+  }
+}
+
 /** Reads the install-wide concurrent meeting cap from stored install settings, with its default. */
 export function installMaxConcurrentMeetings(stored: Readonly<Record<string, string>>): number {
   const raw = stored.max_concurrent_meetings;

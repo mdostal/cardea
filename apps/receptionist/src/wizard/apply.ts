@@ -61,9 +61,9 @@ import {
   TYPE_IDS,
   type TypeId,
 } from '../settings/schema.js';
+import { saveInstallStorage } from '../settings/install.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
-import { openSystemStore } from '../store/system-store.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
 import { allowsPrivateCalendar, readCalendarOnce } from './calendar-read.js';
 import {
@@ -500,16 +500,10 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
     }
 
     stage = 'storing the install storage choice';
-    const sys = await openSystemStore(home);
-    try {
-      const byMeta = { surface: ctx.by.via, osUser: (ctx.osUser ?? osUserName)() };
-      await sys.setInstallSetting('storage_adapter', planned.storage.adapter, byMeta);
-      if (planned.storage.folder !== undefined) {
-        await sys.setInstallSetting('storage_folder', planned.storage.folder, byMeta);
-      }
-    } finally {
-      await sys.close();
-    }
+    await saveInstallStorage(home, planned.storage, {
+      surface: ctx.by.via,
+      osUser: (ctx.osUser ?? osUserName)(),
+    });
 
     return { ok: true, slug, created, existed, ...(planned.phone === undefined ? {} : { phone: planned.phone }) };
   } catch (error) {

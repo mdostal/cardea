@@ -9,7 +9,7 @@ import type { StorageAdapter } from '../contracts/storage.js';
 import type { HomePath } from '../home/resolve.js';
 import { containedReceptionistDir } from '../store/slug.js';
 import { openStore } from '../store/sqlite.js';
-import { INSTANCE_DB, openSystemStore, SYSTEM_APPLICATION_ID } from '../store/system-store.js';
+import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
 import { backupReceptionist } from './backup-restore.js';
 
 const SKIP_FILES = new Set<string>(['secrets.env']);
@@ -63,7 +63,7 @@ export async function copyInstallToStorage(
     // 1. Snapshot instance.db using VACUUM INTO.
     const instanceDbPath = join(home, INSTANCE_DB);
     if (existsSync(instanceDbPath)) {
-      const sysDb = await openStore(instanceDbPath, { applicationId: SYSTEM_APPLICATION_ID });
+      const sysDb = await openStore(instanceDbPath);
       try {
         const dest = join(scratch, INSTANCE_DB);
         if (!sysDb.vacuumInto) throw new Error('store does not support vacuumInto');

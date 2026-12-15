@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { testScope } from '@cardea/conversation/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { storageFolder } from '../../src/adapters/storage/folder.js';
+import type { StorageAdapter } from '../../src/contracts/storage.js';
 import { initInstance } from '../../src/core/init.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { startStorageCopySchedule } from '../../src/lifecycle/storage-copy.js';
@@ -43,8 +44,8 @@ describe('S8.32 scheduled copy to storage.folder', () => {
     writeFileSync(join(recordingsDir, 'call-001.wav'), new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]), { mode: 0o600 });
     writeFileSync(join(home, 'secrets.env'), 'CARDEA_SECRET__TEST=do-not-copy\n', { mode: 0o600 });
 
-    const scope = { ...testScope({ id: '_install' }), dir: tempDir('cardea-s8-32-scope-') };
-    const store = await storageFolder.create(scope, { path: folder });
+    const scope = { ...testScope('_install', storageFolder.id), dir: tempDir('cardea-s8-32-scope-') };
+    const store = (await storageFolder.create(scope, { path: folder })) as StorageAdapter;
 
     const schedule = startStorageCopySchedule({ home, storage: store, intervalMs: 60_000 });
     try {
