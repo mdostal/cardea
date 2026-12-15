@@ -64,7 +64,7 @@ describe('S9.22 no character voice leaves configured voice and bot command uncha
       voice: parsed.voice,
       formats: ['wav'],
       maxChars: 2000,
-      apiKey: new Secret('fake-google-tts-key-for-test'),
+      apiKey: Secret.from('fake-google-tts-key-for-test'),
       fetchImpl: fakeFetch,
       retryDelaysMs: [],
     });

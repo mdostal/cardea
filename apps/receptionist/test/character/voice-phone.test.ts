@@ -76,7 +76,7 @@ describe('S9.20 character voice on phone and browser TTS', () => {
       ...(parsed.instructions === undefined ? {} : { instructions: parsed.instructions }),
       formats: ['wav'],
       maxChars: 2000,
-      apiKey: new Secret('fake-google-tts-key-for-test'),
+      apiKey: Secret.from('fake-google-tts-key-for-test'),
       fetchImpl: fakeFetch,
       retryDelaysMs: [],
     });
