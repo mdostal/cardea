@@ -16,8 +16,24 @@ import {
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
+import {
+  PRONUNCIATION_SPOKEN_MAX,
+  PRONUNCIATION_TERM_MAX,
+  PRONUNCIATIONS_MAX,
+  type PronunciationMap,
+} from '../speech/pronunciation.js';
 
-export { SELLERS_DEFAULT_SIGNS, SELLERS_KEEP_LIMIT, SELLERS_SIGN_MAX, SELLERS_SIGNS_MAX, SELLERS_STANDING_OFFER_MAX };
+export {
+  PRONUNCIATION_SPOKEN_MAX,
+  PRONUNCIATION_TERM_MAX,
+  PRONUNCIATIONS_MAX,
+  type PronunciationMap,
+  SELLERS_DEFAULT_SIGNS,
+  SELLERS_KEEP_LIMIT,
+  SELLERS_SIGN_MAX,
+  SELLERS_SIGNS_MAX,
+  SELLERS_STANDING_OFFER_MAX,
+};
 
 export const SETTINGS_VERSION = 1;
 
@@ -458,6 +474,36 @@ const sellers = z.strictObject({
     .optional(),
 });
 
+const speech = z.strictObject({
+  pronunciations: z
+    .record(
+      z
+        .string()
+        .min(1, `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`)
+        .max(
+          PRONUNCIATION_TERM_MAX,
+          `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`,
+        )
+        .regex(SINGLE_LINE, `speech.pronunciations term must be 1 to ${PRONUNCIATION_TERM_MAX} characters on one line`),
+      z
+        .string()
+        .min(1, `speech.pronunciations spoken form must be 1 to ${PRONUNCIATION_SPOKEN_MAX} characters on one line`)
+        .max(
+          PRONUNCIATION_SPOKEN_MAX,
+          `speech.pronunciations spoken form must be 1 to ${PRONUNCIATION_SPOKEN_MAX} characters on one line`,
+        )
+        .regex(
+          SINGLE_LINE,
+          `speech.pronunciations spoken form must be 1 to ${PRONUNCIATION_SPOKEN_MAX} characters on one line`,
+        ),
+    )
+    .refine(
+      (map) => Object.keys(map).length <= PRONUNCIATIONS_MAX,
+      `speech.pronunciations holds at most ${PRONUNCIATIONS_MAX} entries`,
+    )
+    .optional(),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -489,6 +535,7 @@ export const settingsDocument = z.strictObject({
   booking: booking.optional(),
   replies: replies.optional(),
   sellers: sellers.optional(),
+  speech: speech.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -673,6 +720,11 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
     ...(offer ? { standing_offer: offer } : {}),
     keep_limit: stored.keep_limit ?? SELLERS_KEEP_LIMIT.default,
   };
+}
+
+/** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
+export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
+  return document.speech?.pronunciations ?? {};
 }
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */

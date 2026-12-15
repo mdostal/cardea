@@ -13,7 +13,8 @@ export type ProtectedBlock =
   | 'remembered'
   | 'meetings'
   | 'booking_settings'
-  | 'sellers';
+  | 'sellers'
+  | 'speech';
 
 const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.freeze({
   'recording.audio_default': 'recording',
@@ -55,6 +56,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'sellers.signs.remove': 'sellers',
   'sellers.standing_offer': 'sellers',
   'sellers.keep_limit': 'sellers',
+  'speech.pronunciations.set': 'speech',
+  'speech.pronunciations.remove': 'speech',
 });
 
 /** The protected block `key` changes, or undefined for any other key, settable or not. */

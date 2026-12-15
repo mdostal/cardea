@@ -9,8 +9,9 @@ import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { PUBLIC_BASE_URL_KEY, readInstallSetting } from '../phone/stored.js';
 import { createRouteBindings } from '../public/binding.js';
-import { meetingsOf } from '../settings/schema.js';
+import { meetingsOf, pronunciationsOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
+import { wrapTtsWithPronunciations } from '../speech/pronunciation.js';
 import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -25,9 +26,11 @@ export async function storedHostedWiring(deps: {
   const voice = await runtime.resolver.get(slug, 'tts');
   const { store, close } = await openReceptionistFile(home, slug);
   try {
+    const settings = (await readSettings(store)).document;
+    const pronunciations = pronunciationsOf(settings);
     return {
-      voice: voice.ok ? (voice.instance as TtsAdapter) : undefined,
-      maxMinutes: meetingsOf((await readSettings(store)).document).max_minutes,
+      voice: voice.ok ? wrapTtsWithPronunciations(voice.instance as TtsAdapter, pronunciations) : undefined,
+      maxMinutes: meetingsOf(settings).max_minutes,
       bots,
       publicBaseUrl: () => readInstallSetting(home, PUBLIC_BASE_URL_KEY),
       async routeId() {
