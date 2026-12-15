@@ -64,6 +64,25 @@ describe('the memory bench (M6.40)', () => {
       const sizes = calls.map(({ turns }: { turns: { text: string }[] }) => turns.map((t) => t.text).join('').length);
       expect(sizes.filter((size: number) => size > 4000)).toHaveLength(data.long_calls.length);
     }
+    // Asked a week after the last call, and the date agreed in the end lies after the day of the run.
+    const today = new Date('2027-03-01T08:00:00.000Z');
+    const one = historyOf(data, 0, today);
+    expect(one.calls.at(-1)?.at).toBe('2027-02-22T10:00:00.000Z');
+    expect(one.questions.find(({ kind }) => kind === 'changed')?.answer).toBe('5 April 2027');
+    expect(one.calls[data.date_moves_in + 2]?.turns.map((turn) => turn.text).join(' ')).toContain('5 April 2027');
+    // No call names the day of another call: a question names the day it was said on.
+    for (const { calls } of all) {
+      const days = new Set(
+        calls.map(({ at }: { at: string }) =>
+          new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }),
+        ),
+      );
+      for (const { at, turns } of calls) {
+        const own = new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+        const named = turns.flatMap(({ text }: { text: string }) => text.match(/\b\d{1,2} [A-Z][a-z]+\b/g) ?? []);
+        expect(named.filter((one: string) => one !== own && days.has(one))).toEqual([]);
+      }
+    }
     const questions = all.flatMap((one: ReturnType<typeof historyOf>) => one.questions);
     expect(questions.filter(({ words }: { words: string }) => words === 'other')).toHaveLength(45);
     expect(questions).toHaveLength(90);

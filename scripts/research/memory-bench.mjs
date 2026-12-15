@@ -49,16 +49,28 @@ export const MODULES = {
   storage: 'store/storage.js',
 };
 
+const DAY_MS = 24 * 60 * 60_000;
+const MEETING_DAYS = [16, 17, 18, 19, 20, 22, 23, 24, 25, 26];
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const MONTHS = ['March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November'];
+const dayAndYear = (ms) =>
+  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const HELLO = 'Hello, Example Studio. Who is calling?';
 
-/** The 40 calls of one caller, oldest first, and what they are asked about afterwards. */
-export function historyOf(data, index) {
+/**
+ * The 40 calls of one caller, oldest first, and what they are asked about afterwards. `today` is the day
+ * of the run: the last call was a week before it, and the agreed date lies after it.
+ */
+export function historyOf(data, index, today = new Date()) {
   const who = data.callers[index];
   const first = who.name.split(' ')[0];
-  const { best_time: time, assistant, promised, first_date: before, new_date: after } = who;
-  const calls = data.first_calls.map((at, n) => ({
+  const { best_time: time, assistant, promised } = who;
+  const asked = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 10);
+  const weekly = asked - 38 * WEEK_MS;
+  const firstCalls = [weekly - 4 * WEEK_MS, weekly - WEEK_MS].map((ms) => new Date(ms).toISOString());
+  // Not on the day of a call either.
+  const before = dayAndYear(Date.parse(firstCalls[0]) + 7 * WEEK_MS + (2 + index) * DAY_MS);
+  const after = dayAndYear(asked + 5 * WEEK_MS + index * 5 * DAY_MS);
+  const calls = firstCalls.map((at, n) => ({
     at,
     about: n === 0 ? `the ${who.project}` : promised,
     talk:
@@ -76,9 +88,9 @@ export function historyOf(data, index) {
         ? [`Thanks, ${first}. What can I pass on?`, 'Noted, goodbye.']
         : ['I am sorry. I will pass that on.', 'I will note that. Goodbye.'],
   }));
-  const asked = [];
+  const about = [];
   for (let week = 0; week < 38; week++) {
-    const at = new Date(Date.parse(data.weekly_from) + week * WEEK_MS).toISOString();
+    const at = new Date(weekly + week * WEEK_MS).toISOString();
     if (week === data.date_moves_in) {
       const moved = `It's ${first} from ${who.company}. Plans changed on our side: the delivery date is not ${before} any more, it moves to ${after}.`;
       calls.push({
@@ -90,7 +102,8 @@ export function historyOf(data, index) {
     } else {
       const topic = data.topics[(week + index) % data.topics.length];
       const reference = `${'ABCDE'[index]}${1000 + week * 37 + index * 211}`;
-      const meeting = `${1 + ((week * 5) % 27)} ${MONTHS[Math.min(8, Math.floor(week / 4))]}`;
+      // Two to four weeks later, and never on the day of a call: the question names the day of the call.
+      const meeting = day(new Date(Date.parse(at) + MEETING_DAYS[week % MEETING_DAYS.length] * DAY_MS).toISOString());
       calls.push({
         at,
         about: `the ${topic.name}`,
@@ -100,7 +113,7 @@ export function historyOf(data, index) {
         ],
         answers: [`Reference ${reference}, noted. Anything else?`, 'Goodbye.'],
       });
-      if (data.asked_about.includes(week)) asked.push({ topic, reference, at });
+      if (data.asked_about.includes(week)) about.push({ topic, reference, at });
     }
     // A long call says the same, with a whole conversation between its two halves.
     if (data.long_calls.includes(week)) {
@@ -119,7 +132,7 @@ export function historyOf(data, index) {
   return {
     phone: who.phone,
     calls: calls.map((call) => ({ at: call.at, about: call.about, turns: turns(call) })),
-    questions: questionsOf(who, asked),
+    questions: questionsOf({ ...who, new_date: after }, about),
   };
 }
 
@@ -178,7 +191,7 @@ const JUDGE_RULES = [
  * `modules` are the application's modules under the names of MODULES, `engine` the conversation package
  * and `zod` its `z`. `answers` are the lines of the answers file, `scratch` an empty directory.
  */
-export async function runSet({ modules, engine, z, data, answers, scratch, adapters, log = () => {} }) {
+export async function runSet({ modules, engine, z, data, answers, scratch, adapters, today, log = () => {} }) {
   const { contactId, contactSalt, main, memoryWriter, operations, program, services, sqliteStore, storage } = modules;
   const home = join(scratch, 'home');
   const env = { ...process.env, CARDEA_HOME: home };
@@ -191,9 +204,10 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
     ...llm,
     id: llm.id,
     async generate(request) {
-      const { phase = 'cards', given } = calling.getStore() ?? {};
+      const { phase = 'cards', given, wrote } = calling.getStore() ?? {};
       given?.push(...request.input.context.filter((part) => part.origin === 'memory').map(text));
       const answer = await llm.generate(request);
+      if (typeof answer.value?.say === 'string') wrote?.push(answer.value.say);
       used[phase].calls += 1;
       used[phase].input += answer.usage?.inputTokens ?? 0;
       used[phase].output += answer.usage?.outputTokens ?? 0;
@@ -246,7 +260,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
   await cardea('settings', 'set', SLUG, 'response_rules.may_respond', 'true');
 
   // What earlier calls left behind, as the end of a call writes it.
-  const histories = data.callers.map((_, index) => historyOf(data, index));
+  const histories = data.callers.map((_, index) => historyOf(data, index, today));
   const mechanism = main.createAdapterMechanism({ env, adapters: list, stored: services.storedSettings });
   const runtime = mechanism.open(home);
   let names;
@@ -311,6 +325,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
     const schema = z.strictObject({ right: z.boolean() });
     const rows = await each(questions, async ({ phone, ...row }) => {
       const given = [];
+      const wrote = [];
       const heard = [];
       const contact = Object.freeze({
         contactId: contactId.contactIdFor(talk.salt, 'phone', phone),
@@ -318,7 +333,7 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
       });
       const began = performance.now();
       let ms;
-      await calling.run({ phase: 'questions', given }, async () => {
+      await calling.run({ phase: 'questions', given, wrote }, async () => {
         const live = await talk.host.begin({ channelSessionRef: `bench:${row.caller}`, contact });
         const turn = {
           sessionId: live.sessionId,
@@ -355,6 +370,9 @@ export async function runSet({ modules, engine, z, data, answers, scratch, adapt
         // Whether the answer was in what the model was given: a wrong one was not found, or not used.
         given: given.join('\n').toLowerCase().includes(row.answer.toLowerCase()),
         given_chars: given.join('').length,
+        // What memory gave the model, for a wrong answer only: to find out why.
+        // and what the model wrote, when a check of the engine said something else in its place.
+        ...(value.right ? {} : { memory: given.join('\n\n'), model_wrote: wrote.join(' ') }),
         ms: Math.round(ms ?? performance.now() - began),
       };
     });
@@ -443,7 +461,11 @@ export async function runBench({ out, sets = 2, price, ...opts }) {
   const [{ llm, memory }] = results;
   mkdirSync(out, { recursive: true });
   const about = { llm, memory, model: opts.answers.find((line) => /^llm\..*\.model:/.test(line)) ?? null };
-  const written = { ...about, sets: results.map(({ numbers, rows }) => ({ numbers, rows })) };
+  const written = {
+    ...about,
+    asked_on: (opts.today ?? new Date()).toISOString().slice(0, 10),
+    sets: results.map(({ numbers, rows }) => ({ numbers, rows })),
+  };
   writeFileSync(join(out, 'results.json'), `${JSON.stringify(written, null, 1)}\n`);
   writeFileSync(join(out, 'results.md'), table(results));
   return written;

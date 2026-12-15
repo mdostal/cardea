@@ -1,10 +1,5 @@
 {
-  "note": "Invented callers of the memory test (scripts/research/memory-bench.mjs). Each has 40 calls, one a week: two with the facts of their project, one in the middle that moves the agreed date, and 37 short ones about one of the topics, each with a reference. The calls in long_calls also hold the whole of long_talk, so that they are as long as real ones. A change here makes new results incomparable with the ones in results.json.",
-  "first_calls": [
-    "2026-01-12T10:00:00.000Z",
-    "2026-02-03T15:00:00.000Z"
-  ],
-  "weekly_from": "2026-02-10T10:00:00.000Z",
+  "note": "Invented callers of the memory test (scripts/research/memory-bench.mjs). Each has 40 calls: two with the facts of their project, then one a week, the last a week before the day of the run, so that what is asked is as recent on every day it runs. The call in week date_moves_in moves the agreed delivery date to one after the day of the run. The 37 other weekly calls are short, each about one of the topics with a reference. The calls in long_calls also hold the whole of long_talk, so that they are as long as real ones. A change here makes new results incomparable with earlier ones.",
   "date_moves_in": 17,
   "asked_about": [
     3,
@@ -26,9 +21,7 @@
       "project": "showroom relamping",
       "best_time": "after three in the afternoon",
       "assistant": "Bettina",
-      "promised": "two printed samples",
-      "first_date": "3 March",
-      "new_date": "12 July"
+      "promised": "two printed samples"
     },
     {
       "phone": "+12025550161",
@@ -37,9 +30,7 @@
       "project": "staff canteen website",
       "best_time": "before nine in the morning",
       "assistant": "Carlo",
-      "promised": "a revised quote",
-      "first_date": "9 March",
-      "new_date": "18 July"
+      "promised": "a revised quote"
     },
     {
       "phone": "+12025550162",
@@ -48,9 +39,7 @@
       "project": "stair rail catalogue",
       "best_time": "only on Thursdays",
       "assistant": "Dagny",
-      "promised": "the signed contract",
-      "first_date": "14 March",
-      "new_date": "23 July"
+      "promised": "the signed contract"
     },
     {
       "phone": "+12025550163",
@@ -59,9 +48,7 @@
       "project": "poetry app",
       "best_time": "during lunch",
       "assistant": "Emeka",
-      "promised": "a list of references",
-      "first_date": "20 March",
-      "new_date": "29 July"
+      "promised": "a list of references"
     },
     {
       "phone": "+12025550164",
@@ -70,9 +57,7 @@
       "project": "taproom booking screen",
       "best_time": "after school pickup at four",
       "assistant": "Fiona",
-      "promised": "the login for the test site",
-      "first_date": "26 March",
-      "new_date": "2 August"
+      "promised": "the login for the test site"
     }
   ],
   "topics": [

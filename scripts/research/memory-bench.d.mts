@@ -14,11 +14,13 @@ export interface BenchCaller {
 }
 export interface BenchData {
   callers: BenchCaller[];
+  date_moves_in: number;
   long_calls: number[];
 }
 export declare function historyOf(
   data: BenchData,
   index: number,
+  today?: Date,
 ): {
   phone: string;
   calls: { at: string; about: string; turns: { role: 'party' | 'assistant'; text: string }[] }[];
@@ -38,6 +40,7 @@ export declare function runBench(opts: {
   answers: string[];
   out: string;
   sets?: number;
+  today?: Date;
   price?: number[];
   adapters?: readonly object[];
   log?(line: string): void;
