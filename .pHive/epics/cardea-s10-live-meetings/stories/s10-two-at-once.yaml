@@ -1,0 +1,44 @@
+id: s10-two-at-once
+epic: cardea-s10-live-meetings
+title: Two receptionists in two meetings at once
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s10-meet-browser-join
+- s10-calendar-plus-tags
+wave: S10-W2
+action_id: S10-05
+ticket: PANT-2687
+description: |
+  WHAT. A concurrency and isolation verification story: two receptionists in two different meetings at the same hour, each with its own browser process, kept profile directory, and audio path; both talk concurrently; transcripts, memory, and knowledge stay strictly apart (D10, D58).
+  WHY. The operator wants both receptionists taking meetings at once as the first scalability check. One Google account can be in many meetings at once (Recall.ai reports about 50).
+
+  IN SCOPE.
+  - Automated multi-receptionist concurrency test (using the fake Meet harness) running two receptionists in two simultaneous meetings, asserting independent audio paths, zero cross-talk in transcripts, and strict isolation of receptionist-scoped memory and knowledge levels (D10, D58).
+  - Fix any shared-state bugs uncovered under concurrent meeting execution (profile lock collisions, shared audio device/port clashes, event stream routing, scheduler contention).
+  - Live two-at-once scale run with two real `google-chrome-stable` windows in two live Google Meet calls at the same time; record per-bot CPU and memory usage and verification output in the PR.
+
+  OUT OF SCOPE. Orchestrating 10+ bots across multiple hosts. Character camera rendering (`s9-meeting-camera`, PANT-2673).
+
+  SHARED RULES. Text from outside (transcripts, participant names) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, or real numbers (D60). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44, D45). Branch `pant-2687-s10-two-at-once` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the live two-at-once CPU and memory measurements per bot. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- 'S10.16 — Given two receptionists on one install scheduled for two overlapping meetings via plus-tag invites, When both join and converse concurrently in the fake harness, Then each uses its own browser process, profile dir and audio path, both complete with replies, and neither transcript nor memory contains anything from the other call. Test: `apps/receptionist/test/meetings/two-at-once.test.ts`'
+- 'S10.17 — Given two receptionists with distinct knowledge levels, When both answer questions concurrently in two meetings, Then each reads only its own assigned knowledge levels (D10, D58). Test: `apps/receptionist/test/meetings/two-at-once-isolation.test.ts`'
+- 'S10.18 — Given two live Google Meet calls at the same hour, When both receptionists join and talk concurrently, Then both calls complete with replies in each, zero cross-talk occurs, and per-bot CPU and memory are recorded in the PR. Test: live verification recorded in PR + `scripts/verify`'
+context:
+  key_files:
+  - apps/receptionist/src/adapters/channel/meet-browser/
+  - apps/receptionist/src/meetings/runner.ts
+  - apps/receptionist/src/meetings/scheduler.ts
+  - apps/receptionist/src/events/
+design_decisions:
+- Verify concurrency with both a deterministic fake-harness test in `scripts/verify` and a recorded live two-at-once run with per-bot resource numbers.
+risks:
+- Two Chrome instances on one host can contend for PulseAudio/PipeWire sinks or CPU; each receptionist must bind its own isolated audio path and stay within host resource budgets.
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D46, D58, D60)
+- .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-browser-join.yaml
+- .pHive/epics/cardea-s10-live-meetings/stories/s10-calendar-plus-tags.yaml
