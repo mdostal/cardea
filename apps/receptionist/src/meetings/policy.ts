@@ -41,7 +41,9 @@ export interface PolicyDay {
   taken: readonly { startsAt: number; endsAt: number }[];
 }
 
-type LimitSettings = Pick<MeetingSettings, 'late_join_minutes' | 'max_joins_per_day'>;
+type LimitSettings = Pick<MeetingSettings, 'late_join_minutes' | 'max_joins_per_day'> & {
+  max_concurrent_meetings?: number;
+};
 
 /** The limit that stops a join, or undefined. What can never be joined is named before what is full. */
 export function limitOf(
@@ -53,7 +55,10 @@ export function limitOf(
   if (meeting.cancelled) return 'cancelled';
   if (meeting.wayIn !== 'usable') return meeting.wayIn;
   if (now > meeting.startsAt + settings.late_join_minutes * 60_000 || now >= meeting.endsAt) return 'too_late';
-  if (day.taken.some((other) => other.startsAt < meeting.endsAt && meeting.startsAt < other.endsAt)) return 'busy';
+  const maxConcurrent = settings.max_concurrent_meetings ?? 1;
+  const overlapping = day.taken.filter((other) => other.startsAt < meeting.endsAt && meeting.startsAt < other.endsAt)
+    .length;
+  if (overlapping >= maxConcurrent) return 'busy';
   if (day.joins >= settings.max_joins_per_day) return 'daily_cap';
   return undefined;
 }

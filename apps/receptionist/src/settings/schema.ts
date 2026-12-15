@@ -250,6 +250,7 @@ export const MEETING_NUMBERS = {
   operator_wait_seconds: { default: 120, min: 30, max: 600 },
   max_minutes: { default: 60, min: 1, max: 240 },
   max_joins_per_day: { default: 8, min: 1, max: 50 },
+  max_concurrent_meetings: { default: 1, min: 1, max: 10 },
   keep_days: { default: 30, min: 1, max: RETENTION_DAYS_MAX },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
@@ -327,6 +328,7 @@ const meetings = z.strictObject({
   operator_wait_seconds: meetingNumber('operator_wait_seconds'),
   max_minutes: meetingNumber('max_minutes'),
   max_joins_per_day: meetingNumber('max_joins_per_day'),
+  max_concurrent_meetings: meetingNumber('max_concurrent_meetings'),
   keep_days: meetingNumber('keep_days'),
   opening_line: z
     .string()
@@ -469,6 +471,7 @@ export interface MeetingSettings {
   operator_wait_seconds: number;
   max_minutes: number;
   max_joins_per_day: number;
+  max_concurrent_meetings: number;
   keep_days: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
@@ -504,6 +507,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     operator_wait_seconds: number('operator_wait_seconds'),
     max_minutes: number('max_minutes'),
     max_joins_per_day: number('max_joins_per_day'),
+    max_concurrent_meetings: number('max_concurrent_meetings'),
     keep_days: number('keep_days'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),

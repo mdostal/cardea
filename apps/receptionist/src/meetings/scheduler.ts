@@ -33,7 +33,7 @@ const joinsAt = (meeting: StoredMeeting, { settings }: JoinRules): number =>
 
 /** What happens to one meeting now, or undefined when it has to wait. */
 export function atItsStart(rules: JoinRules, now: number): DecideStart {
-  return ({ meeting, target, joined, occupied }) => {
+  return ({ meeting, target, joined, occupied, activeCount }) => {
     const startsAt = Date.parse(meeting.startsAt);
     // Nobody approved it in time. It keeps the reason it was held for.
     if (meeting.state === 'held') {
@@ -52,6 +52,7 @@ export function atItsStart(rules: JoinRules, now: number): DecideStart {
         // A look comes every few seconds, so a window of nothing would miss every meeting.
         late_join_minutes: Math.max(1, rules.settings.late_join_minutes),
         max_joins_per_day: rules.settings.max_joins_per_day,
+        max_concurrent_meetings: rules.settings.max_concurrent_meetings,
       },
       { joins: joined, taken: [] },
       now,
@@ -60,8 +61,9 @@ export function atItsStart(rules: JoinRules, now: number): DecideStart {
     // One joined by hand is walked into by whoever asked for it.
     if (meeting.origin === 'operator' || now < joinsAt(meeting, rules)) return undefined;
     if (limit !== undefined) return { to: limit === 'daily_cap' ? 'held' : 'skipped', reason: limit };
-    // One meeting at a time: it waits for the other to end, as long as it may still be late.
-    return occupied ? undefined : { to: 'joining' };
+    // Respect per-receptionist concurrent meeting cap; wait for a slot while still within late_join_minutes.
+    const active = activeCount ?? (occupied ? 1 : 0);
+    return active >= rules.settings.max_concurrent_meetings ? undefined : { to: 'joining' };
   };
 }
 
