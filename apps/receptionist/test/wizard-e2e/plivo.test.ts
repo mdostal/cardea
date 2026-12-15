@@ -30,6 +30,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const number = '14155550103';
+function wsHeaders(path: string) {
+  return {
+    'x-plivo-signature-v3-nonce': 'socket',
+    'x-plivo-signature-v3': createHmac('sha256', CARRIER_TOKEN)
+      .update(TEST_PUBLIC_URL.replace('https:', 'wss:') + path + '.socket')
+      .digest('base64'),
+  };
+}
 function carrier() {
   let app: Record<string, string> = {};
   let attached = false;
@@ -149,7 +157,9 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
       ),
     );
     const streamId = randomUUID();
-    const socket = new WebSocket(local.replace(/^http/, 'ws') + path);
+    const unsigned = new WebSocket(local.replace(/^http/, 'ws') + path);
+    expect(await new Promise<number>((resolve) => unsigned.once('close', resolve))).toBe(1008);
+    const socket = new WebSocket(local.replace(/^http/, 'ws') + path, { headers: wsHeaders(path) });
     ws = socket;
     let heard = 0;
     socket.on('message', (data) => {
@@ -279,9 +289,10 @@ it('routes known callers before menu, requires opt-in, defaults to owner and rej
       path: '/ws/abc/media',
       routeId: 'abc',
       pathSuffix: 'media',
-      headers: {},
+      headers: wsHeaders('/ws/abc/media'),
       query: '',
     });
+    await new Promise<void>((resolve) => setImmediate(resolve));
     forged.raw(
       JSON.stringify({ event: 'start', start: { callId: known, streamId: 'fake' }, extra_headers: 'ticket=wrong' }),
     );

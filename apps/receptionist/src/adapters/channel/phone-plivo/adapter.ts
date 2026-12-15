@@ -8,12 +8,12 @@ import type {
   LiveConversation,
   RoutedAdapterInstance,
 } from '../../../contracts/index.js';
-import type { PublicHttpHandler, PublicSocket } from '../../../contracts/public-routes.js';
+import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { phoneContact, WHISPER_LINE } from '../phone-twilio/handlers.js';
 import { mediaBridge, type Speech } from './media.js';
-import { escapeXml, verifiedForm, xml } from './protocol.js';
+import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 
 export const PLIVO = 'channel.phone-plivo';
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
@@ -273,6 +273,21 @@ export function plivoChannel(
       }
     });
   };
+  // The public mount buffers frames until onMessage. Do not consume any until
+  // the V3 signature authenticates the public WSS URL, independent of the proxy.
+  const signedMedia: PublicSocketHandler = (socket, req) => {
+    void Promise.all([wiring.publicBaseUrl(), token()])
+      .then(([url, secret]) => {
+        if (!socket.isOpen()) return;
+        if (
+          !url?.startsWith('https://') ||
+          !validSignature(req, url.replace(/\/+$/, '').replace(/^https:/, 'wss:') + req.path, secret)
+        )
+          return socket.close(1008);
+        media(socket);
+      })
+      .catch(() => socket.close(1011));
+  };
   const channel: LiveChannelAdapter &
     RoutedAdapterInstance & {
       forwardNow: NonNullable<LiveChannelAdapter['forwardNow']>;
@@ -281,7 +296,10 @@ export function plivoChannel(
       stop(): Promise<void>;
     } = {
     traits: { kind: 'live', features: ['audio', 'dtmf'] },
-    routeHandlers: { http: { voice: http, menu: http, action: http, result: http, confirm: http }, ws: { media } },
+    routeHandlers: {
+      http: { voice: http, menu: http, action: http, result: http, confirm: http },
+      ws: { media: signedMedia },
+    },
     activeCalls: () => calls.size,
     refuse() {
       self.draining = true;
