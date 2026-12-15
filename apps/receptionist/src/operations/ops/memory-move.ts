@@ -55,10 +55,12 @@ export const memoryMoveOperation: Operation<typeof moveInput, typeof moveOutput>
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  approvalRequired: true,
+  approvalRequiredWhen: () => true,
+  approvalRequiredWhenLabel: 'copies caller cards and conversations to another memory adapter',
   confirm: {
     required: () => true,
-    describe: (input) => `Copy caller cards and conversations of ${input.slug} to ${input.to} (old records stay intact).`,
+    describe: (input) =>
+      `Copy caller cards and conversations of ${input.slug} to ${input.to} (old records stay intact).`,
     scriptable: false,
   },
   handler: (ctx, input) =>

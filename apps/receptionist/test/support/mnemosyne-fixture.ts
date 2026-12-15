@@ -177,9 +177,7 @@ export function createFixtureMnemosyneServer(): FixtureMnemosyneServer {
             value: stored.value,
             visibility: stored.visibility,
             provenance: stored.provenance,
-            ...(stored.sourceReceptionistId !== undefined
-              ? { sourceReceptionistId: stored.sourceReceptionistId }
-              : {}),
+            ...(stored.sourceReceptionistId !== undefined ? { sourceReceptionistId: stored.sourceReceptionistId } : {}),
           };
         },
 
@@ -254,8 +252,8 @@ export function createFixtureMnemosyneServer(): FixtureMnemosyneServer {
 
           let edgesRemoved = 0;
           for (let i = space.edges.length - 1; i >= 0; i--) {
-            const e = space.edges[i]!;
-            if (removedNodeIds.has(e.from) || removedNodeIds.has(e.to)) {
+            const e = space.edges[i];
+            if (e !== undefined && (removedNodeIds.has(e.from) || removedNodeIds.has(e.to))) {
               space.edges.splice(i, 1);
               edgesRemoved++;
             }
@@ -326,8 +324,8 @@ export function createFixtureMnemosyneServer(): FixtureMnemosyneServer {
           if (entry === undefined || !levelAllowed(allowedLevels, entry.level)) return false;
           space.nodes.delete(id);
           for (let i = space.edges.length - 1; i >= 0; i--) {
-            const e = space.edges[i]!;
-            if (e.from === id || e.to === id) space.edges.splice(i, 1);
+            const e = space.edges[i];
+            if (e !== undefined && (e.from === id || e.to === id)) space.edges.splice(i, 1);
           }
           return true;
         },
@@ -341,8 +339,9 @@ export function createFixtureMnemosyneServer(): FixtureMnemosyneServer {
             nodes = nodes.filter((n) => n.kind === listOpts.kind);
           }
           nodes.sort((a, b) => a.id.localeCompare(b.id));
-          if (listOpts?.after !== undefined) {
-            nodes = nodes.filter((n) => n.id > listOpts.after!);
+          const afterId = listOpts?.after;
+          if (afterId !== undefined) {
+            nodes = nodes.filter((n) => n.id > afterId);
           }
           if (listOpts?.limit !== undefined) {
             nodes = nodes.slice(0, Math.max(0, listOpts.limit));
@@ -379,8 +378,8 @@ export function createFixtureMnemosyneServer(): FixtureMnemosyneServer {
           const { space } = auth();
           const before = space.edges.length;
           for (let i = space.edges.length - 1; i >= 0; i--) {
-            const e = space.edges[i]!;
-            if (e.from === from && e.to === to && e.rel === rel) {
+            const e = space.edges[i];
+            if (e !== undefined && e.from === from && e.to === to && e.rel === rel) {
               space.edges.splice(i, 1);
             }
           }

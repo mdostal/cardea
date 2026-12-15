@@ -32,7 +32,6 @@ import {
   type RecallOptions,
   type RecallPassage,
   type ScopeStorage,
-  type SearchHit,
 } from '@cardea/conversation';
 import { conversationTexts, type PublicKnowledgeReader, writerProvenance } from '@cardea/conversation/public';
 import type { MnemosyneClient, MnemosyneConversationPayload, MnemosyneRecordPayload } from './client.js';
@@ -234,7 +233,8 @@ export function createMnemosyneMemoryAdapter(opts: MnemosyneMemoryAdapterOptions
     if (queue.length === 0) return 0;
     let delivered = 0;
     while (queue.length > 0) {
-      const next = queue[0]!;
+      const next = queue[0];
+      if (next === undefined) break;
       try {
         await replayWrite(next);
         queue.shift();
@@ -300,9 +300,7 @@ export function createMnemosyneMemoryAdapter(opts: MnemosyneMemoryAdapterOptions
           scope,
           ...(contactId !== undefined ? { contactId } : {}),
           key,
-          ...(getOpts.sourceReceptionistId !== undefined
-            ? { sourceReceptionistId: getOpts.sourceReceptionistId }
-            : {}),
+          ...(getOpts.sourceReceptionistId !== undefined ? { sourceReceptionistId: getOpts.sourceReceptionistId } : {}),
         }),
       undefined,
       'mnemosyne.entry',
@@ -330,9 +328,7 @@ export function createMnemosyneMemoryAdapter(opts: MnemosyneMemoryAdapterOptions
       value: JSON.parse(checked.json),
       visibility: checked.visibility,
       provenance: checked.provenance,
-      ...(putOpts.sourceReceptionistId !== undefined
-        ? { sourceReceptionistId: putOpts.sourceReceptionistId }
-        : {}),
+      ...(putOpts.sourceReceptionistId !== undefined ? { sourceReceptionistId: putOpts.sourceReceptionistId } : {}),
       ...(scope === 'receptionist' && defaultLevel !== undefined ? { level: defaultLevel } : {}),
     };
     await safeWrite({ op: 'putRecord', payload }, 'mnemosyne.put');

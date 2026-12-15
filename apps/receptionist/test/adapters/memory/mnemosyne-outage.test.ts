@@ -101,7 +101,7 @@ describe('M6.72 Mnemosyne outage resilience', () => {
     const descriptor = createMemoryMnemosyneDescriptor({
       doctorStorage: () => adapterStorage,
     });
-    const findings = await descriptor.doctor!();
+    const findings = (await descriptor.doctor?.({} as never)) ?? [];
     expect(findings.some((f) => f.level === 'warn' && f.message.includes('1 queued'))).toBe(true);
 
     // Mnemosyne comes back; a new adapter instance (simulating restart) drains the queue.

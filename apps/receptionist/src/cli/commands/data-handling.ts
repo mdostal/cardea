@@ -88,7 +88,9 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(memory, memoryMoveOperation, {
     name: 'move',
     arguments: [SLUG],
-    options: [{ flags: '--to <adapter>', field: 'to', description: 'target memory adapter (for example memory.mnemosyne)' }],
+    options: [
+      { flags: '--to <adapter>', field: 'to', description: 'target memory adapter (for example memory.mnemosyne)' },
+    ],
   });
   registerOperationCommand(
     group(program, retentionRunOperation, 'How long a receptionist keeps what it stores about callers.'),

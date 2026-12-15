@@ -1,14 +1,15 @@
 // M6.70, M6.71, conformance, wizard discovery, and memory.move tests for `memory.mnemosyne`.
 import { createRegistry } from '@cardea/conversation';
-import { createBuiltinMemory, createMemoryConversationStorage, createMemoryGraphStorage } from '@cardea/conversation/public';
+import {
+  createBuiltinMemory,
+  createMemoryConversationStorage,
+  createMemoryGraphStorage,
+} from '@cardea/conversation/public';
 import { createInMemoryStorage, type MemoryFixture, memoryConformance } from '@cardea/conversation/testing';
 import * as vitest from 'vitest';
 import { describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../../src/adapters/index.js';
-import {
-  createMnemosyneMemoryAdapter,
-  MEMORY_MNEMOSYNE_ID,
-} from '../../../src/adapters/memory/mnemosyne/index.js';
+import { createMnemosyneMemoryAdapter, MEMORY_MNEMOSYNE_ID } from '../../../src/adapters/memory/mnemosyne/index.js';
 import { moveMemoryRecords } from '../../../src/core/memory-move.js';
 import { buildWizardPlan, type TypePreset } from '../../../src/wizard/plan.js';
 import { createFixtureMnemosyneServer } from '../../support/mnemosyne-fixture.js';
@@ -76,7 +77,8 @@ describe('M6.70 Mnemosyne install-space and knowledge-level isolation', () => {
 
     // Sales writes a card, a graph node + key, and a conversation in its own level.
     await sales.put('card', { name: 'Alex Example', note: 'VIP enterprise deal' }, { contact, provenance: 'summary' });
-    const salesGraph = sales.graph!('operator');
+    const salesGraph = sales.graph?.('operator');
+    if (salesGraph === undefined) throw new Error('expected graph');
     await salesGraph.upsertNode({
       id: 'person-iso-1',
       kind: 'person',
@@ -85,7 +87,7 @@ describe('M6.70 Mnemosyne install-space and knowledge-level isolation', () => {
       contactId: contact.contactId,
     });
     await salesGraph.setKeys('person-iso-1', [{ kind: 'email', value: 'alex@example.com' }]);
-    await sales.putConversation!(contact, {
+    await sales.putConversation?.(contact, {
       conversationId: 'conv-sales-1',
       startedAt: '2026-04-01T10:00:00Z',
       channel: 'phone',
@@ -95,27 +97,29 @@ describe('M6.70 Mnemosyne install-space and knowledge-level isolation', () => {
     // Support (same install, different level) cannot read sales-level data by any method.
     expect(await support.get('card', { contact })).toBeUndefined();
     expect(await support.entry('card', { contact })).toBeUndefined();
-    expect(await support.recall!(contact, 'DELTA-99')).toEqual([]);
-    const supportGraph = support.graph!('operator');
+    expect(await support.recall?.(contact, 'DELTA-99')).toEqual([]);
+    const supportGraph = support.graph?.('operator');
+    if (supportGraph === undefined) throw new Error('expected graph');
     expect(await supportGraph.getNode('person-iso-1')).toBeUndefined();
     expect(await supportGraph.listNodes()).toEqual([]);
     expect(await supportGraph.lookup('email', 'alex@example.com')).toEqual([]);
     expect(await supportGraph.search('Enterprise')).toEqual([]);
     const supportExport: unknown[] = [];
-    for await (const rec of support.export!()) supportExport.push(rec);
+    for await (const rec of support.export?.() ?? []) supportExport.push(rec);
     expect(supportExport).toEqual([]);
 
     // Another install cannot read install-a data by any method even with the same receptionist slug.
     expect(await otherInstall.get('card', { contact })).toBeUndefined();
     expect(await otherInstall.entry('card', { contact })).toBeUndefined();
-    expect(await otherInstall.recall!(contact, 'DELTA-99')).toEqual([]);
-    const otherGraph = otherInstall.graph!('operator');
+    expect(await otherInstall.recall?.(contact, 'DELTA-99')).toEqual([]);
+    const otherGraph = otherInstall.graph?.('operator');
+    if (otherGraph === undefined) throw new Error('expected graph');
     expect(await otherGraph.getNode('person-iso-1')).toBeUndefined();
     expect(await otherGraph.listNodes()).toEqual([]);
     expect(await otherGraph.lookup('email', 'alex@example.com')).toEqual([]);
     expect(await otherGraph.search('Enterprise')).toEqual([]);
     const otherExport: unknown[] = [];
-    for await (const rec of otherInstall.export!()) otherExport.push(rec);
+    for await (const rec of otherInstall.export?.() ?? []) otherExport.push(rec);
     expect(otherExport).toEqual([]);
   });
 });
@@ -134,7 +138,8 @@ describe('M6.71 Mnemosyne multi-layer forget', () => {
     await memory.put('card', { name: 'Jordan Example' }, { contact, provenance: 'summary' });
     await memory.put('last_call', { summary: 'Asked about custom oak desk' }, { contact, provenance: 'summary' });
 
-    const g = memory.graph!('operator');
+    const g = memory.graph?.('operator');
+    if (g === undefined) throw new Error('expected graph');
     await g.upsertNode({
       id: 'person-forget-1',
       kind: 'person',
@@ -159,14 +164,14 @@ describe('M6.71 Mnemosyne multi-layer forget', () => {
       provenance: 'operator',
     });
 
-    await memory.putConversation!(contact, {
+    await memory.putConversation?.(contact, {
       conversationId: 'conv-forget-1',
       startedAt: '2026-04-02T11:00:00Z',
       channel: 'phone',
       turns: [{ role: 'party', text: 'Please deliver the custom oak desk on Friday.' }],
     });
 
-    const report = await memory.forget!(contact.contactId);
+    const report = await memory.forget?.(contact.contactId);
     expect(report).toEqual({
       contactId: contact.contactId,
       nodesRemoved: 1,
@@ -179,7 +184,7 @@ describe('M6.71 Mnemosyne multi-layer forget', () => {
     // Nothing remains in any layer or search.
     expect(await memory.get('card', { contact })).toBeUndefined();
     expect(await memory.get('last_call', { contact })).toBeUndefined();
-    expect(await memory.recall!(contact, 'oak desk')).toEqual([]);
+    expect(await memory.recall?.(contact, 'oak desk')).toEqual([]);
     expect(await g.getNode('person-forget-1')).toBeUndefined();
     expect(await g.lookup('email', 'jordan@example.com')).toEqual([]);
     expect(await g.search('Jordan')).toEqual([]);
@@ -196,7 +201,10 @@ describe('Mnemosyne wizard suggestion and memory.move', () => {
     });
     const preset: TypePreset = {
       id: 'incoming-calls',
-      asks: [{ capability: 'memory', label: 'Memory', required: true }],
+      title: 'Incoming calls',
+      level: 'basic',
+      records: false,
+      asks: [{ capability: 'memory', required: true }],
     };
 
     const withoutMnemosyne = buildWizardPlan(registry, preset, {});
@@ -231,7 +239,7 @@ describe('Mnemosyne wizard suggestion and memory.move', () => {
       channel: 'phone',
       turns: [{ role: 'party' as const, text: 'My delivery date is 14 May.' }],
     };
-    await builtin.putConversation!(contact, convInput);
+    await builtin.putConversation?.(contact, convInput);
 
     const result = await moveMemoryRecords(
       {
@@ -253,7 +261,7 @@ describe('Mnemosyne wizard suggestion and memory.move', () => {
 
     // Target has the card and conversation.
     expect(await mnemosyne.get('card', { contact })).toEqual({ name: 'Sam Example', delivery: '14 May' });
-    const passages = await mnemosyne.recall!(contact, 'delivery date');
+    const passages = (await mnemosyne.recall?.(contact, 'delivery date')) ?? [];
     expect(passages.length).toBe(1);
 
     // Source is untouched until the operator erases it.
