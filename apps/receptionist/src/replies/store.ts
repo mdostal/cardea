@@ -1,3 +1,4 @@
+import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 // Held replies store (s6-replies-that-wait, D61): persists text-channel drafts that wait for the
 // operator to approve, edit or drop. Enforces one held reply per conversation at a time, preserves
 // both the original draft and any edited text, guarantees single-send on concurrent approvals via
@@ -204,6 +205,9 @@ export async function claimHeldReplyForSend(
   }
 
   return store.transaction(async (tx) => {
+    if ((await getHeldReply(tx, id))?.channelId === LINKEDIN) {
+      return { ok: false as const, reason: 'Send manually on LinkedIn, then use linkedin mark-sent.' };
+    }
     const res =
       edited !== undefined
         ? await tx.run(

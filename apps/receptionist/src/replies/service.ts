@@ -1,3 +1,4 @@
+import { LINKEDIN } from '../adapters/channel/linkedin-paste.js';
 // Held replies service (s6-replies-that-wait, D61): coordinates storing, listing, showing,
 // editing, approving (atomic single-send), dropping, and expiring held replies, plus notifying the
 // operator through the notices dispatcher.
@@ -77,26 +78,20 @@ export interface RepliesService {
   expire(home: HomePath, slug: Slug): Promise<StoredHeldReply[]>;
 }
 
-/** Reads the conversation lines for a session from `call_events` (plain text, never HTML). */
-async function readConversationLines(store: Store, sessionId: string): Promise<ConversationLine[]> {
-  const rows = await store.all<{ type: string; at: string; data_json: string }>(
-    `SELECT type, at, data_json FROM call_events
-     WHERE session_id = ? AND type IN ('turn.party', 'turn.receptionist', 'turn.operator')
-     ORDER BY seq ASC`,
-    [sessionId],
+/** The recording policy controls which turns were kept. For manual pastes,
+ * group the per-turn call records by their durable profile thread. */
+async function readConversationLines(store: Store, reply: StoredHeldReply): Promise<ConversationLine[]> {
+  return store.all<ConversationLine>(
+    `SELECT CASE t.role WHEN 'assistant' THEN 'receptionist' ELSE t.role END AS speaker,
+            t.text, c.started_at AS at
+       FROM calls c JOIN call_turns t ON t.call_id = c.id
+      WHERE c.recording_state != 'off' AND c.contact_id = ? AND c.channel_id = ?
+        AND (c.id = ? OR (? = ? AND c.id IN (
+          SELECT session_id FROM held_replies WHERE channel_id = ? AND thread_id = ?
+        )))
+      ORDER BY c.started_at, c.rowid, t.idx`,
+    [reply.contactId, reply.channelId, reply.sessionId, reply.channelId, LINKEDIN, LINKEDIN, reply.threadId],
   );
-  const lines: ConversationLine[] = [];
-  for (const row of rows) {
-    try {
-      const data = JSON.parse(row.data_json) as { text?: unknown };
-      if (typeof data.text !== 'string' || data.text.length === 0) continue;
-      const speaker = row.type === 'turn.party' ? 'party' : row.type === 'turn.operator' ? 'operator' : 'receptionist';
-      lines.push({ speaker, text: data.text, at: row.at });
-    } catch {
-      // Ignore malformed event rows.
-    }
-  }
-  return lines;
 }
 
 async function runExpiry(
@@ -161,7 +156,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
         await runExpiry(store, slug, nowDate(), deps.notify);
         const reply = await getHeldReply(store, id);
         if (reply === undefined) return undefined;
-        const conversation = await readConversationLines(store, reply.sessionId);
+        const conversation = await readConversationLines(store, reply);
         return { reply, conversation };
       });
     },

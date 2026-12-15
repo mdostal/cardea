@@ -1,0 +1,62 @@
+import { LINKEDIN, linkedinPaste, type Paste } from '../adapters/channel/linkedin-paste.js';
+import { TEXT_CONVERSATION_LIMITS } from '../channels/text/limits.js';
+import { RefusedOperationError } from '../operations/registry.js';
+import { getHeldReply, holdReply } from '../replies/store.js';
+import { repliesExpireDaysOf } from '../settings/schema.js';
+import { readSettings } from '../settings/service.js';
+import { openReceptionistFile } from '../store/receptionist-store.js';
+import type { HomePath, Slug } from '../store/slug.js';
+import type { LiveSide } from './live-side.js';
+import type { AdapterMechanism } from './main.js';
+import { openReceptionistRuntime } from './receptionist-runtime.js';
+
+export function linkedinService(mechanism: AdapterMechanism, live?: LiveSide) {
+  return {
+    async paste(home: HomePath, slug: Slug, input: Paste) {
+      if (!mechanism.stored) throw new RefusedOperationError('Stored settings are unavailable.');
+      const runtime = mechanism.open(home, live);
+      try {
+        if ((await runtime.access.receptionist(slug))?.state !== 'ready') {
+          throw new RefusedOperationError('This receptionist is not ready. Run cardea doctor.');
+        }
+        const opened = await openReceptionistRuntime({
+          home, slug, runtime, registry: mechanism.registry, settings: mechanism.stored,
+          path: { channelId: LINKEDIN, channelKind: 'message', runtimeId: 'text', runtimeAudioRecording: false },
+          limits: TEXT_CONVERSATION_LIMITS, warn: () => {}, ...(live ? { live } : {}),
+        });
+        try {
+          const draft = await linkedinPaste(opened.host, opened.salt, input);
+          const file = await openReceptionistFile(home, slug);
+          try {
+            const result = await holdReply(file.store, {
+              sessionId: draft.sessionId, channelId: LINKEDIN, threadId: draft.thread.id,
+              inReplyTo: draft.inReplyTo, contactId: draft.contactId, draftText: draft.text,
+              expireDays: repliesExpireDaysOf((await readSettings(file.store)).document),
+            });
+            if (!result.ok) throw new RefusedOperationError(result.reason);
+            return result.reply;
+          } finally { await file.close(); }
+        } finally { await opened.close(); }
+      } catch (error) {
+        if (error instanceof RefusedOperationError) throw error;
+        throw new RefusedOperationError('Could not draft a LinkedIn reply. Check model and recording setup with cardea doctor.');
+      } finally { await runtime.close(); }
+    },
+
+    // A single conditional write records the operator's action. There is no delivery step.
+    async markSent(home: HomePath, slug: Slug, id: string) {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        const now = new Date().toISOString();
+        const result = await file.store.run(
+          `UPDATE held_replies SET state = 'sent', sent_text = COALESCE(edited_text, draft_text),
+             sent_at = ?, updated_at = ? WHERE id = ? AND channel_id = ? AND state = 'held' AND expires_at > ?`,
+          [now, now, id, LINKEDIN, now],
+        );
+        const reply = result.changes ? await getHeldReply(file.store, id) : undefined;
+        if (!reply) throw new RefusedOperationError('No waiting LinkedIn reply with that id.');
+        return reply;
+      } finally { await file.close(); }
+    },
+  };
+}

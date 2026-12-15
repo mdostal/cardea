@@ -1,3 +1,4 @@
+import { linkedinService } from './linkedin.js';
 import type { AddressInfo } from 'node:net';
 import {
   type AdapterDescriptor,
@@ -274,6 +275,7 @@ export function instanceServices(
     booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
+    linkedin: linkedinService(mechanism),
     replies: createRepliesService({
       deliver: async () => {
         throw new Error('The receptionist service must be running to send an approved reply.');
@@ -464,6 +466,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
   const baseServices = instanceServices(env, mechanism);
   const services: OperationServices = {
     ...baseServices,
+    linkedin: linkedinService(mechanism, live),
     ...live.services,
     ...(talk === undefined ? {} : { talk }),
     meetings: createMeetingsServices({
