@@ -101,7 +101,12 @@ import {
   meetingNumberAllowed,
   meetingsOf,
   mentionFirstOf,
+  PRONUNCIATION_SPOKEN_MAX,
+  PRONUNCIATION_TERM_MAX,
+  PRONUNCIATIONS_MAX,
+  type PronunciationMap,
   parseSettingsDocument,
+  pronunciationsOf,
   RECALL_LIMITS,
   REPLIES_EXPIRE_DAYS,
   RETENTION_DAYS_MAX,
@@ -826,7 +831,57 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => sellersOf(document).keep_limit,
     write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
   } satisfies Settable<number>,
+  'speech.pronunciations.set': {
+    allowed: (document) =>
+      Object.keys(pronunciationsOf(document)).length >= PRONUNCIATIONS_MAX
+        ? `a name=spoken pair (at most ${PRONUNCIATIONS_MAX} entries; remove one first)`
+        : `a name=spoken pair (name 1-${PRONUNCIATION_TERM_MAX} chars, spoken 1-${PRONUNCIATION_SPOKEN_MAX} chars, one line)`,
+    parse: (value, document) => {
+      const sep = value.indexOf('=');
+      if (sep < 1) return INVALID;
+      const term = value.slice(0, sep).trim();
+      const spoken = value.slice(sep + 1).trim();
+      if (
+        term.length < 1 ||
+        term.length > PRONUNCIATION_TERM_MAX ||
+        spoken.length < 1 ||
+        spoken.length > PRONUNCIATION_SPOKEN_MAX ||
+        !SEGMENT.test(term) ||
+        !SEGMENT.test(spoken)
+      ) {
+        return INVALID;
+      }
+      const current = pronunciationsOf(document);
+      if (!Object.hasOwn(current, term) && Object.keys(current).length >= PRONUNCIATIONS_MAX) return INVALID;
+      return { ...current, [term]: spoken };
+    },
+    read: (document) => pronunciationsOf(document),
+    write: (document, value) => ({ ...document, speech: { ...document.speech, pronunciations: { ...value } } }),
+  } satisfies Settable<PronunciationMap>,
+  'speech.pronunciations.remove': {
+    allowed: 'the name of an existing pronunciation entry',
+    parse: (value, document) => {
+      const term = value.trim();
+      if (term.length < 1) return INVALID;
+      const current = pronunciationsOf(document);
+      if (!Object.hasOwn(current, term)) return INVALID;
+      const { [term]: _removed, ...rest } = current;
+      return rest;
+    },
+    read: (document) => pronunciationsOf(document),
+    write: (document, value) => ({ ...document, speech: { ...document.speech, pronunciations: { ...value } } }),
+  } satisfies Settable<PronunciationMap>,
 });
+
+function speechRows(document: SettingsDocument): SettingsView['settings'] {
+  const entries = Object.entries(pronunciationsOf(document));
+  return [
+    {
+      setting: 'speech.pronunciations',
+      value: entries.length === 0 ? 'none' : entries.map(([term, spoken]) => `${term}=${spoken}`).join('; '),
+    },
+  ];
+}
 
 function sellersRows(document: SettingsDocument): SettingsView['settings'] {
   const s = sellersOf(document);
@@ -965,6 +1020,7 @@ function view(
     ...meetingRows(document),
     ...bookingRows(document),
     ...sellersRows(document),
+    ...speechRows(document),
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]

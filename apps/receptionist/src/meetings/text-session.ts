@@ -21,6 +21,7 @@ import type { ContactRef, Turn } from '@cardea/conversation';
 import type { CallOutcome, EndHow, LiveConversation } from '../contracts/index.js';
 import type { MeetingStateSignal, TextMeetingMedia } from '../contracts/meeting.js';
 import { MeetingEndSchema } from '../contracts/meeting.js';
+import { applyPronunciations, type PronunciationMap } from '../speech/pronunciation.js';
 import type { OperatorOutput } from '../takeover/service.js';
 
 /** The runtime id a call record of a text-joined meeting carries. */
@@ -59,6 +60,8 @@ export interface TextSessionDeps {
   /** A line was spoken to close the conversation, outside a turn. */
   onSaid?(line: string): void;
   onSpeech?(sessionId: string, speaker: 'caller' | 'agent' | 'none'): void;
+  /** Operator pronunciation hints applied strictly to text sent to `media.speak`. */
+  pronunciations?: PronunciationMap | (() => PronunciationMap | undefined);
 }
 
 export interface TextSession {
@@ -102,13 +105,16 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     resolve();
   };
 
+  const resolvePronunciations = (): PronunciationMap | undefined =>
+    typeof deps.pronunciations === 'function' ? deps.pronunciations() : deps.pronunciations;
+
   function say(text: string, opts: { whole?: boolean } = {}): Promise<void> {
     const said = mouth.then(async () => {
       if (gone) return;
       speaking = opts.whole === true ? 'whole' : 'line';
       try {
         deps.onSpeech?.(current.sessionId, 'agent');
-        await media.speak(text);
+        await media.speak(applyPronunciations(text, resolvePronunciations()));
       } finally {
         speaking = undefined;
         if (!queue.length) deps.onSpeech?.(current.sessionId, 'none');
