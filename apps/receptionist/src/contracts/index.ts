@@ -3,7 +3,6 @@
 // its own story.
 export * from './booking.js';
 export * from './calendar.js';
-export * from './character.js';
 export {
   type ChannelAdapterBase,
   type ConversationHost,
@@ -23,6 +22,7 @@ export {
   type ResolvedTarget,
   type ThreadRef,
 } from './channel.js';
+export * from './character.js';
 export { type ContactIdKind, deriveContactId } from './contact.js';
 export * from './meeting.js';
 export {
