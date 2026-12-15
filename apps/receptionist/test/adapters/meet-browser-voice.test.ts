@@ -69,7 +69,7 @@ describe('S9.21 meeting browser bot character voice and doctor check', () => {
     });
 
     const secretValue = 'test-google-speech-secret-value-99';
-    const envFile = writeMeetingBotEnvFile(home, 'studio', Secret.from(secretValue));
+    const envFile = writeMeetingBotEnvFile(home, 'studio', Secret.of(secretValue));
 
     // Env file lives under home, is 0600, and holds the key.
     expect(envFile.startsWith(home)).toBe(true);
@@ -109,7 +109,7 @@ describe('S9.21 meeting browser bot character voice and doctor check', () => {
   it('reports in doctor when the running bot speaks with another voice than the character', async () => {
     const home = makeTempDir('cardea-voice-doc-') as HomePath;
     mkdirSync(join(home, 'receptionists', 'studio'), { recursive: true });
-    const envFile = writeMeetingBotEnvFile(home, 'studio', Secret.from('test-key-doctor'));
+    const envFile = writeMeetingBotEnvFile(home, 'studio', Secret.of('test-key-doctor'));
 
     const bot = fakeMeetBot();
     bot.tts = { provider: 'google', voice_name: 'Kore', model_name: 'gemini-3.8-flash-tts' };
