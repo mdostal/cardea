@@ -33,6 +33,7 @@
   { "method": "POST", "url": "/api/v1/operations/channels.disconnect" },
   { "method": "POST", "url": "/api/v1/operations/channels.list" },
   { "method": "POST", "url": "/api/v1/operations/character.import" },
+  { "method": "POST", "url": "/api/v1/operations/character.refresh" },
   { "method": "POST", "url": "/api/v1/operations/character.remove" },
   { "method": "POST", "url": "/api/v1/operations/character.show" },
   { "method": "POST", "url": "/api/v1/operations/character.validate" },
