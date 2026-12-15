@@ -10,6 +10,8 @@ Status: study for decision D53, 2026-12-14. The recommendation waits for the ope
 4. **Build the card and a plain search into Cardea as the default**, because it has to stand up alone. **mem0 or Hindsight belong in Mnemosyne as a layer** that can be switched on, not in every install.
 5. **Mnemosyne is a good home for this, but cannot hold callers yet.** Nothing can be deleted in it, it has no exact record of a person, and anything on the machine can read all of it. Those are pieces of work in Mnemosyne. Cardea's part does not have to wait for them.
 
+Measured through Cardea itself (section 3, *The real thing*), the card and the search answer 43 to 44 of 45 questions in the callers' own words with Gemini 3.5 Flash, and 28 of 45 reworded ones: the answer is there, and the rules make the model refuse when the words differ.
+
 What this changes: today a receptionist starts a call knowing a note of at most 600 characters about the last call. In the trial that note answered 5 of 45 questions about a regular caller.
 
 | What the receptionist is given, callers with 40 calls | Right of 45 |
@@ -103,6 +105,28 @@ The model cost is small everywhere. What differs is what has to be installed, ke
 - 45 questions about 5 callers. Two or three answers more or less mean nothing. Hindsight was level with or ahead of our search in every run; between ours and mem0 there is no clear order.
 - The same family of models read, answered and judged, and 5 or 6 questions were missed with all 40 calls in view.
 - The card of the trial is written freely by the model. The one planned for Cardea is merged by code and has not been measured. The epic turns the trial into a test of the real thing.
+
+### The real thing (2026-12-15)
+
+The trial is now a script of the repository, `scripts/research/memory-bench.mjs`, and it goes through Cardea itself: the 200 calls are stored as finished calls, the service's own start-up work indexes them and writes the cards, and every question is a conversation with the stored receptionist, its fixed rules, its card and its search by words and by meaning. The questions are in the caller's voice ("What did I say is the best time to call me back?"). The receptionist's own model answers, and the same model judges. The calls end a week before the day of the run, and four of each caller's calls are as long as real ones (about 5,000 characters). Two sets of cards were built separately for each model. All rows: [memory-study/bench-results.json](memory-study/bench-results.json).
+
+| Model of the receptionist | Right, in the callers' words | Right, in other words | Answer was in what the model was given, other words | Until the reply, median | Card, per call | A reply |
+|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash | 43, 44 | 28, 28 | 40, 37 | 1.2 s | $0.0044 | $0.0068 |
+| Gemini 3.5 Flash-Lite | 29, 28 | 16, 15 | 36, 39 | 0.9 s | $0.0010 | $0.0013 |
+| Claude Haiku 5.5 | 19, 16 | 5, 4 | 34, 32 | 1.1 s | | |
+
+Of 45 each. Prices per million tokens: Flash-Lite $0.30 in and $2.50 out, Flash $1.50 and $9.00.
+
+**Below the bar.** The epic asks for 36 of 45 reworded questions with the built-in memory. Cardea answers 28. The questions were not changed. Why:
+
+- **Memory is not what is missing.** With Flash, for 37 to 40 of the 45 reworded questions the right answer was in what the model was given.
+- **The rules make the model refuse when the words differ.** Asked "By when must I have the finished work?", with a card line about the delivery date, Flash said "I cannot tell you that". The rules say to answer "I cannot tell you that" when no item holds the detail, and a model that does not see that "finished work" is the delivery takes that way out. That is 21 of Flash's 34 reworded misses in its two sets, each with the answer in view. In the trial the model was only told to answer from memory or say "not known", and it answered 38 to 41.
+- **An example in the rules is copied.** Asked about a promise, Flash said "I noted that you were promised a letter", the example of the rules word for word, and the guard replaced the reply because it repeats the rules. 4 misses in the two sets.
+- **The smaller models refuse more.** Haiku refuses nearly every question, also in the callers' own words, and Flash-Lite half of them. Flash is the model to recommend for a receptionist that remembers.
+- **Some answers were not found.** For 5 to 13 reworded questions, depending on the model and the set, the answer was not in what the model was given: the card did not hold it and the search did not return the call that did.
+
+The next step is in the rules for answering from memory, and it is measured with this script and the adversarial suite: look for an item about the same thing in other words before saying "I cannot tell you that", and no example a model can repeat. The bar stays.
 
 ## 4. The ones not tried
 

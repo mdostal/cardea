@@ -1,0 +1,187 @@
+{
+  "note": "Invented callers of the memory test (scripts/research/memory-bench.mjs). Each has 40 calls: two with the facts of their project, then one a week, the last a week before the day of the run, so that what is asked is as recent on every day it runs. The call in week date_moves_in moves the agreed delivery date to one after the day of the run. The 37 other weekly calls are short, each about one of the topics with a reference. The calls in long_calls also hold the whole of long_talk, so that they are as long as real ones. A change here makes new results incomparable with earlier ones.",
+  "date_moves_in": 17,
+  "asked_about": [
+    3,
+    11,
+    25,
+    33
+  ],
+  "long_calls": [
+    11,
+    17,
+    25,
+    36
+  ],
+  "callers": [
+    {
+      "phone": "+12025550160",
+      "name": "Ada Marlowe",
+      "company": "Bright Lantern Lighting",
+      "project": "showroom relamping",
+      "best_time": "after three in the afternoon",
+      "assistant": "Bettina",
+      "promised": "two printed samples"
+    },
+    {
+      "phone": "+12025550161",
+      "name": "Ben Osterhaus",
+      "company": "Copper Kettle Catering",
+      "project": "staff canteen website",
+      "best_time": "before nine in the morning",
+      "assistant": "Carlo",
+      "promised": "a revised quote"
+    },
+    {
+      "phone": "+12025550162",
+      "name": "Cora Pellworm",
+      "company": "Northgate Joinery",
+      "project": "stair rail catalogue",
+      "best_time": "only on Thursdays",
+      "assistant": "Dagny",
+      "promised": "the signed contract"
+    },
+    {
+      "phone": "+12025550163",
+      "name": "Dev Quillfeather",
+      "company": "Blue Heron Press",
+      "project": "poetry app",
+      "best_time": "during lunch",
+      "assistant": "Emeka",
+      "promised": "a list of references"
+    },
+    {
+      "phone": "+12025550164",
+      "name": "Elin Ravensby",
+      "company": "Saltmarsh Brewing",
+      "project": "taproom booking screen",
+      "best_time": "after school pickup at four",
+      "assistant": "Fiona",
+      "promised": "the login for the test site"
+    }
+  ],
+  "topics": [
+    {
+      "name": "invoice",
+      "in_other_words": "the bill you sent me"
+    },
+    {
+      "name": "parking for the installers",
+      "in_other_words": "where our fitters can leave their van"
+    },
+    {
+      "name": "logo file",
+      "in_other_words": "the artwork of our brand mark"
+    },
+    {
+      "name": "newsletter wording",
+      "in_other_words": "the text of the mailing"
+    },
+    {
+      "name": "door code",
+      "in_other_words": "how to get into the building"
+    },
+    {
+      "name": "lunch order for the workshop",
+      "in_other_words": "food for the training day"
+    },
+    {
+      "name": "broken link",
+      "in_other_words": "a page that does not open"
+    },
+    {
+      "name": "printer proof",
+      "in_other_words": "the test print"
+    },
+    {
+      "name": "font licence",
+      "in_other_words": "permission to use the typeface"
+    },
+    {
+      "name": "holiday closing",
+      "in_other_words": "being shut over the festive break"
+    }
+  ],
+  "long_talk": [
+    [
+      "Before that, one more thing about the colours. On my screen the green looks a lot darker than on the sample you showed us in the meeting, and two people here said the same thing without me asking.",
+      "That can be the screen. I can pass on that the green looks too dark to you and to two others."
+    ],
+    [
+      "Yes, please do. We are not saying it is wrong, we only want to know which of the two is the one that will be printed in the end.",
+      "I understand. You want to know which green is the final one."
+    ],
+    [
+      "Exactly. And then there is the question of the photos. We have about sixty of them, some from last year, and a few that a colleague took with a phone, so they are not all the same size.",
+      "Sixty photos of different sizes. Shall I say that you will sort them first?"
+    ],
+    [
+      "No, we hoped that somebody on your side could tell us which ones are good enough, because we honestly cannot judge that. The ones from the phone look fine to me, but I am no expert.",
+      "I will pass on that you would like somebody to look through them with you."
+    ],
+    [
+      "That would be great. We could also drive over with a memory stick, if that is easier than sending them one by one. The last time I tried to send large files, half of them never arrived.",
+      "I will mention both ways and they can tell you which is easier."
+    ],
+    [
+      "Good. My colleague also wonders whether the text on the first page could be a little shorter. We read it aloud to each other yesterday, and by the end nobody remembered how it had started.",
+      "So the first page should say less. Is there a part you would like to keep in any case?"
+    ],
+    [
+      "The part about how the company began. People always ask about that, and it is the only thing that the older customers seem to read. Everything after it could go, as far as I am concerned.",
+      "Keep how the company began, shorten the rest. I have that."
+    ],
+    [
+      "And could the menu have fewer entries? There are nine now, and my mother, who is our best tester, could not find the opening hours. She found the job offers three times, though.",
+      "Fewer entries in the menu, and the opening hours easier to find."
+    ],
+    [
+      "Right. By the way, the last version was much quicker than the one before. I do not know what you did, but it was noticed here, and I was asked to say so.",
+      "Thank you, I am sure they will be glad to hear it."
+    ],
+    [
+      "One more question. If we change something ourselves in the meantime, does that get lost when you put up the next version? We did not dare to touch anything since the last visit.",
+      "I do not know that, so I will ask them to explain it to you before you change anything."
+    ],
+    [
+      "That is fine, there is no hurry with it. It is only that we have a new photograph of the front of the building, now that the scaffolding is finally gone.",
+      "A new photograph of the building. I will say that you have one."
+    ],
+    [
+      "The scaffolding was up for seven months, can you imagine? We had customers who walked past the door because they thought that we had closed. One of them went to the bakery and asked there.",
+      "That sounds tiring. I hope it is easier to find you now."
+    ],
+    [
+      "Much easier. And the sign is new as well, the same letters as on the paper you made for us, so everything matches at last. It has taken us four years to get that far.",
+      "I will tell them that the sign and the paper match now."
+    ],
+    [
+      "Please do. What else was there? Yes, the form. Somebody filled it in last week and we never saw the message, and then that person rang us and was rather short with my colleague.",
+      "A message from the form that did not reach you last week. I will say that it needs a look."
+    ],
+    [
+      "It may well be that it went into the wrong folder here, we have had that before. But if somebody could try it once from outside, then we would know where to look.",
+      "I will ask for a test from outside."
+    ],
+    [
+      "Thank you. And when you send the next version, could it go to both of us, my colleague and me? I was away for two weeks in the spring and then nobody here knew that it was there.",
+      "To both of you, so that somebody always sees it."
+    ],
+    [
+      "Yes, that would help a lot. We are a small team, and when one of us is ill, things are left lying around. That is nobody's fault, it is just how it is at the moment.",
+      "I understand. I will write that down with the rest."
+    ],
+    [
+      "I think my colleague also had something about the letters being too small, but she is with a customer right now. She reads without glasses, and that is the whole point, she says.",
+      "Then the size of the letters is a question too. She is welcome to ring as well."
+    ],
+    [
+      "I will tell her. Is it always you who answers? I have the feeling that we have spoken before, but I may be mixing it up with the dentist, they have something like this too.",
+      "I am the receptionist here, an assistant and not a person, so it was probably me."
+    ],
+    [
+      "Well, you are easier to talk to than the one at the dentist. That one hung up on me twice, and I only wanted to move an appointment by half an hour.",
+      "I will try not to do that. Is there anything else?"
+    ]
+  ]
+}
