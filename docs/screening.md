@@ -79,6 +79,15 @@ The number for each target stays in the receptionist core (`numbersOf`) and is l
 
 When a conversation is over, code (`apps/receptionist/src/calls/finish.ts`) turns the engine's last decision and what the channel saw into exactly one outcome. The model never chooses the outcome directly, and this code never places or forwards a call: it only reads the channel's report of whether a forward reached someone.
 
+## Pitch or chance, and the standing offer to sellers
+
+Protected settings under `sellers.*` (`sellers.signs`, `sellers.standing_offer` up to 600 characters, `sellers.keep_limit` defaulting to 6) let a receptionist tell a sales pitch from a genuine chance (D62).
+
+- **Standing offer**: on a pitch, the receptionist may state `sellers.standing_offer` in the operator's own words. The standing offer is marked as `sayableTexts` in the output guard so repeating it is never refused, while the rest of the operator block (`operatorSegments`, `fitCriteria`) stays confidential. When no standing offer is set, the receptionist declines politely and invents no offer.
+- **Hard limits in code** (`apps/receptionist/src/screening/pitch.ts`): any reply holding a number not present in `sellers.standing_offer` is refused in code; no booking (`select`) is offered to a pitch; no link or attachment is opened; at most `sellers.keep_limit` replies are kept, after which the conversation ends politely with outcome `pitch_kept`.
+- **Chance handover**: a caller who names a concrete need, a date and a reason is handed over with a three-line summary (`Need`, `Date`, `Reason`) through the existing taken-message path.
+- **Tone**: comes from `persona.tone` (default `"warm, direct and firm about the operator's time"`), a setting default rather than hardcoded rules text.
+
 | What happened | Outcome |
 | --- | --- |
 | A forward was decided and the channel reached the target (or could not tell) | forwarded |
