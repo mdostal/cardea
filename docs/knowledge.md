@@ -1,6 +1,27 @@
 # Operator knowledge and contacts
 
-What a receptionist knows about the operator's business is written by the operator: offers, FAQs, information, policies, and two kinds of statement about the operator's experience and network. It is data in the receptionist's own memory store (see [memory.md](memory.md)), not settings. Every entry is managed through operations (`cardea knowledge …`, the operator API and MCP), and each receptionist has its own entries and never reads another's (D10).
+An install shares operator knowledge by level (D58). The writing receptionist owns each entry. On first open, checked public entries are copied to the install registry with their owner id. Sharing rechecks the source so that a stale copy cannot restore a withdrawn entry. The source graph stays with the owner for editing, contact erasure and backup.
+
+## Granting levels
+
+Run `cardea settings install show --json` to see `knowledge_levels`. To add or rename a level, pass the entire updated array as one JSON argument to `cardea settings install set knowledge_levels '<array>'`. Each object has an immutable `id`, editable `name`, `kind` and optional boolean `per_contact`. For example, append `{"id":"delivery","name":"Delivery hours","kind":"sayable"}`. Existing kinds and contact restrictions cannot change.
+
+| Initial id | Who can use it after a grant |
+| --- | --- |
+| public | Guests may hear these entries. |
+| role | The model may consider only the vouched contact's records. The guard treats them as confidential. |
+| receptionist | The model may consider these entries. The guard checks replies for quotes, including complete short values. |
+| private | Only the local operator console (`cardea talk`, operator_only) can use these entries. Guest channels and browser simulations cannot. Chat adapters that refuse inbound messages still do so. |
+
+Without a grant list, a receptionist keeps its own public entries and previously authorised account lookups. Giving it an explicit list replaces that default. Granting `public` includes other owners' public entries. Use `none` to withdraw every grant. Account lookups require `role` on an explicit list and still require the configured assurance and key allowlist. A per-contact level requires the install contact id and carrier-attested or verified identity from the adapter.
+
+```sh
+cardea settings set studio knowledge.levels public,role,receptionist,private
+cardea knowledge add studio --level receptionist --kind info --title Dispatch --body "Check the delivery schedule first."
+cardea knowledge import studio notes.yaml --level role
+```
+
+For a per-contact entry supply `--contact-id` on add or `contact_id` on each YAML row. A row's `level` overrides the import default. The CLI, API and MCP share `settings.set`, `settings.install.set`, `knowledge.add` and `knowledge.import`. Grant and catalogue changes and explicit level assignments need terminal approval. Remote requests create pending approvals. Settings in the operator UI lists entry ids and levels without sending the bodies.
 
 ## Entries
 
@@ -13,7 +34,8 @@ An entry has:
 | `title` | 1 to 200 characters. |
 | `body` | 1 to 4000 characters. |
 | `tags` | At most 8, each 1 to 24 lowercase letters, digits or hyphens. |
-| `public` | Whether a caller may hear it. Private by default. |
+| `level` | The stable level id. Defaults to `private`. |
+| `public` | Compatibility flag for the built-in `public` level. |
 
 Every entry is stamped with provenance `operator`: the operator wrote it. Entries always live in the receptionist's own built-in store, whichever memory adapter it uses for contacts.
 
