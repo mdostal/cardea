@@ -92,7 +92,7 @@ export function outreachCheck(keys: readonly [Provider, Secret][], timeout = 400
 function descriptor(id: string, selected: Provider[]): AdapterDescriptor<'outreach_check'> {
   const tools = selected.map((p) => providers[p]);
   return {
-    id: 'outreach_check.' + id,
+    id: `outreach_check.${id}`,
     capability: 'outreach_check',
     descriptorVersion: 1,
     firstParty: true,

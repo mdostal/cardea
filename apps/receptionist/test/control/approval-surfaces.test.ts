@@ -94,6 +94,10 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "outreach.unmark",
+          "when": "always",
+        },
+        {
           "operation": "receptionist.backup",
           "when": "always",
         },

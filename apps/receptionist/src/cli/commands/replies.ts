@@ -2,6 +2,7 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import { linkedinMarkSentOperation, linkedinPasteOperation } from '../../operations/ops/linkedin.js';
+import { outreachMark, outreachUnmark } from '../../operations/ops/outreach.js';
 import {
   repliesApproveOperation,
   repliesDropOperation,
@@ -15,6 +16,10 @@ const id = { name: 'id', field: 'id', description: 'the held reply id, from card
 const text = { name: 'text', field: 'text', description: 'the edited reply text' } as const;
 
 export function registerCommands(program: Command): void {
+  const outreach = program.command('outreach').description('Leave people to other outreach tools.');
+  const person = { name: 'person', field: 'person', description: 'email or LinkedIn profile URL' } as const;
+  registerOperationCommand(outreach, outreachMark, { name: 'mark', arguments: [slug, person] });
+  registerOperationCommand(outreach, outreachUnmark, { name: 'unmark', arguments: [slug, person] });
   const linkedin = program.command('linkedin').description('Draft replies for manual sending on LinkedIn.');
   registerOperationCommand(linkedin, linkedinPasteOperation, {
     name: 'paste',
