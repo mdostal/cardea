@@ -197,6 +197,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         }
         const numbers = await runtime.resolver.get(slug, 'numbers');
         const settings = ((await runtime.choose(slug, 'numbers'))?.settings ?? {}) as Record<string, unknown>;
+        let retryIntent = intent;
         const result = await runPhoneEffects(
           {
             ...(numbers.ok ? { numbers: numbers.instance as NumbersAdapter } : {}),
@@ -212,6 +213,10 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
                 await core.setInstall(home, key, value, by);
               },
             },
+            async rememberOffer(e164) {
+              retryIntent = { ...intent, number: { ...intent.number, e164, buy: 'named' } };
+              await writePhoneSetup(store, { status: 'pending', intent: retryIntent });
+            },
             async saveNumber(number) {
               await core.patchAdapter(
                 home,
@@ -225,7 +230,7 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         );
         await writePhoneSetup(
           store,
-          result.ok ? { status: 'ready', intent } : { status: 'pending', intent, reason: result.reason },
+          result.ok ? { status: 'ready', intent } : { status: 'pending', intent: retryIntent, reason: result.reason },
         );
         return result.ok
           ? { state: 'ready', lines: result.lines }

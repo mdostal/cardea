@@ -38,7 +38,8 @@ function wsHeaders(path: string) {
       .digest('base64'),
   };
 }
-function carrier() {
+function carrier(loseResponse = false) {
+  let purchased = false;
   let app: Record<string, string> = {};
   let attached = false;
   const calls: string[] = [];
@@ -49,8 +50,12 @@ function carrier() {
     if (!path) return Response.json({ account_type: 'standard' });
     if (path === 'PhoneNumber/')
       return Response.json({ objects: [{ number, voice_enabled: true, monthly_rental_rate: '0.50' }] });
-    if (path === 'Number/') return Response.json({ objects: [] });
-    if (path === `PhoneNumber/${number}/`) return Response.json({ status: 'fulfilled' });
+    if (path === 'Number/') return Response.json({ objects: purchased ? [{ number }] : [] });
+    if (path === `PhoneNumber/${number}/`) {
+      purchased = true;
+      if (loseResponse) throw new Error(CARRIER_TOKEN);
+      return Response.json({ status: 'fulfilled' });
+    }
     if (path === `Number/${number}/`) {
       if (body.app_id === '123') attached = true;
       return Response.json({ application: attached ? '/v1/Account/account/Application/123/' : null });
@@ -102,18 +107,7 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     },
   }));
   try {
-    const answers = h.answersFile({
-      ...NO_PHONE,
-      'reach.phone': true,
-      'reach.carrier': 'plivo',
-      'numbers.plivo.AUTH_ID_FILE': join(h.scratch, 'carrier.sid'),
-      'numbers.plivo.AUTH_TOKEN_FILE': join(h.scratch, 'carrier.token'),
-      'numbers.plivo.number_choice': 'search_and_buy',
-      'channel.phone-plivo.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
-      'phone.buy': 'first_match',
-      'public_address.provider': 'cloudflared',
-      'screening.greeting': 'Welcome to our studio.',
-    });
+    const answers = plivoAnswers(h);
     const init = await h.run(['init', '--answers', answers]);
     expect(init.err).toBe('');
     expect(init.out).toContain('phone: ready');
@@ -312,5 +306,34 @@ it('routes known callers before menu, requires opt-in, defaults to owner and rej
     await desk.dispose();
     await sales.dispose();
     await closed.dispose();
+  }
+});
+function plivoAnswers(h: ReturnType<typeof fakeInstall>) {
+  return h.answersFile({
+    ...NO_PHONE,
+    'reach.phone': true,
+    'reach.carrier': 'plivo',
+    'numbers.plivo.AUTH_ID_FILE': join(h.scratch, 'carrier.sid'),
+    'numbers.plivo.AUTH_TOKEN_FILE': join(h.scratch, 'carrier.token'),
+    'numbers.plivo.number_choice': 'search_and_buy',
+    'channel.phone-plivo.DEEPGRAM_API_KEY_FILE': join(h.scratch, 'speech.key'),
+    'phone.buy': 'first_match',
+    'public_address.provider': 'cloudflared',
+    'screening.greeting': 'Welcome to our studio.',
+  });
+}
+
+it('pins first match before spending and recovers an ambiguous response without a second purchase', async () => {
+  const fake = carrier(true);
+  const h = fakeInstall();
+  try {
+    const init = await h.run(['init', '--answers', plivoAnswers(h)]);
+    expect(init.out).toContain('phone: pending');
+    expect(init.out + init.err).not.toContain(CARRIER_TOKEN);
+    const retry = await h.run(['settings', 'wizard', SLUG, 'phone', '--json'], { confirm: true });
+    expect(JSON.parse(retry.out)).toMatchObject({ phone: 'ready' });
+    expect(fake.calls.filter((c) => c.startsWith('POST PhoneNumber/'))).toHaveLength(1);
+  } finally {
+    await h.close();
   }
 });
