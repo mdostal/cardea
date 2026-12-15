@@ -3,6 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { MemoryCapability } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryBuiltinDescriptor } from '../../src/adapters/memory/builtin/index.js';
 import { createReceptionist, initInstance } from '../../src/core/init.js';
@@ -60,10 +61,10 @@ describe('forget after migration (S8.05)', () => {
 
           const descriptor = createMemoryBuiltinDescriptor();
           const storage = createSqliteScopeStorage(store, descriptor.id);
-          const memory = await descriptor.create(
+          const memory = (await descriptor.create(
             { id: d, secrets: { get: async () => undefined }, storage } as never,
             descriptor.settingsSchema.parse({}),
-          );
+          )) as MemoryCapability;
 
           const result = await erasePerson(
             {
