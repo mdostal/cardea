@@ -30,6 +30,7 @@ export function meetsAssurance(actual: ContactAssurance, floor: AccountAssurance
 }
 
 export interface AccountSettings {
+  knowledge?: { levels: readonly string[] };
   type?: unknown;
   level?: unknown;
   response_rules?: unknown;
@@ -49,10 +50,11 @@ export interface AccountsProvider {
    * - when assurance < `min_assurance`: one `system_notice` part forbidding account discussion
    * - when account answers are not active: empty array
    */
-  contextFor(contact: ContactRef): Promise<readonly ContentPart[]>;
+  contextFor(contact: ContactRef, protect?: (text: string) => void): Promise<readonly ContentPart[]>;
 }
 
 function activeAccountRules(settings: AccountSettings): AccountRules | undefined {
+  if (settings.knowledge && !settings.knowledge.levels.includes('role')) return undefined;
   if (settings.type !== 'internal-call-centre') return undefined;
   if (settings.level !== 'responding') return undefined;
   const rules = settings.response_rules;
@@ -85,8 +87,9 @@ export function createAccountsProvider(deps: AccountsProviderDeps): AccountsProv
       return activeAccountRules(await stored()) !== undefined;
     },
 
-    async contextFor(contact: ContactRef): Promise<readonly ContentPart[]> {
-      const rules = activeAccountRules(await stored());
+    async contextFor(contact: ContactRef, protect?: (text: string) => void): Promise<readonly ContentPart[]> {
+      const settings = await stored();
+      const rules = activeAccountRules(settings);
       if (rules === undefined) return [];
 
       if (!meetsAssurance(contact.assurance, rules.min_assurance)) {
@@ -106,6 +109,10 @@ export function createAccountsProvider(deps: AccountsProviderDeps): AccountsProv
         const value = await deps.memory.get(key, { contact });
         if (value === undefined) continue;
         const rendered = renderValue(value);
+        if (settings.knowledge) {
+          if (!protect) continue;
+          protect(rendered);
+        }
         const line = `${key}: ${rendered}`;
         if (total + 1 + line.length > ACCOUNTS_MAX_CHARS) {
           const remaining = ACCOUNTS_MAX_CHARS - total - 1;

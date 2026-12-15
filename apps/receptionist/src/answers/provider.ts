@@ -5,8 +5,10 @@
 //
 // Three switches are read again on every turn, in code: the level, `may_respond` and the `answers`
 // block. With one of them off no knowledge is added, whatever the rules text says.
+
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
+import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
 import { type AnswerRules, answerRulesOf, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
@@ -21,6 +23,7 @@ export interface AnswerSettings {
 }
 
 export interface AnswersDeps {
+  levelSearch?: LevelSearch;
   publicKnowledge: Pick<Required<PublicKnowledgeReader>, 'search'>;
   /** The settings as stored now. A read that fails answers nothing. */
   settings(): Promise<AnswerSettings>;
@@ -37,7 +40,7 @@ export interface AnswersAtStart {
 export interface AnswersProvider {
   atStart(): Promise<AnswersAtStart>;
   /** The knowledge for one turn, as `memory` parts; empty when answering is off or nothing matches. */
-  context(turn: Turn): Promise<readonly ContentPart[]>;
+  context(turn: Turn, protect?: (text: string) => void): Promise<readonly ContentPart[]>;
 }
 
 /** The block, when all three switches are on and it names a kind. */
@@ -96,18 +99,27 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
         neverSay: Object.freeze([...(answerRulesOf(settings.response_rules)?.never_say ?? [])]),
       });
     },
-    async context(turn: Turn) {
+    async context(turn: Turn, protect?: (text: string) => void) {
       const rules = activeRules(await stored());
       if (rules === undefined) return [];
       const words = searchWords(turn);
       if (words === '') return [];
-      const found = await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT });
+      const found: readonly AnswerEntry[] = [
+        ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
+        ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
+      ];
       const parts: ContentPart[] = [];
       let left = ANSWERS_MAX_CHARS;
       for (const entry of found) {
         if (parts.length >= rules.max_entries_per_turn || left <= 0) break;
         if (!(rules.sources as readonly string[]).includes(entry.kind)) continue;
         const text = knowledgeText(entry).slice(0, left);
+        if (entry.confidential) {
+          if (!protect) continue;
+          protect(entry.title);
+          const body = text.split('\n').slice(1).join('\n');
+          if (body) protect(body);
+        }
         left -= text.length;
         parts.push(memoryPart(text));
       }
