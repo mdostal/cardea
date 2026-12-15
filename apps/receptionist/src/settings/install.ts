@@ -2,16 +2,23 @@
 // The stored address is what `doctor` checks when the public listener is on; the environment
 // variable CARDEA_PUBLIC_BASE_URL stays as the fallback for an install that has stored none.
 import { lstatSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
 import { SettingsError } from './schema.js';
 
-export const INSTALL_KEYS = ['public_base_url', 'max_concurrent_meetings'] as const;
+export const INSTALL_KEYS = [
+  'public_base_url',
+  'max_concurrent_meetings',
+  'storage_adapter',
+  'storage_folder',
+] as const;
 export type InstallKey = (typeof INSTALL_KEYS)[number];
 
 export const PUBLIC_BASE_URL_ENV = 'CARDEA_PUBLIC_BASE_URL';
+export const DEFAULT_STORAGE_ADAPTER = 'storage.local' as const;
+const STORAGE_ADAPTER_ID = /^storage\.[a-z0-9-]+$/;
 
 /** Install-wide cap on simultaneous meetings across all receptionists. */
 export const INSTALL_MAX_CONCURRENT_MEETINGS = { default: 5, min: 1, max: 50 } as const;
@@ -21,6 +28,15 @@ export interface InstallDocument {
   public_base_url?: string;
   /** Maximum simultaneous meetings across all receptionists in this install. */
   max_concurrent_meetings?: number;
+  /** Install-level storage adapter id (defaults to `storage.local`). */
+  storage_adapter?: string;
+  /** Folder path when `storage_adapter` is `storage.folder`. */
+  storage_folder?: string;
+}
+
+export interface InstallStorageChoice {
+  adapter: string;
+  folder?: string;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -48,7 +64,29 @@ export function parseInstallSetting(key: string, value: string): { key: InstallK
     }
     return { key, value: String(n) };
   }
+  if (key === 'storage_adapter') {
+    const trimmed = value.trim();
+    if (!STORAGE_ADAPTER_ID.test(trimmed)) {
+      throw new SettingsError('storage_adapter must be a storage adapter id such as storage.local or storage.folder');
+    }
+    return { key, value: trimmed };
+  }
+  if (key === 'storage_folder') {
+    const trimmed = value.trim();
+    if (trimmed.length === 0 || !isAbsolute(trimmed) || trimmed.includes('\0')) {
+      throw new SettingsError('storage_folder must be an absolute folder path with no NUL bytes');
+    }
+    return { key, value: trimmed };
+  }
   throw new SettingsError(`that is not an install-level setting; choose one of: ${INSTALL_KEYS.join(', ')}`);
+}
+
+/** Reads the install-level storage choice from stored install settings, defaulting to `storage.local`. */
+export function installStorageChoice(stored: Readonly<Record<string, string>>): InstallStorageChoice {
+  const raw = stored.storage_adapter;
+  const adapter = raw !== undefined && STORAGE_ADAPTER_ID.test(raw) ? raw : DEFAULT_STORAGE_ADAPTER;
+  const folder = stored.storage_folder;
+  return folder !== undefined && folder.length > 0 ? { adapter, folder } : { adapter };
 }
 
 /** Reads the install-wide concurrent meeting cap from stored install settings, with its default. */
@@ -78,6 +116,8 @@ export async function readInstallDocument(registry: SystemStore): Promise<Instal
   if (stored.max_concurrent_meetings !== undefined) {
     doc.max_concurrent_meetings = installMaxConcurrentMeetings(stored);
   }
+  if (stored.storage_adapter !== undefined) doc.storage_adapter = stored.storage_adapter;
+  if (stored.storage_folder !== undefined) doc.storage_folder = stored.storage_folder;
   return doc;
 }
 

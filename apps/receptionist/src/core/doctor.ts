@@ -20,11 +20,13 @@ import {
   type DoctorFinding,
   type SecretBackend,
 } from '@cardea/conversation';
+import { checkStorageFolderPath } from '../adapters/storage/folder.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { redact } from '../log/redact.js';
+import { DEFAULT_STORAGE_ADAPTER, installStorageChoice } from '../settings/install.js';
 import { RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, type ReceptionistDir, receptionistsEntries } from '../store/slug.js';
 import { openSqlite, openStore } from '../store/sqlite.js';
@@ -606,6 +608,42 @@ const mcpClientCheck: Check = ({ env, cwd }) => {
   return [];
 };
 
+const storageCheck: Check = async ({ home }) => {
+  if (!isInitialised(home)) return [];
+  const registry = await openSystemStore(home);
+  try {
+    const choice = installStorageChoice(await registry.installSettings());
+    if (choice.adapter === DEFAULT_STORAGE_ADAPTER) {
+      return [{ level: 'ok', message: 'Storage: this machine (storage.local)' }];
+    }
+    if (choice.adapter === 'storage.folder') {
+      if (choice.folder === undefined) {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage is set to storage.folder, but storage_folder is not configured.',
+            fix: 'Run cardea settings install set storage_folder <absolute path>.',
+          },
+        ];
+      }
+      const check = checkStorageFolderPath(choice.folder);
+      if (!check.ok) {
+        return [
+          {
+            level: 'fail',
+            message: `Storage: folder (storage.folder) — ${check.reason}`,
+            fix: 'Create a writable folder at that path or run cardea settings install set storage_folder <path>.',
+          },
+        ];
+      }
+      return [{ level: 'ok', message: `Storage: folder (storage.folder) at ${choice.folder}` }];
+    }
+    return [{ level: 'ok', message: `Storage: ${choice.adapter}` }];
+  } finally {
+    await registry.close();
+  }
+};
+
 /** Every instance check, in report order; `name` is what a throwing check is reported under. */
 const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'Node version', run: nodeCheck },
@@ -614,6 +652,7 @@ const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'file modes', run: modesCheck },
   { name: 'listeners', run: listenCheck },
   { name: 'public base URL', run: publicBaseUrlCheck },
+  { name: 'storage', run: storageCheck },
   { name: 'registry', run: registryCheck },
   { name: 'repository hooks', run: hooksCheck },
   { name: 'MCP client', run: mcpClientCheck },
