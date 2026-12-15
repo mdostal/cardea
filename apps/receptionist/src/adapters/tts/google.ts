@@ -1,5 +1,6 @@
 // The `tts.google` descriptor: speech with Google Gemini TTS models and the operator's own key.
-// Includes Google's Fern voice alongside the standard Gemini TTS voice catalog.
+// Defaults to Google's documented prebuilt voices (Kore first) and current Gemini TTS models, while
+// keeping both model and voice open as settings so newer provider models or voices work without a code change.
 import type {
   AdapterDescriptor,
   DoctorContext,
@@ -17,22 +18,27 @@ export const TTS_GOOGLE_ID = 'tts.google';
 /** The answer that copies the key of the receptionist's Google model instead of asking for one. */
 export const GOOGLE_TTS_REUSE_FIELD = 'reuse_model_account';
 
-/** Supported Google Gemini TTS models. Default first. */
-export const GOOGLE_SPEECH_MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'] as const;
+/** Documented Google Gemini TTS models, current models first. Kept open as a setting (D56). */
+export const GOOGLE_SPEECH_MODELS = [
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+  'gemini-2.5-flash-preview-tts',
+  'gemini-2.5-pro-preview-tts',
+] as const;
 
 /**
- * Validated Google TTS / Gemini voice catalog, including Fern. Default first.
+ * Documented Google Gemini TTS prebuilt voices (30 star-named voices, Kore default first).
+ * Voice is kept open as a setting so any voice name the provider accepts can be configured.
  */
 export const GOOGLE_SPEECH_VOICES = [
-  'Fern',
-  'Aoede',
+  'Kore',
+  'Zephyr',
+  'Puck',
   'Charon',
   'Fenrir',
-  'Kore',
-  'Puck',
   'Leda',
   'Orus',
-  'Zephyr',
+  'Aoede',
   'Callirrhoe',
   'Autonoe',
   'Enceladus',
@@ -59,17 +65,22 @@ export const GOOGLE_SPEECH_VOICES = [
 
 export const GOOGLE_SPEECH_MAX_CHARS = 2000;
 
+const SINGLE_LINE_ID = /^[^\p{Cc}]+$/u;
+
 export const GoogleSpeechSettingsSchema = z.strictObject({
   model: z
-    .enum(GOOGLE_SPEECH_MODELS, {
-      error: () => `model must be one of: ${GOOGLE_SPEECH_MODELS.join(', ')}`,
-    })
+    .string()
+    .trim()
+    .min(1, 'model must not be empty')
+    .max(128, 'model must be at most 128 characters')
+    .regex(SINGLE_LINE_ID, 'model must be a single line')
     .default(GOOGLE_SPEECH_MODELS[0]),
   voice: z
-    .enum(GOOGLE_SPEECH_VOICES, {
-      error: () =>
-        `voice must be one of the supported Google voices (e.g. ${GOOGLE_SPEECH_VOICES.slice(0, 6).join(', ')})`,
-    })
+    .string()
+    .trim()
+    .min(1, 'voice must not be empty')
+    .max(64, 'voice must be at most 64 characters')
+    .regex(SINGLE_LINE_ID, 'voice must be a single line')
     .default(GOOGLE_SPEECH_VOICES[0]),
 });
 
@@ -78,7 +89,8 @@ const STEPS: readonly WizardStep[] = Object.freeze([
     id: 'voice',
     title: 'The Google voice',
     help: [
-      'Speaks replies with a Google Gemini TTS voice (WAV output).',
+      'Speaks replies with a Google Gemini TTS voice (WAV output only).',
+      'Only channels that play WAV audio can use this adapter; phone calls and MP3-only channels use their own voice runtime or an MP3-capable TTS adapter.',
       `${GOOGLE_SPEECH_MODELS[0]} is the default model and ${GOOGLE_SPEECH_VOICES[0]} is the default voice.`,
       'What the receptionist says is sent to Google, which charges for it.',
     ].join('\n'),
@@ -107,7 +119,7 @@ export const googleSpeech: AdapterDescriptor<'tts'> = Object.freeze({
   id: TTS_GOOGLE_ID,
   capability: 'tts',
   title: 'Google Gemini speech',
-  summary: 'Speaks replies with a Google Gemini voice (including Fern) and your own key.',
+  summary: 'Speaks replies with a Google Gemini voice (WAV output) and your own key.',
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: GoogleSpeechSettingsSchema,

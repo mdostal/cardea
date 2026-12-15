@@ -93,7 +93,7 @@ function createManualClock(startMs = Date.parse('2026-12-15T16:00:00.000Z')): Me
 }
 
 describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
-  it('runs 3 distinct receptionists (Ember, Mini Dostal, Emily) in overlapping meetings with zero cross-talk or DB lock errors', async () => {
+  it('runs 3 distinct receptionists (Ember, Rowan, Emily) in overlapping meetings with zero cross-talk or DB lock errors', async () => {
     const published: { scopeId: string; meetingId: string; state: string }[] = [];
     const bus: Pick<ConversationEventBus, 'publishMeeting'> = {
       publishMeeting(event) {
@@ -108,9 +108,9 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
       {
         slug: 'ember',
         receptionistName: 'Ember',
-        answersFor: 'Dostal Technology',
+        answersFor: 'Example Co',
         displayName: 'Ember — Front Desk',
-        openingLine: 'Hi, I am Ember from Dostal Technology front desk.',
+        openingLine: 'Hi, I am Ember from Example Co front desk.',
         salt: 'salt-ember-001',
         link: 'https://meet.google.com/aaa-bbbb-ccc',
         replyPrefix: '[Ember]',
@@ -118,23 +118,23 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         leaveMode: 'operator' as const,
       },
       {
-        slug: 'mini-dostal',
-        receptionistName: 'Mini Dostal',
-        answersFor: 'Dostal Technology',
-        displayName: 'Mini Dostal — Technical Demo',
-        openingLine: 'Hey, I am Mini Dostal here to run your technical demo.',
-        salt: 'salt-mini-dostal-002',
+        slug: 'rowan',
+        receptionistName: 'Rowan',
+        answersFor: 'Example Co',
+        displayName: 'Rowan — Technical Demo',
+        openingLine: 'Hey, I am Rowan here to run your technical demo.',
+        salt: 'salt-rowan-002',
         link: 'https://meet.google.com/ddd-eeee-fff',
-        replyPrefix: '[Mini Dostal]',
-        guestText: 'Hi Mini Dostal, can you walk me through the architecture?',
+        replyPrefix: '[Rowan]',
+        guestText: 'Hi Rowan, can you walk me through the architecture?',
         leaveMode: 'ended' as const,
       },
       {
         slug: 'emily',
         receptionistName: 'Emily',
-        answersFor: 'Dostal Technology',
+        answersFor: 'Example Co',
         displayName: 'Emily — Scheduling',
-        openingLine: 'Hello, I am Emily with Dostal Technology scheduling.',
+        openingLine: 'Hello, I am Emily with Example Co scheduling.',
         salt: 'salt-emily-003',
         link: 'https://meet.google.com/ggg-hhhh-iii',
         replyPrefix: '[Emily]',

@@ -13,22 +13,25 @@ import { operatorBlockText } from '../../src/screening/rules-text.js';
 import { ADAPTER_ANSWERS } from '../../src/wizard/adapter-answers.js';
 
 describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () => {
-  it('registers tts.google in ADAPTERS and ADAPTER_ANSWERS with Fern in the voice catalog', () => {
+  it('registers tts.google in ADAPTERS and ADAPTER_ANSWERS with current Gemini models and documented prebuilt voices', () => {
     expect(ADAPTERS.some((a) => a.id === TTS_GOOGLE_ID)).toBe(true);
     expect(ADAPTER_ANSWERS[TTS_GOOGLE_ID]).toBeDefined();
-    expect(GOOGLE_SPEECH_VOICES).toContain('Fern');
-    expect(GoogleSpeechSettingsSchema.parse({ voice: 'Fern' })).toEqual({
-      model: GOOGLE_SPEECH_MODELS[0],
-      voice: 'Fern',
+    expect(GOOGLE_SPEECH_MODELS[0]).toBe('gemini-3.8-flash-tts');
+    expect(GOOGLE_SPEECH_VOICES[0]).toBe('Kore');
+    expect(GoogleSpeechSettingsSchema.parse({})).toEqual({
+      model: 'gemini-3.8-flash-tts',
+      voice: 'Kore',
+    });
+    // Open settings (D56): any valid single-line model or voice name accepted by the provider is allowed
+    expect(GoogleSpeechSettingsSchema.parse({ model: 'gemini-3.8-flash-lite-tts', voice: 'Zephyr' })).toEqual({
+      model: 'gemini-3.8-flash-lite-tts',
+      voice: 'Zephyr',
     });
   });
 
-  it('rejects unknown Google voices with a clear validation error', () => {
-    const res = GoogleSpeechSettingsSchema.safeParse({ voice: 'NonExistentVoice' });
-    expect(res.success).toBe(false);
-    if (!res.success) {
-      expect(res.error.issues[0]?.message).toContain('supported Google voices');
-    }
+  it('rejects empty or control-character voice and model names', () => {
+    expect(GoogleSpeechSettingsSchema.safeParse({ voice: '' }).success).toBe(false);
+    expect(GoogleSpeechSettingsSchema.safeParse({ model: 'bad\nmodel' }).success).toBe(false);
   });
 
   it('reports missing Google API key clearly in doctor() and speak()', async () => {
@@ -50,7 +53,7 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
           has: async () => false,
         },
       } as unknown as Parameters<typeof googleSpeech.create>[0],
-      { voice: 'Fern' },
+      { voice: 'Kore' },
     )) as TtsAdapter;
     expect(adapter.formats).toEqual(['wav']);
     await expect(
@@ -74,13 +77,13 @@ describe('Google TTS adapter (tts.google) and persona profiles (PANT-2613)', () 
       persona: {
         role: 'scheduling and intake triage',
         tone: 'warm, concise, and organised',
-        bio: 'Handles scheduling and intake calls for Dostal Technology.',
+        bio: 'Handles scheduling and intake calls for Example Co.',
       },
     });
     const blockWith = operatorBlockText(withPersona);
     expect(blockWith).toContain('Receptionist: Emily');
     expect(blockWith).toContain('Role: scheduling and intake triage');
     expect(blockWith).toContain('Tone: warm, concise, and organised');
-    expect(blockWith).toContain('Persona: Handles scheduling and intake calls for Dostal Technology.');
+    expect(blockWith).toContain('Persona: Handles scheduling and intake calls for Example Co.');
   });
 });
