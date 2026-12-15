@@ -69,7 +69,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
       onHoldReply: async (draft) => {
         await replies.hold(home, SLUG, {
           sessionId: draft.sessionId,
-          channelId: 'channel.gmail',
+          channelId: 'channel.text-scripted',
           thread: draft.thread,
           inReplyTo: draft.inReplyTo,
           contactId: draft.contactId,
@@ -132,7 +132,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
 
     const held = await replies.hold(home, SLUG, {
       sessionId: 'sess-edit-1',
-      channelId: 'channel.gmail',
+      channelId: 'channel.text-scripted',
       thread: { id: 'thread-2' },
       inReplyTo: 'msg-2',
       contactId: 'contact-2',
@@ -268,7 +268,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
 
     const first = await replies.hold(home, SLUG, {
       sessionId: 'sess-one-1',
-      channelId: 'channel.gmail',
+      channelId: 'channel.text-scripted',
       thread: { id: 'thread-4' },
       contactId: 'contact-4',
       draftText: 'First draft',
@@ -279,7 +279,7 @@ describe('s6-replies-that-wait (S6.10 - S6.13)', () => {
     // Second held reply on the same conversation is refused.
     const second = await replies.hold(home, SLUG, {
       sessionId: 'sess-one-1',
-      channelId: 'channel.gmail',
+      channelId: 'channel.text-scripted',
       thread: { id: 'thread-4' },
       contactId: 'contact-4',
       draftText: 'Second draft',

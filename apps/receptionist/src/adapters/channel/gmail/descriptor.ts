@@ -3,8 +3,9 @@ import { z } from 'zod';
 import type { ChannelContext, MessageChannelDescriptor } from '../../../channels/kind.js';
 import { runTextChannel, type TextChannel } from '../../../channels/text/runner.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
+import type { GoogleLimits } from '../../calendar/google/tokens.js';
 import { gmailApi } from './api.js';
-import { gmailChannel } from './channel.js';
+import { gmailChannel, type MailboxContext } from './channel.js';
 import { GMAIL, GMAIL_GRANT, GmailSettings, gmailStep } from './settings.js';
 
 export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
@@ -15,7 +16,7 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
   title: 'Gmail',
   identity: { kind: 'email', normalise: (value) => z.email().parse(value.trim().toLowerCase()) },
   summary: 'Read mail and prepare held replies for review in Gmail.',
-  firstParty: false,
+  firstParty: true,
   needsStorage: true,
   settingsVersion: 1,
   settingsSchema: GmailSettings,
@@ -30,37 +31,45 @@ export const gmailDescriptor: MessageChannelDescriptor<'channel'> = {
       ? [{ level: 'ok', message: 'Gmail credentials present.' }]
       : [{ level: 'fail', message: 'Gmail credentials missing.', fix: 'Connect Gmail at the terminal.' }];
   },
-  async create(scope: Scope, settings: unknown, ctx?: ChannelContext) {
-    if (!ctx?.mailbox || !scope.storage) throw new Error('Gmail requires mailbox storage');
-    const stop = new AbortController();
-    const s = GmailSettings.parse(settings);
-    let runner: TextChannel;
-    const mail = gmailChannel(gmailApi(scope, s, stop.signal), scope.storage, s, {
-      ...ctx,
-      mailbox: ctx.mailbox,
-      resume: (id) => runner.resumeHeldReply?.(id),
-      settled: () => runner.settled(),
-    });
-    // Runner notices, takeover lines and generic approvals cannot create mail.
-    runner = runTextChannel(
-      {
-        ...mail.parts,
-        async deliver() {
-          throw new Error('Manage drafts in Gmail');
-        },
-      },
-      {
-        ...ctx,
-        repliesHold: () => true,
-        onHoldReply: mail.hold,
-      },
-    );
-    return {
-      ...runner,
-      async dispose() {
-        stop.abort();
-        await runner.dispose();
-      },
-    };
-  },
+  create: createGmail,
 };
+export async function createGmail(
+  scope: Scope,
+  settings: unknown,
+  ctx?: ChannelContext,
+  limits: GoogleLimits = {},
+  wait?: MailboxContext['wait'],
+) {
+  if (!ctx?.mailbox || !scope.storage) throw new Error('Gmail requires mailbox storage');
+  const stop = new AbortController();
+  const s = GmailSettings.parse(settings);
+  let runner: TextChannel;
+  const mail = gmailChannel(gmailApi(scope, s, stop.signal, limits), scope.storage, s, {
+    ...ctx,
+    wait,
+    mailbox: ctx.mailbox,
+    resume: (id) => runner.resumeHeldReply?.(id),
+    settled: () => runner.settled(),
+  });
+  // Runner notices, takeover lines and generic approvals cannot create mail.
+  runner = runTextChannel(
+    {
+      ...mail.parts,
+      async deliver() {
+        throw new Error('Manage drafts in Gmail');
+      },
+    },
+    {
+      ...ctx,
+      repliesHold: () => true,
+      onHoldReply: mail.hold,
+    },
+  );
+  return {
+    ...runner,
+    async dispose() {
+      stop.abort();
+      await runner.dispose();
+    },
+  };
+}

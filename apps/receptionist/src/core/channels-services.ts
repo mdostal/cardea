@@ -69,6 +69,8 @@ export async function bookingNoticeFindings(
 
 export interface ChannelsServicesDeps {
   registry: Registry;
+  /** Offline consent seam used by the channel tests. */
+  gmailGrant?: typeof grantGmail;
   settings: ChannelSettings;
   /** Opens a home for its secrets; the caller's mechanism. */
   open(home: HomePath): HomeRuntime;
@@ -155,12 +157,15 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
           reason: 'connecting a channel needs a person to confirm it in an interactive terminal; nothing changed.',
         };
       }
+      // One that is already connected keeps the token it runs with: the change is refused as it is.
+      const current = await receptionistSettings(home, slug);
+      const held = current.ok && (current.settings.document.channels ?? []).some((entry) => entry.id === adapter);
       const typed = new Map(secrets);
-      if (adapter === GMAIL) {
+      if (adapter === GMAIL && !held) {
         try {
           typed.set(
             GMAIL_GRANT,
-            await grantGmail(settings, secrets, (address) =>
+            await (deps.gmailGrant ?? grantGmail)(settings, secrets, (address) =>
               process.stderr.write(`Open on this machine to grant Gmail access: ${address}\n`),
             ),
           );
@@ -174,9 +179,6 @@ export function createChannelsServices(deps: ChannelsServicesDeps): ChannelsServ
       const refused = missingSecrets(descriptor, typed) ?? refusedSecrets(descriptor, settings, typed);
       if (refused !== undefined) return { ok: false, reason: refused };
       const change = () => deps.settings.setChannel(home, { slug, adapter, change: { kind: 'connect', settings } }, by);
-      // One that is already connected keeps the token it runs with: the change is refused as it is.
-      const current = await receptionistSettings(home, slug);
-      const held = current.ok && (current.settings.document.channels ?? []).some((entry) => entry.id === adapter);
       const result = held
         ? await change()
         : await storedWith(deps.open, home, { slug, adapter: descriptor, typed }, change);

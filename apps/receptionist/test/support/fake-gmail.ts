@@ -1,0 +1,129 @@
+import { type Scope, Secret } from '@cardea/conversation';
+import { gmailApi } from '../../src/adapters/channel/gmail/api.js';
+import type { Message } from '../../src/adapters/channel/gmail/mail.js';
+import { GmailSettings } from '../../src/adapters/channel/gmail/settings.js';
+import { CLIENT_ID } from './fake-google-calendar.js';
+
+export const settings = GmailSettings.parse({
+  client_id: CLIENT_ID,
+  operator: 'Example Operator',
+  organisation: 'Example Studio',
+});
+export const incoming = (text = 'Hello', id = 'm1', labels = ['INBOX']): Message => ({
+  id,
+  threadId: 'thread1',
+  labelIds: labels,
+  payload: {
+    mimeType: 'text/plain',
+    headers: [
+      { name: 'From', value: 'Guest <guest@example.com>' },
+      { name: 'Subject', value: 'Question' },
+      { name: 'Message-ID', value: '<' + id + '@example.com>' },
+    ],
+    body: { data: Buffer.from(text).toString('base64url') },
+  },
+});
+
+export function fakeGmail() {
+  const kv = new Map<string, string>();
+  const storage = {
+    async set(k: string, v: string) {
+      kv.set(k, v);
+    },
+    async get(k: string) {
+      return kv.get(k);
+    },
+    async delete(k: string) {
+      kv.delete(k);
+    },
+  };
+  const scope: Scope = {
+    id: 'studio',
+    displayName: 'Example',
+    dir: '',
+    storage,
+    secrets: {
+      async get() {
+        return Secret.of('example');
+      },
+      async set() {},
+      async delete() {},
+    },
+  };
+  const fake = {
+    messages: [incoming()],
+    drafts: [] as { threadId: string; raw: string }[],
+    exists: true,
+    expired: false,
+    reads: 0,
+    beforeRead: () => {},
+    queries: [] as URL[],
+    writes: [] as string[],
+    async fetchImpl(input: string | URL, init?: RequestInit) {
+      const url = new URL(input);
+      if (url.hostname === 'oauth2.googleapis.com')
+        return Response.json({ access_token: 'example-access', expires_in: 3600 });
+      fake.queries.push(url);
+      const path = url.pathname.split('/me/')[1];
+      if (init?.method === 'POST') {
+        fake.writes.push(path ?? '');
+        if (path !== 'drafts') throw new Error('Unexpected write');
+        const { message } = JSON.parse(String(init.body));
+        fake.drafts.push({ ...message, raw: Buffer.from(message.raw, 'base64url').toString() });
+        return Response.json({ id: 'd' + fake.drafts.length });
+      }
+      const messages = fake.messages.map(({ id, threadId }) => ({ id, threadId }));
+      switch (path) {
+        case 'profile':
+          return Response.json({ emailAddress: 'operator@example.com', historyId: '10' });
+        case 'threads/thread1':
+          fake.reads++;
+          fake.beforeRead();
+          return Response.json({ messages: fake.messages });
+        case 'messages':
+          return Response.json({ messages });
+        case 'history':
+          if (fake.expired) {
+            fake.expired = false;
+            return new Response(null, { status: 404 });
+          }
+          return Response.json({
+            historyId: '11',
+            history: [{ messagesAdded: messages.map((message) => ({ message })) }],
+          });
+        case 'drafts/d1':
+          return fake.exists ? Response.json({ id: 'd1' }) : new Response(null, { status: 404 });
+        default:
+          throw new Error('Unexpected Gmail path');
+      }
+    },
+  };
+  return {
+    fake,
+    scope,
+    storage,
+    api: gmailApi(scope, settings, new AbortController().signal, { fetchImpl: fake.fetchImpl }),
+  };
+}
+
+// Advance exactly one 30-second interval per fake mailbox change.
+export function intervals() {
+  let step = Promise.withResolvers<void>();
+  let ready = Promise.withResolvers<void>();
+  return {
+    wait(signal: AbortSignal) {
+      const next = step;
+      signal.addEventListener('abort', () => next.resolve(), { once: true });
+      ready.resolve();
+      return next.promise;
+    },
+    first: ready.promise,
+    advance() {
+      const before = step;
+      step = Promise.withResolvers<void>();
+      ready = Promise.withResolvers<void>();
+      before.resolve();
+      return ready.promise;
+    },
+  };
+}
