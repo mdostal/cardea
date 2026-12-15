@@ -14,6 +14,7 @@
 import { type HistoryMessage, type LlmAdapter, LlmError, type LlmResponse } from '../llm.js';
 import { memoryPart } from '../parts.js';
 import type { TrustedRules } from '../rules.js';
+import { normaliseText } from '../safety/normalise.js';
 import {
   type ConversationLimits,
   type ConversationMonitor,
@@ -59,6 +60,9 @@ export const DEFAULT_MODEL_TIMEOUT_MS = 8000;
 
 const NO_TOOLS: NoToolsMarker = Object.freeze({ __noTools: true });
 
+const REPHRASE_NOTICE =
+  'Your reply repeated an earlier answer word for word. Answer the current question truthfully in different words. Set action to null.';
+
 const REPAIR_NOTICE = 'The previous answer did not match the required format. Answer again in the required format.';
 
 /** The operator's fixed lines. The engine speaks them as written, without the model and without the guard. */
@@ -69,6 +73,8 @@ export interface ScriptedLines {
   limit: string;
   /** In place of a reply the guard or the monitor refused. */
   refusal: string;
+  /** Neutral redirect when the model repeats itself and cannot rephrase. */
+  replyRedirect?: string;
   /** In place of the model's line when its forward was turned into a message, so nobody is told they are being connected. */
   notForwarded?: string;
   /** In place of the model's line when it selects an option id that was not offered for this turn. */
@@ -492,23 +498,25 @@ export async function createConversation(
       ...(progress === undefined ? [] : [systemNotice(progress)]),
       ...turn.parts,
     ];
+    const ask = (parts: ContentPart[], maxOutputTokens: number) =>
+      abortable(
+        cfg.llm.generate({
+          input: buildModelInput(cfg.rules, parts),
+          history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
+          schema,
+          maxOutputTokens,
+          timeoutMs,
+          signal,
+          noTools: NO_TOOLS,
+        }),
+        signal,
+      );
     let response: LlmResponse<TurnDecision> | undefined;
     let failure: LlmError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const parts = attempt === 0 ? context : [...context, systemNotice(REPAIR_NOTICE)];
       try {
-        const result = await abortable(
-          cfg.llm.generate({
-            input: buildModelInput(cfg.rules, parts),
-            history: Object.freeze(history.map((line) => Object.freeze({ ...line }))),
-            schema,
-            maxOutputTokens: limits.maxTokensPerTurn,
-            timeoutMs,
-            signal,
-            noTools: NO_TOOLS,
-          }),
-          signal,
-        );
+        const result = await ask(parts, limits.maxTokensPerTurn);
         if (result === ABORTED || signal.aborted) return;
         // Parsed again here: an adapter's word that the value passed the schema is not enough.
         const parsed = TurnDecisionSchema.safeParse(withoutBlankFacts(result.value));
@@ -531,15 +539,16 @@ export async function createConversation(
     consecutiveFailures = 0;
 
     // 3. Count usage: output tokens per turn, cost units over the conversation.
-    const { usage } = response;
-    const units = costUnits(usage);
-    counters.inputTokens += usage.inputTokens;
-    counters.outputTokens += usage.outputTokens;
-    counters.costUnits += units;
-    const usageBreach = merge(
-      counter.note({ type: 'tokens', count: usage.outputTokens }),
-      counter.note({ type: 'cost', units }),
-    );
+    let turnTokens = 0;
+    const charge = ({ usage }: LlmResponse<unknown>) => {
+      turnTokens += usage.outputTokens;
+      const units = costUnits(usage);
+      counters.inputTokens += usage.inputTokens;
+      counters.outputTokens += usage.outputTokens;
+      counters.costUnits += units;
+      return merge(counter.note({ type: 'tokens', count: turnTokens }), counter.note({ type: 'cost', units }));
+    };
+    const usageBreach = charge(response);
     if (usageBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', usageBreach);
 
     const decision = response.value;
@@ -566,11 +575,14 @@ export async function createConversation(
       }
     }
     let text: string;
+    let allowedSpeech = false;
     try {
       const guarded = cfg.guard(replyEvent(decision.say), guardContext);
       if ('verdict' in guarded) {
-        if (guarded.verdict === 'allow') text = decision.say;
-        else {
+        if (guarded.verdict === 'allow') {
+          text = decision.say;
+          allowedSpeech = true;
+        } else {
           const closes = closing(guarded);
           if (closes) return yield* close(closes.line, closes.action, 'guard', guarded);
           text = lines.refusal; // A refused reply is replaced, and its action is dropped.
@@ -622,12 +634,58 @@ export async function createConversation(
     const replyBreach = counter.note({ type: 'reply', text });
     counters.repeatedReplies = counter.totals().repeats;
     if (replyBreach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', replyBreach);
-    const event = replyEvent(text);
+    let event = replyEvent(text);
     const seen = merge(observe({ type: 'reply', sessionId, event }));
     if (seen) {
       const closes = closing(seen);
       if (closes) return yield* close(closes.line, closes.action, 'guard', seen);
-      return yield* say(lines.refusal);
+      if (seen.reason !== 'loop_detected' || !allowedSpeech) return yield* say(lines.refusal);
+
+      // Retry speech only. Never replay a selection callback or commit another decision.
+      const redirect = lines.replyRedirect ?? lines.refusal;
+      const remaining = limits.maxTokensPerTurn - turnTokens;
+      if (decision.action || remaining <= 0) return yield* say(redirect);
+      let rewrite: TurnDecision;
+      try {
+        const result = await ask([...context, systemNotice(REPHRASE_NOTICE)], remaining);
+        if (result === ABORTED || signal.aborted) return;
+        const breach = charge(result);
+        if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
+        rewrite = TurnDecisionSchema.parse(withoutBlankFacts(result.value));
+      } catch {
+        if (signal.aborted) return;
+        counters.modelFailures += 1;
+        return yield* say(redirect);
+      }
+      const key = normaliseText(rewrite.say);
+      if (
+        rewrite.action ||
+        !key ||
+        key === normaliseText(text) ||
+        history.some((line) => line.role === 'assistant' && normaliseText(line.text) === key)
+      ) {
+        return yield* say(redirect);
+      }
+      text = rewrite.say;
+      event = replyEvent(text);
+      try {
+        const checked = cfg.guard(event, guardContext);
+        if (!('verdict' in checked)) return yield* say(redirect);
+        const stop = closing(checked);
+        if (stop) return yield* close(stop.line, stop.action, 'guard', checked);
+        if (checked.verdict !== 'allow') return yield* say(redirect);
+      } catch {
+        return yield* close(lines.refusal, TAKE_MESSAGE, 'guard', { verdict: 'end', reason: 'policy_violation' });
+      }
+      const breach = counter.note({ type: 'reply', text });
+      counters.repeatedReplies = counter.totals().repeats;
+      if (breach) return yield* close(lines.limit, TAKE_MESSAGE, 'limit', breach);
+      const checked = merge(observe({ type: 'reply', sessionId, event }));
+      if (checked) {
+        const stop = closing(checked);
+        if (stop) return yield* close(stop.line, stop.action, 'guard', checked);
+        return yield* say(redirect);
+      }
     }
 
     // 6. One reply; when an action ends the session, the end event names it.
