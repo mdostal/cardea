@@ -17,7 +17,6 @@ import {
 } from '@cardea/conversation';
 import { type BookingAdapter, BookingError, type BookingSlot } from '../contracts/booking.js';
 import { FREE_TIMES } from '../screening/free-times.js';
-import { BOOKING_NOTICE_HOURS_DEFAULT } from '../settings/schema.js';
 import { emailFrom, givesNone, yesOrNo } from './email.js';
 import {
   formatBookedLine,
@@ -81,6 +80,7 @@ export interface BookingSession {
 
 const MAX_INITIAL_OFFERS = 3;
 const MAX_RETRY_OFFERS = 2;
+const DEFAULT_NOTICE_HOURS = 4;
 /** How often the caller is asked for an address. After that the time is held without one, for the operator. */
 const MAX_EMAIL_ASKS = 2;
 
@@ -93,7 +93,7 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
   const { adapter, store, settings, contact } = opts;
   const callerZoneKnown = Boolean(opts.callerTimeZone);
   const displayTimeZone = opts.callerTimeZone ?? settings.time_zone;
-  const noticeHours = settings.notice_hours ?? BOOKING_NOTICE_HOURS_DEFAULT;
+  const noticeHours = settings.notice_hours ?? DEFAULT_NOTICE_HOURS;
   let availableSlots: BookingSlot[] = [];
   let currentOffers: OfferedOption[] = [];
   let offerSeq = 0;

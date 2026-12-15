@@ -50,6 +50,11 @@ export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   'meetings.leave': 'run',
   'meetings.open': 'run',
   'meetings.sync': 'run',
+  // Booking requests beside held meetings on the Meetings screen.
+  'booking.list': 'run',
+  'booking.approve': 'run',
+  'booking.refuse': 'run',
+  'booking.cancel': 'run',
   // No screen offers it: the settings show the command. A browser that asks gets a pending approval.
   'meetings.joiners.add': 'request',
   // Settings and the setup wizard. A protected setting in `settings.set` becomes a pending approval.

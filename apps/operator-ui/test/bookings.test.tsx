@@ -115,7 +115,7 @@ describe('D4.22 booking requests in the operator UI', () => {
 
     const approvals = server.calls.filter((c) => c.op === 'booking.approve');
     expect(approvals).toHaveLength(1);
-    expect(approvals[0]!.input).toEqual({ slug: 'front-desk', id: 'bk-1', email: 'alex@example.com' });
+    expect(approvals[0]?.input).toEqual({ slug: 'front-desk', id: 'bk-1', email: 'alex@example.com' });
   });
 
   it('shows a clear line for state booking, supports refuse and cancel, and renders caller text as text', async () => {
@@ -144,7 +144,8 @@ describe('D4.22 booking requests in the operator UI', () => {
     });
 
     // Cancel cancels a booked appointment.
-    const bookedCard = document.querySelector<HTMLElement>('[data-booking="bk-booked"]')!;
+    const bookedCard = document.querySelector<HTMLElement>('[data-booking="bk-booked"]');
+    if (!bookedCard) throw new Error('missing booked card');
     fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
       expect(document.querySelector<HTMLElement>('[data-booking="bk-booked"]')?.dataset.state).toBe('cancelled');

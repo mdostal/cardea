@@ -48,6 +48,7 @@ describe('booking.calendly email confirmation and daily limit (D4.20)', () => {
           event_type: eventTypeId,
           days_ahead: 7,
           daily_limit: 10,
+          notice_hours: 0,
           time_zone: 'UTC',
         },
         contact: CONTACT,

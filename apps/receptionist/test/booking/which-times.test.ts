@@ -2,13 +2,7 @@
 // Then none is earlier than the notice and they are on different days.
 // D4.21 — Given a caller who asks for a day outside the three, When it has free times, Then those
 // are offered (through `createConversationHost`).
-import {
-  defaultLimits,
-  type LlmAdapter,
-  type LlmRequest,
-  type ReplyEvent,
-  type Turn,
-} from '@cardea/conversation';
+import { defaultLimits, type LlmAdapter, type LlmRequest, type ReplyEvent, type Turn } from '@cardea/conversation';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createBookingSession } from '../../src/booking/index.js';
 import { createConversationHost } from '../../src/channels/host.js';
@@ -24,17 +18,26 @@ function fakeAdapter(slots: readonly string[]): BookingAdapter {
     eventTypeId: '101',
   }));
   return {
-    id: 'booking.fake',
+    async eventTypes() {
+      return [];
+    },
     async slots() {
       // Intentionally return the full list without filtering by `from` so session-side notice filtering is proved.
       return list;
     },
     async book(req) {
-      return { bookingId: 'bk-1', start: req.slot.start, end: req.slot.end };
+      return {
+        bookingId: 'bk-1',
+        eventTypeId: req.slot.eventTypeId,
+        start: req.slot.start,
+        end: req.slot.end,
+        status: 'confirmed',
+      };
     },
-    async cancel() {
-      return { cancelled: true };
+    async link() {
+      return { url: 'https://example.com/book', oneUse: true as const };
     },
+    async cancel() {},
   };
 }
 
@@ -61,7 +64,7 @@ describe('D4.20 & D4.21 which times are offered', () => {
   const closers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
-    while (closers.length > 0) await closers.pop()!();
+    while (closers.length > 0) await closers.pop()?.();
   });
 
   it('D4.20: excludes slots earlier than notice_hours and spreads offers across different days', async () => {
@@ -145,7 +148,7 @@ describe('D4.20 & D4.21 which times are offered', () => {
     const seenNotices: string[] = [];
     const llm: LlmAdapter = {
       id: 'llm.capture',
-      async generate<T>(req: LlmRequest) {
+      async generate<T>(req: LlmRequest<T>) {
         const noticeText = req.input.context
           .filter((p) => p.type === 'text' && p.origin === 'system_notice')
           .map((p) => (p.type === 'text' ? p.text : ''))
@@ -202,7 +205,9 @@ describe('D4.20 & D4.21 which times are offered', () => {
     });
 
     // Turn 1: initial 3 spread across Mon, Tue, Wed; Friday is not in the notice.
-    await collectReplies(live.handler(partyTurn('sess-which-1', 'I would like to book an appointment.'), AbortSignal.timeout(5_000)));
+    await collectReplies(
+      live.handler(partyTurn('sess-which-1', 'I would like to book an appointment.'), AbortSignal.timeout(5_000)),
+    );
     expect(seenNotices[0]).toContain('Monday, December 14');
     expect(seenNotices[0]).toContain('Tuesday, December 15');
     expect(seenNotices[0]).toContain('Wednesday, December 16');

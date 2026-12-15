@@ -28,32 +28,22 @@ function localParts(isoUtc: string, timeZone: string): LocalParts {
 }
 
 function nextCalendarDay(dayKey: string): string {
-  const [y, m, d] = dayKey.split('-').map(Number);
-  const next = new Date(Date.UTC(y!, m! - 1, d! + 1));
+  const [y = 0, m = 1, d = 1] = dayKey.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
   return next.toISOString().slice(0, 10);
 }
 
 /** Keeps only slots at or after `nowMs + noticeHours * 3_600_000`, ordered earliest first. */
-export function filterByNotice(
-  slots: readonly BookingSlot[],
-  nowMs: number,
-  noticeHours: number,
-): BookingSlot[] {
+export function filterByNotice(slots: readonly BookingSlot[], nowMs: number, noticeHours: number): BookingSlot[] {
   const cutoff = nowMs + noticeHours * 3_600_000;
-  return slots
-    .filter((s) => Date.parse(s.start) >= cutoff)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  return slots.filter((s) => Date.parse(s.start) >= cutoff).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
 /**
  * Picks at most one slot per day (in `timeZone`) for the first `maxCount` days that have a free
  * time; fills up from the earliest remaining slots only when there are fewer days.
  */
-export function pickSpreadSlots(
-  eligible: readonly BookingSlot[],
-  timeZone: string,
-  maxCount: number,
-): BookingSlot[] {
+export function pickSpreadSlots(eligible: readonly BookingSlot[], timeZone: string, maxCount: number): BookingSlot[] {
   const picked: BookingSlot[] = [];
   const seenDays = new Set<string>();
   for (const slot of eligible) {
