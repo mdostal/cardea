@@ -8,6 +8,11 @@
 // This is application data about this build's adapters. The engine's descriptor is unchanged.
 import type { Answers } from '@cardea/conversation';
 import { SAME_ACCOUNT_FIELD } from '../adapters/channel/phone-twilio/descriptor.js';
+import {
+  EMBEDDINGS_REUSE_FIELD,
+  type EmbeddingsProviderId,
+  embeddingsModelFromAnswers,
+} from '../adapters/embeddings/index.js';
 import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
@@ -85,11 +90,27 @@ const openaiSpeech: AdapterAnswers = ({ [REUSE_FIELD]: reuse, ...settings }) => 
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: OPENAI_MODEL_KEY }] } : {}),
 });
 
+const embeddings =
+  (providerId: EmbeddingsProviderId): AdapterAnswers =>
+  (own) => {
+    const model = embeddingsModelFromAnswers(own);
+    if (model === undefined) return { ok: false, reason: 'no embedding model was chosen.' };
+    const reuse = own[EMBEDDINGS_REUSE_FIELD] === true;
+    return {
+      ok: true,
+      settings: { model, ...(filled(own.baseUrl) ? { baseUrl: own.baseUrl } : {}) },
+      ...(reuse ? { copies: [{ name: LLM_KEY_SECRET, from: `llm.${providerId}.${LLM_KEY_SECRET}` }] } : {}),
+    };
+  };
+
 export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.freeze({
   'llm.openai': llm,
   'llm.anthropic': llm,
   'llm.google': llm,
   'llm.openai-compatible': llm,
+  'embeddings.google': embeddings('google'),
+  'embeddings.openai': embeddings('openai'),
+  'embeddings.openai-compatible': embeddings('openai-compatible'),
   'channel.phone-twilio': phoneTwilio,
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,

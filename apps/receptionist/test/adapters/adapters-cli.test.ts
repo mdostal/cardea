@@ -68,7 +68,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const cli = adapterCli(await homeWith('studio'));
     const { capabilities, adapters } = await list(cli);
 
-    expect(capabilities).toHaveLength(11);
+    expect(capabilities).toHaveLength(12);
     expect(capabilities).toEqual([...CAPABILITY_IDS]);
     // Every capability appears, and secrets and memory have defaults.
     for (const capability of capabilities) expect(rowsOf(adapters, capability).length, capability).toBeGreaterThan(0);
@@ -120,7 +120,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     const plain = await cli.run('adapters', 'list');
     expect(plain.code).toBe(0);
     expect(plain.out).toMatch(
-      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, email, translation$/m,
+      /^capabilities: secrets, memory, llm, stt, tts, channel, numbers, voice_runtime, calendar, email, translation, embeddings$/m,
     );
     expect(plain.out).toMatch(/^secrets\s+secrets\.local\s+Local secrets\s+active\s+-$/m);
     expect(plain.out).toMatch(/^stt\s+-\s+-\s+not available in this version\s+-$/m);
@@ -129,7 +129,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
 
     // With `secrets.local` alone, as the mechanism first shipped: ten capabilities have nothing.
     const only = await list(adapterCli(await homeWith('studio'), { adapters: [secretsLocal] }));
-    expect(only.adapters).toHaveLength(11);
+    expect(only.adapters).toHaveLength(12);
     expect(only.adapters.filter((r) => r.state === NOT_AVAILABLE).map((r) => r.capability)).toEqual(
       CAPABILITY_IDS.filter((id) => id !== 'secrets'),
     );
@@ -158,7 +158,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(await runtime.resolver.get('studio', 'toy')).toMatchObject({ ok: true, adapterId: 'toy.two' });
   });
 
-  it('reserved capability ids are the agreed eleven', async () => {
+  it('reserved capability ids are the agreed twelve', async () => {
     expect([...APPLICATION_CAPABILITY_IDS]).toEqual([
       'channel',
       'numbers',
@@ -166,6 +166,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'calendar',
       'email',
       'translation',
+      'embeddings',
     ]);
     expect([...CAPABILITY_IDS]).toEqual([...ENGINE_CAPABILITY_IDS, ...APPLICATION_CAPABILITY_IDS]);
     expect([...CAPABILITY_IDS]).toEqual([
@@ -180,8 +181,9 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
       'calendar',
       'email',
       'translation',
+      'embeddings',
     ]);
-    expect(new Set(CAPABILITY_IDS).size).toBe(11);
+    expect(new Set(CAPABILITY_IDS).size).toBe(12);
     expect(CAPABILITY_IDS).not.toContain('calls');
     expect(CAPABILITY_IDS).not.toContain('meetings');
     expect(Object.isFrozen(CAPABILITY_IDS)).toBe(true);

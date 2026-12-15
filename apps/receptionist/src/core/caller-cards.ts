@@ -15,6 +15,7 @@ import {
 import { type CardQueue, createCardQueue } from '../calls/card-queue.js';
 import { createRecallIndex, hasUnindexed } from '../calls/recall-index.js';
 import { fixedLinesOf } from '../channels/host.js';
+import type { EmbeddingsAdapter } from '../contracts/embeddings.js';
 import { contactIdFor } from '../knowledge/contact-id.js';
 import { normaliseValidPhone } from '../knowledge/contact-import/parse.js';
 import type { Logger } from '../log/logger.js';
@@ -106,6 +107,10 @@ export async function openCallerCards(
       store,
       receptionistId: row.id,
       memory: memoryInstance,
+      async embeddings() {
+        const emb = await runtime.resolver.get(slug, 'embeddings');
+        return emb.ok ? (emb.instance as EmbeddingsAdapter) : undefined;
+      },
       fixedLines: async () =>
         fixedLinesOf(
           await settingsConfigSource({ readSettings: async () => (await readSettings(store)).document }).load(),
