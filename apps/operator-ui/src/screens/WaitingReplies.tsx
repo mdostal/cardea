@@ -1,0 +1,228 @@
+// Waiting replies screen (s6-replies-that-wait, D61): lists held text-channel replies waiting for
+// the operator, shows the draft and the conversation as plain text (never HTML), and lets the
+// operator approve, edit, or drop each held reply.
+import { useCallback, useEffect, useState } from 'react';
+import { type HeldReplyConversationLine, type HeldReplyRow, type Untrusted, untrustedAt } from '../api/operations';
+import { useSelection, useServices } from '../app/services';
+import { Button } from '../components/Button';
+import { EmptyState } from '../components/EmptyState';
+import { StatusLine } from '../components/StatusLine';
+import { UntrustedText } from '../components/UntrustedText';
+import { when } from '../records/text';
+
+type Loaded = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; replies: HeldReplyRow[] };
+
+interface Detail {
+  reply: HeldReplyRow;
+  conversation: HeldReplyConversationLine[];
+  untrusted: Untrusted;
+}
+
+export function WaitingReplies() {
+  const { client } = useServices();
+  const { slug } = useSelection();
+  const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [draftEdit, setDraftEdit] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const reload = useCallback(
+    async (currentSlug: string) => {
+      setLoaded({ kind: 'loading' });
+      try {
+        const res = await client.call('replies.list', { slug: currentSlug, state: 'held', limit: 50 });
+        if (res.kind !== 'done') {
+          setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
+          return;
+        }
+        setLoaded({ kind: 'ready', replies: res.data.replies });
+      } catch {
+        setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
+      }
+    },
+    [client],
+  );
+
+  useEffect(() => {
+    if (!slug) return;
+    setSelectedId(null);
+    setDetail(null);
+    setNotice(null);
+    void reload(slug);
+  }, [slug, reload]);
+
+  useEffect(() => {
+    if (!slug || !selectedId) {
+      setDetail(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await client.call('replies.show', { slug, id: selectedId });
+        if (cancelled || res.kind !== 'done') return;
+        setDetail({
+          reply: res.data.reply,
+          conversation: res.data.conversation,
+          untrusted: res.untrusted,
+        });
+        setDraftEdit(res.data.reply.edited_text ?? res.data.reply.draft_text);
+      } catch {
+        if (!cancelled) setNotice('Could not load reply details.');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, selectedId, client]);
+
+  if (!slug) {
+    return (
+      <EmptyState title="Waiting replies">
+        <p>Choose a receptionist to view waiting replies.</p>
+      </EmptyState>
+    );
+  }
+
+  const handleSaveEdit = async () => {
+    if (!detail || !draftEdit.trim()) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await client.call('replies.edit', { slug, id: detail.reply.id, text: draftEdit });
+      if (res.kind === 'done') {
+        setDetail({ ...detail, reply: res.data.reply });
+        setNotice('Draft updated.');
+      }
+    } catch {
+      setNotice('Could not save edit.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApprove = async () => {
+    if (!detail) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const changed = draftEdit.trim() !== (detail.reply.edited_text ?? detail.reply.draft_text).trim();
+      const res = await client.call('replies.approve', {
+        slug,
+        id: detail.reply.id,
+        ...(changed && draftEdit.trim() ? { text: draftEdit.trim() } : {}),
+      });
+      if (res.kind === 'done') {
+        setNotice('Reply sent.');
+        setSelectedId(null);
+        setDetail(null);
+        await reload(slug);
+      }
+    } catch {
+      setNotice('Could not send reply.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDrop = async () => {
+    if (!detail) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await client.call('replies.drop', { slug, id: detail.reply.id });
+      if (res.kind === 'done') {
+        setNotice('Reply dropped.');
+        setSelectedId(null);
+        setDetail(null);
+        await reload(slug);
+      }
+    } catch {
+      setNotice('Could not drop reply.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label="Waiting replies">
+      <header className="screen-head">
+        <h1>Waiting replies</h1>
+        <p className="muted">Draft replies held for your approval before anything is sent.</p>
+      </header>
+
+      {notice && <StatusLine tone="ok">{notice}</StatusLine>}
+      {loaded.kind === 'loading' && <StatusLine tone="warn">Loading waiting replies...</StatusLine>}
+      {loaded.kind === 'failed' && <StatusLine tone="bad">{loaded.message}</StatusLine>}
+      {loaded.kind === 'ready' && loaded.replies.length === 0 && (
+        <EmptyState title="No waiting replies">
+          <p>All held replies have been handled.</p>
+        </EmptyState>
+      )}
+
+      {loaded.kind === 'ready' && loaded.replies.length > 0 && (
+        <div className="replies-layout">
+          <ul className="record-list" aria-label="Held replies list">
+            {loaded.replies.map((item) => (
+              <li key={item.id} className={selectedId === item.id ? 'record-item selected' : 'record-item'}>
+                <button type="button" className="record-link" onClick={() => setSelectedId(item.id)}>
+                  <span className="record-title">{item.channel_id}</span>
+                  <span className="record-meta">{when(item.created_at)}</span>
+                  <span className="record-preview">{item.edited_text ?? item.draft_text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {detail && (
+            <section className="reply-detail" aria-label="Selected held reply">
+              <h2>
+                {detail.reply.channel_id} — {detail.reply.id}
+              </h2>
+              <p className="muted">Expires {when(detail.reply.expires_at)}</p>
+
+              <h3>Conversation</h3>
+              {detail.conversation.length === 0 ? (
+                <p className="muted">No conversation lines recorded.</p>
+              ) : (
+                <ul className="conversation-lines">
+                  {detail.conversation.map((line, i) => {
+                    const text = untrustedAt(detail.untrusted, `conversation[${i}].text`)?.text ?? line.text ?? '';
+                    return (
+                      <li key={`${line.at}-${line.speaker}-${text.slice(0, 16)}`}>
+                        <UntrustedText label={`${line.speaker}, untrusted data`} source="party" text={text} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <h3>Draft reply</h3>
+              <textarea
+                aria-label="Reply text"
+                rows={5}
+                value={draftEdit}
+                onChange={(e) => setDraftEdit(e.target.value)}
+                disabled={busy}
+              />
+
+              <div className="actions">
+                <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
+                  Approve and send
+                </Button>
+                <Button variant="secondary" onClick={handleSaveEdit} disabled={busy || !draftEdit.trim()}>
+                  Save edit
+                </Button>
+                <Button variant="danger" onClick={handleDrop} disabled={busy}>
+                  Drop
+                </Button>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

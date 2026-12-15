@@ -288,6 +288,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^channels$/, z.union([adapterId, z.literal(NO_ADAPTER)])],
   [/^channels\.audience$/, z.enum(['operator_only', 'guests'])],
   [/^notices\.include_summary$/, z.enum(BOOLEAN_VALUES)],
+  [/^replies\.hold(\.channel\.[a-z0-9][a-z0-9_-]*)?$/, z.enum(BOOLEAN_VALUES)],
+  [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],

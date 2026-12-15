@@ -14,11 +14,18 @@ import type { AdapterDescriptor, Clock, Registry, Scope } from '@cardea/conversa
 import { type ChannelContext, channelKindOf } from '../channels/kind.js';
 import type { TextPairing } from '../channels/pairing.js';
 import type { TextChannelLimits } from '../channels/text/limits.js';
+import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
-import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
+import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
 import type { ConversationEventBus } from '../events/bus.js';
 import { channelProblem } from '../settings/channels.js';
-import { type Audience, type ChannelEntry, TEXT_LIMITS, type TextLimits } from '../settings/schema.js';
+import {
+  type Audience,
+  type ChannelEntry,
+  effectiveRepliesHold,
+  TEXT_LIMITS,
+  type TextLimits,
+} from '../settings/schema.js';
 
 /** `connecting` is a channel that is started and has no connection to its platform: it keeps trying. */
 export type ChannelState = 'running' | 'connecting' | 'failed' | 'not_started';
@@ -41,6 +48,10 @@ export interface ChannelInstance {
   dispose(): Promise<void>;
   /** Shows a line on a live session, outside a model turn (ui-takeover-ops). */
   send?(sessionId: string, text: string): Promise<void>;
+  /** Delivers an approved held reply to a thread. */
+  deliver?(to: ThreadRef, text: string, inReplyTo?: string): Promise<void>;
+  /** Resumes a session that was waiting for a held reply to be approved or dropped. */
+  resumeHeldReply?(sessionId: string): void;
   notify?(notice: { text: string }): Promise<void>;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
@@ -52,6 +63,7 @@ export interface ChannelInstance {
 export interface ConnectedSettings {
   channels: readonly ChannelEntry[];
   text: TextLimits;
+  repliesHoldDefault?: boolean;
 }
 
 export interface ConnectedChannelsDeps {
@@ -78,6 +90,8 @@ export interface ConnectedChannelsDeps {
   publicAddress?(): Promise<string | undefined>;
   /** Makes sure the public routes of a channel that serves any are bound to this receptionist. */
   bindRoute?(adapterId: string): Promise<void>;
+  /** Stores a held reply draft when `replies.hold` is on for a channel. */
+  onHoldReply?(channelId: string, draft: HeldReplyDraft): Promise<void>;
   /** Receives failures, never anything a party wrote. */
   warn?(error: unknown, message: string): void;
   /** How long a stop waits for `run` to settle before it disposes anyway; default 10 s. */
@@ -103,6 +117,7 @@ export interface ConnectedChannels {
 interface Held {
   entry: ChannelEntry;
   audience: Audience;
+  repliesHold: boolean;
   state: Exclude<ChannelState, 'connecting'>;
   reason?: string;
   /** What the adapter last reported while it had no connection: why, most often. */
@@ -186,9 +201,12 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       return;
     }
     try {
+      const onHoldReply = deps.onHoldReply;
       const context: ChannelContext = {
         salt: await deps.salt(),
         audience: () => item.audience,
+        repliesHold: () => item.repliesHold,
+        ...(onHoldReply === undefined ? {} : { onHoldReply: (draft) => onHoldReply(item.entry.id, draft) }),
         limits: () => runnerLimits(limits),
         clock,
         resolveContact,
@@ -284,11 +302,16 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       }
     }
     for (const entry of stored.channels) {
+      const hold = effectiveRepliesHold(
+        entry,
+        stored.repliesHoldDefault === undefined ? undefined : { replies: { hold: stored.repliesHoldDefault } },
+      );
       const item = held.get(entry.id);
       if (item === undefined) {
         const fresh: Held = {
           entry,
           audience: entry.audience,
+          repliesHold: hold,
           state: 'not_started',
           sessions: { day: today(), count: 0 },
         };
@@ -297,6 +320,7 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
         continue;
       }
       item.audience = entry.audience;
+      item.repliesHold = hold;
       // What was wrong before it connected says nothing about the next time.
       if (connectionOf(item) === 'running') delete item.trouble;
       // New settings restart the channel with them; so does an entry still stored after its channel
@@ -304,7 +328,13 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       const stoppedAlone = item.stopping !== undefined && item.state === 'not_started';
       if (stoppedAlone || JSON.stringify(item.entry.settings) !== JSON.stringify(entry.settings)) {
         await stopHeld(item);
-        const fresh: Held = { entry, audience: entry.audience, state: 'not_started', sessions: item.sessions };
+        const fresh: Held = {
+          entry,
+          audience: entry.audience,
+          repliesHold: hold,
+          state: 'not_started',
+          sessions: item.sessions,
+        };
         held.set(entry.id, fresh);
         await start(fresh);
       }

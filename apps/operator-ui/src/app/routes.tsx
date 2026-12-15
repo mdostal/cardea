@@ -8,6 +8,7 @@ import { Meetings } from '../screens/Meetings';
 import { Messages } from '../screens/Messages';
 import { Settings } from '../screens/Settings';
 import { Talk } from '../screens/Talk';
+import { WaitingReplies } from '../screens/WaitingReplies';
 import { ApprovalsBadge } from './approvals';
 
 export interface ScreenRoute {
@@ -25,6 +26,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
   { path: '/messages', label: 'Messages', screen: <Messages /> },
+  { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
   { path: '/meetings', label: 'Meetings', screen: <Meetings /> },
   { path: '/talk', label: 'Talk', screen: <Talk /> },
   { path: '/settings', pattern: '/settings/:page?/:capability?', label: 'Settings', screen: <Settings /> },

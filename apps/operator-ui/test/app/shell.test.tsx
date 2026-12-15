@@ -5,7 +5,17 @@ import { routes } from '../../src/app/routes';
 import { POPOUT_FEATURES, POPOUT_NAME } from '../../src/app/Shell';
 import { renderApp } from '../support/render';
 
-const LABELS = ['Live', 'Calls', 'Contacts', 'Messages', 'Meetings', 'Talk', 'Settings', 'Approvals'];
+const LABELS = [
+  'Live',
+  'Calls',
+  'Contacts',
+  'Messages',
+  'Waiting replies',
+  'Meetings',
+  'Talk',
+  'Settings',
+  'Approvals',
+];
 
 function navLinks() {
   return within(screen.getByRole('navigation', { name: 'Main' }))
@@ -47,6 +57,21 @@ describe('UI.24 shell layout', () => {
     for (const route of routes) {
       await user.click(screen.getByRole('link', { name: route.label }));
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(route.label);
+    }
+  });
+
+  it.each([
+    ['studio', 'studio'],
+    ['unavailable', 'front-desk'],
+  ])('opens a booking notice for %s within the session', async (target, selected) => {
+    const previous = window.location.hash;
+    try {
+      window.location.hash = `#${target}/bk_example`;
+      renderApp({ path: '/meetings' });
+      const select = await screen.findByRole('combobox', { name: 'Receptionist' });
+      await waitFor(() => expect((select as HTMLSelectElement).value).toBe(selected));
+    } finally {
+      window.location.hash = previous;
     }
   });
 

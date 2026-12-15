@@ -6,6 +6,7 @@ import type { DoctorFinding } from '@cardea/conversation';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import type { ChannelRow, OperationServices, ReceptionistStatus } from '../operations/types.js';
+import { bookingNoticeFindings } from './channels-services.js';
 
 /** How long a command waits for the service before it shows what it knows by itself. */
 const ANSWER_MS = 5_000;
@@ -109,11 +110,15 @@ export function withRunningService(services: OperationServices): OperationServic
     async doctor(home) {
       const findings = await services.doctor(home);
       const now = await statusOf(home);
-      if (now === undefined) return findings;
+      if (now === undefined) return [...findings, ...(await bookingNoticeFindings(home, []))];
       if (now === NO_ANSWER) {
         return [...findings, { level: 'warn', message: `${NO_ANSWER}; the state of its text channels is not known.` }];
       }
-      return [...findings, ...channelFindings(now.receptionists)];
+      return [
+        ...findings,
+        ...channelFindings(now.receptionists),
+        ...(await bookingNoticeFindings(home, now.receptionists)),
+      ];
     },
   };
 }

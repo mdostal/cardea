@@ -55,15 +55,16 @@ Disconnecting is a confirmed change. Open conversations on the channel finish an
 An `operator_only` channel whose adapter can send notices gets one short message when something needs you, on any channel of the same receptionist:
 
 - a message was taken;
+- a [booking request](booking.md) was held for a decision, with its slot and a link to the request under Meetings;
 - a conversation ended because a forward failed, no operator was available, or a limit was reached.
 
-A notice holds what happened, the time, the channel it happened on and a link to the matching page of the operator UI on the operator listener (`/ui/messages` for a taken message). It is sent once per outcome, never per turn, and only after the outcome is stored. A notice that cannot be sent is logged without any text and changes nothing about the conversation. Channels that answer guests never get notices.
+A notice holds what happened, the time, the channel or requested slot and a link to the matching page of the operator UI on the operator listener (`/ui/messages` for a taken message). It is sent once per outcome, never per turn, and only after the outcome is stored. A notice that cannot be sent is logged without any text and changes nothing about the conversation. Channels that answer guests never get notices.
 
 Text you write back in reply to a notice is never a command: nothing reads it as one.
 
 ### The caller's words in a notice
 
-By default a notice carries no caller text. To add the message summary, turn on `notices.include_summary`:
+By default a notice carries no caller text. To add the message summary or a booking caller’s name and email, turn on `notices.include_summary`:
 
 ```sh
 cardea settings set studio notices.include_summary true   # a person confirms at the prompt

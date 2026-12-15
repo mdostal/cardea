@@ -5,7 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
-import { isKeepPeriod, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
+import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
   ANSWERS_NEVER_SAY_KEY,
@@ -113,18 +113,28 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
   scopes: ['write'],
   mutates: true,
   approvalRequiredWhen: ({ key, value }) =>
-    RAISES[key]?.value === value || protectedChange(key) !== undefined || mayShorten(key, value),
+    RAISES[key]?.value === value ||
+    protectedChange(key) !== undefined ||
+    mayShorten(key, value) ||
+    isRepliesHoldOff(key, value),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}',
   confirm: {
     required: ({ key, value }) =>
-      RAISES[key]?.value === value || protectedChange(key) !== undefined || mayShorten(key, value),
+      RAISES[key]?.value === value ||
+      protectedChange(key) !== undefined ||
+      mayShorten(key, value) ||
+      isRepliesHoldOff(key, value),
     describe: ({ slug, key, value }) =>
       mayShorten(key, value)
         ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
-        : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+        : isRepliesHoldOff(key, value)
+          ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
+          : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
-      protectedChange(key) === undefined && !(key === 'response_rules.may_respond' && value === 'true'),
+      protectedChange(key) === undefined &&
+      !isRepliesHoldOff(key, value) &&
+      !(key === 'response_rules.may_respond' && value === 'true'),
   },
   async handler(ctx, { slug, key, value }) {
     const result = await ctx.services.setSetting(ctx.home, { slug, key, value }, changedBy(ctx));

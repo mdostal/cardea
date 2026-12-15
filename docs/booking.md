@@ -33,6 +33,10 @@ The times are looked up while the caller hears the greeting, so a slow provider 
 
 ## Your side
 
+Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request under Meetings. Replies such as "approve" do nothing. Use Meetings, the commands below, the API or MCP to decide.
+
+By default the notice contains no caller text. Turning on `notices.include_summary` shares the name and email, when available, as one plain line capped at 500 characters. If `cardea doctor` warns that held bookings will wait unseen, check `cardea booking list <slug>` and [set up an operator channel](channels.md).
+
 ```sh
 cardea booking list <slug>
 cardea booking approve <slug> <id>
@@ -40,6 +44,14 @@ cardea booking approve <slug> <id> --email <address>   # when the caller gave no
 cardea booking refuse <slug> <id>
 cardea booking cancel <slug> <id>                      # only a booking Cardea made
 ```
+
+After reviewing the first few bookings, check that the times, event type and daily limit are right. To let this receptionist book during calls, run the following at a terminal and confirm when prompted.
+
+```sh
+cardea settings set <slug> booking.mode book
+```
+
+If you already requested the change over the API or MCP, run `cardea approve <id>` at the terminal with the pending approval id. To return to reviewing every request, set `booking.mode` to `hold`.
 
 Approving twice books once. A request in the state `booking` had no clear answer from the provider, so the booking may exist there. Cardea does not try it again by itself: look in the calendar, then clear it with `refuse`.
 

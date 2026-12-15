@@ -160,7 +160,12 @@ export interface ReceptionistStatus {
   /** Why a blocked receptionist cannot be used: a short code, never a path or a secret. */
   reason?: string;
   /** Its connected text channels, when the running service answers. */
-  channels?: { adapter: string; state: 'running' | 'connecting' | 'failed' | 'not_started'; reason?: string }[];
+  channels?: {
+    adapter: string;
+    notify?: boolean;
+    state: 'running' | 'connecting' | 'failed' | 'not_started';
+    reason?: string;
+  }[];
   /** Set while its calendar cannot be read. */
   calendar?: { state: 'failing'; since: string; reason: SyncFailure };
 }
@@ -482,6 +487,38 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   meetings?: MeetingsServices;
   /** Booking requests and Cardea-made bookings; absent in a process built without them. */
   booking?: BookingServices;
+  /** Held replies waiting for operator approval; absent in a process built without them. */
+  replies?: RepliesServices;
+}
+
+export interface RepliesServices {
+  list(
+    home: HomePath,
+    slug: Slug,
+    opts?: { state?: import('../replies/store.js').HeldReplyState; limit?: number },
+  ): Promise<readonly import('../replies/store.js').StoredHeldReply[]>;
+  show(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+  ): Promise<import('../replies/service.js').HeldReplyWithConversation | undefined>;
+  edit(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+    text: string,
+  ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
+  approve(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+    text?: string,
+  ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
+  drop(
+    home: HomePath,
+    slug: Slug,
+    id: string,
+  ): Promise<{ ok: true; reply: import('../replies/store.js').StoredHeldReply } | { ok: false; reason: string }>;
 }
 
 export interface BookingServices {

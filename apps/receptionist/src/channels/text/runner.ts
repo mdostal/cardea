@@ -53,11 +53,23 @@ export interface TextTimers {
   clearTimeout(handle: unknown): void;
 }
 
+export interface HeldReplyDraft {
+  readonly sessionId: string;
+  readonly thread: ThreadRef;
+  readonly inReplyTo: string;
+  readonly contactId: string;
+  readonly text: string;
+}
+
 export interface TextRunnerDeps {
   /** The receptionist's salt: contact ids are derived with it from the adapter's identity kind and the author's id. */
   salt: string;
   /** Who the channel talks to, asked on every message; `operator_only` holds no conversation. */
   audience(): TextAudience;
+  /** Whether outgoing replies on this channel are held for operator approval (D61). */
+  repliesHold?(): boolean;
+  /** Stores a held reply draft and notifies the operator; called instead of delivering when `repliesHold()` is true. */
+  onHoldReply?(draft: HeldReplyDraft): Promise<void>;
   /** The contact id a session is keyed on, from the author's own id; identity by default (`c4-contact-identity-linking`). */
   resolveContact?(aliasId: string): string | Promise<string>;
   /**
@@ -82,6 +94,8 @@ export interface TextRunnerDeps {
 /** A running text channel; `settled` resolves once every taken message has had its turn (tests). */
 export interface TextChannel extends MessageChannelAdapter {
   settled(): Promise<void>;
+  /** Resumes a session that was waiting for a held reply to be approved or dropped. */
+  resumeHeldReply?(sessionId: string): void;
 }
 
 interface Pending {
@@ -98,6 +112,7 @@ interface Session {
   readonly contact: Turn['contact'];
   readonly queue: Pending[];
   running: Promise<void> | undefined;
+  waitingForReply: boolean;
   idle: unknown;
   ended: Promise<CallOutcome> | undefined;
   endEvent: boolean;
@@ -240,7 +255,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     timers.clearTimeout(session.idle);
     if (idleMinutes === null) return;
     session.idle = timers.setTimeout(() => {
-      if (session.running) armIdle(session);
+      if (session.running || session.waitingForReply) armIdle(session);
       else void end(session, { by: 'caller_hung_up' });
     }, idleMinutes * MINUTE_MS);
   }
@@ -271,11 +286,16 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
 
   /** Runs the queued messages of a session one turn at a time. */
   function pump(session: Session) {
-    if (session.running || session.ended) return;
+    if (session.running || session.ended || session.waitingForReply) return;
     session.running = track(
       (async () => {
         try {
-          while (session.queue.length > 0 && session.ended === undefined && !session.live.signal.aborted) {
+          while (
+            session.queue.length > 0 &&
+            session.ended === undefined &&
+            !session.live.signal.aborted &&
+            !session.waitingForReply
+          ) {
             const pending = session.queue.shift() as Pending;
             refs.set(`${session.thread.id}\u0000${pending.messageRef}`, { session, state: 'answered' });
             const asked = { thread: session.thread, messageRef: pending.messageRef };
@@ -332,7 +352,19 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
     } finally {
       if (showsProgress) await parts.progress?.(session.thread, false).catch(failed);
     }
-    for (const reply of replies) await sendSplit(session, reply, pending.messageRef);
+    const nonEmpty = replies.filter((r) => r.trim().length > 0);
+    if (deps.repliesHold?.() === true && deps.onHoldReply !== undefined && nonEmpty.length > 0) {
+      session.waitingForReply = true;
+      await deps.onHoldReply({
+        sessionId: session.live.sessionId,
+        thread: session.thread,
+        inReplyTo: pending.messageRef,
+        contactId: session.contact.contactId,
+        text: nonEmpty.join('\n\n'),
+      });
+    } else {
+      for (const reply of replies) await sendSplit(session, reply, pending.messageRef);
+    }
     if (pending.attachments > 0 && session.live.outcome()?.action.type !== 'forward') {
       await deliver(session.thread, TEXT_LINES.files, pending.messageRef);
     }
@@ -381,6 +413,7 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
       contact: { contactId, assurance: parts.identity.assurance },
       queue: [],
       running: undefined,
+      waitingForReply: false,
       idle: undefined,
       ended: undefined,
       endEvent: false,
@@ -550,6 +583,14 @@ export function runTextChannel(parts: MessageChannelParts, deps: TextRunnerDeps)
         await parts.dispose();
       })();
       return disposed;
+    },
+
+    resumeHeldReply(sessionId) {
+      const session = [...sessions.values()].find((s) => s.live.sessionId === sessionId);
+      if (session === undefined || session.ended) return;
+      session.waitingForReply = false;
+      armIdle(session);
+      pump(session);
     },
 
     async settled() {
