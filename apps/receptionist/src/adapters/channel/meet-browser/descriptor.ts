@@ -1,10 +1,12 @@
 // The `channel.meet-browser` descriptor (j3-browser-join): one optional setting, no secret (the bot has
 // none to ask for), and the step that says what to start. It is added with `meetings.joiners.add` and
 // never chosen as the receptionist's phone channel.
-import type { AdapterDescriptor, Scope } from '@cardea/conversation';
+import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
+import { profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
+import { googleMeet } from './google-meet.js';
 import {
   BOT_TOOLS,
   createMeetBrowserJoiner,
@@ -36,6 +38,7 @@ export interface MeetBrowserOptions {
   openWire?: OpenWire;
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
+  tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
 }
 
@@ -115,7 +118,8 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
     id: MEET_BROWSER_ID,
     capability: 'channel',
     title: 'Meetings by link (browser bot)',
-    summary: 'Joins a Zoom, Google Meet or Teams meeting by its link, through a browser bot you run on this machine.',
+    summary:
+      'Joins a Zoom, Google Meet or Teams meeting by its link, using local Chrome for Meet and joinly for Zoom and Teams.',
     firstParty: false,
     settingsVersion: 1,
     settingsSchema: MeetBrowserSettingsSchema,
@@ -129,11 +133,46 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const { openWire, clock = realClock, resolveVoice } = opts;
       const voice = await resolveVoice?.(scope);
       const joiner = createMeetBrowserJoiner({ botUrl, clock, ...(openWire === undefined ? {} : { openWire }) });
+      const tts = async () => opts.tts?.(scope);
+      const meet = googleMeet(scope.dir, tts, clock);
+      const login = () => signInCommand(scope.dir);
       return {
         ...joiner,
+        join: (req) => (req.target.platform === 'google_meet' ? meet.join(req) : joiner.join(req)),
+        async leave(id, reason) {
+          await Promise.all([meet.leave(id, reason), joiner.leave(id, reason)]);
+        },
+        async dispose() {
+          await Promise.all([meet.dispose(), joiner.dispose()]);
+        },
         traits: Object.freeze({ kind: 'live', features: Object.freeze(['can_join_meeting'] as const) }),
-        setup: () => setupText(botUrl, voice),
-        check: (depth) => checkBot(botUrl, depth === 'reachable' ? depth : 'usable', openWire, voice),
+        setup: () =>
+          [
+            'For Google Meet, sign in by hand in this dedicated Chrome window, then close it.',
+            scope.dir && login(),
+            'For Zoom and Teams only, use joinly.',
+            setupText(botUrl, voice),
+          ].join('\n'),
+        async check(depth) {
+          const ready = scope.dir && profileReady(scope.dir);
+          if (
+            ready &&
+            stableChrome() &&
+            (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) &&
+            (await tts())?.formats.length
+          ) {
+            return {
+              ok: true,
+              says: 'Google Meet has a local Chrome profile and voice. Check sign-in in the window. Zoom and Teams need joinly separately.',
+            };
+          }
+          const bot = await checkBot(botUrl, depth === 'reachable' ? depth : 'usable', openWire, voice);
+          if (bot.ok || !scope.dir) return bot;
+          return {
+            ...bot,
+            fix: `For Google Meet, set up TTS and run this on a desktop, sign in and close Chrome: ${login()} For Zoom or Teams: ${bot.fix}`,
+          };
+        },
         run: () => Promise.reject(new Error(ONLY_MEETINGS)),
         forward: () => Promise.reject(new Error(ONLY_MEETINGS)),
       };

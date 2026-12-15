@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+/// <reference lib="dom.asynciterable" />
 import type { Page } from 'playwright-core';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 
