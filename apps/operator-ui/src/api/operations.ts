@@ -1,3 +1,8 @@
+export interface SkippedThread {
+  channel: string;
+  reason: 'marked' | 'campaign' | 'unknown';
+  checked_at: string;
+}
 // The operations the UI calls, by name, with their input and output types. One line per
 // operation: a screen story adds its own line here and nothing else in this file. The names and
 // shapes come from the operations registry (D27); the UI has no route of its own.
@@ -449,7 +454,7 @@ export interface Operations {
   'linkedin.mark_sent': { input: { slug: string; id: string }; output: { reply: HeldReplyRow } };
   'replies.list': {
     input: { slug: string; state?: HeldReplyState; limit?: number };
-    output: { replies: HeldReplyRow[] };
+    output: { replies: HeldReplyRow[]; skipped?: SkippedThread[] };
   };
   'replies.show': {
     input: { slug: string; id: string };

@@ -46,7 +46,10 @@ export async function stayOut(
   return true;
 }
 export function outreachSkips(store: Store) {
-  return store.all<{ channel: string; thread: string; reason: OutreachReason; checked_at: string }>(
-    'SELECT channel,thread,reason,checked_at FROM outreach_skips ORDER BY checked_at DESC LIMIT 50',
-  );
+  return store.all<{
+    channel: 'channel.gmail' | 'channel.linkedin-paste';
+    thread: string;
+    reason: OutreachReason;
+    checked_at: string;
+  }>('SELECT channel,thread,reason,checked_at FROM outreach_skips ORDER BY checked_at DESC LIMIT 50');
 }
