@@ -4,6 +4,8 @@
 // process they are sent to it over the operator API. With no service running the command says so, and
 // nothing is stored.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
+import { MEET_BROWSER_ID } from '../adapters/channel/meet-browser/settings.js';
+import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
 import { type CheckedJoiner, checkedJoiner } from '../meetings/joiner-check.js';
@@ -360,6 +362,7 @@ export function createMeetingsServices(deps: MeetingsServicesDeps): MeetingsServ
       const result = await deps.settings.setJoiner(home, { slug, adapter, change: { kind: 'remove' } }, by);
       const descriptor = registry.get(adapter);
       if (result.ok && descriptor !== undefined) await deleteSecrets(deps.open, home, slug, descriptor);
+      if (result.ok && adapter === MEET_BROWSER_ID) removeMeetingBotEnvFile(home, slug);
       return result;
     },
   };

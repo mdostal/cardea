@@ -7,13 +7,18 @@ import {
   type Registry,
 } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
+import { meetBrowserDescriptor } from '../adapters/channel/meet-browser/descriptor.js';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
-import { ADAPTERS, meetHostedUnwired, phoneTwilioUnwired } from '../adapters/index.js';
+import { ADAPTERS, meetBrowserUnwired, meetHostedUnwired, phoneTwilioUnwired } from '../adapters/index.js';
+import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { googleSpeech } from '../adapters/tts/google.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
+import { readInstalledCharacter } from '../character/store.js';
+import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
@@ -897,8 +902,21 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     const { home, runtime } = origin;
     return storedHostedWiring({ home, slug: scope.id as Slug, runtime, bots: botsOf(runtime, scope.id) });
   });
+  const wiredBrowser = meetBrowserDescriptor({
+    async resolveVoice(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      const { home, runtime } = origin;
+      const spec = meetingBotVoiceOf(readInstalledCharacter(home, scope.id));
+      if (spec === undefined) return undefined;
+      const apiKey = await runtime.access.secretsFor(scope.id, googleSpeech).get(LLM_KEY_SECRET);
+      const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
+      return { ...spec, envFile };
+    },
+  });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
+    [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);
   const registry: Registry = createRegistry({
@@ -922,7 +940,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     };
     // With stored settings, an explicit `choose` (a test seam) still wins.
     const chooser = opts.choose === undefined ? (stored?.chooser(home) ?? createSettingsChooser(home)) : undefined;
-    const choose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
+    const baseChoose = chooser === undefined ? fixed : withFixedSecrets(chooser.choose);
+    const choose = withCharacterVoice(home, baseChoose);
     const resolver = createResolver({
       registry,
       choose,

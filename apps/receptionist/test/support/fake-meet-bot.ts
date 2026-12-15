@@ -57,6 +57,8 @@ export interface FakeMeetBot {
   tools: string[];
   /** `gone`: every request fails. `silent`: no request is answered. */
   state: 'up' | 'gone' | 'silent';
+  /** Optional TTS configuration reported on `/health` (for doctor voice-mismatch checks). */
+  tts?: { provider?: string; voice_name?: string; model_name?: string };
   /** When set, a line is being spoken until `release` or a cancel. */
   holdSpeech: boolean;
   people: string[];
@@ -213,7 +215,7 @@ export function fakeMeetBot(): FakeMeetBot {
           res.writeHead(status, { 'content-type': 'application/json' });
           res.end(value === undefined ? '' : JSON.stringify(value));
         };
-        if (req.url === '/health') return json(200, { status: 'healthy' });
+        if (req.url === '/health') return json(200, { status: 'healthy', ...(bot.tts === undefined ? {} : { tts: bot.tts }) });
         // The stream the bot sends its own messages over, such as "somebody finished speaking".
         if (req.method === 'GET' && req.url === '/mcp/') {
           res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });

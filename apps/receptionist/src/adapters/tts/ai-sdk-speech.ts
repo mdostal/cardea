@@ -27,6 +27,8 @@ export interface OpenAiSpeechOptions {
   id: string;
   model: string;
   voice: string;
+  /** Optional speaking style prompt (operator-controlled, capped and delimited). */
+  instructions?: string;
   formats: readonly SpeechFormat[];
   maxChars: number;
   apiKey: Secret | undefined;
@@ -100,11 +102,13 @@ function createSpeechAdapter(
     abortSignal: AbortSignal,
   ): Promise<SpeechAudio | TtsErrorKind> {
     const { text, format } = req;
+    const instructions = req.instructions ?? opts.instructions;
     try {
       const result = await generateSpeech({
         model: speech,
         text,
         voice,
+        ...(instructions === undefined ? {} : { instructions }),
         outputFormat: format,
         abortSignal,
         // The SDK's own retries wait for seconds and cannot be told which failures are worth one.

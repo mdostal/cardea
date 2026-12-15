@@ -56,6 +56,9 @@ export { storageLocal } from './storage/local.js';
  */
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
+/** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
+export const meetBrowserUnwired = meetBrowserDescriptor();
+
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
 export const meetHostedUnwired = meetHostedDescriptor();
 
@@ -90,7 +93,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   calendarCalendlyDescriptor(),
   bookingCalcomDescriptor(),
   bookingCalendlyDescriptor(),
-  meetBrowserDescriptor(),
+  meetBrowserUnwired,
   meetHostedUnwired,
   slackChannelDescriptor(),
   gmailDescriptor,
