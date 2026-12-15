@@ -15,6 +15,7 @@ import { Link } from 'wouter';
 import { createEventStore, type EventStore, useEvents } from '../api/events';
 import type { CallSummary } from '../api/operations';
 import { useSelection, useServices } from '../app/services';
+import { CharacterPanel } from '../live/CharacterPanel';
 import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript } from '../live/LiveTranscript';
 import { MeetingBar } from '../live/MeetingBar';
@@ -112,7 +113,16 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
               Show translations
             </label>
           ) : null}
-          <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
+          <div className="conversation-body">
+            {slug && (
+              <CharacterPanel
+                key={JSON.stringify([slug, view.session.id])}
+                slug={slug}
+                state={view?.characterState ?? 'idle'}
+              />
+            )}
+            <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
+          </div>
           {view.outcome ? (
             <OutcomeCard outcome={view.outcome} />
           ) : slug ? (

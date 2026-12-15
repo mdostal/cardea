@@ -52,6 +52,7 @@ export function withPendingNotices(
   onPending: (approval: PendingApproval) => void,
 ): OperationsClient {
   return {
+    characterImage: client.characterImage,
     async call(name, input, options) {
       const result = await client.call(name, input, options);
       if (result.kind === 'pending_approval') onPending(result.approval);

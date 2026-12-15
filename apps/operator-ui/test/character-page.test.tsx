@@ -12,6 +12,8 @@ it('S9.32 previews six unassigned images, then shows approved placements and idl
   const { client } = createFakeClient({
     ...defaultHandlers(),
     'character.gallery': ({ image }) => ({
+      backgrounds: ['#123', '#456'],
+      background: '#123',
       images,
       preview: image ? preview(image) : null,
       states: names.map((state) => ({ state, image: installed[state] ?? 'hero', fallback: !installed[state] })),

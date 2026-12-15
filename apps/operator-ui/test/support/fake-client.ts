@@ -23,6 +23,11 @@ function isResult(value: unknown): value is CallResult<unknown> {
 export function createFakeClient(handlers: Handlers = {}): { client: OperationsClient; calls: RecordedCall[] } {
   const calls: RecordedCall[] = [];
   const client: OperationsClient = {
+    async characterImage(slug, image, signal) {
+      const result = await client.call('character.gallery', { slug, image }, { signal });
+      if (result.kind !== 'done' || !result.data.preview) throw new Error('missing preview');
+      return result.data.preview;
+    },
     async call(name, input, options = {}) {
       calls.push({ name, input });
       const handler = handlers[name] as Handler<typeof name> | undefined;
