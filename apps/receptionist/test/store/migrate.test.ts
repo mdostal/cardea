@@ -53,6 +53,7 @@ describe('migrations (B2.1, B2.4)', () => {
       '0004_route_bindings.sql',
       '0005_approvals.sql',
       '0006_removing_state.sql',
+      '0007_install_knowledge.sql',
     ]);
     const a = await addReceptionist(home, first, 'studio');
     const b = await addReceptionist(home, first, 'personal');

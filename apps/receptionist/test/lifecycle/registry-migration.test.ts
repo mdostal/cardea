@@ -36,7 +36,7 @@ describe('registry migration 0006_removing_state (M5.98)', () => {
 
     // Copy only migrations 0001..0005 (before 0006_removing_state.sql).
     for (const file of readdirSync(REGISTRY_MIGRATIONS).sort()) {
-      if (file.endsWith('.sql') && !file.startsWith('0006_')) {
+      if (file.endsWith('.sql') && file < '0006_') {
         copyFileSync(join(REGISTRY_MIGRATIONS, file), join(preMigrations, file));
       }
     }
