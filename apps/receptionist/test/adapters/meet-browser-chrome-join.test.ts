@@ -121,11 +121,28 @@ it('caps the wait at five minutes and refuses foreign links before opening Chrom
   expect(h.close).toHaveBeenCalledTimes(1);
 });
 
+it('asks for human sign-in instead of joining as a guest or following a redirect', async () => {
+  const h = harness('Join now');
+  h.page.url = () => 'https://accounts.example/login';
+  const result = await h.joiner.join({
+    meetingId: MEETING_ID,
+    target,
+    signal: new AbortController().signal,
+    onWaiting: vi.fn(),
+  });
+  expect(result).toEqual({ state: 'refused', reason: 'sign_in_required' });
+  expect(h.clicks).toEqual([]);
+  expect(h.close).toHaveBeenCalledOnce();
+});
+
 afterEach(() => vi.unstubAllGlobals());
 it('substitutes a clone of the WebAudio output and never opens a camera', async () => {
   const stream = { clone: vi.fn(() => ({ id: 'voice' })) };
   const mediaDevices = { getUserMedia: vi.fn() };
-  const top = {};
+  const top = {} as { cardeaVoice: { play(encoded: string): Promise<void> } };
+  const destination = { stream };
+  const source = { connect: vi.fn(), start: vi.fn(), disconnect: vi.fn(), onended: vi.fn() };
+  const decode = vi.fn(async (data: ArrayBuffer) => data);
   vi.stubGlobal('window', Object.assign(top, { top }));
   vi.stubGlobal('location', { origin: 'https://meet.google.com' });
   vi.stubGlobal('navigator', { mediaDevices });
@@ -133,11 +150,24 @@ it('substitutes a clone of the WebAudio output and never opens a camera', async 
     'AudioContext',
     class {
       createMediaStreamDestination() {
-        return { stream };
+        return destination;
+      }
+      async resume() {}
+      decodeAudioData = decode;
+      createBufferSource() {
+        return source;
       }
     },
   );
   installVoice();
   expect(await mediaDevices.getUserMedia({ audio: true, video: true })).toEqual({ id: 'voice' });
+  const done = top.cardeaVoice.play('AQID');
+  await settle();
+  expect(new Uint8Array(decode.mock.calls[0]?.[0] as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3]));
+  expect(source.connect).toHaveBeenCalledWith(destination);
+  expect(source.start).toHaveBeenCalledOnce();
+  source.onended();
+  await done;
+  expect(source.disconnect).toHaveBeenCalledOnce();
   await expect(mediaDevices.getUserMedia({ video: true })).rejects.toThrow('No camera');
 });

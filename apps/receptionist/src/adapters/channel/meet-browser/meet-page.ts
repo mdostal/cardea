@@ -128,6 +128,7 @@ export function meetPage(page: Page) {
   const muted = button(/^turn on microphone/i);
   const captions = button(/^turn on captions/i);
 
+  let admitted = false;
   return {
     async enter(url: string, waiting: () => void): Promise<JoinRefusal | undefined> {
       await page.addInitScript(installVoice);
@@ -148,6 +149,7 @@ export function meetPage(page: Page) {
       await hangup.or(denied).or(signIn).first().waitFor({ timeout: 300000 });
       if (await denied.isVisible()) return 'not_admitted';
       if (await signIn.isVisible()) return 'sign_in_required';
+      admitted = true;
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
       await captions
         .or(button(/^turn off captions/i))
@@ -163,7 +165,8 @@ export function meetPage(page: Page) {
       page.evaluate((data) => window.cardeaVoice.play(data), Buffer.from(audio).toString('base64')),
     stop: () => page.evaluate(() => window.cardeaVoice.stop()),
     async leave() {
-      if (await hangup.isVisible()) await hangup.click({ timeout: 2000 });
+      if (admitted && new URL(page.url()).origin === 'https://meet.google.com' && (await hangup.isVisible()))
+        await hangup.click({ timeout: 2000 });
     },
   };
 }
