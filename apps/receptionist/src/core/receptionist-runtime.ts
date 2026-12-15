@@ -182,8 +182,8 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       try {
         const setup = await source.load();
         const persona = readInstalledCharacter(home, slug)?.manifest.persona;
-        if (persona) setup.characterPersona = persona;
-        return meeting?.mayForward === false ? { ...setup, forwardTargets: [] } : setup;
+        const configured = persona ? { ...setup, characterPersona: persona } : setup;
+        return meeting?.mayForward === false ? { ...configured, forwardTargets: [] } : configured;
       } catch (error) {
         throw new ReceptionistNotReadyError(
           `${slug} has no usable screening settings (${(error as Error).message}); run the setup wizard for it.`,

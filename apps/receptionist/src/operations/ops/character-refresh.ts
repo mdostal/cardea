@@ -27,14 +27,17 @@ async function refresh(ctx: OperationContext, slug: string, apply: boolean) {
   previews.delete(ctx.services);
   if (ctx.via !== 'cli' || (apply && (!previous || ctx.confirmedVia !== 'prompt')))
     throw new OperationError('Preview and confirm the refresh in the terminal.');
-  const current = readInstalledCharacter(ctx.home, slug);
-  if (current?.source.adapter !== FLAYR) throw new OperationError('This receptionist has no Flayr character.');
+  const initial = readInstalledCharacter(ctx.home, slug);
+  if (initial?.source.adapter !== FLAYR) throw new OperationError('This receptionist has no Flayr character.');
   const key = await createLocalSecretBackend({ home: ctx.home, env: {} }).read(secretKey(slug, FLAYR, FLAYR_KEY));
   if (!key) throw new OperationError('Missing Flayr API key.');
-  const prepared = await createFlayrAdapter(Secret.of(key)).prepareFolder({ [FLAYR_PICK]: current.source.source });
+  const prepared = await createFlayrAdapter(Secret.of(key)).prepareFolder({ [FLAYR_PICK]: initial.source.source });
   try {
     const valid = prepared.validation;
     if (!valid.ok) throw new OperationError('Flayr character failed validation.');
+    const current = readInstalledCharacter(ctx.home, slug);
+    if (current?.source.adapter !== FLAYR || current.source.source !== prepared.source)
+      throw new OperationError('Installed character changed. Review again.');
     const before = snapshot(current.dir, current.manifest, current.images);
     const after = snapshot(prepared.folder, valid.manifest, valid.images);
     const fingerprint = digest(JSON.stringify([ctx.home, slug, current.source, before, after]));

@@ -56,7 +56,11 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     return {
       receptionist,
       revision,
-      settings: ctx.via === 'cli' ? settings : settings.filter((row) => !row.setting.startsWith('character.')),
+      settings:
+        ctx.via === 'cli' ||
+        !settings.some((row) => row.setting === 'character.source' && String(row.value).startsWith('character.flayr ('))
+          ? settings
+          : settings.filter((row) => !row.setting.startsWith('character.')),
       adapters,
       ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
     };
