@@ -19,7 +19,7 @@ A capability is one kind of outside service. There are eleven capability ids. Th
 | `numbers` | application | Searching for, buying and binding phone numbers at a carrier. | `numbers.twilio` |
 | `voice_runtime` | application | The runtime that turns a live call into engine turns. | `voice_runtime.carrier_speech`, `voice_runtime.livekit` |
 | `calendar` | application | Reading a calendar (see [calendar.md](calendar.md)). | `calendar.calcom`, `calendar.calendly`, `calendar.ics-feed`, `calendar.caldav`, `calendar.google` |
-| `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom` |
+| `booking` | application | Free times and booking one (see [booking.md](booking.md)). Separate from `calendar`, which never writes. | `booking.calcom`, `booking.calendly` |
 | `email` | application | Sending and reading mail. | none |
 | `translation` | application | Translating what is said, for the operator or the other party. | `translation.llm` |
 

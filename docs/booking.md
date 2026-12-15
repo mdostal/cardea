@@ -2,7 +2,7 @@
 
 A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. This works on calls and in text channels, not in a meeting.
 
-It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own) and the event type callers may book.
+It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, or `booking.calendly`, for Calendly) and the event type callers may book.
 
 ```sh
 cardea settings wizard <slug> booking                  # the Cal.com API key and address

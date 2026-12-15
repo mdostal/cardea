@@ -258,10 +258,12 @@ export function createBookingSession(opts: BookingSessionOptions): BookingSessio
 
       // Held for the operator: in `hold` mode, over the daily limit, and without an address to book with.
       const today = new Date(opts.now()).toISOString().slice(0, 10);
+      const effectiveDailyLimit =
+        adapter.dailyLimit !== undefined ? Math.min(settings.daily_limit, adapter.dailyLimit) : settings.daily_limit;
       if (
         settings.mode === 'hold' ||
         email.address === undefined ||
-        (await store.countBookedOnDay(today)) >= settings.daily_limit
+        (await store.countBookedOnDay(today)) >= effectiveDailyLimit
       ) {
         await store.create({ ...record, state: 'requested' });
         currentOffers = [];

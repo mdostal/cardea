@@ -127,6 +127,8 @@ export class BookingError extends Error {
 
 /** The `booking` capability contract. */
 export interface BookingAdapter {
+  /** Optional provider-imposed daily booking cap (e.g. Calendly free plan: 5/day). */
+  readonly dailyLimit?: number;
   /** Lists bookable event types for the configured account. */
   eventTypes(signal: AbortSignal): Promise<BookingEventType[]>;
   /** Lists free slots in the given UTC window for an event type. */
