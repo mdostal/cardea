@@ -12,6 +12,16 @@ export interface ReceptionistPersona {
   bio?: string;
 }
 
+/** Seller-handling configuration derived from operator settings (`sellers.*`, D62). */
+export interface SellersConfig {
+  /** Editable list of pitch signs. */
+  signs: readonly string[];
+  /** Operator's own standing offer to sellers, at most 600 characters; absent means decline politely. */
+  standingOffer?: string;
+  /** Maximum replies kept in a pitch conversation before closing politely (default 6). */
+  keepLimit: number;
+}
+
 /**
  * One receptionist's screening setup, from operator settings only. Forward
  * targets here are ids and labels; their numbers stay in core.
@@ -25,6 +35,7 @@ export interface ScreeningConfig {
   forwardTargets: readonly { id: string; label: string }[];
   greeting: string;
   closingLines: { forwarded: string; messageTaken: string; limit: string };
+  sellers?: SellersConfig;
 }
 
 /** The screening behaviour the host plugs into the engine. */

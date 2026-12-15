@@ -63,7 +63,7 @@ const changeOutput = z.strictObject({
   next: z.string(),
 });
 
-const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(256) });
+const setInput = z.strictObject({ slug: slugField, key: z.string().min(1).max(96), value: z.string().max(600) });
 
 const RAISES: Readonly<Record<string, { value: string; what: string }>> = {
   level: {
@@ -90,6 +90,8 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     'Change which meetings this receptionist joins, the ways it joins them, what they may cost, or whether their audio is recorded.',
   booking_settings:
     'Change whether this receptionist offers times and books appointments on its own, which event type it books, or its booking limits.',
+  sellers:
+    "Change how this receptionist handles sellers: pitch signs, the operator's standing offer, or the kept-pitch reply limit.",
 };
 
 /** Setting a retention period may shorten it, and a shorter one deletes data sooner. */
@@ -118,7 +120,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day}',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||

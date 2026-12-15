@@ -97,6 +97,11 @@ import {
   type MeetingSettings,
   meetingNumberAllowed,
   meetingsOf,
+  SELLERS_KEEP_LIMIT,
+  SELLERS_SIGN_MAX,
+  SELLERS_SIGNS_MAX,
+  SELLERS_STANDING_OFFER_MAX,
+  sellersOf,
   mentionFirstOf,
   parseSettingsDocument,
   RECALL_LIMITS,
@@ -732,7 +737,75 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).time_zone,
     write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
   } satisfies Settable<string>,
+  'sellers.signs.add': {
+    allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed.length < 1 || trimmed.length > SELLERS_SIGN_MAX || /[\p{Cc}]/u.test(trimmed)) return INVALID;
+      return trimmed;
+    },
+    read: (document) => sellersOf(document).signs,
+    write: (document, value) => {
+      const current = [...sellersOf(document).signs];
+      if (current.includes(value)) return document;
+      if (current.length >= SELLERS_SIGNS_MAX) {
+        throw new SettingsError(`sellers.signs holds at most ${SELLERS_SIGNS_MAX} signs`);
+      }
+      return { ...document, sellers: { ...document.sellers, signs: [...current, value] } };
+    },
+    equals: (current, value) => (current as readonly string[]).includes(value),
+  } satisfies Settable<string>,
+  'sellers.signs.remove': {
+    allowed: 'an existing pitch sign',
+    parse: (value) => {
+      const trimmed = value.trim();
+      return trimmed.length >= 1 ? trimmed : INVALID;
+    },
+    read: (document) => sellersOf(document).signs,
+    write: (document, value) => {
+      const current = [...sellersOf(document).signs];
+      const next = current.filter((s) => s !== value);
+      return { ...document, sellers: { ...document.sellers, signs: next } };
+    },
+    equals: (current, value) => !(current as readonly string[]).includes(value),
+  } satisfies Settable<string>,
+  'sellers.standing_offer': {
+    allowed: `the operator's standing offer (at most ${SELLERS_STANDING_OFFER_MAX} characters, or empty/none to clear)`,
+    parse: (value) => {
+      const trimmed = value.trim();
+      if (trimmed === '' || trimmed.toLowerCase() === 'none') return '';
+      if (trimmed.length > SELLERS_STANDING_OFFER_MAX || /[\p{Cc}]/u.test(trimmed)) return INVALID;
+      return trimmed;
+    },
+    read: (document) => sellersOf(document).standing_offer ?? '',
+    write: (document, value) => {
+      if (value === '') {
+        const { standing_offer: _removed, ...rest } = document.sellers ?? {};
+        return { ...document, sellers: rest };
+      }
+      return { ...document, sellers: { ...document.sellers, standing_offer: value } };
+    },
+  } satisfies Settable<string>,
+  'sellers.keep_limit': {
+    allowed: `a whole number from ${SELLERS_KEEP_LIMIT.min} to ${SELLERS_KEEP_LIMIT.max}`,
+    parse: (value) => {
+      if (!/^\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return Number.isSafeInteger(n) && n >= SELLERS_KEEP_LIMIT.min && n <= SELLERS_KEEP_LIMIT.max ? n : INVALID;
+    },
+    read: (document) => sellersOf(document).keep_limit,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, keep_limit: value } }),
+  } satisfies Settable<number>,
 });
+
+function sellersRows(document: SettingsDocument): SettingsView['settings'] {
+  const s = sellersOf(document);
+  return [
+    { setting: 'sellers.signs', value: s.signs.length === 0 ? 'none' : s.signs.join('; ') },
+    { setting: 'sellers.standing_offer', value: s.standing_offer ?? 'none' },
+    { setting: 'sellers.keep_limit', value: s.keep_limit },
+  ];
+}
 
 function bookingRows(document: SettingsDocument): SettingsView['settings'] {
   const b = bookingOf(document);
@@ -850,6 +923,7 @@ function view(receptionist: Slug, stored: StoredSettings, registry: Registry): S
     ...(document.channels ?? []).map((entry) => ({ setting: `channels.${entry.id}`, value: entry.audience })),
     ...meetingRows(document),
     ...bookingRows(document),
+    ...sellersRows(document),
   ];
   const capabilities = [...new Set([...registry.capabilities, ...Object.keys(document.adapters)])];
   const adapters = capabilities.map((capability) => {
