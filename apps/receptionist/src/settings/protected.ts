@@ -30,6 +30,7 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.order': 'meetings',
   'meetings.max_minutes': 'meetings',
   'meetings.max_joins_per_day': 'meetings',
+  'meetings.max_concurrent_meetings': 'meetings',
   'meetings.opening_line': 'meetings',
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
