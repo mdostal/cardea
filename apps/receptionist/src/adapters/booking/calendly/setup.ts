@@ -26,8 +26,7 @@ export type CalendlyRawEventType = z.infer<typeof CalendlyRawEventTypeSchema>;
 
 export type EventTypeSetupCheck = { ok: true; eventType: BookingEventType } | { ok: false; reason: string };
 
-export const PAYMENT_REFUSAL_REASON =
-  'This event type requires a payment, which Cardea cannot collect on a call.';
+export const PAYMENT_REFUSAL_REASON = 'This event type requires a payment, which Cardea cannot collect on a call.';
 export const REQUIRED_QUESTION_REFUSAL_REASON =
   'This event type has a required question that Cardea cannot answer on a call.';
 

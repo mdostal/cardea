@@ -42,10 +42,7 @@ const ACCOUNT_STEP: WizardStep = {
       name: BOOKING_CALENDLY_PLAN_FIELD,
       label: `Calendly plan (free: ${BOOKING_CALENDLY_FREE_DAILY_LIMIT} bookings/day; paid: higher limit)`,
       kind: 'choice',
-      choices: [
-        { value: 'free', label: `Free (${BOOKING_CALENDLY_FREE_DAILY_LIMIT} bookings a day)` },
-        { value: 'paid', label: 'Paid' },
-      ],
+      choices: ['free', 'paid'],
       required: false,
     },
   ],

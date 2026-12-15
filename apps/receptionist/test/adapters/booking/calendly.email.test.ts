@@ -26,10 +26,7 @@ function makeState(facts: Record<string, string> = {}): ConversationState {
 describe('booking.calendly email confirmation and daily limit (D4.20)', () => {
   it('holds as a request with the wished time and sends nothing to Calendly when the caller has no confirmed email', async () => {
     const { db, store: bookingStore } = await bookingDb();
-    const server = await fakeCalendlyBooking([
-      '2026-12-15T10:00:00.000Z',
-      '2026-12-15T11:00:00.000Z',
-    ]);
+    const server = await fakeCalendlyBooking(['2026-12-15T10:00:00.000Z', '2026-12-15T11:00:00.000Z']);
     const nowMs = new Date('2026-12-15T08:00:00.000Z').getTime();
 
     try {
