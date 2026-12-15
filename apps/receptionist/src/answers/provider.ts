@@ -9,6 +9,7 @@
 import { type ContentPart, memoryPart, type Turn } from '@cardea/conversation';
 import { PUBLIC_SEARCH_MAX_LIMIT, type PublicEntry, type PublicKnowledgeReader } from '@cardea/conversation/public';
 import type { AnswerEntry, LevelSearch } from '../knowledge/public-knowledge.js';
+import { byRelevance } from '../knowledge/relevance.js';
 import { type AnswerRules, answerRulesOf, type WhenUnknown } from './rules.js';
 
 /** The most of a caller's turn that is looked up. */
@@ -104,10 +105,12 @@ export function createAnswersProvider(deps: AnswersDeps): AnswersProvider {
       if (rules === undefined) return [];
       const words = searchWords(turn);
       if (words === '') return [];
-      const found: readonly AnswerEntry[] = [
+      // Best match first across every source, so generic entries cannot take the few places before the
+      // entries that answer the question (PANT-2678).
+      const found: readonly AnswerEntry[] = byRelevance(words, [
         ...(await deps.publicKnowledge.search(words, { limit: PUBLIC_SEARCH_MAX_LIMIT })),
         ...((await deps.levelSearch?.(words, turn.contact)) ?? []),
-      ];
+      ]);
       const parts: ContentPart[] = [];
       let left = ANSWERS_MAX_CHARS;
       for (const entry of found) {
