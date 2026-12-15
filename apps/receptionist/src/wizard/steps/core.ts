@@ -3,6 +3,7 @@
 // carried out by the runner in that order once every other step is answered.
 import type { Answers } from '@cardea/conversation';
 import { CAPABILITY_IDS } from '../../capabilities.js';
+import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
@@ -29,7 +30,7 @@ export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
  * Not asked while a receptionist is set up: only an adapter added later needs a voice of its own, and
  * the question would look as if phone calls did. A script may answer it, and `settings wizard` asks it.
  */
-export const ASKED_LATER: readonly string[] = Object.freeze(['tts']);
+export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CAPABILITY]);
 
 /** Whether setup asks about `capability`: protected values always go to the local secrets file. */
 export function isSetupCapability(capability: string): boolean {

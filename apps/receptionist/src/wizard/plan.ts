@@ -9,6 +9,7 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { channelKindOf } from '../channels/kind.js';
+import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
@@ -393,7 +394,7 @@ function resolve(
       ...meetingRecording,
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
-      coreStep(characterStep(registry.byCapability('character'))),
+      coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY))),
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
       coreStep(REVIEW_STEP),
       coreStep(APPLY_STEP),

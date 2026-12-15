@@ -54,6 +54,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "character.import",
+          "when": "always",
+        },
+        {
+          "operation": "character.remove",
+          "when": "always",
+        },
+        {
           "operation": "contacts.forget",
           "when": "always",
         },

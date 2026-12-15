@@ -6,7 +6,7 @@ import { CHARACTER_LOCAL_ID } from '../../adapters/character/local.js';
 import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import type { CoreWizardStep } from '../plan.js';
 
-export const CHARACTER_STEP_ID = 'character';
+export const CHARACTER_STEP_ID = CHARACTER_CAPABILITY;
 export const CHARACTER_FOLDER_STEP_ID = 'character_folder';
 export const CHARACTER_MODE_KEY = 'character.mode';
 export const CHARACTER_FOLDER_KEY = 'character.folder';
@@ -28,7 +28,7 @@ export function characterStep(adapters: readonly AdapterDescriptor<string>[]): C
         name: CHARACTER_MODE_KEY,
         label: 'Does this receptionist have a character?',
         kind: 'choice',
-        required: true,
+        required: false,
         default: 'none',
         choices: ['none', 'default', 'folder', ...externalAdapters],
       },

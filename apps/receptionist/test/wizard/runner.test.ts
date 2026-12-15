@@ -45,6 +45,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'forward.label': 'the owner',
       'reach.browser_voice': false,
       'reach.phone': false,
+      'character.mode': 'none',
     });
     expect(spy.calls[0]?.secrets.size).toBe(0);
     // A capability with no adapter is one line; then the lines of apply and verify.
@@ -190,6 +191,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'adapters.numbers',
       'numbers.alpha.ACCOUNT_KEY',
       'numbers.alpha.plan',
+      'character.mode',
     ]);
     expect(spy.calls).toHaveLength(1);
     expect(spy.calls[0]?.answers).toMatchObject({
