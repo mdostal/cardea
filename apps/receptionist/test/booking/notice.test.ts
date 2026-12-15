@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { createBookingSession } from '../../src/booking/index.js';
 import { createNoticeDispatcher, NOTICE_SUMMARY_MAX } from '../../src/channels/notices.js';
 import { TEXT_LINES } from '../../src/channels/text/lines.js';
+import { BookingError } from '../../src/contracts/booking.js';
 import { bookingNoticeFindings } from '../../src/core/service-view.js';
 import { createEventBus } from '../../src/events/index.js';
 import { bookingOf } from '../../src/settings/schema.js';
@@ -15,7 +16,7 @@ import { fakeClock } from '../support/record-events.js';
 const slot = '2026-12-15T10:00:00.000Z';
 const now = '2026-12-14T10:00:00.000Z';
 
-async function hold(includeSummary = false, name = 'Alex Example') {
+async function hold(includeSummary = false, name = 'Alex Example', rejected = false) {
   const r = await textRig({ audience: 'operator_only' });
   onCleanup(() => r.close());
   const dispatcher = createNoticeDispatcher({
@@ -33,10 +34,15 @@ async function hold(includeSummary = false, name = 'Alex Example') {
   onCleanup(() => server.close());
   const { db, store } = await bookingDb();
   onCleanup(async () => db.close());
+  const adapter = calcomBookingAdapter(server);
+  if (rejected)
+    adapter.book = async () => {
+      throw new BookingError('invalid_request');
+    };
   const session = createBookingSession({
-    adapter: calcomBookingAdapter(server),
+    adapter,
     store,
-    settings: { ...bookingOf({}), event_type: '101' },
+    settings: { ...bookingOf({}), mode: rejected ? 'book' : 'hold', event_type: '101' },
     contact: { contactId: '+12025550123', assurance: 'carrier_attested' },
     now: () => Date.parse(now),
     onRequested: (request) => dispatcher.bookingRequested(r.slug, request),
@@ -107,4 +113,10 @@ it('doctor warns when the only running operator channel lacks notify', async () 
   );
   expect((await h.run(['settings', 'set', 'studio', 'booking.mode', 'off'], h.person)).code).toBe(0);
   expect(await bookingNoticeFindings(h.home, [])).toEqual([]);
+});
+
+it('notifies once when automatic booking is refused and the request becomes held', async () => {
+  const { r, request } = await hold(false, 'Alex Example', true);
+  expect(r.platform.notices).toHaveLength(1);
+  expect(r.platform.notices[0]).toContain(request.id);
 });
