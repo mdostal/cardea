@@ -5,7 +5,7 @@
 // and is then scrubbed of the values of the adapter's own secrets before it is returned, so neither
 // a finding nor a thrown message can show one. Each secret read from the install default is listed
 // as a `note`, and each required secret that has no value is a `fail` ("required secret missing")
-// with the fix. Nothing here uses the network: adapter checks are offline.
+// with the fix. Circleback checks its key with one request.
 
 import { spawnSync } from 'node:child_process';
 import { accessSync, existsSync, constants as fsConstants, lstatSync, readFileSync, type Stats } from 'node:fs';
@@ -20,6 +20,7 @@ import {
   type DoctorFinding,
   type SecretBackend,
 } from '@cardea/conversation';
+import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { checkNodeVersion, MIN_NODE_VERSION } from '../cli/node-version.js';
 import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
@@ -140,6 +141,10 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
       env: (name) => target.env(name),
     });
     const findings: unknown = await adapter.doctor(ctx);
+    if (adapter === circleback) {
+      const key = await secrets.get('API_KEY');
+      if (key) raw.push(await checkCircleback(key));
+    }
     if (Array.isArray(findings)) raw.push(...findings);
     else raw.push({ level: 'warn', message: `${adapter.id}: the doctor check returned no list of findings` });
   } catch (error) {
