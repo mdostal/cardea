@@ -1,0 +1,20 @@
+id: s1-plivo
+epic: cardea-s1-conversation-calls
+title: Plivo numbers and live calls (PANT-2688, D16, D45)
+status: pending
+description: |
+  Keep Twilio as default. Pair a Plivo numbers adapter with a Plivo channel in setup.
+  Search voice inventory, confirm exact E.164 before rent, persist before binding and
+  refresh a dedicated application on tunnel changes. Never edit another app.
+  Check signed POSTs against the stored origin. Bind each audio socket to one admitted
+  call with a short-lived single-use secret. Translate mu-law audio to the existing
+  turn runtime through a scoped speech credential. Resolve dial targets from settings.
+  A shared line belongs to one receptionist. Only configured caller and digit entries
+  can select a consenting recipient. Unknown callers fall back to the owner.
+  Caller ID selects a route only and confers no trust. Keep recipient state isolated.
+acceptance:
+  - Scripted and terminal setup can buy or reuse a voice number and bind its POST URL.
+  - A signed call hears the selected greeting and exchanges audio over WSS.
+  - Reject unsigned callbacks, unmatched sockets and unconfirmed spend.
+  - Exercise configured forwarding and dedicated, caller, menu and default routing.
+  - Operator-approved live purchase and call on a reachable install before acceptance.
