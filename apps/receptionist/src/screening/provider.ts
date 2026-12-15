@@ -8,6 +8,7 @@ import {
   ACCOUNT_RULES_SUFFIX,
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
+  BOOKING_RULES_SUFFIX,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
   MENTION_FIRST_RULES_SUFFIX,
@@ -49,7 +50,8 @@ function answeringVersion(answering: AnsweringRules, place: ScreeningPlace = 'ca
   const base = answering.whenUnknown !== undefined ? ANSWERING_RULES_VERSION : RULES_VERSION;
   const accounts = answering.accounts === true ? ACCOUNT_RULES_SUFFIX : '';
   const mention = answering.mentionFirst === true && place === 'call' ? MENTION_FIRST_RULES_SUFFIX : '';
-  return `${base}${accounts}${mention}`;
+  const booking = answering.booking === true && place === 'call' ? BOOKING_RULES_SUFFIX : '';
+  return `${base}${accounts}${mention}${booking}`;
 }
 
 /** The rules of a receptionist that may answer questions from its public knowledge and/or account records. */

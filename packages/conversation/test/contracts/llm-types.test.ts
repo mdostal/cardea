@@ -82,7 +82,7 @@ describe('the model port', () => {
     };
     expect(outcome.action).toEqual({ type: 'end', reason: 'no_fit' });
     expect(clock.now()).toBe(0);
-    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'take_message' | 'end'>();
+    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'take_message' | 'end'>();
     expectTypeOf<keyof Extract<DecisionAction, { type: 'forward' }>>().toEqualTypeOf<'type' | 'targetId'>();
   });
 });

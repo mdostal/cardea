@@ -31,7 +31,7 @@ cardea contacts forget <slug> --contact <id>     # the id that calls show and me
 
 The command shows how much it found, then asks. It cannot be undone and `--yes` does not apply. Over the operator API and MCP it only creates a pending approval, which a person applies with `cardea approve <id>` after seeing the same counts.
 
-It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events, messages, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
+It erases the contact with its notes and interactions, remembered calls and card, calls with their transcripts and events, messages, booking requests, local recordings, recordings at a carrier that offers deletion, and the audit rows that name the person. One audit row stays: the time and how many of each were deleted, never who. Text is overwritten in the database file and its write-ahead log, not only unlinked.
 
 - **All numbers of the person go.** An email address finds the contact, and every number stored for that contact is erased with it.
 - **Linked chat accounts go too.** Everything stored under an account that is [linked](channels.md#one-person-on-chat-and-on-the-phone) to the contact is erased with it, also what it wrote before the link.

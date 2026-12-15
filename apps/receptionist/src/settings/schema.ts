@@ -349,6 +349,33 @@ const meetings = z.strictObject({
   ai_clients_may_join: flag('meetings.ai_clients_may_join').optional(),
 });
 
+/** Booking mode (D41, d4-booking-contract): off, hold (default) or book. */
+export const BOOKING_MODES = ['off', 'hold', 'book'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
+
+export const BOOKING_DAYS_AHEAD_DEFAULT = 14;
+export const BOOKING_DAYS_AHEAD_MAX = 90;
+export const BOOKING_DAILY_LIMIT_DEFAULT = 10;
+export const BOOKING_DAILY_LIMIT_MAX = 50;
+
+const booking = z.strictObject({
+  mode: z.enum(BOOKING_MODES, { error: () => 'booking.mode must be off, hold or book' }).optional(),
+  event_type: z.string().min(1).max(128).optional(),
+  days_ahead: z
+    .number({ error: () => `booking.days_ahead must be a whole number from 1 to ${BOOKING_DAYS_AHEAD_MAX}` })
+    .int()
+    .min(1)
+    .max(BOOKING_DAYS_AHEAD_MAX)
+    .optional(),
+  daily_limit: z
+    .number({ error: () => `booking.daily_limit must be a whole number from 1 to ${BOOKING_DAILY_LIMIT_MAX}` })
+    .int()
+    .min(1)
+    .max(BOOKING_DAILY_LIMIT_MAX)
+    .optional(),
+  time_zone: z.string().min(1).max(80).optional(),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -366,6 +393,7 @@ export const settingsDocument = z.strictObject({
   identity: identity.optional(),
   memory: memory.optional(),
   meetings: meetings.optional(),
+  booking: booking.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -479,6 +507,27 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
 export function retentionOf(document: Pick<SettingsDocument, 'retention'>): RetentionSettings {
   const { transcripts_days = null, contacts_days = null, recordings_days = null } = document.retention ?? {};
   return { transcripts_days, contacts_days, recordings_days };
+}
+
+/** The booking settings of a receptionist with every default filled in. */
+export interface BookingSettings {
+  mode: BookingMode;
+  event_type?: string;
+  days_ahead: number;
+  daily_limit: number;
+  time_zone: string;
+}
+
+/** The booking settings of a document, each stored value or its default (`mode: 'hold'`). */
+export function bookingOf(document: { booking?: z.infer<typeof booking> }): BookingSettings {
+  const stored = document.booking ?? {};
+  return {
+    mode: stored.mode ?? 'hold',
+    ...(stored.event_type === undefined ? {} : { event_type: stored.event_type }),
+    days_ahead: stored.days_ahead ?? BOOKING_DAYS_AHEAD_DEFAULT,
+    daily_limit: stored.daily_limit ?? BOOKING_DAILY_LIMIT_DEFAULT,
+    time_zone: stored.time_zone ?? 'UTC',
+  };
 }
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */

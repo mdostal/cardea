@@ -71,6 +71,8 @@ export interface ScriptedLines {
   refusal: string;
   /** In place of the model's line when its forward was turned into a message, so nobody is told they are being connected. */
   notForwarded?: string;
+  /** In place of the model's line when it selects an option id that was not offered for this turn. */
+  invalidSelection?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
 }
@@ -89,6 +91,19 @@ export interface ConversationConfig {
   clock: Clock;
   /** The only ids a forward may name. Labels reach the model as data. */
   allowedTargets: readonly TargetRef[];
+  /**
+   * The only option ids a `select` action may name on this turn. Any id not in the list is dropped
+   * like an unknown forward target.
+   */
+  allowedOptions?: (state: Readonly<ConversationState>) => readonly string[];
+  /**
+   * Handles a valid `select` action. Returns the fixed line the engine should speak, and whether
+   * the conversation ends (`end !== false`) or continues (`end: false`).
+   */
+  onSelect?: (
+    optionId: string,
+    state: Readonly<ConversationState>,
+  ) => Promise<{ say: string; end?: boolean }> | { say: string; end?: boolean };
   gate?: ActionGate;
   /**
    * The keys a fact may have, for example the ids of the application's questions. The model is asked
@@ -535,7 +550,21 @@ export async function createConversation(
     }
 
     // 4. Validate the action, then run the guard on the whole reply before anything leaves.
-    let action = decision.action ? validate(decision.action) : null;
+    const turnOptions = new Set(cfg.allowedOptions?.(state()) ?? []);
+    let invalidSelect = false;
+    let action: DecisionAction | null = null;
+    if (decision.action) {
+      if (decision.action.type === 'select') {
+        if (turnOptions.has(decision.action.optionId)) {
+          action = validate(decision.action);
+        } else {
+          invalidSelect = true;
+          action = null;
+        }
+      } else {
+        action = validate(decision.action);
+      }
+    }
     let text: string;
     try {
       const guarded = cfg.guard(replyEvent(decision.say), guardContext);
@@ -554,6 +583,28 @@ export async function createConversation(
       }
     } catch {
       return yield* close(lines.refusal, TAKE_MESSAGE, 'guard', { verdict: 'end', reason: 'policy_violation' });
+    }
+
+    if (invalidSelect) {
+      text = lines.invalidSelection ?? lines.refusal;
+    } else if (decision.action?.type === 'select' && action?.type === 'take_message') {
+      const ask = cfg.askBeforeForward?.(state());
+      if (ask !== undefined) {
+        text = ask;
+        action = null;
+      } else if (lines.notForwarded !== undefined) {
+        text = lines.notForwarded;
+      }
+    } else if (action?.type === 'select' && cfg.onSelect) {
+      try {
+        const selected = await abortable(Promise.resolve(cfg.onSelect(action.optionId, state())), signal);
+        if (selected === ABORTED || signal.aborted) return;
+        text = selected.say;
+        if (selected.end === false) action = null;
+      } catch {
+        text = lines.handoff;
+        action = TAKE_MESSAGE;
+      }
     }
 
     // A forward that was turned down is never announced in the model's words: it would promise a connection.

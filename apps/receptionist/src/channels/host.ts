@@ -23,6 +23,7 @@ import {
 } from '@cardea/conversation';
 import type { AccountsProvider } from '../answers/accounts-provider.js';
 import type { AnswersProvider } from '../answers/provider.js';
+import type { BookingSession } from '../booking/session.js';
 import { createCallHost } from '../calls/host.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
 import { type RecallDeps, startRecall } from '../calls/recall.js';
@@ -101,6 +102,8 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
+  /** Optional booking session factory for offering free times and booking on a call or chat. */
+  booking?(info: { contact: ContactRef }): Promise<BookingSession | undefined>;
   /**
    * The keypad side of linking a chat account to a phone (channels/pairing-filter.ts), for a session on a
    * call. It sits between the recording and the conversation: what it says is in the transcript, and
@@ -119,6 +122,9 @@ export interface HostedConversation extends LiveConversation {
 export interface HostedConversationHost extends ConversationHost {
   begin(init: { channelSessionRef: string; contact: ContactRef; mode?: HostMode }): Promise<HostedConversation>;
 }
+
+/** What a booking needs to know about the caller, also when no screening question asks for it. */
+const BOOKING_FACTS = ['name', 'email'] as const;
 
 /** The engine's fixed lines, built from the operator's closing lines; none of them is model-written. */
 export function hostScriptedLines(config: ScreeningConfig): ScriptedLines {
@@ -184,7 +190,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
-      const policy = makePolicy(effective, mentionFirst ? { ...answering, mentionFirst } : answering);
+      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
+      const policy = makePolicy(
+        effective,
+        mentionFirst || bookingSession !== undefined
+          ? { ...answering, mentionFirst, booking: bookingSession !== undefined }
+          : answering,
+      );
       const rules = policy.rules();
       const sessionId = deps.newId();
       // First: an unanswered recording question refuses the session before anything is built.
@@ -200,7 +212,24 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       });
       // Built first: a monitor or a guard that cannot be built refuses the session (fail closed).
       const monitor = deps.monitorFactory(info);
-      const guard = deps.guardFactory(info);
+      const baseGuard = deps.guardFactory(info);
+      const guard = bookingSession ? bookingSession.wrapGuard(baseGuard) : baseGuard;
+      const combinedContextHook: ((turn: Turn) => Promise<readonly ContentPart[]>) | undefined =
+        contextHook === undefined && bookingSession === undefined
+          ? undefined
+          : async (turn: Turn): Promise<readonly ContentPart[]> => {
+              const parts: ContentPart[] = [];
+              if (contextHook) parts.push(...(await contextHook(turn)));
+              if (bookingSession) {
+                bookingSession.heard(
+                  turn.parts
+                    .map((part) => (part.type === 'text' && part.origin === 'party' ? part.text : ''))
+                    .join(' '),
+                );
+                parts.push(...bookingSession.contextParts());
+              }
+              return parts;
+            };
 
       // A conversation is never refused for want of its memory.
       const recall = await (deps.recall && startRecall(deps.recall, { sessionId, contact }).catch(() => undefined));
@@ -213,12 +242,23 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
           guard,
           clock: deps.clock,
           allowedTargets: effective.forwardTargets.map(({ id, label }) => ({ id, label })),
+          ...(bookingSession
+            ? {
+                allowedOptions: () => bookingSession.allowedOptions(),
+                onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+              }
+            : {}),
           gate: policy.gate,
-          factKeys: effective.questions.map(({ id }) => id),
+          factKeys: [
+            ...new Set([
+              ...effective.questions.map(({ id }) => id),
+              ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+            ]),
+          ],
           acceptFact: (_key, value, said) => isStated(value, said),
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),
-          ...(contextHook === undefined ? {} : { context: contextHook }),
+          ...(combinedContextHook === undefined ? {} : { context: combinedContextHook }),
           ...(recall === undefined ? {} : { rememberedContext: recall }),
           monitor,
           scriptedLines: hostScriptedLines(config),

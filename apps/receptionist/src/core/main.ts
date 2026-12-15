@@ -72,6 +72,7 @@ import {
   withFixedSecrets,
 } from './adapters.js';
 import { agentChannelFindings, createAgentPeerServices, createAgentPeers } from './agent-peers.js';
+import { createBookingServices } from './booking.js';
 import { hasWaitingMemory, openCallerCards, startCardRetries } from './caller-cards.js';
 import { createChannelsServices } from './channels-services.js';
 import type { ConnectedChannelView } from './connected-channels.js';
@@ -266,6 +267,9 @@ export function instanceServices(
       registry: mechanism.registry,
       settings: settingsServices,
       kinds: mechanism.joinerKinds,
+      open: (home) => mechanism.open(home),
+    }),
+    booking: createBookingServices({
       open: (home) => mechanism.open(home),
     }),
     recordUiAudit,
