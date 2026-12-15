@@ -132,19 +132,16 @@ export function meetBrowserDescriptor(opts: MeetBrowserOptions = {}): AdapterDes
       const { loopback_url: botUrl } = MeetBrowserSettingsSchema.parse(settings ?? {});
       const { openWire, clock = realClock, resolveVoice } = opts;
       const voice = await resolveVoice?.(scope);
-      const joiner = createMeetBrowserJoiner({ botUrl, clock, ...(openWire === undefined ? {} : { openWire }) });
       const tts = async () => opts.tts?.(scope);
-      const meet = googleMeet(scope.dir, tts, clock);
+      const joiner = createMeetBrowserJoiner({
+        botUrl,
+        clock,
+        meet: googleMeet(scope.dir, tts, clock),
+        ...(openWire === undefined ? {} : { openWire }),
+      });
       const login = () => signInCommand(scope.dir);
       return {
         ...joiner,
-        join: (req) => (req.target.platform === 'google_meet' ? meet.join(req) : joiner.join(req)),
-        async leave(id, reason) {
-          await Promise.all([meet.leave(id, reason), joiner.leave(id, reason)]);
-        },
-        async dispose() {
-          await Promise.all([meet.dispose(), joiner.dispose()]);
-        },
         traits: Object.freeze({ kind: 'live', features: Object.freeze(['can_join_meeting'] as const) }),
         setup: () =>
           [

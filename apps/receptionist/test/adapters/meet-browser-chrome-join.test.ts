@@ -2,6 +2,7 @@ import type { TtsAdapter } from '@cardea/conversation';
 import type { BrowserContext } from 'playwright-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { googleMeet } from '../../src/adapters/channel/meet-browser/google-meet.js';
+import { createMeetBrowserJoiner } from '../../src/adapters/channel/meet-browser/joiner.js';
 import { installVoice, snapshot } from '../../src/adapters/channel/meet-browser/meet-page.js';
 import { MEETING_ID, meetingClock, meetingRig, settle } from '../meetings/rig.js';
 
@@ -69,7 +70,8 @@ function harness(label: string, hold = false) {
     },
   };
   const open = vi.fn(async () => ({ close, newPage: async () => page }) as unknown as BrowserContext);
-  const joiner = googleMeet('/desk', async () => voice, clock, open);
+  const meet = googleMeet('/desk', async () => voice, clock, open);
+  const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
   return { page, clock, joiner, clicks, spoken, audio, close, open };
 }
 

@@ -8,7 +8,7 @@ import type {
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
 import { openChrome } from './chrome.js';
-import type { JoinerClock, MeetBrowserJoiner } from './joiner.js';
+import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { createEchoGuard } from './speech.js';
 
@@ -96,10 +96,10 @@ export function googleMeet(
   resolveVoice: () => Promise<TtsAdapter | undefined>,
   clock: JoinerClock,
   open: (dir: string) => Promise<BrowserContext> = openChrome,
-): MeetBrowserJoiner {
+) {
   let active: { id: string; close: () => Promise<void> } | undefined;
   const stopped: JoinResult = { state: 'refused', reason: 'not_admitted' };
-  async function join({ target, meetingId, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
+  async function enter({ target, meetingId, signal, onWaiting }: JoinRequest): Promise<JoinResult> {
     if (!target.link || !URL.canParse(target.link)) return { state: 'failed', reason: 'bad_target' };
     const url = new URL(target.link);
     if (
@@ -154,10 +154,8 @@ export function googleMeet(
     }
   }
   return {
-    abilities: { can_wait: true, labels_speakers: true, reports_participants: true },
-    canJoin: (target) => target.platform === 'google_meet' && target.link !== undefined,
-    join,
-    async leave(id) {
+    enter,
+    async leave(id: string) {
       if (active?.id === id) await active.close();
     },
     async dispose() {
