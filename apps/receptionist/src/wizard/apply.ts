@@ -53,6 +53,7 @@ import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, SetupBy } from '../operations/types.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
+import { saveInstallStorage } from '../settings/install.js';
 import {
   type AdapterChoice,
   type InvitationsChoice,
@@ -61,7 +62,6 @@ import {
   TYPE_IDS,
   type TypeId,
 } from '../settings/schema.js';
-import { saveInstallStorage } from '../settings/install.js';
 import { osUserName } from '../settings/service.js';
 import { parseSlug, type Slug } from '../store/slug.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';

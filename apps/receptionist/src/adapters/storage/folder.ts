@@ -1,5 +1,5 @@
 // `storage.folder`: keeps recordings, exports and backups in another folder or mounted disk.
-import { accessSync, constants as fsConstants, existsSync, lstatSync } from 'node:fs';
+import { accessSync, existsSync, constants as fsConstants, lstatSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';

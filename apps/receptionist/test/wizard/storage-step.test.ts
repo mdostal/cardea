@@ -113,6 +113,8 @@ describe('S8.30 wizard storage step', () => {
     }
 
     const findings = await runDoctor({ home, env: { ...process.env, CARDEA_PORT: '0' } });
-    expect(findings.some((f) => f.level === 'ok' && f.message.includes('storage.folder') && f.message.includes(destFolder))).toBe(true);
+    expect(
+      findings.some((f) => f.level === 'ok' && f.message.includes('storage.folder') && f.message.includes(destFolder)),
+    ).toBe(true);
   });
 });
