@@ -3,8 +3,7 @@
 // the receptionist's own database whatever memory adapter is selected; an adapter's own `public()` is
 // never asked, so an outside memory system cannot supply what a caller hears.
 import { guardedPublicReader, type PublicKnowledgeReader } from '@cardea/conversation/public';
-import { readSettings } from '../settings/service.js';
-import { sharedPublic } from './levels.js';
+import { grantedLevels, sharedPublic } from './levels.js';
 
 export { type AnswerEntry, type LevelSearch, levelSearchFor } from './levels.js';
 
@@ -42,7 +41,7 @@ export function publicKnowledgeFor(scope: ReceptionistStore): Required<PublicKno
   };
   const reader = projectionReader(scope, onDrop);
   return guardedPublicReader(async () => {
-    const levels = (await readSettings(scope)).document.knowledge?.levels;
+    const levels = await grantedLevels(scope);
     if (!levels) return { public: () => reader };
     const local = levels.includes('public');
     const scoped: Required<PublicKnowledgeReader> = {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hostScriptedLines } from '../../src/channels/host.js';
+import { defaults } from '../../src/knowledge/catalogue.js';
 import { levelSearchFor, publicKnowledgeFor } from '../../src/knowledge/public-knowledge.js';
 import { type Answering, answering, say } from '../answers/support.js';
 import { channelsHome } from '../channels/harness.js';
@@ -97,6 +98,20 @@ describe('D58 knowledge boundaries', () => {
     expect((await reader.search('hours')).map((e) => e.title)).toEqual(['Opening hours']);
     await owner.run("update kg_nodes set visibility='private'");
     expect(await reader.list()).toEqual([]);
+  });
+  it('adds and renames levels at the terminal without reclassifying an existing level', async () => {
+    const h = await channelsHome([]);
+    try {
+      const custom = { id: 'studio', name: 'Studio hours', kind: 'sayable', per_contact: false };
+      const set = (level: typeof custom) =>
+        h.run(['settings', 'install', 'set', 'knowledge_levels', JSON.stringify([...defaults, level])], h.person);
+      expect((await set(custom)).code).toBe(0);
+      expect((await set({ ...custom, name: 'Hours' })).code).toBe(0);
+      expect((await set({ ...custom, kind: 'private' })).code).not.toBe(0);
+      expect((await h.run(['settings', 'set', 'studio', 'knowledge.levels', 'studio'], h.person)).code).toBe(0);
+    } finally {
+      await h.close();
+    }
   });
   it('round trips level and contact placement and validates the entire import', async () => {
     const h = await knowledgeHome();

@@ -15,7 +15,7 @@ import {
   SELLERS_SIGNS_MAX,
   SELLERS_STANDING_OFFER_MAX,
 } from '../contracts/screening.js';
-import { grants } from './knowledge.js';
+import { grants } from '../knowledge/catalogue.js';
 
 export { SELLERS_DEFAULT_SIGNS, SELLERS_KEEP_LIMIT, SELLERS_SIGN_MAX, SELLERS_SIGNS_MAX, SELLERS_STANDING_OFFER_MAX };
 

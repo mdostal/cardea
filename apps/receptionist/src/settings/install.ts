@@ -4,9 +4,9 @@
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HomePath } from '../home/resolve.js';
+import { catalogue } from '../knowledge/catalogue.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
 import { validateOwnUrl } from '../tunnel/own-url.js';
-import { catalogue } from './knowledge.js';
 import { SettingsError } from './schema.js';
 
 export const INSTALL_KEYS = ['public_base_url', 'max_concurrent_meetings', 'knowledge_levels'] as const;

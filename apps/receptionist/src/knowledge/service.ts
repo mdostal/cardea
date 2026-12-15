@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { KnowledgeGraph, KnowledgeKey, KnowledgeNode, MemoryCapability, MemoryWriter } from '@cardea/conversation';
 import { z } from 'zod';
-import { defaults, type KnowledgeLevel, levelId } from '../settings/knowledge.js';
+import { defaults, type KnowledgeLevel, levelId } from './catalogue.js';
 import { type ContactLookupKind, contactIdFor } from './contact-id.js';
 import { type ContactImportOptions, type ContactImportReport, runContactImport } from './contact-import/import.js';
 import { OPERATOR_RELATION_VALUES, type OperatorRelationValue } from './kinds.js';

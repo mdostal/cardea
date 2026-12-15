@@ -3,10 +3,9 @@
 import { createHash } from 'node:crypto';
 import type { ContactRef } from '@cardea/conversation';
 import { type PublicEntry, PublicEntrySchema } from '@cardea/conversation/public';
-import { catalogue, type KnowledgeLevel } from '../settings/knowledge.js';
-import { readSettings } from '../settings/service.js';
 import { type ReceptionistStore, readReceptionistFile } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
+import { catalogue, grants, type KnowledgeLevel } from './catalogue.js';
 import { projectionReader } from './projection.js';
 
 export type AnswerEntry = PublicEntry & { confidential?: boolean };
@@ -118,7 +117,7 @@ export async function sharedPublic(
 
 export function levelSearchFor(scope: ReceptionistStore, audience: Audience): LevelSearch {
   return async (words, contact) => {
-    const ids = (await readSettings(scope)).document.knowledge?.levels;
+    const ids = await grantedLevels(scope);
     if (!ids?.length || !scope.install) return [];
     const levels = catalogue((await scope.install.installSettings()).knowledge_levels).filter(
       (l) =>
@@ -128,4 +127,12 @@ export function levelSearchFor(scope: ReceptionistStore, audience: Audience): Le
     if (!levels.length) return [];
     return owners(scope, (db) => named(db, levels, contact, words));
   };
+}
+
+// The conversation dependency graph cannot reach the settings service or any operator operation.
+export async function grantedLevels(scope: Store): Promise<string[] | undefined> {
+  const row = await scope.get<{ document: string }>('select document from settings where singleton=1');
+  if (!row) return undefined;
+  const { knowledge } = JSON.parse(row.document);
+  return knowledge === undefined ? undefined : grants.parse(knowledge.levels);
 }

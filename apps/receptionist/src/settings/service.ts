@@ -24,6 +24,7 @@ import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from
 import { isChannel } from '../channels/kind.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
+import { catalogue, grants, preservesLevels } from '../knowledge/catalogue.js';
 import {
   ADAPTER_CHANGED,
   type AuditActor,
@@ -58,7 +59,6 @@ import { type Store, StoreOpenError } from '../store/sqlite.js';
 import type { SystemStore } from '../store/system-store.js';
 import { channelProblem } from './channels.js';
 import { openInstalledRegistry, parseInstallSetting, readInstallDocument } from './install.js';
-import { catalogue, grants, preservesLevels } from './knowledge.js';
 import { DEFAULT_TYPE, defaultSettings } from './presets.js';
 import { isKeepPeriod, isRepliesHoldKey, isRepliesHoldOff, protectedBlockOf } from './protected.js';
 import {

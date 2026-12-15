@@ -5,7 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
-import { levelSchema } from '../../settings/knowledge.js';
+import { levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {

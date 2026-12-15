@@ -3,9 +3,9 @@
 import type { AdapterDescriptor, KnowledgeGraph, MemoryCapability } from '@cardea/conversation';
 import { createBuiltinMemory } from '@cardea/conversation/public';
 import { createSqliteGraphStorage, MEMORY_BUILTIN_ID, memoryBuiltin } from '../adapters/memory/builtin/index.js';
+import { catalogue } from '../knowledge/catalogue.js';
 import { projectionReader } from '../knowledge/projection.js';
 import { createKnowledgeService, type KnowledgeAccess } from '../knowledge/service.js';
-import { catalogue } from '../settings/knowledge.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { HomePath, Slug } from '../store/slug.js';

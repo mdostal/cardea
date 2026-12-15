@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
+import { levelId } from '../../knowledge/catalogue.js';
 import {
   ENTRY_KINDS,
   entryBodySchema,
@@ -21,7 +22,6 @@ import {
   tagsSchema,
   validateImportDocument,
 } from '../../knowledge/service.js';
-import { levelId } from '../../settings/knowledge.js';
 import type { Slug } from '../../store/slug.js';
 import { AnswersFileError, parseStrictYaml } from '../../wizard/answers.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
@@ -88,6 +88,18 @@ const present = (entry: KnowledgeEntry): z.infer<ReturnType<typeof entryOutput>>
   tags: [...entry.tags],
 });
 
+function levelApproval(
+  slug: string,
+  entries: readonly { level?: string | undefined; kind: string; title: string; body: string }[],
+) {
+  if (entries.every((e) => !e.level || e.level === 'public')) return approvalText(slug, entries);
+  return (
+    'Assign knowledge on ' +
+    slug +
+    '. Receptionists with these levels can read the following entries. Guests may hear sayable entries.\n' +
+    entries.map((e) => 'Level ' + (e.level ?? 'public') + '\n' + hearableText(e)).join('\n')
+  );
+}
 const approvalText = (slug: string, entries: ReadonlyArray<{ kind: string; title: string; body: string }>): string =>
   `Make ${entries.length === 1 ? 'this entry' : `these ${entries.length} entries`} public on ${slug}; a caller could hear, word for word:\n${entries
     .map((entry) => `---\n${hearableText(entry)}`)
@@ -120,12 +132,12 @@ export const knowledgeAddOperation: Operation<typeof addInput, typeof entryResul
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   approvalRequiredWhen: (input) => input.public === true || input.level !== undefined,
-  approvalRequiredWhenLabel: 'public=true',
+  approvalRequiredWhenLabel: 'public=true or level assigned',
   scopes: ['write'],
   mutates: true,
   confirm: {
     required: (input) => input.public === true || input.level !== undefined,
-    describe: (input) => approvalText(input.slug, [input]),
+    describe: (input) => levelApproval(input.slug, [input]),
     scriptable: false,
   },
   async handler(ctx, input) {
@@ -186,7 +198,7 @@ export const knowledgeUpdateOperation: Operation<typeof updateInput, typeof entr
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   approvalRequiredWhen: madePublic,
-  approvalRequiredWhenLabel: 'public=true',
+  approvalRequiredWhenLabel: 'public=true or level assigned',
   scopes: ['write'],
   mutates: true,
   confirm: {
@@ -377,11 +389,11 @@ export function readImportFile(file: { name: string; text: string }): ImportEntr
 }
 
 /** The public entries a file holds, or none when it does not parse (the handler then refuses it). */
-function publicInFile(file: { name: string; text: string }, level?: string): ImportEntry[] {
+function approvalEntries(file: { name: string; text: string }, level?: string): ImportEntry[] {
   try {
-    return readImportFile(file).filter(
-      (entry) => entry.public === true || entry.level !== undefined || level !== undefined,
-    );
+    return readImportFile(file)
+      .map((e) => ({ ...e, level: e.level ?? level }))
+      .filter((entry) => entry.public === true || entry.level !== undefined || level !== undefined);
   } catch {
     return [];
   }
@@ -395,20 +407,20 @@ export const knowledgeImportOperation: Operation<typeof importInput, typeof impo
   output: importOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
-  approvalRequiredWhen: (input) => !input.dry_run && publicInFile(input.file, input.level).length > 0,
-  approvalRequiredWhenLabel: 'the file holds a public entry (not --dry-run)',
+  approvalRequiredWhen: (input) => !input.dry_run && approvalEntries(input.file, input.level).length > 0,
+  approvalRequiredWhenLabel: 'public or level assigned, except dry runs',
   scopes: ['write'],
   mutates: true,
   confirm: {
-    required: (input) => !input.dry_run && (input.prune || publicInFile(input.file, input.level).length > 0),
+    required: (input) => !input.dry_run && (input.prune || approvalEntries(input.file, input.level).length > 0),
     describe: (input) => {
-      const pub = publicInFile(input.file, input.level);
+      const pub = approvalEntries(input.file, input.level);
       const prune = input.prune
         ? `Remove the entries an earlier import of ${input.file.name} held that the file no longer has.`
         : '';
-      return [pub.length > 0 ? approvalText(input.slug, pub) : '', prune].filter((part) => part !== '').join('\n');
+      return [pub.length > 0 ? levelApproval(input.slug, pub) : '', prune].filter((part) => part !== '').join('\n');
     },
-    scriptable: (input) => publicInFile(input.file, input.level).length === 0,
+    scriptable: (input) => approvalEntries(input.file, input.level).length === 0,
   },
   async handler(ctx, { slug, file, dry_run, prune, level }) {
     const entries = readImportFile(file).map((e) => ({ ...e, level: e.level ?? level }));
