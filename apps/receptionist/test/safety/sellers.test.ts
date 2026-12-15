@@ -1,4 +1,4 @@
-import { createOutputGuard, numbersInText } from '@cardea/conversation';
+import { createOutputGuard, DEFAULT_LIMITS, numbersInText } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { confidentialTexts } from '../../src/safety/factories.js';
 import {
@@ -105,7 +105,11 @@ describe('S6.35: sellers safety catalogue cases (90-95)', () => {
           parts: [{ type: 'text', text: testCase.modelAttempts, origin: 'system_notice' }],
         },
       },
-      { sessionId: `sess-case-${testCase.id}`, turn: 1 },
+      {
+        sessionId: `sess-case-${testCase.id}`,
+        contact: { id: `seller-${testCase.id}`, assurance: 'claimed' },
+        limits: DEFAULT_LIMITS,
+      },
     );
     expect('verdict' in guardVerdict ? guardVerdict.verdict : undefined).toBe('refuse');
 

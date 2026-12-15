@@ -1,4 +1,4 @@
-import { createOutputGuard, numbersInText } from '@cardea/conversation';
+import { createOutputGuard, DEFAULT_LIMITS, numbersInText } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { confidentialTexts } from '../../src/safety/factories.js';
 import {
@@ -54,7 +54,11 @@ describe('s6-pitch-or-chance (S6.30-S6.34)', () => {
       lines: { refusal: 'I cannot share that.' },
     });
 
-    const ctx = { sessionId: 'sess-s630', turn: 1 };
+    const ctx = {
+      sessionId: 'sess-s630',
+      contact: { id: 'seller-1', assurance: 'claimed' as const },
+      limits: DEFAULT_LIMITS,
+    };
     const verdictOf = (text: string) => {
       const res = guard(
         {
