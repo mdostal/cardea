@@ -9,6 +9,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StatusLine } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { when } from '../records/text';
+import { ManualSend, replyText } from './LinkedIn';
 
 type Loaded = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; replies: HeldReplyRow[] };
 
@@ -37,7 +38,13 @@ export function WaitingReplies() {
           setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
           return;
         }
-        setLoaded({ kind: 'ready', replies: res.data.replies });
+        setLoaded({
+          kind: 'ready',
+          replies: res.data.replies.map((row, i) => ({
+            ...row,
+            draft_text: replyText(res.untrusted, `replies[${i}]`)?.text ?? '',
+          })),
+        });
       } catch {
         setLoaded({ kind: 'failed', message: 'Could not load waiting replies.' });
       }
@@ -68,7 +75,9 @@ export function WaitingReplies() {
           conversation: res.data.conversation,
           untrusted: res.untrusted,
         });
-        setDraftEdit(res.data.reply.edited_text ?? res.data.reply.draft_text);
+        const draft = replyText(res.untrusted);
+        setDraftEdit(draft?.truncated ? '' : (draft?.text ?? ''));
+        setNotice(draft?.truncated ? 'Open this reply in the terminal to see the full text.' : null);
       } catch {
         if (!cancelled) setNotice('Could not load reply details.');
       }
@@ -93,7 +102,7 @@ export function WaitingReplies() {
     try {
       const res = await client.call('replies.edit', { slug, id: detail.reply.id, text: draftEdit });
       if (res.kind === 'done') {
-        setDetail({ ...detail, reply: res.data.reply });
+        setDetail({ ...detail, reply: res.data.reply, untrusted: { ...detail.untrusted, ...res.untrusted } });
         setNotice('Draft updated.');
       }
     } catch {
@@ -108,7 +117,7 @@ export function WaitingReplies() {
     setBusy(true);
     setNotice(null);
     try {
-      const changed = draftEdit.trim() !== (detail.reply.edited_text ?? detail.reply.draft_text).trim();
+      const changed = draftEdit.trim() !== (replyText(detail.untrusted)?.text ?? '').trim();
       const res = await client.call('replies.approve', {
         slug,
         id: detail.reply.id,
@@ -209,9 +218,25 @@ export function WaitingReplies() {
               />
 
               <div className="actions">
-                <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
-                  Approve and send
-                </Button>
+                {detail.reply.channel_id === 'channel.linkedin-paste' ? (
+                  <ManualSend
+                    key={detail.reply.id}
+                    slug={slug}
+                    id={detail.reply.id}
+                    text={draftEdit}
+                    disabled={busy || !draftEdit || draftEdit !== replyText(detail.untrusted)?.text}
+                    onSent={(at) => {
+                      setSelectedId(null);
+                      setDetail(null);
+                      setNotice(`Marked sent ${when(at)}`);
+                      void reload(slug);
+                    }}
+                  />
+                ) : (
+                  <Button variant="primary" onClick={handleApprove} disabled={busy || !draftEdit.trim()}>
+                    Approve and send
+                  </Button>
+                )}
                 <Button variant="secondary" onClick={handleSaveEdit} disabled={busy || !draftEdit.trim()}>
                   Save edit
                 </Button>
