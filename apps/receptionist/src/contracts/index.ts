@@ -3,6 +3,7 @@
 // its own story.
 export * from './booking.js';
 export * from './calendar.js';
+export * from './character.js';
 export {
   type ChannelAdapterBase,
   type ConversationHost,
