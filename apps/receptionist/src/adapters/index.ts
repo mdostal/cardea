@@ -13,6 +13,7 @@ import { a2aChannelDescriptor } from './channel/a2a/descriptor.js';
 import { discordChannelDescriptor } from './channel/discord/descriptor.js';
 import { gmailDescriptor } from './channel/gmail/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
+import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
@@ -58,6 +59,7 @@ export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
+export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
 export const meetHostedUnwired = meetHostedDescriptor();

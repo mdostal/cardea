@@ -7,12 +7,17 @@ import {
   type Registry,
 } from '@cardea/conversation';
 import type { FastifyInstance } from 'fastify';
-import { meetBrowserDescriptor } from '../adapters/channel/meet-browser/descriptor.js';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
-import { ADAPTERS, meetBrowserUnwired, meetHostedUnwired, phoneTwilioUnwired } from '../adapters/index.js';
+import {
+  ADAPTERS,
+  meetBrowserDescriptor,
+  meetBrowserUnwired,
+  meetHostedUnwired,
+  phoneTwilioUnwired,
+} from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';

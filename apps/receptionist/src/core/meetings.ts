@@ -4,7 +4,7 @@
 // process they are sent to it over the operator API. With no service running the command says so, and
 // nothing is stored.
 import type { AdapterDescriptor, DoctorFinding, Registry } from '@cardea/conversation';
-import { MEET_BROWSER_ID } from '../adapters/channel/meet-browser/settings.js';
+import { MEET_BROWSER_ID } from '../adapters/index.js';
 import { removeMeetingBotEnvFile } from '../character/voice.js';
 import { askService } from '../home/ask-service.js';
 import type { HomePath } from '../home/resolve.js';
