@@ -15,6 +15,7 @@ import {
 } from '../adapters/embeddings/index.js';
 import { LLM_KEY_SECRET, modelFromAnswers } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { GOOGLE_TTS_REUSE_FIELD, TTS_GOOGLE_ID } from '../adapters/tts/google.js';
 import { REUSE_FIELD, TTS_OPENAI_ID } from '../adapters/tts/openai.js';
 import { SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
@@ -90,6 +91,14 @@ const openaiSpeech: AdapterAnswers = ({ [REUSE_FIELD]: reuse, ...settings }) => 
   ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: OPENAI_MODEL_KEY }] } : {}),
 });
 
+const GOOGLE_MODEL_KEY = `llm.google.${LLM_KEY_SECRET}`;
+
+const googleSpeech: AdapterAnswers = ({ [GOOGLE_TTS_REUSE_FIELD]: reuse, ...settings }) => ({
+  ok: true,
+  settings,
+  ...(reuse === true ? { copies: [{ name: LLM_KEY_SECRET, from: GOOGLE_MODEL_KEY }] } : {}),
+});
+
 const embeddings =
   (providerId: EmbeddingsProviderId): AdapterAnswers =>
   (own) => {
@@ -115,4 +124,5 @@ export const ADAPTER_ANSWERS: Readonly<Record<string, AdapterAnswers>> = Object.
   [NUMBERS_TWILIO_ID]: numbersTwilio,
   [LIVEKIT_RUNTIME_ID]: livekit,
   [TTS_OPENAI_ID]: openaiSpeech,
+  [TTS_GOOGLE_ID]: googleSpeech,
 });

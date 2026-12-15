@@ -9,6 +9,9 @@ import type { ScreeningConfig } from '../contracts/index.js';
 /** Caps on the operator's screening fields, in characters unless stated. */
 export const SCREENING_CAPS = Object.freeze({
   receptionistName: 60,
+  personaRole: 80,
+  personaTone: 120,
+  personaBio: 300,
   lines: 10,
   line: 200,
   questions: 6,
@@ -92,10 +95,17 @@ const ClosingLinesSchema = z.strictObject({
   limit: operatorText(SCREENING_CAPS.closingLine).default(DEFAULT_CLOSING_LINES.limit),
 });
 
+const PersonaSchema = z.strictObject({
+  role: operatorText(SCREENING_CAPS.personaRole).optional(),
+  tone: operatorText(SCREENING_CAPS.personaTone).optional(),
+  bio: operatorText(SCREENING_CAPS.personaBio).optional(),
+});
+
 /** Strict schema for the operator's screening configuration; parses to a `ScreeningSetup`. */
 export const ScreeningConfigSchema = z
   .strictObject({
     receptionistName: operatorText(SCREENING_CAPS.receptionistName),
+    persona: PersonaSchema.optional(),
     operatorSegments: lineList.default([]),
     fitCriteria: lineList.default([]),
     questions: z

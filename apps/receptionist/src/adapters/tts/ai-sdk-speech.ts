@@ -4,6 +4,7 @@
 //   @ai-sdk/google 4.0.139  gives wav or raw samples, never mp3; asked for mp3 it returns wav with a
 //                           warning. An adapter over it would need an encoder, so there is none yet
 //   @ai-sdk/anthropic, @ai-sdk/openai-compatible  no speech
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import {
   type Secret,
@@ -81,13 +82,14 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Builds a `TtsAdapter` over OpenAI's speech models. */
-export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
+function createSpeechAdapter(
+  opts: OpenAiSpeechOptions,
+  buildModel: (apiKey: string, fetchImpl?: typeof fetch) => SpeechModel,
+): TtsAdapter {
   const { id, voice, formats, maxChars } = opts;
   const delays = opts.retryDelaysMs ?? SPEECH_RETRY_DELAYS_MS;
   // Without a key the provider would fall back to its environment variable; Cardea's keys come from the wizard only.
-  const model: SpeechModel | undefined =
-    opts.apiKey && createOpenAI({ apiKey: opts.apiKey.reveal(), fetch: opts.fetchImpl }).speech(opts.model);
+  const model: SpeechModel | undefined = opts.apiKey && buildModel(opts.apiKey.reveal(), opts.fetchImpl);
   const failed = (kind: TtsErrorKind) => new TtsError(kind, `${id}: ${MESSAGES[kind]}`);
 
   /** One request. Says why it gave no audio instead of throwing. */
@@ -139,4 +141,16 @@ export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
       }
     },
   });
+}
+
+/** Builds a `TtsAdapter` over OpenAI's speech models. */
+export function createOpenAiSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
+  return createSpeechAdapter(opts, (apiKey, fetchImpl) => createOpenAI({ apiKey, fetch: fetchImpl }).speech(opts.model));
+}
+
+/** Builds a `TtsAdapter` over Google Gemini speech models (WAV output). */
+export function createGoogleSpeech(opts: OpenAiSpeechOptions): TtsAdapter {
+  return createSpeechAdapter(opts, (apiKey, fetchImpl) =>
+    createGoogleGenerativeAI({ apiKey, fetch: fetchImpl }).speech(opts.model),
+  );
 }

@@ -2,7 +2,6 @@ import type { ContactRef, ReplyEvent, Turn } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import type { ConversationHost, LiveConversation } from '../../src/contracts/channel.js';
 import type {
-  JoinInput,
   JoinResult,
   MeetingJoiner,
   MeetingStateSignal,
@@ -101,7 +100,7 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         if (event.type === 'meeting.state') {
           published.push({ scopeId: event.scopeId, meetingId: event.meetingId, state: event.data.state });
         }
-        return true;
+        return { ...event, seq: published.length, at: new Date().toISOString() };
       },
     };
 
@@ -167,9 +166,9 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
 
         const harness = createFakeTextMedia();
         const receivedTurns: { contact: ContactRef; text: string }[] = [];
-        const joinInputs: JoinInput[] = [];
+        const joinInputs: Parameters<MeetingJoiner['join']>[0][] = [];
         const joiner: MeetingJoiner = {
-          abilities: { reports_participants: true },
+          abilities: { can_wait: true, labels_speakers: true, reports_participants: true },
           canJoin: () => true,
           async join(input): Promise<JoinResult> {
             joinInputs.push(input);
@@ -181,14 +180,12 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
         const host: ConversationHost = {
           async begin(): Promise<LiveConversation> {
             const abort = new AbortController();
-            const outcome: CallOutcome = {
-              action: { type: 'end', reason: 'completed' },
-            };
+            const outcome = {} as CallOutcome;
             return {
               sessionId: `sess-${persona.slug}`,
               signal: abort.signal,
               openingLine: persona.openingLine,
-              tick() {},
+              tick: () => undefined,
               outcome: () => undefined,
               async *handler(turn: Turn): AsyncIterable<ReplyEvent> {
                 const text = turn.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
@@ -196,7 +193,8 @@ describe('concurrent multi-receptionist meetings (PANT-2613)', () => {
                 yield {
                   type: 'reply',
                   reply: {
-                    parts: [{ type: 'text', text: `${persona.replyPrefix} heard: ${text}` }],
+                    sessionId: `sess-${persona.slug}`,
+                    parts: [{ type: 'text', text: `${persona.replyPrefix} heard: ${text}`, origin: 'system_notice' }],
                   },
                 };
               },
