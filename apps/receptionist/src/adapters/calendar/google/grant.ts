@@ -97,6 +97,7 @@ function oneReply(
 
 export async function requestGrant(
   opts: {
+    scopes?: readonly string[];
     clientId: string;
     clientSecret: Secret;
     limits: GoogleLimits;
@@ -104,6 +105,7 @@ export async function requestGrant(
     signal: AbortSignal;
   } & GrantSeams,
 ): Promise<Secret> {
+  const scopes = opts.scopes ?? [GOOGLE_SCOPE];
   const state = randomBytes(32).toString('base64url');
   const verifier = randomBytes(48).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
@@ -116,7 +118,7 @@ export async function requestGrant(
         client_id: opts.clientId,
         redirect_uri: `http://127.0.0.1:${port}`,
         response_type: 'code',
-        scope: GOOGLE_SCOPE,
+        scope: scopes.join(' '),
         code_challenge: challenge,
         code_challenge_method: 'S256',
         state,
@@ -143,7 +145,12 @@ export async function requestGrant(
     opts.signal,
   );
   // The person can leave the box of a permission unticked; the answer says what was given.
-  const given = (answer.scope ?? GOOGLE_SCOPE).split(' ');
-  if (!given.includes(GOOGLE_SCOPE) || answer.refresh_token === undefined) throw new CalendarGrantError('not_enough');
+  const given = (answer.scope ?? scopes.join(' ')).split(' ');
+  if (
+    scopes.some((scope) => !given.includes(scope)) ||
+    (opts.scopes && given.some((scope) => !scopes.includes(scope))) ||
+    answer.refresh_token === undefined
+  )
+    throw new CalendarGrantError('not_enough');
   return Secret.of(answer.refresh_token);
 }

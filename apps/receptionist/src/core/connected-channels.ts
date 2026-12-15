@@ -18,6 +18,7 @@ import type { HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation, ThreadRef } from '../contracts/channel.js';
 import type { ConversationEventBus } from '../events/bus.js';
+import { mailboxReplies } from '../replies/mailbox.js';
 import { channelProblem } from '../settings/channels.js';
 import {
   type Audience,
@@ -26,6 +27,7 @@ import {
   TEXT_LIMITS,
   type TextLimits,
 } from '../settings/schema.js';
+import { storeForScopeStorage } from '../store/storage.js';
 
 /** `connecting` is a channel that is started and has no connection to its platform: it keeps trying. */
 export type ChannelState = 'running' | 'connecting' | 'failed' | 'not_started';
@@ -64,6 +66,7 @@ export interface ConnectedSettings {
   channels: readonly ChannelEntry[];
   text: TextLimits;
   repliesHoldDefault?: boolean;
+  expireDays?: number;
 }
 
 export interface ConnectedChannelsDeps {
@@ -221,7 +224,12 @@ export function createConnectedChannels(deps: ConnectedChannelsDeps): ConnectedC
       };
       const settings = adapter.settingsSchema.parse(item.entry.settings);
       const create = adapter.create as (scope: Scope, settings: unknown, context: ChannelContext) => Promise<unknown>;
-      const instance = await create(await deps.scopeFor(adapter), settings, context);
+      const scope = await deps.scopeFor(adapter);
+      if (adapter.id === 'channel.gmail' && scope.storage) {
+        const store = storeForScopeStorage(scope.storage);
+        if (store) context.mailbox = mailboxReplies(store, adapter.id, (await deps.read()).expireDays ?? 7);
+      }
+      const instance = await create(scope, settings, context);
       if (!isInstance(instance)) throw new Error(`${item.entry.id} did not create a channel`);
       const opened = await deps.host(item.entry);
       const abort = new AbortController();

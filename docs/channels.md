@@ -2,7 +2,7 @@
 
 A receptionist answers the phone on its live channel and can hold up to eight text channels beside it, each one a chat service or another message channel. Every channel talks to the same receptionist, with the same memory and the same rules; a channel is only a way in. The first half of this page is for the operator; the second, from [The message contract](#the-message-contract) on, is for whoever writes an adapter. The phone channel is still chosen as before, in `adapters.channel`; text channels are listed separately, in the receptionist's `channels` settings key, and only the four `channels` operations write that key.
 
-This release has four text channels: [Slack](#slack-channelslack), [Telegram](#telegram-channeltelegram), [Discord](#discord-channeldiscord) and [other agents](a2a.md).
+This release has five text channels including [Gmail](#gmail), [Slack](#slack-channelslack), [Telegram](#telegram-channeltelegram), [Discord](#discord-channeldiscord) and [other agents](a2a.md).
 
 ## Connecting a channel
 
@@ -41,6 +41,34 @@ Each channel has an audience:
 cardea channels audience studio channel.example guests          # a person confirms at the prompt
 cardea channels audience studio channel.example operator_only   # narrow it again
 ```
+
+## Gmail
+
+Cardea uses your own Google Desktop client in Personal mode. The model provider you chose reads the mail Cardea handles. In [Google Cloud](https://console.cloud.google.com/apis/library), enable the Gmail API. Reuse your Calendar Desktop client or create one under Google Auth Platform → Clients. Save the non-secret settings as `gmail.json`, replacing the example values.
+
+```json
+{
+  "client_id": "000000000000-example.apps.googleusercontent.com",
+  "operator": "Example Operator",
+  "organisation": "Example Studio",
+  "name": "Cardea",
+  "signature": "<name>, AI assistant to <operator>, <organisation>",
+  "label": "INBOX",
+  "exclude": "skip@example.com,other@example.com",
+  "rescan_days": 7
+}
+```
+
+```sh
+cardea channels connect studio channel.gmail --settings gmail.json
+cardea channels audience studio channel.gmail guests
+```
+
+Enter the client secret at the prompt and open the consent link on the same computer. Cardea requests `gmail.readonly` and `gmail.compose`. Google includes sending in compose. Cardea only writes drafts. The existing `channels.connect` and `channels.audience` operations accept these settings and audience changes on CLI, API and MCP. Connecting and widening require terminal approval. Browser consent and secret entry stay at that terminal.
+
+With guest access, Cardea scans the last `rescan_days` days (1–365, default 7), then checks history every 30 seconds. A stale history cursor triggers another scan. Use a Gmail label ID to change the inbox filter and comma-separated addresses to exclude senders. Cardea skips threads with a sent message or existing draft, automated notices, and messages without usable inline plain text. Standard quote and signature blocks are removed. Cardea never opens links or attachments.
+
+The original reply appears in Waiting replies and as a draft from your mailbox in the same Gmail thread. Review, edit, send or discard it in Gmail. Cardea observes the result on a later poll. Generic approval, editing and dropping are unavailable for Gmail on all three surfaces because Gmail owns the draft. Turning off the general hold setting never enables Gmail sending.
 
 ## Disconnecting
 

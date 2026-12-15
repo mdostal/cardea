@@ -128,6 +128,13 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     }
   };
 
+  const changeLocal = <T>(home: HomePath, slug: Slug, id: string, change: (store: Store) => Promise<T>) =>
+    withStore(home, slug, async (store) => {
+      if ((await getHeldReply(store, id))?.channelId === 'channel.gmail')
+        return { ok: false as const, reason: 'Manage this draft in Gmail.' };
+      return change(store);
+    });
+
   return {
     async hold(home, slug, input) {
       const res = await withStore(home, slug, (store) =>
@@ -167,12 +174,12 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     },
 
     edit(home, slug, id, text) {
-      return withStore(home, slug, (store) => editHeldReply(store, id, text, nowDate()));
+      return changeLocal(home, slug, id, (store) => editHeldReply(store, id, text, nowDate()));
     },
 
     async approve(home, slug, id, text) {
       const now = nowDate();
-      const claimed = await withStore(home, slug, (store) =>
+      const claimed = await changeLocal(home, slug, id, (store) =>
         claimHeldReplyForSend(store, id, { ...(text === undefined ? {} : { editedText: text }), now }),
       );
       if (!claimed.ok) return claimed;
@@ -191,7 +198,7 @@ export function createRepliesService(deps: RepliesServiceDeps): RepliesService {
     },
 
     async drop(home, slug, id) {
-      const dropped = await withStore(home, slug, (store) => dropHeldReply(store, id, { now: nowDate() }));
+      const dropped = await changeLocal(home, slug, id, (store) => dropHeldReply(store, id, { now: nowDate() }));
       if (dropped.ok) {
         deps.resume?.(slug, dropped.reply.channelId, dropped.reply.sessionId);
       }
