@@ -13,7 +13,7 @@ Run `cardea settings install show --json` to see `knowledge_levels`. To add or r
 | receptionist | The model may consider these entries. The guard checks replies for quotes, including complete short values. |
 | private | Only the local operator console (`cardea talk`, operator_only) can use these entries. Guest channels and browser simulations cannot. Chat adapters that refuse inbound messages still do so. |
 
-Without a grant list, a receptionist keeps its own public entries and previously authorised account lookups. Giving it an explicit list replaces that default. Granting `public` includes other owners' public entries. Use `none` to withdraw every grant. Account lookups require `role` on an explicit list and still require the configured assurance and key allowlist. A per-contact level requires the install contact id and carrier-attested or verified identity from the adapter.
+Without a grant list, a receptionist keeps its own public entries and previously authorised account answers to vouched callers. Giving it an explicit list replaces that default. Granting `public` includes other owners' public entries. Use `none` to withdraw every grant. With an explicit list, account values become confidential judgement. Lookups require `role` and still require the configured assurance and key allowlist. A per-contact level requires the install contact id and carrier-attested or verified identity from the adapter.
 
 ```sh
 cardea settings set studio knowledge.levels public,role,receptionist,private

@@ -109,8 +109,12 @@ export function createAccountsProvider(deps: AccountsProviderDeps): AccountsProv
         const value = await deps.memory.get(key, { contact });
         if (value === undefined) continue;
         const rendered = renderValue(value);
-        if (!protect) continue;
-        protect(rendered);
+        // Pre-D58 account rules explicitly authorise saying the listed fields to their
+        // vouched owner. Once levels are assigned, role is judgement even for that owner.
+        if (settings.knowledge !== undefined) {
+          if (!protect) continue;
+          protect(rendered);
+        }
         const line = `${key}: ${rendered}`;
         if (total + 1 + line.length > ACCOUNTS_MAX_CHARS) {
           const remaining = ACCOUNTS_MAX_CHARS - total - 1;
