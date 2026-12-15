@@ -3,7 +3,7 @@ epic: cardea-s1-conversation-calls
 title: Plivo numbers and live calls (PANT-2688, D16, D45)
 status: pending
 description: |
-  Keep Twilio as default. Pair a Plivo numbers adapter with a Plivo channel in setup.
+  Offer Plivo first for new lines (D71). Preserve Twilio answers. Pair a Plivo numbers adapter with a Plivo channel in setup.
   Search voice inventory, confirm exact E.164 before rent, persist before binding and
   refresh a dedicated application on tunnel changes. Never edit another app.
   Check signed POSTs against the stored origin. Bind each audio socket to one admitted

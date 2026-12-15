@@ -281,6 +281,17 @@ function resolve(
   const unavailable: string[] = [];
   const notes: string[] = [];
   const byPhone = reachesByPhone(answers);
+  // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
+  const legacyTwilio =
+    answers['adapters.channel'] === 'channel.phone-twilio' ||
+    answers['adapters.numbers'] === 'numbers.twilio' ||
+    Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'));
+  const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
+  const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
+  const phonePath: Readonly<Record<string, string>> =
+    (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
+      ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
+      : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;
@@ -308,15 +319,7 @@ function resolve(
           })
         : rawAdapters;
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
-    const phoneAdapter =
-      answers['reach.carrier'] === 'plivo'
-        ? (
-            { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' } as Record<
-              string,
-              string
-            >
-          )[ask.capability]
-        : PHONE_PATH_ADAPTERS[ask.capability];
+    const phoneAdapter = phonePath[ask.capability];
     group.choices.push(
       choiceStep(
         ask,
@@ -418,20 +421,20 @@ function resolve(
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
       coreStep(REACH_STEP),
-      ...(byPhone && registry.get('numbers.plivo')
+      ...(byPhone && hasPlivo
         ? [
             coreStep({
               id: 'carrier',
               title: 'Phone carrier',
-              help: 'Twilio includes speech. Plivo streams audio to Deepgram for speech and supports shared numbers.',
+              help: 'Plivo streams audio to Deepgram for speech and supports shared numbers. Twilio includes speech.',
               fields: [
                 {
                   name: 'reach.carrier',
                   kind: 'choice',
                   label: 'Carrier',
                   required: true,
-                  choices: ['twilio', 'plivo'],
-                  default: 'twilio',
+                  choices: ['plivo', 'twilio'],
+                  default: carrierDefault,
                 },
               ],
             }),

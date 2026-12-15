@@ -1,6 +1,6 @@
 # Phone calls
 
-The setup wizard offers Twilio (the default) and Plivo. Both use the same screening rules and configured forwarding targets.
+The setup wizard offers Plivo (the default for new lines) and Twilio. Both use the same screening rules and configured forwarding targets.
 
 ## Plivo setup and acceptance
 

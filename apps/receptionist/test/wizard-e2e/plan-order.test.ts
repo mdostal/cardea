@@ -85,8 +85,9 @@ describe('the wizard plan with the S1 steps (S1.124)', () => {
     // The phone path's three adapters follow from the one answer: they are not asked again.
     const plan = buildWizardPlan(registry, presetOf(PHONE), { ...BASE, 'reach.phone': true });
     const choice = (id: string) => plan.steps.find((step) => step.id === id)?.fields[0];
-    expect(choice('adapters.channel')).toMatchObject({ default: 'channel.phone-twilio', silent: true });
-    expect(choice('adapters.numbers')).toMatchObject({ default: 'numbers.twilio', silent: true });
+    expect(choice('carrier')).toMatchObject({ default: 'plivo', choices: ['plivo', 'twilio'] });
+    expect(choice('adapters.channel')).toMatchObject({ default: 'channel.phone-plivo', silent: true });
+    expect(choice('adapters.numbers')).toMatchObject({ default: 'numbers.plivo', silent: true });
     expect(choice('adapters.voice_runtime')).toMatchObject({ default: 'voice_runtime.carrier_speech', silent: true });
 
     // Terminal only: no carrier account, no number, no public address.
