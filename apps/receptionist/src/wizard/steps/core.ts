@@ -32,9 +32,9 @@ export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
  */
 export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CAPABILITY]);
 
-/** Whether setup asks about `capability`: protected values always go to the local secrets file. */
+/** Whether setup asks about `capability` per receptionist: `secrets` is always local, and `storage` is install-level. */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets';
+  return capability !== 'secrets' && capability !== 'storage';
 }
 
 /**

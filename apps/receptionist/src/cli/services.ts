@@ -123,7 +123,12 @@ export function cliStartService(
 }
 
 /** The channel and runtime a terminal conversation is recorded under. */
-const CONSOLE_PATH = { channelId: 'channel.console', runtimeId: 'console', runtimeAudioRecording: false } as const;
+const CONSOLE_PATH = {
+  audience: 'operator_only',
+  channelId: 'channel.console',
+  runtimeId: 'console',
+  runtimeAudioRecording: false,
+} as const;
 
 /**
  * Opens one stored receptionist for `cardea talk`: its model, rules, memory and recording choice

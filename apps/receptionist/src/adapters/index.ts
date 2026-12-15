@@ -30,6 +30,8 @@ import { memoryMcp } from './memory/mcp/index.js';
 import { circleback } from './notes-source/circleback.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { secretsLocal } from './secrets-local.js';
+import { storageFolder } from './storage/folder.js';
+import { storageLocal } from './storage/local.js';
 import { translationLlmDescriptor } from './translation/llm/descriptor.js';
 import { googleSpeech } from './tts/google.js';
 import { openaiSpeech } from './tts/openai.js';
@@ -45,6 +47,8 @@ export { openaiLlm } from './llm/openai.js';
 export { openaiCompatibleLlm } from './llm/openai-compatible.js';
 export { memoryBuiltin } from './memory/builtin/index.js';
 export { memoryMcp } from './memory/mcp/index.js';
+export { storageFolder } from './storage/folder.js';
+export { storageLocal } from './storage/local.js';
 
 /**
  * The phone channel as the list holds it: described, not wired. The composition root replaces it
@@ -93,5 +97,7 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   telegramChannelDescriptor(),
   discordChannelDescriptor(),
   a2aChannelDescriptor(),
+  storageLocal,
+  storageFolder,
   characterLocalDescriptor,
 ]);

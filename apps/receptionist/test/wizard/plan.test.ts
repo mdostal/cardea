@@ -34,6 +34,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(first.steps)).toEqual([
       'identity',
       'type',
+      'storage_destination',
       'adapters.memory',
       'screening',
       'forward_target',
@@ -55,6 +56,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(full.steps)).toEqual([
       'identity',
       'type',
+      'storage_destination',
       'adapters.memory',
       'memory.builtin.info',
       'screening',
@@ -70,13 +72,15 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'verify',
     ]);
     // An adapter's fields sit under the adapter's id in the answers document.
-    expect(full.steps[9]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
+    expect(full.steps[10]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
 
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
     expect(walk(IDENTITY)).toBe('type');
-    expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('adapters.memory');
-    const memory = { ...IDENTITY, type: 'incoming-calls', 'adapters.memory': 'memory.builtin' };
+    expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('storage_destination');
+    const storage = { ...IDENTITY, type: 'incoming-calls', 'storage.adapter': 'storage.local' };
+    expect(walk(storage)).toBe('adapters.memory');
+    const memory = { ...storage, 'adapters.memory': 'memory.builtin' };
     expect(walk(memory)).toBe('screening');
     const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');
@@ -180,6 +184,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const centre = buildWizardPlan(registry, preset('internal-call-centre'), {
       ...IDENTITY,
       type: 'internal-call-centre',
+      'storage.adapter': 'storage.local',
     });
     const memory = field(centre.steps, 'adapters.memory');
     expect(memory).toMatchObject({ kind: 'choice', required: true, choices: ['memory.other', 'memory.builtin'] });

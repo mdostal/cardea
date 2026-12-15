@@ -74,7 +74,10 @@ export interface RouteBindingRow {
   createdAt: string;
 }
 
+import type { PublicEntry } from '@cardea/conversation/public';
 export interface SystemStore {
+  syncPublic(owner: string, rows: readonly PublicEntry[]): Promise<void>;
+  publicEntries(owner: string): Promise<PublicEntry[]>;
   readonly home: HomePath;
   /** Generated on the first open and stored in the registry `meta`; every receptionist file carries it too. */
   readonly instanceId: string;
@@ -252,7 +255,28 @@ export async function openSystemStore(home: HomePath, opts: { migrationsDir?: st
     throw error;
   }
 
+  const publicEntries = (owner: string) =>
+    store.all<PublicEntry>(
+      'select id, kind, title, body, updated_at from install_knowledge where owner = ? order by id',
+      [owner],
+    );
   return {
+    publicEntries,
+    async syncPublic(owner, rows) {
+      if (JSON.stringify(await publicEntries(owner)) === JSON.stringify(rows)) return;
+      await store.transaction(async (tx) => {
+        await tx.run('delete from install_knowledge where owner = ?', [owner]);
+        for (const row of rows)
+          await tx.run("insert into install_knowledge values (?, 'public', ?, ?, ?, ?, ?)", [
+            owner,
+            row.id,
+            row.kind,
+            row.title,
+            row.body,
+            row.updated_at,
+          ]);
+      });
+    },
     home,
     instanceId,
     contactSalt,

@@ -33,6 +33,8 @@ export function registerCommands(program: Command): void {
       { flags: '--kind <kind>', field: 'kind', description: kinds },
       { flags: '--title <title>', field: 'title', description: 'the title (at most 200 characters)' },
       { flags: '--body <body>', field: 'body', description: 'the text (at most 4000 characters)' },
+      { flags: '--level <id>', field: 'level', description: 'knowledge level' },
+      { flags: '--contact-id <id>', field: 'contact_id', description: 'install contact id for a per-contact level' },
       { flags: '--id <id>', field: 'id', description: 'the entry id (default: from the title)' },
       tagsOption,
       { flags: '--public', field: 'public', description: 'callers may hear it; needs approval at the terminal' },
@@ -78,6 +80,7 @@ export function registerCommands(program: Command): void {
       { name: 'file', field: 'file', description: 'a YAML file: version: 1, entries: [...]', read: 'text-file' },
     ],
     options: [
+      { flags: '--level <id>', field: 'level', description: 'default level for entries without a level' },
       { flags: '--dry-run', field: 'dry_run', description: 'show what would change; write nothing' },
       {
         flags: '--prune',

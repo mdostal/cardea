@@ -5,6 +5,7 @@
 // every change of one needs a person at the prompt, and no script, API or MCP call can give that.
 // No output holds a secret.
 import { z } from 'zod';
+import { catalogue, grants, levelSchema } from '../../knowledge/catalogue.js';
 import { isKeepPeriod, isRepliesHoldOff, type ProtectedBlock, protectedBlockOf } from '../../settings/protected.js';
 import { allowsPrivateCalendar } from '../../wizard/calendar-read.js';
 import {
@@ -30,6 +31,7 @@ const changedBy = (ctx: OperationContext): ChangeBy => ({
 const showInput = z.strictObject({ slug: slugField });
 
 const showOutput = z.strictObject({
+  knowledge_entries: z.array(z.strictObject({ id: z.string(), level: z.string() })).optional(),
   receptionist: z.string(),
   revision: z.number(),
   settings: z.array(z.strictObject({ setting: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) })),
@@ -51,7 +53,13 @@ export const settingsShowOperation: Operation<typeof showInput, typeof showOutpu
     const result = await ctx.services.showSettings(ctx.home, slug);
     if (!result.ok) throw new OperationError(result.reason);
     const { receptionist, revision, settings, adapters } = result;
-    return { receptionist, revision, settings, adapters };
+    return {
+      receptionist,
+      revision,
+      settings,
+      adapters,
+      ...(result.knowledge_entries?.length ? { knowledge_entries: result.knowledge_entries } : {}),
+    };
   },
 };
 
@@ -84,6 +92,7 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
     "Change whether notices to the operator's own chat channels carry the caller's text; that text then goes to the chat provider.",
   identity:
     'Change whether people can link their own chat account to their own phone, with a code they write for and key on a call; the two are then one contact, with one memory.',
+  knowledge: 'Change which levels this receptionist can read across the install.',
   remembered:
     'Change whether the receptionist may bring up the last conversation before the caller does. Whoever calls from a shared number would hear it.',
   meetings:
@@ -98,6 +107,13 @@ const PROTECTED: Readonly<Record<ProtectedBlock, string>> = {
 const mayShorten = (key: string, value: string): boolean =>
   isKeepPeriod(key) && value !== 'keep' && !(key === 'retention.card_follows_transcripts' && value === 'false');
 
+function grantSummary(slug: string, value: string): string {
+  const result = grants.safeParse(value.split(',').map((id) => id.trim()));
+  if (value === 'none') return 'Withdraw all knowledge levels from ' + slug + '.';
+  if (!result.success) return 'Invalid knowledge levels.';
+  return 'Allow ' + slug + ' to read these levels across the install — ' + result.data.join(', ') + '.';
+}
+
 const protectedChange = (key: string): string | undefined => {
   const block = protectedBlockOf(key);
   return block === undefined ? undefined : PROTECTED[block];
@@ -107,7 +123,7 @@ const protectedChange = (key: string): string | undefined => {
 export const settingsSetOperation: Operation<typeof setInput, typeof changeOutput> = {
   name: 'settings.set',
   description:
-    'Set one setting of a receptionist: type, level, response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists). Raising the level or letting it respond needs a confirmation; any recording, safety, notices or identity change, memory.mention_first, and any change of which meetings are joined, how, at what cost or with audio recorded, needs a person to confirm it in an interactive terminal.',
+    'Set one setting of a receptionist: type, level, knowledge.levels (comma-separated ids or none, terminal approval), response_rules.may_respond, a recording key, a retention period (retention.transcripts_days, retention.contacts_days, retention.recordings_days; days, or keep), retention.card_follows_transcripts, the safety block (safety.rules_version, safety.operator_segments.add, safety.operator_segments.remove), notices.include_summary, identity.self_pairing, memory.mention_first, a number of the search through earlier conversations (memory.recall_max_chars, memory.last_call_max_chars, memory.recall_wait_ms), or a text limit (text.idle_minutes, text.messages_per_minute, text.sessions_per_contact_day, text.sessions_per_day), or a meeting setting (meetings.auto_join, meetings.trusted_organisers.add, meetings.invite_address and the others settings show lists). Raising the level or letting it respond needs a confirmation; any recording, safety, notices or identity change, memory.mention_first, and any change of which meetings are joined, how, at what cost or with audio recorded, needs a person to confirm it in an interactive terminal.',
   input: setInput,
   output: changeOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -120,7 +136,7 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
     mayShorten(key, value) ||
     isRepliesHoldOff(key, value),
   approvalRequiredWhenLabel:
-    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*',
+    'response_rules.may_respond=true | level=responding | recording.* | safety.* | notices.* | replies.hold=off | identity.* | knowledge.levels | memory.mention_first | retention.*=<days> | retention.card_follows_transcripts=true | meetings.keep_days=<days> | meetings.{auto_join,trusted_organisers.*,select,invite_address,record_audio,dial_in.allowed_countries,order,max_minutes,max_joins_per_day} | sellers.*',
   confirm: {
     required: ({ key, value }) =>
       RAISES[key]?.value === value ||
@@ -128,11 +144,13 @@ export const settingsSetOperation: Operation<typeof setInput, typeof changeOutpu
       mayShorten(key, value) ||
       isRepliesHoldOff(key, value),
     describe: ({ slug, key, value }) =>
-      mayShorten(key, value)
-        ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
-        : isRepliesHoldOff(key, value)
-          ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
-          : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
+      key === 'knowledge.levels'
+        ? grantSummary(slug, value)
+        : mayShorten(key, value)
+          ? `Delete what is older than this period, now and every day from now on (${key}). Receptionist: ${slug}.`
+          : isRepliesHoldOff(key, value)
+            ? `Turn off reply holding (${key}): the receptionist will send replies on this channel without waiting for your approval. Receptionist: ${slug}.`
+            : `${protectedChange(key) ?? RAISES[key]?.what ?? 'Change this setting.'} Receptionist: ${slug}.`,
     scriptable: ({ key, value }) =>
       protectedChange(key) === undefined &&
       !isRepliesHoldOff(key, value) &&
@@ -209,12 +227,15 @@ export const settingsAdapterOperation: Operation<typeof adapterInput, typeof cha
 
 const installShowInput = z.strictObject({});
 
-const installShowOutput = z.strictObject({ public_base_url: z.string().nullable() });
+const installShowOutput = z.strictObject({
+  public_base_url: z.string().nullable(),
+  knowledge_levels: z.array(levelSchema).optional(),
+});
 
 /** Shows the install-level settings. */
 export const settingsInstallShowOperation: Operation<typeof installShowInput, typeof installShowOutput> = {
   name: 'settings.install.show',
-  description: 'Show the install-level settings: public_base_url, the https address callers and carriers reach.',
+  description: 'Show the public address and install knowledge levels.',
   input: installShowInput,
   output: installShowOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -223,11 +244,11 @@ export const settingsInstallShowOperation: Operation<typeof installShowInput, ty
   async handler(ctx) {
     const result = await ctx.services.showInstallSettings(ctx.home);
     if (!result.ok) throw new OperationError(result.reason);
-    return { public_base_url: result.public_base_url };
+    return { public_base_url: result.public_base_url, knowledge_levels: result.knowledge_levels };
   },
 };
 
-const installSetInput = z.strictObject({ key: z.string().min(1).max(64), value: z.string().max(2048) });
+const installSetInput = z.strictObject({ key: z.string().min(1).max(64), value: z.string().max(16384) });
 
 const installSetOutput = z.strictObject({ setting: z.string(), changed: z.boolean(), next: z.string() });
 
@@ -235,13 +256,28 @@ const installSetOutput = z.strictObject({ setting: z.string(), changed: z.boolea
 export const settingsInstallSetOperation: Operation<typeof installSetInput, typeof installSetOutput> = {
   name: 'settings.install.set',
   description:
-    'Set an install-level setting. public_base_url must be an https URL with no credentials, query or fragment.',
+    'Set an install-level setting. knowledge_levels takes the complete JSON array of levels and terminal approval. public_base_url must be an https URL with no credentials, query or fragment.',
   input: installSetInput,
   output: installSetOutput,
   surfaces: { cli: true, api: true, mcp: true },
   class: 'approval_required',
   scopes: ['admin'],
   mutates: true,
+  confirm: {
+    required: ({ key }) => key === 'knowledge_levels',
+    scriptable: false,
+    describe: ({ key, value }) => {
+      if (key !== 'knowledge_levels') return 'Run settings.install.set.';
+      try {
+        const labels = catalogue(value).map(
+          (l) => l.id + ' (' + l.name + ', ' + l.kind + (l.per_contact ? ', per contact' : '') + ')',
+        );
+        return 'Run settings.install.set with these knowledge levels — ' + labels.join(', ');
+      } catch {
+        return 'Invalid knowledge level definitions.';
+      }
+    },
+  },
   async handler(ctx, { key, value }) {
     const result = await ctx.services.setInstallSetting(ctx.home, { key, value }, changedBy(ctx));
     if (!result.ok) throw new OperationError(result.reason);

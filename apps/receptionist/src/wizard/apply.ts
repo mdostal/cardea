@@ -53,6 +53,7 @@ import { buildJoinerKinds, joinerChoices } from '../meetings/joiners.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { InitItem, SetupBy } from '../operations/types.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
+import { saveInstallStorage } from '../settings/install.js';
 import {
   type AdapterChoice,
   type InvitationsChoice,
@@ -98,6 +99,7 @@ import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 import { screeningBlock } from './steps/screening.js';
+import { type StorageWizardChoice, storageFromAnswers } from './steps/storage.js';
 
 /** The places apply can fail after the create path's own: tests inject a fault or a kill at one. */
 export type ApplyFaultPoint = FaultPoint | 'after-commit' | 'at-secret-write' | 'after-secrets';
@@ -149,6 +151,8 @@ interface PlannedSetup {
   secrets: PlannedSecret[];
   /** Set when a channel that needs a public address was chosen: what the staged actions do after apply. */
   phone?: PhoneIntent;
+  /** Install-level storage choice from the wizard. */
+  storage: StorageWizardChoice;
 }
 
 /** A failed run leaves the registry as it found it, audit included: its own rollback writes no row. */
@@ -387,6 +391,7 @@ export function planSetup(
       `a calendar is set up at the terminal: leave it out here and run cardea settings wizard ${slug.slug} ${CALENDAR_CAPABILITY} afterwards.`,
     );
   }
+  const storage = storageFromAnswers(answers);
   return {
     ok: true,
     receptionist: {
@@ -397,6 +402,7 @@ export function planSetup(
       choices: { ...(recording ? { recording } : {}), adapters, ...(invitations ? { invitations } : {}), rules },
     },
     secrets,
+    storage,
     ...(phone === undefined ? {} : { phone }),
   };
 }
@@ -492,6 +498,13 @@ export async function applyWizard(ctx: ApplyContext, input: WizardApplyInput): P
       stage = 'marking the receptionist ready';
       await finishSetup(home, slug);
     }
+
+    stage = 'storing the install storage choice';
+    await saveInstallStorage(home, planned.storage, {
+      surface: ctx.by.via,
+      osUser: (ctx.osUser ?? osUserName)(),
+    });
+
     return { ok: true, slug, created, existed, ...(planned.phone === undefined ? {} : { phone: planned.phone }) };
   } catch (error) {
     // A kill is not a failure to clean up after: the process is gone. The next run removes what is left.

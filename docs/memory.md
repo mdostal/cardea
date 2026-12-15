@@ -1,6 +1,6 @@
 # Built-in memory and knowledge graph
 
-What a receptionist knows is in two halves. **Public knowledge and everything else you write** ([knowledge.md](knowledge.md)) always stays in the receptionist's own database. **What is remembered about contacts** goes to the memory adapter you choose: the built-in one below, or [an MCP memory server](#using-another-memory-system).
+What a receptionist knows is in two halves. **Public knowledge and everything else you write** ([knowledge.md](knowledge.md)) is edited in the owner's database. The install registry holds the checked public copy, and explicit knowledge grants control sharing (D58). **What is remembered about contacts** goes to the memory adapter you choose: the built-in one below, or [an MCP memory server](#using-another-memory-system).
 
 Each receptionist has its own built-in memory (`memory.builtin`), stored in that receptionist's own SQLite database file.
 

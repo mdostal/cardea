@@ -6,7 +6,7 @@ import { type AnswersProvider, createAnswersProvider } from '../../src/answers/p
 import { type AnswerRules, DEFAULT_ANSWER_RULES } from '../../src/answers/rules.js';
 import type { HostMode } from '../../src/channels/host.js';
 import type { ScriptedRunResult } from '../../src/channels/scripted.js';
-import { publicKnowledgeFor } from '../../src/knowledge/public-knowledge.js';
+import { levelSearchFor, publicKnowledgeFor } from '../../src/knowledge/public-knowledge.js';
 import { createVerdictLog } from '../../src/safety/factories.js';
 import type { ScreeningSetup } from '../../src/screening/index.js';
 import { defaultSettings } from '../../src/settings/presets.js';
@@ -62,12 +62,13 @@ const memoryTexts = (parts: readonly ContentPart[]): string[] =>
   parts.flatMap((part) => (part.origin === 'memory' && part.type === 'text' ? [part.text] : []));
 
 /** A `full` receptionist with answering on and the opening hours as its one public entry. */
-export async function answering(): Promise<Answering> {
+export async function answering(audience: 'guests' | 'operator_only' = 'guests'): Promise<Answering> {
   const knowledge = await knowledgeOf();
   const { store } = knowledge;
   const config = baseConfig();
   const provider = createAnswersProvider({
     publicKnowledge: publicKnowledgeFor(store),
+    levelSearch: levelSearchFor(store, audience),
     settings: async () => (await readSettings(store)).document,
   });
   const a: Answering = {

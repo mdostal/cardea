@@ -306,6 +306,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       answers: {
         ...plainAnswers('studio'),
         type: 'incoming-calls',
+        'storage.adapter': 'storage.local',
         'recording.announce': true,
         'adapters.memory': 'memory.builtin',
         'adapters.numbers': 'numbers.alpha',

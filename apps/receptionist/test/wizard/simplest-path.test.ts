@@ -37,6 +37,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'brand',
       'blurb',
       'type',
+      'storage.adapter',
       'adapters.memory',
       'adapters.llm',
       'adapters.calendar',
