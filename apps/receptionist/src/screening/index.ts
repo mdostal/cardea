@@ -1,5 +1,6 @@
 // The receptionist's screening behaviour (s1-screening-policy).
 export {
+  DEFAULT_PERSONA_TONE,
   DEFAULT_QUESTIONS,
   type ForwardTarget,
   numbersOf,
@@ -18,6 +19,17 @@ export {
   type ScreeningGate,
   sanitiseFacts,
 } from './gate.js';
+export {
+  createPitchController,
+  extraNumbersInPitchReply,
+  formatChanceSummary,
+  isPitchReplyAllowed,
+  PITCH_CLOSING_LINE,
+  PITCH_COUNTER_OFFER_LINE,
+  PITCH_DECLINE_LINE,
+  type PitchController,
+  type PitchReplyDecision,
+} from './pitch.js';
 export { createScreeningPolicy, meetingScreeningPolicy, type ScreeningPolicyHandle } from './policy.js';
 export {
   createAnsweringRulesProvider,
@@ -25,6 +37,12 @@ export {
   createScreeningRulesProvider,
   type ScreeningRulesProvider,
 } from './provider.js';
-export { ANSWERING_RULES_VERSION, type AnsweringRules, MEETING_RULES_SUFFIX, RULES_VERSION } from './rules-text.js';
+export {
+  ANSWERING_RULES_VERSION,
+  type AnsweringRules,
+  MEETING_RULES_SUFFIX,
+  RULES_VERSION,
+  SELLERS_RULES_SUFFIX,
+} from './rules-text.js';
 export { type ConfigSource, fileConfigSource } from './source.js';
 export { isStated } from './stated.js';

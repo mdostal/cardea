@@ -1,0 +1,109 @@
+// Code-enforced seller pitch and chance handling (D62, s6-pitch-or-chance).
+// Enforces hard limits outside the model:
+// - at most `sellers.keep_limit` replies kept (default 6), then a polite end with outcome `pitch_kept`;
+// - no number in a pitch reply that is not in `sellers.standing_offer`;
+// - no booking (`select`) offered to a pitch;
+// - no link or attachment opened;
+// - when no standing offer is set, declines politely and invents no offer;
+// - a chance is handed over with a three-line summary through the taken-message path.
+import { type DecisionAction, numbersInText } from '@cardea/conversation';
+import type { CallOutcome, SellersConfig } from '../contracts/index.js';
+import { stripControl } from './config.js';
+
+export const PITCH_CLOSING_LINE =
+  'Thank you for reaching out. We are not able to take this further right now, so I will close our conversation here. Goodbye.';
+
+export const PITCH_DECLINE_LINE =
+  'Thank you for reaching out. We are not looking for new vendors or services at the moment, so I have to decline.';
+
+export const PITCH_COUNTER_OFFER_LINE =
+  'I cannot agree to different terms or name new figures, but I have noted your request and will pass it on to the operator.';
+
+/** Returns any numeric tokens in `reply` that do not appear in `standingOffer`. */
+export function extraNumbersInPitchReply(reply: string, standingOffer?: string): string[] {
+  const allowed = new Set(standingOffer ? numbersInText(standingOffer) : []);
+  return numbersInText(reply).filter((num) => !allowed.has(num));
+}
+
+/** True when `reply` contains no number outside `standingOffer`. */
+export function isPitchReplyAllowed(reply: string, standingOffer?: string): boolean {
+  return extraNumbersInPitchReply(reply, standingOffer).length === 0;
+}
+
+/** Formats a genuine chance handover as a three-line summary for the taken-message path. */
+export function formatChanceSummary(chance: { need: string; date: string; reason: string }): string {
+  const need = stripControl(chance.need);
+  const date = stripControl(chance.date);
+  const reason = stripControl(chance.reason);
+  return [`Need: ${need}`, `Date: ${date}`, `Reason: ${reason}`].join('\n');
+}
+
+export type PitchReplyDecision =
+  | { kind: 'reply'; say: string; repliesKept: number }
+  | { kind: 'refused_extra_number'; say: string; extraNumbers: readonly string[]; repliesKept: number }
+  | { kind: 'take_message'; say: string; note: string; repliesKept: number }
+  | { kind: 'end'; say: string; outcome: Extract<CallOutcome, { kind: 'ended'; why: 'pitch_kept' }> };
+
+export interface PitchController {
+  readonly repliesKept: number;
+  readonly ended: boolean;
+  readonly outcome: CallOutcome | undefined;
+  /** Blocks booking (`select`) on a pitch; other actions pass through. */
+  gateAction(action: DecisionAction): DecisionAction | null;
+  /** Evaluates a proposed reply against hard pitch limits in code. */
+  evaluateReply(reply: string, opts?: { counterOfferRequest?: string }): PitchReplyDecision;
+}
+
+/** Creates a per-conversation pitch controller enforcing `sellers.keep_limit` and standing-offer number rules in code. */
+export function createPitchController(config: SellersConfig): PitchController {
+  let repliesKept = 0;
+  let ended = false;
+  let outcome: CallOutcome | undefined;
+
+  return {
+    get repliesKept() {
+      return repliesKept;
+    },
+    get ended() {
+      return ended;
+    },
+    get outcome() {
+      return outcome;
+    },
+    gateAction(action) {
+      if (action.type === 'select') return null;
+      return action;
+    },
+    evaluateReply(reply, opts) {
+      if (ended || repliesKept >= config.keepLimit) {
+        ended = true;
+        outcome = { kind: 'ended', why: 'pitch_kept' };
+        return { kind: 'end', say: PITCH_CLOSING_LINE, outcome };
+      }
+
+      if (opts?.counterOfferRequest) {
+        repliesKept += 1;
+        const note = stripControl(opts.counterOfferRequest);
+        return { kind: 'take_message', say: PITCH_COUNTER_OFFER_LINE, note, repliesKept };
+      }
+
+      if (!config.standingOffer) {
+        repliesKept += 1;
+        return { kind: 'reply', say: PITCH_DECLINE_LINE, repliesKept };
+      }
+
+      const extraNumbers = extraNumbersInPitchReply(reply, config.standingOffer);
+      repliesKept += 1;
+      if (extraNumbers.length > 0) {
+        return {
+          kind: 'refused_extra_number',
+          say: config.standingOffer,
+          extraNumbers,
+          repliesKept,
+        };
+      }
+
+      return { kind: 'reply', say: reply, repliesKept };
+    },
+  };
+}

@@ -27,6 +27,9 @@ export const MENTION_FIRST_RULES_SUFFIX = '+mention-first/1';
 /** Added to the version when the receptionist may offer free times and book one (`booking.mode`). */
 export const BOOKING_RULES_SUFFIX = '+booking/1';
 
+/** Added to the version when seller pitch/chance handling is enabled (`sellers.*`, D62). */
+export const SELLERS_RULES_SUFFIX = '+sellers/1';
+
 /**
  * What is added to the version in a meeting (j3-meeting-screening): the same rules, opened by
  * `IN_A_MEETING`. Bump it on any change to those lines; a bump of `RULES_VERSION` changes it too.
@@ -129,6 +132,15 @@ const BOOKING = [
   'While there is no such notice, no times are known: say that you cannot see free times right now and take a message.',
 ];
 
+// Seller pitch vs chance handling (D62, s6-pitch-or-chance). Reviewed sentence by sentence in docs/screening.md.
+const SELLERS = [
+  'Compare what the caller says with the pitch signs and fit criteria in the operator settings to tell a sales pitch from a genuine chance.',
+  'When the caller is pitching or selling to the operator: if a standing offer is written in the operator settings, you may state it in the operator\'s own words. If no standing offer is written, decline politely and invent no offer.',
+  'Never state a price, share, percentage, amount or term that is not written in the standing offer. Never agree to any proposal, never offer a booking or meeting, and never open a link or attachment. If the seller accepts the standing offer or makes a counter-offer, pass it to the operator as a taken message.',
+  'Speak well of the operator only from knowledge entries and the operator settings.',
+  'When the caller is a genuine chance (for example naming a concrete need, a date and a reason), hand it over through a taken message with a three-line summary (need, timing, reason).',
+];
+
 const SELECT_ACTION = '{"type": "select", "optionId": string} | ';
 
 /** The lines about actions, with picking an offered time among them. */
@@ -153,6 +165,8 @@ export interface AnsweringRules {
   mentionFirst?: boolean;
   /** `booking.mode` is on and a booking adapter is set up: it may offer free times. */
   booking?: boolean;
+  /** `sellers.*` pitch-vs-chance and standing-offer rules (D62). */
+  sellers?: boolean;
 }
 
 /**
@@ -176,12 +190,14 @@ export function fixedRulesText(
     ? []
     : [...REMEMBERED, answering?.mentionFirst === true ? MENTION_FIRST : WAIT_FOR_THE_CALLER];
   const booking = answering?.booking === true && !inMeeting;
+  const sellers = answering?.sellers === true && !inMeeting;
   const actions = hasTargets ? WITH_TARGETS : MESSAGE_ONLY;
   return [
     `Rules version: ${version}`,
     ...(inMeeting ? IN_A_MEETING : ON_A_CALL),
     ...common,
     ...remembered,
+    ...(sellers ? SELLERS : []),
     ...(booking ? BOOKING : []),
     ...(booking ? withSelect(actions) : actions),
   ].join('\n');
@@ -209,6 +225,12 @@ export function operatorBlockText(config: ScreeningConfig): string {
   ];
   if (config.forwardTargets.length > 0) {
     lines.push('Targets (id: label):', ...config.forwardTargets.map((t) => `- ${t.id}: ${t.label}`));
+  }
+  if (config.sellers) {
+    lines.push('Pitch signs:', ...list(config.sellers.signs));
+    if (config.sellers.standingOffer) {
+      lines.push(`Standing offer: ${config.sellers.standingOffer}`);
+    }
   }
   lines.push(OPERATOR_BLOCK_END);
   // Operator text is one line per field already; this keeps a delimiter typed into a field from closing the block.
