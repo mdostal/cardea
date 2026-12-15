@@ -1,0 +1,155 @@
+// D4.22 — Given a request without an address, When the operator approves it in the UI,
+// Then they are asked for one and it is booked once. Also checks refuse, cancel, the `booking`
+// state notice, and that caller text is rendered as text, never HTML.
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { createOperationsClient } from '../src/api/client';
+import type { BookingRow, Untrusted } from '../src/api/operations';
+import { createMemorySession } from '../src/api/session';
+import { MEETINGS_PATH, Meetings } from '../src/screens/Meetings';
+import { fakeServices } from './support/render';
+import { renderScreen } from './support/screens';
+
+interface FakeBooking {
+  row: BookingRow;
+  name: string;
+  email?: string;
+  note?: string;
+}
+
+function bookingRow(id: string, state: BookingRow['state'] = 'requested'): BookingRow {
+  return {
+    id,
+    event_type_id: '101',
+    slot_start: '2026-12-18T14:00:00.000Z',
+    slot_end: '2026-12-18T14:30:00.000Z',
+    state,
+    provider_booking_id: state === 'booked' ? 'prov-1' : null,
+    attendee_time_zone: 'UTC',
+    created_at: '2026-12-15T10:00:00.000Z',
+    updated_at: '2026-12-15T10:00:00.000Z',
+  };
+}
+
+function fakeBookingServer(initial: FakeBooking[]) {
+  const bookings = initial.map((b) => ({ ...b, row: { ...b.row } }));
+  const calls: Array<{ op: string; input: Record<string, unknown> }> = [];
+  const outside = (text: string) => ({ text, source: 'party' as const, truncated: false });
+
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const op = url.split('/api/v1/operations/')[1] ?? '';
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    calls.push({ op, input: body });
+
+    if (op === 'meetings.list') {
+      return json(200, { ok: true, data: { meetings: [] }, untrusted: {} });
+    }
+    if (op === 'booking.list') {
+      const untrusted: Untrusted = {};
+      bookings.forEach((b, i) => {
+        untrusted[`bookings[${i}].attendee_name`] = outside(b.name);
+        if (b.email) untrusted[`bookings[${i}].attendee_email`] = outside(b.email);
+        if (b.note) untrusted[`bookings[${i}].note`] = outside(b.note);
+      });
+      return json(200, { ok: true, data: { bookings: bookings.map((b) => b.row) }, untrusted });
+    }
+    if (op === 'booking.approve') {
+      const target = bookings.find((b) => b.row.id === body.id);
+      if (!target) return json(404, { ok: false, error: { code: 'not_found', message: 'Not found' } });
+      if (typeof body.email === 'string') target.email = body.email;
+      target.row = { ...target.row, state: 'booked', provider_booking_id: 'prov-booked-1' };
+      return json(200, { ok: true, data: { booking: target.row }, untrusted: {} });
+    }
+    if (op === 'booking.refuse') {
+      const target = bookings.find((b) => b.row.id === body.id);
+      if (!target) return json(404, { ok: false, error: { code: 'not_found', message: 'Not found' } });
+      target.row = { ...target.row, state: 'refused' };
+      return json(200, { ok: true, data: { booking: target.row }, untrusted: {} });
+    }
+    if (op === 'booking.cancel') {
+      const target = bookings.find((b) => b.row.id === body.id);
+      if (!target) return json(404, { ok: false, error: { code: 'not_found', message: 'Not found' } });
+      target.row = { ...target.row, state: 'cancelled' };
+      return json(200, { ok: true, data: { booking: target.row }, untrusted: {} });
+    }
+    return json(404, { ok: false, error: { code: 'not_found', message: `unknown ${op}` } });
+  };
+
+  const client = createOperationsClient({
+    session: createMemorySession('tok-test'),
+    fetch: fetchImpl,
+  });
+
+  return { client, calls };
+}
+
+describe('D4.22 booking requests in the operator UI', () => {
+  it('asks for an email address when approving a request without one and books it once', async () => {
+    const server = fakeBookingServer([
+      { row: bookingRow('bk-1', 'requested'), name: 'Alex Example', note: 'Website redesign' },
+    ]);
+    const services = fakeServices({ client: server.client });
+    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-1"]');
+      if (!el) throw new Error('waiting for booking card');
+      return el;
+    });
+
+    // Clicking Approve without an email asks for an address instead of calling booking.approve yet.
+    fireEvent.click(within(card).getByRole('button', { name: 'Approve' }));
+    expect(server.calls.filter((c) => c.op === 'booking.approve')).toHaveLength(0);
+
+    const emailField = within(card).getByLabelText('Email address');
+    fireEvent.change(emailField, { target: { value: 'alex@example.com' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Confirm approval' }));
+
+    await waitFor(() => {
+      expect(document.querySelector<HTMLElement>('[data-booking="bk-1"]')?.dataset.state).toBe('booked');
+    });
+
+    const approvals = server.calls.filter((c) => c.op === 'booking.approve');
+    expect(approvals).toHaveLength(1);
+    expect(approvals[0]!.input).toEqual({ slug: 'front-desk', id: 'bk-1', email: 'alex@example.com' });
+  });
+
+  it('shows a clear line for state booking, supports refuse and cancel, and renders caller text as text', async () => {
+    const server = fakeBookingServer([
+      { row: bookingRow('bk-uncertain', 'booking'), name: '<img src=x onerror=alert(1)>' },
+      { row: bookingRow('bk-booked', 'booked'), name: 'Sam Example', email: 'sam@example.com' },
+    ]);
+    const services = fakeServices({ client: server.client });
+    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+
+    const uncertainCard = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]');
+      if (!el) throw new Error('waiting for uncertain booking card');
+      return el;
+    });
+
+    // Clear line for state `booking`, and caller text rendered as text, never HTML.
+    expect(uncertainCard.textContent).toContain('not known whether the provider booked it');
+    expect(uncertainCard.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(uncertainCard.querySelector('img')).toBeNull();
+
+    // Refuse clears the uncertain booking.
+    fireEvent.click(within(uncertainCard).getByRole('button', { name: 'Refuse' }));
+    await waitFor(() => {
+      expect(document.querySelector<HTMLElement>('[data-booking="bk-uncertain"]')?.dataset.state).toBe('refused');
+    });
+
+    // Cancel cancels a booked appointment.
+    const bookedCard = document.querySelector<HTMLElement>('[data-booking="bk-booked"]')!;
+    fireEvent.click(within(bookedCard).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(document.querySelector<HTMLElement>('[data-booking="bk-booked"]')?.dataset.state).toBe('cancelled');
+    });
+
+    expect(screen.getByText('Booking cancelled.')).toBeTruthy();
+  });
+});

@@ -11,6 +11,7 @@ import { useSelection, useServices } from '../app/services';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { StatusLine, type Tone } from '../components/StatusLine';
+import { BookingsSection } from '../meetings/BookingsSection';
 import { JoinForm } from '../meetings/JoinForm';
 import { type MeetingAct, MeetingCard } from '../meetings/MeetingCard';
 import { OPENED, openMeeting } from '../meetings/open';
@@ -180,6 +181,7 @@ function ReceptionistMeetings({ slug }: { slug: string }) {
           Invite the address of this receptionist to a meeting, or have it join one below.
         </EmptyState>
       ) : null}
+      <BookingsSection slug={slug} />
       {list && list.meetings.length > 0
         ? inSections(list.meetings).map((section) =>
             section.rows.length === 0 && section.id !== 'held' ? null : (

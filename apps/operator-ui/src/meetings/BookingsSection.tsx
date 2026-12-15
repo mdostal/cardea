@@ -1,0 +1,253 @@
+// Booking requests and Cardea-made bookings shown beside held meetings on the Meetings screen.
+// Every action runs through the existing `booking.*` operations; caller text is always rendered as
+// marked text via `UntrustedText`, never HTML.
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type BookingRow, type BookingState, type Untrusted, untrustedAt } from '../api/operations';
+import { useServices } from '../app/services';
+import { Button } from '../components/Button';
+import { StatusLine, type Tone } from '../components/StatusLine';
+import { UntrustedText } from '../components/UntrustedText';
+import { MAX_PAGE, when } from '../records/text';
+import { refusal } from './text';
+
+const STATE_TONES: Record<BookingState, Tone> = {
+  requested: 'warn',
+  booking: 'warn',
+  booked: 'ok',
+  refused: 'info',
+  cancelled: 'info',
+  failed: 'bad',
+};
+
+const STATE_TEXT: Record<BookingState, string> = {
+  requested: 'Requested',
+  booking: 'Booking — not known whether the provider booked it. Check your calendar, then refuse to clear.',
+  booked: 'Booked',
+  refused: 'Refused',
+  cancelled: 'Cancelled',
+  failed: 'Failed',
+};
+
+const CALLER_FIELDS = [
+  ['attendee_name', 'Caller name, untrusted data'],
+  ['attendee_email', 'Caller email, untrusted data'],
+  ['note', 'Booking note, untrusted data'],
+] as const;
+
+interface BookingListState {
+  bookings: readonly BookingRow[];
+  untrusted: Untrusted;
+}
+
+export function BookingsSection({ slug }: { slug: string }) {
+  const { client } = useServices();
+  const [list, setList] = useState<BookingListState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ tone: Tone; text: string } | null>(null);
+  const [askingEmailFor, setAskingEmailFor] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState('');
+  const latest = useRef(0);
+  const running = useRef(false);
+  const emailFieldId = useId();
+
+  const reload = useCallback(async () => {
+    const mine = ++latest.current;
+    try {
+      const result = await client.call('booking.list', { slug, limit: MAX_PAGE });
+      if (mine !== latest.current || result.kind !== 'done') return;
+      setList({ bookings: result.data.bookings, untrusted: result.untrusted });
+    } catch {
+      // Keep quiet if booking operations are unavailable on this listener.
+    }
+  }, [client, slug]);
+
+  useEffect(() => {
+    setList(null);
+    setSaid(null);
+    setAskingEmailFor(null);
+    setEmailInput('');
+    void reload();
+    const again = () => void reload();
+    const visible = () => {
+      if (document.visibilityState !== 'hidden') again();
+    };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      latest.current++;
+      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [reload]);
+
+  const run = async (work: () => Promise<{ tone: Tone; text: string }>) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setSaid(null);
+    try {
+      setSaid(await work());
+      await reload();
+    } catch (error) {
+      setSaid({ tone: 'warn', text: refusal(error) });
+      void reload();
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+
+  const approve = (id: string, email?: string) =>
+    void run(async () => {
+      await client.call('booking.approve', email ? { slug, id, email } : { slug, id });
+      setAskingEmailFor(null);
+      setEmailInput('');
+      return { tone: 'ok', text: 'Booking approved and scheduled.' };
+    });
+
+  const refuse = (id: string) =>
+    void run(async () => {
+      await client.call('booking.refuse', { slug, id });
+      if (askingEmailFor === id) setAskingEmailFor(null);
+      return { tone: 'ok', text: 'Booking request refused.' };
+    });
+
+  const cancel = (id: string) =>
+    void run(async () => {
+      await client.call('booking.cancel', { slug, id });
+      return { tone: 'ok', text: 'Booking cancelled.' };
+    });
+
+  const submitEmail = (event: FormEvent, id: string) => {
+    event.preventDefault();
+    const trimmed = emailInput.trim();
+    if (!trimmed || busy) return;
+    approve(id, trimmed);
+  };
+
+  if (!list || list.bookings.length === 0) return null;
+
+  return (
+    <section className="card" aria-labelledby="bookings-heading">
+      <h2 id="bookings-heading">
+        Booking requests <span className="small">{list.bookings.length}</span>
+      </h2>
+      {said ? <StatusLine tone={said.tone}>{said.text}</StatusLine> : null}
+      <ul className="meetings" aria-labelledby="bookings-heading">
+        {list.bookings.map((booking, index) => {
+          const at = `bookings[${index}]`;
+          const hasEmail = Boolean(untrustedAt(list.untrusted, `${at}.attendee_email`)?.text.trim());
+          const asking = askingEmailFor === booking.id;
+          return (
+            <li key={booking.id} className="meeting" data-booking={booking.id} data-state={booking.state}>
+              <p className="meeting-h">
+                <time dateTime={booking.slot_start}>{when(booking.slot_start)}</time>
+                <span className="small muted">{booking.attendee_time_zone}</span>
+              </p>
+              <div className="meeting-state">
+                <StatusLine still tone={STATE_TONES[booking.state] ?? 'info'}>
+                  {STATE_TEXT[booking.state]}
+                </StatusLine>
+              </div>
+              {CALLER_FIELDS.map(([field, label]) => {
+                const value = untrustedAt(list.untrusted, `${at}.${field}`);
+                return value ? (
+                  <UntrustedText
+                    key={field}
+                    inline
+                    text={value.text}
+                    source="party"
+                    truncated={value.truncated}
+                    label={label}
+                  />
+                ) : null;
+              })}
+              {asking ? (
+                <form className="booking-email-form" onSubmit={(e) => submitEmail(e, booking.id)}>
+                  <label htmlFor={`${emailFieldId}-${booking.id}`}>
+                    Email address
+                    <input
+                      id={`${emailFieldId}-${booking.id}`}
+                      type="email"
+                      required
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="caller@example.com"
+                    />
+                  </label>
+                  <div className="meeting-actions">
+                    <Button type="submit" variant="primary" aria-disabled={busy}>
+                      Confirm approval
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setAskingEmailFor(null);
+                        setEmailInput('');
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="meeting-actions">
+                  {booking.state === 'requested' ? (
+                    <>
+                      <Button
+                        variant="primary"
+                        aria-disabled={busy}
+                        onClick={() => {
+                          if (busy) return;
+                          if (hasEmail) approve(booking.id);
+                          else {
+                            setAskingEmailFor(booking.id);
+                            setEmailInput('');
+                          }
+                        }}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        aria-disabled={busy}
+                        onClick={() => {
+                          if (!busy) refuse(booking.id);
+                        }}
+                      >
+                        Refuse
+                      </Button>
+                    </>
+                  ) : null}
+                  {booking.state === 'booking' ? (
+                    <Button
+                      variant="secondary"
+                      aria-disabled={busy}
+                      onClick={() => {
+                        if (!busy) refuse(booking.id);
+                      }}
+                    >
+                      Refuse
+                    </Button>
+                  ) : null}
+                  {booking.state === 'booked' ? (
+                    <Button
+                      variant="danger"
+                      aria-disabled={busy}
+                      onClick={() => {
+                        if (!busy) cancel(booking.id);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
