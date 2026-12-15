@@ -15,6 +15,7 @@ import {
   callsListOperation,
   callsShowOperation,
 } from '../../../receptionist/src/operations/ops/calls.ts';
+import { callsReviewsOperation } from '../../../receptionist/src/operations/ops/calls-review.ts';
 import {
   messagesListOperation,
   messagesMarkReadOperation,
@@ -48,6 +49,7 @@ const SCREEN_OPERATIONS = {
   callsListOperation,
   callsShowOperation,
   callsCompareOperation,
+  callsReviewsOperation,
   messagesListOperation,
   messagesShowOperation,
   messagesMarkReadOperation,
@@ -59,6 +61,7 @@ const USED = [
   'calls.list',
   'calls.show',
   'calls.compare',
+  'calls.reviews',
   'messages.list',
   'messages.show',
   'messages.mark_read',
@@ -104,6 +107,7 @@ function recordingHandlers(log: Exchange[]): Handlers {
       ),
     'calls.list': () => done({ calls: ROWS }),
     'calls.show': () => done({ call: RECORD }, CALL_UNTRUSTED),
+    'calls.reviews': () => done({ reviews: [] }),
     'messages.list': () => done({ messages: MESSAGES }, MESSAGES_UNTRUSTED),
     'messages.show': () =>
       done(
