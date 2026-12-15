@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { googleLlm } from '../../src/adapters/index.js';
 import { llmOverModel } from '../../src/adapters/llm/ai-sdk.js';
+import { googleSettingsSchema } from '../../src/adapters/llm/google.js';
 import { readOperatorToken } from '../../src/home/token.js';
 import { fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 import { mockModel } from '../support/mock-model.js';
@@ -21,7 +22,7 @@ describe('stored call model_id (PANT-2604)', () => {
     const fakeGoogle = {
       ...googleLlm,
       create: async (_scope: unknown, settings: unknown) => {
-        const { model } = googleLlm.settingsSchema.parse(settings);
+        const { model } = googleSettingsSchema.parse(settings);
         return llmOverModel(
           'google',
           model,
