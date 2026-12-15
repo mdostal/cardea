@@ -1,7 +1,7 @@
 id: s9-character-states
 epic: cardea-s9-character
 title: The character shows what the conversation is doing
-status: pending
+status: in_review
 complexity: medium
 methodology: bdd
 depends_on:

@@ -1252,3 +1252,26 @@ textarea.field {
 .shell:has(.takeover) .call-alert:not(.meeting-alert) > :not(p) {
   display: none;
 }
+
+.character-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+.character-card {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.character-card h2 {
+  text-transform: capitalize;
+}
+.character-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--color-raised);
+}

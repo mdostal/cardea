@@ -20,6 +20,8 @@ export type BrowserAccess = 'run' | 'request';
 
 export const BROWSER_OPERATIONS: Readonly<Record<string, BrowserAccess>> = {
   // The shell: the receptionist switcher, the approvals badge and screen, and the devices page.
+  'character.gallery': 'run',
+  'character.place': 'request',
   'receptionist.list': 'run',
   'approvals.list': 'run',
   'ui.sessions.list': 'run',

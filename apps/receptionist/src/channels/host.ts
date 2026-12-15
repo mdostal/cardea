@@ -110,8 +110,9 @@ export interface ConversationHostDeps {
    * stop recording.
    */
   wrapEngine?(host: ConversationHost): ConversationHost;
+  onSignal?(sessionId: string, signal: 'refused' | 'ask_again' | 'booked'): void;
   /** Optional booking session factory for offering free times and booking on a call or chat. */
-  booking?(info: { contact: ContactRef }): Promise<BookingSession | undefined>;
+  booking?(info: { contact: ContactRef; sessionId: string }): Promise<BookingSession | undefined>;
   /**
    * The keypad side of linking a chat account to a phone (channels/pairing-filter.ts), for a session on a
    * call. It sits between the recording and the conversation: what it says is in the transcript, and
@@ -227,7 +228,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
               return parts;
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
-      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact }) : undefined;
+      const bookingSession = mode === 'screen' ? await deps.booking?.({ contact, sessionId }) : undefined;
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
@@ -276,6 +277,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       const calls = createCallHost({
         engine: {
           rules,
+          onSignal: (signal) => deps.onSignal?.(sessionId, signal),
           limits: deps.limits,
           llm: recording ? recording.llm(llm) : llm,
           guard,

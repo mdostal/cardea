@@ -9,11 +9,14 @@ import { CONTACT, rig } from './helpers.js';
 describe('carrier speech session', () => {
   it('prompt in, text out', async () => {
     const { call } = rig();
-    const { relay, conversation } = await call(scriptedModel(['Hello, this is the front desk.', 'Sure, one moment.']));
+    const { relay, conversation, events } = await call(
+      scriptedModel(['Hello, this is the front desk.', 'Sure, one moment.']),
+    );
 
     // A partial prompt starts no turn; the final one does.
     relay.say('I would like', { last: false });
     await settle();
+    expect(events).toEqual([{ type: 'speech', speaker: 'caller' }]);
     expect(conversation.turns).toHaveLength(0);
 
     relay.say('I would like to book a time.');

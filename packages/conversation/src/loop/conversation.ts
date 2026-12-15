@@ -129,6 +129,8 @@ export interface ConversationConfig {
    * line, or without this hook, the turned-down forward becomes a message as before.
    */
   askBeforeForward?: (state: Readonly<ConversationState>) => string | undefined;
+  /** Structured turn outcomes, without model or party text. */
+  onSignal?: (signal: 'refused' | 'ask_again') => void;
   /**
    * The application's own note on where the conversation stands, added to every model call as a
    * `system_notice` part. It must hold no text the other party stated: a notice is the engine's or
@@ -466,6 +468,7 @@ export async function createConversation(
     if (monitorVerdict) {
       const closes = closing(monitorVerdict);
       if (closes) return yield* close(closes.line, closes.action, 'guard', monitorVerdict);
+      cfg.onSignal?.('refused');
       return yield* say(lines.refusal);
     }
 
@@ -588,6 +591,7 @@ export async function createConversation(
         } else {
           const closes = closing(guarded);
           if (closes) return yield* close(closes.line, closes.action, 'guard', guarded);
+          cfg.onSignal?.('refused');
           text = lines.refusal; // A refused reply is replaced, and its action is dropped.
           action = null;
         }
@@ -605,6 +609,7 @@ export async function createConversation(
     } else if (decision.action?.type === 'select' && action?.type === 'take_message') {
       const ask = cfg.askBeforeForward?.(state());
       if (ask !== undefined) {
+        cfg.onSignal?.('ask_again');
         text = ask;
         action = null;
       } else if (lines.notForwarded !== undefined) {
@@ -626,6 +631,7 @@ export async function createConversation(
     if (decision.action?.type === 'forward' && action?.type === 'take_message') {
       const ask = allowed.has(decision.action.targetId) ? cfg.askBeforeForward?.(state()) : undefined;
       if (ask !== undefined) {
+        cfg.onSignal?.('ask_again');
         text = ask;
         action = null;
       } else if (lines.notForwarded !== undefined) {

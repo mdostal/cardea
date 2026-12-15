@@ -3,8 +3,10 @@
 // fans out synchronously, then returns; nothing is awaited, so a subscriber
 // can never delay or fail a turn. One receptionist's subscribers never see
 // another's events (D10).
+
 import { EventEmitter } from 'node:events';
 import type { Clock } from '@cardea/conversation';
+import { characterPublisher } from '../character/states.js';
 import {
   type ConversationEvent,
   ConversationEventSchema,
@@ -56,7 +58,7 @@ const scopeKey = (scopeId: string) => `scope:${scopeId}`;
 const meetingKey = (scopeId: string) => `meeting:${scopeId}`;
 
 /** Builds the default bus. `clock` stamps `at`; tests pass a fake. */
-export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
+export function createEventBus(opts: { clock: Clock; characterHoldMs?: number }): ConversationEventBus {
   const emitter = new EventEmitter({ captureRejections: false });
   emitter.setMaxListeners(0);
   const seqs = new Map<string, number>();
@@ -80,7 +82,13 @@ export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
       }
     };
 
-  return {
+  const character =
+    opts.characterHoldMs === undefined
+      ? undefined
+      : characterPublisher(opts.characterHoldMs, (ref, state) => {
+          emitSafely(bus, { ...ref, type: 'character.state', data: { state } });
+        });
+  const bus: ConversationEventBus = {
     publish(input) {
       const seq = (seqs.get(input.scopeId) ?? 0) + 1;
       const candidate = { ...input, seq, at: new Date(opts.clock.now()).toISOString() };
@@ -89,8 +97,13 @@ export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
         counters.rejected += 1;
         throw new Error(`invalid ${input.type} event: ${parsed.error.issues.map((i) => i.path.join('.')).join(', ')}`);
       }
-      seqs.set(input.scopeId, seq);
       const event = parsed.data as unknown as ConversationEvent;
+      // Keep goodbye inside the journal, before the terminal frame closes it.
+      if (event.type === 'session.ended') {
+        character?.(event);
+        event.seq = (seqs.get(input.scopeId) ?? 0) + 1;
+      }
+      seqs.set(input.scopeId, event.seq);
       if (event.type === 'session.started') {
         sessions.set(event.sessionId, { scopeId: event.scopeId, sessionId: event.sessionId, channel: event.channel });
       }
@@ -98,6 +111,7 @@ export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
       emitter.emit(scopeKey(event.scopeId), event);
       emitter.emit(ALL, event);
       if (event.type === 'session.ended') sessions.delete(event.sessionId);
+      else character?.(event);
       return event;
     },
     subscribe(filter, fn) {
@@ -140,6 +154,7 @@ export function createEventBus(opts: { clock: Clock }): ConversationEventBus {
     session: (sessionId) => sessions.get(sessionId),
     stats: () => ({ ...counters }),
   };
+  return bus;
 }
 
 /**

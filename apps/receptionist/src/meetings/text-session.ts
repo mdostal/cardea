@@ -58,6 +58,7 @@ export interface TextSessionDeps {
   finish?(how: EndHow | undefined): Promise<CallOutcome>;
   /** A line was spoken to close the conversation, outside a turn. */
   onSaid?(line: string): void;
+  onSpeech?(sessionId: string, speaker: 'caller' | 'agent' | 'none'): void;
 }
 
 export interface TextSession {
@@ -106,9 +107,11 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
       if (gone) return;
       speaking = opts.whole === true ? 'whole' : 'line';
       try {
+        deps.onSpeech?.(current.sessionId, 'agent');
         await media.speak(text);
       } finally {
         speaking = undefined;
+        if (!queue.length) deps.onSpeech?.(current.sessionId, 'none');
       }
     });
     mouth = said.catch(() => {});
@@ -119,6 +122,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     if (deaf || stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
     if (text.length === 0) return;
+    deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
     if (speaking === 'line') media.interrupt();
     queue.push({ text, ...(utterance.speaker === undefined ? {} : { speaker: utterance.speaker }) });

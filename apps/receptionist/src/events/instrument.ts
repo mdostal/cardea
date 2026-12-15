@@ -276,6 +276,15 @@ export function runtimeEventSink(
     const session = typeof ref === 'string' ? bus.session(ref) : ref;
     if (session) {
       switch (e.type) {
+        case 'speech':
+          emitSafely(bus, {
+            ...session,
+            type: 'runtime.signal',
+            data: {
+              signal: e.speaker === 'none' ? 'silence' : e.speaker === 'agent' ? 'agent_speaking' : 'caller_speaking',
+            },
+          });
+          break;
         case 'first_audio':
           emitSafely(bus, { ...session, type: 'runtime.signal', data: { signal: e.type, ms: Math.max(0, e.atMs) } });
           break;

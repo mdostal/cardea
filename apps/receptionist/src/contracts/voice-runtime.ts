@@ -19,6 +19,7 @@ export interface RuntimeCapabilities {
 
 /** What a runtime reports about a session. `heardText` is what the caller said: untrusted data. */
 export type RuntimeEvent =
+  | { type: 'speech'; speaker: 'agent' | 'caller' | 'none' }
   | { type: 'first_audio'; atMs: number }
   | { type: 'barge_in'; heardText?: string }
   | { type: 'silence'; ms: number }

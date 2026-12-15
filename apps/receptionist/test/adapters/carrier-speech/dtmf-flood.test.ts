@@ -35,7 +35,10 @@ describe('carrier speech dtmf limit', () => {
     ]);
     expect(relay.sent.filter((m) => m.type === 'end')).toHaveLength(1);
     expect(relay.closeCode).toBe(1000);
-    expect(events).toEqual([{ type: 'ended', by: 'engine' }]);
+    expect(events).toEqual([
+      { type: 'speech', speaker: 'none' },
+      { type: 'ended', by: 'engine' },
+    ]);
 
     // No state corrupted: the tripping presses never became turns, the session is gone and its timer cleared.
     expect(conversation.turns).toHaveLength(limit * 2);
