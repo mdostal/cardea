@@ -52,6 +52,7 @@ export type {
   RouteHandlers,
 } from './public-routes.js';
 export {
+  type CharacterPersonaConfig,
   type ScreeningConfig,
   type ScreeningPolicy,
   SELLERS_DEFAULT_SIGNS,
