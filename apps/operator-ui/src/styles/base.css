@@ -1269,6 +1269,7 @@ textarea.field {
 .character-card h2 {
   text-transform: capitalize;
 }
+.character-card .colour-preview,
 .character-card img {
   width: 100%;
   aspect-ratio: 1;

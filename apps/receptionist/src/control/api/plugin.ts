@@ -183,7 +183,7 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
                 if (op.name === 'character.gallery' && request.headers.accept === 'image/*') {
                   const { preview } = parsed as { preview: string | null };
                   const mime = preview?.match(/^data:(image\/(?:png|jpeg|webp));base64,/)?.[1];
-                  if (!preview || !mime) return reply.code(404).send();
+                  if (!preview || !mime) return (reply as FastifyReply).code(404).send();
                   return reply
                     .header('x-content-type-options', 'nosniff')
                     .type(mime)

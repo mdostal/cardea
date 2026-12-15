@@ -123,3 +123,14 @@ describe('UI.25 operations client', () => {
     expect(result).toEqual({ kind: 'pending_approval', approval, untrusted: {} });
   });
 });
+
+it('loads character bytes with the session bearer and refuses non-image responses', async () => {
+  const { fetch, seen } = fakeFetch([new Response('png', { headers: { 'content-type': 'image/png' } }), json(200, {})]);
+  const client = createOperationsClient({ session: createMemorySession(TOKEN), fetch });
+  const load = () => client.characterImage('studio', 'hero', new AbortController().signal);
+  expect(await load()).toBe('data:image/png;base64,cG5n');
+  expect(seen[0]?.url).toBe('/api/v1/operations/character.gallery');
+  expect(seen[0]?.headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+  expect(seen[0]?.headers.get('accept')).toBe('image/*');
+  await expect(load()).rejects.toMatchObject({ code: 'bad_response' });
+});
