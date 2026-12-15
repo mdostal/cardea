@@ -739,36 +739,27 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'sellers.signs.add': {
     allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
-    parse: (value) => {
+    parse: (value, document) => {
       const trimmed = value.trim();
       if (trimmed.length < 1 || trimmed.length > SELLERS_SIGN_MAX || /[\p{Cc}]/u.test(trimmed)) return INVALID;
-      return trimmed;
+      const current = sellersOf(document).signs;
+      if (current.includes(trimmed)) return current;
+      return current.length >= SELLERS_SIGNS_MAX ? INVALID : [...current, trimmed];
     },
     read: (document) => sellersOf(document).signs,
-    write: (document, value) => {
-      const current = [...sellersOf(document).signs];
-      if (current.includes(value)) return document;
-      if (current.length >= SELLERS_SIGNS_MAX) {
-        throw new SettingsError(`sellers.signs holds at most ${SELLERS_SIGNS_MAX} signs`);
-      }
-      return { ...document, sellers: { ...document.sellers, signs: [...current, value] } };
-    },
-    equals: (current, value) => (current as readonly string[]).includes(value),
-  } satisfies Settable<string>,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, signs: [...value] } }),
+  } satisfies Settable<readonly string[]>,
   'sellers.signs.remove': {
     allowed: 'an existing pitch sign',
-    parse: (value) => {
+    parse: (value, document) => {
       const trimmed = value.trim();
-      return trimmed.length >= 1 ? trimmed : INVALID;
+      if (trimmed.length < 1) return INVALID;
+      const current = sellersOf(document).signs;
+      return current.filter((s) => s !== trimmed);
     },
     read: (document) => sellersOf(document).signs,
-    write: (document, value) => {
-      const current = [...sellersOf(document).signs];
-      const next = current.filter((s) => s !== value);
-      return { ...document, sellers: { ...document.sellers, signs: next } };
-    },
-    equals: (current, value) => !(current as readonly string[]).includes(value),
-  } satisfies Settable<string>,
+    write: (document, value) => ({ ...document, sellers: { ...document.sellers, signs: [...value] } }),
+  } satisfies Settable<readonly string[]>,
   'sellers.standing_offer': {
     allowed: `the operator's standing offer (at most ${SELLERS_STANDING_OFFER_MAX} characters, or empty/none to clear)`,
     parse: (value) => {

@@ -42,7 +42,7 @@ export type PitchReplyDecision =
   | { kind: 'reply'; say: string; repliesKept: number }
   | { kind: 'refused_extra_number'; say: string; extraNumbers: readonly string[]; repliesKept: number }
   | { kind: 'take_message'; say: string; note: string; repliesKept: number }
-  | { kind: 'end'; say: string; outcome: Extract<CallOutcome, { kind: 'ended'; why: 'pitch_kept' }> };
+  | { kind: 'end'; say: string; outcome: { kind: 'ended'; why: 'pitch_kept' } };
 
 export interface PitchController {
   readonly repliesKept: number;
@@ -77,8 +77,9 @@ export function createPitchController(config: SellersConfig): PitchController {
     evaluateReply(reply, opts) {
       if (ended || repliesKept >= config.keepLimit) {
         ended = true;
-        outcome = { kind: 'ended', why: 'pitch_kept' };
-        return { kind: 'end', say: PITCH_CLOSING_LINE, outcome };
+        const keptOutcome: { kind: 'ended'; why: 'pitch_kept' } = { kind: 'ended', why: 'pitch_kept' };
+        outcome = keptOutcome;
+        return { kind: 'end', say: PITCH_CLOSING_LINE, outcome: keptOutcome };
       }
 
       if (opts?.counterOfferRequest) {

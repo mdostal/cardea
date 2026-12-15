@@ -50,7 +50,7 @@ export type {
   RoutedAdapterInstance,
   RouteHandlers,
 } from './public-routes.js';
-export type { ScreeningConfig, ScreeningPolicy } from './screening.js';
+export type { ScreeningConfig, ScreeningPolicy, SellersConfig } from './screening.js';
 export {
   LANGUAGE_CODE,
   TRANSLATION_CAPABILITY,
