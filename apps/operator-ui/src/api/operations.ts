@@ -133,6 +133,7 @@ export interface WizardFieldView {
 }
 
 export interface WizardStepView {
+  choiceIndex?: number;
   skipField?: string;
   id: string;
   title: string;

@@ -10,6 +10,7 @@ it('S11.06 counts choices, skips their fields and drops a discarded branch after
   const user = userEvent.setup();
   const choices = ['Phone provider', 'Where it runs', 'Integrations', 'Character'].map((title, i) => ({
     id: String(i),
+    choiceIndex: i,
     title,
     skipField: `choice${i}.skip`,
     fields: [
@@ -18,6 +19,7 @@ it('S11.06 counts choices, skips their fields and drops a discarded branch after
   }));
   const detail = {
     id: 'detail',
+    choiceIndex: 0,
     title: 'Provider details',
     fields: [{ name: 'provider', label: 'Provider', kind: 'text' as const, required: false }],
   };

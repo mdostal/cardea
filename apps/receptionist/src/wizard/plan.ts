@@ -80,6 +80,7 @@ export interface CoreWizardStep extends Omit<WizardStep, 'fields'> {
 /** One step of a built plan: data only, with every field under its key in the answers document. */
 export interface PlanStep {
   skipField?: string;
+  choiceIndex?: number;
   id: string;
   title: string;
   help?: string;
@@ -330,7 +331,8 @@ function resolve(
           })
         : rawAdapters;
     const group = groups[groupId];
-    const phoneAdapter = phonePath[ask.capability];
+    // In settings there is no reach question to choose the carrier on the operator's behalf.
+    const phoneAdapter = only === undefined ? phonePath[ask.capability] : undefined;
     group.choices.push(
       choiceStep(
         ask,
@@ -462,7 +464,9 @@ function resolve(
     const header = coreStep(choiceHeader(choice));
     header.view.skipField = `${choice.id}.skip`;
     header.view.title = `${index + 1} / ${SETUP_CHOICES.length} · ${choice.title}`;
-    return skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
+    const section = skipped(choice.id) ? [header] : [header, ...sections[choice.id]];
+    for (const step of section) step.view.choiceIndex = index;
+    return section;
   });
   return {
     steps: [
