@@ -2,6 +2,7 @@
 // like a person, acknowledge, vary the wording, friendliness changes nothing, say no plainly and offer what is
 // allowed); `chattiness` changes only the one small-talk line, and with it the version and the hash. The
 // character's chattiness applies only while the receptionist sets none of its own (D65).
+import { readFileSync } from 'node:fs';
 import { rulesHash } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { CharacterManifestSchema } from '../../src/character/format.js';
@@ -83,6 +84,11 @@ describe('PANT-2720 warm, never a pushover: the rules text', () => {
     expect(meeting.version.endsWith(CHATTINESS_RULES_SUFFIX.brief)).toBe(true);
     expect(meeting.rules().text).toContain(mannerText('brief').at(-1));
     expect(rulesHash(meeting.rules())).toBe(meeting.rulesHash);
+  });
+
+  it('docs/screening.md quotes the lines that hold the line, word for word', () => {
+    const doc = readFileSync(new URL('../../../../docs/screening.md', import.meta.url), 'utf8');
+    for (const line of mannerText('normal').slice(0, -1)) expect(doc).toContain(line);
   });
 
   it('the character sets the manner when the receptionist sets none; the receptionist wins (D65)', () => {
