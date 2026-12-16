@@ -28,7 +28,7 @@ import { secretsEnv, snapshot } from './setup-support.js';
 const BOOKING_WIZARD = ['settings', 'wizard', SLUG, 'booking'];
 const CLIENT_SECRET = 'example-client-secret';
 const REFRESH = 'example-concierge-refresh-token';
-const CREATED = 'cardea-studio-0001@group.calendar.google.com';
+const CREATED = 'cardea-studio-0001@group.calendar.example.com';
 const field = (name: string) => `${BOOKING_GOOGLE_ID}.${name}`;
 
 interface Call {
