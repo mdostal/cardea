@@ -145,7 +145,7 @@ describe('the fetch rewrite', () => {
 
   it('rewrites strings and Requests, and rejects a refused host without calling out', async () => {
     const seen: string[] = [];
-    const inner = (async (input: RequestInfo | URL) => {
+    const inner = (async (input: string | URL | Request) => {
       seen.push(input instanceof Request ? input.url : String(input));
       return new Response('ok');
     }) as typeof fetch;
