@@ -253,7 +253,15 @@ export interface MeetingActed {
 }
 
 /** The states a booking request or Cardea-made booking is stored in. */
-export type BookingState = 'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed';
+export type BookingState =
+  | 'requested'
+  | 'booking'
+  | 'booked'
+  | 'refused'
+  | 'cancelled'
+  | 'failed'
+  | 'link_sent'
+  | 'link_failed';
 
 /**
  * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked
@@ -266,6 +274,9 @@ export interface BookingRow {
   slot_end: string | null;
   state: BookingState;
   provider_booking_id: string | null;
+  /** The one-use booking link sent to the caller; set on `link_sent` and `link_failed` rows. */
+  link_url?: string | null;
+  link_expires_at?: string | null;
   attendee_time_zone: string;
   created_at: string;
   updated_at: string;

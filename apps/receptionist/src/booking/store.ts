@@ -1,10 +1,18 @@
 // Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
-// Schema is created by migration 0019_booking_requests.sql; kept in the receptionist's own SQLite
+// Schema is created by migration 0019_booking_requests.sql (links: 0028_booking_links.sql); kept in the receptionist's own SQLite
 // database so receptionists never share records (D10).
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 
-export const BOOKING_STATES = ['requested', 'booking', 'booked', 'refused', 'cancelled'] as const;
+export const BOOKING_STATES = [
+  'requested',
+  'booking',
+  'booked',
+  'refused',
+  'cancelled',
+  'link_sent',
+  'link_failed',
+] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
 export interface StoredBooking {
@@ -20,6 +28,9 @@ export interface StoredBooking {
   attendeePhone: string | null;
   attendeeTimeZone: string;
   note: string | null;
+  /** The one-use booking link sent to the caller (states `link_sent`, `link_failed`). */
+  linkUrl: string | null;
+  linkExpiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,13 +40,15 @@ export interface NewBookingRecord {
   eventTypeId: string;
   slotStart: string;
   slotEnd?: string;
-  state: 'requested' | 'booking' | 'booked';
+  state: 'requested' | 'booking' | 'booked' | 'link_sent' | 'link_failed';
   providerBookingId?: string;
   attendeeName: string;
   attendeeEmail?: string;
   attendeePhone?: string;
   attendeeTimeZone: string;
   note?: string;
+  linkUrl?: string;
+  linkExpiresAt?: string;
   now?: string;
 }
 
@@ -52,6 +65,8 @@ interface BookingRow {
   attendee_phone: string | null;
   attendee_time_zone: string;
   note: string | null;
+  link_url: string | null;
+  link_expires_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -70,6 +85,8 @@ function toRecord(row: BookingRow): StoredBooking {
     attendeePhone: row.attendee_phone,
     attendeeTimeZone: row.attendee_time_zone,
     note: row.note,
+    linkUrl: row.link_url ?? null,
+    linkExpiresAt: row.link_expires_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -110,8 +127,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
         `INSERT INTO booking_requests (
           id, contact_id, event_type_id, slot_start, slot_end, state, provider_booking_id,
           attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          link_url, link_expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           record.contactId ?? null,
@@ -125,6 +142,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           record.attendeePhone ?? null,
           record.attendeeTimeZone,
           record.note ?? null,
+          record.linkUrl ?? null,
+          record.linkExpiresAt ?? null,
           now,
           now,
         ],
