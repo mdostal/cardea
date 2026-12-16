@@ -77,10 +77,13 @@ describe('the model port', () => {
           history: [],
           ended: false,
         },
-      ),
+      ) ?? { type: 'take_message', message: {} },
       cause: 'decision',
     };
     expect(outcome.action).toEqual({ type: 'end', reason: 'no_fit' });
+    // A gate may withhold an action: the conversation then goes on without one.
+    const withholding: ActionGate = () => null;
+    expect(withholding({ type: 'end', reason: 'completed' }, {} as Parameters<ActionGate>[1])).toBeNull();
     expect(clock.now()).toBe(0);
     expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'take_message' | 'end'>();
     expectTypeOf<keyof Extract<DecisionAction, { type: 'forward' }>>().toEqualTypeOf<'type' | 'targetId'>();
