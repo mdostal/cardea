@@ -29,6 +29,8 @@ export interface CarrierSpeechDeps {
   log?: RelayLog;
   maxDtmfPerMinute?: number;
   interruptible?: boolean;
+  /** How long a turn runs before the caller hears the wait line; default `WAIT_LINE_AFTER_MS`. */
+  waitLineAfterMs?: number;
 }
 
 /**
@@ -100,6 +102,7 @@ export function createCarrierSpeechRuntime(deps: CarrierSpeechDeps): CarrierSpee
         onEvent,
         maxDtmfPerMinute: deps.maxDtmfPerMinute,
         interruptible: deps.interruptible,
+        waitLineAfterMs: deps.waitLineAfterMs,
         log: deps.log,
       });
       sessions.set(sessionId, session);
