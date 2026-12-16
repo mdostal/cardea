@@ -128,10 +128,10 @@ describe('release gate', () => {
 
     const counts = copy();
     edit(counts, 'docs/research/persona-sim/first/findings.json', (text) => {
-      const findings = JSON.parse(text) as Array<{ id: string; blockers: number }>;
-      const f14 = findings.find((one) => one.id === 'f14');
+      const source = JSON.parse(text) as { findings: Array<{ id: string; blockers: number }> };
+      const f14 = source.findings.find((one) => one.id === 'f14');
       if (f14) f14.blockers = 2;
-      return JSON.stringify(findings);
+      return JSON.stringify(source);
     });
     expect(gate(counts).stderr).toContain('f14: counts');
 
