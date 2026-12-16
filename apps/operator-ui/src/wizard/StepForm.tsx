@@ -7,6 +7,7 @@ import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operation
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { Field } from './Field';
+import { waitsForProtectedValue } from './protected-values';
 import { SecretHandOff } from './SecretHandOff';
 
 export interface StepFormProps {
@@ -18,6 +19,8 @@ export interface StepFormProps {
   protectedValues: WizardNext['protected_values'];
   refresh(): void;
   onNext(skip?: boolean): void;
+  /** Answers this step and the rest as Next would, with their starting answers, up to the review. */
+  onReview?: () => void;
   onBack?: () => void;
   busy?: boolean;
 }
@@ -30,6 +33,7 @@ export function StepForm({
   protectedValues,
   refresh,
   onNext,
+  onReview,
   onBack,
   busy = false,
 }: StepFormProps) {
@@ -40,11 +44,7 @@ export function StepForm({
       .join(' ') || undefined;
   const stepProblems = problems.filter((problem) => problem.field === null);
   // A required protected value has to be held (or wait for apply) before the step can go on.
-  const secretMissing = step.fields.some((field) => {
-    if (field.kind !== 'secret' || !field.required) return false;
-    const held = protectedValues.find((value) => value.field === field.name);
-    return held === undefined || !(held.present || held.after_apply);
-  });
+  const secretMissing = waitsForProtectedValue(step, { protected_values: protectedValues });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -93,6 +93,11 @@ export function StepForm({
         {step.skipField ? (
           <Button variant="secondary" disabled={busy} onClick={() => onNext(true)}>
             Skip for now
+          </Button>
+        ) : null}
+        {onReview ? (
+          <Button variant="secondary" disabled={busy || secretMissing} onClick={onReview}>
+            Skip to review
           </Button>
         ) : null}
         <Button type="submit" disabled={busy || secretMissing}>
