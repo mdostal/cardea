@@ -21,15 +21,6 @@ import { type BookingAdapter, BookingError, BookingLinkSchema, type BookingSlot 
 import { FREE_TIMES } from '../screening/free-times.js';
 import { emailFrom, givesNone, yesOrNo } from './email.js';
 import {
-  LINK_ALREADY_SENT,
-  LINK_NEEDS_EMAIL,
-  LINK_NOT_SENT,
-  LINK_SENT,
-  LINK_UNAVAILABLE,
-  LINK_VALID_HOURS,
-  type LinkSender,
-} from './link.js';
-import {
   formatBookedLine,
   formatEmailReadback,
   formatHeldLine,
@@ -38,6 +29,15 @@ import {
   formatSlotTime,
   mentionsUnofferedTime,
 } from './format.js';
+import {
+  LINK_ALREADY_SENT,
+  LINK_NEEDS_EMAIL,
+  LINK_NOT_SENT,
+  LINK_SENT,
+  LINK_UNAVAILABLE,
+  LINK_VALID_HOURS,
+  type LinkSender,
+} from './link.js';
 import { filterByNotice, pickAskedSlots, pickSpreadSlots } from './pick.js';
 import type { BookingStore, NewBookingRecord, StoredBooking } from './store.js';
 import { mayBeBooked } from './uncertain.js';
