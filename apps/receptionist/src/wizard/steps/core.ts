@@ -183,12 +183,22 @@ export const IDENTITY_STEP: CoreWizardStep = {
   },
 };
 
+/**
+ * Each type in plain words, with when to choose it. Nineteen of thirty simulated personas hesitated
+ * between the types when they were listed by level (PANT-2702, f02); a type missing here shows its title.
+ */
+const TYPE_HELP: Readonly<Record<string, string>> = Object.freeze({
+  'incoming-calls': 'answers calls and takes a message. Choose it to start simply.',
+  full: 'talks with each caller, then puts the ones who fit through to you or books a time. Choose it to screen your calls.',
+  'internal-call-centre': 'answers for a team; setup then asks which memory to use.',
+});
+
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'What kind of receptionist',
   help: [
-    ...TYPE_PRESETS.map((preset) => `${preset.id} (${preset.level}): ${preset.title}`),
-    'No type answers on its own until you turn responding on yourself, after setup.',
+    ...TYPE_PRESETS.map((preset) => `${preset.id}: ${TYPE_HELP[preset.id] ?? preset.title}`),
+    'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
   ].join('\n'),
   fields: [
     {
