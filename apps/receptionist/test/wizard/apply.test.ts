@@ -310,6 +310,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
         'where.skip': false,
         'integrations.skip': false,
         'character.skip': false,
+        'stack.recommended': true,
         'storage.adapter': 'storage.local',
         'recording.announce': true,
         'adapters.memory': 'memory.builtin',

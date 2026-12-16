@@ -44,8 +44,10 @@ npm run typecheck
 step build
 npm run build
 
+# Reruns, once, only test files whose worker crashed on a signal (SIGSEGV and the like);
+# never a file that failed a test. See scripts/test-rerun-crashed.mjs.
 step test
-npm test
+npm run test:verify
 
 step scan
 npm run scan

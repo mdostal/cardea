@@ -390,7 +390,10 @@ every setting from `settings.show`, and applying runs the existing operations.
   kind alone: `text` and `number` are inputs, `choice` is a set of options, `boolean` is two options
   with the step's own yes/no wording. A `silent` field is not shown and keeps its default. Next sends
   the answers to `wizard.next`; when the plan's checks reject one, the same step comes back with the
-  messages, shown beside their fields. Steps the plan filters out with `when` never appear. The
+  messages, shown beside their fields. Steps the plan filters out with `when` never appear. A choice
+  step's two buttons carry its skip field's own wording. **How it is built** (`StackList.tsx`) lists
+  the pieces as text, each marked **Recommended** or with the section that chose it, and **Use the
+  recommended set** goes on in one click. The
   browser validates nothing itself. Draft answers live in the page's memory only, never in
   `localStorage`, `sessionStorage`, a cookie or the address.
 - **Secrets** (`SecretHandOff.tsx`): a `secret` field has no input. The step says "Secrets are typed
