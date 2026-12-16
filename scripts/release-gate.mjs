@@ -78,7 +78,9 @@ export function checkBlockers(root) {
     } else if (entry.status === 'open') {
       const accepted = entry.accepted;
       if (accepted == null) {
-        open.push(`${entry.id} (${entry.blocked} of ${entry.personas} personas blocked): ${entry.summary ?? ''}`.trim());
+        open.push(
+          `${entry.id} (${entry.blocked} of ${entry.personas} personas blocked): ${entry.summary ?? ''}`.trim(),
+        );
       } else if (
         accepted.by !== 'operator' ||
         !/^\d{4}-\d{2}-\d{2}$/.test(String(accepted.date ?? '')) ||
@@ -91,7 +93,8 @@ export function checkBlockers(root) {
     }
   }
   for (const id of blocking.keys()) {
-    if (!listed.has(id)) problems.push(`${BLOCKERS_FILE}: ${id} blocked a persona in ${register.source} and is not listed`);
+    if (!listed.has(id))
+      problems.push(`${BLOCKERS_FILE}: ${id} blocked a persona in ${register.source} and is not listed`);
   }
   return { problems, open };
 }
@@ -109,7 +112,8 @@ export function runGate(root = defaultRoot, { release } = {}) {
     ...blockers.open.map((one) => `persona finding open and not accepted by the operator: ${one}`),
     ...checkReleaseNotes(root, ledger),
   ];
-  if (releaseNotesFiles(root).length === 0) blocking.push('release notes: none found (CHANGELOG.md, RELEASE_NOTES.md or docs/release-notes/)');
+  if (releaseNotesFiles(root).length === 0)
+    blocking.push('release notes: none found (CHANGELOG.md, RELEASE_NOTES.md or docs/release-notes/)');
   if (strict) problems.push(...blocking);
   return { problems, blocking, strict, version, ledger };
 }
@@ -122,7 +126,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { problems, blocking, strict, version, ledger } = runGate(root, { release });
   const checks = Array.isArray(ledger?.checks) ? ledger.checks : [];
   for (const check of checks) {
-    process.stdout.write(`release-gate: live check ${check.id}: ${check.status}${check.date ? ` ${check.date}` : ''}\n`);
+    process.stdout.write(
+      `release-gate: live check ${check.id}: ${check.status}${check.date ? ` ${check.date}` : ''}\n`,
+    );
   }
   for (const problem of problems) process.stderr.write(`release-gate: ${problem}\n`);
   if (problems.length > 0) {
@@ -131,7 +137,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   if (!strict) {
     for (const one of blocking) process.stdout.write(`release-gate: would block a release: ${one}\n`);
-    process.stdout.write(`release-gate: ok for ${version} (not a release version; ${blocking.length} item(s) would block a release)\n`);
+    process.stdout.write(
+      `release-gate: ok for ${version} (not a release version; ${blocking.length} item(s) would block a release)\n`,
+    );
   } else {
     process.stdout.write(`release-gate: ok for release ${version}\n`);
   }

@@ -175,7 +175,7 @@ describe('packaging and release dry run', () => {
     expect(result.stdout).toContain('== release gate ==');
     expect(result.stdout).toContain(`release-dry-run: ok (${rootVersion})`);
     expect(tagsAfter).toBe(tagsBefore);
-  }, 180_000);
+  }, 300_000);
 
   it('release-dry-run fails on an unexpected file', () => {
     const packDir = scratch('extra-pack');

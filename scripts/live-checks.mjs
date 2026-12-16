@@ -115,11 +115,11 @@ export function noteItems(text) {
   return items;
 }
 
-const escape = (phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** True when `text` uses `phrase` as whole words (case-insensitive). */
 export function mentions(text, phrase) {
-  return new RegExp(`(^|[^a-z0-9])${escape(phrase.toLowerCase())}($|[^a-z0-9])`).test(text.toLowerCase());
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(phrase.toLowerCase())}($|[^a-z0-9])`).test(text.toLowerCase());
 }
 
 /**
