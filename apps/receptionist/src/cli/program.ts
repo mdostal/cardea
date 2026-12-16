@@ -32,7 +32,13 @@ import { registerCommands as registerUi } from './commands/ui.js';
 import { registerCommands as registerWizard } from './commands/wizard.js';
 
 export function createProgram(runtime: CliRuntime): Command {
-  const program = new Command('cardea').description('Cardea, the AI receptionist.');
+  const program = new Command('cardea')
+    .description('Cardea, the AI receptionist.')
+    .version(version, '-V, --version', 'Print the Cardea version.')
+    .configureOutput({
+      writeOut: (text) => runtime.stdout(text),
+      writeErr: (text) => runtime.stderr(text),
+    });
   bindCliRuntime(program, runtime);
 
   program

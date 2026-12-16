@@ -12,5 +12,5 @@ export function registerCommands(program: Command): void {
       { flags: '--receptionist <slug>', field: 'receptionist', description: 'the slug of the first receptionist' },
       ...SETUP_OPTIONS,
     ],
-  });
+  }).alias('setup');
 }
