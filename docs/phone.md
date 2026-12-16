@@ -1,5 +1,18 @@
 # Phone calls
 
+The setup wizard offers Plivo (the default for new lines) and Twilio. Both use the same screening rules and configured forwarding targets.
+
+## Plivo setup and acceptance
+
+1. Choose phone and then Plivo. The wizard links to the Plivo console for your Auth ID and Auth Token. Allow the calls step to reuse that token for signature checks. Enter a Deepgram key in the calls step. The receptionist sends caller audio to Deepgram for English transcription and reply text for synthesis. Speech service charges are separate from Plivo charges. This path keeps transcripts only.
+2. Choose an owned number or search by country and area code. Review the monthly rental and type the selected number back to authorize a purchase. For scripted setup, see the Plivo block in `answers.example.yaml`. If a purchase response is unclear, check the account before retrying and choose the owned number.
+3. Choose your public HTTPS address or the quick tunnel. Forward both HTTPS and WSS to the public listener. Cardea links the number to a Plivo application with a POST answer URL at `/hooks/<route-id>/voice`. With the tunnel, binding happens at startup. Changing the hostname updates the application.
+4. Run `cardea start`. Check the number’s linked application in Plivo, call from another phone and listen for the configured greeting. Speak a screening answer and verify a spoken response. For a forward, press 1 on the operator phone and verify two-way audio. A failed Plivo dial ends the call. The Twilio message fallback below is specific to Twilio.
+
+For dedicated lines, repeat setup for each receptionist with its own number. For a shared line, only the owner binds the number. Set up each destination with Plivo, choose `skip` for the number, and set `acceptFrom` to the owner slug. On the owner, known caller mappings take priority over the one-digit menu. Menu prompts speak the configured slugs, so use public names. A timeout or unknown digit reaches the owner. A missing or nonconsenting destination returns busy. Caller ID only selects a route and grants no additional trust.
+
+## Twilio setup
+
 How a receptionist takes a phone call: what the caller hears, what the operator's phone does, and what is recorded. The adapter is `channel.phone-twilio` (`apps/receptionist/src/adapters/channel/phone-twilio/`); it speaks through `voice_runtime.carrier_speech`, so the carrier turns speech into text and text into speech and Cardea only ever handles text.
 
 The carrier account, the number, the model and the public address are set up by Cardea's setup wizard, and `cardea start` then serves the receptionist's calls from what the wizard stored; see [`first-receptionist.md`](first-receptionist.md). The development launcher at the end of this page serves the same channel from a config file, with no instance home.

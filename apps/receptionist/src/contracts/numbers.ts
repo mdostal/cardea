@@ -37,6 +37,7 @@ export const NUMBERS_SEARCH_CAP = 10;
  *   the same URLs again changes nothing.
  */
 export interface NumbersAdapter {
+  readonly channelId?: string;
   connect(): Promise<{ accountLabel: string; trial: boolean }>;
   search(q: { country: string; areaCode?: string; contains?: string; limit: number }): Promise<NumberOffer[]>;
   buy(offerId: string, confirm: PurchaseConfirmation): Promise<OwnedNumber>;

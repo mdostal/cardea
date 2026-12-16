@@ -82,7 +82,11 @@ export function phoneStartHook(deps: PhoneStartHookDeps = {}): StartHook {
       for (const row of await runtime.access.receptionists()) {
         if (row.state !== 'ready') continue;
         const channel = await runtime.choose(row.slug, 'channel');
-        if (channel?.adapterId === PHONE_TWILIO_ID) phones.push(row);
+        if (channel?.adapterId === PHONE_TWILIO_ID || channel?.adapterId === 'channel.phone-plivo') {
+          const line = channel.settings as { acceptFrom?: string; numberE164?: string } | undefined;
+          // Shared destinations are reached through the owner's binding.
+          if (!line?.acceptFrom || line.numberE164) phones.push(row);
+        }
         reached ||= await reachedWithoutPhone(ctx.home, row.slug);
       }
       if (phones.length === 0 && !reached) return;
