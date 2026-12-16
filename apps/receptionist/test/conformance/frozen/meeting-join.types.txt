@@ -24,6 +24,8 @@ onState: fn<(cb: (signal: MeetingStateSignal) => void) => void>(),
 
 close: fn<() => Promise<void>>(),
 
+pauseRoomSound: fn<(paused: boolean) => void>().optional(),
+
 onUtterance: fn<(cb: (utterance: MeetingUtterance) => void) => void>(),
 
 speak: fn<(text: string) => Promise<void>>(),

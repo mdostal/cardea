@@ -45,6 +45,7 @@
                     "type": "string",
                     "const": "text"
                   },
+                  "pauseRoomSound": {},
                   "onUtterance": {},
                   "speak": {},
                   "interrupt": {}
@@ -280,6 +281,7 @@
             "type": "string",
             "const": "text"
           },
+          "pauseRoomSound": {},
           "onUtterance": {},
           "speak": {},
           "interrupt": {}
@@ -379,6 +381,7 @@
         "type": "string",
         "const": "text"
       },
+      "pauseRoomSound": {},
       "onUtterance": {},
       "speak": {},
       "interrupt": {}
