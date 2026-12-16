@@ -136,7 +136,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   // history instead of assuming the caller heard a complete answer.
   function interruptible() {
     if (deaf || stopper.signal.aborted || !speaking || speaking === 'whole') return false;
-    if (speaking === 'reply') {
+    if (media.listen && speaking === 'reply') {
       speaking = 'line';
       current.noteInterrupted?.('');
     }
