@@ -85,7 +85,10 @@ it.each(['Join now', 'Ask to join'])('S10.02 handles %s through the real meeting
   const rig = meetingRig([{ id: 'channel.meet-browser', joiner: h.joiner }]);
   const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
   await settle();
-  expect(h.page.addInitScript).toHaveBeenCalledWith(installVoice, `${target.displayName} (AI assistant)`);
+  expect(h.page.addInitScript).toHaveBeenCalledWith(
+    installVoice,
+    expect.objectContaining({ displayName: `${target.displayName} (AI assistant)` }),
+  );
   expect(h.page.goto.mock.calls[0]?.[0]).toBe(target.link.split('?')[0]);
   expect(h.spoken[0]).toMatch(/AI assistant/);
   for (let n = 0; n < 6; n++) {
@@ -200,19 +203,19 @@ it('lets two receptionists join one meeting as guests with two distinct names', 
   expect(resB.state).toBe('joined');
   expect(first.filled).toEqual([nameA]);
   expect(second.filled).toEqual([nameB]);
-  expect(first.page.addInitScript).toHaveBeenCalledWith(installVoice, nameA);
-  expect(second.page.addInitScript).toHaveBeenCalledWith(installVoice, nameB);
+  expect(first.page.addInitScript).toHaveBeenCalledWith(installVoice, expect.objectContaining({ displayName: nameA }));
+  expect(second.page.addInitScript).toHaveBeenCalledWith(installVoice, expect.objectContaining({ displayName: nameB }));
   await Promise.all([first.joiner.dispose(), second.joiner.dispose()]);
 });
 
-it('renders the receptionist name and concierge title on the virtual camera stream', async () => {
+it('renders the receptionist name and concierge title on the virtual camera stream', async ({ onTestFinished }) => {
   const drawn: string[] = [];
   const audioTrack = { kind: 'audio' };
   const videoTrack = { kind: 'video' };
   const audioStream = { clone: vi.fn(() => ({ id: 'voice', getTracks: () => [audioTrack] })) };
   const videoStream = { clone: vi.fn(() => ({ id: 'camera', getTracks: () => [videoTrack] })) };
   const mediaDevices = { getUserMedia: vi.fn() };
-  const top = {} as { cardeaVoice: { play(encoded: string): Promise<void> } };
+  const top = {} as { cardeaCamera: { stop(): void } };
   const ctx = {
     fillStyle: '',
     strokeStyle: '',
@@ -221,7 +224,9 @@ it('renders the receptionist name and concierge title on the virtual camera stre
     textAlign: '',
     textBaseline: '',
     fillRect: vi.fn(),
-    strokeRect: vi.fn(),
+    beginPath: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
     fillText: vi.fn((text: string) => drawn.push(text)),
   };
   vi.stubGlobal('window', Object.assign(top, { top }));
@@ -252,7 +257,8 @@ it('renders the receptionist name and concierge title on the virtual camera stre
       createBufferSource = vi.fn();
     },
   );
-  installVoice('Iris · Example Concierge');
+  installVoice({ displayName: 'Iris · Example Concierge', background: '#111827', states: {} });
+  onTestFinished(() => top.cardeaCamera.stop());
   expect(drawn).toEqual(['Iris', 'Example Concierge']);
   expect(await mediaDevices.getUserMedia({ video: true })).toEqual({ id: 'camera', getTracks: expect.any(Function) });
   const both = (await mediaDevices.getUserMedia({ audio: true, video: true })) as { tracks: unknown[] };

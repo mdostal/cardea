@@ -50,6 +50,21 @@ reach.phone: false
 # numbers.twilio.country: US
 # numbers.twilio.area_code: "202"
 
+# --- For Plivo, set reach.phone to true and use this carrier block instead of Twilio. ---
+# reach.carrier: plivo
+# numbers.plivo.AUTH_ID_FILE: /run/secrets/example-plivo-id
+# numbers.plivo.AUTH_TOKEN_FILE: /run/secrets/example-plivo-token
+# numbers.plivo.number_choice: search_and_buy
+# numbers.plivo.country: US
+# numbers.plivo.area_code: "202"
+# channel.phone-plivo.same_account_as_number: true
+# channel.phone-plivo.DEEPGRAM_API_KEY_FILE: /run/secrets/example-speech-key
+# Optional shared routing on the number owner
+# channel.phone-plivo.callers: "+12025550123=sales"
+# channel.phone-plivo.menu: "1=sales,2=support"
+# On a destination, set numbers.plivo.number_choice to skip and name the owner
+# channel.phone-plivo.acceptFrom: studio
+
 # --- The number. Name it, or let a script buy the first number its search finds. ---
 # phone.number: "+12025550100"
 # phone.buy: first_match

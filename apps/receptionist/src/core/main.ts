@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import type { Scope } from '@cardea/conversation';
 import {
   type AdapterDescriptor,
   createRegistry,
@@ -10,14 +11,18 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { createHostedBots, type HostedBots } from '../adapters/channel/meet-hosted/bots.js';
 import { meetHostedDescriptor } from '../adapters/channel/meet-hosted/descriptor.js';
+import { PLIVO } from '../adapters/channel/phone-plivo/adapter.js';
+import { plivoDescriptor } from '../adapters/channel/phone-plivo/descriptor.js';
 import { phoneTwilioDescriptor } from '../adapters/channel/phone-twilio/descriptor.js';
 import { type CallOwners, createCallOwners } from '../adapters/channel/phone-twilio/owners.js';
 import {
   ADAPTERS,
+  loadMeetCameraConfig,
   meetBrowserDescriptor,
   meetBrowserUnwired,
   meetHostedUnwired,
   phoneTwilioUnwired,
+  plivoUnwired,
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
@@ -879,7 +884,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     bySlug.set(slug, owners);
     return owners;
   };
-  const wiredPhone = phoneTwilioDescriptor(async (scope) => {
+  const wirePhone = async (scope: Scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
       throw new Error(
@@ -896,6 +901,20 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       ...(opts.logger ? { log: opts.logger } : {}),
       ...(origin.live === undefined ? {} : { live: origin.live }),
     });
+  };
+  const wiredPhone = phoneTwilioDescriptor(wirePhone);
+  const wiredPlivo = plivoDescriptor(async (scope) => {
+    const origin = made.get(scope);
+    if (!origin) throw new Error('Unknown Plivo scope');
+    return {
+      ...(await wirePhone(scope)),
+      async resolveLine(target) {
+        const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
+        if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;
+        const resolved = await origin.runtime.resolver.get(row.slug, 'channel');
+        return resolved.ok && resolved.adapterId === PLIVO ? (resolved.instance as object) : undefined;
+      },
+    };
   });
   /** Per open home: the hosted bots of each receptionist, shared by the meetings it is in. */
   const hostedBots = new WeakMap<HomeRuntime, Map<string, HostedBots>>();
@@ -927,9 +946,22 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       const envFile = writeMeetingBotEnvFile(home, scope.id, apiKey);
       return { ...spec, envFile };
     },
+    camera(scope) {
+      const origin = made.get(scope);
+      if (origin === undefined) return undefined;
+      return loadMeetCameraConfig(origin.home, scope.id);
+    },
+    subscribeCharacterState(scope, onState) {
+      const bus = made.get(scope)?.live?.bus;
+      if (bus === undefined) return () => {};
+      return bus.subscribe({ scopeId: scope.id }, (event) => {
+        if (event.type === 'character.state') onState(event.data.state);
+      });
+    },
   });
   const wired = new Map<AdapterDescriptor<string>, AdapterDescriptor<string>>([
     [phoneTwilioUnwired, wiredPhone],
+    [plivoUnwired, wiredPlivo],
     [meetBrowserUnwired, wiredBrowser],
     [meetHostedUnwired, wiredHosted],
   ]);

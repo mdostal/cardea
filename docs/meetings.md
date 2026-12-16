@@ -262,6 +262,8 @@ Cardea opens a separate Chrome process for the receptionist and uses a private c
 
 The opening line identifies the assistant. The receptionist sends its own lines to its configured speech provider and plays the audio into a dedicated WebAudio microphone. It hears participants through Meet captions. Ask a question aloud and listen for the reply. The live view shows the meeting and turns. Ending the conversation, leaving, or handing over closes the browser and keeps the profile. For verification, record the stages and times only. Omit account names, links, captions and speech.
 
+When the receptionist has a character installed, the Meet page also draws the character on a 1280×720 2D canvas at 15 fps (`canvas.captureStream(15)`, no GPU) over the chosen background, updates expressions on `character.state` events, and drives mouth and motion from the in-page TTS audio stream. If no character is installed or canvas capture is unavailable, the camera falls back to off (audio only, never opening a physical camera) and the meeting continues normally. Zoom and Teams keep joinly without a character camera for now.
+
 ### Zoom and Teams with joinly
 
 **Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.

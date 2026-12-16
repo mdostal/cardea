@@ -15,6 +15,7 @@ import { gmailDescriptor } from './channel/gmail/descriptor.js';
 import { meetBrowserDescriptor } from './channel/meet-browser/descriptor.js';
 import { MEET_BROWSER_ID } from './channel/meet-browser/settings.js';
 import { meetHostedDescriptor } from './channel/meet-hosted/descriptor.js';
+import { plivoDescriptor } from './channel/phone-plivo/descriptor.js';
 import { phoneTwilioDescriptor } from './channel/phone-twilio/descriptor.js';
 import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
@@ -31,6 +32,7 @@ import { memoryBuiltin } from './memory/builtin/index.js';
 import { memoryMcp } from './memory/mcp/index.js';
 import { memoryMnemosyne } from './memory/mnemosyne/index.js';
 import { circleback } from './notes-source/circleback.js';
+import { numbersPlivo } from './numbers/plivo/descriptor.js';
 import { numbersTwilioDescriptor } from './numbers/twilio/descriptor.js';
 import { bothOutreach, heyreach, instantly } from './outreach-check.js';
 import { secretsLocal } from './secrets-local.js';
@@ -59,10 +61,12 @@ export { storageLocal } from './storage/local.js';
  * The phone channel as the list holds it: described, not wired. The composition root replaces it
  * with one wired to each receptionist's stored settings (core/main.ts).
  */
+export const plivoUnwired = plivoDescriptor();
 export const phoneTwilioUnwired = phoneTwilioDescriptor();
 
 /** The browser meeting bot as the list holds it: described, not wired to a receptionist's character voice. */
 export const meetBrowserUnwired = meetBrowserDescriptor();
+export { loadMeetCameraConfig, type MeetCameraConfig } from './channel/meet-browser/camera.js';
 export { MEET_BROWSER_ID, meetBrowserDescriptor };
 
 /** The hosted meeting bot as the list holds it: described, not wired, like the phone channel. */
@@ -88,6 +92,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   openaiSpeech,
   googleSpeech,
   numbersTwilioDescriptor(),
+  numbersPlivo,
+  plivoUnwired,
   phoneTwilioUnwired,
   carrierSpeechDescriptor,
   livekitRuntimeDescriptor(),

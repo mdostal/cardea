@@ -34,6 +34,7 @@ const typed = (confirm: string) => ({
   'screening.fit_criteria': FIT_CRITERIA,
   'forward.number': FORWARD_NUMBER,
   'reach.phone': true,
+  'reach.carrier': 'twilio',
   'numbers.twilio.ACCOUNT_SID': CARRIER_SID,
   'numbers.twilio.AUTH_TOKEN': CARRIER_TOKEN,
   'numbers.twilio.number_choice': 'search_and_buy',

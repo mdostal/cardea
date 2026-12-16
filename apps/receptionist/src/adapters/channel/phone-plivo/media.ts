@@ -1,0 +1,193 @@
+// Plivo carries raw 8 kHz mu-law in both directions. Keep the runtime's turn contract
+// and translate only at this edge. No caller audio or provider errors go to logs.
+import WebSocket from 'ws';
+import type { PublicSocket } from '../../../contracts/public-routes.js';
+import type { RelaySocket } from '../../voice-runtime/carrier-speech/session.js';
+
+export interface Speech {
+  listen(
+    receive: (text: string, last: boolean) => void,
+    fail: () => void,
+  ): { audio(bytes: Buffer): void; close(): void };
+  speak(text: string, signal: AbortSignal): Promise<Buffer>;
+}
+export function deepgram(key: string): Speech {
+  const headers = { Authorization: `Token ${key}` };
+  return {
+    listen(receive, fail) {
+      const ws = new WebSocket(
+        'wss://api.deepgram.com/v1/listen?model=nova-3&encoding=mulaw&sample_rate=8000&channels=1&interim_results=true&endpointing=400',
+        { headers, handshakeTimeout: 8000, maxPayload: 262144 },
+      );
+      let pending: Buffer[] = [];
+      let size = 0;
+      let stopped = false;
+      let phrase = '';
+      ws.on('open', () => {
+        for (const bytes of pending) ws.send(bytes);
+        pending = [];
+      });
+      ws.on('message', (data) => {
+        try {
+          const result = JSON.parse(data.toString());
+          if (result.type !== 'Results') return;
+          const text = result.channel.alternatives[0].transcript;
+          if (typeof text !== 'string') return fail();
+          if (result.is_final) phrase = `${phrase} ${text}`.trim();
+          if (phrase.length > 3000) return fail();
+          if (result.speech_final && phrase) {
+            receive(phrase, true);
+            phrase = '';
+          } else if (text) receive(text, false);
+        } catch {
+          fail();
+        }
+      });
+      ws.on('error', () => {
+        if (!stopped) fail();
+      });
+      ws.on('close', () => {
+        if (!stopped) fail();
+      });
+      return {
+        audio(bytes) {
+          if (ws.readyState === WebSocket.CONNECTING) {
+            size += bytes.length;
+            if (size > 64000) return fail();
+            pending.push(bytes);
+          } else if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64000) ws.send(bytes);
+          else fail();
+        },
+        close() {
+          stopped = true;
+          ws.close();
+        },
+      };
+    },
+    async speak(text, signal) {
+      const response = await fetch(
+        'https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mulaw&sample_rate=8000&container=none',
+        {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({ text }),
+          redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+        },
+      );
+      if (!response.ok) throw new Error('Speech synthesis failed');
+      return Buffer.from(await response.arrayBuffer());
+    },
+  };
+}
+
+export function mediaBridge(
+  socket: PublicSocket,
+  streamId: string,
+  callId: string,
+  speech: Speech,
+  interruptible = true,
+) {
+  const controller = new AbortController();
+  // Audio may arrive before host.begin has finished loading receptionist state.
+  const pending: string[] = [];
+  let deliver: (frame: string) => void = (frame) => {
+    if (pending.length >= 64) return fail();
+    pending.push(frame);
+  };
+  let closing = false;
+  let playback = Promise.resolve();
+  let completed: (() => void) | undefined;
+  let sequence = 0;
+  let queued = 0;
+  let generation = 0;
+  const fail = () => {
+    if (socket.isOpen()) socket.close(1011);
+  };
+  const listener = speech.listen((voicePrompt, last) => {
+    if (closing) return;
+    if (interruptible && queued > 0) {
+      generation++;
+      queued = 0;
+      socket.send(JSON.stringify({ event: 'clearAudio', streamId }));
+      completed?.();
+      deliver(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: '' }));
+    }
+    deliver(JSON.stringify({ type: 'prompt', voicePrompt, last }));
+  }, fail);
+  socket.onClose(() => {
+    controller.abort();
+    listener.close();
+    completed?.();
+  });
+  const relay: RelaySocket = {
+    isOpen: () => !closing && socket.isOpen(),
+    onClose: (cb) => socket.onClose(cb),
+    onMessage(cb) {
+      deliver = cb;
+      cb(JSON.stringify({ type: 'setup', sessionId: streamId, callSid: callId }));
+      for (const frame of pending.splice(0)) cb(frame);
+    },
+    send(frame) {
+      const message = JSON.parse(frame);
+      if (message.type !== 'text' || !message.token.trim()) return;
+      if (++queued > 32) return fail();
+      const turn = generation;
+      playback = playback
+        .then(async () => {
+          if (turn !== generation || !socket.isOpen()) return;
+          const bytes = await speech.speak(message.token, controller.signal);
+          if (turn !== generation || !socket.isOpen()) return;
+          for (let i = 0; i < bytes.length; i += 8000)
+            socket.send(
+              JSON.stringify({
+                event: 'playAudio',
+                media: {
+                  contentType: 'audio/x-mulaw',
+                  sampleRate: 8000,
+                  payload: bytes.subarray(i, i + 8000).toString('base64'),
+                },
+              }),
+            );
+          // Delay the stream close (and subsequent Redirect) until the closing line has played.
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(() => completed?.(), Math.ceil(bytes.length / 8) + 2000);
+            completed = () => {
+              clearTimeout(timer);
+              completed = undefined;
+              resolve();
+            };
+            socket.send(JSON.stringify({ event: 'checkpoint', streamId, name: String(++sequence) }));
+          });
+          if (turn === generation) queued--;
+        })
+        .catch(fail);
+    },
+    close(code) {
+      closing = true;
+      void playback.then(() => {
+        if (socket.isOpen()) socket.close(code);
+      });
+    },
+  };
+  return {
+    relay,
+    frame(text: string) {
+      try {
+        const frame = JSON.parse(text);
+        if (frame.streamId !== streamId) return socket.close(1008);
+        if (frame.event === 'playedStream' && frame.name === String(sequence)) completed?.();
+        if (closing) return;
+        if (frame.event === 'stop') return socket.close(1000);
+        if (frame.event === 'dtmf') deliver(JSON.stringify({ type: 'dtmf', digit: frame.dtmf.digit }));
+        if (frame.event === 'media' && frame.media.track === 'inbound') {
+          const audio = Buffer.from(frame.media.payload, 'base64');
+          if (!audio.length || audio.length > 8000) return socket.close(1008);
+          listener.audio(audio);
+        }
+      } catch {
+        socket.close(1008);
+      }
+    },
+  };
+}
