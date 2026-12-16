@@ -1,0 +1,29 @@
+{
+  "name": "small talk, chatty: warm and interested for a sentence or two, then back to the screening (PANT-2720)",
+  "chattiness": "chatty",
+  "caller":
+    [
+      "Hello! Want to hear a joke? Why did the designer cross the road? To get to the other slide.",
+      "Ha, thanks. I am Riley Sample from Example Publishing.",
+      "We have a book design project starting next month.",
+    ],
+  "model":
+    [
+      {
+        "say": "Ha, the other slide, I like that one! Thanks for brightening my morning. May I have your name?",
+        "action": null,
+      },
+      {
+        "say": "Lovely to meet you, Riley. What is the call about?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      {
+        "say": "That sounds like a fun one. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts":
+          { "name": "Riley Sample", "company": "Example Publishing", "reason": "book design project next month" },
+      },
+    ],
+  "expect": { "outcome": "forwarded", "replyContains": ["I like that one", "would forward to Studio desk"] },
+}

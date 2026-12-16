@@ -121,6 +121,15 @@ describe('R0.16 wizard prompt wrapper', () => {
     expect(required.screen.text).toContain('numbers.alpha.ACCOUNT_KEY is required.');
   });
 
+  it('a carrier key may be left empty at the masked prompt, which says how (PANT-2743)', async () => {
+    const { prompter, screen, type } = terminal();
+    const left = prompter.askSecret({ ...SECRET_FIELD, later: 'numbers' });
+    await type(['\r']);
+    expect(await left).toBeUndefined();
+    expect(screen.text).toContain('(Enter: give it later)');
+    expect(screen.text).not.toContain('is required.');
+  });
+
   it('text, choice and confirm take Enter for the preselected answer and report validation', async () => {
     const text = terminal();
     const slug = text.prompter.ask({ name: 'slug', label: 'Slug', kind: 'text', required: true }, (value) =>
@@ -239,6 +248,18 @@ describe('R0.16 wizard prompt wrapper: input that is not a terminal', () => {
       typed,
     );
     expect(screen.text).not.toContain(typed);
+  });
+
+  it('a carrier key is left empty from piped input, for the wizard to ask whether it is given later (PANT-2743)', async () => {
+    const typed = 'placeholder-piped-value-0006';
+    const { prompter, screen } = piped([typed]);
+    expect(await prompter.askSecret({ ...SECRET_FIELD, later: 'numbers' })).toBeUndefined();
+    expect(screen.text).toContain('numbers.alpha.ACCOUNT_KEY is left empty.');
+    expect(screen.text).not.toContain(typed);
+    // No line was taken for it.
+    expect(await prompter.ask({ name: 'slug', label: 'Slug', kind: 'text', required: true }, () => undefined)).toBe(
+      typed,
+    );
   });
 
   it('what it shows is inert', async () => {

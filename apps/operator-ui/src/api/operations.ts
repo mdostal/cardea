@@ -128,15 +128,35 @@ export interface WizardFieldView {
   help?: string;
   default?: string | boolean;
   suggested?: string | boolean;
+  /** The field of the same step `suggested` is made from: the wizard asks again when its answer changes. */
+  suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
 }
 
+/** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
+export interface WizardStackRow {
+  group: string;
+  capability: string;
+  label: string;
+  adapter: string | null;
+  recommended: string | null;
+  state: 'recommended' | 'chosen' | 'skipped';
+  /** The section that chose it, when one did. */
+  from?: string;
+  /** What the adapter is known to cost and how fast it is. */
+  note?: string;
+}
+
 export interface WizardStepView {
+  choiceIndex?: number;
+  skipField?: string;
   id: string;
   title: string;
   help?: string;
   fields: WizardFieldView[];
+  /** The stack, on the "How it is built" step only. */
+  stack?: WizardStackRow[];
 }
 
 /** One answer of the wizard: text (numbers as text) or a yes/no. */
@@ -145,7 +165,7 @@ export type WizardAnswers = Record<string, string | boolean>;
 /** `wizard.next`: the next step of the one wizard plan for the answers so far (ui-wizard-settings). */
 export interface WizardNext {
   next: WizardStepView | null;
-  steps: { id: string; title: string }[];
+  steps: { id: string; title: string; skipField?: string }[];
   unavailable: string[];
   progress: { index: number; total: number };
   problems: { field: string | null; message: string }[];
@@ -253,7 +273,8 @@ export interface MeetingActed {
 }
 
 /** The states a booking request or Cardea-made booking is stored in. */
-export type BookingState = 'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed';
+export type BookingState =
+  'requested' | 'booking' | 'booked' | 'refused' | 'cancelled' | 'failed' | 'link_sent' | 'link_failed';
 
 /**
  * One booking as `booking.list` returns it. `attendee_name`, `attendee_email` and `note` are marked
@@ -266,12 +287,30 @@ export interface BookingRow {
   slot_end: string | null;
   state: BookingState;
   provider_booking_id: string | null;
+  /** The one-use booking link sent to the caller; set on `link_sent` and `link_failed` rows. */
+  link_url?: string | null;
+  link_expires_at?: string | null;
   attendee_time_zone: string;
   created_at: string;
   updated_at: string;
   attendee_name?: string;
   attendee_email?: string | null;
   note?: string | null;
+  /** Marked: arrives in `untrusted` (`bookings[<i>].title`). */
+  title?: string | null;
+  /** One entry per guest; each `name` and `email` arrives in `untrusted` (`bookings[<i>].guests[<j>].name`). */
+  guests?: Array<{ name?: string; email?: string }>;
+  meeting_link?: boolean | null;
+  meeting_url?: string | null;
+  origin?: 'caller' | 'operator';
+  /** Whether the calendar sends invites to the attendees when this is booked. */
+  invites_go_out?: boolean;
+}
+
+/** One attendee of a meeting the operator creates with `booking.create`. */
+export interface NewMeetingAttendee {
+  name: string;
+  email: string;
 }
 
 export type CardKind = 'identity' | 'contact' | 'preference' | 'project' | 'date' | 'promise' | 'other';
@@ -496,6 +535,23 @@ export interface Operations {
   'booking.approve': { input: { slug: string; id: string; email?: string }; output: { booking: BookingRow } };
   'booking.refuse': { input: { slug: string; id: string }; output: { booking: BookingRow } };
   'booking.cancel': { input: { slug: string; id: string }; output: { booking: BookingRow } };
+  'booking.create': {
+    input: {
+      slug: string;
+      title: string;
+      start: string;
+      end?: string;
+      event_type?: string;
+      attendees: NewMeetingAttendee[];
+      note?: string;
+      meeting_link?: boolean;
+    };
+    output: { booking: BookingRow };
+  };
+  'booking.reschedule': {
+    input: { slug: string; id: string; start: string; end?: string };
+    output: { booking: BookingRow; link: string | null; notice: string | null };
+  };
   'linkedin.paste': {
     input: { slug: string; profile: string; name: string; text: string };
     output: { reply: HeldReplyRow };

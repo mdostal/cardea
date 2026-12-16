@@ -89,7 +89,7 @@ A browser signed in with a code from `cardea ui pair` holds a `ui` token: `read`
 | Shell, approvals, devices | `receptionist.list`, `approvals.list`, `ui.sessions.list`, `ui.sessions.revoke` |
 | Live call | `calls.live.list`, `calls.live.say`, `.take`, `.release`, `.forward`, `.end`, and the event stream |
 | Calls and messages | `calls.list`, `calls.show`, `calls.events`, `messages.list`, `messages.show`, `messages.mark_read` |
-| Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
+| Settings and setup | `settings.show`, `settings.set`, `settings.install.show`, `wizard.next`, `wizard.stack`, `receptionist.add`; `settings.wizard` and `settings.install.set` as requests only |
 | Talk | `talk.start`, `talk.say`, `talk.end`, `talk.voice` |
 
 What a browser session can never do:
@@ -267,7 +267,7 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 | `channels.audience` | `cardea channels audience <slug> <adapter> operator_only\|guests` | approval-required to `guests`; confirmed to `operator_only`; `admin` | Widening to `guests` only creates a pending approval, whatever `confirm` says. Narrowing runs with `confirm` equal to its description |
 | `channels.disconnect` | `cardea channels disconnect <slug> <adapter>` | confirmed (`--yes` on the CLI); `admin` | Runs with `confirm` equal to its description: open sessions finish, then the entry, its secrets and its route binding are removed |
 
-`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing` and `memory.mention_first` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval.
+`settings.set` refuses the `channels` key on every surface: only these operations write it. `notices.include_summary`, `identity.self_pairing`, `memory.mention_first` and `chattiness` are protected keys of `settings.set`, so over the API and MCP they only create a pending approval. `chattiness` is protected because it changes the fixed rules text (D41).
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 

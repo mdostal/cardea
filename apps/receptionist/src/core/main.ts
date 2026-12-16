@@ -75,6 +75,7 @@ import { readReceptionistFile } from '../store/receptionist-store.js';
 import { type HomePath, parseSlug, type Slug } from '../store/slug.js';
 import { openSystemStore, type SystemStore } from '../store/system-store.js';
 import { readTunnelStatus } from '../tunnel/status.js';
+import { createWhereServices } from '../where/services.js';
 import { createSetupServices } from '../wizard/setup.js';
 import { openAccountMemory } from './account-memory.js';
 import {
@@ -122,6 +123,7 @@ import { runStartHooks, type StartHook, type StartHookContext, startHooks } from
 import { receptionistStatus } from './status.js';
 import { createStoredTalk } from './stored-talk.js';
 import { rotateOperatorToken } from './token.js';
+import { version } from './version.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -248,11 +250,14 @@ export function instanceServices(
       }
     },
   });
+  // Where Cardea runs: this machine's user service, a move over SSH, the local model's check call.
+  const where = createWhereServices({ open: mechanism.open, adapters: mechanism.registry, env, version });
   return {
     ...coreServices,
     receptionistStatus,
     rotateOperatorToken,
-    ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, phone }),
+    ...createSetupServices({ registry: mechanism.registry, open: mechanism.open, phone, where }),
+    where,
     async finishPhoneSetup(home, slug, by) {
       const outcome = await phone.finish(home, slug, by);
       if (outcome.state === 'none') return { ok: false, reason: outcome.lines.join(' ') };
@@ -270,6 +275,10 @@ export function instanceServices(
       search: (home, slug, query) => phone.search(home, slug, query),
       buy: (home, slug, wanted, by) => phone.buy(home, slug, wanted, by),
       bind: (home, slug) => phone.bind(home, slug),
+    },
+    existingNumbers: {
+      line: (home, slug) => phone.line(home, slug),
+      carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
     tunnelStatus: readTunnelStatus,
     knowledge: (home, slug) => openKnowledge(mechanism, home, slug),

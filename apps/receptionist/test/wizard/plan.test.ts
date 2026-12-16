@@ -10,7 +10,7 @@ import {
   type TypePreset,
 } from '../../src/wizard/plan.js';
 import { presetOf, TYPE_PRESETS } from '../../src/wizard/steps/core.js';
-import { IDENTITY, testRegistry } from './support.js';
+import { IDENTITY, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 const ids = (steps: readonly PlanStep[]) => steps.map((step) => step.id);
 const preset = (id: string): TypePreset => presetOf({ type: id });
@@ -34,67 +34,101 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(ids(first.steps)).toEqual([
       'identity',
       'type',
-      'storage_destination',
+      'choice.phone',
+      'reach',
+      'adapters.numbers',
+      'choice.where',
+      'where.place',
+      'where.start_at_boot',
+      'where.models',
       'adapters.memory',
+      'choice.integrations',
+      'choice.character',
+      'character',
+      'choice.stack',
+      'storage_destination',
       'screening',
       'forward_target',
       'recording',
-      'reach',
-      'adapters.numbers',
-      'character',
       'review',
       'apply',
       'verify',
     ]);
     expect(first.next?.id).toBe('identity');
-    expect(first.next?.fields.map((f) => f.name)).toEqual(['slug', 'brand', 'blurb']);
+    expect(first.next?.fields.map((f) => f.name)).toEqual(['brand', 'slug', 'blurb']);
 
-    // Identity, type, the adapter choices that are not about reaching it and their steps, screening,
-    // the forward target, recording, how people reach it, those adapters' choices and steps, review,
-    // apply, verify.
     const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
     expect(ids(full.steps)).toEqual([
       'identity',
       'type',
-      'storage_destination',
-      'adapters.memory',
-      'memory.builtin.info',
-      'screening',
-      'forward_target',
-      'recording',
+      'choice.phone',
       'reach',
       'adapters.numbers',
       'numbers.alpha.account',
       'numbers.alpha.region',
+      'choice.where',
+      'where.place',
+      'where.start_at_boot',
+      'where.models',
+      'adapters.memory',
+      'memory.builtin.info',
+      'choice.integrations',
+      'choice.character',
       'character',
+      'choice.stack',
+      'storage_destination',
+      'screening',
+      'forward_target',
+      'recording',
       'review',
       'apply',
       'verify',
     ]);
     // An adapter's fields sit under the adapter's id in the answers document.
-    expect(full.steps[10]?.fields.map((f) => f.name)).toEqual(['numbers.alpha.ACCOUNT_KEY', 'numbers.alpha.plan']);
+    expect(full.steps.find((step) => step.id === 'numbers.alpha.account')?.fields.map((f) => f.name)).toEqual([
+      'numbers.alpha.ACCOUNT_KEY',
+      'numbers.alpha.plan',
+    ]);
 
     // `next` walks that order as answers arrive, and is null once nothing is left to answer.
     const walk = (answers: Answers) => buildWizardPlan(registry, incoming, answers).next?.id;
     expect(walk(IDENTITY)).toBe('type');
-    expect(walk({ ...IDENTITY, type: 'incoming-calls' })).toBe('storage_destination');
-    const storage = { ...IDENTITY, type: 'incoming-calls', 'storage.adapter': 'storage.local' };
-    expect(walk(storage)).toBe('adapters.memory');
-    const memory = { ...storage, 'adapters.memory': 'memory.builtin' };
-    expect(walk(memory)).toBe('screening');
-    const screened = { ...memory, 'screening.fit_criteria': '', 'screening.greeting': '' };
-    expect(walk(screened)).toBe('forward_target');
-    const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
-    expect(walk(forwarded)).toBe('recording');
-    const recorded = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
-    expect(walk(recorded)).toBe('reach');
-    const reached = { ...recorded, 'reach.browser_voice': false, 'reach.phone': false };
+    const typed = { ...IDENTITY, type: 'incoming-calls' };
+    expect(walk(typed)).toBe('choice.phone');
+    const phone = { ...typed, 'phone.skip': false };
+    expect(walk(phone)).toBe('reach');
+    const reached = { ...phone, 'reach.browser_voice': false, 'reach.phone': false };
     expect(walk(reached)).toBe('adapters.numbers');
     const chosen = { ...reached, 'adapters.numbers': 'numbers.alpha' };
     expect(walk(chosen)).toBe('numbers.alpha.account');
     const account = { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[provided]', 'numbers.alpha.plan': 'local' };
     expect(walk(account)).toBe('numbers.alpha.region');
-    const done = { ...account, 'numbers.alpha.region': 'ny', 'character.mode': 'none' };
+    const region = { ...account, 'numbers.alpha.region': 'ny' };
+    expect(walk(region)).toBe('choice.where');
+    const where = { ...region, 'where.skip': false };
+    expect(walk(where)).toBe('where.place');
+    const place = { ...where, 'where.place': 'this-machine' };
+    expect(walk(place)).toBe('where.start_at_boot');
+    const boot = { ...place, 'where.start_at_boot': false };
+    expect(walk(boot)).toBe('where.models');
+    const models = { ...boot, 'where.models': 'hosted' };
+    expect(walk(models)).toBe('adapters.memory');
+    const memory = { ...models, 'adapters.memory': 'memory.builtin' };
+    expect(walk(memory)).toBe('choice.integrations');
+    const integrations = { ...memory, 'integrations.skip': false };
+    expect(walk(integrations)).toBe('choice.character');
+    const character = { ...integrations, 'character.skip': false, 'character.mode': 'none' };
+    expect(walk(character)).toBe('choice.stack');
+    // How it is built: Enter takes the recommended set, and the storage it recommends is filled in silently.
+    const stack = { ...character, 'stack.recommended': true };
+    expect(walk(stack)).toBe('storage_destination');
+    const storage = { ...stack, 'storage.adapter': 'storage.local' };
+    expect(walk(storage)).toBe('screening');
+    const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
+    expect(walk(screened)).toBe('forward_target');
+    const forwarded = { ...screened, 'forward.number': '', 'forward.label': 'the owner' };
+    expect(walk(forwarded)).toBe('recording');
+    const done = { ...forwarded, 'recording.audio_default': true, 'recording.announce': true };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.
@@ -185,6 +219,9 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     const centre = buildWizardPlan(registry, preset('internal-call-centre'), {
       ...IDENTITY,
       type: 'internal-call-centre',
+      'phone.skip': true,
+      'where.skip': false,
+      ...WHERE_DEFAULTS,
       'storage.adapter': 'storage.local',
     });
     const memory = field(centre.steps, 'adapters.memory');

@@ -1,0 +1,351 @@
+{
+ "id": "p22",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 26,
+ "tokens": 20090,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skimmed past the top code block using the example answers file because I want to make my own desk receptionist, so I am just going straight to running `cardea setup`."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Dorm Desk",
+    "Short name for commands: dormdesk",
+    "What it is for, in one line: A student dorm desk voice assistant"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and think about what format a 'slug' needs to be since it didn't give an example."
+    },
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I know what a slug is from coding, but it might confuse someone who isn't a student."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't completely sure if the blurb was meant for callers to hear or just an internal description, so I kept it brief."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the descriptions to decide if full or incoming-calls made more sense since I want to talk to it in the browser."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says to skip to use built-in memory without a model, but I want to set up a local model on my gaming laptop. I paused to figure out if pressing Enter would let me configure the local model."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Model: local"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [
+    "Memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what MCP or stdio meant here, but I didn't need to know since the default was free and recommended."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.openai-compatible"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read down the whole list of hosted models to find the local one, but luckily the default in brackets was already the local OpenAI-compatible option."
+    }
+   ]
+  },
+  {
+   "step": "memory.builtin.info",
+   "title": "Built-in memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "llm.openai-compatible.base_url",
+   "title": "Endpoint address",
+   "given": [
+    "Endpoint address: http://localhost:11434/v1"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai-compatible.base_url",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause to make sure the default port 11434 was actually right for my local setup, but decided to just hit Enter."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai-compatible.model",
+   "title": "OpenAI-compatible endpoint model",
+   "given": [
+    "Model: llama3.2"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai-compatible.model",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt mentions llama3.2 as low cost for live calls, but I'm running a local model through Ollama. I wasn't totally sure if pressing Enter for the default llama3.2 would match the model I actually have pulled locally."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai-compatible.api_key",
+   "title": "OpenAI-compatible endpoint API key",
+   "given": [
+    "API key: left empty"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to check the brackets to confirm that pressing Enter would pick the default option to set it up now."
+    }
+   ]
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [
+    "Does this receptionist have a character?: none"
+   ],
+   "notes": [
+    {
+     "step": "character",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what Flayr means in this context. I am just going to press Enter to keep the default of none since I do not have a character file."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "Use the recommended set?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because it says 'Voice runtime: not set (Phone provider skipped)' and I want to use browser and terminal voice, but there wasn't an option to select a voice runtime for those here."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): anyone asking for dorm desk help; students needing assistance",
+    "Greeting (Enter for the standard one):"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and think about who should be put through since I'm just setting this up as a dorm desk for fun and don't have real business callers."
+    },
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure if I should type a custom greeting for my dorm desk or just use the standard one, so I hit enter to move fast."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only):",
+    "What to call it: Example Dorm Desk"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I just hit enter to leave the number empty since I am setting this up for terminal and browser use only without a real phone line."
+    },
+    {
+     "step": "forward_target",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by forward.label in parentheses and wasn't sure if it wanted a person's name or a label for the destination."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [
+    "May it answer callers' questions: no"
+   ],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the prompt carefully because the bracketed default says '[no]' but the instruction asks to type 'yes, from public entries only' or 'no'."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the bracketed default carefully because I am not using a phone carrier and only care about browser/terminal audio."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to be able to talk to it in the browser or terminal, but STT says not available in this version and TTS is set to none."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "where",
+   "stack",
+   "character",
+   "phone",
+   "integrations"
+  ],
+  "missing": "I was looking for a way to enable terminal or browser audio input since STT says 'not available in this version' and TTS is set to none.",
+  "confident": 7
+ }
+}

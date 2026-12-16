@@ -1,13 +1,17 @@
 // One wizard step on one screen: its title and help, one Field per field it asks, a SecretHandOff
 // for each `secret` field, the problems `wizard.next` reported beside their fields, and Back and
 // Next. A `silent` field is not shown; it keeps its default, as at the terminal. Nothing here checks
-// an answer: the plan's own rules, through `wizard.next`, are the only validation.
+// an answer: the plan's own rules, through `wizard.next`, are the only validation. A choice's two
+// buttons read its skip field's own labels; "How it is built" lists its pieces, each marked when it
+// is the recommended one.
 import type { FormEvent } from 'react';
 import type { WizardAnswers, WizardNext, WizardStepView } from '../api/operations';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
 import { Field } from './Field';
+import { waitsForProtectedValue } from './protected-values';
 import { SecretHandOff } from './SecretHandOff';
+import { StackList } from './StackList';
 
 export interface StepFormProps {
   step: WizardStepView;
@@ -17,7 +21,9 @@ export interface StepFormProps {
   problems: WizardNext['problems'];
   protectedValues: WizardNext['protected_values'];
   refresh(): void;
-  onNext(): void;
+  onNext(skip?: boolean): void;
+  /** Answers this step and the rest as Next would, with their starting answers, up to the review. */
+  onReview?: () => void;
   onBack?: () => void;
   busy?: boolean;
 }
@@ -30,6 +36,7 @@ export function StepForm({
   protectedValues,
   refresh,
   onNext,
+  onReview,
   onBack,
   busy = false,
 }: StepFormProps) {
@@ -40,11 +47,15 @@ export function StepForm({
       .join(' ') || undefined;
   const stepProblems = problems.filter((problem) => problem.field === null);
   // A required protected value has to be held (or wait for apply) before the step can go on.
-  const secretMissing = step.fields.some((field) => {
-    if (field.kind !== 'secret' || !field.required) return false;
-    const held = protectedValues.find((value) => value.field === field.name);
-    return held === undefined || !(held.present || held.after_apply);
-  });
+  const secretMissing = waitsForProtectedValue(step, { protected_values: protectedValues });
+
+  // The skip field's labels name the two buttons ("Skip for now" / "Set up now", "Use the recommended
+  // set" / "Choose each piece"); a field without them keeps the usual names.
+  const skipLabels = step.fields.find((field) => field.name === step.skipField)?.labels;
+  const skipText = capitalized(skipLabels?.yes) ?? 'Skip for now';
+  const goText = step.skipField ? (capitalized(skipLabels?.no) ?? 'Set up now') : 'Next';
+  // With a stack list, the help's first line introduces it; the rest is the same list as text.
+  const help = step.stack ? step.help?.split('\n')[0] : step.help;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -54,9 +65,10 @@ export function StepForm({
   return (
     <form className="step-form" onSubmit={submit} aria-labelledby="step-title" noValidate>
       <h2 id="step-title">{step.title}</h2>
-      {step.help ? <p className="step-help">{step.help}</p> : null}
+      {help ? <p className="step-help">{help}</p> : null}
+      {step.stack ? <StackList rows={step.stack} /> : null}
       {step.fields.map((field) => {
-        if (field.silent) return null;
+        if (field.silent || field.name === step.skipField) return null;
         if (field.kind === 'secret') {
           return (
             <SecretHandOff
@@ -90,10 +102,24 @@ export function StepForm({
         ) : (
           <span />
         )}
+        {step.skipField ? (
+          <Button variant="secondary" disabled={busy} onClick={() => onNext(true)}>
+            {skipText}
+          </Button>
+        ) : null}
+        {onReview ? (
+          <Button variant="secondary" disabled={busy || secretMissing} onClick={onReview}>
+            Skip to review
+          </Button>
+        ) : null}
         <Button type="submit" disabled={busy || secretMissing}>
-          Next
+          {goText}
         </Button>
       </div>
     </form>
   );
+}
+
+function capitalized(text: string | undefined): string | undefined {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : undefined;
 }

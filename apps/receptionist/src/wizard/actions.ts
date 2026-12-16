@@ -41,6 +41,8 @@ export interface PhoneEffectDeps {
   rememberOffer?(e164: string): Promise<void>;
   /** Stores the number in the receptionist's settings. */
   saveNumber(number: OwnedNumber): Promise<void>;
+  /** Records an old line that forwards to `own` (s11-one-phone); answers the lines to show for it. */
+  addExisting?(e164: string, own: string): Promise<string[]>;
 }
 
 export type PhoneEffectResult = { ok: true; lines: string[] } | { ok: false; reason: string; lines: string[] };
@@ -128,6 +130,9 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
       await deps.saveNumber(number);
     } else {
       lines.push('phone number: already set up.');
+    }
+    for (const e164 of intent.existing ?? []) {
+      if (deps.addExisting !== undefined) lines.push(...(await deps.addExisting(e164, number.e164)));
     }
 
     const publicBaseUrl = await deps.install.get(PUBLIC_BASE_URL_KEY);

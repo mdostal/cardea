@@ -96,6 +96,7 @@ interface NextReply {
       kind: string;
       default?: string | boolean;
       suggested?: string | boolean;
+      suggestedFrom?: string;
       silent?: boolean;
     }[];
   } | null;
@@ -108,6 +109,36 @@ interface NextReply {
 }
 
 describe('wizard.next (UI.74, UI.75)', () => {
+  it('reports four choices and returns the settings commands on the browser review', async () => {
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
+    const answers: Record<string, string | boolean> = { ...IDENTITY, type: 'incoming-calls' };
+    for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
+      const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+      const skipField = `${name}.skip`;
+      expect(reply.next).toMatchObject({ choiceIndex, skipField });
+      answers[skipField] = true;
+    }
+    const review = (await operations.invoke(ctx, 'wizard.next', {
+      answers: {
+        ...answers,
+        'stack.recommended': true,
+        'storage.adapter': 'storage.local',
+        'screening.fit_criteria': '',
+        'screening.greeting': '',
+        'forward.number': '',
+        'forward.label': 'the owner',
+        'recording.audio_default': false,
+        'recording.announce': true,
+      },
+    })) as NextReply;
+    expect(review.next).toBeNull();
+    expect(
+      review.review.filter((line) => line.startsWith('Skipped ') && line.includes('cardea settings wizard studio')),
+    ).toHaveLength(4);
+    expect(review.review).toContain('How it is built: the recommended set');
+    expect(review.protected_values).toEqual([]);
+  });
+
   it('same plan as the terminal wizard', async () => {
     // The terminal wizard, answered at the prompt.
     const prompter = scriptedPrompter(REPLIES);
@@ -234,5 +265,32 @@ describe('wizard.next (UI.74, UI.75)', () => {
         return statSync(path).isDirectory() ? files(path) : [path];
       });
     for (const file of files(home)) expect(readFileSync(file, 'utf8')).not.toContain(value);
+  });
+
+  it('suggests the short name from the name callers hear, clear of the receptionists that exist (PANT-2741)', async () => {
+    const slugOf = (reply: NextReply) => reply.next?.fields.find((field) => field.name === 'slug');
+    const services = wizardServices({ receptionists: ['example-tax-desk', 'example-tax-desk-2'] });
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
+
+    // Nothing typed yet: no suggestion, and the field says what it follows.
+    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: {} })) as NextReply;
+    expect(slugOf(empty)).toMatchObject({ name: 'slug', suggestedFrom: 'brand' });
+    expect(slugOf(empty)?.suggested).toBeUndefined();
+
+    const named = (await operations.invoke(ctx, 'wizard.next', {
+      answers: { brand: 'Example Tax Desk' },
+    })) as NextReply;
+    expect(named.next?.id).toBe('identity');
+    expect(slugOf(named)?.suggested).toBe('example-tax-desk-3');
+
+    // A caller limited to some receptionists learns nothing of the others from the suggestion.
+    const limited = {
+      ...createOperationContext({ home: scratchHome(), via: 'api', services }),
+      receptionists: ['example-tax-desk'],
+    };
+    const reply = (await operations.invoke(limited, 'wizard.next', {
+      answers: { brand: 'Example Tax Desk' },
+    })) as NextReply;
+    expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
   });
 });

@@ -7,8 +7,15 @@
 //   llm.openai.API_KEY_FILE: /run/secrets/model-key
 //
 // The file is the flat subset of YAML this needs: `key: value` lines, `#` comments, values that are
-// true, false, or text (quoted or not). A JSON object of the same keys is accepted too. Anything
-// nested is refused with its line number, so a typo cannot become a silently dropped answer.
+// true, false, or text (quoted or not). A JSON object of the same keys is accepted too. Only a choice may nest its skip flag,
+// and "How it is built" its pieces:
+//
+//   stack: recommended          # or custom
+//   stack:
+//     voice_runtime: voice_runtime.livekit
+//     llm: llm.openai-compatible
+//
+// Other nesting is refused with its line number, so a typo cannot become a silently dropped answer.
 //
 // A protected value is never in the file. A key ending in `_FILE` names a file that holds one; the
 // value is read here into a `Secret`, keyed like its field, and travels beside the answers. A
@@ -16,6 +23,8 @@
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { type Answers, Secret } from '@cardea/conversation';
+import { SETUP_CHOICES } from './steps/core.js';
+import { normalizeStackAnswers, STACK_KEY } from './steps/stack.js';
 
 const FILE_SUFFIX = '_FILE';
 const KEY = /^[A-Za-z][A-Za-z0-9_.-]*$/;
@@ -58,13 +67,45 @@ function parseLines(
   const entries: [string, string | boolean][] = [];
   const seen = new Set<string>();
   const lines = source.split(/\r?\n/);
+  let section: string | undefined;
+  /** Inside a nested `stack:` block: each indented line is one piece. */
+  let stack = false;
+  let pieces = 0;
+  const emptyStack = () => refused(`${STACK_KEY}: give recommended, custom, or one indented piece: adapter line.`);
   for (const [index, raw] of lines.entries()) {
     const line = index + 1;
     if (raw.trim() === '' || raw.trim().startsWith('#') || raw.trim() === '---') continue;
-    if (/^\s/.test(raw))
+    if (stack && /^ +[A-Za-z]/.test(raw)) {
+      const colon = raw.indexOf(':');
+      const key = colon === -1 ? '' : `${STACK_KEY}.${raw.slice(0, colon).trim()}`;
+      if (!KEY.test(key)) return refused(`line ${line}: expected an indented piece: adapter.`);
+      if (seen.has(key)) return refused(`line ${line}: ${key} is given twice.`);
+      seen.add(key);
+      const value = scalar(raw.slice(colon + 1), line);
+      if (!value.ok) return value;
+      entries.push([key, value.value]);
+      pieces += 1;
+      continue;
+    }
+    if (stack && pieces === 0) return emptyStack();
+    stack = false;
+    if (section === undefined && raw.trimEnd() === `${STACK_KEY}:`) {
+      stack = true;
+      pieces = 0;
+      continue;
+    }
+    const header = SETUP_CHOICES.find((choice) => raw.trimEnd() === `${choice.id}:`);
+    if (header && section === undefined) {
+      section = header.id;
+      continue;
+    }
+    if (section !== undefined && !/^ +skip:/.test(raw))
+      return refused(`line ${line}: expected an indented skip: true or skip: false.`);
+    if (section === undefined && /^\s/.test(raw))
       return refused(`line ${line}: answers are not nested; write each as key: value at the start of a line.`);
     const colon = raw.indexOf(':');
-    const key = colon === -1 ? '' : raw.slice(0, colon).trim();
+    const key = section !== undefined ? `${section}.skip` : colon === -1 ? '' : raw.slice(0, colon).trim();
+    section = undefined;
     if (!KEY.test(key)) return refused(`line ${line}: expected key: value.`);
     if (seen.has(key)) return refused(`line ${line}: ${key} is given twice.`);
     seen.add(key);
@@ -72,6 +113,8 @@ function parseLines(
     if (!value.ok) return value;
     entries.push([key, value.value]);
   }
+  if (section !== undefined) return refused(`${section} needs a skip flag.`);
+  if (stack && pieces === 0) return emptyStack();
   return { ok: true, entries };
 }
 
@@ -142,5 +185,8 @@ export function loadAnswersFile(path: string): LoadedAnswers {
     if (!secret.ok) return refused(`The answers file ${path} is not usable: ${secret.reason}`);
     secrets.set(field, secret.secret);
   }
-  return { ok: true, answers, secrets };
+  // `stack: recommended` and per-piece `stack.<piece>` keys become the wizard's own answers.
+  const stack = normalizeStackAnswers(answers);
+  if (!stack.ok) return refused(`The answers file ${path} is not usable: ${stack.reason}`);
+  return { ok: true, answers: stack.answers, secrets };
 }

@@ -42,11 +42,27 @@ export const BookingAttendeeSchema = z.strictObject({
 });
 export type BookingAttendee = z.infer<typeof BookingAttendeeSchema>;
 
+/** One more person invited to a booking (PANT-2718). `name` is untrusted data. */
+export const BookingGuestSchema = z.strictObject({
+  name: z.string().min(1).max(200),
+  email: z.string().email().max(254),
+});
+export type BookingGuest = z.infer<typeof BookingGuestSchema>;
+
+/** At most this many guests besides the first attendee. */
+export const BOOKING_GUESTS_MAX = 20;
+
 /** Input to `BookingAdapter.book`. */
 export const BookingRequestSchema = z.strictObject({
   slot: BookingSlotSchema,
   attendee: BookingAttendeeSchema,
   note: z.string().max(500).optional(),
+  /** Meeting title; a provider that cannot set one ignores it. */
+  title: z.string().min(1).max(200).optional(),
+  /** Further people to invite, each with an email address. */
+  guests: z.array(BookingGuestSchema).max(BOOKING_GUESTS_MAX).optional(),
+  /** Ask the provider for a video meeting link (Google: a Meet link). Default: the adapter's own. */
+  meetingLink: z.boolean().optional(),
 });
 export type BookingRequest = z.infer<typeof BookingRequestSchema>;
 
@@ -57,6 +73,8 @@ export const BookedAppointmentSchema = z.strictObject({
   start: z.iso.datetime(),
   end: z.iso.datetime().optional(),
   status: z.enum(['confirmed', 'pending']),
+  /** The video meeting link, when the provider made one. */
+  meetingUrl: z.url().optional(),
 });
 export type BookedAppointment = z.infer<typeof BookedAppointmentSchema>;
 
@@ -137,6 +155,20 @@ export interface BookingAdapter {
   book(request: BookingRequest, signal: AbortSignal): Promise<BookedAppointment>;
   /** Mints a single-use, expiring booking link for an event type. */
   link(request: BookingLinkRequest, signal: AbortSignal): Promise<BookingLink>;
-  /** Cancels a booking made by Cardea. */
+  /** Cancels a booking made by Cardea; providers that can tell attendees do (Google: `sendUpdates=all`). */
   cancel(bookingId: string, signal: AbortSignal): Promise<void>;
+  /**
+   * Moves a booking made by Cardea to another time and tells the attendees. Absent when the provider has
+   * no way to do that (Calendly): the caller then cancels and sends a new one-use link instead.
+   */
+  reschedule?(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment>;
 }
+
+/** Input to `BookingAdapter.reschedule`. */
+export const BookingRescheduleRequestSchema = z.strictObject({
+  bookingId: z.string().min(1),
+  slot: BookingSlotSchema,
+  /** The zone the times are written in for the attendees. */
+  timeZone: z.string().min(1).max(80).optional(),
+});
+export type BookingRescheduleRequest = z.infer<typeof BookingRescheduleRequestSchema>;

@@ -174,6 +174,19 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     const dial = await post('action', true, { To: '14155550199' });
     expect(dial.body).toContain(`<Number>${FORWARD_NUMBER}</Number>`);
     expect(dial.body).toContain('confirmKey="1"');
+    expect(dial.body).toContain('confirmSound="https://cardea.example.com/hooks/');
+    // S11.13 on Plivo: the operator's leg hears the caller's name and reason, found by the A leg's id,
+    // by the operator number the leg rang, or as the only call dialling.
+    const whisper = '<Speak>A call from Riley Sample about book design project next month; press 1 to take it.</Speak>';
+    const operatorLeg = { CallUUID: randomUUID(), From: number };
+    expect((await post('confirm', true, { ...operatorLeg, To: '14155550198', DialALegUUID: id })).body).toContain(
+      whisper,
+    );
+    expect((await post('confirm', true, { ...operatorLeg, To: FORWARD_NUMBER.slice(1) })).body).toContain(whisper);
+    expect((await post('confirm', true, { ...operatorLeg, To: '14155550198' })).body).toContain(whisper);
+    expect((await post('confirm', false, operatorLeg)).status).toBe(403);
+    // Cardea places no forwarding test call (J3.50), so there is no answered leg to serve.
+    expect((await post('test', true, { CallUUID: randomUUID(), From: number, To: '12025550142' })).status).toBe(404);
     expect((await post('result', true, { DialStatus: 'completed' })).status).toBe(200);
     transport.close();
   } finally {

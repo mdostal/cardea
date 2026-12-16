@@ -10,7 +10,14 @@ import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import { inspectAdapter } from '../core/doctor.js';
-import { addProblem, initInstance, initOutlook, recoverLeftovers } from '../core/init.js';
+import {
+  addProblem,
+  initInstance,
+  initOutlook,
+  isInitialised,
+  listReceptionists,
+  recoverLeftovers,
+} from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
@@ -19,6 +26,7 @@ import { phoneSetupCommand } from '../phone/start-hook.js';
 import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
 import { createSettingsWizard } from '../settings/wizard.js';
 import { parseSlug, type Slug } from '../store/slug.js';
+import type { WhereServices } from '../where/services.js';
 import { chooseNumberAtTerminal, numberLeftOpen } from './actions.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
 import {
@@ -34,8 +42,9 @@ import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
-import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
+import { BLURB_KEY, BRAND_KEY, keysLeftForLater, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
+import { settleWhere } from './where-setup.js';
 
 export interface SetupCore {
   /** The adapter registry of this build, from the composition root. */
@@ -44,6 +53,8 @@ export interface SetupCore {
   open(home: HomePath): HomeRuntime;
   /** Carries out the phone path's staged effects after apply; without it a phone path stays pending. */
   phone?: PhoneSetup;
+  /** Installs the user service and checks a local model after apply (s11-where-it-runs). */
+  where?: WhereServices;
   /** Test seam: faults and kills injected into apply. */
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
@@ -58,6 +69,8 @@ interface SetupNotes {
   problems: string[];
   /** Where the phone path stands, when the answers asked for one. */
   phone?: { state: 'ready' | 'pending'; lines: string[] };
+  /** What "Where it runs" did or left for the terminal, when it asked anything. */
+  where?: string[];
 }
 
 function text(error: unknown): string {
@@ -108,6 +121,7 @@ async function runSetup(
   let applied: ApplyResult | undefined;
   let problems: string[] = [];
   let phone: SetupNotes['phone'];
+  let where: string[] = [];
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
@@ -130,7 +144,16 @@ async function runSetup(
       // failure there leaves the receptionist in place with its phone path pending.
       if (applied.phone !== undefined) {
         const retry = `Run ${phoneSetupCommand(slug)} to finish it.`;
-        if (core.phone === undefined) {
+        if (keysLeftForLater(input.answers)) {
+          // A carrier key waits (PANT-2743): nothing is bought or bound, so no call reaches this
+          // receptionist until the key is given and the phone is finished.
+          const reason = 'a carrier key is given later';
+          if (core.phone !== undefined) await core.phone.defer(home, slug, applied.phone, reason);
+          phone = {
+            state: 'pending',
+            lines: [`phone: pending (${reason}). Once it is given, run ${phoneSetupCommand(slug)} to finish it.`],
+          };
+        } else if (core.phone === undefined) {
           phone = { state: 'pending', lines: [`This build has no phone setup wired. ${retry}`] };
         } else if (request.by.via !== 'cli') {
           // A remote client never buys or binds (D41): what it asked for is kept for the terminal.
@@ -148,6 +171,7 @@ async function runSetup(
                 };
         }
       }
+      where = await settleWhere(core.where, home, slug, input.answers, request.by);
       return { ok: true };
     },
     verify: async () => {
@@ -158,7 +182,16 @@ async function runSetup(
   if (!result.ok) return result;
   if (applied === undefined || !applied.ok) return { ok: false, reason: 'Setup ended without creating anything.' };
   const { unavailable } = buildWizardPlan(core.registry, presetOf(result.answers), result.answers);
-  return { ok: true, applied, notes: { unavailable, problems, ...(phone === undefined ? {} : { phone }) } };
+  return {
+    ok: true,
+    applied,
+    notes: {
+      unavailable,
+      problems,
+      ...(phone === undefined ? {} : { phone }),
+      ...(where.length === 0 ? {} : { where }),
+    },
+  };
 }
 
 function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reason: string } {
@@ -226,15 +259,19 @@ export async function collectAnswers(opts: {
   registry: Registry;
   prompter: WizardPrompter;
   answers: Answers;
-  /** Set for `settings wizard`: the answers name a receptionist of this home and the capability to reconfigure. */
+  /**
+   * For `settings wizard`, the answers name a receptionist of this home and the capability to
+   * reconfigure; for `receptionist add`, the home whose short names the suggestion avoids.
+   */
   scope?: CollectScope;
 }): Promise<CollectedAnswers> {
-  if (opts.scope !== undefined) return collectCapability(opts, opts.scope);
+  if (opts.scope?.wizard === 'capability') return collectCapability(opts, opts.scope);
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({
     registry: opts.registry,
     scripted: false,
     answers: opts.answers,
+    ...(opts.scope === undefined ? {} : { takenSlugs: await takenSlugs(opts.scope.home) }),
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;
@@ -282,6 +319,8 @@ async function pickNumber(
   if (adapter === undefined || adapter.capability !== NUMBERS_CAPABILITY) return undefined;
   if (!numberLeftOpen(answers) || answers[PHONE_BUY_KEY] === 'first_match') return undefined;
   const prefix = adapterFieldKey(adapter.id, '');
+  // The account's key is given later (PANT-2743): there is nothing to list numbers with yet.
+  if (keysLeftForLater(answers, prefix)) return undefined;
   const own: Record<string, Answers[string]> = {};
   for (const [key, value] of Object.entries(answers)) {
     if (key.startsWith(prefix)) own[key.slice(prefix.length)] = value;
@@ -314,10 +353,23 @@ async function pickNumber(
   }
 }
 
-/** What `settings wizard` tells the terminal front end: which home its receptionist lives in. */
+/**
+ * Which run the terminal front end serves and its home: `settings wizard` (`capability`) on a
+ * receptionist of the home, or `receptionist add` (`add`) of another one to it.
+ */
 export interface CollectScope {
-  wizard: 'capability';
+  wizard: 'capability' | 'add';
   home: HomePath;
+}
+
+/** The short names already used in `home`; none when it holds no instance yet or cannot be read. */
+async function takenSlugs(home: HomePath): Promise<string[]> {
+  if (!isInitialised(home)) return [];
+  try {
+    return (await listReceptionists(home)).map((row) => row.slug);
+  } catch {
+    return [];
+  }
 }
 
 /** The answers keys `settings wizard` carries besides the capability's own questions. */

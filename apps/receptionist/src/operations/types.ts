@@ -23,6 +23,7 @@ import type { HandWay } from '../meetings/ways.js';
 import type { Slug } from '../store/slug.js';
 import type { ReceptionistState } from '../store/system-store.js';
 import type { TakeoverAccess, TakeoverActor } from '../takeover/types.js';
+import type { WhereServices } from '../where/services.js';
 
 import type { OperationScope } from './scopes.js';
 
@@ -66,6 +67,8 @@ export interface SetupNotes {
    * number could not be found, bought or bound. A pending phone path keeps the receptionist.
    */
   phone?: PhoneSetupNote;
+  /** What "Where it runs" did, or left for a person at the terminal, in Cardea's own words (s11-where-it-runs). */
+  where?: readonly string[];
 }
 
 /** What phone setup did, in Cardea's own words; no number, address or credential. */
@@ -99,6 +102,17 @@ export interface PhoneNumberServices {
     by: ChangeBy,
   ): Promise<{ e164: string; how: 'kept' | 'owned' | 'bought'; monthlyPrice?: { amount: string; currency: string } }>;
   bind(home: HomePath, slug: Slug): Promise<{ e164: string; bound: 'now' | 'at_start' }>;
+}
+
+/**
+ * The carrier side of a receptionist's existing numbers (s11-one-phone): its own line and whether a
+ * ported number has reached the carrier account. The forwarding test places no call (J3.50).
+ */
+export interface ExistingNumberServices {
+  /** The receptionist's own number and its numbers adapter id, as far as they are set up. */
+  line(home: HomePath, slug: Slug): Promise<{ adapterId?: string; e164?: string }>;
+  /** Whether the receptionist's carrier account owns `e164` (a finished port-in). */
+  carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
 }
 
 /** How callers reach this install: the configured provider and whether an address is stored. */
@@ -458,6 +472,7 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   finishPhoneSetup?(home: HomePath, slug: Slug, by: ChangeBy): Promise<PhoneSetupResult>;
   /** The carrier numbers of a receptionist; absent where the build has no phone path wired. */
   phoneNumbers?: PhoneNumberServices;
+  existingNumbers?: ExistingNumberServices;
   /** How callers reach this install, from the stored install settings; offline. */
   tunnelStatus?(home: HomePath): Promise<TunnelStatus>;
   /** The wizard plan's inputs; absent in a process built without the adapter mechanism. */
@@ -478,6 +493,8 @@ export interface OperationServices extends AdapterServices, SettingsServices, An
   callerCards?(home: HomePath, slug: Slug): Promise<CallerCardsAccess>;
   /** Copies caller cards and conversations to another memory adapter (`memory.move`). Absent in a stub. */
   memoryMove?(home: HomePath, slug: Slug): Promise<MemoryMoveAccess>;
+  /** Where Cardea runs: this machine's user service, a move to the operator's own server, the model check. Absent in a stub. */
+  where?: WhereServices;
   /** Repairs what can be recomputed, per receptionist, and reports it (`doctor --fix`). Absent in a stub. */
   doctorFix?(home: HomePath): Promise<DoctorFinding[]>;
   /** Every `cardea doctor` finding: the instance checks, then each receptionist's adapter checks. */
@@ -543,6 +560,19 @@ export interface BookingServices {
   ): Promise<import('../booking/service.js').BookingActionResult>;
   refuse(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
   cancel(home: HomePath, slug: string, id: string): Promise<import('../booking/service.js').BookingActionResult>;
+  /** The operator's own meeting (PANT-2718); `holdOnly` keeps it held whatever `booking.create_mode` says. */
+  create(
+    home: HomePath,
+    slug: string,
+    meeting: import('../booking/service.js').NewMeeting,
+    opts?: { holdOnly?: boolean },
+  ): Promise<import('../booking/service.js').BookingActionResult>;
+  reschedule(
+    home: HomePath,
+    slug: string,
+    id: string,
+    to: { start: string; end?: string },
+  ): Promise<import('../booking/service.js').BookingRescheduleResult>;
 }
 
 /** One agent that may talk to a receptionist over A2A. `label` is text somebody typed. */
@@ -837,9 +867,11 @@ export interface OperationSetup {
   input(answers: Answers): Record<string, unknown>;
   /**
    * `capability` for an operation that reconfigures one capability of an existing receptionist:
-   * the answers then hold `slug` and `capability` beside that capability's own answers. Absent for setup.
+   * the answers then hold `slug` and `capability` beside that capability's own answers. `add` for one
+   * that adds a receptionist to a home that may hold others: the short name it suggests avoids theirs.
+   * Absent for `init`, which sets up the first one.
    */
-  wizard?: 'capability';
+  wizard?: 'capability' | 'add';
 }
 
 /**

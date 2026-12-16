@@ -8,6 +8,9 @@
 // - POST /scheduling_links (one-use; unused links end after 90 days)
 // - POST /scheduled_events/{uuid}/cancellation
 //
+// Calendly has no reschedule endpoint, so this adapter has no `reschedule`: the booking service cancels
+// and sends a new one-use link instead (PANT-2718). Guests go in `event_guests`; a title cannot be set.
+//
 // No provider error text, URL or secret ever enters `BookingError`.
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
@@ -287,6 +290,7 @@ export function createCalendlyBookingAdapter(options: CalendlyBookingOptions): C
           name: request.attendee.name,
           timezone: request.attendee.timeZone,
         },
+        ...(request.guests?.length ? { event_guests: request.guests.map((g) => g.email) } : {}),
       };
       const { status, json } = await requestJson('POST', url, signal, body);
       if (status >= 400 && status < 500) {

@@ -31,6 +31,8 @@ import type { ConversationHost, EndHow, LiveConversation, OutcomeSink, Screening
 import type { HostRecording } from '../recording/host.js';
 import {
   type AnsweringRules,
+  answerKind,
+  answersQuestion,
   createScreeningPolicy,
   isStated,
   type ScreeningPolicyHandle,
@@ -38,6 +40,14 @@ import {
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
+
+/** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
+export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
+  const pick = (...keys: string[]) => keys.map((key) => facts[key]?.trim()).find((value) => value);
+  const name = pick('name', 'caller_name');
+  const reason = pick('reason', 'topic', 'purpose');
+  return { ...(name === undefined ? {} : { name }), ...(reason === undefined ? {} : { reason }) };
+}
 
 export type HostMode = 'screen' | 'message_only';
 
@@ -197,6 +207,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // Message-only offers no forward at all: the rules are the no-target variant and the gate knows no target.
       const effective: ScreeningConfig =
         mode === 'message_only' ? Object.freeze({ ...config, forwardTargets: Object.freeze([]) }) : config;
+      // What each question asks for (a name, a company, a purpose), for the shape check of its answers.
+      const kinds = new Map(effective.questions.map((question) => [question.id, answerKind(question)]));
       const type = deps.receptionistType === undefined ? undefined : await deps.receptionistType();
       const knowledge = type === undefined ? 'public' : behaviourOf(type).knowledge;
       const started = knowledge === 'none' ? undefined : await deps.answers?.atStart();
@@ -229,6 +241,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
       const bookingSession = mode === 'screen' ? await deps.booking?.({ contact, sessionId }) : undefined;
+      // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
+      let stated: Readonly<Record<string, string>> = {};
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
@@ -287,16 +301,21 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ? {
                 allowedOptions: () => bookingSession.allowedOptions(),
                 onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+                onSendLink: (state) => bookingSession.onSendLink(state),
               }
             : {}),
-          gate: policy.gate,
+          gate: (action, state) => {
+            stated = state.facts;
+            return policy.gate(action, state);
+          },
           factKeys: [
             ...new Set([
               ...effective.questions.map(({ id }) => id),
               ...(bookingSession === undefined ? [] : BOOKING_FACTS),
             ]),
           ],
-          acceptFact: (_key, value, said) => isStated(value, said),
+          // The caller said it (PANT-2384) and it answers what was asked, not a claim or a demand (PANT-2730).
+          acceptFact: (key, value, said) => isStated(value, said) && answersQuestion(kinds.get(key) ?? 'other', value),
           askBeforeForward: (state) => policy.nextRequiredQuestion(state.facts),
           progressNotice: (state) => policy.progressNotice(state.facts),
           ...(combinedContextHook === undefined ? {} : { context: combinedContextHook }),
@@ -339,6 +358,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
+        callerStated: () => callerStated(stated),
         noteSpeaker: (label: string) => {
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);

@@ -81,9 +81,13 @@ export interface CliRuntime {
   askSecret?(field: TerminalSecretField): Promise<Secret | undefined>;
 }
 
-/** What `collect` is told of a `settings wizard` run: the home its receptionist lives in. */
+/**
+ * What `collect` is told of the run and its home: for `settings wizard` (`capability`) the home its
+ * receptionist lives in; for `receptionist add` (`add`) the home it joins, whose receptionists the
+ * suggested short name avoids. `init` is told nothing: it sets up the first receptionist.
+ */
 export interface CollectScope {
-  wizard: 'capability';
+  wizard: 'capability' | 'add';
   home: HomePath;
 }
 
@@ -122,6 +126,8 @@ export interface CommandOptionSpec {
    * `text`: the option names a UTF-8 file whose text becomes the field's value.
    */
   read?: 'json-file' | 'text';
+  /** Turns the typed text into the field's value; `previous` makes a repeatable option (`--attendee`). */
+  parse?: (value: string, previous: unknown) => unknown;
 }
 
 export interface CommandSpec {
@@ -202,6 +208,7 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
   }
   const options = (spec.options ?? []).map((o) => {
     const option = new Option(o.flags, o.description);
+    if (o.parse) option.argParser(o.parse);
     command.addOption(option);
     labels.set(o.field, option.long ?? o.flags);
     return { option, field: o.field, read: o.read };
@@ -268,9 +275,9 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         !(operation.setup.wizard === 'capability' && input.capability === 'phone')
       ) {
         const answers = operation.setup.answers(input);
-        const collected = await (operation.setup.wizard === 'capability'
-          ? runtime.collect(answers, { wizard: 'capability', home })
-          : runtime.collect(answers));
+        const collected = await (operation.setup.wizard === undefined
+          ? runtime.collect(answers)
+          : runtime.collect(answers, { wizard: operation.setup.wizard, home }));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;

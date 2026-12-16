@@ -1,0 +1,104 @@
+// PANT-2702 (S11.20): the top findings of the persona simulation (docs/research/persona-sim.md), fixed
+// in copy, order and defaults. Each test names the finding it keeps fixed.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { createAdapterMechanism } from '../../src/core/main.js';
+import { buildWizardPlan } from '../../src/wizard/plan.js';
+import { IDENTITY_STEP, presetOf, SETUP_CHOICES, TYPE_STEP } from '../../src/wizard/steps/core.js';
+import { PUBLIC_ADDRESS_STEP } from '../../src/wizard/steps/phone.js';
+import { REACH_STEP } from '../../src/wizard/steps/reach.js';
+
+const registry = createAdapterMechanism({ env: {} }).registry;
+const readme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
+
+/** The text of one `##` section of the README. */
+function section(title: string): string {
+  const [, rest = ''] = readme.split(`\n## ${title}\n`);
+  return rest.split('\n## ')[0] ?? '';
+}
+
+const stepOf = (answers: Record<string, string | boolean>, id: string) =>
+  buildWizardPlan(registry, presetOf(answers), answers).steps.find((step) => step.id === id);
+
+describe('persona simulation fixes (S11.20)', () => {
+  it('f01: the install section holds the install, not the Pantheon vision', () => {
+    const install = section('Install in five minutes');
+    for (const name of ['Pantheon', 'Rolodex', 'Mnemosyne', 'Consus', 'Janus', 'Portunus', 'Heimdall']) {
+      expect(install, name).not.toContain(name);
+    }
+    expect(install).toContain('Open a terminal in the folder you cloned Cardea into');
+    expect(section('The original vision')).toContain('Rolodex');
+  });
+
+  it('f03: the name callers hear comes first, then a short name for commands with an example', () => {
+    expect(IDENTITY_STEP.fields.map((field) => [field.name, field.label])).toEqual([
+      ['brand', 'Name callers hear'],
+      ['slug', 'Short name for commands'],
+      ['blurb', 'What it is for, in one line'],
+    ]);
+    expect(IDENTITY_STEP.help).toContain('for "Example Tax Desk", example-tax-desk');
+    expect(IDENTITY_STEP.help).not.toContain('slug');
+    // The example in the help is itself a usable answer.
+    expect(IDENTITY_STEP.check?.({ slug: 'example-tax-desk', brand: 'Example Tax Desk', blurb: '' })).toBeUndefined();
+    expect(stepOf({}, 'identity')?.fields[0]?.name).toBe('brand');
+  });
+
+  it('f02: each type says in plain words what it does and when to choose it', () => {
+    const help = TYPE_STEP.help ?? '';
+    expect(help).not.toMatch(/\((basic|responding)\)/);
+    expect(help).toContain('full: talks with each caller');
+    expect(help).toContain('Choose it to screen your calls.');
+    expect(help).toContain('Choose it to start simply.');
+    expect(help).not.toContain('turn responding on');
+  });
+
+  it('f05: the phone is the first question of how people reach it, and its no reads "not now"', () => {
+    expect(REACH_STEP.fields.map((field) => field.name)).toEqual(['reach.phone', 'reach.browser_voice']);
+    expect(REACH_STEP.fields[0]?.labels).toEqual({ yes: 'yes, set up a phone number', no: 'not now' });
+    expect(REACH_STEP.help?.split('\n')[0]).toMatch(/^By phone:/);
+    // Enter through setup still gives a receptionist reached by the terminal only (B6.6).
+    expect(REACH_STEP.fields.every((field) => field.default === false)).toBe(true);
+  });
+
+  it('f08, f09, f11, f17: an adapter step names the piece, says what it is for and which one is recommended', () => {
+    const answers = { brand: 'Example Desk', slug: 'example-desk', type: 'full', 'where.models': 'hosted' };
+    const llm = stepOf(answers, 'adapters.llm');
+    expect(llm?.title).toBe('Choose the conversation model');
+    expect(llm?.fields[0]?.label).toBe('Conversation model');
+    const llmHelp = llm?.help?.split('\n') ?? [];
+    expect(llmHelp[0]).toMatch(/^The AI model the receptionist thinks and talks with/);
+    expect(llmHelp[1]).toMatch(/^Not sure\? llm\.google is recommended: /);
+    const outreach = stepOf(answers, 'adapters.outreach_check');
+    expect(outreach?.title).toBe('Choose the sales outreach tool');
+    expect(outreach?.help).toContain('For people who run cold outreach campaigns');
+    expect(outreach?.help).toContain('Optional: leave it on none if you do not need it.');
+    expect(stepOf(answers, 'adapters.notes_source')?.title).toBe('Choose the meeting notes service');
+    expect(stepOf(answers, 'adapters.memory')?.help?.split('\n')[0]).toBe(
+      'Where the receptionist keeps what it learns about each caller.',
+    );
+    // No adapter step of the plan is titled by a raw capability id any more.
+    const all = buildWizardPlan(registry, presetOf(answers), answers).steps;
+    for (const step of all.filter((one) => one.id.startsWith('adapters.'))) {
+      expect(step.title, step.id).not.toMatch(/ adapter$/);
+    }
+  });
+
+  it('f06: the public address says in plain words what it is, names the easy choice, and keeps the facts', () => {
+    const help = PUBLIC_ADDRESS_STEP.help ?? '';
+    expect(help).not.toContain('wss');
+    expect(help).not.toContain('(https');
+    expect(help).toContain('Not sure? Keep cloudflared.');
+    expect(help).toContain('The link changes at every start');
+    expect(help).toContain('Cloudflare does not promise it is always up.');
+    expect(help).not.toMatch(/reverse proxy|quick tunnel/);
+    expect(PUBLIC_ADDRESS_STEP.fields[0]?.label).toBe('How the carrier reaches this machine');
+    expect(PUBLIC_ADDRESS_STEP.fields[0]?.default).toBe('cloudflared');
+  });
+
+  it('f07: the character choice says what a character is and that it is optional', () => {
+    const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
+    expect(help).toMatch(/^Optional\. A character gives the receptionist a name, a voice and a manner/);
+    expect(help).toContain('Skip it if you are not sure');
+    expect(help).not.toContain('Flayr');
+  });
+});

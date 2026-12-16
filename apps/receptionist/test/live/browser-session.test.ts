@@ -167,6 +167,11 @@ describe('a browser signed in with a pairing code', () => {
       'token.rotate': { confirm: 'rotate the operator token' },
       'numbers.buy': { slug: SLUG, number: '+14155550100' },
       'tunnel.status': {},
+      'where.show': {},
+      'where.service.install': {},
+      'where.service.remove': {},
+      'where.move': { slug: SLUG, host: 'server.example.org' },
+      'where.receive': { from: '/nonexistent' },
     };
     const closed = operations.operations.filter((op) => op.surfaces.api && BROWSER_OPERATIONS[op.name] === undefined);
     expect(closed.map((op) => op.name).sort()).toEqual([
@@ -177,6 +182,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
+      'booking.reschedule',
       'channels.audience',
       'channels.connect',
       'channels.disconnect',
@@ -218,6 +224,10 @@ describe('a browser signed in with a pairing code', () => {
       'memory.move',
       'numbers.bind',
       'numbers.buy',
+      'numbers.existing.add',
+      'numbers.existing.list',
+      'numbers.existing.retire',
+      'numbers.existing.verify',
       'numbers.search',
       'outreach.mark',
       'outreach.unmark',
@@ -232,6 +242,13 @@ describe('a browser signed in with a pairing code', () => {
       'status.get',
       'token.rotate',
       'tunnel.status',
+      'where.model.check',
+      'where.move',
+      'where.receive',
+      'where.service.install',
+      'where.service.remove',
+      'where.show',
+      'wizard.stack',
     ]);
     for (const op of closed) {
       const answer = await browser.confirmed(op.name, inputs[op.name] ?? { slug: SLUG });

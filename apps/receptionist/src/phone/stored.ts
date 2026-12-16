@@ -33,6 +33,7 @@ import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
+import { recordForwardArrival } from './existing-numbers.js';
 import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
@@ -180,6 +181,15 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,
+    // The operator's forwarding test of an old line came back to this number (s11-one-phone).
+    forwardTestArrived: async (call) => {
+      const file = await openReceptionistFile(home, slug);
+      try {
+        return await recordForwardArrival(file.store, call);
+      } finally {
+        await file.close();
+      }
+    },
     opened: (opened) => {
       channel = opened;
       unhold = deps.live?.hold(slug, opened);

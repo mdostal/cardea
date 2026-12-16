@@ -1,0 +1,584 @@
+{
+ "id": "p29",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 74,
+ "tokens": 55365,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": []
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-mind-coaching",
+    "Brand: Example Mind Coaching",
+    "Blurb: Example Mind Coaching helps clients build better habits and sharper focus throu…"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected a bit more guidance or context on how this blurb is used by the assistant during calls."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Talk to it by voice in a browser on this machine?: no",
+    "Answer a phone number?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: plivo"
+   ],
+   "notes": []
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "numbers.plivo.account",
+   "title": "Plivo account",
+   "given": [
+    "Plivo Auth ID: typed",
+    "Plivo Auth Token: typed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy",
+    "Country (two letters, like US): US",
+    "Area code (optional):"
+   ],
+   "notes": []
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [
+    "Use the number account’s Plivo Auth Token to verify calls: yes",
+    "Deepgram API key: typed",
+    "Known callers (e.g. +14155550123=sales):",
+    "Menu (e.g. 1=sales,2=support):",
+    "Accept shared calls from this line owner (slug):"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "The prompt asks about 'same_account_as_number' verification using the Plivo Auth Token, but the explanation text above it talks about Deepgram keys and shared line routing instead of explaining this setting."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I left this blank because I don't want to map known callers manually right now."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not totally sure what 'line owner (slug)' means in this context. I left it blank since I do not have a specific user slug to enter."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to double-check if leaving this blank would automatically purchase a number or just list them. The prompt clarifies it only buys after I pick and re-type it, so I pressed enter to see the list."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): +1 202 555 0199"
+   ],
+   "notes": []
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: own_url",
+    "Your https address (own_url only): https://example.com"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: own-server"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.ssh_host",
+   "title": "Your server",
+   "given": [
+    "SSH host: root@example.com"
+   ],
+   "notes": [
+    {
+     "step": "where.ssh_host",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused briefly to decide whether to type my SSH alias or full user@host string, but standard SSH host syntax is straightforward."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Model: hosted"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.mcp"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.google"
+   ],
+   "notes": []
+  },
+  {
+   "step": "memory.mcp.server",
+   "title": "MCP memory server",
+   "given": [
+    "Server: custom",
+    "Command (for custom server): npx -y @modelcontextprotocol/server-memory",
+    "Arguments (comma-separated, optional):",
+    "Optional secret for custom server: left empty"
+   ],
+   "notes": [
+    {
+     "step": "memory.mcp.server",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause to make sure I was passing the right command string to run the MCP memory server executable on my host."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [
+    "Model: gemini-3.5-flash"
+   ],
+   "notes": [
+    {
+     "step": "llm.google.model",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I noticed the text mentions gemini-3.5-flash as the default, which seems to be a futuristic or placeholder version name. I just took the default since it's fast for live calls."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.api_key",
+   "title": "Google API key",
+   "given": [
+    "API key: typed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.calcom"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: booking.calcom"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated briefly because I already picked Cal.com for my calendar on the previous screen. I was expecting calendar and booking to be handled in the same step."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [
+    "Adapter for translation: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [
+    "Adapter for notes_source: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see an option for my own MCP memory server here under notes, but it only listed Circleback or none. I selected none since I already configured MCP for memory."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [
+    "Adapter for outreach_check: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "calendar.calcom.account",
+   "title": "Cal.com",
+   "given": [
+    "Cal.com API key: typed",
+    "Base address (leave blank for [link removed]):"
+   ],
+   "notes": []
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: attendee"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure 'attendee' was the default before pressing Enter, since I want it to filter events for my specific address."
+    }
+   ]
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": []
+  },
+  {
+   "step": "booking.calcom.account",
+   "title": "Cal.com booking",
+   "given": [
+    "Cal.com API key: typed",
+    "Base address (leave blank for [link removed]):"
+   ],
+   "notes": [
+    {
+     "step": "booking.calcom.account",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I noticed this prompt appeared again after already filling out Cal.com settings earlier in the flow. I left it blank to use the default [link removed] since I use the hosted version."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [
+    "Does this receptionist have a character?: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "Use the recommended set?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.tts",
+   "title": "Choose the tts adapter",
+   "given": [
+    "Adapter for tts: tts.openai"
+   ],
+   "notes": []
+  },
+  {
+   "step": "tts.openai.voice",
+   "title": "The voice",
+   "given": [
+    "Speech model: gpt-4o-mini-tts",
+    "Voice: alloy"
+   ],
+   "notes": []
+  },
+  {
+   "step": "tts.openai.reuse",
+   "title": "OpenAI API key for speech",
+   "given": [
+    "Copy the OpenAI model key: yes",
+    "Copy the OpenAI model key: yes",
+    "Copy the OpenAI model key: no"
+   ],
+   "notes": [
+    {
+     "step": "tts.openai.reuse",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt note says tts.openai cannot copy the key because the conversation model is set to llm.google, but then it asks if I want to copy the key with [no] as default. I hesitated because the warning sounds like copying won't work, but typing yes is what I want if I have an OpenAI account key to …"
+    },
+    {
+     "step": "tts.openai.reuse",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why it asked me to reuse the OpenAI model key again after telling me my conversation model is set to Google. I had to read the prompt carefully to see why it rejected copying it."
+    }
+   ]
+  },
+  {
+   "step": "tts.openai.api_key",
+   "title": "OpenAI API key",
+   "given": [
+    "API key: typed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.embeddings",
+   "title": "Choose the embeddings adapter",
+   "given": [
+    "Adapter for embeddings: embeddings.openai"
+   ],
+   "notes": []
+  },
+  {
+   "step": "embeddings.openai.model",
+   "title": "OpenAI embeddings model",
+   "given": [
+    "Model: text-embedding-3-small"
+   ],
+   "notes": []
+  },
+  {
+   "step": "embeddings.openai.reuse",
+   "title": "OpenAI API key for embeddings",
+   "given": [
+    "Reuse the OpenAI model key: yes",
+    "Reuse the OpenAI model key: no"
+   ],
+   "notes": [
+    {
+     "step": "embeddings.openai.reuse",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt mentioned reuse_model_account right after telling me that embeddings.openai couldn't reuse the conversation model key. I had to pause and read carefully to confirm this was asking about a separate model key rather than the conversation key."
+    }
+   ]
+  },
+  {
+   "step": "tts.openai.api_key",
+   "title": "OpenAI API key",
+   "given": [
+    "API key: typed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "storage_destination",
+   "title": "Where your data is kept",
+   "given": [
+    "Where your data is kept: storage.local"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active coaching project; someone asking for a quote",
+    "Greeting (Enter for the standard one): Hello, thank you for calling Example Mind Coaching. Who is calling and what is …"
+   ],
+   "notes": []
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0144",
+    "What to call it: Example Mind Coaching"
+   ],
+   "notes": []
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [
+    "May it answer callers' questions: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": []
+  }
+ ],
+ "refused": [
+  {
+   "step": "tts.openai.reuse",
+   "try": 1,
+   "problems": [
+    "tts.openai.reuse: tts.openai copies the key of llm.openai, but the conversation model is llm.google: paste a key for tts.openai instead, or choose llm.openai as the conversation model."
+   ]
+  },
+  {
+   "step": "tts.openai.reuse",
+   "try": 2,
+   "problems": [
+    "tts.openai.reuse: tts.openai copies the key of llm.openai, but the conversation model is llm.google: paste a key for tts.openai instead, or choose llm.openai as the conversation model."
+   ]
+  },
+  {
+   "step": "embeddings.openai.reuse",
+   "try": 1,
+   "problems": [
+    "embeddings.openai.reuse: embeddings.openai copies the key of llm.openai, but the conversation model is llm.google: paste a key for embeddings.openai instead, or choose llm.openai as the conversation …"
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "",
+  "confident": 10
+ }
+}

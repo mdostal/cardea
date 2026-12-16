@@ -1,11 +1,28 @@
 // Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
-// Schema is created by migration 0019_booking_requests.sql; kept in the receptionist's own SQLite
+// Schema is created by migration 0019_booking_requests.sql (links: 0028_booking_links.sql); kept in the receptionist's own SQLite
 // database so receptionists never share records (D10).
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 
-export const BOOKING_STATES = ['requested', 'booking', 'booked', 'refused', 'cancelled'] as const;
+export const BOOKING_STATES = [
+  'requested',
+  'booking',
+  'booked',
+  'refused',
+  'cancelled',
+  'link_sent',
+  'link_failed',
+] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
+
+/** Who asked for the meeting: a caller on a call, or the operator (`booking.create`, PANT-2718). */
+export const BOOKING_ORIGINS = ['caller', 'operator'] as const;
+export type BookingOrigin = (typeof BOOKING_ORIGINS)[number];
+
+export interface StoredGuest {
+  name: string;
+  email: string;
+}
 
 export interface StoredBooking {
   id: string;
@@ -20,6 +37,15 @@ export interface StoredBooking {
   attendeePhone: string | null;
   attendeeTimeZone: string;
   note: string | null;
+  title: string | null;
+  guests: StoredGuest[];
+  /** True or false when the request said; null when the receptionist's setting decides. */
+  meetingLink: boolean | null;
+  meetingUrl: string | null;
+  origin: BookingOrigin;
+  /** The one-use booking link sent to the caller (states `link_sent`, `link_failed`). */
+  linkUrl: string | null;
+  linkExpiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,13 +55,19 @@ export interface NewBookingRecord {
   eventTypeId: string;
   slotStart: string;
   slotEnd?: string;
-  state: 'requested' | 'booking' | 'booked';
+  state: 'requested' | 'booking' | 'booked' | 'link_sent' | 'link_failed';
   providerBookingId?: string;
   attendeeName: string;
   attendeeEmail?: string;
   attendeePhone?: string;
   attendeeTimeZone: string;
   note?: string;
+  title?: string;
+  guests?: readonly StoredGuest[];
+  meetingLink?: boolean;
+  origin?: BookingOrigin;
+  linkUrl?: string;
+  linkExpiresAt?: string;
   now?: string;
 }
 
@@ -52,8 +84,29 @@ interface BookingRow {
   attendee_phone: string | null;
   attendee_time_zone: string;
   note: string | null;
+  title: string | null;
+  guests_json: string | null;
+  meeting_link: number | null;
+  meeting_url: string | null;
+  origin: string | null;
+  link_url: string | null;
+  link_expires_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+function guestsOf(raw: string | null): StoredGuest[] {
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (g): g is StoredGuest =>
+        typeof g === 'object' && g !== null && typeof g.name === 'string' && typeof g.email === 'string',
+    );
+  } catch {
+    return [];
+  }
 }
 
 function toRecord(row: BookingRow): StoredBooking {
@@ -70,6 +123,13 @@ function toRecord(row: BookingRow): StoredBooking {
     attendeePhone: row.attendee_phone,
     attendeeTimeZone: row.attendee_time_zone,
     note: row.note,
+    title: row.title,
+    guests: guestsOf(row.guests_json),
+    meetingLink: row.meeting_link === null ? null : row.meeting_link === 1,
+    meetingUrl: row.meeting_url,
+    origin: row.origin === 'operator' ? 'operator' : 'caller',
+    linkUrl: row.link_url ?? null,
+    linkExpiresAt: row.link_expires_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -85,7 +145,18 @@ export interface BookingStore {
   /** Atomically transitions `requested` -> `booking` so concurrent approvals never double-book. */
   claimForBooking(id: string, email?: string, now?: string): Promise<boolean>;
   /** Transitions `booking` -> `booked` with the provider booking id. */
-  finishBooking(id: string, providerBookingId: string, now?: string): Promise<StoredBooking | undefined>;
+  finishBooking(
+    id: string,
+    providerBookingId: string,
+    now?: string,
+    meetingUrl?: string,
+  ): Promise<StoredBooking | undefined>;
+  /** Records a booking moved at the provider: the new time, and the new provider id when it changed. */
+  markRescheduled(
+    id: string,
+    change: { slotStart: string; slotEnd?: string; providerBookingId: string; meetingUrl?: string },
+    now?: string,
+  ): Promise<StoredBooking | undefined>;
   /** Releases a `booking` claim back to `requested` when the provider call fails. */
   releaseBookingClaim(id: string, now?: string): Promise<void>;
   /** Removes a claim whose time was taken: the caller is offered another one. */
@@ -110,8 +181,9 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
         `INSERT INTO booking_requests (
           id, contact_id, event_type_id, slot_start, slot_end, state, provider_booking_id,
           attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          title, guests_json, meeting_link, origin,
+          link_url, link_expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           record.contactId ?? null,
@@ -125,6 +197,12 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           record.attendeePhone ?? null,
           record.attendeeTimeZone,
           record.note ?? null,
+          record.title ?? null,
+          record.guests && record.guests.length > 0 ? JSON.stringify(record.guests) : null,
+          record.meetingLink === undefined ? null : record.meetingLink ? 1 : 0,
+          record.origin ?? 'caller',
+          record.linkUrl ?? null,
+          record.linkExpiresAt ?? null,
           now,
           now,
         ],
@@ -156,11 +234,22 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
       id: string,
       providerBookingId: string,
       now = new Date().toISOString(),
+      meetingUrl?: string,
     ): Promise<StoredBooking | undefined> {
       const res = await store.run(
-        `UPDATE booking_requests SET state = 'booked', provider_booking_id = ?, updated_at = ?
-         WHERE id = ? AND state = 'booking'`,
-        [providerBookingId, now, id],
+        `UPDATE booking_requests SET state = 'booked', provider_booking_id = ?, meeting_url = coalesce(?, meeting_url),
+         updated_at = ? WHERE id = ? AND state = 'booking'`,
+        [providerBookingId, meetingUrl ?? null, now, id],
+      );
+      if (res.changes === 0) return undefined;
+      return get(id);
+    },
+
+    async markRescheduled(id, change, now = new Date().toISOString()): Promise<StoredBooking | undefined> {
+      const res = await store.run(
+        `UPDATE booking_requests SET slot_start = ?, slot_end = ?, provider_booking_id = ?,
+         meeting_url = coalesce(?, meeting_url), updated_at = ? WHERE id = ? AND state = 'booked'`,
+        [change.slotStart, change.slotEnd ?? null, change.providerBookingId, change.meetingUrl ?? null, now, id],
       );
       if (res.changes === 0) return undefined;
       return get(id);
