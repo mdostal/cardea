@@ -94,7 +94,7 @@ Question asked of every story and closed ticket: is there a scripted, automated 
   - Question for planner: should Skip to review stop at the recording step, or must the review show the consent text and need an explicit answer?
 
 - **U4** — On 16 Dec the meeting path that worked live was a scratch bridge, not the repository's meet-browser adapter. That bridge carries Meet captions in, injects a fake microphone into the page, calls the talk API and calls a hosted TTS endpoint directly. The setup script for that live install imports `dist` internals and answers every confirmation with `confirm: async () => true, ask: async () => 'approve'`.
-  - Draft location: `/pantheon/scratch/cardea/first-meeting/bridge/bridge.mjs:1-25`, `…/bridge/inject.js`, `…/first-meeting/stand-up.sh`, `/pantheon/scratch/cardea/demo4/live-setup.mjs:20-35`. Compare `apps/receptionist/src/adapters/channel/meet-browser/`.
+  - Draft location: the scratch bridge (`bridge.mjs`, `inject.js`, `stand-up.sh`) and the scratch setup script (`live-setup.mjs`) in the operator's scratch folder, outside the repository. Compare `apps/receptionist/src/adapters/channel/meet-browser/`.
   - Tension: D17 and D29 (everything behind adapters) and D41 (approvals by a human) apply to the product, yet the only live proof ran around both. The install also had no answers-file or scenario path for several receptionists and knowledge levels, so a scratch script had to call internals.
   - Question for planner: which story makes the 16 Dec path reproducible from the repository alone, with no internal imports and no approval bypass?
 
