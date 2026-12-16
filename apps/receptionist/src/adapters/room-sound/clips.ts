@@ -15,11 +15,11 @@ export const ROOM_SOUND_PATHS = Object.freeze({
   plays: [
     'Plivo phone calls (Cardea sends the call audio)',
     'Google Meet through the browser bot (Cardea makes the meeting audio track)',
-    'the LiveKit voice runtime (in the room it publishes to)',
   ],
   silent: [
     'Twilio phone calls with carrier speech (the carrier makes the voice from text; Cardea sends no audio)',
     'the hosted meeting bot and joinly (the service makes the audio)',
+    'the LiveKit voice runtime (the local talk page only; it carries no call or meeting yet)',
   ],
 });
 
