@@ -56,7 +56,9 @@ export const SETUP_CHOICES = [
     id: CHARACTER_CAPABILITY,
     title: 'Character',
     capability: CHARACTER_CAPABILITY,
-    help: 'Give the receptionist a character or leave it without one.',
+    // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
+    // did not know why a phone receptionist would have one).
+    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool such as Flayr. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
