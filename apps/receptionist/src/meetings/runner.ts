@@ -475,6 +475,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (media.kind === 'text') {
             session = startTextSession({
               media,
+              mayInterrupt: behaviour.mayInterrupt,
               onAudio: (audio) => publish(currentState, { joinerId: entry.id, audio }),
               conversation: first,
               contact,

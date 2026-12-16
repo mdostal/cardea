@@ -54,6 +54,7 @@ export interface TextSessionForward {
 
 export interface TextSessionDeps {
   media: TextMeetingMedia;
+  mayInterrupt?(text?: string, speaker?: string): boolean;
   onAudio?(metric: MeetingAudioMetric): void;
   conversation: LiveConversation;
   contact: ContactRef;
@@ -134,7 +135,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
 
   // Browser TTS supplies no word offsets. Drop the interrupted reply from model
   // history instead of assuming the caller heard a complete answer.
-  function interruptible() {
+  function interruptible(text?: string, speaker?: string) {
+    if (deps.mayInterrupt?.(text, speaker) === false) return false;
     if (deaf || stopper.signal.aborted || !speaking || speaking === 'whole') return false;
     if (media.listen && speaking === 'reply') {
       speaking = 'line';
@@ -149,7 +151,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     if (text.length === 0) return;
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
-    if (interruptible()) media.interrupt();
+    if (interruptible(text, utterance.speaker)) media.interrupt();
     queue.push({
       text,
       speechEnd: utterance.speechEnd,
