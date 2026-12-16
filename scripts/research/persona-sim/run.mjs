@@ -866,12 +866,9 @@ export function orderTable(order) {
 /** Before and after for the fixed findings: personas that reported each, first run and rerun. */
 export function rerunTable(rows) {
   return [
-    '| Finding | Before (of these personas) | After |',
+    '| Finding | First run | Rerun after the fix |',
     '|---|---|---|',
-    ...rows.map(
-      (row) =>
-        `| ${row.id} ${cell(row.label)} | ${row.before} of ${row.personas.length} | ${row.after} of ${row.personas.length} |`,
-    ),
+    ...rows.map((row) => `| ${row.id} ${cell(row.label)} | ${row.before} of ${row.of} | ${row.after} of ${row.of} |`),
   ].join('\n');
 }
 
@@ -970,14 +967,21 @@ export async function rerun({ cards, ask, deps, out, before, fixed, workers, log
   const ids = new Set(chosen.flatMap((f) => f.personas));
   const runs = await runAll({ cards: cards.filter((card) => ids.has(card.id)), ask, deps, workers, log });
   const notes = notesOf(runs);
-  const matched = notes.length === 0 ? { matches: [], tokens: 0 } : await matchNotes({ notes, findings: chosen, ask });
-  const byNote = new Map(notes.map((n) => [n.id, n]));
+  // A finding is a problem on its own screens: only notes on those screens can still report it.
+  const screens = new Set(chosen.flatMap((f) => f.steps));
+  const asked = notes.filter((n) => screens.has(n.step));
+  const matched =
+    asked.length === 0 ? { matches: [], tokens: 0 } : await matchNotes({ notes: asked, findings: chosen, ask });
+  const byNote = new Map(asked.map((n) => [n.id, n]));
   const rows = chosen.map((f) => {
-    const after = new Set(matched.matches.filter((m) => m.finding === f.id).map((m) => byNote.get(m.note).persona));
+    const own = matched.matches.filter((m) => m.finding === f.id && f.steps.includes(byNote.get(m.note).step));
+    const after = new Set(own.map((m) => byNote.get(m.note).persona));
     return {
       id: f.id,
       label: f.label,
+      steps: f.steps,
       personas: f.personas,
+      of: runs.length,
       before: f.count,
       after: after.size,
       still: [...after].sort(),
@@ -987,9 +991,10 @@ export async function rerun({ cards, ask, deps, out, before, fixed, workers, log
     date,
     model: runs.find((run) => run.model)?.model ?? '',
     personas: runs.length,
-    calls: runs.reduce((sum, run) => sum + run.calls, 0) + (notes.length === 0 ? 0 : 1),
+    calls: runs.reduce((sum, run) => sum + run.calls, 0) + (asked.length === 0 ? 0 : 1),
     tokens: runs.reduce((sum, run) => sum + run.tokens, 0) + matched.tokens,
     rows,
+    ended: endedRuns(runs),
     order: expectedOrder(runs),
     refusals: refusals(runs),
     matches: matched.matches,

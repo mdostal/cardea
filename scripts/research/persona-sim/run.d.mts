@@ -70,7 +70,10 @@ export interface StudyResult {
 export interface RerunRow {
   id: string;
   label: string;
+  steps: string[];
   personas: string[];
+  /** How many personas were rerun. */
+  of: number;
   before: number;
   after: number;
   still: string[];
@@ -82,6 +85,7 @@ export interface RerunResult {
   calls: number;
   tokens: number;
   rows: RerunRow[];
+  ended: { id: string; front_end: string; ended: string }[];
   order: Order;
   refusals: { step: string; count: number; personas: string[] }[];
 }
