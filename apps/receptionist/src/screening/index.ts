@@ -40,6 +40,8 @@ export {
 export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
+  CHATTINESS_RULES_SUFFIX,
+  chattinessFor,
   MEETING_RULES_SUFFIX,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,

@@ -23,6 +23,7 @@ import { isAnswering } from '../answers/provider.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules, widenedAnswers } from '../answers/rules.js';
 import { isChannel } from '../channels/kind.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../character/store.js';
+import { CHATTINESS, type Chattiness } from '../contracts/screening.js';
 import { SECRETS_CAPABILITY } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue, grants, preservesLevels } from '../knowledge/catalogue.js';
@@ -81,6 +82,7 @@ import {
   bookingOf,
   CHANNELS_MAX,
   type ChannelEntry,
+  chattinessOf,
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
@@ -643,6 +645,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     }),
     raises: (from, to) => !from && to,
   } satisfies Settable<boolean>,
+  // Manner only (D80): no level lets the receptionist do more, so it is not a protected key.
+  chattiness: {
+    allowed: CHATTINESS.join(', '),
+    parse: oneOf(CHATTINESS),
+    // Not set reads as null, so choosing `normal` over a chatty character is a change and is stored.
+    read: (document) => chattinessOf(document) ?? null,
+    write: (document, value) => (value === null ? document : { ...document, chattiness: value }),
+  } satisfies Settable<Chattiness | null>,
   // Protected: whoever calls from a shared number would then hear what the last caller wanted.
   'memory.mention_first': {
     allowed: 'true or false',
@@ -1012,6 +1022,7 @@ function view(
     },
     { setting: 'knowledge.elevation.passphrase', value: elevationOf(document).passphrase },
     { setting: 'knowledge.elevation.internal_call', value: elevationOf(document).internal_call },
+    { setting: 'chattiness', value: chattinessOf(document) ?? 'not_chosen' },
     { setting: 'memory.mention_first', value: mentionFirstOf(document) },
     ...Object.entries(recallOf(document)).map(([key, value]) => ({ setting: `memory.${key}`, value })),
     ...Object.entries(textLimitsOf(document)).map(([key, value]) => ({ setting: `text.${key}`, value })),

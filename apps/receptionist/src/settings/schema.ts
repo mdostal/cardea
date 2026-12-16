@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
+  CHATTINESS,
+  type Chattiness,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
@@ -536,6 +538,8 @@ export const settingsDocument = z.strictObject({
   replies: replies.optional(),
   sellers: sellers.optional(),
   speech: speech.optional(),
+  /** How much small talk the receptionist returns (D80). Absent: the character's, or `normal`. */
+  chattiness: z.enum(CHATTINESS, `chattiness must be one of: ${CHATTINESS.join(', ')}`).optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -569,6 +573,12 @@ export function effectiveRepliesHold(
 export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>): number {
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
 }
+/** The `chattiness` setting as stored, or undefined when it was never set (the character's then applies, or `normal`). */
+export function chattinessOf(document: object): Chattiness | undefined {
+  const stored = (document as { chattiness?: unknown }).chattiness;
+  return CHATTINESS.find((level) => level === stored);
+}
+
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
 export function mentionFirstOf(document: object): boolean {
   return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;

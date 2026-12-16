@@ -6,6 +6,7 @@ import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } 
 import { isAbsolute, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { CHATTINESS } from '../contracts/screening.js';
 import { SCREENING_CAPS, stripControl } from '../screening/config.js';
 
 /** Current version of the character folder format. */
@@ -139,6 +140,8 @@ export const CharacterPersonaSchema = z.strictObject({
   role: operatorText(CHARACTER_CAPS.role).optional(),
   tone: operatorText(CHARACTER_CAPS.tone).optional(),
   bio: operatorText(CHARACTER_CAPS.bio).optional(),
+  /** Manner (D80): how much small talk it returns. The receptionist's own `chattiness` setting wins. */
+  chattiness: z.enum(CHATTINESS).optional(),
   sample_lines: z
     .array(operatorText(CHARACTER_CAPS.sampleLine))
     .max(CHARACTER_CAPS.sampleLines, `at most ${CHARACTER_CAPS.sampleLines} sample_lines`)

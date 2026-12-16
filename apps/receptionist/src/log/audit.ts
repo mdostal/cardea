@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { isAdapterId } from '@cardea/conversation';
 import { z } from 'zod';
 import { AGENT_PEER_ID, AGENT_REQUEST_METHODS, AGENT_REQUEST_RESULTS } from '../contracts/agent-peers.js';
+import { CHATTINESS } from '../contracts/screening.js';
 import type { Store } from '../store/sqlite.js';
 
 /** Kinds about a receptionist as a whole. `receptionist_recovered` is an adopted directory (B2.11, B2.16). */
@@ -292,6 +293,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
+  // Not set before the first change: the character's manner, or normal.
+  [/^chattiness$/, z.enum([...CHATTINESS, 'not_chosen'])],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.

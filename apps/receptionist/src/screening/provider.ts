@@ -9,6 +9,8 @@ import {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   BOOKING_RULES_SUFFIX,
+  CHATTINESS_RULES_SUFFIX,
+  chattinessFor,
   fixedRulesText,
   MEETING_RULES_SUFFIX,
   MENTION_FIRST_RULES_SUFFIX,
@@ -31,12 +33,15 @@ function provide(
   answering?: AnsweringRules,
   place?: ScreeningPlace,
 ): ScreeningRulesProvider {
+  // Every provider goes through here, so the level's sentence and its version suffix are never apart.
+  const chattiness = chattinessFor(config);
+  const levelled = `${version}${CHATTINESS_RULES_SUFFIX[chattiness]}`;
   const provider = createRulesProvider({
-    shipped: fixedRulesText(config.forwardTargets.length > 0, version, answering, place),
+    shipped: fixedRulesText(config.forwardTargets.length > 0, levelled, answering, place, chattiness),
     operator: [operatorBlockText(config)],
   });
   const rules: TrustedRules = provider.rules();
-  return Object.freeze({ rules: () => rules, rulesHash: rulesHash(rules), version });
+  return Object.freeze({ rules: () => rules, rulesHash: rulesHash(rules), version: levelled });
 }
 
 /** The rules of a receptionist that answers no questions. `version` is for tests of the version bump; production uses `RULES_VERSION`. */

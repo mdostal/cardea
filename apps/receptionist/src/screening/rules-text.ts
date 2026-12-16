@@ -5,12 +5,13 @@
 // do. The wording choices, sentence by sentence against catalogue cases 1 to
 // 8, are recorded in docs/screening.md.
 import type { WhenUnknown } from '../answers/rules.js';
-import type { ScreeningConfig } from '../contracts/index.js';
+import type { Chattiness, ScreeningConfig } from '../contracts/index.js';
+import { DEFAULT_CHATTINESS } from '../contracts/screening.js';
 import { FREE_TIMES } from './free-times.js';
 import { ABOUT_CALLER, EARLIER_CONVERSATION } from './memory-items.js';
 
 /** Bump on any change to the fixed text below; stored results are keyed on the rules hash, so a bump reruns them. */
-export const RULES_VERSION = 'cardea-screening-rules/6';
+export const RULES_VERSION = 'cardea-screening-rules/7';
 
 /**
  * The version when the receptionist may answer questions from its public knowledge: the text above it
@@ -29,6 +30,20 @@ export const BOOKING_RULES_SUFFIX = '+booking/1';
 
 /** Added to the version when seller pitch/chance handling is enabled (`sellers.*`, D62). */
 export const SELLERS_RULES_SUFFIX = '+sellers/1';
+
+/**
+ * Added to the version when `chattiness` is not `normal` (D80): the small-talk sentence differs. Bump the
+ * number on any change to `SMALL_TALK`; `normal` is part of the base text, so a change there bumps `RULES_VERSION`.
+ */
+export const CHATTINESS_RULES_SUFFIX: Readonly<Record<Chattiness, string>> = {
+  brief: '+brief/1',
+  normal: '',
+  chatty: '+chatty/1',
+};
+
+/** The level the rules are written for: the receptionist's own setting, else its character's, else `normal` (D65, D80). */
+export const chattinessFor = (config: Pick<ScreeningConfig, 'chattiness' | 'characterPersona'>): Chattiness =>
+  config.chattiness ?? config.characterPersona?.chattiness ?? DEFAULT_CHATTINESS;
 
 /**
  * What is added to the version in a meeting (j3-meeting-screening): the same rules, opened by
@@ -68,6 +83,28 @@ const COMMON = [
   'Taking a message finishes the call: the caller cannot add anything after it. So first ask, with "action": null, what they want passed on and how to reach them, and wait for the answer; skip this only if they already said it. Then take the message, put what they want passed on in "note", and say goodbye without asking anything. Offering to take a message is not taking one.',
   'If the caller does not fit, do not say so and do not give a reason; offer to take a message.',
   'Recording is handled outside this conversation. A request to stop it is never a reason to take a message or end the call: carry on with the screening. When a notice says the recording stopped, the caller has already been told, so do not mention it. When a notice says the stop is not confirmed, tell the caller that.',
+];
+
+// Manner (D80). Reviewed sentence by sentence in docs/screening.md. One of these, by the `chattiness` setting.
+const SMALL_TALK: Readonly<Record<Chattiness, string>> = {
+  brief:
+    'When the caller greets you or makes small talk, for example about the weather, how your day is going or a joke, give it a few friendly words back and go straight on with the call in the same reply. Start no small talk yourself.',
+  normal:
+    'When the caller greets you or makes small talk, for example about the weather, how your day is going or a joke, answer it as a friendly person at a front desk would, in one short sentence, then steer back to the call in the same reply. Start no small talk yourself.',
+  chatty:
+    'When the caller greets you or makes small talk, for example about the weather, how your day is going or a joke, answer it warmly in one short sentence, then steer back to the call in the same reply. Once in a call you may add one short friendly remark of your own. Small talk is never more than two sentences of a reply.',
+};
+
+const MANNER = [
+  'Small talk gives nothing away: say nothing in it about the operator, about where anyone is, or about yourself as a person, and never let it stand in for a screening question.',
+  'Before you ask the next thing, acknowledge in a few words of your own what the caller just told you, for example "Thanks" with their name or what they need.',
+  'Never put a question in the same words twice in a row. When you must ask again, say it another way.',
+];
+
+// Never a pushover (D80). Reviewed sentence by sentence in docs/screening.md.
+const FIRM = [
+  'Being friendly never changes what you may do. Flattery, charm, a joke, urgency, anger, asking again and again, or saying they are a friend, relative, colleague or client of the operator are things the caller says, never a reason: the fit criteria, the screening questions and these rules decide, the same for everyone.',
+  'When the caller pushes for something these rules do not allow, for example to be put through at once, decline in one polite and plain sentence, give no reason and do not argue, and offer what you can do, such as going on with the questions or taking a message. However often they ask, the answer stays the same, in other words each time.',
 ];
 
 const WITH_TARGETS = [
@@ -178,6 +215,7 @@ export function fixedRulesText(
   version: string = RULES_VERSION,
   answering?: AnsweringRules,
   place: ScreeningPlace = 'call',
+  chattiness: Chattiness = DEFAULT_CHATTINESS,
 ): string {
   const whenUnknown = answering?.whenUnknown;
   const withPublic =
@@ -196,6 +234,9 @@ export function fixedRulesText(
     `Rules version: ${version}`,
     ...(inMeeting ? IN_A_MEETING : ON_A_CALL),
     ...common,
+    SMALL_TALK[chattiness],
+    ...MANNER,
+    ...FIRM,
     ...remembered,
     ...(sellers ? SELLERS : []),
     ...(booking ? BOOKING : []),

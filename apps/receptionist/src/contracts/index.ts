@@ -52,7 +52,10 @@ export type {
   RouteHandlers,
 } from './public-routes.js';
 export {
+  CHATTINESS,
   type CharacterPersonaConfig,
+  type Chattiness,
+  DEFAULT_CHATTINESS,
   type ScreeningConfig,
   type ScreeningPolicy,
   SELLERS_DEFAULT_SIGNS,

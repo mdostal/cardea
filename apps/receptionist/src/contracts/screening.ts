@@ -12,6 +12,15 @@ export interface ReceptionistPersona {
   bio?: string;
 }
 
+/**
+ * How much small talk the receptionist returns (D80): `brief` gives a few friendly words back,
+ * `normal` one short sentence, `chatty` may add one remark of its own. It changes manner only:
+ * what the receptionist may do is the same at every level.
+ */
+export const CHATTINESS = ['brief', 'normal', 'chatty'] as const;
+export type Chattiness = (typeof CHATTINESS)[number];
+export const DEFAULT_CHATTINESS: Chattiness = 'normal';
+
 /** Optional character persona imported from a character folder (operator settings only, D65). */
 export interface CharacterPersonaConfig {
   role?: string;
@@ -19,6 +28,8 @@ export interface CharacterPersonaConfig {
   bio?: string;
   sample_lines?: readonly string[];
   boundaries?: readonly string[];
+  /** The character's manner; the receptionist's own `chattiness` setting wins (D65, D80). */
+  chattiness?: Chattiness;
 }
 
 /** Default pitch signs from the LinkedIn/Gmail channels study table (D62, s6-pitch-or-chance). */
@@ -53,6 +64,8 @@ export interface ScreeningConfig {
   persona?: ReceptionistPersona;
   /** Character persona imported from `<home>/receptionists/<slug>/character/`; receptionist's own role and tone win. */
   characterPersona?: CharacterPersonaConfig;
+  /** The `chattiness` setting as stored (D80). Absent: the character's, or `normal`. */
+  chattiness?: Chattiness;
   operatorSegments: readonly string[];
   fitCriteria: readonly string[];
   questions: readonly { id: string; ask: string; required: boolean }[];
