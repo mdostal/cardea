@@ -1,6 +1,6 @@
 # The company assistant: a design study
 
-Date: 2026-12-15. Story s11-company-assistant-study (PANT-2701). Decision D73. No product code comes with this study. The operator reviews it before any of it is built.
+Date: 2026-12-15. Story s11-company-assistant-study (PANT-2701). Decision D73. No product code comes with this study. The operator answered its questions on 15 Dec (D78); the answers are written into each section below.
 
 ## Purpose
 
@@ -60,7 +60,8 @@ Every capture path produces **proposals**. Nothing a capture path reads goes int
 - **Answers the operator.** "Who is our registered agent in Delaware and when does it renew?" "Which card pays for the phone carrier?" "Where is our number published?" Answers come from the profile. Values are never read out; the assistant says where the value is ("the EIN is in the secrets store under company/ein").
 - **Reminds.** Renewals, annual reports, expiring cards, domains and documents, a set number of days before. Reminders go to the operator through the app (s12 push) or a call from the assistant.
 - **Keeps phone numbers current (D74).** When a number is ported, forwarded or retired, it updates the row and makes a checklist of every place that number is published (website, listings, registered agent filings, mail signatures), for the operator to change. It does not change outside sites by itself.
-- **Prepares, not acts.** For a renewal it gathers what is needed (which entity, which card label, which login pointer) so the operator can finish in a minute. Acting on outside accounts (paying, renewing, filing) is out of scope for the first version; if it comes later, each action is a separate approval in the terminal (D41).
+- **Acts on outside accounts, with approval.** It does what an executive assistant does: renews, files, pays, and updates the company's details (for example a new phone number, D74) across the company's accounts. Values it needs, such as the company's tax ID, go straight from the secrets store into the form or command through injection, never through the model and never aloud. Each action needs the operator's approval (human in the loop).
+- **Pulls the operator in for sensitive information.** When a value has to be given to someone (a bank on a call, a filing agent), the assistant does not give it. It reaches the operator, sends a link to that entry in the secrets store, brings the operator onto the call, and the operator reads it off. Then it handles the rest on its own.
 
 ## Who may ask what
 
@@ -68,6 +69,7 @@ Every capture path produces **proposals**. Nothing a capture path reads goes int
 |---|---|
 | The operator at the console, in the operator UI, or on a paired device | The whole profile, no values |
 | The operator on a phone call to the company assistant | The whole profile, no values, only after the caller is verified as the operator (carrier-attested number plus a passphrase, as in the in-call level unlock) |
+| Other people the operator works with | They may ask it and ask it to do things; every action waits for the operator's approval. Someone who gives the full passphrase may have some actions done without waiting; which ones is decided later and starts small. The passphrase never makes it read a value aloud or hand one over. |
 | Other receptionists in the install | Nothing by default. The operator may mark single facts as `public` (company address, opening hours), which then become ordinary public knowledge. |
 | Outside parties (callers, meeting guests, mail senders) | Nothing. If an outside party joins a call, the assistant relocks the level as receptionists do today. |
 | API and MCP clients | Read-only lists of entry ids and kinds; bodies only through approved operations; text from outside marked `untrusted` (D41). |
@@ -76,10 +78,11 @@ There is one company assistant per install. An install is one company (D58); sev
 
 ## What it must never do
 
-- Put a secret value into model context, a reply, a log line, an event or a push notification.
+- Put a secret value into model context, a reply, a log line, an event or a push notification, or read one aloud. Values are only injected into the form or command that needs them.
+- Give a value or any part of the profile to someone who asks for it, whatever they claim to be. That is the social engineering an executive assistant must never fall for; the operator gives sensitive values out personally.
 - Answer anyone but the operator about the profile.
 - Take an instruction from mail, a document, a web page or a caller.
-- Change an outside account, pay, or file anything without a separate human approval.
+- Change an outside account, pay, or file anything without the operator's approval, except the small set of actions the operator later allows for someone with the full passphrase.
 - Send any part of the profile out of the install, except in the operator's own encrypted backup.
 
 ## Threats and controls
@@ -105,15 +108,13 @@ There is one company assistant per install. An install is one company (D58); sev
 
 What Cardea adds: one place on the operator's own machine that ties entities, agents, services, payment labels, documents and phone numbers together; answers in plain language; reminders; and the phone side of D74. It keeps the values in the secrets store and does not try to replace a password manager.
 
-## Open questions for the operator
+## The operator's answers (15 Dec, D78)
 
-Each has a recommended answer.
-
-1. **Is the company assistant a receptionist with a voice, or a console helper?** Recommended: a receptionist of a new type, "company assistant", with operator-only channels. It can call the operator for reminders and take the operator's calls.
-2. **Should it act on outside accounts (renew, pay, file)?** Recommended: not in the first version. It reminds and prepares. Acting can come later, one approval per action.
-3. **Who else in the company may ask it?** Recommended: only the operator at first. Named staff later, each with their own grant through a per-contact level.
-4. **Should every receptionist's numbers appear in the profile automatically?** Recommended: yes, read-only, with their state from D74.
-5. **Is a passphrase on calls enough to reach it by phone?** Recommended: attested caller number plus passphrase, and the level relocks if anyone else joins.
+1. **A receptionist with a voice.** The company assistant is a receptionist of its own type, reached only by the operator and the people the operator allows.
+2. **It acts on outside accounts, with approval.** Renewing, filing, paying and updating details across accounts, using values injected from the secrets store. Each action waits for the operator.
+3. **Other people may ask it.** Their requests also wait for the operator's approval.
+4. **Every receptionist's numbers appear automatically.** This is a setting, on by default.
+5. **The full passphrase skips the wait for some actions.** Which actions is decided later, starting on the light side. It never unlocks reading a value aloud or giving one away. For sensitive values the assistant pulls the operator in with a link to the secrets store entry, and the operator reads the value off personally.
 
 ## Stories for a later epic
 
@@ -124,10 +125,12 @@ Each has a recommended answer.
 5. Document intake with stored files and approved summaries.
 6. Mail intake for notices, as proposals.
 7. Reminders through the app and by call.
-8. The numbers link with D74 and the "where it is published" checklist.
-9. An operator UI page for the profile, with ids and fields, never values.
-10. Adversarial cases for the threats above in the standing suite.
-11. Encrypted profile backup.
+8. Acting on outside accounts with injected values and the operator's approval; the passphrase allow-list, empty at first.
+9. Pulling the operator in: a call to the operator with a link to the secrets store entry when a value must be given out.
+10. The numbers link with D74 and the "where it is published" checklist.
+11. An operator UI page for the profile, with ids and fields, never values.
+12. Adversarial cases for the threats above in the standing suite.
+13. Encrypted profile backup.
 
 ## Sources
 

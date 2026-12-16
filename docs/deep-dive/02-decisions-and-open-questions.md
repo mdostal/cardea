@@ -145,6 +145,8 @@
 
 83. **D77 — The Cardea app is a PWA from the operator's own install (LOCKED 2026-12-15).** After the first release, the operator UI becomes an installable web app served only by the operator listener on the operator's own network (D27, D46), with push notifications for approvals, handovers and bookings, and phones paired by a human in the terminal (D41). There is no app store and no Cardea-run service. The separate setup product that sells and hosts Cardea setups (D8) starts only after this first version runs for the operator's own use.
 
+84. **D78 — The company assistant acts, and the operator gives out sensitive values (LOCKED 2026-12-15).** Answers to the company assistant study (`docs/research/company-assistant.md`). The company assistant is a receptionist with a voice. It acts on outside accounts like an executive assistant (renewing, filing, paying, updating the company's numbers and details), using values injected from the secrets store into the form or command, never through the model and never aloud; each action waits for the operator's approval. Other people the operator works with may ask it, with the same approval. Every receptionist's numbers appear in the profile automatically (a setting, on by default). Someone who gives the full passphrase may have some actions done without waiting; which ones is decided later, starting small. Nothing ever makes it read a value aloud or hand one over: when a value must be given to someone, it pulls the operator in with a link to the secrets store entry, and the operator reads it off.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)
