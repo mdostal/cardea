@@ -96,6 +96,7 @@ import {
   MEETING_NUMBERS,
   MEETING_OPENING_LINE_MAX,
   MEETING_SELECT,
+  MEETING_STANCE,
   type MeetingNumberKey,
   type MeetingSettings,
   meetingNumberAllowed,
@@ -435,7 +436,7 @@ const meetingAddress = (key: 'invite_address' | 'operator_address'): Settable<st
 });
 
 /** A meeting key that holds one of a closed set of words, or a flag. */
-const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'record_audio' | 'ai_clients_may_join'>(
+const meetingWord = <K extends 'auto_join' | 'select' | 'listen' | 'stance' | 'record_audio' | 'ai_clients_may_join'>(
   key: K,
   allowed: string,
   parse: (value: string) => MeetingSettings[K] | typeof INVALID,
@@ -702,6 +703,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<MeetingSettings['order']>,
   'meetings.record_audio': meetingWord('record_audio', 'true or false', bool),
   'meetings.listen': meetingWord('listen', MEETING_LISTEN.join(' or '), oneOf(MEETING_LISTEN)),
+  'meetings.stance': meetingWord('stance', MEETING_STANCE.join(' or '), oneOf(MEETING_STANCE)),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -918,6 +920,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.order', value: list(meetings.order) },
     { setting: 'meetings.record_audio', value: meetings.record_audio },
     { setting: 'meetings.listen', value: meetings.listen },
+    { setting: 'meetings.stance', value: meetings.stance },
     {
       setting: 'meetings.dial_in.allowed_countries',
       value: dial_in.allowed_countries.length === 0 ? 'own' : list(dial_in.allowed_countries),

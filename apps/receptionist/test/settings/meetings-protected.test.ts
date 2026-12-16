@@ -21,6 +21,7 @@ const DEFAULTS = {
   order: ['dial_in', 'browser', 'hosted'],
   record_audio: false,
   listen: 'conversation',
+  stance: 'meeting',
   dial_in: { allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
@@ -31,6 +32,7 @@ const DEFAULTS = {
   max_joins_per_day: 8,
   max_concurrent_meetings: 1,
   keep_days: 30,
+  deaf_notice_seconds: 90,
   ai_clients_may_join: true,
 };
 
