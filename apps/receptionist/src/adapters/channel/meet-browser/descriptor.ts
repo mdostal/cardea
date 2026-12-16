@@ -3,6 +3,7 @@
 // never chosen as the receptionist's phone channel.
 import type { AdapterDescriptor, Scope, TtsAdapter } from '@cardea/conversation';
 import type { LiveChannelAdapter } from '../../../contracts/index.js';
+import type { StreamingStt } from '../../../contracts/meeting.js';
 import type { CheckedJoiner, JoinerCheck } from '../../../meetings/joiner-check.js';
 import { profileReady, signInCommand, stableChrome } from './chrome.js';
 import { connectBot, loopbackFetch, type OpenWire } from './client.js';
@@ -39,12 +40,14 @@ export interface MeetBrowserOptions {
   clock?: JoinerClock;
   /** Optional hook that resolves the receptionist's character voice and 0600 env file for the bot. */
   tts?: (scope: Scope) => Promise<TtsAdapter | undefined>;
+  stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
   resolveVoice?: (scope: Scope) => Promise<BotVoiceConfig | undefined> | BotVoiceConfig | undefined;
 }
 
 interface BotHealth {
   status?: unknown;
   tts?: {
+    stt?: (scope: Scope) => Promise<StreamingStt | undefined>;
     provider?: unknown;
     voice_name?: unknown;
     model_name?: unknown;

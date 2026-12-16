@@ -192,3 +192,12 @@ export const POLICY_REASONS = [
   'cancelled',
 ] as const;
 export type PolicyReason = (typeof POLICY_REASONS)[number];
+
+/** One isolated 24 kHz mono PCM16 input. Only final transcripts become turns. */
+export type StreamingStt = (
+  final: (text: string) => void,
+  failed: () => void,
+) => {
+  push(samples: Int16Array): void;
+  close(): void;
+};

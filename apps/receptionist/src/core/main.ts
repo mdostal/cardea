@@ -22,6 +22,11 @@ import {
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
+import {
+  LiveKitSettingsSchema,
+  livekitRuntimeDescriptor,
+  SPEECH_KEY_SECRET,
+} from '../adapters/voice-runtime/livekit/descriptor.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -913,6 +918,17 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     return storedHostedWiring({ home, slug: scope.id as Slug, runtime, bots: botsOf(runtime, scope.id) });
   });
   const wiredBrowser = meetBrowserDescriptor({
+    async stt(scope) {
+      const runtime = made.get(scope)?.runtime;
+      if (!runtime || process.env.CARDEA_TEST === '1') return;
+      const choice = await runtime.choose(scope.id, 'voice_runtime');
+      const descriptor = livekitRuntimeDescriptor();
+      if (choice?.adapterId !== descriptor.id) return;
+      const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);
+      if (!key) return;
+      const { meetingStt } = await import('../adapters/voice-runtime/livekit/worker.js');
+      return meetingStt(key, LiveKitSettingsSchema.parse(choice.settings ?? {}));
+    },
     async tts(scope) {
       const result = await made.get(scope)?.runtime.resolver.get(scope.id, 'tts');
       return result?.ok ? (result.instance as TtsAdapter) : undefined;
