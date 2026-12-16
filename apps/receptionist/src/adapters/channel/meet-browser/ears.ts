@@ -21,6 +21,15 @@ interface Receiver {
   talking: boolean;
 }
 
+// Meet emits stable deltas, whereas a recognizer final can span several deltas.
+// Keep only the unconsumed words, scoped to this meeting and speaker.
+function words(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+}
+
 export function meetingEars(
   clock: JoinerClock,
   deliver: (line: MeetingUtterance) => void,
@@ -33,11 +42,35 @@ export function meetingEars(
   let closed = false;
   let lastFrame = 0;
   let lastVoice = -Infinity;
-  const finals: { name?: string; at: number }[] = [];
-  const waiting: { line: MeetingUtterance; since: number }[] = [];
+  const finals: { name?: string; at: number; remaining: string }[] = [];
+  let waiting: { line: MeetingUtterance; since: number }[] = [];
+
+  function covered(line: MeetingUtterance, now: number) {
+    while (finals[0] && now - finals[0].at > 10000) finals.shift();
+    const delta = words(line.text);
+    if (!delta) return false;
+    const match = finals.findIndex(
+      ({ name, remaining }) =>
+        (!name || name === line.speaker) && (remaining === delta || remaining.startsWith(`${delta} `)),
+    );
+    const final = finals[match];
+    if (!final) {
+      // Different recognizers may disagree on wording. Pair one variant only
+      // while the same speaker's final is recent and no new speech has begun.
+      const variant = finals.findIndex(({ name, at }) => name === line.speaker && lastVoice <= at && now - at <= 3500);
+      if (variant < 0) return false;
+      finals.splice(variant, 1);
+      return true;
+    }
+    final.name ??= line.speaker;
+    final.remaining = final.remaining.slice(delta.length).trimStart();
+    if (!final.remaining) finals.splice(match, 1);
+    return true;
+  }
 
   function clear() {
     open = undefined;
+    finals.length = 0;
     for (const receiver of receivers.values()) receiver.stream.close();
     receivers.clear();
   }
@@ -72,14 +105,13 @@ export function meetingEars(
             const current = receivers.get(data.id);
             if (!current || current.stream !== stream || closed || !text.trim()) return;
 
-            const index = waiting.findIndex(({ line }) => line.speaker === current.name || !current.name);
-            if (index >= 0) waiting.splice(index, 1);
-            else {
-              finals.push({ name: current.name, at: clock.now() });
-              if (finals.length > 32) finals.shift();
-            }
+            const transcript = text.trim().slice(0, 4000);
+            const now = clock.now();
+            finals.push({ name: current.name, at: now, remaining: words(transcript) });
+            if (finals.length > 32) finals.shift();
+            waiting = waiting.filter(({ line }) => !covered(line, now));
             deliver({
-              text: text.trim().slice(0, 4000),
+              text: transcript,
               speaker: current.name || 'Participant',
               speechEnd: current.lastVoice,
             });
@@ -126,14 +158,9 @@ export function meetingEars(
       }
       const now = clock.now();
       for (const line of lines) {
-        // Captions usually settle just after their matching STT final.
-        const match = finals.findIndex(
-          (final) => now - final.at <= 1800 && (!final.name || final.name === line.speaker),
-        );
-        if (match >= 0) finals.splice(match, 1);
-        else waiting.push({ line, since: now });
+        if (!covered(line, now)) waiting.push({ line, since: now });
       }
-      if (now - lastFrame >= 2500 || (waiting.length && now - lastVoice > 2500)) fallback('no_audio');
+      if (now - lastFrame >= 2500) fallback('no_audio');
       else if (waiting[0] && now - waiting[0].since >= 3500) fallback('stt_failed');
     },
     close() {

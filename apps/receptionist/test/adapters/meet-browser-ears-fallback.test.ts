@@ -33,3 +33,56 @@ it.each(['no_audio', 'capture_failed', 'stt_failed'])(
     expect(disable).toHaveBeenCalledOnce();
   },
 );
+
+it.each([
+  { deltas: ['Please call back.'], before: 0 },
+  { deltas: ['Please call me back'], before: 0 },
+  { deltas: ['Please', 'call back'], before: 0 },
+  { deltas: ['Please', 'call back'], before: 1 },
+  { deltas: ['Please', 'call back'], before: 2 },
+])('S10.07 reconciles $deltas with $before captions before the final and late captions after', ({ deltas, before }) => {
+  const clock = meetingClock();
+  const deliver = vi.fn();
+  const report = vi.fn();
+  const disable = vi.fn();
+  const ears = meetingEars(clock, deliver, vi.fn(), report, disable);
+  let finish!: (text: string) => void;
+  ears.start((final) => {
+    finish = final;
+    return { push: vi.fn(), close: vi.fn() };
+  });
+  const speaker = 'Guest';
+  const frame = (value: number) =>
+    ears.frame({
+      id: 1,
+      name: speaker,
+      at: clock.now(),
+      audio: Buffer.from(new Int16Array(512).fill(value).buffer).toString('base64'),
+    });
+  const caption = (text: string) => ears.captions([{ speaker, text }]);
+  const silence = (ms: number) => {
+    for (let elapsed = 0; elapsed < ms; elapsed += 200) {
+      clock.elapse(200);
+      frame(0);
+      ears.captions([]);
+    }
+  };
+  frame(1500);
+  deltas.slice(0, before).forEach(caption);
+  silence(800);
+  finish('Please call back!');
+  silence(2000);
+  deltas.slice(before).forEach(caption);
+  silence(4000);
+  expect(deliver.mock.calls.map(([line]) => line.text)).toEqual(['Please call back!']);
+  expect(report).not.toHaveBeenCalled();
+  expect(disable).not.toHaveBeenCalled();
+
+  // Silence is still audio. A genuinely missing final must release the new caption.
+  caption('Another question');
+  expect(disable).not.toHaveBeenCalled();
+  silence(3600);
+  expect(report.mock.calls).toEqual([[{ fallback: 'stt_failed' }]]);
+  expect(deliver.mock.calls.map(([line]) => line.text)).toEqual(['Please call back!', 'Another question']);
+  ears.close();
+});
