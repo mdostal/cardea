@@ -2,7 +2,7 @@
 
 A caller who wants an appointment is offered free times from your booking page, picks one, and is booked, or asks you for it. This works on calls and in text channels, not in a meeting.
 
-It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, or `booking.calendly`, for Calendly) and the event type callers may book.
+It needs two things: a booking adapter (`booking.calcom`, for Cal.com in the cloud or your own, `booking.calendly`, for Calendly, or `booking.google`, for a calendar of the receptionist's own in a Google account) and the event type callers may book.
 
 ```sh
 cardea settings wizard <slug> booking                  # the Cal.com API key and address
@@ -78,7 +78,25 @@ What each calendar does:
 - **Cal.com**: guests are added to the booking; `reschedule` moves it and Cal.com tells the attendees.
 - **Calendly**: guests are added to the invitee. Calendly has no way to move a booking, so `reschedule` cancels it and gives you a new one-use booking link to send to the attendee; the command says so.
 
-Not done yet: the Google adapter is not offered in the wizard, so a receptionist cannot be set up with it, and on a call the receptionist does not yet send a one-use booking link to a caller who would rather choose for themselves.
+## Google Calendar
+
+`booking.google` books on a calendar of the receptionist's own (a secondary calendar) in the Google account the receptionists share, never on that account's main calendar. Choose it in the wizard at a terminal:
+
+```sh
+cardea settings wizard <slug> booking
+```
+
+It asks for the OAuth client id and secret, then shows an address to open in a browser signed in to that account and asks to manage its calendars. If you leave the calendar blank, it creates one named `Cardea (<slug>)` and keeps its id; or give the id of one you made. Over SSH, forward the port it names first (`ssh -L`). A script without a terminal must give `booking.google.calendar` and `booking.google.REFRESH_TOKEN`, because nobody is there to say yes in the browser.
+
+| Setting | |
+| --- | --- |
+| `booking.google.clientId` | The OAuth client id |
+| `booking.google.calendar` | The id of the receptionist's calendar; `primary` is refused |
+| `booking.google.slotMinutes` | Length of a meeting, 5 to 240 minutes, default 30 |
+
+The event type is `google-secondary-<minutes>m` (`google-secondary-30m` by default); set `booking.event_type` to it. Free times come from that calendar's free/busy. Each booking sends invitations to every attendee (`sendUpdates=all`), with a Google Meet link when `booking.meet_link` is on or the request asks for one. Moving and cancelling send updates.
+
+Not done yet: Google has no one-use booking link, so on a call the receptionist does not send one to a caller who would rather choose for themselves.
 
 ## What the rules say
 
