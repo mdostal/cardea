@@ -135,6 +135,39 @@ describe('existing numbers (S11.12)', () => {
     expect(states).toEqual({ [OLD_LINE]: 'forward_pending', [OTHER_LINE]: 'forward_verified' });
   });
 
+  it('refuses a second test while one is waiting, so an arrival cannot be credited to the wrong line', async () => {
+    await addExistingNumber(file.store, { e164: OLD_LINE });
+    await addExistingNumber(file.store, { e164: OTHER_LINE });
+    const carrier = fakeCarrier(file.store);
+    carrier.forward(OLD_LINE);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let placing!: () => void;
+    const placed = new Promise<void>((resolve) => {
+      placing = resolve;
+    });
+    const first = verifyExistingNumber(file.store, SLUG, OLD_LINE, {
+      ...carrier.deps,
+      async placeTestCall(to) {
+        placing();
+        await held;
+        return carrier.deps.placeTestCall(to);
+      },
+    });
+    await placed;
+    const second = verifyExistingNumber(file.store, SLUG, OTHER_LINE, carrier.deps);
+    await expect(second).rejects.toBeInstanceOf(ExistingNumberRefusal);
+    await expect(second).rejects.toThrow(verifyCommand(SLUG, OTHER_LINE));
+    release();
+    expect((await first).result).toBe('reached');
+    // Once the first test finished, the next one runs.
+    expect((await verifyExistingNumber(file.store, SLUG, OTHER_LINE, carrier.deps)).result).toBe('not_reached');
+    const states = Object.fromEntries((await listExistingNumbers(file.store)).map((n) => [n.e164, n.state]));
+    expect(states).toEqual({ [OLD_LINE]: 'forward_verified', [OTHER_LINE]: 'forward_pending' });
+  });
+
   it('the forwarded test call is answered by the phone channel, recorded, and never screened as a caller', async () => {
     await addExistingNumber(file.store, { e164: OLD_LINE });
     const rig = phoneRig({
