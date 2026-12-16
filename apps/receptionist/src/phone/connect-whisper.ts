@@ -42,29 +42,6 @@ export function whisperLine(stated: CallerStated | undefined): string {
   return `A call from ${name}${reason === undefined ? '' : ` about ${reason}`}; press ${JOIN_KEY} to take it.`;
 }
 
-/** What the operator's phone did after the whisper. */
-export type OperatorAnswer =
-  | { kind: 'keys'; digits: string | undefined }
-  | { kind: 'no_answer' }
-  | { kind: 'busy' }
-  | { kind: 'hung_up' };
-
-export type ConnectDecision =
-  | { kind: 'join'; callerId: string | undefined }
-  | { kind: 'take_message'; why: 'operator_unavailable' };
-
-/**
- * Whether the operator takes the call. Only the operator's own key press counts: exactly the join
- * key joins; anything else, silence, no answer or a hang-up takes a message. The caller's words
- * never reach this decision.
- */
-export function decideConnect(answer: OperatorAnswer, callerE164: string | undefined): ConnectDecision {
-  if (answer.kind === 'keys' && answer.digits === JOIN_KEY) {
-    return { kind: 'join', callerId: callerE164 };
-  }
-  return { kind: 'take_message', why: 'operator_unavailable' };
-}
-
 /**
  * Which carriers show the operator the caller's own number on a connected call, and how
  * (s11-one-phone). Recorded from the carriers' documentation; not yet confirmed on a live call

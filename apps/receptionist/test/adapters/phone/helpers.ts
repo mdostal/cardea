@@ -48,6 +48,8 @@ export interface PhoneRigOptions {
   /** What the channel reads as its token; default the fake carrier's. */
   authToken?: () => Promise<string | undefined>;
   publicBaseUrl?: string | undefined;
+  /** Records a forwarding test call coming back (s11-one-phone); answers whether one was waiting. */
+  forwardTestArrived?: () => Promise<boolean>;
 }
 
 export interface PhoneRig {
@@ -104,6 +106,7 @@ export function phoneRig(opts: PhoneRigOptions = {}): PhoneRig {
   const channel = createPhoneTwilioChannel({
     settings: PhoneTwilioSettingsSchema.parse(opts.settings ?? {}),
     authToken: opts.authToken ?? (async () => TEST_AUTH_TOKEN),
+    ...(opts.forwardTestArrived ? { forwardTestArrived: opts.forwardTestArrived } : {}),
     ...phoneWiring({
       settings: {
         publicBaseUrl: async () => ('publicBaseUrl' in opts ? opts.publicBaseUrl : TEST_PUBLIC_URL),

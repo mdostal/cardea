@@ -42,7 +42,7 @@ import {
   type RouteHandlers,
   type RuntimeEvent,
 } from '../../../contracts/index.js';
-import { whisperLine } from '../../../phone/connect-whisper.js';
+import { JOIN_KEY, whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import { decodeInbound, HandoffDataSchema } from '../../voice-runtime/carrier-speech/codec.js';
 import type { CarrierSpeechRuntime } from '../../voice-runtime/carrier-speech/runtime.js';
@@ -79,7 +79,7 @@ export const PHONE_ROUTES = Object.freeze({
 } as const);
 
 /** The key the operator presses to take a forwarded call. */
-export const ACCEPT_DIGIT = '1';
+export const ACCEPT_DIGIT = JOIN_KEY;
 
 /** What the operator hears before a forwarded call is connected. Fixed: nothing the caller said is in it. */
 /** What the receptionist says to its own forwarding test call before hanging up. */
