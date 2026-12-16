@@ -14,14 +14,16 @@ import {
   type AnswerValue,
   buildWizardPlan,
   fieldProblem,
+  laterCommand,
   type PlanField,
   type PlanStep,
+  SECRET_LATER,
   SECRET_PROVIDED,
   stepProblems,
   type TypePreset,
   type WizardPlan,
 } from './plan.js';
-import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines } from './steps/core.js';
+import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines, SLUG_KEY } from './steps/core.js';
 import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
@@ -161,7 +163,10 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
       for (const field of step.fields) {
         if (field.kind !== 'secret') continue;
         const inline = given[field.name];
-        if (inline !== undefined && inline !== '') return failure(step.id, [fieldProblem(field, 'inline') ?? '']);
+        // "Given later" is no value: a carrier key may be left for later here as at the prompt.
+        const later = inline === SECRET_LATER && field.later !== undefined;
+        if (inline !== undefined && inline !== '' && !later)
+          return failure(step.id, [fieldProblem(field, 'inline') ?? '']);
         if (secrets.has(field.name)) answers[field.name] = SECRET_PROVIDED;
       }
     }
@@ -183,6 +188,36 @@ async function runScripted(opts: WizardRunOptions): Promise<WizardRunResult> {
   }
 }
 
+/**
+ * Asks whether a carrier key left empty is given later (PANT-2743), with the command that gives it.
+ * Only a setup run asks: a `settings wizard` run is where the key is given.
+ */
+async function givenLater(
+  opts: WizardRunOptions,
+  prompter: WizardPrompter,
+  field: PlanField,
+  answers: Answers,
+): Promise<boolean> {
+  if (opts.scope !== undefined || field.later === undefined) return false;
+  const named = answers[SLUG_KEY];
+  const slug = typeof named === 'string' && named !== '' ? named : 'this receptionist';
+  prompter.say([
+    `Until ${field.label} is given, ${slug} answers no phone calls: no number is bought or bound for it.`,
+    `To give it later, run at this terminal: ${laterCommand(named, field.later)}`,
+  ]);
+  const question: PlanField = {
+    name: `${field.name}.later`,
+    label: `Give ${field.label} later?`,
+    kind: 'boolean',
+    required: true,
+    default: true,
+    labels: { yes: 'give it later', no: 'type it now' },
+  };
+  return (
+    (await prompter.ask(question, (value) => (typeof value === 'boolean' ? undefined : 'Answer yes or no.'))) === true
+  );
+}
+
 async function askStep(
   opts: WizardRunOptions,
   prompter: WizardPrompter,
@@ -197,17 +232,24 @@ async function askStep(
   const silentOnly = step.fields.length > 0 && step.fields.every((f) => f.silent === true && f.default !== undefined);
   if (!silentOnly) prompter.step(step.title, step.help);
   for (;;) {
+    // One account's keys go together: once one is left for later, the others of the step wait with it.
+    let later = false;
     for (const field of step.fields) {
       // An answer given beforehand (a flag) stands when it is usable; a silent field is never asked.
       if (answers[field.name] !== undefined && fieldProblem(field, answers[field.name]) === undefined) continue;
       if (field.silent === true) {
         if (field.default !== undefined) answers[field.name] = field.default;
         else if (!field.required) answers[field.name] = '';
+      } else if (field.kind === 'secret' && later && field.later !== undefined) {
+        secrets.delete(field.name);
+        answers[field.name] = SECRET_LATER;
+        prompter.say([`${field.label} is given later too, with the same command.`]);
       } else if (field.kind === 'secret') {
         const secret = await prompter.askSecret(field);
         if (secret === undefined) {
           secrets.delete(field.name);
-          answers[field.name] = '';
+          later = await givenLater(opts, prompter, field, answers);
+          answers[field.name] = later ? SECRET_LATER : '';
         } else {
           secrets.set(field.name, secret);
           answers[field.name] = SECRET_PROVIDED;

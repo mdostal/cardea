@@ -16,6 +16,24 @@ export const APPLY_STEP_ID = 'apply';
 export const VERIFY_STEP_ID = 'verify';
 
 export const SLUG_KEY = 'slug';
+
+/**
+ * What an answers document holds for a carrier key the person chose to give after setup (PANT-2743).
+ * It is not a value: nothing is stored for the key, and the receptionist answers no phone calls until
+ * the key is typed with `cardea settings wizard <slug> <capability>`. Only a field with `later` takes it.
+ */
+export const SECRET_LATER = '[later]';
+
+/** True when the answers leave a carrier key for later: the phone path then waits for it. */
+export function keysLeftForLater(answers: Answers, prefix = ''): boolean {
+  return Object.entries(answers).some(([key, value]) => value === SECRET_LATER && key.startsWith(prefix));
+}
+
+/** The command that gives a key left for later, at a terminal. */
+export function laterCommand(slug: unknown, capability: string): string {
+  const named = typeof slug === 'string' && slug !== '' ? slug : '<slug>';
+  return `cardea settings wizard ${named} ${capability}`;
+}
 export const BRAND_KEY = 'brand';
 export const BLURB_KEY = 'blurb';
 export const TYPE_KEY = 'type';
@@ -267,6 +285,23 @@ function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
  * shown as set or not set; its value is not in the answers and cannot be printed from here. One that is
  * never asked is left out: it is settled after the review.
  */
+/**
+ * What the review says when carrier keys are left for later (PANT-2743): that the receptionist answers
+ * no phone calls until they are given, each command that gives them, and how the phone is finished.
+ */
+function laterLines(steps: readonly PlanStep[], answers: Answers): string[] {
+  const waiting = steps
+    .flatMap((step) => step.fields)
+    .filter((field) => field.later !== undefined && answers[field.name] === SECRET_LATER);
+  if (waiting.length === 0) return [];
+  const slug = answers[SLUG_KEY];
+  const commands = [...new Set(waiting.map((field) => laterCommand(slug, field.later ?? '')))];
+  return [
+    `Keys given later: ${waiting.map((field) => field.label).join(', ')}. Until they are given, ${String(slug)} answers no phone calls; cardea doctor names each one.`,
+    `Give them at this terminal: ${commands.join(' and ')}; then finish the phone with cardea settings wizard ${String(slug)} phone.`,
+  ];
+}
+
 export function reviewLines(steps: readonly PlanStep[], answers: Answers): string[] {
   const skipped = SETUP_CHOICES.filter((choice) => answers[`${choice.id}.skip`] === true);
   const lines = skipped.map(
@@ -274,6 +309,7 @@ export function reviewLines(steps: readonly PlanStep[], answers: Answers): strin
   );
   return [
     ...lines,
+    ...laterLines(steps, answers),
     ...stackReview(steps, answers),
     ...steps
       .filter((step) => !step.skipField)
@@ -282,6 +318,9 @@ export function reviewLines(steps: readonly PlanStep[], answers: Answers): strin
           const value = answers[field.name];
           const empty = value === undefined || value === '';
           if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
+          if (value === SECRET_LATER && field.later !== undefined) {
+            return [`${field.name}: given later — ${laterCommand(answers[SLUG_KEY], field.later)}`];
+          }
           return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
         }),
       ),
