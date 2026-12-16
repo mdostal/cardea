@@ -32,7 +32,6 @@ import {
   livekitRuntimeDescriptor,
   SPEECH_KEY_SECRET,
 } from '../adapters/voice-runtime/livekit/descriptor.js';
-import { meetingStt } from '../adapters/voice-runtime/livekit/worker.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -946,6 +945,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
       if (choice?.adapterId !== descriptor.id) return;
       const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);
       if (!key) return;
+      const { meetingStt } = await import('../adapters/voice-runtime/livekit/worker.js');
       return meetingStt(key, LiveKitSettingsSchema.parse(choice.settings ?? {}));
     },
     async tts(scope) {
