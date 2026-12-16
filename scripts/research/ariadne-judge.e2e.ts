@@ -196,6 +196,19 @@ function axeSource(): string {
 }
 
 /** The screens a click opens on the same address, which a load of the address alone never shows. */
+/**
+ * The quickest way on from a wizard step, as an operator in a hurry would press: Skip to review where there is one,
+ * else the step's own skip button ("Skip for now", "Use the recommended set"), else its main button.
+ */
+async function onward(page: Page) {
+  const form = page.locator('form.step-form');
+  const review = form.getByRole('button', { name: 'Skip to review' });
+  const skip = form.locator('.actions .btn-secondary').filter({ hasNotText: /^(Back|Skip to review)$/ });
+  if (await review.count()) return review;
+  if (await skip.count()) return skip.first();
+  return form.locator('button[type="submit"]');
+}
+
 const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page): Promise<void> }> = [
   {
     name: 'take over confirmation',
@@ -222,11 +235,9 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     async open(page) {
       await page.getByLabel('Slug', { exact: true }).fill('front-desk');
       await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
-      for (let i = 0; i < 20; i += 1) {
+      for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
-        const review = page.getByRole('button', { name: /^Skip to review/ });
-        const next = page.getByRole('button', { name: /^(Next|Skip for now)$/ });
-        await ((await review.count()) ? review : next).first().click();
+        await (await onward(page)).click({ timeout: 10_000 });
         await sleep(400);
       }
     },
@@ -238,36 +249,49 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
  * pass sends GET requests only, and every read of the operator API is a POST, so it would audit each screen's
  * error state; this one loads each crawled address in a signed-in browser that may send the same reads.
  */
-async function contrast(browser: Browser, origin: string, statePath: string, paths: string[], phase: Phase) {
-  const source = axeSource();
+const THEMES = ['light', 'dark'] as const;
+
+/** A signed-in browser at one size and theme, as the contrast checks load it. */
+function themed(browser: Browser, statePath: string, size: string, theme: (typeof THEMES)[number]) {
+  return browser.newContext({
+    storageState: statePath,
+    viewport: SIZES[size as keyof typeof SIZES],
+    colorScheme: theme,
+    reducedMotion: 'reduce',
+    bypassCSP: true,
+    hasTouch: size !== 'desktop',
+  });
+}
+
+/** axe's `color-contrast` rule on the page as it is: the failing elements, the first ten kept. */
+async function axeContrast(page: Page): Promise<Pick<ContrastResult, 'failures' | 'nodes'>> {
+  await page.evaluate(axeSource());
+  // A string runs in the page, so this file needs no DOM types.
+  const found = (await page.evaluate(
+    "window.axe.run(document, { runOnly: ['color-contrast'], resultTypes: ['violations'] })",
+  )) as { violations: Array<{ nodes: Array<{ target: string[]; any: Array<{ data: unknown }> }> }> };
+  const nodes = found.violations.flatMap((v) => v.nodes);
+  return {
+    failures: nodes.length,
+    nodes: nodes.slice(0, 10).map((node) => ({ target: node.target.join(' '), data: node.any[0]?.data ?? null })),
+  };
+}
+
+async function contrast(
+  browser: Browser,
+  origin: string,
+  statePath: string,
+  paths: string[],
+  phase: Phase,
+  sizes: string[] = viewports,
+) {
   const results: ContrastResult[] = [];
-  for (const size of viewports) {
-    const viewport = SIZES[size as keyof typeof SIZES];
-    for (const theme of ['light', 'dark'] as const) {
-      const context = await browser.newContext({
-        storageState: statePath,
-        viewport,
-        colorScheme: theme,
-        reducedMotion: 'reduce',
-        bypassCSP: true,
-        hasTouch: size !== 'desktop',
-      });
+  for (const size of sizes) {
+    for (const theme of THEMES) {
+      const context = await themed(browser, statePath, size, theme);
       const page = await context.newPage();
       const audit = async (screen: string) => {
-        await page.evaluate(source);
-        // A string runs in the page, so this file needs no DOM types.
-        const found = (await page.evaluate(
-          "window.axe.run(document, { runOnly: ['color-contrast'], resultTypes: ['violations'] })",
-        )) as { violations: Array<{ nodes: Array<{ target: string[]; any: Array<{ data: unknown }> }> }> };
-        const nodes = found.violations.flatMap((v) => v.nodes);
-        results.push({
-          phase,
-          size,
-          theme,
-          screen,
-          failures: nodes.length,
-          nodes: nodes.slice(0, 10).map((node) => ({ target: node.target.join(' '), data: node.any[0]?.data ?? null })),
-        });
+        results.push({ phase, size, theme, screen, ...(await axeContrast(page)) });
       };
       for (const path of paths) {
         await page.goto(`${origin}${path}`);
@@ -297,6 +321,43 @@ async function contrast(browser: Browser, origin: string, statePath: string, pat
     }
   }
   return results;
+}
+
+/**
+ * The call banner, which shows on a screen that is open when a call comes in (not on one loaded after): Messages
+ * is opened in light and dark first, then the call starts, and each is checked once the banner is up. Returns the
+ * results and the call's hang-up.
+ */
+async function bannerContrast(
+  browser: Browser,
+  origin: string,
+  statePath: string,
+  size: string,
+  startCall: () => Promise<() => Promise<void>>,
+): Promise<{ results: ContrastResult[]; endCall: () => Promise<void> }> {
+  const screen = '/ui/messages (call banner)';
+  const open = await Promise.all(
+    THEMES.map(async (theme) => {
+      const context = await themed(browser, statePath, size, theme);
+      const page = await context.newPage();
+      await page.goto(`${origin}/ui/messages`);
+      return { theme, context, page };
+    }),
+  );
+  await sleep(1500);
+  const endCall = await startCall();
+  const results: ContrastResult[] = [];
+  for (const { theme, context, page } of open) {
+    try {
+      await page.locator('.call-alert').first().waitFor({ timeout: 30_000 });
+      await sleep(500);
+      results.push({ phase: 'live', size, theme, screen, ...(await axeContrast(page)) });
+    } catch (error) {
+      results.push({ phase: 'live', size, theme, screen, failures: -1, nodes: [], error: String(error).slice(0, 200) });
+    }
+    await context.close();
+  }
+  return { results, endCall };
 }
 
 /**
@@ -356,10 +417,7 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         const form = page.locator('form.step-form');
         const title = ((await form.locator('#step-title').textContent()) ?? '').trim();
         wizardSteps.push(title);
-        const review = form.getByRole('button', { name: 'Skip to review' });
-        const skip = form.locator('.actions .btn-secondary').filter({ hasNotText: /^(Back|Skip to review)$/ });
-        const go = form.locator('button[type="submit"]');
-        const chosen = (await review.count()) ? review : (await skip.count()) ? skip.first() : go;
+        const chosen = await onward(page);
         if (await chosen.isDisabled()) reason = `step "${title}" waits for something only the terminal gives`;
         else await press(chosen, `button "${((await chosen.textContent()) ?? '').trim()}"`);
         const now = (
@@ -392,6 +450,51 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
   return walks;
 }
 
+/**
+ * Taking over the live call, walked by script at one size, for where Ariadne's crawl does not reach the sheet's
+ * last press: Take over on the panel, then Take over in the sheet, counted when the panel offers Release; then
+ * Release, so the call goes back to Cardea (not counted).
+ */
+async function walkTheTakeOver(browser: Browser, origin: string, statePath: string, size: string): Promise<Walk> {
+  const context = await browser.newContext({
+    storageState: statePath,
+    viewport: SIZES[size as keyof typeof SIZES],
+    hasTouch: size !== 'desktop',
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  const path: string[] = [];
+  let reason: string | null = null;
+  try {
+    await page.goto(`${origin}/ui/live`);
+    await sleep(1500);
+    const bar = page.getByRole('region', { name: 'Call controls' });
+    await bar.getByRole('button', { name: 'Take over' }).click({ timeout: 10_000 });
+    path.push('click button "Take over"');
+    const sheet = page.getByRole('alertdialog', { name: 'Take over this call?' });
+    await sheet.getByRole('button', { name: 'Take over' }).click({ timeout: 10_000 });
+    path.push('click button "Take over" (in the sheet)');
+    await bar.getByRole('button', { name: 'Release' }).waitFor({ timeout: 20_000 });
+    await bar.getByRole('button', { name: 'Release' }).click({ timeout: 10_000 });
+    await bar.getByRole('button', { name: 'Release' }).waitFor({ state: 'detached', timeout: 20_000 });
+  } catch (error) {
+    reason = (error as Error).message.split('\n')[0] ?? 'failed';
+  }
+  await context.close();
+  return {
+    name: 'take over a live call',
+    size,
+    found: reason === null,
+    reason,
+    steps: path.length,
+    clicks: path.length,
+    typingFields: 0,
+    screens: 1,
+    wizardSteps: [],
+    path,
+  };
+}
+
 it('maps and measures the operator UI', async () => {
   expect(scratch.startsWith('/'), 'ARIADNE_JUDGE_SCRATCH').toBe(true);
   expect(existsSync(join(ariadne, 'scripts/env.sh')), 'ARIADNE_DIR').toBe(true);
@@ -415,17 +518,23 @@ it('maps and measures the operator UI', async () => {
   const liveConfigPath = join(scratch, 'cardea-operator-live.json');
   writeFileSync(liveConfigPath, `${JSON.stringify(liveCrawlConfig({ origin, statePath }), null, 2)}\n`);
   if (hold) {
+    // The install stays up with an invented call in progress (a new one when the phone limits end the last).
     const stop = join(scratch, 'stop');
-    say(`holding; configs ${configPath} and ${liveConfigPath}; touch ${stop} to stop`);
-    while (!existsSync(stop)) await sleep(2000);
+    say(`holding with a call in progress; configs ${configPath} and ${liveConfigPath}; touch ${stop} to stop`);
+    const held = phone;
+    while (!existsSync(stop)) {
+      const endCall = await startALiveCall(held);
+      for (let waited = 0; waited < 270 && !existsSync(stop); waited += 2) await sleep(2000);
+      await endCall();
+    }
     return;
   }
 
   /** One crawl per size, side by side (each its own crawl set and lock), then Ariadne's digest of each. */
-  const crawl = async (phase: Phase, config: string, extra: string[]): Promise<ViewportRun[]> => {
+  const crawl = async (phase: Phase, config: string, extra: string[], sizes = viewports): Promise<ViewportRun[]> => {
     const before = new Set(readdirSync(join(scratch, 'runs'), { withFileTypes: false }).map(String));
     await Promise.all(
-      viewports.map((size) =>
+      sizes.map((size) =>
         runAriadne(
           ['crawl', '--config', config, '--viewport', size, ...extra],
           join(scratch, `${phase}-${size}.lock`),
@@ -477,12 +586,20 @@ it('maps and measures the operator UI', async () => {
   for (const walk of walks)
     say(`walked the wizard at ${walk.size}: ${walk.found ? `${walk.steps} steps` : `not finished, ${walk.reason}`}`);
 
-  // The live panel with a call in progress, inside one call; the call banner shows on every other screen.
-  const endCall = await startALiveCall(phone);
-  say('a call is live; crawling the live panel');
-  runs.push(...(await crawl('live', liveConfigPath, [])));
-  checked.push(...(await contrast(browser, origin, statePath, ['/ui/live', '/ui/messages'], 'live')));
-  await endCall();
+  // The live panel with a call in progress: one call per size, since the crawl may take the call over. First the
+  // call banner (on a screen open when the call comes in), then the panel and its Take over sheet, then the crawl.
+  const live = phone;
+  for (const size of viewports) {
+    const banner = await bannerContrast(browser, origin, statePath, size, () => startALiveCall(live));
+    checked.push(...banner.results);
+    say(`a call is live; checking and crawling the live panel at ${size}`);
+    checked.push(...(await contrast(browser, origin, statePath, ['/ui/live'], 'live', [size])));
+    const taken = await walkTheTakeOver(browser, origin, statePath, size);
+    walks.push(taken);
+    say(`took the call over at ${size} by script: ${taken.found ? `${taken.steps} steps` : `failed, ${taken.reason}`}`);
+    runs.push(...(await crawl('live', liveConfigPath, [], [size])));
+    await banner.endCall();
+  }
 
   const target = out || join(scratch, 'out');
   mkdirSync(target, { recursive: true });

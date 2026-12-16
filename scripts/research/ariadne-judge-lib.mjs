@@ -227,6 +227,24 @@ export function liveCrawlConfig({ origin, statePath }) {
 /** The map of one size, small enough to keep in the repository: screens and the actions between them. */
 export function mapOf(run, origin) {
   const local = (url) => (typeof url === 'string' ? url.replace(origin, '') : null);
+  // The actions found on (nearly) every screen, the navigation and the session buttons, are listed once, with the
+  // number of screens they were found on, instead of once per screen.
+  const key = (edge) => `${edge.label}\u0000${edge.to}`;
+  const counts = new Map();
+  for (const edge of run.graph.edges) counts.set(key(edge), (counts.get(key(edge)) ?? 0) + 1);
+  const common = new Set([...counts].filter(([, n]) => n >= 0.8 * run.graph.states.length).map(([k]) => k));
+  const listed = new Set();
+  const everywhere = [];
+  for (const edge of run.graph.edges) {
+    if (!common.has(key(edge)) || listed.has(key(edge))) continue;
+    listed.add(key(edge));
+    everywhere.push({
+      label: cut(edge.label),
+      to: edge.to,
+      screens: counts.get(key(edge)),
+      ...(edge.risk ? { risk: edge.risk } : {}),
+    });
+  }
   return {
     phase: run.phase,
     viewport: run.size,
@@ -240,14 +258,17 @@ export function mapOf(run, origin) {
       controls: (state.controls ?? []).filter((c) => c.visibility !== 'hidden').length,
       explored: Boolean(state.explored),
     })),
-    edges: run.graph.edges.map((edge) => ({
-      from: edge.from,
-      to: edge.to,
-      label: cut(edge.label),
-      activated: Boolean(edge.activated),
-      ...(edge.risk ? { risk: edge.risk } : {}),
-      ...(edge.note ? { note: cut(edge.note, 60) } : {}),
-    })),
+    everywhere,
+    edges: run.graph.edges
+      .filter((edge) => !common.has(key(edge)))
+      .map((edge) => ({
+        from: edge.from,
+        to: edge.to,
+        label: cut(edge.label),
+        activated: Boolean(edge.activated),
+        ...(edge.risk ? { risk: edge.risk } : {}),
+        ...(edge.note ? { note: cut(edge.note, 60) } : {}),
+      })),
   };
 }
 

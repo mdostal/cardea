@@ -15,8 +15,8 @@
 #            session token of the test install while it runs and is emptied at the end, except the logs.
 # --out      where the map and the numbers are written (docs/research/ariadne/ in this repository); the
 #            default is <scratch>/out.
-# --hold     start and seed the install, write the crawl config and wait (touch <scratch>/stop to end), to run
-#            Ariadne by hand against it.
+# --hold     start and seed the install, write the crawl config and wait with an invented call in progress
+#            (touch <scratch>/stop to end), to run Ariadne by hand against it.
 #
 # It needs a built UI (npm run build) and Node 24.15 or newer. Set CARDEA_UI_E2E_CHROMIUM to a Chromium for the
 # sign-in and the contrast pass when Playwright's own is not installed. A full run takes about 45 minutes.
