@@ -186,6 +186,9 @@ export interface WizardPlan {
 /** The adapter choice that means "no adapter for this capability". */
 export const NO_ADAPTER = 'none';
 
+/** Offered only where a Mnemosyne server with install spaces answers (PANT-2794). */
+const MEMORY_MNEMOSYNE = 'memory.mnemosyne';
+
 /**
  * What an answers document holds for a `secret` field once its value is held elsewhere: typed at the
  * prompt, or read by the answers loader from a file. The value itself is never an answer.
@@ -413,8 +416,12 @@ function storageStep(answers: Answers): CoreWizardStep {
 }
 
 export interface WizardPlanOptions {
-  /** When true, a running Mnemosyne server was detected on this machine and is suggested first (M6-08). */
-  readonly mnemosyneRunning?: boolean;
+  /**
+   * True when a Mnemosyne server with install spaces answers on this machine: `memory.mnemosyne` is
+   * then suggested first (M6-08). Otherwise it is not offered at all, because the adapter needs
+   * spaces for every call (PANT-2794); a receptionist that already uses it still sees it.
+   */
+  readonly mnemosyneSpaces?: boolean;
   /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
   readonly takenSlugs?: readonly string[];
 }
@@ -470,20 +477,27 @@ function resolve(
     if (home === 'deferred' || (home === undefined && skipped(groupId))) continue;
     const inStack = home === 'stack';
     const isInternalMemory = preset.id === 'internal-call-centre' && ask.capability === MEMORY_CAPABILITY;
-    const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneRunning === true;
+    const preferMnemosyne = ask.capability === MEMORY_CAPABILITY && opts?.mnemosyneSpaces === true;
+    const withholdMnemosyne =
+      ask.capability === MEMORY_CAPABILITY &&
+      !preferMnemosyne &&
+      preset.current?.[MEMORY_CAPABILITY] !== MEMORY_MNEMOSYNE;
+    const offered = withholdMnemosyne
+      ? rawAdapters.filter((adapter) => adapter.id !== MEMORY_MNEMOSYNE)
+      : rawAdapters;
     const adapters = preferMnemosyne
-      ? [...rawAdapters].sort((a, b) => {
-          const aMnem = a.id === 'memory.mnemosyne' ? 0 : 1;
-          const bMnem = b.id === 'memory.mnemosyne' ? 0 : 1;
+      ? [...offered].sort((a, b) => {
+          const aMnem = a.id === MEMORY_MNEMOSYNE ? 0 : 1;
+          const bMnem = b.id === MEMORY_MNEMOSYNE ? 0 : 1;
           return aMnem - bMnem;
         })
       : isInternalMemory
-        ? [...rawAdapters].sort((a, b) => {
+        ? [...offered].sort((a, b) => {
             const aBuiltin = a.id === 'memory.builtin' ? 1 : 0;
             const bBuiltin = b.id === 'memory.builtin' ? 1 : 0;
             return aBuiltin - bBuiltin;
           })
-        : rawAdapters;
+        : offered;
     const group = inStack ? stack : groups[groupId];
     // In settings there is no reach question to choose the carrier on the operator's behalf.
     const phoneAdapter = only === undefined && !inStack ? phonePath[ask.capability] : undefined;

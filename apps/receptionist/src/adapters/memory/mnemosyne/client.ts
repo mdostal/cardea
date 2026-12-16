@@ -121,6 +121,33 @@ export async function probeMnemosyne(
   }
 }
 
+/**
+ * Probes whether the Mnemosyne server at `baseUrl` has install spaces, which this adapter needs for
+ * every call (PANT-2794). A server that answers `/health` is not enough: Mnemosyne without spaces
+ * (before PANT-2576) answers 404 on `/v1/spaces`. The route counts as there when it answers 2xx, or
+ * 401 or 403 to a call without a key.
+ */
+export async function probeMnemosyneSpaces(
+  baseUrl: string = MNEMOSYNE_DEFAULT_URL,
+  opts: { timeoutMs?: number; fetchFn?: FetchLike } = {},
+): Promise<boolean> {
+  if (!(await probeMnemosyne(baseUrl, opts))) return false;
+  const fetchFn = opts.fetchFn ?? globalThis.fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 500);
+  try {
+    const res = await fetchFn(`${baseUrl.replace(/\/+$/, '')}/v1/spaces`, {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    return res.ok || res.status === 401 || res.status === 403;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Creates an HTTP client bound to one install's Mnemosyne space and one receptionist's key. */
 export function createMnemosyneHttpClient(opts: MnemosyneHttpClientOptions): MnemosyneClient {
   const baseUrl = opts.baseUrl.replace(/\/+$/, '');

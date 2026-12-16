@@ -82,6 +82,8 @@ export interface WizardRunOptions {
   answers?: Answers;
   /** The short names of the receptionists that exist, so the suggested short name avoids them. */
   takenSlugs?: readonly string[];
+  /** True when a Mnemosyne server with install spaces answers here, so `memory.mnemosyne` is offered (PANT-2794). */
+  mnemosyneSpaces?: boolean;
   /** Protected values of a scripted run, read from files by the answers loader, keyed like their fields. */
   secrets?: ReadonlyMap<string, Secret>;
   /** Required unless `scripted`. */
@@ -107,7 +109,10 @@ function mayRespondProblem(answers: Answers): string | undefined {
 
 /** The plan of these answers: the whole setup, or the one capability of the run's scope. */
 function planFor(opts: WizardRunOptions, answers: Answers): WizardPlan {
-  const options = opts.takenSlugs === undefined ? undefined : { takenSlugs: opts.takenSlugs };
+  const options = {
+    ...(opts.takenSlugs === undefined ? {} : { takenSlugs: opts.takenSlugs }),
+    ...(opts.mnemosyneSpaces === undefined ? {} : { mnemosyneSpaces: opts.mnemosyneSpaces }),
+  };
   return opts.scope === undefined
     ? buildWizardPlan(opts.registry, presetOf(answers), answers, undefined, options)
     : buildWizardPlan(opts.registry, opts.scope.preset, answers, opts.scope.capability, options);

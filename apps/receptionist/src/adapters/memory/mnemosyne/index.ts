@@ -20,6 +20,7 @@ export {
   MnemosyneHttpError,
   type MnemosyneRecordPayload,
   probeMnemosyne,
+  probeMnemosyneSpaces,
 } from './client.js';
 export {
   createMemoryMnemosyneDescriptor,
