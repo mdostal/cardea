@@ -198,6 +198,10 @@ function axeSource(): string {
   return readFileSync(join(ariadne, 'node_modules/axe-core/axe.min.js'), 'utf8');
 }
 
+/** The first wizard step's two required fields, as PANT-2702 named them (the name callers hear, then the slug). */
+const NAME_FIELD = 'Name callers hear';
+const SLUG_FIELD = 'Short name for commands';
+
 /** The screens a click opens on the same address, which a load of the address alone never shows. */
 /**
  * The quickest way on from a wizard step, as an operator in a hurry would press: Skip to review where there is one,
@@ -236,8 +240,8 @@ const OPENED: Array<{ name: string; phase: Phase; path: string; open(page: Page)
     phase: 'main',
     path: '/ui/settings/setup',
     async open(page) {
-      await page.getByLabel('Slug', { exact: true }).fill('front-desk');
-      await page.getByLabel('Brand', { exact: true }).fill('Front Desk');
+      await page.getByLabel(NAME_FIELD, { exact: true }).fill('Front Desk');
+      await page.getByLabel(SLUG_FIELD, { exact: true }).fill('front-desk');
       for (let i = 0; i < 40; i += 1) {
         if (await page.getByRole('button', { name: /^Create the receptionist/ }).count()) return;
         await (await onward(page)).click({ timeout: 10_000 });
@@ -494,8 +498,8 @@ async function walkTheWizard(browser: Browser, origin: string, statePath: string
         page.getByRole('link', { name: 'Set up another receptionist' }),
         'link "Set up another receptionist"',
       );
-      await type('Slug', 'front-desk');
-      await type('Brand', 'Front Desk');
+      await type(NAME_FIELD, 'Front Desk');
+      await type(SLUG_FIELD, 'front-desk');
       for (let i = 0; i < 40 && reason === null; i += 1) {
         const create = page.getByRole('button', { name: /^Create the receptionist/ });
         if (await create.count()) {

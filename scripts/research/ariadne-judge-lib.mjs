@@ -92,8 +92,8 @@ export const MAIN_FLOWS = FLOWS.filter((flow) => !LIVE_FLOWS.includes(flow));
 
 /** What the crawler types: the wizard's two required answers and a new meeting. All invented. */
 export const TYPING = [
-  { match: '^slug$', value: 'front-desk' },
-  { match: '^brand$', value: 'Front Desk' },
+  { match: '^name callers hear$', value: 'Front Desk' },
+  { match: '^short name for commands$', value: 'front-desk' },
   { match: '^title$', value: 'Planning call' },
   { match: '^attendees', value: 'Sam Example <sam@example.com>' },
 ];
