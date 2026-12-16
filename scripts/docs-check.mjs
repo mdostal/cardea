@@ -316,6 +316,20 @@ export const CASES = [
     ],
   },
   {
+    // PANT-2731: the README says how the verify test step treats a crashed test worker.
+    name: 'README describes the verify test step rerunning crashed test files',
+    file: 'README.md',
+    section: 'Development',
+    required: [
+      'npm run test:verify',
+      'scripts/test-rerun-crashed.mjs',
+      'only the test files whose worker crashed',
+      'never rerun',
+      'verify test:',
+      '`npm test` is plain `vitest run`',
+    ],
+  },
+  {
     // M5.89 (m5-acceptance-handoff): the README walks an operator from a file to an answered question.
     name: 'README walks through giving a receptionist knowledge',
     file: 'README.md',
