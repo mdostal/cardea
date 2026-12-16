@@ -4,15 +4,16 @@ import type { OutreachCheck } from '../../../../src/contracts/outreach.js';
 import { mailboxReplies } from '../../../../src/replies/mailbox.js';
 import { stayOut } from '../../../../src/replies/outreach.js';
 import { listHeldReplies } from '../../../../src/replies/store.js';
-import { TEXT_SALT, textRig } from '../../../channels/text/rig.js';
+import { TEXT_SALT, type TextRigOptions, textRig } from '../../../channels/text/rig.js';
 import { fakeGmail, intervals, settings } from '../../../support/fake-gmail.js';
 
 export async function mailRig(
   configure?: (fake: ReturnType<typeof fakeGmail>['fake']) => void,
   overrides = {},
   tool?: OutreachCheck,
+  options: Omit<TextRigOptions, 'channelId'> = {},
 ) {
-  const rig = await textRig({ channelId: 'channel.gmail' });
+  const rig = await textRig({ ...options, channelId: 'channel.gmail' });
   const { fake, scope } = fakeGmail();
   configure?.(fake);
   const time = intervals();
