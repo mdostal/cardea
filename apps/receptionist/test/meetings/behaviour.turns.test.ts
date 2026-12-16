@@ -74,6 +74,7 @@ describe('what a meeting reads in its turns (PANT-2716)', () => {
     }
     for (const said of [
       'Stop recording, please.',
+      'Hi, this is Riley, I think the recording has started already, can you hear me?',
       "Don't record this.",
       'Please turn off the recording.',
       'I recorded a demo last week.',

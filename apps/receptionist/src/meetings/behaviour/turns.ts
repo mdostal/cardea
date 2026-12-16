@@ -71,12 +71,22 @@ const RECORD_REQUEST =
 const STOP_OR_NOT =
   /\b(?:stop|end|cease|quit|halt|disable|turn off|switch off|shut off)\b.*\brecord|\b(?:do not|dont|never|not) record/;
 
-/** True when somebody asks the receptionist to record, or whether it records. Code answers it from the setting. */
+/** A question about recording: "are you recording", "is this being recorded", "will you record us". */
+const RECORD_QUESTION =
+  /^(?:(?:and|so|but|ok|okay|well|sorry|then|hey) )*(?:are|is|will|would|can|could|do|does|did|have|has|were|was)\b.*\b(?:you|this|meeting|call|us|our|conversation|being)\b/;
+
+/**
+ * True when somebody asks the receptionist to record, or whether it records. Code answers it from the
+ * setting. The asking part must be about recording: "I think the recording has started, can you hear me?"
+ * is not.
+ */
 export function asksAboutRecording(text: string): boolean {
   const said = plain(text);
   if (!RECORD.test(said) || STOP_OR_NOT.test(said)) return false;
-  if (clauses(text).some((part) => RECORD.test(part) && RECORD_REQUEST.test(part))) return true;
-  return isDirectQuestion(text) && /\b(?:you|this|meeting|call|us|our|conversation|being)\b/.test(said);
+  const parts = clauses(text).filter((part) => RECORD.test(part));
+  if (parts.some((part) => RECORD_REQUEST.test(part) || RECORD_QUESTION.test(part))) return true;
+  // "Recording?" alone, or a last part about recording that ends with a question mark.
+  return /[?？]\s*$/.test(text.trim()) && RECORD.test(clauses(text).at(-1) ?? '');
 }
 
 /** The sentences of a reply, each with its own punctuation. */
