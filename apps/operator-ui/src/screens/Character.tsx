@@ -88,82 +88,99 @@ function Editor({ slug }: { slug: string }) {
       <EmptyState title="No character installed">Import a character from the terminal to assign images.</EmptyState>
     );
   return (
-    <div className="character-grid">
-      {background && (
-        <article className="character-card stack">
-          <h2>Background</h2>
-          {background.startsWith('#') ? (
-            <div className="colour-preview" style={{ backgroundColor: background }} />
-          ) : images[background] ? (
-            <img src={images[background]} alt="Background preview" />
-          ) : (
-            <p>Loading image…</p>
-          )}
-          <select
-            className="field"
-            aria-label="Background"
-            value={background}
-            disabled={busy || !!requests.background}
-            onChange={(event) => choose({ ...choices, background: event.target.value })}
-          >
-            {gallery.backgrounds.map((id) => (
-              <option key={id} value={id}>
-                {id.startsWith('#') ? `Colour ${id}` : `Image ${gallery.images.indexOf(id) + 1}`}
-                {id === gallery.background ? ' (current)' : ''}
-              </option>
-            ))}
-          </select>
-          {requests.background ? (
-            <code>cardea approve {requests.background}</code>
-          ) : (
-            <Button
-              disabled={
-                busy || background === gallery.background || (!background.startsWith('#') && !images[background])
-              }
-              onClick={() => request('background', background)}
-            >
-              Request background
-            </Button>
+    <div className="stack">
+      {gallery.profile && (
+        <article className="character-card stack" aria-label="Character profile">
+          <h2>Open-character profile</h2>
+          <p className="muted">
+            {gallery.profile.ai_labeled ? 'AI-labeled' : ''} · {gallery.profile.age}
+            {gallery.layers ? ` · 2D layers (${gallery.profile.mouthShapes.length} mouth shapes)` : ''}
+            {gallery.profile.models.length > 0
+              ? ` · 3D models: ${gallery.profile.models.map((m) => m.format.toUpperCase()).join(', ')}`
+              : ''}
+          </p>
+          {gallery.profile.wiki.length > 0 && (
+            <p className="muted">Wiki pages: {gallery.profile.wiki.map((p) => p.title).join(', ')}</p>
           )}
         </article>
       )}
-      {gallery.states.map(({ state, image, fallback }) => {
-        const selected = choices[state] ?? image;
-        const changed = selected !== image || (fallback && choices[state] !== undefined);
-        return (
-          <article className="character-card stack" key={state}>
-            <h2>{state}</h2>
-            {images[selected] ? <img src={images[selected]} alt={state} /> : <p>Loading image…</p>}
-            <span className="muted">{changed ? 'Preview' : fallback ? 'Uses idle' : 'Installed'}</span>
+      <div className="character-grid">
+        {background && (
+          <article className="character-card stack">
+            <h2>Background</h2>
+            {background.startsWith('#') ? (
+              <div className="colour-preview" style={{ backgroundColor: background }} />
+            ) : images[background] ? (
+              <img src={images[background]} alt="Background preview" />
+            ) : (
+              <p>Loading image…</p>
+            )}
             <select
               className="field"
-              aria-label={`Image for ${state}`}
-              value={fallback && !changed ? '' : selected}
-              disabled={busy || !!requests[state]}
-              onChange={(e) => choose({ ...choices, [state]: e.target.value })}
+              aria-label="Background"
+              value={background}
+              disabled={busy || !!requests.background}
+              onChange={(event) => choose({ ...choices, background: event.target.value })}
             >
-              {fallback && (
-                <option value="" disabled>
-                  Use idle
-                </option>
-              )}
-              {gallery.images.map((id, i) => (
-                <option value={id} key={id}>
-                  Image {i + 1}
-                  {id === image && !fallback ? ' (current)' : ''}
+              {gallery.backgrounds.map((id) => (
+                <option key={id} value={id}>
+                  {id.startsWith('#') ? `Colour ${id}` : `Image ${gallery.images.indexOf(id) + 1}`}
+                  {id === gallery.background ? ' (current)' : ''}
                 </option>
               ))}
             </select>
-            {requests[state] ? (
-              <code>cardea approve {requests[state]}</code>
+            {requests.background ? (
+              <code>cardea approve {requests.background}</code>
             ) : (
-              <Button disabled={busy || !changed || !images[selected]} onClick={() => request(state, selected)}>
-                Request change
+              <Button
+                disabled={
+                  busy || background === gallery.background || (!background.startsWith('#') && !images[background])
+                }
+                onClick={() => request('background', background)}
+              >
+                Request background
               </Button>
             )}
           </article>
-        );
-      })}
+        )}
+        {gallery.states.map(({ state, image, fallback }) => {
+          const selected = choices[state] ?? image;
+          const changed = selected !== image || (fallback && choices[state] !== undefined);
+          return (
+            <article className="character-card stack" key={state}>
+              <h2>{state}</h2>
+              {images[selected] ? <img src={images[selected]} alt={state} /> : <p>Loading image…</p>}
+              <span className="muted">{changed ? 'Preview' : fallback ? 'Uses idle' : 'Installed'}</span>
+              <select
+                className="field"
+                aria-label={`Image for ${state}`}
+                value={fallback && !changed ? '' : selected}
+                disabled={busy || !!requests[state]}
+                onChange={(e) => choose({ ...choices, [state]: e.target.value })}
+              >
+                {fallback && (
+                  <option value="" disabled>
+                    Use idle
+                  </option>
+                )}
+                {gallery.images.map((id, i) => (
+                  <option value={id} key={id}>
+                    Image {i + 1}
+                    {id === image && !fallback ? ' (current)' : ''}
+                  </option>
+                ))}
+              </select>
+              {requests[state] ? (
+                <code>cardea approve {requests[state]}</code>
+              ) : (
+                <Button disabled={busy || !changed || !images[selected]} onClick={() => request(state, selected)}>
+                  Request change
+                </Button>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

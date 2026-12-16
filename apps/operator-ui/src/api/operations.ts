@@ -393,6 +393,19 @@ export interface Operations {
       images: string[];
       states: { state: string; image: string; fallback: boolean }[];
       preview: string | null;
+      layers?: {
+        body: string;
+        eyes?: { open: string; closed?: string; wide?: string; squint?: string };
+        brows?: { neutral: string; raised?: string; furrowed?: string };
+        mouth?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'X', string>>;
+      };
+      profile?: {
+        age: 'adult';
+        ai_labeled: true;
+        wiki: { slug: string; title: string }[];
+        models: { format: string; bytes: number }[];
+        mouthShapes: string[];
+      };
     };
   };
   'character.place': {

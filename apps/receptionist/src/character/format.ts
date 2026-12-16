@@ -50,6 +50,26 @@ export const CHARACTER_IMAGE_MAX_DIMENSION = 4096;
 /** Neutral fallback background colour when neither backgrounds nor palette.background is set. */
 export const CHARACTER_DEFAULT_BACKGROUND = '#1e242b';
 
+/** Standard Rhubarb-compatible viseme mouth shapes (A–F plus G, H, X) for layered 2D art (D70). */
+export const MOUTH_SHAPES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X'] as const;
+export type MouthShape = (typeof MOUTH_SHAPES)[number];
+
+/** Supported 3D model formats for open-character packages (D70). */
+export const CHARACTER_MODEL_FORMATS = ['gltf', 'glb', 'vrm'] as const;
+export type SupportedModelFormat = (typeof CHARACTER_MODEL_FORMATS)[number];
+
+/** Maximum size of a single wiki page in bytes (64 KiB). */
+export const CHARACTER_WIKI_MAX_BYTES = 64 * 1024;
+
+/** Maximum number of wiki pages per character package. */
+export const CHARACTER_WIKI_MAX_PAGES = 16;
+
+/** Maximum size of a single 3D model file in bytes (50 MiB). */
+export const CHARACTER_MODEL_MAX_BYTES = 50 * 1024 * 1024;
+
+/** Maximum number of 3D model files per character package. */
+export const CHARACTER_MODEL_MAX_COUNT = 4;
+
 /** Character persona text caps, aligned with `SCREENING_CAPS`. */
 export const CHARACTER_CAPS = Object.freeze({
   name: SCREENING_CAPS.receptionistName,
@@ -63,10 +83,15 @@ export const CHARACTER_CAPS = Object.freeze({
   voiceField: 80,
   voiceInstructions: 300,
   backgrounds: 16,
+  look: 500,
+  tagline: 160,
+  pronouns: 40,
+  wikiTitle: 120,
 });
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const BACKGROUND_KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const WIKI_SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 const operatorText = (max: number) =>
   z
@@ -124,11 +149,74 @@ export const CharacterPersonaSchema = z.strictObject({
     .optional(),
 });
 
+export const CharacterSheetSchema = z.strictObject({
+  /** Always adult (D70). */
+  age: z.literal('adult'),
+  /** Always labeled as AI (D70). */
+  ai_labeled: z.literal(true),
+  look: operatorText(CHARACTER_CAPS.look).optional(),
+  tagline: operatorText(CHARACTER_CAPS.tagline).optional(),
+  pronouns: operatorText(CHARACTER_CAPS.pronouns).optional(),
+});
+
+export const CharacterWikiPageSchema = z.strictObject({
+  slug: z.string().regex(WIKI_SLUG, 'wiki slug must be lowercase letters, digits, _ or -'),
+  title: operatorText(CHARACTER_CAPS.wikiTitle),
+  path: relativeFilePath,
+});
+
+export const CharacterLayersSchema = z.strictObject({
+  body: relativeFilePath,
+  eyes: z
+    .strictObject({
+      open: relativeFilePath,
+      closed: relativeFilePath.optional(),
+      wide: relativeFilePath.optional(),
+      squint: relativeFilePath.optional(),
+    })
+    .optional(),
+  brows: z
+    .strictObject({
+      neutral: relativeFilePath,
+      raised: relativeFilePath.optional(),
+      furrowed: relativeFilePath.optional(),
+    })
+    .optional(),
+  mouth: z
+    .strictObject({
+      A: relativeFilePath.optional(),
+      B: relativeFilePath.optional(),
+      C: relativeFilePath.optional(),
+      D: relativeFilePath.optional(),
+      E: relativeFilePath.optional(),
+      F: relativeFilePath.optional(),
+      G: relativeFilePath.optional(),
+      H: relativeFilePath.optional(),
+      X: relativeFilePath.optional(),
+    })
+    .optional(),
+});
+
+export const CharacterModelEntrySchema = z.strictObject({
+  format: z.enum(CHARACTER_MODEL_FORMATS),
+  path: relativeFilePath,
+});
+
 export const CharacterManifestSchema = z.strictObject({
   format_version: z.literal(CHARACTER_FORMAT_VERSION),
   name: operatorText(CHARACTER_CAPS.name),
+  sheet: CharacterSheetSchema.optional(),
+  wiki: z
+    .array(CharacterWikiPageSchema)
+    .max(CHARACTER_WIKI_MAX_PAGES, `at most ${CHARACTER_WIKI_MAX_PAGES} wiki pages`)
+    .optional(),
   states: CharacterStatesSchema,
   expressions: z.array(relativeFilePath).max(32).optional(),
+  layers: CharacterLayersSchema.optional(),
+  models: z
+    .array(CharacterModelEntrySchema)
+    .max(CHARACTER_MODEL_MAX_COUNT, `at most ${CHARACTER_MODEL_MAX_COUNT} 3D models`)
+    .optional(),
   backgrounds: z
     .record(
       z.string().regex(BACKGROUND_KEY, 'background key must be lowercase letters, digits, _ or -'),
@@ -148,6 +236,10 @@ export type CharacterManifest = z.infer<typeof CharacterManifestSchema>;
 export type CharacterPersona = z.infer<typeof CharacterPersonaSchema>;
 export type CharacterVoice = z.infer<typeof CharacterVoiceSchema>;
 export type CharacterPalette = z.infer<typeof CharacterPaletteSchema>;
+export type CharacterSheet = z.infer<typeof CharacterSheetSchema>;
+export type CharacterWikiPage = z.infer<typeof CharacterWikiPageSchema>;
+export type CharacterLayers = z.infer<typeof CharacterLayersSchema>;
+export type CharacterModelEntry = z.infer<typeof CharacterModelEntrySchema>;
 
 export type SupportedImageFormat = 'png' | 'jpeg' | 'webp';
 
@@ -158,6 +250,21 @@ export interface ValidatedImage {
   format: SupportedImageFormat;
   width: number;
   height: number;
+  bytes: number;
+}
+
+export interface ValidatedWikiPage {
+  slug: string;
+  title: string;
+  path: string;
+  bytes: number;
+  sha256: string;
+}
+
+export interface ValidatedModel {
+  id: string;
+  format: SupportedModelFormat;
+  path: string;
   bytes: number;
 }
 
@@ -173,8 +280,12 @@ export type CharacterValidationResult =
       manifest: CharacterManifest;
       /** States omitted from `states` that will fall back to `idle`. */
       fallbacks: OptionalCharacterState[];
-      /** All validated image files referenced by the manifest. */
+      /** All validated image files referenced by the manifest (states, expressions, backgrounds, 2D layers). */
       images: ValidatedImage[];
+      /** All validated wiki pages referenced by the manifest. */
+      wiki: ValidatedWikiPage[];
+      /** All validated 3D models referenced by the manifest. */
+      models: ValidatedModel[];
       /** Resolved default background (image path or hex colour). */
       defaultBackground: string;
     }
@@ -258,6 +369,107 @@ export function inspectImageBytes(
   }
 
   return { ok: true, format: parsed.format, width: parsed.width, height: parsed.height, bytes: bytes.length };
+}
+
+/**
+ * Inspects raw wiki page bytes: non-empty UTF-8 text within `CHARACTER_WIKI_MAX_BYTES`, refusing binary/null bytes.
+ */
+export function inspectWikiBytes(
+  bytes: Buffer,
+  fileLabel: string,
+): { ok: true; bytes: number; sha256: string } | { ok: false; issue: CharacterValidationIssue } {
+  if (bytes.length === 0) {
+    return { ok: false, issue: { file: fileLabel, message: 'wiki page is empty' } };
+  }
+  if (bytes.length > CHARACTER_WIKI_MAX_BYTES) {
+    return {
+      ok: false,
+      issue: {
+        file: fileLabel,
+        message: `wiki page exceeds maximum size of ${CHARACTER_WIKI_MAX_BYTES} bytes (${bytes.length} bytes)`,
+      },
+    };
+  }
+  if (bytes.includes(0)) {
+    return { ok: false, issue: { file: fileLabel, message: 'wiki page must be plain UTF-8 text' } };
+  }
+  const text = bytes.toString('utf8');
+  if (text.trim().length === 0) {
+    return { ok: false, issue: { file: fileLabel, message: 'wiki page must not be blank' } };
+  }
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { ok: true, bytes: bytes.length, sha256 };
+}
+
+/**
+ * Inspects raw 3D model bytes for glTF 2.0 JSON (`gltf`) or glTF 2.0 binary (`glb` / `vrm`).
+ */
+export function inspectModelBytes(
+  bytes: Buffer,
+  format: SupportedModelFormat,
+  fileLabel: string,
+): { ok: true; format: SupportedModelFormat; bytes: number } | { ok: false; issue: CharacterValidationIssue } {
+  if (bytes.length === 0) {
+    return { ok: false, issue: { file: fileLabel, message: '3D model file is empty' } };
+  }
+  if (bytes.length > CHARACTER_MODEL_MAX_BYTES) {
+    return {
+      ok: false,
+      issue: {
+        file: fileLabel,
+        message: `3D model exceeds maximum size of ${CHARACTER_MODEL_MAX_BYTES} bytes (${bytes.length} bytes)`,
+      },
+    };
+  }
+  if (format === 'glb' || format === 'vrm') {
+    // glTF 2.0 binary container header: magic "glTF" (0x46546C67), version 2, uint32 total length
+    if (
+      bytes.length < 12 ||
+      bytes[0] !== 0x67 ||
+      bytes[1] !== 0x6c ||
+      bytes[2] !== 0x54 ||
+      bytes[3] !== 0x46 ||
+      bytes.readUInt32LE(4) !== 2
+    ) {
+      return {
+        ok: false,
+        issue: {
+          file: fileLabel,
+          message: `invalid ${format.toUpperCase()} binary header; expected glTF 2.0 container`,
+        },
+      };
+    }
+    const declaredLength = bytes.readUInt32LE(8);
+    if (declaredLength < 12 || declaredLength > bytes.length) {
+      return {
+        ok: false,
+        issue: {
+          file: fileLabel,
+          message: `invalid ${format.toUpperCase()} declared length (${declaredLength} vs ${bytes.length} bytes)`,
+        },
+      };
+    }
+    return { ok: true, format, bytes: bytes.length };
+  }
+  // glTF JSON
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return { ok: false, issue: { file: fileLabel, message: 'invalid glTF JSON' } };
+  }
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    typeof (parsed as { asset?: { version?: unknown } }).asset?.version !== 'string' ||
+    !(parsed as { asset: { version: string } }).asset.version.startsWith('2.')
+  ) {
+    return {
+      ok: false,
+      issue: { file: fileLabel, message: 'invalid glTF JSON; expected asset.version 2.x' },
+    };
+  }
+  return { ok: true, format, bytes: bytes.length };
 }
 
 function parsePng(buf: Buffer): { format: 'png'; width: number; height: number } | null {
@@ -439,6 +651,8 @@ export function validateCharacterFolder(
   const manifest = parsed.data;
   const errors: CharacterValidationIssue[] = [];
   const images: ValidatedImage[] = [];
+  const wiki: ValidatedWikiPage[] = [];
+  const models: ValidatedModel[] = [];
   const seenPaths = new Set<string>();
 
   const imagePaths: string[] = [...(manifest.expressions ?? [])];
@@ -449,6 +663,25 @@ export function validateCharacterFolder(
   if (manifest.backgrounds) {
     for (const bg of Object.values(manifest.backgrounds)) {
       if (!isHexColor(bg)) imagePaths.push(bg);
+    }
+  }
+  if (manifest.layers) {
+    imagePaths.push(manifest.layers.body);
+    if (manifest.layers.eyes) {
+      for (const p of Object.values(manifest.layers.eyes)) {
+        if (p !== undefined) imagePaths.push(p);
+      }
+    }
+    if (manifest.layers.brows) {
+      for (const p of Object.values(manifest.layers.brows)) {
+        if (p !== undefined) imagePaths.push(p);
+      }
+    }
+    if (manifest.layers.mouth) {
+      for (const shape of MOUTH_SHAPES) {
+        const p = manifest.layers.mouth[shape];
+        if (p !== undefined) imagePaths.push(p);
+      }
     }
   }
 
@@ -501,6 +734,77 @@ export function validateCharacterFolder(
     });
   }
 
+  if (manifest.wiki) {
+    const seenSlugs = new Set<string>();
+    for (const page of manifest.wiki) {
+      if (seenSlugs.has(page.slug)) {
+        errors.push({ file: `character.yaml:wiki.${page.slug}`, message: `duplicate wiki slug "${page.slug}"` });
+        continue;
+      }
+      seenSlugs.add(page.slug);
+      const contained = resolveContainedFile(realRoot, page.path);
+      if (!contained.ok) {
+        errors.push(contained.issue);
+        continue;
+      }
+      const stat = lstatSync(contained.fullPath);
+      if (stat.size > CHARACTER_WIKI_MAX_BYTES) {
+        errors.push({
+          file: page.path,
+          message: `wiki page exceeds maximum size of ${CHARACTER_WIKI_MAX_BYTES} bytes (${stat.size} bytes)`,
+        });
+        continue;
+      }
+      const buf = readFileSync(contained.fullPath);
+      const inspected = inspectWikiBytes(buf, page.path);
+      if (!inspected.ok) {
+        errors.push(inspected.issue);
+        continue;
+      }
+      wiki.push({
+        slug: page.slug,
+        title: page.title,
+        path: page.path,
+        bytes: inspected.bytes,
+        sha256: inspected.sha256,
+      });
+    }
+  }
+
+  if (manifest.models) {
+    const seenModelPaths = new Set<string>();
+    for (const entry of manifest.models) {
+      if (seenModelPaths.has(entry.path)) continue;
+      seenModelPaths.add(entry.path);
+      const contained = resolveContainedFile(realRoot, entry.path);
+      if (!contained.ok) {
+        errors.push(contained.issue);
+        continue;
+      }
+      const stat = lstatSync(contained.fullPath);
+      if (stat.size > CHARACTER_MODEL_MAX_BYTES) {
+        errors.push({
+          file: entry.path,
+          message: `3D model exceeds maximum size of ${CHARACTER_MODEL_MAX_BYTES} bytes (${stat.size} bytes)`,
+        });
+        continue;
+      }
+      const buf = readFileSync(contained.fullPath);
+      const inspected = inspectModelBytes(buf, entry.format, entry.path);
+      if (!inspected.ok) {
+        errors.push(inspected.issue);
+        continue;
+      }
+      const id = createHash('sha256').update(entry.path).update('\0').update(buf).digest('hex');
+      models.push({
+        id,
+        format: inspected.format,
+        path: entry.path,
+        bytes: inspected.bytes,
+      });
+    }
+  }
+
   if (errors.length > 0) {
     return { ok: false, errors };
   }
@@ -510,6 +814,8 @@ export function validateCharacterFolder(
     manifest,
     fallbacks: fallbackStatesOf(manifest),
     images,
+    wiki,
+    models,
     defaultBackground: resolveBackground(manifest),
   };
 }
