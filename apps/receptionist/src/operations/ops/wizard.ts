@@ -4,9 +4,9 @@
 // naming the field and never repeating the value, and the reply only says whether one is held.
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
-import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE } from '../../adapters/stack.js';
-import { installStorageChoice, openInstalledRegistry } from '../../settings/install.js';
+import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE, stackPiece } from '../../adapters/stack.js';
 import { parseSlug } from '../../store/slug.js';
+import { openSystemStore } from '../../store/system-store.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
@@ -347,9 +347,11 @@ export const wizardStackOperation: Operation<typeof stackInput, typeof stackOutp
       if (!shown.ok) throw new OperationError(shown.reason);
       current = new Map(shown.adapters.map((row) => [row.capability, row.adapter]));
       // Storage is the install's, not the receptionist's: the one every receptionist here uses.
-      const installed = await openInstalledRegistry(ctx.home);
+      // Left unset, the install keeps its default, the recommended local storage.
+      const installed = await openSystemStore(ctx.home);
       try {
-        current.set(STORAGE_PIECE, installStorageChoice(await installed.installSettings()).adapter);
+        const stored = (await installed.installSettings()).storage_adapter;
+        current.set(STORAGE_PIECE, stored ?? stackPiece(STORAGE_PIECE)?.recommended ?? null);
       } finally {
         await installed.close();
       }

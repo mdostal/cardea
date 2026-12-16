@@ -206,11 +206,7 @@ function adapterAnswers(adapterId: string, answers: Answers): Answers {
   return own;
 }
 
-function adapterStep(
-  adapter: AdapterDescriptor<string>,
-  step: WizardStep,
-  current?: TypePreset['current'],
-): ResolvedStep {
+function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): ResolvedStep {
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -229,7 +225,9 @@ function adapterStep(
     }),
   };
   if (step.help !== undefined) view.help = step.help;
-  // A stack piece that copies another piece's key is refused while that piece uses another adapter.
+  // A stack piece that copies another piece's key is refused while that piece, chosen in this run,
+  // uses another adapter. A settings run on one piece leaves the stored ones to apply, which names a
+  // key that is not there.
   const names = step.fields.map((field) => field.name);
   const copies = isStackPiece(adapter.capability);
   if (step.check === undefined && !copies) return { view };
@@ -239,7 +237,7 @@ function adapterStep(
       const own = adapterAnswers(adapter.id, answers);
       const problem = step.check?.(own);
       if (problem !== undefined || !copies) return problem;
-      return copyConflict(adapter.id, own, withCurrent(answers, current), names);
+      return copyConflict(adapter.id, own, answers, names);
     },
   };
 }
@@ -470,7 +468,7 @@ function resolve(
         ? []
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
-            .map((step) => adapterStep(chosen, step, preset.current));
+            .map((step) => adapterStep(chosen, step));
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
