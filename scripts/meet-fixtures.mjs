@@ -54,7 +54,9 @@ function status() {
   for (const state of STATES) {
     const missing = state.fixtures.filter((id) => !has('recorded', id));
     if (missing.length === 0) recorded++;
-    console.log(`${missing.length === 0 ? 'recorded ' : 'synthetic'}  ${state.title}${missing.length ? `  (to record: ${missing.join(', ')})` : ''}`);
+    console.log(
+      `${missing.length === 0 ? 'recorded ' : 'synthetic'}  ${state.title}${missing.length ? `  (to record: ${missing.join(', ')})` : ''}`,
+    );
   }
   console.log(`meet fixtures: ${recorded}/${STATES.length} states recorded from a real Meet page`);
   return rest.includes('--require-recorded') && recorded < STATES.length ? 1 : 0;

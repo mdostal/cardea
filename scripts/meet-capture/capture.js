@@ -26,13 +26,35 @@
   const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
   const LINK = /\b(?:[a-z][a-z0-9+.-]*:)?\/\/[^\s'"<>)]+/gi;
   const PHONE = /\+?\d[\d\s().#-]{6,}\d#?/g;
-  const DROP = 'script,style,link,noscript,iframe,object,embed,video,audio,canvas,source,track,template,base,meta,picture>source';
-  const TEXT_ATTRS = new Set(['aria-label', 'title', 'alt', 'placeholder', 'data-tooltip', 'aria-description', 'aria-valuetext']);
-  const KEEP_ATTRS = new Set(['class', 'role', 'type', 'jsname', 'lang', 'dir', 'tabindex', 'disabled', 'hidden', 'colspan', 'rowspan']);
+  const DROP =
+    'script,style,link,noscript,iframe,object,embed,video,audio,canvas,source,track,template,base,meta,picture>source';
+  const TEXT_ATTRS = new Set([
+    'aria-label',
+    'title',
+    'alt',
+    'placeholder',
+    'data-tooltip',
+    'aria-description',
+    'aria-valuetext',
+  ]);
+  const KEEP_ATTRS = new Set([
+    'class',
+    'role',
+    'type',
+    'jsname',
+    'lang',
+    'dir',
+    'tabindex',
+    'disabled',
+    'hidden',
+    'colspan',
+    'rowspan',
+  ]);
   const SAFE_VALUE = /^(?:true|false|-?\d{1,5}|[a-z][a-z_-]{0,23})$/i;
   const PLACEHOLDER = /^(?:You|Example (?:Desk|Person|Guest|Visitor|Host))$/;
   const SPARE = ['Example Person', 'Example Guest', 'Example Visitor', 'Example Host'];
-  const NAME_LABEL = /^(?:Admit|Deny entry to|Deny|Remove|Mute|Pin|Unpin|More options for|More actions for|View)\s+(.+?)(?:['’]s\b.*)?$/;
+  const NAME_LABEL =
+    /^(?:Admit|Deny entry to|Deny|Remove|Mute|Pin|Unpin|More options for|More actions for|View)\s+(.+?)(?:['’]s\b.*)?$/;
   const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function scrub(doc, state, options = {}) {
@@ -50,7 +72,8 @@
       if (css.display === 'none') hide.set(el, 'display:none');
       else if (css.visibility !== 'visible') hide.set(el, 'visibility:hidden');
       if (rect.width > 0 && rect.height > 0 && css.display !== 'none') empty = false;
-      if (empty && !hide.has(el) && el !== live && el !== doc.body && el.tagName !== 'HEAD') hide.set(el, 'display:none');
+      if (empty && !hide.has(el) && el !== live && el !== doc.body && el.tagName !== 'HEAD')
+        hide.set(el, 'display:none');
       return empty;
     };
     boxless(live);
@@ -79,12 +102,27 @@
     const clean = (text) => {
       let out = text;
       for (const [from, to] of ordered) {
-        out = out.replace(new RegExp(escapeRe(from), 'gi'), () => (counts.names++, to));
+        out = out.replace(new RegExp(escapeRe(from), 'gi'), () => {
+          counts.names += 1;
+          return to;
+        });
       }
-      out = out.replace(EMAIL, () => (counts.emails++, 'person@example.com'));
-      out = out.replace(LINK, () => (counts.links++, ''));
-      out = out.replace(CODE, () => (counts.codes++, 'abc-defg-hij'));
-      out = out.replace(PHONE, () => (counts.phones++, '000'));
+      out = out.replace(EMAIL, () => {
+        counts.emails += 1;
+        return 'person@example.com';
+      });
+      out = out.replace(LINK, () => {
+        counts.links += 1;
+        return '';
+      });
+      out = out.replace(CODE, () => {
+        counts.codes += 1;
+        return 'abc-defg-hij';
+      });
+      out = out.replace(PHONE, () => {
+        counts.phones += 1;
+        return '000';
+      });
       return out;
     };
 
@@ -107,7 +145,24 @@
         if (name === 'style') continue;
         if (
           name.startsWith('on') ||
-          ['src', 'srcset', 'href', 'action', 'poster', 'jsdata', 'jsaction', 'jscontroller', 'jsmodel', 'jsshadow', 'jslog', 'nonce', 'ping', 'content', 'xlink:href', 'background'].includes(name)
+          [
+            'src',
+            'srcset',
+            'href',
+            'action',
+            'poster',
+            'jsdata',
+            'jsaction',
+            'jscontroller',
+            'jsmodel',
+            'jsshadow',
+            'jslog',
+            'nonce',
+            'ping',
+            'content',
+            'xlink:href',
+            'background',
+          ].includes(name)
         ) {
           el.removeAttribute(name);
         } else if (TEXT_ATTRS.has(name)) {
@@ -143,14 +198,20 @@
       if (!PLACEHOLDER.test(match[0])) review.add(match[0]);
     }
 
-    const header = { state, provenance: 'recorded', captured: new Date().toISOString().slice(0, 10), tool: TOOL_VERSION };
+    const header = {
+      state,
+      provenance: 'recorded',
+      captured: new Date().toISOString().slice(0, 10),
+      tool: TOOL_VERSION,
+    };
     // A line break inside each tag (before `>`), so the file has short lines and no text node changes.
     const html = `<!-- cardea-meet-fixture ${JSON.stringify(header)} -->\n<!doctype html>\n${copy.outerHTML.replace(/></g, '\n><')}\n`;
     return { html, counts, review: [...review].sort() };
   }
 
   function capture(state, options = {}) {
-    if (!/^[a-z][a-z0-9-]{1,60}$/.test(String(state))) throw new Error('cardeaCapture: give the fixture id, e.g. "join-now"');
+    if (!/^[a-z][a-z0-9-]{1,60}$/.test(String(state)))
+      throw new Error('cardeaCapture: give the fixture id, e.g. "join-now"');
     const result = scrub(document, state, options);
     if (options.download !== false) {
       const link = document.createElement('a');

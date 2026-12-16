@@ -366,17 +366,26 @@ export function captionReader() {
   };
 }
 
-export function meetPage(page: Page) {
+/** The page elements the joiner acts on, by role and label. Exported so the recorded-page suite reads the same ones. */
+export function meetControls(page: Page) {
   const button = (name: RegExp) => page.getByRole('button', { name }).first();
-  const hangup = button(/^leave call/i);
-  const join = button(/^(join now|ask to join)$/i);
-  const guest = page.getByRole('textbox', { name: /your name/i }).first();
-  const denied = page
-    .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
-    .first();
-  const signIn = page.getByText(/^sign in to join/i).first();
-  const muted = button(/^turn on microphone/i);
-  const captions = button(/^turn on captions/i);
+  return {
+    button,
+    hangup: button(/^leave call/i),
+    join: button(/^(join now|ask to join)$/i),
+    guest: page.getByRole('textbox', { name: /your name/i }).first(),
+    denied: page
+      .getByText(/^(?:you can.t join this (?:video )?call|your request to join was denied|you weren.t let in)/i)
+      .first(),
+    signIn: page.getByText(/^sign in to join/i).first(),
+    muted: button(/^turn on microphone/i),
+    captions: button(/^turn on captions/i),
+    captionsOn: button(/^turn off captions/i),
+  };
+}
+
+export function meetPage(page: Page) {
+  const { button, hangup, join, guest, denied, signIn, muted, captions } = meetControls(page);
 
   let admitted = false;
   return {
