@@ -25,6 +25,8 @@ import {
   isHexColor,
   type OptionalCharacterState,
   type ValidatedImage,
+  type ValidatedModel,
+  type ValidatedWikiPage,
   validateCharacterFolder,
 } from './format.js';
 
@@ -46,6 +48,8 @@ export interface InstalledCharacter {
   manifest: CharacterManifest;
   fallbacks: OptionalCharacterState[];
   images: ValidatedImage[];
+  wiki: ValidatedWikiPage[];
+  models: ValidatedModel[];
   defaultBackground: string;
   source: CharacterSourceMeta;
 }
@@ -85,6 +89,18 @@ export function importCharacterFromFolder(
       copyFileSync(join(srcRoot, img.path), dest);
     }
 
+    for (const page of validation.wiki) {
+      const dest = join(stagingDir, page.path);
+      mkdirSync(dirname(dest), { recursive: true, mode: DIR_MODE });
+      copyFileSync(join(srcRoot, page.path), dest);
+    }
+
+    for (const model of validation.models) {
+      const dest = join(stagingDir, model.path);
+      mkdirSync(dirname(dest), { recursive: true, mode: DIR_MODE });
+      copyFileSync(join(srcRoot, model.path), dest);
+    }
+
     const sourceMeta: CharacterSourceMeta = {
       adapter: meta.adapter,
       source: meta.source,
@@ -106,6 +122,8 @@ export function importCharacterFromFolder(
         manifest: validation.manifest,
         fallbacks: validation.fallbacks,
         images: validation.images,
+        wiki: validation.wiki,
+        models: validation.models,
         defaultBackground: validation.defaultBackground,
         source: sourceMeta,
       },
@@ -170,6 +188,8 @@ export function readInstalledCharacter(
     manifest: validation.manifest,
     fallbacks: fallbackStatesOf(validation.manifest),
     images: validation.images,
+    wiki: validation.wiki,
+    models: validation.models,
     defaultBackground: validation.defaultBackground,
     source,
   };
