@@ -17,7 +17,7 @@ export interface StepFormProps {
   problems: WizardNext['problems'];
   protectedValues: WizardNext['protected_values'];
   refresh(): void;
-  onNext(): void;
+  onNext(skip?: boolean): void;
   onBack?: () => void;
   busy?: boolean;
 }
@@ -56,7 +56,7 @@ export function StepForm({
       <h2 id="step-title">{step.title}</h2>
       {step.help ? <p className="step-help">{step.help}</p> : null}
       {step.fields.map((field) => {
-        if (field.silent) return null;
+        if (field.silent || field.name === step.skipField) return null;
         if (field.kind === 'secret') {
           return (
             <SecretHandOff
@@ -90,8 +90,13 @@ export function StepForm({
         ) : (
           <span />
         )}
+        {step.skipField ? (
+          <Button variant="secondary" disabled={busy} onClick={() => onNext(true)}>
+            Skip for now
+          </Button>
+        ) : null}
         <Button type="submit" disabled={busy || secretMissing}>
-          Next
+          {step.skipField ? 'Set up now' : 'Next'}
         </Button>
       </div>
     </form>

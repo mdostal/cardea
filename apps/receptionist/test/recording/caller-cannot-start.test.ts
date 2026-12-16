@@ -80,7 +80,7 @@ describe('S1.114 a caller cannot start recording or change a setting', () => {
   // UI.58: the operator's start exists (operator-start.ts), and nothing on the conversation side reaches it.
   it('a caller can stop and never start', async () => {
     expectTypeOf<keyof RecordingControl>().toEqualTypeOf<'stop'>();
-    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'take_message' | 'end'>();
+    expectTypeOf<DecisionAction['type']>().toEqualTypeOf<'forward' | 'select' | 'send_link' | 'take_message' | 'end'>();
     expectTypeOf<keyof SessionRecording>().toEqualTypeOf<
       'mode' | 'llm' | 'handler' | 'openingLine' | 'noteSpeaker' | 'finish'
     >();

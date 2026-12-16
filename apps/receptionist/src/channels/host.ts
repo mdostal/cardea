@@ -297,6 +297,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ? {
                 allowedOptions: () => bookingSession.allowedOptions(),
                 onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+                onSendLink: (state) => bookingSession.onSendLink(state),
               }
             : {}),
           gate: (action, state) => {
