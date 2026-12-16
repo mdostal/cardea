@@ -10,6 +10,7 @@ import { openSystemStore } from '../../store/system-store.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
+  adapterTitles,
   buildWizardPlan,
   type PlanField,
   type PlanStep,
@@ -305,8 +306,9 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
       progress: { index, total: steps.length },
       problems,
       protected_values: [...held.values()].filter((value) => asked.has(value.field)),
-      // The terminal's own review page; a value still to be typed after apply reads "not set".
-      review: next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }) : [],
+      // The terminal's own review page; a key still to be typed after apply is listed with the command that gives it.
+      review:
+        next === null ? reviewLines(steps, { ...answers, ...pendingAfterApply(held) }, adapterTitles(registry)) : [],
     };
   },
 };
