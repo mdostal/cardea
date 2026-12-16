@@ -533,6 +533,48 @@ async function builtProgram() {
   });
 }
 
+/**
+ * S11.03 (s11-install-rehearsal): the fenced `sh` command block under `## Install in five minutes`
+ * in README.md must match the `# BEGIN-INSTALL-COMMANDS` ... `# END-INSTALL-COMMANDS` block in
+ * `scripts/install-rehearsal` line for line.
+ */
+export function checkInstallRehearsalSync(root = defaultRoot) {
+  const readmePath = join(root, 'README.md');
+  const scriptPath = join(root, 'scripts/install-rehearsal');
+  if (!existsSync(readmePath) || !existsSync(scriptPath)) {
+    if (root === defaultRoot) {
+      return ['install-rehearsal sync: README.md or scripts/install-rehearsal is missing'];
+    }
+    return [];
+  }
+  const readme = readFileSync(readmePath, 'utf8');
+  const section = sectionText(readme, 'Install in five minutes');
+  if (section === undefined) {
+    return ['install-rehearsal sync: README.md: missing heading "Install in five minutes"'];
+  }
+  const fenceMatch = section.match(/```sh\n([\s\S]*?)```/);
+  if (!fenceMatch) {
+    return ['install-rehearsal sync: README.md: missing ```sh block under "Install in five minutes"'];
+  }
+  const readmeBlock = fenceMatch[1].trim();
+
+  const script = readFileSync(scriptPath, 'utf8');
+  const markerMatch = script.match(/# BEGIN-INSTALL-COMMANDS\n([\s\S]*?)\n# END-INSTALL-COMMANDS/);
+  if (!markerMatch) {
+    return [
+      'install-rehearsal sync: scripts/install-rehearsal: missing # BEGIN-INSTALL-COMMANDS / # END-INSTALL-COMMANDS markers',
+    ];
+  }
+  const scriptBlock = markerMatch[1].trim();
+
+  if (readmeBlock !== scriptBlock) {
+    return [
+      'install-rehearsal sync: README.md "Install in five minutes" block does not match scripts/install-rehearsal',
+    ];
+  }
+  return [];
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? resolve(process.argv[2]) : defaultRoot;
   // Only for this repository: a copy of its documents has no program of its own.
@@ -540,7 +582,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (program === undefined && root === defaultRoot)
     process.stdout.write('docs-check: commands not checked; run npm run build first\n');
   const commands = program === undefined ? [] : checkCommands(root, program);
-  const problems = [...check(root), ...checkStale(root), ...commands];
+  const problems = [...check(root), ...checkStale(root), ...commands, ...checkInstallRehearsalSync(root)];
   for (const problem of problems) process.stderr.write(`docs-check: ${problem}\n`);
   if (problems.length > 0) process.exit(1);
   const known = program === undefined ? '' : ', every command exists';
