@@ -400,6 +400,7 @@ const trailValue = (value) => (typeof value === 'boolean' ? (value ? 'yes' : 'no
 async function browserRun({ persona, deps, run }) {
   let answers = {};
   let refusedStep;
+  let forced;
   let tries = 0;
   for (let shown = 0; shown < 80; shown += 1) {
     const out = await deps.next(answers);
@@ -408,11 +409,15 @@ async function browserRun({ persona, deps, run }) {
     const refused = refusedStep === step.id ? out.problems.map((p) => p.message) : [];
     tries = refusedStep === step.id ? tries + 1 : 1;
     if (tries > TRIES) {
+      // A person refused this often takes what is preselected; refused even then, they cannot go on.
+      run.stuck.push({ step: step.id, problems: refused.map((p) => cleanText(p, 200)) });
+      if (forced === step.id) throw new Stuck(`could not get past ${step.id}`);
       for (const field of step.fields) {
         if (field.kind !== 'secret') answers[field.name] = fallback(field);
       }
-      run.stuck.push({ step: step.id, problems: refused.map((p) => cleanText(p, 200)) });
-      refusedStep = undefined;
+      forced = step.id;
+      refusedStep = step.id;
+      tries = 0;
       continue;
     }
     if (refused.length > 0)
@@ -468,6 +473,8 @@ async function terminalRun({ persona, deps, run }) {
   /** The answers typed so far, without protected values: they name each step by its id afterwards. */
   const answered = {};
   const snapshots = new Map();
+  /** How often each step was refused as a whole. */
+  const problems = new Map();
   const begin = (title, help) => {
     current = { step: title, title, given: [], notes: [] };
     run.steps.push(current);
@@ -487,7 +494,14 @@ async function terminalRun({ persona, deps, run }) {
     },
     problem: (lines) => {
       refused = [...lines];
-      run.refused.push({ step: current.step, try: 2, problems: lines.map((l) => cleanText(l, 200)) });
+      const times = (problems.get(current.step) ?? 0) + 1;
+      problems.set(current.step, times);
+      run.refused.push({ step: current.step, try: times, problems: lines.map((l) => cleanText(l, 200)) });
+      // The terminal asks the step again until it is answered; a person who cannot answer it leaves (Ctrl-C).
+      if (times >= TRIES) {
+        run.stuck.push({ step: current.step, problems: lines.map((l) => cleanText(l, 200)) });
+        throw new Stuck(`left the wizard at ${current.step}`);
+      }
     },
     async ask(field, validate) {
       for (let tries = 1; ; tries += 1) {
@@ -816,6 +830,13 @@ export function refusals(runs) {
     .sort((a, b) => b.count - a.count || a.step.localeCompare(b.step));
 }
 
+/** The runs that did not reach the review, and why. */
+export function endedRuns(runs) {
+  return runs
+    .filter((run) => run.ended !== undefined)
+    .map((run) => ({ id: run.id, front_end: run.front_end, ended: run.ended }));
+}
+
 const cell = (text) => String(text).replace(/\|/g, '/');
 
 /** The ranked findings table of the summary, word for word; a test compares it with the document. */
@@ -929,6 +950,7 @@ export async function study({ cards, ask, deps, out, workers, log, date }) {
     tokens,
     order: expectedOrder(runs),
     refusals: refusals(runs),
+    ended: endedRuns(runs),
     findings,
   };
   write(

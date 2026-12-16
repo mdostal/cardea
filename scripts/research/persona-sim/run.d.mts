@@ -64,6 +64,7 @@ export interface StudyResult {
   tokens: number;
   order: Order;
   refusals: { step: string; count: number; personas: string[] }[];
+  ended: { id: string; front_end: string; ended: string }[];
   findings: Finding[];
 }
 export interface RerunRow {
@@ -130,6 +131,7 @@ export declare function rerun(opts: {
   log?(line: string): void;
   date: string;
 }): Promise<{ runs: PersonaRun[]; result: RerunResult }>;
+export declare function endedRuns(runs: PersonaRun[]): { id: string; front_end: string; ended: string }[];
 export declare function findingsTable(findings: Finding[], top?: number): string;
 export declare function orderTable(order: Order): string;
 export declare function rerunTable(rows: RerunRow[]): string;
