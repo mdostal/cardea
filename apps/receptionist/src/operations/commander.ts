@@ -81,9 +81,13 @@ export interface CliRuntime {
   askSecret?(field: TerminalSecretField): Promise<Secret | undefined>;
 }
 
-/** What `collect` is told of a `settings wizard` run: the home its receptionist lives in. */
+/**
+ * What `collect` is told of the run and its home: for `settings wizard` (`capability`) the home its
+ * receptionist lives in; for `receptionist add` (`add`) the home it joins, whose receptionists the
+ * suggested short name avoids. `init` is told nothing: it sets up the first receptionist.
+ */
 export interface CollectScope {
-  wizard: 'capability';
+  wizard: 'capability' | 'add';
   home: HomePath;
 }
 
@@ -271,9 +275,9 @@ export function registerOperationCommand(parent: Command, wrapped: AnyOperation,
         !(operation.setup.wizard === 'capability' && input.capability === 'phone')
       ) {
         const answers = operation.setup.answers(input);
-        const collected = await (operation.setup.wizard === 'capability'
-          ? runtime.collect(answers, { wizard: 'capability', home })
-          : runtime.collect(answers));
+        const collected = await (operation.setup.wizard === undefined
+          ? runtime.collect(answers)
+          : runtime.collect(answers, { wizard: operation.setup.wizard, home }));
         if (!collected.ok) throw new OperationError(collected.reason);
         input = operation.setup.input(collected.answers);
         secrets = collected.secrets;

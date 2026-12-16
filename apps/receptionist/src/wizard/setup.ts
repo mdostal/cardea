@@ -10,7 +10,14 @@ import type { Answers, Registry, Scope, Secret } from '@cardea/conversation';
 import { type NumbersAdapter, NumbersError } from '../contracts/numbers.js';
 import type { HomeRuntime } from '../core/adapters.js';
 import { inspectAdapter } from '../core/doctor.js';
-import { addProblem, initInstance, initOutlook, recoverLeftovers } from '../core/init.js';
+import {
+  addProblem,
+  initInstance,
+  initOutlook,
+  isInitialised,
+  listReceptionists,
+  recoverLeftovers,
+} from '../core/init.js';
 import type { HomePath } from '../home/resolve.js';
 import { blurbField, brandField } from '../operations/ops/fields.js';
 import type { CreateResult, InitResult, OperationServices, SetupRequest } from '../operations/types.js';
@@ -243,15 +250,19 @@ export async function collectAnswers(opts: {
   registry: Registry;
   prompter: WizardPrompter;
   answers: Answers;
-  /** Set for `settings wizard`: the answers name a receptionist of this home and the capability to reconfigure. */
+  /**
+   * For `settings wizard`, the answers name a receptionist of this home and the capability to
+   * reconfigure; for `receptionist add`, the home whose short names the suggestion avoids.
+   */
   scope?: CollectScope;
 }): Promise<CollectedAnswers> {
-  if (opts.scope !== undefined) return collectCapability(opts, opts.scope);
+  if (opts.scope?.wizard === 'capability') return collectCapability(opts, opts.scope);
   let collected: WizardApplyInput | undefined;
   const result = await runWizard({
     registry: opts.registry,
     scripted: false,
     answers: opts.answers,
+    ...(opts.scope === undefined ? {} : { takenSlugs: await takenSlugs(opts.scope.home) }),
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;
@@ -331,10 +342,23 @@ async function pickNumber(
   }
 }
 
-/** What `settings wizard` tells the terminal front end: which home its receptionist lives in. */
+/**
+ * Which run the terminal front end serves and its home: `settings wizard` (`capability`) on a
+ * receptionist of the home, or `receptionist add` (`add`) of another one to it.
+ */
 export interface CollectScope {
-  wizard: 'capability';
+  wizard: 'capability' | 'add';
   home: HomePath;
+}
+
+/** The short names already used in `home`; none when it holds no instance yet or cannot be read. */
+async function takenSlugs(home: HomePath): Promise<string[]> {
+  if (!isInitialised(home)) return [];
+  try {
+    return (await listReceptionists(home)).map((row) => row.slug);
+  } catch {
+    return [];
+  }
 }
 
 /** The answers keys `settings wizard` carries besides the capability's own questions. */
