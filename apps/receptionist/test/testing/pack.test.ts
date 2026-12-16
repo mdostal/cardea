@@ -51,7 +51,7 @@ describe('the pack file', () => {
     ['a carrier off this machine', { v: 1, carrier: 'http://carrier.example.com' }],
     ['an https carrier', { v: 1, carrier: 'https://127.0.0.1:4100' }],
     ['a carrier with credentials', { v: 1, carrier: 'http://user:pass@127.0.0.1:4100' }],
-    ['a host mapped off this machine', { v: 1, hosts: { 'api.cal.com': 'http://10.0.0.5:80' } }],
+    ['a host mapped off this machine', { v: 1, hosts: { 'api.cal.com': 'http://fake-calendar.example.com' } }],
     ['an upper-case host name', { v: 1, hosts: { 'API.cal.com': 'http://127.0.0.1:1' } }],
     ['a plain-http public address', { v: 1, publicUrl: 'http://cardea.example.com' }],
     ['a public address with a path', { v: 1, publicUrl: 'https://cardea.example.com/x' }],
