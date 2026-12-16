@@ -265,6 +265,41 @@ export interface MeetingRef {
   id: string;
 }
 
+/** The ways a saved chat can be laid out (`meetings.chat.import`). */
+export type ChatFormat = 'auto' | 'meet' | 'zoom' | 'teams';
+
+/**
+ * What an import answers. The preview's `author` and `text` are marked fields: the API moves them to
+ * `untrusted` (`preview[<i>].author`, `preview[<i>].text`).
+ */
+export interface ChatImported {
+  meeting: string | null;
+  created: boolean;
+  dry_run: boolean;
+  layout: string;
+  platform: string;
+  time_zone: string;
+  found: number;
+  added: number;
+  duplicates: number;
+  system_lines: number;
+  unread_lines: number;
+  shortened: number;
+  authors: number;
+  first_at: string;
+  last_at: string;
+  kept_until: string;
+  preview: { at: string }[];
+}
+
+/** One chat message; `author` and `text` arrive in `untrusted` (`messages[<i>].author`, `.text`). */
+export interface ChatMessageRow {
+  id: string;
+  seq: number;
+  source: 'import' | 'live';
+  at: string;
+}
+
 /** What approving, declining, joining and leaving answer. */
 export interface MeetingActed {
   id: string;
@@ -527,6 +562,23 @@ export interface Operations {
   'meetings.leave': { input: MeetingRef & { handed_over?: boolean }; output: MeetingActed };
   /** The way in comes back only in `untrusted` (`link`, `number`, `digits`). */
   'meetings.open': { input: MeetingRef; output: { id: string } };
+  'meetings.chat.import': {
+    input: {
+      slug: string;
+      chat: { name: string; text: string };
+      format?: ChatFormat;
+      meeting?: string;
+      title?: string;
+      date?: string;
+      time_zone?: string;
+      dry_run?: boolean;
+    };
+    output: ChatImported;
+  };
+  'meetings.chat.list': {
+    input: MeetingRef & { limit?: number; after?: number };
+    output: { meeting: string; total: number; messages: ChatMessageRow[]; next: number | null };
+  };
   'meetings.sync': {
     input: { slug: string };
     output: { read_at: string; complete: boolean; changed: number; meetings: Partial<Record<MeetingState, number>> };

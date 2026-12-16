@@ -1096,6 +1096,30 @@ textarea.field {
   padding-left: var(--space-6);
 }
 
+/* A meeting's chat (PANT-2758): each message is marked outside text, kept as its own lines. */
+.meeting-chat-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.meeting-chat-list .untrusted:not(.inline) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.meeting-chat-import {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.meeting-chat-import .btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .meeting-top {
   display: flex;
   flex-wrap: wrap;
