@@ -100,10 +100,10 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = {
   help: [
     'Numbers people already call you on (an old mobile, office or VoIP line), in international form,',
     'separated by commas. Leave empty if there are none; add them later with cardea numbers existing add.',
-    'After setup, each one is listed with the steps to forward it to the receptionist’s number, and',
-    'cardea numbers existing verify places a short test call to prove it rings through. A line can be',
-    'retired only after its test passes. To move a number to the receptionist’s carrier instead, add it',
-    'with --how port.',
+    'After setup, each one is listed with the steps to forward it to the receptionist’s number. To prove',
+    'it rings through, run cardea numbers existing verify with --from <your phone> and call the old number',
+    'from that phone. A line can be retired only after its test passes. To move a number to the',
+    'receptionist’s carrier instead, add it with --how port.',
   ].join('\n'),
   fields: [{ name: EXISTING_NUMBERS_KEY, label: 'Existing numbers (empty: none)', kind: 'text', required: false }],
   check(answers) {

@@ -44,7 +44,7 @@ The whisper is what keeps a caller from landing in the operator's voicemail: voi
 
 ## Existing numbers
 
-Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number>` places a short test call from the receptionist's number to the old line; the line counts as forwarded only when that call comes back to the receptionist within 45 seconds. Both Plivo and Twilio place the test call. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.
+Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number> --from <your phone>` opens a three-minute test: call the old line from the phone you named (not from the old line itself). When the forward works, the call comes back to the receptionist, which says "Forwarding test received" and hangs up, and the line counts as forwarded; `cardea numbers existing list <slug>` shows the result. Cardea places no call for the test: its only outbound call is the meeting dial-in. Where the carrier reports the number that forwarded the call (`ForwardedFrom` on Twilio and Plivo), it must be the old line. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.
 
 ## When the operator does not answer
 
