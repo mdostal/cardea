@@ -355,10 +355,18 @@ it('D79 taking meeting A pauses only A and leaves meeting B playing for the same
   await b.joiner.dispose();
 });
 
-it('D79 loops the room sound into the voice output and stops it on request', async () => {
-  const top = {} as { cardeaVoice: { roomSound(encoded: string): Promise<void>; stopRoomSound(): void } };
+it('D79 limits only the room loop to the headroom left by speech and restores it afterwards', async () => {
+  const top = {} as {
+    cardeaVoice: {
+      play(encoded: string): Promise<void>;
+      roomSound(encoded: string): Promise<void>;
+      stopRoomSound(): void;
+    };
+  };
   const destination = { stream: { clone: vi.fn() } };
   const source = { connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(), loop: false };
+  const volume = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+  const speech = { start: vi.fn(), disconnect: vi.fn(), connect: vi.fn(), onended: vi.fn() };
   const analyser = { fftSize: 0, getByteTimeDomainData: vi.fn() };
   vi.stubGlobal('window', Object.assign(top, { top }));
   vi.stubGlobal('location', { origin: 'https://meet.google.com' });
@@ -369,18 +377,38 @@ it('D79 loops the room sound into the voice output and stops it on request', asy
       createMediaStreamDestination = () => destination;
       createAnalyser = () => analyser;
       async resume() {}
-      decodeAudioData = async (data: ArrayBuffer) => data;
-      createBufferSource = () => source;
+      createGain = () => volume;
+      decodeAudioData = async (data: ArrayBuffer) => ({
+        numberOfChannels: 2,
+        getChannelData: (channel: number) => Float32Array.of(0, channel ? -new DataView(data).getUint8(0) / 16 : 0),
+      });
+      createBufferSource = vi.fn().mockReturnValueOnce(source).mockReturnValue(speech);
     },
   );
   installVoice();
-  await top.cardeaVoice.roomSound('AQID');
+  await top.cardeaVoice.roomSound(btoa(String.fromCharCode(4)));
   expect(source.loop).toBe(true);
-  expect(source.connect).toHaveBeenCalledWith(destination);
+  expect(source.connect).toHaveBeenCalledWith(volume);
+  expect(volume.connect).toHaveBeenCalledWith(destination);
+  for (const [voice, gain] of [
+    [8, 1],
+    [15, 0.25],
+    [16, 0],
+  ] as const) {
+    const done = top.cardeaVoice.play(btoa(String.fromCharCode(voice)));
+    await settle();
+    expect(speech.connect).toHaveBeenCalledWith(destination);
+    expect(volume.gain.value).toBe(gain);
+    expect(voice / 16 + volume.gain.value * 0.25).toBeLessThanOrEqual(1);
+    speech.onended();
+    await done;
+    expect(volume.gain.value).toBe(1);
+  }
   // The bed never drives the character's mouth.
   expect(source.connect).not.toHaveBeenCalledWith(analyser);
   expect(source.start).toHaveBeenCalledOnce();
   top.cardeaVoice.stopRoomSound();
+  expect(volume.disconnect).toHaveBeenCalledOnce();
   expect(source.stop).toHaveBeenCalledOnce();
   expect(source.disconnect).toHaveBeenCalledOnce();
 });

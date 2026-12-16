@@ -44,12 +44,16 @@ Room sound needs Cardea to make or handle the outgoing audio itself.
 | Path | Room sound |
 | --- | --- |
 | Plivo phone calls | Yes. Cardea sends the call audio. |
-| Google Meet through the browser bot (`channel.meet-browser`) | Yes. The page adds it to the meeting audio track. There is no limiter on this path; at the allowed levels the room sound is far below full scale. |
+| Google Meet through the browser bot (`channel.meet-browser`) | Yes. The page adds it to the meeting audio track. For each utterance the page limits the loop gain using the decoded voice and loop peaks. Full-scale speech silences the loop until the utterance ends. |
 | Twilio phone calls with carrier speech | No. The carrier makes the voice from text and Cardea sends no audio. |
 | The hosted meeting bot and joinly | No. The service makes the audio. |
 | The LiveKit voice runtime | No. It serves the local talk page only and carries no call or meeting yet. |
 
 `cardea doctor` says the same for the `room_sound.clips` adapter.
+
+## Checking a live meeting
+
+With consent, record the second participant’s received audio during the scripted Meet run (PANT-2803). Compare `none` with `home` at -30 dBFS. Include quiet gaps, speech, takeover and release. Check whether the loop alone lights the speaking indicator, whether noise suppression removes it, whether speech stays clear and whether only the intended meeting goes quiet on takeover. Note the browser, suppression setting and redacted recording reference on the PR. The page tests cannot establish what Meet delivers to a listener.
 
 ## The clips
 
