@@ -6,6 +6,10 @@
 // - POST /v2/bookings (cal-api-version: 2026-02-25)
 // - POST /v2/event-types/{id}/private-links (cal-api-version: 2024-09-04)
 // - POST /v2/bookings/{uid}/cancel (cal-api-version: 2024-08-13)
+// - POST /v2/bookings/{uid}/reschedule (cal-api-version: 2026-02-25; the answer is the new booking)
+//
+// Cal.com sends the invitation, change and cancellation emails itself. A title cannot be set (the event
+// type names the booking); guests go in `guests`, the meeting link comes from the event type's location.
 //
 // Any 4xx on POST /v2/bookings where the slot is no longer listed in GET /v2/slots is mapped to
 // `BookingError('slot_taken')`. No provider error text ever enters `BookingError`.
@@ -19,6 +23,7 @@ import {
   type BookingLink,
   type BookingLinkRequest,
   type BookingRequest,
+  type BookingRescheduleRequest,
   type BookingSlot,
   type BookingWindow,
 } from '../../../contracts/booking.js';
@@ -28,6 +33,7 @@ import {
   CALCOM_BOOKINGS_CREATE_VERSION,
   CALCOM_EVENT_TYPES_VERSION,
   CALCOM_PRIVATE_LINKS_VERSION,
+  CALCOM_RESCHEDULE_VERSION,
   CALCOM_SLOTS_VERSION,
   parseBookingCalcomBaseUrl,
 } from './settings.js';
@@ -79,6 +85,7 @@ const CreateBookingResponseSchema = z.object({
     start: z.string().min(1),
     end: z.string().min(1).optional(),
     status: z.string().optional(),
+    location: z.unknown().optional(),
   }),
 });
 
@@ -95,6 +102,33 @@ function buildUrl(base: URL, path: string, query?: Record<string, string>): URL 
   const url = new URL(`${basePath}${path}`, base.origin);
   if (query) url.search = new URLSearchParams(query).toString();
   return url;
+}
+
+/** A booking answer (create or reschedule) as a `BookedAppointment`; a location is kept only as an https link. */
+function appointmentOf(json: unknown, eventTypeId: string): BookedAppointment {
+  const parsed = CreateBookingResponseSchema.safeParse(json);
+  if (!parsed.success) throw new BookingError('provider_error');
+  const data = parsed.data.data;
+  const rawStatus = data.status?.toLowerCase();
+  const meetingUrl = typeof data.location === 'string' ? httpsLink(data.location) : undefined;
+  return {
+    bookingId: data.uid,
+    eventTypeId,
+    start: isoUtc(data.start),
+    ...(data.end ? { end: isoUtc(data.end) } : {}),
+    status: rawStatus === 'pending' ? 'pending' : 'confirmed',
+    ...(meetingUrl === undefined ? {} : { meetingUrl }),
+  };
+}
+
+function httpsLink(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && url.username === '' && url.password === '' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isoUtc(raw: string): string {
@@ -233,6 +267,7 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
           ...(request.attendee.email ? { email: request.attendee.email } : {}),
           ...(request.attendee.phone ? { phoneNumber: request.attendee.phone } : {}),
         },
+        ...(request.guests?.length ? { guests: request.guests.map((g) => g.email) } : {}),
         ...(request.note ? { bookingFieldsResponses: { notes: request.note } } : {}),
       };
       const { status, json } = await requestJson('POST', url, CALCOM_BOOKINGS_CREATE_VERSION, signal, body);
@@ -256,16 +291,19 @@ export function createCalcomBookingAdapter(options: CalcomBookingOptions): Booki
         mapStatusError(status);
       }
       if (status < 200 || status >= 300) mapStatusError(status);
-      const parsed = CreateBookingResponseSchema.safeParse(json);
-      if (!parsed.success) throw new BookingError('provider_error');
-      const rawStatus = parsed.data.data.status?.toLowerCase();
-      return {
-        bookingId: parsed.data.data.uid,
-        eventTypeId: request.slot.eventTypeId,
-        start: isoUtc(parsed.data.data.start),
-        ...(parsed.data.data.end ? { end: isoUtc(parsed.data.data.end) } : {}),
-        status: rawStatus === 'pending' ? 'pending' : 'confirmed',
-      };
+      return appointmentOf(json, request.slot.eventTypeId);
+    },
+
+    async reschedule(request: BookingRescheduleRequest, signal: AbortSignal): Promise<BookedAppointment> {
+      const base = parseBookingCalcomBaseUrl(settings);
+      const url = buildUrl(base, `/v2/bookings/${encodeURIComponent(request.bookingId)}/reschedule`);
+      const { status, json } = await requestJson('POST', url, CALCOM_RESCHEDULE_VERSION, signal, {
+        start: request.slot.start,
+        reschedulingReason: 'Rescheduled by the operator',
+      });
+      if (status === 409) throw new BookingError('slot_taken');
+      if (status < 200 || status >= 300) mapStatusError(status);
+      return appointmentOf(json, request.slot.eventTypeId);
     },
 
     async link(request: BookingLinkRequest, signal: AbortSignal): Promise<BookingLink> {

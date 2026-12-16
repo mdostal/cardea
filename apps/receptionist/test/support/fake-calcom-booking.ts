@@ -140,6 +140,37 @@ export async function fakeCalcomBooking(
       return;
     }
 
+    const rescheduleMatch = /^\/v2\/bookings\/([^/]+)\/reschedule$/.exec(url.pathname);
+    if (method === 'POST' && rescheduleMatch) {
+      // Cal.com makes a new booking with a new uid and cancels the old one (PANT-2718).
+      const old = state.bookings.get(decodeURIComponent(rescheduleMatch[1]!));
+      if (!old || old.cancelled) {
+        sendJson(res, 404, { status: 'error', error: { message: 'Booking not found' } });
+        return;
+      }
+      const iso = new Date((body as { start: string }).start).toISOString();
+      if (!state.slots.has(iso)) {
+        sendJson(res, 409, { status: 'error', error: { message: 'Slot taken' } });
+        return;
+      }
+      state.slots.delete(iso);
+      old.cancelled = true;
+      state.slots.add(old.start);
+      const uid = `cal_bk_${nextId++}`;
+      state.bookings.set(uid, { ...old, uid, start: iso, cancelled: false });
+      sendJson(res, 201, {
+        status: 'success',
+        data: {
+          uid,
+          start: iso,
+          end: new Date(new Date(iso).getTime() + 30 * 60_000).toISOString(),
+          status: 'accepted',
+          location: 'https://meet.example.com/room-1',
+        },
+      });
+      return;
+    }
+
     const cancelMatch = /^\/v2\/bookings\/([^/]+)\/cancel$/.exec(url.pathname);
     if (method === 'POST' && cancelMatch) {
       const uid = decodeURIComponent(cancelMatch[1]!);
