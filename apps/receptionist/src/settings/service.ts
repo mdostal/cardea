@@ -80,7 +80,10 @@ import {
   type BookingMode,
   bookingOf,
   CHANNELS_MAX,
+  CHATTINESS,
   type ChannelEntry,
+  type Chattiness,
+  chattinessSettingOf,
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
@@ -871,7 +874,23 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => pronunciationsOf(document),
     write: (document, value) => ({ ...document, speech: { ...document.speech, pronunciations: { ...value } } }),
   } satisfies Settable<PronunciationMap>,
+  // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
+  // then wins over the character's chattiness.
+  chattiness: {
+    allowed: CHATTINESS.join(', '),
+    parse: oneOf(CHATTINESS),
+    read: (document) => chattinessSettingOf(document) ?? null,
+    write: (document, value) => ({ ...document, chattiness: value ?? undefined }),
+  } satisfies Settable<Chattiness | null>,
 });
+
+/** The chattiness a conversation runs with, and where it comes from when the receptionist sets none. */
+function chattinessShown(document: SettingsDocument, character: InstalledCharacter | null): string {
+  const own = chattinessSettingOf(document);
+  if (own !== undefined) return own;
+  const fromCharacter = character?.manifest.persona?.chattiness;
+  return fromCharacter === undefined ? 'normal' : `${fromCharacter} (from the character)`;
+}
 
 function speechRows(document: SettingsDocument): SettingsView['settings'] {
   const entries = Object.entries(pronunciationsOf(document));
@@ -1021,6 +1040,7 @@ function view(
     ...bookingRows(document),
     ...sellersRows(document),
     ...speechRows(document),
+    { setting: 'chattiness', value: chattinessShown(document, character) },
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]
