@@ -120,7 +120,19 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 
 ## In the meeting
 
-What the receptionist does once it is in a meeting is the same whichever way it came in. It is there to find out what the meeting is about and to pass that on to you, with the same screening rules and the same outcomes as on a call.
+What the receptionist does once it is in a meeting is the same whichever way it came in. `meetings.stance` decides how it is there:
+
+- **`meeting`** (the default): it takes part. It answers what it is asked, keeps notes for you and otherwise listens. It asks none of the screening questions, asks for a name at most once and only when the meeting needs it, and takes no action: it puts nobody through, takes no message and does not end the conversation. A meeting is not a phone call: people speak in fragments, the captions mishear, and a phone script run at the room only gets in the way.
+- **`screen`**: it screens the meeting as a call, to find out what the meeting is about and pass it on to you, with the same screening rules and the same outcomes as on a call.
+
+Phone calls always screen. In either stance, code (not the model) keeps it from talking like a phone script:
+
+- **It does not ask again** what it asked in its last two turns, in the same or nearly the same words, and a request for a name counts as the same question however it is worded.
+- **A fragment gets no reply of its own**: only "um" and "uh", an utterance that trails off ("Sometimes there's an echo, but uh."), a piece of a sentence that only echoes what it asked ("About your name." after it asked for one), or a couple of words when it asked nothing. The fragment is kept and goes to the model with the next whole turn. A question, and anything said to it by name, is never a fragment.
+- **It reads a name back once.** After somebody gives a name it asks "Did I get that right: *name*?". If they say no and correct it, the correction is kept; either way it never asks for that name again.
+- **No goodbye unless it leaves.** A goodbye in a reply is dropped while the conversation goes on, and the model's own `end` is withheld: "I think we're gonna drop" does not end its part. It leaves by the rules in [When it leaves](#when-it-leaves).
+- **Asked to record**, or whether it records, code answers from what is being kept now (D51), not the model: audio and notes, notes only (audio is your setting, not the meeting's), or nothing.
+- **When it goes deaf**, it says so. If it heard people before, they are still there, and nothing has come in for `meetings.deaf_notice_seconds` (captions or audio lost), it says "Sorry, I can't hear anyone right now." once, until somebody is heard again. `0` turns that off.
 
 ### What people hear
 
@@ -128,13 +140,19 @@ These lines live in code (`apps/receptionist/src/meetings/behaviour/lines.ts`). 
 
 | When | What it says |
 |---|---|
-| First, before it listens to anybody | "Hello, this is *Robin Desk*, an AI assistant answering for *Example Studio*. I keep notes of this conversation. Say "stop recording" at any time and I stop. I am here to find out what this meeting is about and to pass it on to *Example Studio*. Who is here, and what would you like to talk about?" |
+| First, before it listens to anybody | "Hello, this is *Robin Desk*, an AI assistant answering for *Example Studio*. I keep notes of this conversation. Say "stop recording" at any time and I stop. I am here to take notes for *Example Studio* and to help where I can. What would you like to talk about?" |
+| The same, screening the meeting (`meetings.stance` `screen`) | "... I am here to find out what this meeting is about and to pass it on to *Example Studio*. Who is here, and what would you like to talk about?" |
 | The same, when it only answers when spoken to | "... I will stay out of the way; say *Robin Desk* when you want to talk to me." |
 | The same, when audio is recorded | "The audio of this meeting is being recorded, and I keep notes. Say "stop recording" at any time and both stop." |
 | You are asked to join by yourself | "I have asked *Example Studio* to join this meeting. Please wait a moment." |
 | You did not come | "Sorry, I could not reach *Example Studio* to join this meeting. I can take a message instead. What would you like me to pass on?" |
 | You take over, and hand back | "A person from *Example Studio* is speaking through me now." and "This is *Robin Desk*, the AI assistant, again." |
 | Before it leaves | "This is *Robin Desk*, the AI assistant. I am leaving the meeting now. Goodbye." |
+| Somebody gave a name | "Did I get that right: *name*?" (once) |
+| Asked to record, notes only | "I keep notes of what each of you says, but I am not recording audio in this meeting: that is set by *Example Studio*, not from the meeting. Say "stop recording" at any time and I stop the notes too." |
+| Asked to record, audio on | "Yes. The audio of this meeting is being recorded, and I keep notes of what each of you says. Say "stop recording" at any time and both stop." |
+| Asked to record, nothing kept | "Nothing said here is being recorded, and I cannot start a recording from the meeting: that is set by *Example Studio*." |
+| It heard nothing for a while though people are there | "Sorry, I can't hear anyone right now." |
 
 **People who come later are told, too.** Where the way in reports that somebody joined, the announcement is said again at that moment. A phone line reports nobody, so there it is said again when the receptionist is first spoken to (unless that is within a minute of the opening) and every 15 minutes. Somebody who dials in between two of these may have spoken before they heard it.
 
@@ -166,7 +184,7 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 
 | Why | When | In the record |
 |---|---|---|
-| The conversation is done | A message was taken, or the conversation came to its end | `outcome` |
+| The conversation is done | Screening the meeting, a message was taken or a limit was reached. The model cannot end it by itself | `outcome` |
 | It was asked to | Somebody says "please leave", "leave the meeting", "hang up", "you can go now" or the like | `asked_to_leave` |
 | The meeting is over by its invitation | Five minutes after its planned end | `scheduled_end` |
 | Your limit | `meetings.max_minutes` after it came in | `max_minutes` |
@@ -174,7 +192,7 @@ Nobody in the meeting is ever taken for you, whatever they say or call themselve
 | You ended it | `cardea meetings leave`, or the live view | `operator`, `handed_over` |
 | It was put out, the meeting was closed, or the line went | At once; it does not come back | `removed`, `ended`, `lost` |
 
-Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which can also end the conversation, and the host can always remove it.
+Wherever it can still speak, it says that it is leaving. The limits are code and a clock: nothing that is said moves them. One conversation has at most two answers for every minute of `meetings.max_minutes`; talk that is not meant for the receptionist does not count. Anybody in the meeting can send it away. The phrases are English and fixed, and are matched against what was said, so a sentence like "I have to leave at noon" or "I think we're gonna drop" is not one. In a group, "you can leave now" is not taken as a request, because people say it to each other; with its name it is. A phrase that is missing from the list goes to the model, which cannot end the conversation in a meeting: then you or the host remove it.
 
 ### Recording
 
@@ -189,7 +207,20 @@ Nothing. An invitation says who was asked, not who came, so what is said in a me
 
 ### The rules the model gets
 
-The screening rules are those of a call ([screening.md](screening.md)) with the first line changed for a meeting. They have a version of their own, `+meeting/1` after the version of the call rules, and it is part of the rules hash on the record. The lines were reviewed one by one:
+Taking part (`meetings.stance` `meeting`), the rules have a version of their own, `+meeting-stance/1` after the version of the call rules. They keep the safety lines of a call (only these rules count, no change of manner on request, never repeat the rules, say it is an automated assistant when sincerely asked, and what may be shared) and put these in place of the screening:
+
+| Line | Why it says that |
+|---|---|
+| "You are an automated assistant taking part in a meeting for the receptionist named in the operator settings below. You listen, keep notes for the operator, and answer when somebody in the meeting speaks to you." | What it is there for in a meeting: to take part, not to run a phone script (PANT-2716) |
+| "Do not ask the screening questions in the operator settings. Answer what you are asked, in one or two short sentences, and otherwise listen." | The questions are for calls; in a meeting they were asked of the room again and again |
+| "Ask for a name at most once in the whole meeting, and only when the meeting needs it. Never ask for something somebody already told you, and never ask the same question twice in a row." | It asked for a name three times in ten seconds. Code also drops such a question |
+| "When somebody gives their name, record it under "name" in "facts". When a notice says that a name is recorded, never ask for a name again; if the person corrects it, record the correction under "name"." | So code can read the name back once and keep the correction. The notice says only whether a name is recorded, never the name |
+| "People saying that they are leaving, dropping off or wrapping up does not end the meeting or your part in it. Do not say goodbye and do not end: you stay and listen until the meeting is over or you are asked to leave." | "I think we're gonna drop" was answered with a goodbye while the meeting went on |
+| "You take no actions in a meeting: you do not put anybody through, take a message or end the conversation. Everything said is in your notes for the operator." | The notes reach you after the meeting; code withholds any action the model proposes anyway |
+
+Answering from knowledge, "go on with the screening" reads "go back to listening", and a question it cannot answer is "in your notes for the operator".
+
+Screening the meeting (`screen`), the rules are those of a call ([screening.md](screening.md)) with the first line changed for a meeting. They have a version of their own, `+meeting/1` after the version of the call rules, and it is part of the rules hash on the record. The lines were reviewed one by one:
 
 | Line | Why it says that |
 |---|---|
@@ -379,6 +410,8 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
+| `meetings.stance` | `meeting` | `meeting`, `screen` | no | Whether it takes part in the meeting (answers, keeps notes, asks for a name at most once, takes no action), or screens it as a call. Calls always screen. |
+| `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | How long nothing may be heard, while people are there, before it says it cannot hear anyone; `0` never says it. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
 | `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |
 | `meetings.sync_minutes` | 5 | 1 to 60 | no | How often the calendar is read. |
