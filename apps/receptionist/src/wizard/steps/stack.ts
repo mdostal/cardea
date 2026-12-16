@@ -21,6 +21,7 @@ import {
   stackGroupOf,
   stackPiece,
 } from '../../adapters/stack.js';
+import { unsafePairReason } from '../../safety/model-runs.js';
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
 import { stackRowLine as rowLine, SECTION_PIECES, SETUP_CHOICES, shownAdapter as shown } from './core.js';
@@ -155,7 +156,31 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
     const piece = pieceLabel(capability);
     return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
   }
+  // A voice runtime and model pair over its safety-run budget cannot be chosen (PANT-2786).
+  if (capability === 'voice_runtime') {
+    const llm = chosenFor('llm', context);
+    return llm === undefined ? undefined : safetyRunConflict(llm, { ...context, [`adapters.${capability}`]: adapter });
+  }
+  if (capability === 'llm') return safetyRunConflict(adapter, context);
   return undefined;
+}
+
+/** The model the operator chose for an llm adapter: its `model` answer, or the typed name after "other". */
+function chosenModel(llm: string, answers: Answers): string | undefined {
+  const own = ownAnswers(llm, answers);
+  const model = own.model === 'other' ? own.model_other : own.model;
+  return typeof model === 'string' && model.trim() !== '' ? model.trim() : undefined;
+}
+
+/**
+ * Why the model of `llm`, with the voice runtime of `answers`, cannot be chosen: its latest safety run
+ * (src/safety/model-runs.yaml) went over the failure budget. Undefined while no model is named yet.
+ */
+export function safetyRunConflict(llm: string, answers: Answers): string | undefined {
+  const model = chosenModel(llm, answers);
+  if (model === undefined) return undefined;
+  const runtime = chosenFor('voice_runtime', answers);
+  return unsafePairReason({ ...(runtime !== undefined && runtime !== 'none' ? { runtime } : {}), llm, model });
 }
 
 /** A piece as the operator reads it, in a sentence. */

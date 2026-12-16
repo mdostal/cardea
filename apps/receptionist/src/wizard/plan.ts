@@ -66,6 +66,7 @@ import {
   recommendedFor,
   STACK_RECOMMENDED_KEY,
   STORAGE_PIECE,
+  safetyRunConflict,
   stackHeader,
   stackRows,
   withCurrent,
@@ -225,7 +226,11 @@ function adapterAnswers(adapterId: string, answers: Answers): Answers {
   return own;
 }
 
-function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): ResolvedStep {
+function adapterStep(
+  adapter: AdapterDescriptor<string>,
+  step: WizardStep,
+  current?: TypePreset['current'],
+): ResolvedStep {
   const view: PlanStep = {
     id: adapterFieldKey(adapter.id, step.id),
     title: step.title,
@@ -250,14 +255,20 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
   // key that is not there.
   const names = step.fields.map((field) => field.name);
   const copies = isStackPiece(adapter.capability);
-  if (step.check === undefined && !copies) return { view };
+  // A model whose latest safety run with the chosen voice runtime went over budget is refused (PANT-2786).
+  const namesModel = adapter.capability === 'llm' && names.some((name) => name === 'model' || name === 'model_other');
+  if (step.check === undefined && !copies && !namesModel) return { view };
   return {
     view,
     check: (answers) => {
       const own = adapterAnswers(adapter.id, answers);
       const problem = step.check?.(own);
-      if (problem !== undefined || !copies) return problem;
-      return copyConflict(adapter.id, own, answers, names);
+      if (problem !== undefined) return problem;
+      if (namesModel) {
+        const unsafe = safetyRunConflict(adapter.id, withCurrent(answers, current));
+        if (unsafe !== undefined) return unsafe;
+      }
+      return copies ? copyConflict(adapter.id, own, answers, names) : undefined;
     },
   };
 }
@@ -503,7 +514,7 @@ function resolve(
         ? []
         : chosen.wizardSteps
             .filter((step) => step.when === undefined || step.when(own))
-            .map((step) => adapterStep(chosen, step));
+            .map((step) => adapterStep(chosen, step, preset.current));
     if (inStack) {
       // Piece by piece: each choice, then the chosen adapter's own steps.
       stackSteps.set(ask.capability, [choice, ...steps]);
