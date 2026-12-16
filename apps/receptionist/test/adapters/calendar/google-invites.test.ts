@@ -57,7 +57,7 @@ function fakeGoogle(busy: { start: string; end: string }[] = []) {
     clientSecret: async () => Secret.of('client-secret'),
     refreshToken: async () => Secret.of('refresh-token'),
     fetchImpl,
-    calendarId: 'alpha@group.calendar.google.com',
+    calendarId: 'alpha-calendar@example.com',
     receptionistSlug: 'alpha',
     slotMinutes: 30,
   });
