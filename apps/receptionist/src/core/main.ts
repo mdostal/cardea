@@ -26,11 +26,13 @@ import {
 } from '../adapters/index.js';
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
+import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { readInstalledCharacter } from '../character/store.js';
 import { meetingBotVoiceOf, withCharacterVoice, writeMeetingBotEnvFile } from '../character/voice.js';
+import { ROOM_SOUND_CAPABILITY, type RoomSoundAdapter, type RoomSoundBed } from '../contracts/room-sound.js';
 import { createApiPlugin } from '../control/api/plugin.js';
 import { createEventStream } from '../control/events-stream/index.js';
 import { allowedHostsFrom, registerGuards } from '../control/guards.js';
@@ -63,7 +65,7 @@ import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { recordingDoctorFindings } from '../recording/reader.js';
 import { createRepliesService } from '../replies/service.js';
-import { meetingsOf, repliesExpireDaysOf, sellersOf, textLimitsOf } from '../settings/schema.js';
+import { meetingsOf, repliesExpireDaysOf, roomSoundOf, sellersOf, textLimitsOf } from '../settings/schema.js';
 import {
   createSettingsChooser,
   createSettingsServices,
@@ -884,6 +886,27 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     bySlug.set(slug, owners);
     return owners;
   };
+  /**
+   * The room sound of one call or meeting of a receptionist (D79): its stored choice, played by the
+   * room sound adapter chosen for it, or by this build's own when none is. Undefined for none.
+   */
+  const roomSoundFor = async (
+    home: HomePath,
+    slug: string,
+    sampleRate: number,
+    runtime?: HomeRuntime,
+  ): Promise<RoomSoundBed | undefined> => {
+    try {
+      const { document } = await readReceptionistFile(home, slug as Slug, readSettings);
+      const settings = roomSoundOf(document);
+      if (settings.choice === 'none') return undefined;
+      const chosen = await runtime?.resolver.get(slug, ROOM_SOUND_CAPABILITY);
+      const adapter = chosen?.ok ? (chosen.instance as RoomSoundAdapter) : roomSoundClips;
+      return adapter.open({ home, settings, sampleRate });
+    } catch {
+      return undefined;
+    }
+  };
   const wirePhone = async (scope: Scope) => {
     const origin = made.get(scope);
     if (origin === undefined || stored === undefined) {
@@ -908,6 +931,7 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
     if (!origin) throw new Error('Unknown Plivo scope');
     return {
       ...(await wirePhone(scope)),
+      roomSound: async () => (await roomSoundFor(origin.home, scope.id, 8000, origin.runtime))?.mixer,
       async resolveLine(target) {
         const row = (await origin.runtime.access.receptionists()).find((r) => r.slug === target && r.state === 'ready');
         if (!row || (await origin.runtime.choose(row.slug, 'channel'))?.adapterId !== PLIVO) return;

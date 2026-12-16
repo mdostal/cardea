@@ -32,9 +32,12 @@ export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
  */
 export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CAPABILITY]);
 
-/** Whether setup asks about `capability` per receptionist: `secrets` is always local, and `storage` is install-level. */
+/**
+ * Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is
+ * install-level, and `room_sound` has its own step (which sound, or none) and one adapter.
+ */
 export function isSetupCapability(capability: string): boolean {
-  return capability !== 'secrets' && capability !== 'storage';
+  return capability !== 'secrets' && capability !== 'storage' && capability !== 'room_sound';
 }
 
 /**

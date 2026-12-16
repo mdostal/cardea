@@ -10,6 +10,7 @@ import type {
 } from '../../../contracts/index.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
+import type { RoomSoundMixer } from '../../../room-sound/mixer.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
 import { phoneContact, WHISPER_LINE } from '../phone-twilio/handlers.js';
 import { mediaBridge, type Speech } from './media.js';
@@ -30,6 +31,8 @@ export const settingsSchema = z.strictObject({
 type Settings = z.infer<typeof settingsSchema>;
 export interface PlivoWiring extends PhoneTwilioWiring {
   resolveLine(slug: string): Promise<object | undefined>;
+  /** The room sound of one call at the stream's 8 kHz (D79); undefined for none. */
+  roomSound?(): Promise<RoomSoundMixer | undefined>;
 }
 interface Desk {
   settings: Settings;
@@ -71,6 +74,8 @@ async function connect(call: Call, socket: PublicSocket, streamId: string) {
   const { wiring, host } = desk;
   if (!host) throw new Error('No host');
   const bridge = mediaBridge(socket, streamId, id, desk.speech, wiring.interruptible);
+  // A room sound that cannot be opened is no room sound, never a failed call.
+  void wiring.roomSound?.().then(bridge.roomSound, () => undefined);
   socket.onMessage(bridge.frame);
   const caller = phoneContact({
     salt: await wiring.contactSalt(),

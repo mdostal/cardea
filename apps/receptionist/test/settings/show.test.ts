@@ -99,6 +99,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'booking         -               -',
         'email           -               -',
         'translation     -               -',
+        'room_sound      -               -',
         'embeddings      -               -',
         'notes_source    -               -',
         'storage         -               -',

@@ -15,8 +15,9 @@ import {
 } from '../../room-sound/kinds.js';
 import type { CoreWizardStep } from '../plan.js';
 
-export const ROOM_SOUND_STEP_ID = 'room_sound';
 export const ROOM_SOUND_CHOICE_KEY = 'room_sound.choice';
+/** The step is named after the settings block it fills. */
+export const ROOM_SOUND_STEP_ID = ROOM_SOUND_CHOICE_KEY.slice(0, ROOM_SOUND_CHOICE_KEY.indexOf('.'));
 export const ROOM_SOUND_KINDS_KEY = 'room_sound.kinds';
 export const ROOM_SOUND_LEVEL_KEY = 'room_sound.level_dbfs';
 

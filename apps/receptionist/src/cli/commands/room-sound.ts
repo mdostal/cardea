@@ -10,7 +10,8 @@ import {
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 
 export function registerCommands(program: Command): void {
-  const group = roomSoundShowOperation.name.split('.')[0] ?? 'room_sound';
+  // The command group is the first part of the operation names.
+  const group = roomSoundShowOperation.name.slice(0, roomSoundShowOperation.name.indexOf('.'));
   const roomSound = program
     .command(group)
     .description("Show, set and add to the quiet room sound under a receptionist's voice.");
