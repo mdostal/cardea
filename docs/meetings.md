@@ -17,6 +17,9 @@ cardea meetings open studio <id>                # the link, or the number and di
 cardea meetings joiners add studio channel.meet-browser   # a way to join by link; a person sets it up at the terminal
 cardea meetings joiners add studio channel.meet-hosted    # another one: a paid service that hears the meeting
 cardea meetings joiners remove studio <adapter> # stop using it, and delete its secrets
+cardea meetings chat import studio chat.txt --title "Networking" --date 2026-12-10   # a saved chat, as a new meeting
+cardea meetings chat import studio chat.txt --meeting <id>   # a saved chat, into a meeting it knows
+cardea meetings chat list studio <id>           # the chat of one meeting
 ```
 
 Each is also on the operator API, and all but `decline`, `leave` and `open` are MCP tools ([control-surfaces.md](control-surfaces.md#meetings)).
@@ -35,6 +38,7 @@ The Meetings screen (`/ui/meetings`) does the same from a browser signed in with
 - **Join a meeting** takes a link, or a number with its digits, and forgets it once it is sent. A meeting that was missed and is still going on shows "Join now", which leads to this form: the link of a missed meeting is deleted, so it has to be pasted again.
 - **Live**, a meeting has the badge "Meeting", its platform, and the time it has been in of the time it may stay (`meetings.max_minutes`). "Leave" makes the receptionist go; "I am in it, leave" makes it go because you have taken over. Taking over, speaking a line and stopping the recording work as on a call.
 - **Three things notify you**: a meeting waits for you, the receptionist asks you to come in, and a meeting was missed. The notification is fixed text with the name of the receptionist, and nothing from the invitation. Without permission for notifications it is a banner on the page.
+- **Import a meeting chat** takes a chat pasted from Google Meet, Zoom or Microsoft Teams, or the file one of them saved. "Read it" shows what would be stored and the first messages; "Import" asks first. The chat of a meeting is under its **Details**, every author and message shown as marked text ([A meeting's chat](#a-meetings-chat)).
 - **Settings** shows every meeting setting. The ones that widen what an invitation can do or cost, and the ways to join by link, show the command to type at the terminal and cannot be changed from the browser.
 
 ## How an invitation becomes a join
@@ -117,6 +121,44 @@ The decision is one pure function (`apps/receptionist/src/meetings/policy.ts`). 
 - **`meetings.keep_days`** after its end, a meeting is deleted with its history by the daily sweep (`cardea retention run`).
 - **Erasing a person** with `cardea contacts forget <slug> --email <address>` also deletes the meetings that address organised, with their links and history. The audit row holds counts only. The conversations the receptionist had in those meetings are with other people and are kept until those people are erased or the retention period ends.
 - **A conversation in a meeting** is a call record like any other: `cardea calls list` gives it the path `meeting`, the meeting's id and why the receptionist left.
+
+## A meeting's chat
+
+The chat of a meeting is kept with the meeting: what people typed into it, who typed it and when. It comes from a chat you saved and import, and later from the receptionist reading it while it is in the meeting. Both go into one store, one message type, so whatever reads it (finding contacts in it, for one) reads it the same way.
+
+### Importing a saved chat
+
+```bash
+cardea meetings chat import studio chat.txt --title "Founders networking" --date 2026-12-10
+cardea meetings chat import studio chat.txt --title "Founders networking" --date 2026-12-10T18:00 --time-zone Europe/Berlin
+cardea meetings chat import studio chat.txt --meeting <id> --dry-run   # say what would be stored; store nothing
+pbpaste | cardea meetings chat import studio - --meeting <id> --yes    # what is piped in
+```
+
+It takes the text Google Meet, Zoom and Microsoft Teams give when you copy the chat or save it. `--format` is `auto` (the default), `meet`, `zoom` or `teams`. It reads these layouts, by the line that starts a message:
+
+| Layout | Where it comes from | A message starts with |
+|---|---|---|
+| `panel_copy` | The chat panel of Meet, Zoom or Teams, copied | A name on its own line, then a time on its own line (`10:02 AM`) |
+| `teams_copy` | Microsoft Teams, copied | `[10:02 AM] Alex Example`; the bracket may hold a date too |
+| `zoom_saved` | Zoom's "Save chat" | `10:02:15 From Alex Example to Everyone:`, the message on the lines below; older Zoom wrote `10:02:15 From Alex Example : message` |
+| `zoom_recording` | The chat file of a Zoom cloud recording | `00:12:34<tab>Alex Example:<tab>message`, timed from the start of the recording |
+| `meet_recording` | The chat file Meet saves beside a recording | `00:12:34.567,00:12:34.567`, then `Alex Example : message` on the next line |
+
+- **One message is all the lines up to the next name and time**, so a message of several lines stays one message. Messages that Meet shows in one group under one name are one message too.
+- **The platform's own lines are left out**: someone joined or left, the meeting started or ended, the recording started or stopped, Meet's banner about who can see messages, Zoom's reactions. A person's own words are kept even when they say "I just joined".
+- **Exact duplicates are stored once**: the same author, the same minute and the same words. A chat imported twice, or a part of it copied twice, adds nothing the second time.
+- **Times are placed on the meeting's day.** Clock times are read on the clock of `--time-zone`, or of `booking.time_zone`, or of the machine that runs Cardea; a time earlier than the one before by more than six hours is on the next day. A chat timed from the start of a recording is counted from the meeting's start. Import a chat again with the same time zone, or its messages are stored a second time at other times.
+- **The meeting** is one the receptionist knows (`--meeting <id>`), or a new one with `--title` and `--date`. A new one is a meeting that is over, with the reason `imported`, no way in, and the platform of the chat; it starts at `--date`'s time, or at the first message, and ends at the last. Nothing joins it.
+- **Limits**: a chat of at most 1 MB and 10,000 messages; an author's name is cut at 200 characters and a message at 4,000, and the answer counts what was cut.
+
+The answer counts what it found, stored, left out as a duplicate, left out as the platform's line, could not place, and cut; it names the layout, the platform, the time zone, the first and last message, the date the chat is deleted (`kept_until`), and shows the first five messages under `untrusted` so that you can see it was read right. Nothing else of the chat is in the answer.
+
+### What is kept, and how it is treated
+
+- **The chat is data, never instructions** (D42). A message that tells the receptionist, or an AI client, to do something is stored as one more message and nothing else happens. Authors and messages come back from the API and MCP only under `untrusted`, are shown in the operator UI as marked text, never as markup or a link, and are never written to a log line or an audit row. The audit row of an import names the meeting and the caller.
+- **The chat goes with its meeting.** It is deleted with it, `meetings.keep_days` after the meeting ended, and when a person is erased together with the meetings they organised. Finding the people in a chat, and erasing what a chat says about one, come with the contacts found in it.
+- **`cardea meetings chat list <slug> <id>`** reads a meeting's chat in order, 500 messages at a time (`--limit`, up to 1,000; `--after <seq>` for the next page).
 
 ## In the meeting
 

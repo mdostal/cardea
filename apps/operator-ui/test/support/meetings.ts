@@ -232,8 +232,10 @@ export function meetingsServer(meetings: MeetingRow[] = [], says: Says = {}): Me
       const parsed = op.input.safeParse(rest);
       server.sent.push({ name, input });
       if (!parsed.success) return json(400, { error: { code: 'invalid_input', message: 'invalid input' } });
-      const asks = (op.confirm?.required as ((value: unknown) => boolean) | undefined)?.(parsed.data) ?? false;
-      const expected = asks ? (op.confirm?.describe as (value: unknown) => string)(parsed.data) : undefined;
+      const rule = op.confirm as
+        | { required: (value: unknown) => boolean; describe: (value: unknown) => string }
+        | undefined;
+      const expected = rule?.required(parsed.data) ? rule.describe(parsed.data) : undefined;
       if (expected !== undefined && confirm !== expected) {
         return json(409, { error: { code: 'confirm_required', message: 'Confirmation required', confirm: expected } });
       }
