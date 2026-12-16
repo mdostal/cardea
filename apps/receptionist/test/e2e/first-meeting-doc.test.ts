@@ -113,6 +113,7 @@ describe('docs/first-meeting.md (J3.125)', () => {
       joiners: [],
       trusted_organisers: [],
     });
+    await next('meetings.stance screen');
     await next('cardea start');
     await home.follow();
 
