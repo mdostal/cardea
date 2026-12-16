@@ -8,6 +8,7 @@ depends_on:
 - s11-install-rehearsal
 - s11-wizard-four-choices
 - s11-where-it-runs
+- s11-wizard-under-the-hood
 wave: S11-W3
 action_id: S11-06
 ticket: PANT-2702

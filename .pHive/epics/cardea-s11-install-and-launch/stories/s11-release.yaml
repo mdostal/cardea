@@ -11,6 +11,7 @@ depends_on:
 - s11-one-phone
 - s11-persona-sim
 - s11-ariadne-judge
+- s11-wizard-under-the-hood
 wave: S11-W4
 action_id: S11-08
 ticket: PANT-2704
