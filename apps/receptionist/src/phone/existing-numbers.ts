@@ -85,7 +85,8 @@ export async function showExistingNumber(store: Store, e164: string): Promise<Ex
 
 /**
  * Adds an old line. It starts forward-pending: nothing counts until a test call proves it. Adding a
- * line that is already listed keeps its state and only updates the label and carrier kind.
+ * line that is already listed keeps its state and only updates the label and carrier kind; a
+ * retired line added again is forward-pending again.
  */
 export async function addExistingNumber(
   store: Store,
@@ -97,12 +98,15 @@ export async function addExistingNumber(
   }
   const existing = await row(store, input.e164);
   if (existing !== undefined) {
-    await store.run('UPDATE existing_numbers SET label = ?, carrier = ?, updated_at = ? WHERE id = ?', [
-      input.label ?? existing.label,
-      input.carrier ?? existing.carrier,
-      now,
-      existing.id,
-    ]);
+    // A retired line added again starts over: it has to be proven again before it counts.
+    const again = existing.state === 'retired';
+    await store.run(
+      `UPDATE existing_numbers SET label = ?, carrier = ?, updated_at = ?,
+       state = CASE WHEN ? THEN 'forward_pending' ELSE state END,
+       verified_by = CASE WHEN ? THEN NULL ELSE verified_by END
+       WHERE id = ?`,
+      [input.label ?? existing.label, input.carrier ?? existing.carrier, now, again ? 1 : 0, again ? 1 : 0, existing.id],
+    );
     return { number: present(await mustRow(store, input.e164)), added: false };
   }
   await store.run(
@@ -289,7 +293,7 @@ export async function verifyExistingNumber(
   }
   if (!placed.ok) {
     return finish('call_failed', `The test call to ${e164} could not be placed: ${placed.reason}.`, [
-      "Check that the receptionist's number is set up (cardea phone status) and the carrier account has credit.",
+      `Check that the receptionist's number is bound (cardea numbers bind ${slug}) and the carrier account has credit.`,
       `Then run: ${verifyCommand(slug, e164)}`,
     ]);
   }

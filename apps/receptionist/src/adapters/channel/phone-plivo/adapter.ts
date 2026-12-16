@@ -133,6 +133,9 @@ export function plivoChannel(
     if (!params) return refused;
     const route = req.pathSuffix;
     const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
+    // The answered leg of a forwarding test call (s11-one-phone): it only waits and hangs up. Arrival is
+    // recorded by the forwarded leg reaching `voice`, never by this leg.
+    if (route === 'test') return xml('<Wait length="3"/><Hangup/>');
     if (route === 'confirm') {
       // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
       // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
@@ -313,7 +316,7 @@ export function plivoChannel(
     } = {
     traits: { kind: 'live', features: ['audio', 'dtmf'] },
     routeHandlers: {
-      http: { voice: http, menu: http, action: http, result: http, confirm: http },
+      http: { voice: http, menu: http, action: http, result: http, confirm: http, test: http },
       ws: { media: signedMedia },
     },
     activeCalls: () => calls.size,

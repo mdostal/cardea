@@ -52,6 +52,12 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
+import {
+  existingNumbersAddOperation,
+  existingNumbersListOperation,
+  existingNumbersRetireOperation,
+  existingNumbersVerifyOperation,
+} from './ops/existing-numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
@@ -124,6 +130,10 @@ export const ALL_OPERATIONS = [
   numbersSearchOperation,
   numbersBuyOperation,
   numbersBindOperation,
+  existingNumbersListOperation,
+  existingNumbersAddOperation,
+  existingNumbersVerifyOperation,
+  existingNumbersRetireOperation,
   tunnelStatusOperation,
   talkStartOperation,
   talkSayOperation,
