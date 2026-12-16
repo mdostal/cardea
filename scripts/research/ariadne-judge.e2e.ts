@@ -22,6 +22,7 @@ import {
   SIZES,
   summarize,
   type ViewportRun,
+  type Walk,
 } from './ariadne-judge-lib.mjs';
 
 const scratch = process.env.ARIADNE_JUDGE_SCRATCH ?? '';
@@ -298,6 +299,99 @@ async function contrast(browser: Browser, origin: string, statePath: string, pat
   return results;
 }
 
+/**
+ * Finishing the wizard, walked by script, since Ariadne reaches only the wizard's first step (its replay repeats
+ * the press that found a step but not what was typed before it, and the first step needs two answers). From the
+ * live panel: Settings, Set up another receptionist, the two answers the first step needs, then on each step the
+ * quickest way on (Skip to review where there is one, else the step's own skip button, else its main button) until
+ * the review's Create the receptionist, which is counted and not pressed. Counted as Ariadne counts a flow: steps
+ * are the presses plus the final one, typing the fields filled, screens the distinct addresses.
+ */
+async function walkTheWizard(browser: Browser, origin: string, statePath: string): Promise<Walk[]> {
+  const walks: Walk[] = [];
+  for (const size of viewports) {
+    const context = await browser.newContext({
+      storageState: statePath,
+      viewport: SIZES[size as keyof typeof SIZES],
+      hasTouch: size !== 'desktop',
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    const path: string[] = [];
+    const routes = new Set<string>();
+    const wizardSteps: string[] = [];
+    let typed = 0;
+    let reason: string | null = null;
+    const press = async (target: ReturnType<Page['locator']>, label: string) => {
+      await target.click({ timeout: 10_000 });
+      path.push(`click ${label}`);
+      await sleep(700);
+      routes.add(new URL(page.url()).pathname);
+    };
+    const type = async (name: string, value: string) => {
+      await page.getByLabel(name, { exact: true }).fill(value);
+      path.push(`type in textbox "${name}"`);
+      typed += 1;
+    };
+    try {
+      await page.goto(`${origin}/ui/live`);
+      await sleep(1500);
+      routes.add('/ui/live');
+      await press(
+        page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }),
+        'link "Settings"',
+      );
+      await press(
+        page.getByRole('link', { name: 'Set up another receptionist' }),
+        'link "Set up another receptionist"',
+      );
+      await type('Slug', 'front-desk');
+      await type('Brand', 'Front Desk');
+      for (let i = 0; i < 40 && reason === null; i += 1) {
+        const create = page.getByRole('button', { name: /^Create the receptionist/ });
+        if (await create.count()) {
+          path.push('click button "Create the receptionist" (not pressed)');
+          break;
+        }
+        const form = page.locator('form.step-form');
+        const title = ((await form.locator('#step-title').textContent()) ?? '').trim();
+        wizardSteps.push(title);
+        const review = form.getByRole('button', { name: 'Skip to review' });
+        const skip = form.locator('.actions .btn-secondary').filter({ hasNotText: /^(Back|Skip to review)$/ });
+        const go = form.locator('button[type="submit"]');
+        const chosen = (await review.count()) ? review : (await skip.count()) ? skip.first() : go;
+        if (await chosen.isDisabled()) reason = `step "${title}" waits for something only the terminal gives`;
+        else await press(chosen, `button "${((await chosen.textContent()) ?? '').trim()}"`);
+        const now = (
+          (await form
+            .locator('#step-title')
+            .textContent()
+            .catch(() => null)) ?? ''
+        ).trim();
+        if (reason === null && now === title && !(await create.count())) reason = `step "${title}" refused`;
+      }
+    } catch (error) {
+      reason = (error as Error).message.split('\n')[0] ?? 'failed';
+    }
+    await context.close();
+    const found = reason === null && path.at(-1)?.startsWith('click button "Create the receptionist"') === true;
+    const clicks = path.filter((step) => step.startsWith('click ')).length;
+    walks.push({
+      name: 'finish the wizard',
+      size,
+      found,
+      reason: found ? null : (reason ?? 'no review within forty steps'),
+      steps: clicks,
+      clicks,
+      typingFields: typed,
+      screens: routes.size,
+      wizardSteps,
+      path,
+    });
+  }
+  return walks;
+}
+
 it('maps and measures the operator UI', async () => {
   expect(scratch.startsWith('/'), 'ARIADNE_JUDGE_SCRATCH').toBe(true);
   expect(existsSync(join(ariadne, 'scripts/env.sh')), 'ARIADNE_DIR').toBe(true);
@@ -379,6 +473,9 @@ it('maps and measures the operator UI', async () => {
   ].sort();
   say(`crawled and digested ${paths.length} addresses; checking contrast`);
   const checked = await contrast(browser, origin, statePath, paths, 'main');
+  const walks = await walkTheWizard(browser, origin, statePath);
+  for (const walk of walks)
+    say(`walked the wizard at ${walk.size}: ${walk.found ? `${walk.steps} steps` : `not finished, ${walk.reason}`}`);
 
   // The live panel with a call in progress, inside one call; the call banner shows on every other screen.
   const endCall = await startALiveCall(phone);
@@ -389,7 +486,7 @@ it('maps and measures the operator UI', async () => {
 
   const target = out || join(scratch, 'out');
   mkdirSync(target, { recursive: true });
-  for (const [name, text] of Object.entries(summarize(runs, checked, { origin })))
+  for (const [name, text] of Object.entries(summarize(runs, checked, { origin, walks })))
     writeFileSync(join(target, name), text);
   say(`wrote the map and the numbers to ${target}`);
 });

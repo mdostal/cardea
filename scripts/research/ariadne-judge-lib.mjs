@@ -254,6 +254,8 @@ export function mapOf(run, origin) {
 /** The digest of one size without its config: per screen and per flow. */
 export function measuresOf(run) {
   const m = run.measures;
+  const actions = new Map();
+  for (const edge of run.graph.edges) actions.set(edge.from, (actions.get(edge.from) ?? 0) + 1);
   return {
     phase: run.phase,
     viewport: run.size,
@@ -272,6 +274,9 @@ export function measuresOf(run) {
         heavy: s.heavy,
         heavyReasons: s.heavyReasons,
         deadEnd: s.deadEnd,
+        // Every screen Ariadne reads holds the navigation, so none has no actions; one with none was found but
+        // not reached again to explore (see the doc's notes on Ariadne).
+        actions: actions.get(s.stateId) ?? 0,
       }))
       .sort((a, b) => b.score - a.score),
     flows: m.flows.map((f) => ({
@@ -293,8 +298,11 @@ export function measuresOf(run) {
 
 const row = (cells) => `| ${cells.join(' | ')} |`;
 
+const deadEnd = (s) =>
+  `${s.route}${s.dialogs.length ? ` (${s.dialogs.join(', ')})` : ''}${s.actions === 0 ? ' (no action recorded: Ariadne did not reach it again)' : ''}`;
+
 /** The markdown summary: the flow table at each size, the heaviest screens, dead ends and contrast failures. */
-export function summaryMarkdown(measures, contrast) {
+export function summaryMarkdown(measures, contrast, walks = []) {
   const lines = ['# Ariadne judge: summary', '', '## Flows', ''];
   lines.push(row(['Flow', 'Size', 'Steps', 'Clicks', 'Typing', 'Screens', 'Branches', 'Dead ends', 'Found']));
   lines.push(row(Array(9).fill('---')));
@@ -305,6 +313,23 @@ export function summaryMarkdown(measures, contrast) {
         .flatMap((m) => m.flows)
         .find((x) => x.name === flow.name);
       if (!f) continue;
+      const walk = f.found ? undefined : walks.find((w) => w.name === flow.name && w.size === size && w.found);
+      if (walk) {
+        lines.push(
+          row([
+            flow.name,
+            size,
+            walk.steps,
+            walk.clicks,
+            walk.typingFields,
+            walk.screens,
+            '-',
+            '-',
+            `walked by script (Ariadne: ${f.reason})`,
+          ]),
+        );
+        continue;
+      }
       lines.push(
         row([
           flow.name,
@@ -323,6 +348,12 @@ export function summaryMarkdown(measures, contrast) {
   lines.push('', '## Paths', '');
   for (const m of measures) {
     for (const f of m.flows.filter((x) => x.found)) lines.push(`- ${m.viewport}, ${f.name}: ${f.path.join(' → ')}`);
+  }
+  for (const w of walks) {
+    lines.push(
+      `- ${w.size}, ${w.name} (walked by script${w.found ? '' : `, not finished: ${w.reason}`}): ${w.path.join(' → ')}`,
+    );
+    if (w.wizardSteps.length) lines.push(`  - wizard steps passed: ${w.wizardSteps.join(', ')}`);
   }
   lines.push('', '## Heaviest screens', '');
   lines.push(row(['Size', 'Route', 'Dialog', 'Score', 'Controls', 'Words', 'Fields', 'Heavy']));
@@ -347,7 +378,7 @@ export function summaryMarkdown(measures, contrast) {
   for (const m of measures) {
     const dead = m.screens.filter((s) => s.deadEnd);
     lines.push(
-      `- ${m.phase === 'live' ? 'live panel, ' : ''}${m.viewport}: ${dead.length ? dead.map((s) => `${s.route}${s.dialogs.length ? ` (${s.dialogs.join(', ')})` : ''}`).join('; ') : 'none'}`,
+      `- ${m.phase === 'live' ? 'live panel, ' : ''}${m.viewport}: ${dead.length ? dead.map(deadEnd).join('; ') : 'none'}`,
     );
   }
   lines.push('', '## Contrast (axe color-contrast, WCAG 2 AA)', '');
@@ -377,13 +408,14 @@ export function summaryMarkdown(measures, contrast) {
 }
 
 /** Every file the judge writes, by name. Addresses lose the test install's origin; nothing else is kept. */
-export function summarize(runs, contrast, { origin }) {
+export function summarize(runs, contrast, { origin, walks = [] }) {
   const files = {};
   const measures = runs.map(measuresOf);
   const name = (thing, run) => `${thing}-${run.phase === 'live' ? 'live-' : ''}${run.viewport ?? run.size}.json`;
   for (const run of runs) files[name('map', run)] = `${JSON.stringify(mapOf(run, origin))}\n`;
   for (const m of measures) files[name('measures', m)] = `${JSON.stringify(m, null, 1)}\n`;
   files['contrast.json'] = `${JSON.stringify(contrast, null, 1)}\n`;
-  files['summary.md'] = summaryMarkdown(measures, contrast);
+  files['walks.json'] = `${JSON.stringify(walks, null, 1)}\n`;
+  files['summary.md'] = summaryMarkdown(measures, contrast, walks);
   return files;
 }

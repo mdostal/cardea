@@ -21,6 +21,21 @@ export interface ContrastResult {
   error?: string;
 }
 
+/** A flow walked by script where Ariadne cannot reach its end, counted as Ariadne counts a flow. */
+export interface Walk {
+  name: string;
+  size: string;
+  found: boolean;
+  reason: string | null;
+  steps: number;
+  clicks: number;
+  typingFields: number;
+  screens: number;
+  /** The wizard steps passed on the way, by title. */
+  wizardSteps: string[];
+  path: string[];
+}
+
 export const READ_OPERATIONS: readonly string[];
 export const ACTION_PATTERNS: readonly string[];
 export const LIVE_OPERATIONS: readonly string[];
@@ -35,5 +50,5 @@ export function liveCrawlConfig(input: { origin: string; statePath: string }): R
 export function summarize(
   runs: ViewportRun[],
   contrast: ContrastResult[],
-  opts: { origin: string },
+  opts: { origin: string; walks?: Walk[] },
 ): Record<string, string>;
