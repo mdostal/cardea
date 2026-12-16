@@ -29,10 +29,10 @@ other test browser that holds a Google session.
    and "Admit <name>" labels by itself.
 4. Read the `review` list it prints: capitalised phrases left in the text that it could not judge.
    If one is a name, run it again with that name in `names`.
-5. The browser downloads `<id>.html`. Import it:
+5. The browser downloads `<id>.html`. Import it, from the folder it was saved in or by its path:
 
    ```sh
-   node scripts/meet-fixtures.mjs import ~/Downloads/guests-waiting.html
+   node scripts/meet-fixtures.mjs import guests-waiting.html
    ```
 
    Import runs the same checks as `npm run scan` and writes nothing when one fails.
