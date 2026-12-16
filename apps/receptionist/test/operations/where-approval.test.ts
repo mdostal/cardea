@@ -102,7 +102,7 @@ describe('S11.11 a move asked for over the API or MCP', () => {
     expect(operations.get('where.move')).toMatchObject({ class: 'approval_required', scopes: ['admin'] });
     expect(operations.get('where.receive')).toMatchObject({ class: 'approval_required', scopes: ['admin'] });
     const excused = [
-      ...EXCLUSIONS.map(({ operation }) => operation),
+      ...EXCLUSIONS.map(({ name }) => name),
       ...COMMAND_EXCLUSIONS.map(({ command }) => command),
     ];
     expect(excused.filter((name) => String(name).startsWith('where'))).toEqual([]);

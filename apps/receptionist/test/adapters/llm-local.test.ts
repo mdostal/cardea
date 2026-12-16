@@ -2,7 +2,7 @@
 // model. A check call passes and conversations use it; a slow endpoint gets a latency warning for
 // calls, from the check and from the phone path at start. The endpoint is a stubbed `fetch` on a
 // loopback address: nothing reaches a network or a model server.
-import type { Scope } from '@cardea/conversation';
+import type { LlmAdapter, Scope } from '@cardea/conversation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CALL_LATENCY_LIMIT_MS, checkLocalModel, warmForCalls } from '../../src/adapters/llm/latency.js';
 import { openaiCompatibleLlm } from '../../src/adapters/llm/openai-compatible.js';
@@ -49,6 +49,11 @@ function clock(step: number) {
 
 const noSecrets = { secrets: { get: async () => undefined } } as unknown as Scope;
 
+/** The adapter as setup builds it from settings: a local model at the loopback address, no key. */
+async function localModel(): Promise<LlmAdapter> {
+  return (await openaiCompatibleLlm.create(noSecrets, { model: 'llama3.2', baseUrl: ADDRESS })) as LlmAdapter;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -56,7 +61,7 @@ afterEach(() => {
 describe('S11.10 a local OpenAI-compatible model', () => {
   it('passes a check call and answers conversations from the local endpoint', async () => {
     const calls = localServer();
-    const llm = await openaiCompatibleLlm.create(noSecrets, { model: 'llama3.2', baseUrl: ADDRESS });
+    const llm = await localModel();
 
     // The check call: one call loads the model, one more is timed; both to the local endpoint.
     const check = await checkLocalModel(llm, { signal: never, now: clock(300) });
@@ -72,7 +77,7 @@ describe('S11.10 a local OpenAI-compatible model', () => {
 
   it('a slow endpoint gets a latency warning for calls, at the check and at start', async () => {
     localServer();
-    const llm = await openaiCompatibleLlm.create(noSecrets, { model: 'llama3.2', baseUrl: ADDRESS });
+    const llm = await localModel();
     const slow = CALL_LATENCY_LIMIT_MS + 900;
     const check = await checkLocalModel(llm, { signal: never, now: clock(slow) });
     expect(check).toEqual({ checked: true, latencyMs: slow, slow: true });
