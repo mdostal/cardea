@@ -190,7 +190,7 @@ const rescheduleInput = z.strictObject({
   slug: slugField,
   id: recordIdField,
   start: isoTime.describe('the new start, an ISO 8601 time with its offset'),
-  end: isoTime.optional().describe('the new end; without it the length stays the same'),
+  end: isoTime.optional().describe('the new end; without it the event type sets the length'),
 });
 
 const rescheduleOutput = z.strictObject({

@@ -73,7 +73,7 @@ export function registerCommands(program: Command): void {
     arguments: [slug, id],
     options: [
       { flags: '--start <time>', field: 'start', description: 'the new start, e.g. 2027-01-05T15:00:00Z' },
-      { flags: '--end <time>', field: 'end', description: 'the new end; without it the length stays the same' },
+      { flags: '--end <time>', field: 'end', description: 'the new end; without it the event type sets the length' },
     ],
   });
   registerOperationCommand(booking, bookingCancelOperation, { name: 'cancel', arguments: [slug, id] });
