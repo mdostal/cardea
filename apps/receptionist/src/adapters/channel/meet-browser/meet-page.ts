@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core';
-import type { CharacterState } from '../../../character/format.js';
+import { CHARACTER_DEFAULT_BACKGROUND, type CharacterState } from '../../../character/format.js';
 import type { JoinRefusal, MeetingUtterance } from '../../../contracts/meeting.js';
 import type { MeetCameraConfig } from './camera.js';
 import { installReceivers, toggleCapture } from './remote-audio.js';
@@ -26,6 +26,9 @@ interface PageCanvasContext {
   strokeStyle: string;
   lineWidth: number;
   fillRect(x: number, y: number, w: number, h: number): void;
+  font: string;
+  textAlign: string;
+  fillText(text: string, x: number, y: number, maxWidth: number): void;
   drawImage(img: unknown, x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   arc(x: number, y: number, r: number, start: number, end: number): void;
@@ -69,7 +72,7 @@ declare const document: CaptionElement & {
 };
 
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
-export function installVoice(camera?: MeetCameraConfig) {
+export function installVoice(camera?: MeetCameraConfig & { displayName?: string }) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
@@ -101,7 +104,30 @@ export function installVoice(camera?: MeetCameraConfig) {
         };
         if (camera.background.startsWith('data:')) load('__bg__', camera.background);
         for (const [state, uri] of Object.entries(camera.states)) load(state, uri);
+        if (camera.layers) {
+          load('__layer_body__', camera.layers.body);
+          if (camera.layers.eyes) {
+            for (const [k, uri] of Object.entries(camera.layers.eyes)) load(`__layer_eyes_${k}__`, uri);
+          }
+          if (camera.layers.brows) {
+            for (const [k, uri] of Object.entries(camera.layers.brows)) load(`__layer_brows_${k}__`, uri);
+          }
+          if (camera.layers.mouth) {
+            for (const [k, uri] of Object.entries(camera.layers.mouth)) load(`__layer_mouth_${k}__`, uri);
+          }
+        }
 
+        const drawCentered = (img: PageImage, bounceY: number) => {
+          const maxH = 540;
+          const scale = Math.min(maxH / img.naturalHeight, 720 / img.naturalWidth);
+          const w = Math.round(img.naturalWidth * scale);
+          const h = Math.round(img.naturalHeight * scale);
+          ctx.drawImage(img, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) / 2) - bounceY, w, h);
+        };
+
+        const [name, ...parts] = (camera.displayName ?? '').split('·');
+        const persona = name?.trim();
+        const title = parts.join('·').trim();
         let tick = 0;
         const draw = () => {
           tick++;
@@ -133,47 +159,87 @@ export function installVoice(camera?: MeetCameraConfig) {
             ctx.stroke();
           }
 
-          const sprite = images.get(currentState) ?? images.get('idle');
-          if (sprite?.complete && sprite.naturalWidth > 0) {
-            const maxH = 540;
-            const scale = Math.min(maxH / sprite.naturalHeight, 720 / sprite.naturalWidth);
-            const w = Math.round(sprite.naturalWidth * scale);
-            const h = Math.round(sprite.naturalHeight * scale);
-            ctx.drawImage(
-              sprite,
-              Math.round((canvas.width - w) / 2),
-              Math.round((canvas.height - h) / 2) - bounce,
-              w,
-              h,
-            );
+          const bodyLayer = images.get('__layer_body__');
+          if (bodyLayer?.complete && bodyLayer.naturalWidth > 0) {
+            // Layered 2D compositing (D70): body -> brows -> eyes -> mouth (A-F, G, H, X).
+            drawCentered(bodyLayer, bounce);
+
+            const browKey =
+              currentState === 'pleased' || currentState === 'confused'
+                ? 'raised'
+                : currentState === 'sorry' || currentState === 'thinking'
+                  ? 'furrowed'
+                  : 'neutral';
+            const browImg = images.get(`__layer_brows_${browKey}__`) ?? images.get('__layer_brows_neutral__');
+            if (browImg?.complete && browImg.naturalWidth > 0) drawCentered(browImg, bounce);
+
+            const blinking = !current && tick % 60 >= 58;
+            const eyeKey = blinking
+              ? 'closed'
+              : currentState === 'confused' || currentState === 'pleased'
+                ? 'wide'
+                : 'open';
+            const eyeImg = images.get(`__layer_eyes_${eyeKey}__`) ?? images.get('__layer_eyes_open__');
+            if (eyeImg?.complete && eyeImg.naturalWidth > 0) drawCentered(eyeImg, bounce);
+
+            const speakingShapes = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'A'];
+            const mouthShape =
+              level > 0.04
+                ? (speakingShapes[Math.min(speakingShapes.length - 1, Math.floor(level * speakingShapes.length))] ??
+                  'D')
+                : 'X';
+            const mouthImg =
+              images.get(`__layer_mouth_${mouthShape}__`) ??
+              images.get('__layer_mouth_X__') ??
+              images.get('__layer_mouth_A__');
+            if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
           } else {
-            // 2D fallback silhouette when images have not decoded yet.
-            ctx.fillStyle = '#334155';
-            ctx.beginPath();
-            ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 180, 0, Math.PI * 2);
-            ctx.fill();
+            const sprite = images.get(currentState) ?? images.get('idle');
+            if (sprite?.complete && sprite.naturalWidth > 0) {
+              drawCentered(sprite, bounce);
+            } else {
+              // 2D fallback silhouette when images have not decoded yet.
+              ctx.fillStyle = '#334155';
+              ctx.beginPath();
+              ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 180, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Mouth openness driven by TTS audio loudness while speaking.
+            if (level > 0.04 && typeof ctx.ellipse === 'function') {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+              ctx.beginPath();
+              ctx.ellipse(
+                canvas.width / 2,
+                canvas.height / 2 + 120 - bounce,
+                28 + Math.round(level * 14),
+                6 + Math.round(level * 22),
+                0,
+                0,
+                Math.PI * 2,
+              );
+              ctx.fill();
+            }
+
+            // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
+            if (!current && tick % 60 >= 58) {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+              ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
+            }
           }
 
-          // Mouth openness driven by TTS audio loudness while speaking.
-          if (level > 0.04 && typeof ctx.ellipse === 'function') {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-            ctx.beginPath();
-            ctx.ellipse(
-              canvas.width / 2,
-              canvas.height / 2 + 120 - bounce,
-              28 + Math.round(level * 14),
-              6 + Math.round(level * 22),
-              0,
-              0,
-              Math.PI * 2,
-            );
-            ctx.fill();
-          }
-
-          // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
-          if (!current && tick % 60 >= 58) {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-            ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
+          // Redraw after the sprite and speech effects so every frame carries the label.
+          if (persona) {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.fillRect(0, 590, canvas.width, 130);
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 50px sans-serif';
+            ctx.fillText(persona, canvas.width / 2, title ? 646 : 672, canvas.width - 80);
+            if (title) {
+              ctx.font = '36px sans-serif';
+              ctx.fillText(title, canvas.width / 2, 694, canvas.width - 80);
+            }
           }
         };
 
@@ -320,9 +386,16 @@ export function meetPage(page: Page, capture = false) {
   let receive: ((packet: unknown) => void) | undefined;
   let installed = false;
   return {
-    async enter(url: string, waiting: () => void, camera?: MeetCameraConfig): Promise<JoinRefusal | undefined> {
-      if (camera) await page.addInitScript(installVoice, camera);
-      else await page.addInitScript(installVoice);
+    async enter(
+      url: string,
+      displayName: string,
+      waiting: () => void,
+      camera?: MeetCameraConfig,
+    ): Promise<JoinRefusal | undefined> {
+      await page.addInitScript(installVoice, {
+        ...(camera ?? { background: CHARACTER_DEFAULT_BACKGROUND, states: {} }),
+        displayName,
+      });
       if (capture) {
         try {
           await page.exposeBinding('cardeaFrame', ({ frame }, packet: unknown) => {
@@ -339,12 +412,12 @@ export function meetPage(page: Page, capture = false) {
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
-      if (
-        (await guest.isVisible()) ||
-        (await signIn.isVisible()) ||
-        !(await page.evaluate(() => Boolean(window.cardeaVoice)))
-      )
+      if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))
         return 'sign_in_required';
+      if (await guest.isVisible()) {
+        await guest.fill(displayName, { timeout: 5000 });
+        await join.waitFor({ timeout: 10000 });
+      }
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
       const knock = await join.innerText();
       await join.click({ timeout: 5000 });

@@ -1,13 +1,23 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { AdapterDescriptor, Secret } from '@cardea/conversation';
 import { stringify } from 'yaml';
 import { z } from 'zod';
 import {
+  CHARACTER_MODEL_MAX_COUNT,
+  CHARACTER_WIKI_MAX_BYTES,
+  CHARACTER_WIKI_MAX_PAGES,
+  type CharacterLayers,
+  type CharacterModelEntry,
+  type CharacterWikiPage,
   CHARACTER_CAPS as caps,
   inspectImageBytes,
+  inspectModelBytes,
   isHexColor,
+  MOUTH_SHAPES,
+  type MouthShape,
+  type SupportedModelFormat,
   validateCharacterFolder,
 } from '../../character/format.js';
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
@@ -18,10 +28,21 @@ export const FLAYR = 'character.flayr';
 export const FLAYR_KEY = 'API_KEY';
 export const FLAYR_PICK = 'character_id';
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
+const wikiSlug = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
 const words = z.array(z.string()).default([]);
 const character = z.object({ id, name: z.string() });
+const wikiInputSchema = z.object({
+  slug: wikiSlug,
+  title: z.string(),
+  content: z.string(),
+});
 const bibleSchema = z.object({
-  identity: z.object({ name: z.string(), toneWords: words }),
+  identity: z.object({
+    name: z.string(),
+    toneWords: words,
+    tagline: z.string().optional(),
+    pronouns: z.string().optional(),
+  }),
   personality: z
     .object({ traits: words, toneWords: words, humor: z.string().optional(), sampleLines: words, boundaries: words })
     .optional(),
@@ -32,7 +53,15 @@ const bibleSchema = z.object({
       instructions: z.string().optional(),
     })
     .optional(),
-  look: z.object({ palette: words }).optional(),
+  look: z.object({ palette: words, description: z.string().optional() }).optional(),
+  sheet: z
+    .object({
+      look: z.string().optional(),
+      tagline: z.string().optional(),
+      pronouns: z.string().optional(),
+    })
+    .optional(),
+  wiki: z.array(wikiInputSchema).optional(),
 });
 const asset = z.object({
   role: z.string(),
@@ -56,12 +85,27 @@ export async function listFlayr(key: Secret) {
 }
 
 function settings(bible: z.infer<typeof bibleSchema>) {
-  const { identity, personality: p, voice, look } = bible;
+  const { identity, personality: p, voice, look, sheet } = bible;
   const tone = identity.toneWords.length ? identity.toneWords : p?.toneWords;
   const colors = look?.palette.filter(isHexColor) ?? [];
+  const sheetLook = clean(sheet?.look ?? look?.description, caps.look) || undefined;
+  const sheetTagline = clean(sheet?.tagline ?? identity.tagline, caps.tagline) || undefined;
+  const sheetPronouns = clean(sheet?.pronouns ?? identity.pronouns, caps.pronouns) || undefined;
+  const hasSheet = Boolean(sheet || sheetLook || sheetTagline || sheetPronouns);
   return {
     format_version: 1,
     name: clean(identity.name, caps.name),
+    ...(hasSheet
+      ? {
+          sheet: {
+            age: 'adult' as const,
+            ai_labeled: true as const,
+            ...(sheetLook ? { look: sheetLook } : {}),
+            ...(sheetTagline ? { tagline: sheetTagline } : {}),
+            ...(sheetPronouns ? { pronouns: sheetPronouns } : {}),
+          },
+        }
+      : {}),
     persona: {
       tone: clean(tone?.join(', '), caps.tone) || undefined,
       bio: clean([p?.traits.join(', '), p?.humor].filter(Boolean).join('. '), caps.bio) || undefined,
@@ -93,8 +137,120 @@ async function copyImage(folder: string, label: string, url: string) {
   const image = inspectImageBytes(bytes, label);
   if (!image.ok) return undefined;
   const file = `${label}.${image.format}`;
-  writeFileSync(join(folder, file), bytes, { mode: 0o600 });
+  const full = join(folder, file);
+  mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
+  writeFileSync(full, bytes, { mode: 0o600 });
   return file;
+}
+
+async function copyModel(folder: string, index: number, format: SupportedModelFormat, url: string) {
+  let bytes: Buffer;
+  try {
+    bytes = await readAsset(url);
+  } catch {
+    return undefined;
+  }
+  const file = `models/model-${index}.${format}`;
+  const model = inspectModelBytes(bytes, format, file);
+  if (!model.ok) return undefined;
+  const full = join(folder, file);
+  mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
+  writeFileSync(full, bytes, { mode: 0o600 });
+  return { format, path: file } satisfies CharacterModelEntry;
+}
+
+function writeWikiPages(
+  folder: string,
+  pages: z.infer<typeof wikiInputSchema>[] | undefined,
+): CharacterWikiPage[] | undefined {
+  if (!pages || pages.length === 0) return undefined;
+  const out: CharacterWikiPage[] = [];
+  const seen = new Set<string>();
+  for (const page of pages) {
+    if (out.length >= CHARACTER_WIKI_MAX_PAGES) break;
+    if (seen.has(page.slug)) continue;
+    const title = clean(page.title, caps.wikiTitle);
+    const content = page.content.replace(/\0/g, '').trim();
+    if (!title || !content) continue;
+    const buf = Buffer.from(`${content}\n`, 'utf8');
+    if (buf.length > CHARACTER_WIKI_MAX_BYTES) continue;
+    seen.add(page.slug);
+    const file = `wiki/${page.slug}.md`;
+    const full = join(folder, file);
+    mkdirSync(dirname(full), { recursive: true, mode: 0o700 });
+    writeFileSync(full, buf, { mode: 0o600 });
+    out.push({ slug: page.slug, title, path: file });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+const EYE_PARTS = new Set(['open', 'closed', 'wide', 'squint']);
+const BROW_PARTS = new Set(['neutral', 'raised', 'furrowed']);
+const MOUTH_SET = new Set<string>(MOUTH_SHAPES);
+
+async function copyLayers(folder: string, approved: z.infer<typeof asset>[]): Promise<CharacterLayers | undefined> {
+  const byTag = new Map<string, string>();
+  for (const a of approved) {
+    const tag = a.canonical ?? a.role;
+    if (tag.startsWith('layer:') && a.url && !byTag.has(tag)) {
+      byTag.set(tag, a.url);
+    }
+  }
+  const bodyUrl = byTag.get('layer:body');
+  if (!bodyUrl) return undefined;
+  const body = await copyImage(folder, 'layers/body', bodyUrl);
+  if (!body) return undefined;
+
+  const eyes: NonNullable<CharacterLayers['eyes']> | Record<string, string> = {};
+  for (const part of EYE_PARTS) {
+    const url = byTag.get(`layer:eyes:${part}`);
+    if (!url) continue;
+    const path = await copyImage(folder, `layers/eyes-${part}`, url);
+    if (path) eyes[part] = path;
+  }
+
+  const brows: NonNullable<CharacterLayers['brows']> | Record<string, string> = {};
+  for (const part of BROW_PARTS) {
+    const url = byTag.get(`layer:brows:${part}`);
+    if (!url) continue;
+    const path = await copyImage(folder, `layers/brows-${part}`, url);
+    if (path) brows[part] = path;
+  }
+
+  const mouth: Partial<Record<MouthShape, string>> = {};
+  for (const shape of MOUTH_SET) {
+    const url = byTag.get(`layer:mouth:${shape}`);
+    if (!url) continue;
+    const path = await copyImage(folder, `layers/mouth-${shape}`, url);
+    if (path) mouth[shape as MouthShape] = path;
+  }
+
+  return {
+    body,
+    ...(typeof eyes.open === 'string' ? { eyes: eyes as NonNullable<CharacterLayers['eyes']> } : {}),
+    ...(typeof brows.neutral === 'string' ? { brows: brows as NonNullable<CharacterLayers['brows']> } : {}),
+    ...(Object.keys(mouth).length > 0 ? { mouth } : {}),
+  };
+}
+
+async function copyModels(
+  folder: string,
+  approved: z.infer<typeof asset>[],
+): Promise<CharacterModelEntry[] | undefined> {
+  const models: CharacterModelEntry[] = [];
+  for (const a of approved) {
+    if (models.length >= CHARACTER_MODEL_MAX_COUNT) break;
+    const tag = a.canonical ?? a.role;
+    if (!a.url) continue;
+    let format: SupportedModelFormat | undefined;
+    if (tag === 'model:vrm') format = 'vrm';
+    else if (tag === 'model:glb') format = 'glb';
+    else if (tag === 'model:gltf') format = 'gltf';
+    if (!format) continue;
+    const copied = await copyModel(folder, models.length + 1, format, a.url);
+    if (copied) models.push(copied);
+  }
+  return models.length > 0 ? models : undefined;
 }
 
 export function createFlayrAdapter(key: Secret): CharacterAdapter {
@@ -129,9 +285,19 @@ export function createFlayrAdapter(key: Secret): CharacterAdapter {
           const path = a.url && (await copyImage(folder, `expression-${expressions.length + 1}`, a.url));
           if (path) expressions.push(path);
         }
+        const wiki = writeWikiPages(folder, bible.data.bible.wiki);
+        const layers = await copyLayers(folder, approved);
+        const models = await copyModels(folder, approved);
         writeFileSync(
           join(folder, 'character.yaml'),
-          stringify({ ...settings(bible.data.bible), states: { idle }, expressions }),
+          stringify({
+            ...settings(bible.data.bible),
+            states: { idle },
+            expressions,
+            ...(wiki ? { wiki } : {}),
+            ...(layers ? { layers } : {}),
+            ...(models ? { models } : {}),
+          }),
           { mode: 0o600 },
         );
         const validation = validateCharacterFolder(folder);

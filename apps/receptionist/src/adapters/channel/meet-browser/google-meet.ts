@@ -198,7 +198,7 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       page = meetPage(await browser.newPage(), !!stt);
       // Drop invitation query parameters including account selectors and redirect targets.
-      const refusal = await page.enter(url.origin + url.pathname, onWaiting, camera);
+      const refusal = await page.enter(url.origin + url.pathname, target.displayName, onWaiting, camera);
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
       joined = true;

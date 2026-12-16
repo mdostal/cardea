@@ -7,6 +7,8 @@ import {
   CHARACTER_STATES,
   type CharacterState,
   isHexColor,
+  MOUTH_SHAPES,
+  type MouthShape,
 } from '../../../character/format.js';
 import { type InstalledCharacter, readInstalledCharacter } from '../../../character/store.js';
 
@@ -14,11 +16,20 @@ export const MEET_CAMERA_WIDTH = 1280;
 export const MEET_CAMERA_HEIGHT = 720;
 export const MEET_CAMERA_FPS = 15;
 
+export interface MeetCameraLayers {
+  body: string;
+  eyes?: { open: string; closed?: string; wide?: string; squint?: string };
+  brows?: { neutral: string; raised?: string; furrowed?: string };
+  mouth?: Partial<Record<MouthShape, string>>;
+}
+
 export interface MeetCameraConfig {
   /** Either a `#RRGGBB` hex colour or a `data:image/...;base64,...` URI. */
   background: string;
   /** Data URIs for each available character state (always includes `idle` when valid). */
   states: Partial<Record<CharacterState, string>>;
+  /** Optional layered 2D art (body, eyes, brows, mouth shapes A–F, G, H, X) as data URIs (D70). */
+  layers?: MeetCameraLayers;
 }
 
 function toDataUri(format: 'png' | 'jpeg' | 'webp', bytes: Buffer): string {
@@ -51,7 +62,53 @@ export function cameraConfigFromCharacter(
       character.manifest.palette?.background ??
       CHARACTER_DEFAULT_BACKGROUND);
 
-  return { background, states };
+  let layers: MeetCameraLayers | undefined;
+  const manifestLayers = character.manifest.layers;
+  if (manifestLayers) {
+    const body = dataUriForPath(manifestLayers.body);
+    if (body) {
+      const eyesOpen = dataUriForPath(manifestLayers.eyes?.open);
+      const eyes = eyesOpen
+        ? {
+            open: eyesOpen,
+            ...(dataUriForPath(manifestLayers.eyes?.closed)
+              ? { closed: dataUriForPath(manifestLayers.eyes?.closed) }
+              : {}),
+            ...(dataUriForPath(manifestLayers.eyes?.wide) ? { wide: dataUriForPath(manifestLayers.eyes?.wide) } : {}),
+            ...(dataUriForPath(manifestLayers.eyes?.squint)
+              ? { squint: dataUriForPath(manifestLayers.eyes?.squint) }
+              : {}),
+          }
+        : undefined;
+      const browsNeutral = dataUriForPath(manifestLayers.brows?.neutral);
+      const brows = browsNeutral
+        ? {
+            neutral: browsNeutral,
+            ...(dataUriForPath(manifestLayers.brows?.raised)
+              ? { raised: dataUriForPath(manifestLayers.brows?.raised) }
+              : {}),
+            ...(dataUriForPath(manifestLayers.brows?.furrowed)
+              ? { furrowed: dataUriForPath(manifestLayers.brows?.furrowed) }
+              : {}),
+          }
+        : undefined;
+      const mouth: Partial<Record<MouthShape, string>> = {};
+      if (manifestLayers.mouth) {
+        for (const shape of MOUTH_SHAPES) {
+          const uri = dataUriForPath(manifestLayers.mouth[shape]);
+          if (uri) mouth[shape] = uri;
+        }
+      }
+      layers = {
+        body,
+        ...(eyes ? { eyes } : {}),
+        ...(brows ? { brows } : {}),
+        ...(Object.keys(mouth).length > 0 ? { mouth } : {}),
+      };
+    }
+  }
+
+  return { background, states, ...(layers ? { layers } : {}) };
 }
 
 /** Reads the receptionist's installed character and returns its Meet camera payload, or undefined if none. */

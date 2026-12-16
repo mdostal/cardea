@@ -64,6 +64,7 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
       lineWidth: 0,
       fillRect,
       drawImage,
+      fillText: vi.fn(),
       beginPath: vi.fn(),
       arc: vi.fn(),
       ellipse,
@@ -124,7 +125,16 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
       },
     );
 
-    installVoice(config);
+    vi.stubGlobal(
+      'Image',
+      class {
+        complete = true;
+        naturalWidth = 512;
+        naturalHeight = 512;
+      },
+    );
+    if (!config) throw new Error('Missing camera fixture');
+    installVoice({ ...config, displayName: 'Iris · Example Concierge' });
     expect(canvas.width).toBe(MEET_CAMERA_WIDTH);
     expect(canvas.height).toBe(MEET_CAMERA_HEIGHT);
     expect(canvas.getContext).toHaveBeenCalledWith('2d', { alpha: false });
@@ -141,6 +151,13 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(source.connect).toHaveBeenCalledWith(analyser);
     expect(ellipse).toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalled();
+    expect(ctx2d.fillText.mock.calls.map(([text]) => text)).toEqual([
+      'Iris',
+      'Example Concierge',
+      'Iris',
+      'Example Concierge',
+    ]);
 
     top.cardeaCamera.setState('speaking');
     expect(top.cardeaCamera.state()).toBe('speaking');
@@ -219,7 +236,10 @@ describe('Google Meet 2D canvas character camera (S9.40, S9.41)', () => {
       },
     });
     await settle();
-    expect(page.addInitScript).toHaveBeenCalledWith(installVoice, cameraConfig);
+    expect(page.addInitScript).toHaveBeenCalledWith(installVoice, {
+      ...cameraConfig,
+      displayName: 'Example Desk (AI assistant)',
+    });
 
     for (const next of ['listening', 'thinking', 'speaking'] as const) {
       for (const fn of subscribers) fn(next);

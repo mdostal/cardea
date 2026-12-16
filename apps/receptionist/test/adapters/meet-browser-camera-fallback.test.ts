@@ -105,7 +105,10 @@ describe('Google Meet camera-off fallback (S9.42)', () => {
       },
     });
     await settle();
-    expect(page.addInitScript).toHaveBeenCalledWith(installVoice);
+    expect(page.addInitScript).toHaveBeenCalledWith(
+      installVoice,
+      expect.objectContaining({ displayName: 'Example Desk (AI assistant)', states: {} }),
+    );
 
     await run.leave('operator');
     await joiner.dispose();

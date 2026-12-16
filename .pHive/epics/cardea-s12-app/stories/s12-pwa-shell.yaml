@@ -1,0 +1,40 @@
+id: s12-pwa-shell
+epic: cardea-s12-app
+title: "Install the operator UI as an app (PWA) from your own install"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S12-W1
+action_id: S12-01
+ticket: PANT-2705
+description: |
+  WHAT. Make the operator UI an installable web app served only by the operator listener: web app manifest, icons from the Doorway Voice logo, a service worker that caches the app shell (never conversation data) and shows an offline screen, and an install prompt on the dashboard.
+  WHY. D77: the operator wants to push and pull their own app on their own network.
+
+  IN SCOPE.
+  - Manifest and icons (from `.pHive/brand/logo/`), theme colours from the design tokens.
+  - Service worker caching only static assets; API responses are never cached.
+  - Offline screen naming the install it belongs to.
+  - Install guidance on the dashboard for phone and desktop.
+
+  OUT OF SCOPE. Push (s12-push). Phone pairing (s12-phone-pairing). App stores.
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2705-s12-pwa-shell` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S12.01 \u2014 Given the operator listener, When a browser loads the operator UI, Then the manifest and service worker are served and the app is installable; the public listener serves neither. Test: `apps/operator-ui/test/app/pwa-manifest.test.ts` + `apps/receptionist/test/http/pwa-listener.test.ts`"
+- "S12.02 \u2014 Given the service worker, When API responses pass through it, Then none is cached and offline shows the offline screen. Test: `apps/operator-ui/test/app/service-worker.test.ts`"
+context:
+  key_files:
+  - apps/operator-ui/
+  - apps/receptionist/src/http/
+  - .pHive/brand/logo/
+design_decisions:
+- "Cache the shell only, so caller data never sits in a phone's cache."
+risks:
+- "Service workers need a secure context; on a local network that means localhost or a certificate the install manages; say which in the docs."
+references:
+- docs/operator-ui.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D46, D77)

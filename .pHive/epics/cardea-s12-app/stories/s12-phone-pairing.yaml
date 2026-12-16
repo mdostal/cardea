@@ -1,0 +1,39 @@
+id: s12-phone-pairing
+epic: cardea-s12-app
+title: "Pair a phone with the install, approved in the terminal"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s12-pwa-shell
+wave: S12-W2
+action_id: S12-02
+ticket: PANT-2707
+description: |
+  WHAT. Let a phone on the operator's own network reach the operator listener and pair with it: the app shows a pairing code, the operator approves it in the terminal (`cardea devices approve <code>`), and the phone gets a revocable device token. Devices are listed and revoked through operations on all surfaces.
+  WHY. D77, D41: a phone becomes an operator device only by a human's approval in the terminal.
+
+  IN SCOPE.
+  - Pairing flow and device tokens with expiry and revoke; operations `devices.list`, `devices.approve` (terminal only), `devices.revoke` (D27, D41).
+  - Reaching the listener on the local network: bind options and a certificate the install manages, documented; remote access through a private network the operator already runs, documented, not built.
+
+  OUT OF SCOPE. Push (s12-push). Exposing the operator listener to the internet.
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2707-s12-phone-pairing` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S12.03 \u2014 Given a pairing code shown on a phone, When an API or MCP client tries to approve it, Then only a pending approval is created; the terminal approval issues the device token. Test: `apps/receptionist/test/operations/devices-pairing.test.ts`"
+- "S12.04 \u2014 Given a revoked device, When it calls the operator API, Then it is refused. Test: `apps/receptionist/test/http/device-revoke.test.ts`"
+context:
+  key_files:
+  - apps/receptionist/src/http/
+  - apps/receptionist/src/operations/
+  - apps/operator-ui/src/
+design_decisions:
+- "Device approval is a D41 operation."
+risks:
+- "Binding the operator listener beyond localhost widens exposure; keep it opt-in with a clear warning."
+references:
+- docs/control-surfaces.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D27, D41, D77)
