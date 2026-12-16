@@ -5,6 +5,7 @@
 import type { Registry } from '@cardea/conversation';
 import { z } from 'zod';
 import { ADAPTER_NOTES, STACK_GROUPS, STORAGE_PIECE } from '../../adapters/stack.js';
+import { installStorageChoice, openInstalledRegistry } from '../../settings/install.js';
 import { parseSlug } from '../../store/slug.js';
 import {
   type AnswerValue,
@@ -345,6 +346,13 @@ export const wizardStackOperation: Operation<typeof stackInput, typeof stackOutp
       const shown = await ctx.services.showSettings(ctx.home, slug);
       if (!shown.ok) throw new OperationError(shown.reason);
       current = new Map(shown.adapters.map((row) => [row.capability, row.adapter]));
+      // Storage is the install's, not the receptionist's: the one every receptionist here uses.
+      const installed = await openInstalledRegistry(ctx.home);
+      try {
+        current.set(STORAGE_PIECE, installStorageChoice(await installed.installSettings()).adapter);
+      } finally {
+        await installed.close();
+      }
     }
     const who = slug ?? '<slug>';
     return {
