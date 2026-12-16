@@ -2,7 +2,6 @@
 // number and digits of `join` are typed at the prompt or read from a file: never on a command line,
 // which stays in the shell's history and shows in the list of processes.
 import type { Command } from 'commander';
-import { CHAT_IMPORT_MAX_BYTES } from '../../meetings/chat/types.js';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
   meetingsApproveOperation,
@@ -15,7 +14,11 @@ import {
   meetingsOpenOperation,
   meetingsShowOperation,
 } from '../../operations/ops/meetings.js';
-import { meetingsChatImportOperation, meetingsChatListOperation } from '../../operations/ops/meetings-chat.js';
+import {
+  CHAT_FILE_MAX_BYTES,
+  meetingsChatImportOperation,
+  meetingsChatListOperation,
+} from '../../operations/ops/meetings-chat.js';
 import { meetingsSyncOperation } from '../../operations/ops/meetings-sync.js';
 
 const slug = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
@@ -81,7 +84,7 @@ export function registerCommands(program: Command): void {
         field: 'chat',
         description: 'the saved or copied chat, as a text file; - reads what is piped in',
         read: 'text-file',
-        maxBytes: CHAT_IMPORT_MAX_BYTES,
+        maxBytes: CHAT_FILE_MAX_BYTES,
       },
     ],
     options: [

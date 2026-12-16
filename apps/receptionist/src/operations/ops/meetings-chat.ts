@@ -18,6 +18,9 @@ import type { ChangeBy, Operation, OperationContext } from '../types.js';
 import { slugField } from './fields.js';
 import { recordIdField } from './records.js';
 
+/** The largest chat file the CLI reads. */
+export const CHAT_FILE_MAX_BYTES = CHAT_IMPORT_MAX_BYTES;
+
 /** The largest request an import takes: the chat, written as JSON, and room for the rest. */
 const IMPORT_BODY_BYTES = 3 * CHAT_IMPORT_MAX_BYTES;
 /** The title a new meeting may have, in characters. */
