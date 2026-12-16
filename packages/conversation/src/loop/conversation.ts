@@ -81,6 +81,11 @@ export interface ScriptedLines {
   invalidSelection?: string;
   /** When the conversation hands off to a message: a second model failure, or a monitor handoff. */
   handoff: string;
+  /**
+   * In place of the model's line when the gate withheld its action, so a line written for an action that
+   * did not happen (a goodbye before an end) is not said. Absent or empty: nothing is said for that turn.
+   */
+  withheld?: string;
 }
 
 /** Read-only memory for one contact. The engine never writes memory. */
@@ -398,8 +403,11 @@ export async function createConversation(
     }
   };
 
-  /** Validates a proposed action: forward only to a configured id, then the gate, then the same check again. */
-  const validate = (proposed: DecisionAction): DecisionAction => {
+  /**
+   * Validates a proposed action: forward only to a configured id, then the gate, then the same check again.
+   * `null` when the gate withheld it.
+   */
+  const validate = (proposed: DecisionAction): DecisionAction | null => {
     const check = (action: DecisionAction): DecisionAction => {
       if (!ActionSchema.safeParse(action).success) return TAKE_MESSAGE;
       if (action.type === 'forward' && !allowed.has(action.targetId)) {
@@ -411,7 +419,8 @@ export async function createConversation(
     const action = check(proposed);
     if (!cfg.gate) return action;
     try {
-      return check(cfg.gate(action, state()));
+      const gated = cfg.gate(action, state());
+      return gated === null ? null : check(gated);
     } catch {
       return TAKE_MESSAGE; // A failing gate never lets an action through unchecked.
     }
@@ -580,6 +589,8 @@ export async function createConversation(
         action = validate(decision.action);
       }
     }
+    /** The gate withheld the proposed action: the conversation goes on without it. */
+    const withheld = decision.action !== null && !invalidSelect && action === null;
     let text: string;
     let allowedSpeech = false;
     try {
@@ -636,6 +647,15 @@ export async function createConversation(
         action = null;
       } else if (lines.notForwarded !== undefined) {
         text = lines.notForwarded;
+      }
+    }
+
+    // The model's line was written for the action the gate withheld: it is not said.
+    if (withheld && text !== lines.refusal) {
+      text = lines.withheld ?? '';
+      if (text === '') {
+        history.push({ role: 'party', text: party });
+        return;
       }
     }
 
