@@ -36,9 +36,12 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute
       onClose={() => {
         if (!ref.current?.open) onClose();
       }}
-      // A tap on the backdrop lands on the dialog itself; a tap inside it lands on its content.
+      // A tap on the backdrop lands on the dialog itself, outside its box; one on its padding is inside the box.
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        const { clientX: x, clientY: y } = event;
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) onClose();
       }}
     >
       <h2 id={`${id}-title`}>More</h2>
