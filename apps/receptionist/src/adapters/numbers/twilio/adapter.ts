@@ -1,6 +1,6 @@
 // The Twilio `NumbersAdapter` (s1-numbers-twilio, D16, D24): connect the account, search local numbers
 // with voice, buy one only against the typed number, list the account's numbers and bind a number's voice
-// webhook. It talks to Twilio only through `TwilioNumbersClient` (client.ts), so it never sees the SDK or
+// webhook, and place the forwarding test call of s11-one-phone. It talks to Twilio only through `TwilioNumbersClient` (client.ts), so it never sees the SDK or
 // a credential.
 
 import {
@@ -111,6 +111,12 @@ export function createTwilioNumbers(client: TwilioNumbersClient): NumbersAdapter
         voiceMethod: 'POST',
         ...(b.statusUrl === undefined ? {} : { statusCallback: b.statusUrl, statusCallbackMethod: 'POST' as const }),
       });
+    },
+
+    // The answered leg's TwiML is inline (client.ts), so `answerUrl` is not used on Twilio.
+    async placeTestCall(from, to) {
+      if (!E164.test(from) || !E164.test(to)) throw new NumbersError('invalid', 'Check both numbers.');
+      await client.createTestCall(from, to);
     },
   };
 }

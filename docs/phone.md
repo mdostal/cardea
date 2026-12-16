@@ -33,12 +33,18 @@ Each call ends with exactly one recorded outcome.
 
 A forward is a "cold" transfer with a check on the operator's side. When the operator's phone is answered, only the operator hears a short line:
 
-> You have a call from your Cardea receptionist. Press 1 to accept it.
+> A call from Sam about the kitchen quote; press 1 to take it.
+
+The name and reason are what the caller told the receptionist, cleaned of markup and capped in length, and only read aloud: nothing the caller said can press a key or change what happens. When the caller gave no name, the line says "a caller". The operator's phone shows the caller's own number, not the receptionist's (from the carriers' documentation; not yet confirmed on a live call).
 
 - Pressing **1** connects the caller. The outcome is `forwarded`, reached `yes`.
 - Pressing anything else, pressing nothing for 10 seconds, or hanging up declines the call.
 
 The whisper is what keeps a caller from landing in the operator's voicemail: voicemail does not press 1. While the operator's phone rings the caller hears ringing, and the two are connected only after the accept. The setting `whisperAccept: false` turns the whisper off (the caller is connected as soon as the operator's phone is answered, voicemail included); use it only if the whisper misbehaves with your carrier.
+
+## Existing numbers
+
+Old lines the operator already has can point at the receptionist's one number: `cardea numbers existing add <slug> <number>` lists one and shows how to turn on an unconditional forward at its carrier (or, with `--how port`, how to port it in). `cardea numbers existing verify <slug> <number>` places a short test call from the receptionist's number to the old line; the line counts as forwarded only when that call comes back to the receptionist within 45 seconds. Both Plivo and Twilio place the test call. One test runs at a time per receptionist. `cardea numbers existing retire <slug> <number>` is refused until the test passed or the port completed.
 
 ## When the operator does not answer
 
@@ -60,7 +66,7 @@ A phone call is capped at 30 turns, 5 minutes, and `maxCostUnits: 250,000` (wher
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `numberE164` | unset | The receptionist's own number, shown to the operator as the caller id of a forwarded call. Unset: the carrier shows the caller's number. |
+| `numberE164` | unset | The receptionist's own number. A forwarded call does not use it as caller id: the operator sees the caller's number. |
 | `maxConcurrentCalls` | `3` | Calls taken at once (1 to 20). |
 | `whisperAccept` | `true` | Ask the operator to press 1 before connecting a forwarded call. |
 

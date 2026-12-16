@@ -50,6 +50,8 @@ interface Call {
   socket?: PublicSocket;
   live?: LiveConversation;
   target?: string;
+  /** The operator number the forward rang, in E.164. */
+  dialled?: string;
   operator?: string;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -139,9 +141,17 @@ export function plivoChannel(
     if (route === 'confirm') {
       // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
       // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
+      // The caller is found by the A leg's id; failing that, by the operator number this leg rang, when
+      // only one dialling call rang it; failing that, the only dialling call. Otherwise "a caller".
       const leg = params.get('DialALegUUID') ?? params.get('ALegUUID');
       const dialling = [...calls.values()].filter((c) => c.owner === self && c.phase === 'dialling');
-      const call = (leg ? calls.get(leg) : undefined) ?? (dialling.length === 1 ? dialling[0] : undefined);
+      const rang = international(params.get('To'));
+      const sameNumber = rang ? dialling.filter((c) => c.dialled === rang) : [];
+      const byLeg = leg ? calls.get(leg) : undefined;
+      const call =
+        (byLeg?.owner === self ? byLeg : undefined) ??
+        (sameNumber.length === 1 ? sameNumber[0] : undefined) ??
+        (dialling.length === 1 ? dialling[0] : undefined);
       return xml(`<Speak>${escapeXml(whisperLine(call?.live?.callerStated?.()))}</Speak>`);
     }
     const id = (route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID');
@@ -157,6 +167,7 @@ export function plivoChannel(
         return hangup;
       }
       clearTimeout(current.timer);
+      current.dialled = target.e164;
       current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
       current.desk.wiring.reports?.forwardAttempted(
         current.live?.sessionId ?? '',

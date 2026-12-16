@@ -278,11 +278,23 @@ export async function verifyExistingNumber(
     };
   }
 
+  // One test at a time: an arrival is credited to the test still waiting, so a second one running at
+  // the same time could be credited to the wrong line. A test older than the arrival window is stale
+  // (its run ended without clearing it) and does not block.
   const startedAt = now().toISOString();
-  await store.run(
-    'UPDATE existing_numbers SET test_started_at = ?, test_arrived_at = NULL, updated_at = ? WHERE id = ?',
-    [startedAt, startedAt, found.id],
+  const stale = new Date(Date.parse(startedAt) - TEST_WAIT_MS * 2).toISOString();
+  const claimed = await store.run(
+    `UPDATE existing_numbers SET test_started_at = ?, test_arrived_at = NULL, updated_at = ?
+     WHERE id = ? AND NOT EXISTS (
+       SELECT 1 FROM existing_numbers WHERE test_started_at IS NOT NULL AND test_arrived_at IS NULL AND test_started_at >= ?
+     )`,
+    [startedAt, startedAt, found.id, stale],
   );
+  if (claimed.changes === 0) {
+    throw new ExistingNumberRefusal(
+      `Another forwarding test is still running for this receptionist. Wait for it to finish, then run: ${verifyCommand(slug, e164)}`,
+    );
+  }
   const finish = async (result: TestResult, detail: string, next: string[]): Promise<ForwardTestOutcome> => {
     const at = now().toISOString();
     const state: ExistingNumberState = result === 'reached' ? 'forward_verified' : 'forward_pending';

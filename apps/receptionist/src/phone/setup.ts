@@ -202,7 +202,8 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
           if (numbers.placeTestCall === undefined) {
             return {
               ok: false as const,
-              reason: "this carrier's adapter cannot place a test call; call the old number from another phone instead",
+              reason:
+                "this carrier's adapter cannot place a test call, so a forward cannot be verified on it; port the number instead",
             };
           }
           const base = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
