@@ -74,6 +74,7 @@ import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
+import { WHERE_OPERATIONS } from './ops/where.js';
 import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
 
@@ -162,6 +163,7 @@ export const ALL_OPERATIONS = [
   linkedinMarkSentOperation,
   meetingsSyncOperation,
   ...HANDOVER_OPERATIONS,
+  ...WHERE_OPERATIONS,
 ] as const;
 
 export const operations = createOperationRegistry(ALL_OPERATIONS);

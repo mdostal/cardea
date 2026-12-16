@@ -34,6 +34,13 @@ llm.openai-compatible.model: llama3.2
 #   embeddings: embeddings.openai-compatible
 stack: recommended
 
+# --- Where it runs: this-machine (the default) or own-server; a model hosted or local. ---
+# start_at_boot true installs a user service (where.service: systemd or podman).
+# own-server asks for where.ssh_host and leaves a move for you to approve at the terminal.
+# where.place: this-machine
+# where.start_at_boot: false
+# where.models: local
+
 # --- Screening: who is put through (separate several with ";"), and the greeting ---
 screening.fit_criteria: "A client with an active project; someone asking for a quote"
 screening.greeting: ""

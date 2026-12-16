@@ -40,32 +40,34 @@ export function reachesByPhone(answers: Answers): boolean {
   return answers[REACH_PHONE_KEY] === true;
 }
 
+// The phone comes first: fifteen of thirty simulated personas who chose to set up the phone left
+// "Answer a phone number?" on its preselected no when it was the second question (PANT-2702, f05).
 export const REACH_STEP: CoreWizardStep = {
   id: REACH_STEP_ID,
   title: 'How people reach it',
   help: [
-    'In the terminal, always: `cardea talk <slug>` is a typed conversation with this receptionist.',
-    'By voice in a browser on this machine: `cardea talk <slug> --voice`. The next steps ask for the speech',
-    'provider, its key and the local voice server. Transcript only, no audio; a forward there is simulated.',
-    'By phone: Cardea connects your carrier account, finds or buys a number and answers it. The next',
+    'By phone: Cardea connects your phone carrier account, finds or buys a number and answers it. The next',
     'steps ask for the account, the number and the public address the carrier reaches this machine at.',
+    'By voice in a browser on this machine, to try it out: `cardea talk <slug> --voice`. The next steps ask',
+    'for the speech provider, its key and the local voice server. Transcript only, no audio; a forward there is simulated.',
+    'Typing to it in the terminal always works: `cardea talk <slug>`.',
   ].join('\n'),
   fields: [
-    {
-      name: REACH_BROWSER_VOICE_KEY,
-      label: 'Talk to it by voice in a browser on this machine?',
-      kind: 'boolean',
-      required: true,
-      default: false,
-      labels: { yes: 'yes, set up browser voice', no: 'no' },
-    },
     {
       name: REACH_PHONE_KEY,
       label: 'Answer a phone number?',
       kind: 'boolean',
       required: true,
       default: false,
-      labels: { yes: 'yes, set up a phone number', no: 'no, terminal only for now' },
+      labels: { yes: 'yes, set up a phone number', no: 'not now' },
+    },
+    {
+      name: REACH_BROWSER_VOICE_KEY,
+      label: 'Also talk to it by voice in a browser on this machine?',
+      kind: 'boolean',
+      required: true,
+      default: false,
+      labels: { yes: 'yes, set up browser voice', no: 'no' },
     },
   ],
 };

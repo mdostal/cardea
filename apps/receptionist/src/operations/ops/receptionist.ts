@@ -24,7 +24,7 @@ export const receptionistAddOperation: Operation<typeof addInput, typeof addOutp
   surfaces: { cli: true, api: true, mcp: true },
   scopes: ['write'],
   mutates: true,
-  setup: plainSetup,
+  setup: { ...plainSetup, wizard: 'add' },
   async handler(ctx, answers) {
     if (ctx.receptionists !== undefined) {
       const rows = await ctx.services.listReceptionists(ctx.home);

@@ -1,0 +1,537 @@
+{
+ "id": "p02",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 35,
+ "tokens": 33781,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "blocker",
+     "text": "I do not know what terminal, git, or npm run mean. I expected a normal setup program I could double-click on my Windows computer."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped when it asked for Node 24.15 and cloning a folder. I am an office manager using a web browser, so black terminal screens and coding lines are intimidating."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Physio Clinic",
+    "Short name for commands: example-physio-clinic",
+    "What it is for, in one line: Answer front desk line at lunch and after six for appointment messages"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out how to write the short name with dashes and lowercase letters."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: incoming-calls"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and reread because 'not now' was pre-selected, but taking phone calls at lunch and after six is the main reason I am setting this up."
+    },
+    {
+     "step": "reach",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not understand what a machine slug or terminal command means in the explanation text."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the text because I do not know what Plivo or Deepgram mean. I chose Twilio because it says it includes speech without needing extra services."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The text at the top mentions Plivo and Deepgram, which confused me because I already chose Twilio on the last page. I had to read it twice to make sure I didn't need to do anything with Plivo."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: skip"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "The screen says buying a number will be charged monthly. I have to check with the clinic owner before spending any money, so I cannot buy one right now."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just type in our clinic's existing phone number here rather than buy a new line or skip."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 1"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by 'Calls answered at once'. I wasn't sure if that meant how many calls Cardea can take at the same time or how many rings before it answers."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped at the Twilio Auth Token question because I wasn't sure if checking incoming calls costs extra money or if it was already set up."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "How the carrier reaches this machine: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause because I do not know if our clinic has an own_url or what cloudflared really means for safety. I followed the recommendation to keep cloudflared."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I am not sure what 'local model and memory' means in this context compared to built-in memory."
+    },
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I need to make sure using a hosted model won't violate patient privacy or cost extra money without asking the clinic owner first."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the explanation for 'own-server' to make sure it didn't mean a separate server box. Since this is running on the front desk reception PC, 'this-machine' is correct."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [
+    "Service: systemd"
+   ],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. I am leaving it on systemd since it says default."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Model: hosted"
+   ],
+   "notes": [
+    {
+     "step": "where.models",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the text carefully to make sure hosted models are fast enough for live calls."
+    }
+   ]
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what MCP, stdio, or Mnemosyne mean in these options."
+    },
+    {
+     "step": "adapters.memory",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to check if any of these cost money, but the recommended one says cost is none so I am keeping it."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check if using a hosted Google model costs money, but it says it's recommended and the lowest cost per call."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I want to make sure my clinic's exported calendar feed can actually be connected right here."
+    }
+   ]
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.ics-feed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see an option for my clinic software here since I selected ICS feed earlier. I left this on none because we do not use Cal.com or Calendly."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what Circleback is or why meeting notes would apply to a front desk reception line."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [
+    "Sales outreach tool: none"
+   ],
+   "notes": []
+  },
+  {
+   "step": "calendar.ics-feed.feed",
+   "title": "Calendar feed",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just paste the calendar link here in the web browser instead of being told to use the terminal."
+    },
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped setting up the calendar right now because the text says setup can go on without it."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: attendee"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the explanation carefully because I was not sure what 'invitations' meant for our clinic calendar feed."
+    }
+   ]
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused about why an email address is needed for meeting invites when we only use the front desk phone and an exported calendar file."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and check what meetings meant here since I only wanted Cardea to answer the front desk phone line."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause because it mentions the voice model is billed by the carrier per call-minute, and I am supposed to check with the clinic owner before spending money."
+    },
+    {
+     "step": "choice.stack",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what 'Embeddings' meant in this context, but since it said 'none recommended' I just left it alone."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"):",
+    "Greeting (Enter for the standard one):"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should type anything into the fit criteria field, but since I only want Cardea taking messages for lunch and after hours, leaving it blank so everyone leaves a message makes the most sense."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +1 202 555 0111"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out if I should leave this empty to take messages or put my phone number so urgent callers get through to me."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read the privacy section carefully because I am worried about keeping patient recordings saved anywhere."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to read the consent warning carefully because I am very concerned about patient privacy and recording rules."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "The review says calendar FEED_URL, Twilio SID, and Google API_KEY are 'not set', but I was never prompted to enter them."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what terms like systemd, cloudflared, slug, or adapters mean on this summary screen."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I need a place to paste our clinic's calendar link, and I couldn't find where to enter my Google API key or Twilio details so the phone and AI actually work.",
+  "confident": 3
+ }
+}

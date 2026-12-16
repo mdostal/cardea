@@ -14,7 +14,7 @@ it('S11.04 offers a skip prompt for each numbered choice after identity and type
   };
   const result = await collectAnswers({ registry: h.mechanism.registry, prompter, answers: {} });
   expect(result.ok).toBe(true);
-  expect(prompter.asked.slice(0, 5)).toEqual(['slug', 'brand', 'blurb', 'type', 'phone.skip']);
+  expect(prompter.asked.slice(0, 5)).toEqual(['brand', 'slug', 'blurb', 'type', 'phone.skip']);
   expect(prompter.shown.filter((line) => /^\d \/ 4/.test(line))).toEqual([
     '1 / 4 · Phone provider',
     '2 / 4 · Where it runs',

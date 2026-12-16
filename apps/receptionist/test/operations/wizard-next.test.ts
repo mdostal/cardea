@@ -96,6 +96,7 @@ interface NextReply {
       kind: string;
       default?: string | boolean;
       suggested?: string | boolean;
+      suggestedFrom?: string;
       silent?: boolean;
     }[];
   } | null;
@@ -270,5 +271,32 @@ describe('wizard.next (UI.74, UI.75)', () => {
         return statSync(path).isDirectory() ? files(path) : [path];
       });
     for (const file of files(home)) expect(readFileSync(file, 'utf8')).not.toContain(value);
+  });
+
+  it('suggests the short name from the name callers hear, clear of the receptionists that exist (PANT-2741)', async () => {
+    const slugOf = (reply: NextReply) => reply.next?.fields.find((field) => field.name === 'slug');
+    const services = wizardServices({ receptionists: ['example-tax-desk', 'example-tax-desk-2'] });
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services });
+
+    // Nothing typed yet: no suggestion, and the field says what it follows.
+    const empty = (await operations.invoke(ctx, 'wizard.next', { answers: {} })) as NextReply;
+    expect(slugOf(empty)).toMatchObject({ name: 'slug', suggestedFrom: 'brand' });
+    expect(slugOf(empty)?.suggested).toBeUndefined();
+
+    const named = (await operations.invoke(ctx, 'wizard.next', {
+      answers: { brand: 'Example Tax Desk' },
+    })) as NextReply;
+    expect(named.next?.id).toBe('identity');
+    expect(slugOf(named)?.suggested).toBe('example-tax-desk-3');
+
+    // A caller limited to some receptionists learns nothing of the others from the suggestion.
+    const limited = {
+      ...createOperationContext({ home: scratchHome(), via: 'api', services }),
+      receptionists: ['example-tax-desk'],
+    };
+    const reply = (await operations.invoke(limited, 'wizard.next', {
+      answers: { brand: 'Example Tax Desk' },
+    })) as NextReply;
+    expect(slugOf(reply)?.suggested).toBe('example-tax-desk-2');
   });
 });

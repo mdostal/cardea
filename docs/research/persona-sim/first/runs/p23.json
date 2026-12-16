@@ -1,0 +1,515 @@
+{
+ "id": "p23",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 29,
+ "tokens": 27551,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "blocker",
+     "text": "I stopped because these are code command lines that I do not know how to run on the clinic computer, and I am afraid of breaking something."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what prerequisites like Node, git, or npm mean for setting this up."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected a standard install button or normal setup screen instead of terminal commands and technical documentation."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-paws-vet",
+    "Brand: Example Paws Vet",
+    "Blurb: Overflow calls answered when both lines are busy"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I did not know what a slug meant here. I had to read the technical explanation above the box twice before guessing a short hyphenated name."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because the basic option said it only takes a message, but we need Cardea to answer overflow calls and handle callers."
+    },
+    {
+     "step": "type",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't sure what 'responding' meant in parenthesis next to full and basic."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if setting up phone lines right now was something my boss wanted me to do, but since we need overflow calls handled by phone, I decided to go ahead with setup."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "Question 2 was defaulted to 'no, terminal only for now', but I need Cardea to take phone calls for the clinic. I had to read the text carefully to make sure I picked the right option."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure which carrier to pick because I do not handle our phone bills. I switched to Twilio because the note says it includes speech and sounds simpler."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: skip"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because buying a number costs monthly money and I do not know if I am allowed to purchase one for the clinic."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I picked skip for now so I do not accidentally buy something or break anything before asking my boss."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 2"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure how many calls to put for maximum busy lines. I typed 2 because our clinic only has two phone lines."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what Twilio Auth Token means, so I left that setting on Yes as it was."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "Public address: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had no idea what 'wss' or 'reverse proxy' meant, so I just stuck with the option that said 'nothing to set up'."
+    },
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not understand what 're-binds your number' means for our phone line."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I clicked skip because choosing hosted or local AI models is not something I am allowed to decide for the clinic."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar adapter",
+   "given": [
+    "Adapter for calendar: calendar.ics-feed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking adapter",
+   "given": [
+    "Adapter for booking: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see an option for our clinic management software or just skip booking since we use an ICS feed for our calendar."
+    },
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I was afraid of picking Cal.com or Calendly because I know we do not use those software services at the clinic."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation adapter",
+   "given": [
+    "Adapter for translation: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.translation",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should turn this on, but I do not know if I am allowed to pick an AI model adapter so I left it off."
+    }
+   ]
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the notes_source adapter",
+   "given": [
+    "Adapter for notes_source: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what notes_source or Circleback mean for our clinic."
+    },
+    {
+     "step": "adapters.notes_source",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I left it on 'none' because I do not have permission to connect external services I do not recognize."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the outreach_check adapter",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.outreach_check",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I left this set to none because I don't know what outreach check or these sales campaign tools are, and I am afraid to break something by picking one."
+    },
+    {
+     "step": "adapters.outreach_check",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I didn't understand what adapter or outreach_check meant in this context."
+    }
+   ]
+  },
+  {
+   "step": "calendar.ics-feed.feed",
+   "title": "Calendar feed",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The box says secrets must be typed in a terminal and not in the browser, so I felt unsafe typing anything into this field."
+    },
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped entering the calendar link because the instruction says setup goes on without it and that it should be done in a terminal later."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [
+    "Events that are invitations: attendee"
+   ],
+   "notes": [
+    {
+     "step": "invitations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated because I am setting this up for the clinic, so I do not know if I am allowed to decide which calendar events count as invitations."
+    },
+    {
+     "step": "invitations",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected an option for a shared work calendar feed rather than just a single receptionist calendar or attendee emails."
+    }
+   ]
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": [
+    {
+     "step": "invite_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure if I should create a real email address for the clinic or if this was just asking what address the system should use."
+    }
+   ]
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused why it talks about joining meetings when I just wanted Cardea to answer busy phone lines."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "skipped",
+     "severity": "slowed",
+     "text": "I skipped giving the receptionist a character because I am not sure if my boss wants a specific persona or just a standard assistant."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was nervous seeing all these technical terms like speech runtimes and local storage. I was afraid I might pick something wrong and break the clinic setup."
+    },
+    {
+     "step": "choice.stack",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I didn't try to customize any pieces because I don't know what AI models we are supposed to use, so I just went with the recommended button."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure who I am allowed to let through for my boss, so I just copied the examples from the text to be safe."
+    },
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I left the greeting blank and hit Next because it says Enter or blank gives the standard greeting."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550199"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was nervous about putting the phone number in because I didn't want patients or caller ID to see a private line, but reading that callers and the AI never see it helped."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text mentions running commands at a terminal to change this later. I do not know how to use a terminal, so I felt nervous touching anything here and decided to leave it on 'no'."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was afraid to leave call recording on because it mentioned local rules and legal requirements, and I am not sure what my boss is allowed or wants to record."
+    }
+   ]
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was nervous about changing this setting because it mentioned being a protected and audited change. I decided to select 'do not record' to match what I did for call recordings earlier."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The summary lists technical technical terms like slug, adapters.channel, and storage.local that confuse me."
+    },
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I noticed Conversation model says not set because I skipped Where it runs, but I am worried it will not be able to talk without an AI model set up."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": true,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to see where I put in our clinic software's actual .ics web link for the calendar, but it just says FEED_URL not set.",
+  "confident": 6
+ }
+}

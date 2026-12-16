@@ -142,7 +142,8 @@ export function createLinePrompter(streams: { input: Readable; output: Writable 
       write(
         `${label(field)}: a protected value is typed at a terminal or named as a file in an answers file; this input is not a terminal.\n`,
       );
-      if (field.required) throw new WizardCancelled();
+      // A carrier key may wait (PANT-2743): the wizard asks next whether it is given later.
+      if (field.required && field.later === undefined) throw new WizardCancelled();
       write(`${inert(field.name)} is left empty.\n`);
       return undefined;
     },
@@ -206,11 +207,14 @@ export function createPrompter(streams: PromptStreams = {}): WizardPrompter {
       );
     },
     async askSecret(field) {
+      // A carrier key may be left empty (PANT-2743): the wizard asks next whether it is given later.
+      const mayWait = field.later !== undefined;
       const value = answered(
         await password({
           ...io,
-          message: label(field),
-          validate: (typed) => (field.required && (typed ?? '') === '' ? `${field.name} is required.` : undefined),
+          message: mayWait ? `${label(field)} ${inert('(Enter: give it later)')}` : label(field),
+          validate: (typed) =>
+            field.required && !mayWait && (typed ?? '') === '' ? `${field.name} is required.` : undefined,
         }),
       );
       return value === undefined || value === '' ? undefined : Secret.of(value);

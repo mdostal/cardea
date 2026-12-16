@@ -923,6 +923,36 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     input: { slug: 'studio' },
     output: { receptionist: 'studio', removed: true, next: 'cardea settings show studio' },
   },
+  'where.service.install': {
+    input: { kind: 'systemd' },
+    output: {
+      service: { kind: 'systemd', installed: true, enabled: true, active: true, starts_at_boot: true },
+      lines: [],
+      next: 'cardea status',
+    },
+  },
+  'where.service.remove': {
+    input: {},
+    output: { removed: true, lines: [] },
+  },
+  'where.move': {
+    input: { slug: 'studio', host: 'server.example.org' },
+    output: {
+      receptionist: 'studio',
+      host: 'server.example.org',
+      runtime: 'node',
+      service: { kind: 'systemd', installed: true, enabled: true, active: true, starts_at_boot: true },
+      answering: true,
+      operator_address: 'http://127.0.0.1:8752 on server.example.org',
+      reach: 'ssh -N -L 18752:127.0.0.1:8752 server.example.org',
+      secrets_to_enter: [],
+      lines: [],
+    },
+  },
+  'where.receive': {
+    input: { from: 'incoming/studio' },
+    output: { receptionist: 'studio', created: [], required_secrets: [], next: 'cardea doctor' },
+  },
 };
 
 describe('control/audit-via (B6b.10)', () => {

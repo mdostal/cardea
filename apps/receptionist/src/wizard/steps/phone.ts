@@ -120,19 +120,22 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = {
 export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   id: PUBLIC_ADDRESS_STEP_ID,
   title: 'Public address',
+  // In plain words first; the technical names follow in brackets (PANT-2702, f06: fourteen of thirty
+  // simulated personas stopped at "https", "wss" and "reverse proxy").
   help: [
-    'The phone carrier has to reach Cardea over the internet (https and wss), and this machine has no',
-    'public address of its own. Choose one of:',
-    '  cloudflared  Cardea starts a Cloudflare quick tunnel with the service: no account, nothing to set',
-    '               up. Its address is new each time Cardea starts, so Cardea re-binds your number on',
-    '               every start. Quick tunnels carry no uptime guarantee.',
-    '  own_url      An https address of your own that already forwards to this machine (a reverse proxy).',
-    '               It stays the same across restarts.',
+    'Your phone carrier has to reach Cardea over the internet, and this machine has no public internet',
+    'address of its own. Choose how the carrier reaches it:',
+    '  cloudflared  The easy choice. Cardea opens a free temporary link through Cloudflare each time it',
+    '               starts: no account, nothing to set up. The link changes at every start and Cardea',
+    '               points your number at the new one. Cloudflare does not promise it is always up.',
+    '  own_url      A web address of yours that already leads to this machine. Whoever runs your',
+    '               network can tell you if you have one. It stays the same across restarts.',
+    'Not sure? Keep cloudflared.',
   ].join('\n'),
   fields: [
     {
       name: PUBLIC_PROVIDER_KEY,
-      label: 'Public address',
+      label: 'How the carrier reaches this machine',
       kind: 'choice',
       required: true,
       choices: TUNNEL_PROVIDER_IDS,

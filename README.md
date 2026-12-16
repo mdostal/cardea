@@ -6,6 +6,8 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 Prerequisites: **Node 24.15 or newer** and **git**.
 
+Open a terminal in the folder you cloned Cardea into and run these lines. They build Cardea, set up an example receptionist from a ready-made answers file, check it, and hold one typed test conversation with it. Nothing is bought and no key is needed.
+
 ```sh
 npm ci --ignore-scripts && npm run build
 cardea() { npm run -s cardea -- "$@"; }
@@ -15,7 +17,9 @@ cardea doctor
 cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
 ```
 
-For an interactive setup with your own model key and phone number, run `cardea setup` (or `cardea init`) without `--answers` and follow [`docs/first-receptionist.md`](docs/first-receptionist.md).
+To set up your own receptionist, run `cardea setup` (or `cardea init`) without `--answers`. It asks one question at a time and, where it needs a key or a phone number, says where to get it. [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it.
+
+## The original vision
 
 The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
 
@@ -116,7 +120,7 @@ On a Node older than 24.15 the `cardea` command stops at once with "Cardea needs
 
 [`docs/first-receptionist.md`](docs/first-receptionist.md) is the operator guide: one run of the wizard to a receptionist you can talk to by typing and call on a real phone number, what each path records, and the known limits. [`docs/first-meeting.md`](docs/first-meeting.md) goes on from there to the first meeting it joins from a calendar invitation. To let people write to it as well, connect a text channel with `cardea channels connect <slug> channel.telegram` (or `channel.slack`, `channel.discord`): [the short path](docs/first-receptionist.md#5-add-a-text-channel).
 
-`cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the slug, the brand callers hear and a one-line blurb); press Enter through the rest. `cardea receptionist add <slug>` runs the same wizard for another receptionist and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
+`cardea init` is the setup wizard: it creates the instance home, the registry, the operator token and the first receptionist. Three answers set it up (the name callers hear, a short name for commands that is filled in from that name, and a one-line blurb); press Enter through the rest. `cardea receptionist add` runs the same wizard for another receptionist, suggesting a short name no other receptionist uses, and `cardea receptionist list` lists them. Run them after the Quickstart build, with the instance home outside any git repository:
 
 ```sh
 export CARDEA_HOME="$(mktemp -d)"
@@ -220,6 +224,10 @@ cardea doctor --json                             # the same as a JSON array; exi
 What it checks: the Node version; that this Node's SQLite has FTS5 (a `warn` without it) and enforces foreign keys; that the home exists, is initialised, is writable and is outside any git work tree; the modes of every `.db`, `.db-wal`, `.db-shm` and `secrets.env` in the home and in each receptionist directory; that the operator port (and the public port, when the public listener is on) is free; that every registry entry has its directory and every receptionist directory has its registry entry; the listener settings; whether the repository hooks are installed when Cardea runs from a checkout; and each receptionist's adapter checks.
 
 Loose modes block: a database, journal or `secrets.env` that group or other can read (anything other than `0600`) is a `fail`, never a `warn`, and the fix is the `chmod 600` command for that file. A port in use is a `fail` naming `CARDEA_PORT` or `CARDEA_PUBLIC_PORT`. `CARDEA_HOST=0.0.0.0` outside a container (without `CARDEA_IN_CONTAINER=1`) is a `warn`; any other non-loopback bind is a `note` that the port must never be published to the internet. When the public listener is on, `CARDEA_PUBLIC_BASE_URL` must be a plain `https` URL: unset is a `warn`, and a value that is not `https` or holds a user name, password, query or fragment is a `fail`. `doctor` never prints that value, a secret or the operator token. Each check runs on its own, so one failure never hides another; a check that cannot run is a `fail` naming it.
+
+## Where it runs
+
+Cardea runs on this machine by default. Setup can also install a user service so it starts at boot (systemd or Podman, no root), move a receptionist to a server of yours over SSH once you approve it at the terminal (settings cross, secrets never do), and point the model at a local OpenAI-compatible server with a check call that warns when it is too slow for calls. `cardea where show` prints the current state. See [docs/where-it-runs.md](docs/where-it-runs.md).
 
 ## Container
 

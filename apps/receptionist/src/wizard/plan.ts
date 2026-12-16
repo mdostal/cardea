@@ -9,12 +9,14 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
-import { STACK_ASK_ORDER } from '../adapters/stack.js';
+import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
+import { keyMayWait } from '../phone/carrier-keys.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
+import { choiceWords } from './choice-words.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
@@ -31,10 +33,12 @@ import {
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   choiceHeader,
-  IDENTITY_STEP,
+  identityStep,
+  laterCommand,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   REVIEW_STEP,
+  SECRET_LATER,
   SETUP_CHOICES,
   type SetupChoice,
   setupGroup,
@@ -68,6 +72,7 @@ import {
   withCurrent,
 } from './steps/stack.js';
 import { needsStorageFolder, STORAGE_ADAPTER_CHOICES, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
+import { preferLocalModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -82,10 +87,22 @@ export interface PlanField extends WizardField {
   default?: string | boolean;
   /** Preselected at the prompt only. A scripted run never takes it: the field must be answered. */
   suggested?: string | boolean;
+  /**
+   * The field of the same step that `suggested` is made from. A front end that shows both at once asks
+   * for the suggestion again when that answer changes, and fills this field while the person has not
+   * changed it; the terminal asks the two in order, so the suggestion is ready when this one is asked.
+   */
+  suggestedFrom?: string;
   /** Never asked at the prompt; it takes its default unless an answers document sets it. */
   silent?: boolean;
   /** How the two answers of a `boolean` field read at the prompt. */
   labels?: { yes: string; no: string };
+  /**
+   * Set on a required carrier key that may be given after setup (PANT-2743): the capability whose
+   * `cardea settings wizard <slug> <capability>` run takes it. Until it is given, the receptionist
+   * answers no phone calls.
+   */
+  later?: string;
 }
 
 /** A step the application defines itself (identity, type, recording, review, apply, verify). */
@@ -176,6 +193,8 @@ export const NO_ADAPTER = 'none';
  */
 export const SECRET_PROVIDED = '[provided]';
 
+export { laterCommand, SECRET_LATER };
+
 /** The key of the adapter choice of one capability. */
 export function adapterChoiceKey(capability: string): string {
   return `adapters.${capability}`;
@@ -222,6 +241,7 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
       const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
+      if (field.kind === 'secret' && field.required && keyMayWait(adapter)) copy.later = adapter.capability;
       return copy;
     }),
   };
@@ -269,9 +289,10 @@ function choiceStep(
   context: { answers: Answers; current?: TypePreset['current'] } = { answers: {} },
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
+  const words = choiceWords(ask.capability);
   const field: PlanField = {
     name: adapterChoiceKey(ask.capability),
-    label: `Adapter for ${ask.capability}`,
+    label: words.known ? words.name : `Adapter for ${ask.capability}`,
     kind: 'choice',
     required: true,
     choices: ask.required ? ids : [...ids, NO_ADAPTER],
@@ -303,11 +324,23 @@ function choiceStep(
     )
     .join('\n');
   const key = adapterChoiceKey(ask.capability);
+  // What the piece is for, the recommended one with why, and that an optional piece may stay unset,
+  // before the list of adapters (PANT-2702, f08, f09, f11, f17).
+  const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
+  const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
+  const lead = [
+    ...(words.purpose === '' ? [] : [words.purpose]),
+    ...(recommended !== null && ids.includes(recommended)
+      ? [`Not sure? ${recommended} is recommended${why === undefined ? '.' : `: ${why}`}`]
+      : []),
+    ...(ask.required || !words.known ? [] : [`Optional: leave it on ${NO_ADAPTER} if you do not need it.`]),
+    ...(extraHelp ? [extraHelp] : []),
+  ];
   return {
     view: {
       id: key,
-      title: `Choose the ${ask.capability} adapter`,
-      help: extraHelp ? `${extraHelp}\n${adapterLines}` : adapterLines,
+      title: words.known ? `Choose the ${words.name.toLowerCase()}` : `Choose the ${ask.capability} adapter`,
+      help: [...lead, adapterLines].join('\n'),
       fields: [field],
     },
     // An incompatible pair is refused naming the reason; the answer before it stands.
@@ -383,6 +416,8 @@ function storageStep(answers: Answers): CoreWizardStep {
 export interface WizardPlanOptions {
   /** When true, a running Mnemosyne server was detected on this machine and is suggested first (M6-08). */
   readonly mnemosyneRunning?: boolean;
+  /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
+  readonly takenSlugs?: readonly string[];
 }
 
 function resolve(
@@ -575,7 +610,7 @@ function resolve(
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(EXISTING_NUMBERS_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
-    where: details(groups.where),
+    where: [...whereSteps(answers).map(coreStep), ...details(groups.where)],
     integrations: details(groups.integrations),
     [CHARACTER_CAPABILITY]: [
       ...details(groups[CHARACTER_CAPABILITY]),
@@ -589,6 +624,10 @@ function resolve(
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
     ],
   };
+  preferLocalModel(
+    sections.where.map((step) => step.view),
+    answers,
+  );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
     const header = coreStep(choiceHeader(choice));
     header.view.skipField = `${choice.id}.skip`;
@@ -616,7 +655,7 @@ function resolve(
   for (const step of stackSection) step.view.choiceIndex = SETUP_CHOICES.length;
   return {
     steps: [
-      coreStep(IDENTITY_STEP),
+      coreStep(identityStep(answers, opts?.takenSlugs)),
       coreStep(TYPE_STEP),
       ...choices,
       coreStep(ROOM_SOUND_STEP),
@@ -648,7 +687,7 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
   }
   switch (field.kind) {
     case 'secret':
-      return value === SECRET_PROVIDED
+      return value === SECRET_PROVIDED || (value === SECRET_LATER && field.later !== undefined)
         ? undefined
         : `${field.name} is a protected value: type it at the prompt or name a file holding it as ${field.name}_FILE in an answers file. It is never given inline.`;
     case 'boolean':
