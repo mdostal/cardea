@@ -45,12 +45,12 @@ it('S11.26 choose each piece: LiveKit voice and a local model are set after thei
 
   for (const line of [
     'How it is built: chosen piece by piece',
-    'Voice · Voice runtime: voice_runtime.livekit (chosen; recommended: none)',
+    'Voice · Voice runtime: LiveKit voice (local) (chosen; recommended: none)',
     'Voice · Text to speech: none (recommended)',
-    'Thinking · Conversation model: llm.openai-compatible (chosen; recommended: llm.google)',
-    'Remembering · Memory: memory.builtin (recommended)',
+    'Thinking · Conversation model: OpenAI-compatible endpoint (chosen; recommended: Google)',
+    'Remembering · Memory: Built-in memory (recommended)',
     'Remembering · Embeddings: none (recommended)',
-    'Storing · Storage: storage.local (recommended)',
+    'Storing · Storage: This machine (local home folder) (recommended)',
   ]) {
     expect(prompter.shown).toContain(line);
   }
