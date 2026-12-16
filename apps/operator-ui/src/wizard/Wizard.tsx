@@ -50,6 +50,9 @@ function answered(step: WizardStepView, answers: WizardAnswers, skip: boolean): 
   return step.skipField ? { ...answers, [step.skipField]: skip } : withEmpties(step, answers);
 }
 
+/** How long typing rests before a suggestion made from it is asked for again. */
+export const SUGGEST_DELAY_MS = 250;
+
 /** "Skip to review" passes at most this many steps; a plan is far shorter. */
 const MAX_SKIPPED_STEPS = 60;
 
@@ -67,6 +70,11 @@ export function Wizard({ slug, capability }: WizardProps) {
   const [failed, setFailed] = useState<string | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  /** The value each following field was last filled with: while it still holds that, the person has not changed it. */
+  const filled = useRef<Record<string, string>>({});
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Only the newest suggestion is used; an older reply arriving late is dropped. */
+  const suggestTicket = useRef(0);
 
   const ask = useCallback(
     async (given: WizardAnswers) => {
@@ -103,6 +111,51 @@ export function Wizard({ slug, capability }: WizardProps) {
     };
   }, [ask, show]);
 
+  useEffect(() => () => clearTimeout(suggestTimer.current), []);
+
+  /**
+   * A field whose suggestion is made from another (the short name from the name callers hear,
+   * PANT-2741) follows that one as the person types, until they change it themselves. The plan makes
+   * the suggestion: the step is asked for again without the following field, after typing rests.
+   */
+  const follow = (step: WizardStepView, name: string, given: WizardAnswers) => {
+    const followers = step.fields.filter((field) => field.suggestedFrom === name).map((field) => field.name);
+    if (followers.length === 0) return;
+    clearTimeout(suggestTimer.current);
+    suggestTimer.current = setTimeout(() => {
+      const ticket = ++suggestTicket.current;
+      const without = Object.fromEntries(Object.entries(given).filter(([key]) => !followers.includes(key)));
+      ask(without).then(
+        (data) => {
+          if (ticket !== suggestTicket.current || data.next?.id !== step.id) return;
+          const current = answersRef.current;
+          const updates: WizardAnswers = {};
+          for (const follower of followers) {
+            const now = current[follower];
+            if (now !== undefined && now !== '' && now !== filled.current[follower]) continue;
+            const suggested = data.next.fields.find((field) => field.name === follower)?.suggested;
+            const value = typeof suggested === 'string' ? suggested : '';
+            filled.current[follower] = value;
+            updates[follower] = value;
+          }
+          if (Object.keys(updates).length > 0) setAnswers((latest) => ({ ...latest, ...updates }));
+        },
+        () => {},
+      );
+    }, SUGGEST_DELAY_MS);
+  };
+
+  /** Leaving a step drops a suggestion still on its way: it was made for the step left behind. */
+  const stopFollowing = () => {
+    clearTimeout(suggestTimer.current);
+    suggestTicket.current += 1;
+  };
+
+  const change = (name: string, value: string | boolean) => {
+    setAnswers((current) => ({ ...current, [name]: value }));
+    if (shown !== null) follow(shown, name, { ...answersRef.current, [name]: value });
+  };
+
   /** Asks again with the same answers: only whether protected values are held can have changed. */
   const refresh = useCallback(() => {
     ask(answersRef.current).then(
@@ -113,6 +166,7 @@ export function Wizard({ slug, capability }: WizardProps) {
 
   const next = async (skip = false) => {
     if (shown === null || !plan) return;
+    stopFollowing();
     const given = answered(shown, answers, skip);
     setBusy(true);
     setFailed(null);
@@ -143,6 +197,7 @@ export function Wizard({ slug, capability }: WizardProps) {
    */
   const toReview = async () => {
     if (shown === null || !plan) return;
+    stopFollowing();
     setBusy(true);
     setFailed(null);
     const passed: typeof history = [];
@@ -188,6 +243,7 @@ export function Wizard({ slug, capability }: WizardProps) {
   const back = () => {
     const previous = history.at(-1);
     if (previous === undefined) return;
+    stopFollowing();
     setHistory((steps) => steps.slice(0, -1));
     setProblems([]);
     // Restore the draft at this step so skipping after Back drops abandoned branch answers.
@@ -243,7 +299,7 @@ export function Wizard({ slug, capability }: WizardProps) {
         <StepForm
           step={shown}
           answers={answers}
-          onChange={(name, value) => setAnswers((current) => ({ ...current, [name]: value }))}
+          onChange={change}
           problems={problems}
           protectedValues={plan.protected_values}
           refresh={refresh}

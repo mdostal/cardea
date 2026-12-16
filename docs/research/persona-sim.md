@@ -67,7 +67,7 @@ Where the 25 personas who reached the review expected each of the five choices (
 | f17 | fixed | The same change, for the meeting notes service. | same file |
 | f34 | fixed | The type step says in plain words that the receptionist replies to nobody on its own until the operator switches that on. | same file |
 | f02 | partly | Each type says what it does and when to choose it. Personas now pick the type they need; most still note that the basic type is preselected (see below). | same file |
-| f03 | partly | The name callers hear comes first, then "Short name for commands" with an example; the word "slug" is gone from the browser. Personas now stop to turn their name into lowercase with dashes (see below). | same file |
+| f03 | fixed (PANT-2741) | The name callers hear comes first, then "Short name for commands"; the word "slug" is gone from the browser. The short name is now filled in from the name as it is typed (browser) or preselected once it is typed (terminal), avoids the receptionists that exist, and says in plain words what it is for. See "f03, second pass" below. | `apps/receptionist/test/wizard/short-name.test.ts`, `apps/operator-ui/test/wizard/short-name.test.tsx` |
 | f05 | not fixed | The phone question now comes first and its no reads "not now"; the rerun shows that the preselected no is the problem (see below). | same file |
 | f06 | not fixed | The public address is explained in plain words and names cloudflared as the easy choice; the option names themselves remain (see below). | same file |
 | f09, f11 | not fixed | The model and memory steps now lead with the recommended adapter; personas still read raw ids and adapter jargon in the options (see below). | same file |
@@ -94,6 +94,20 @@ Why the rest did not move, from the rerun's own notes:
 - **f03 moved from the word to the work.** Nobody asked what a slug is any more; they stopped to type their business name again in lowercase with dashes. Suggesting the short name from the name needs the identity step split in two.
 - **f06, f09, f11 are the option names.** The browser shows each option as its raw id (`cloudflared`, `own_url`, `llm.google`, `memory.mcp`), and the adapters' own summaries name MCP, stdio and Mnemosyne. The help around them is now plain; the options are not. That needs display labels for choices, in the plan and the operator UI.
 
+### f03, second pass (PANT-2741)
+
+The 19 personas behind f03 (18 browser, 1 terminal) were rerun twice on `gemini-3.5-flash` with `--rerun docs/research/persona-sim/first --findings f03`. The runner's browser screen now behaves as the operator UI does: a short-name box the persona leaves alone follows the name it typed.
+
+| Finding | First run | First rerun (PANT-2702) | Suggested, help quoting a command | Suggested, plain help |
+|---|---|---|---|---|
+| f03 on the identity screen | 19 of 19 | 19 of 19 | 1 of 19 | 0 of 19 |
+
+- **The suggestion took away the work.** In the second pass 11 of 19 left the box to the suggestion; the other 8 (the terminal persona among them) gave exactly the short name the suggestion makes, and none was refused at this step.
+- **The first help text added a new stop.** It named the command `cardea settings wizard <short name>`, and 13 of 19 noted terminal jargon on a browser page. The help now says only that Cardea uses the short name to tell receptionists apart in its settings and files, and that most people keep it.
+- **What is left is the simulation, mostly.** In the second pass 11 of 19 still mention the short name, nearly all to say they checked whether it fills in by itself: a simulated persona sees each screen once, before typing, so it cannot watch the box fill. Two found "commands" and "folders" unclear or worried that changing it might break something. The terminal persona still reads "slug", because the terminal prompt prints each field's key beside its label (`Short name for commands (slug)`).
+- Runs that ended, unrelated to this step: three browser personas at the Google Calendar client screen, one terminal persona at a model key it did not have (findings 7 and 8 below).
+- Cost: 665 calls and 616336 tokens, then 627 calls and 581685 tokens. Raw output of the second pass: `docs/research/persona-sim/rerun-f03/`.
+
 ## Remaining findings, to be filed
 
 Ranked by the personas behind them in the first run. Related findings are merged into one ticket.
@@ -104,7 +118,7 @@ Ranked by the personas behind them in the first run. Related findings are merged
 | 2 | Show options by a plain label, not their raw id, in the browser and the terminal (`cloudflared`, `llm.google`, `memory.mcp`, `channel.phone-twilio`, …). Plan and operator UI. | f06, f09, f11, f27, f35 | 14 |
 | 3 | Operator decision: after "Set up now" on Phone provider, preselect "yes, set up a phone number"; this changes B6.6. | f05 | 15 |
 | 4 | Operator decision: the preselected type is the basic one, while most personas want screening (`full`). | f02 | 19 (17 in the rerun) |
-| 5 | Suggest the short name from the name callers hear (split the identity step, or fill the short name when left empty). | f03 | 19 |
+| 5 | ~~Suggest the short name from the name callers hear.~~ Done in PANT-2741, see above. | f03 | 19 |
 | 6 | Review in plain words: labels instead of field names, and for each key shown as "not set", when and how it is typed. | f10, f29 | 12 (3 blocked) |
 | 7 | The terminal cannot leave a required carrier key for later; three terminal personas left the wizard. Let it wait until after apply, as the browser does. | runs that ended | 3 |
 | 8 | The Google Calendar step needs a Google Cloud client nobody had; say so before it is chosen and offer going back to another calendar. Four browser personas could not get past it. | runs that ended, refusals | 4 |

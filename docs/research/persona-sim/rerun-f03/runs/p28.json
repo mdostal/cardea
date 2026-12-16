@@ -1,0 +1,449 @@
+{
+ "id": "p28",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 33,
+ "tokens": 29858,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I am not sure what 'npm ci' or terminal commands mean here since I expected a web interface."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read closely to see if I should run the example lines or skip to setting up my own receptionist."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Line Studio",
+    "What it is for, in one line: Screen the studio line and note site-visit requests"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused at the short name question to make sure it auto-filled correctly from the business name."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I almost left it on incoming-calls because it said to choose that to start simply. But the full description specifically mentioned screening calls, which is what I need."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to pause because 'not now' was pre-selected even though I specifically chose to set up a phone provider in the previous step."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the small note about Plivo sending audio to Deepgram versus Twilio including speech. Twilio sounded like a simpler all-in-one option."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": []
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the mention of 'phone.buy to first_match' and writing a script. I just want to pick a number from a list later."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and figure out if this meant my personal mobile or the studio line, so I just typed our studio office line."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not sure what '--how port' meant in this context without reading carefully."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by the red error message about international format because '[number removed]' was filled in by default or placeholder. I deleted it to leave it empty so I can move on."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "How the carrier reaches this machine: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what cloudflared means or how a public address works on our network server."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The title mentions choosing a hosted or local model, but I want to use my own server in the studio. I wasn't completely sure if 'local' meant our server or something else."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: own-server"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the descriptions to decide if our office server counted as 'own-server' or if this computer was fine."
+    }
+   ]
+  },
+  {
+   "step": "where.ssh_host",
+   "title": "Your server",
+   "given": [
+    "SSH host: user@example.com"
+   ],
+   "notes": [
+    {
+     "step": "where.ssh_host",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not completely sure what to enter here, so I just typed user@example.com based on the prompt example."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [
+    "Memory: memory.builtin"
+   ],
+   "notes": [
+    {
+     "step": "adapters.memory",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what MCP, stdio, or Mnemosyne mean here. I just stayed with the recommended option."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to check the options to find the recommended Google one since I want a hosted model."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for Outlook or Microsoft Calendar in the list, but it is not listed here."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see Outlook booking or a general calendar scheduling option here since I use Outlook. Neither Cal.com nor Calendly is what I use."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped this step because it said it is optional and can be added later, and I do not have a character made in another tool."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to write my own criteria or use the example text, so I just typed the examples listed in the instructions."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550144"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to type the + symbol or spaces because the example text showed no spaces."
+    }
+   ]
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page says I can't turn this on from the browser setup, but there is still a yes/no option right below it."
+    },
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't sure what a 'slug' meant in the command example given in the text."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I set up calendar integration earlier expecting Outlook, but the summary shows adapters.calendar is none."
+    },
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "The summary lists missing API keys for Twilio and Google that I was never asked to enter during setup."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I expected to see Outlook connected under integrations, but it says adapters.calendar: none. I also do not see my Twilio credentials or Google API key filled in, and there is no mention of taking site-visit requests.",
+  "confident": 3
+ }
+}

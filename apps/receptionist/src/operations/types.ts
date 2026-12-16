@@ -867,9 +867,11 @@ export interface OperationSetup {
   input(answers: Answers): Record<string, unknown>;
   /**
    * `capability` for an operation that reconfigures one capability of an existing receptionist:
-   * the answers then hold `slug` and `capability` beside that capability's own answers. Absent for setup.
+   * the answers then hold `slug` and `capability` beside that capability's own answers. `add` for one
+   * that adds a receptionist to a home that may hold others: the short name it suggests avoids theirs.
+   * Absent for `init`, which sets up the first one.
    */
-  wizard?: 'capability';
+  wizard?: 'capability' | 'add';
 }
 
 /**

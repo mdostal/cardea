@@ -1,0 +1,400 @@
+{
+ "id": "p21",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 30,
+ "tokens": 22618,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I hesitated before running commands blindly because I want to make sure I run interactive setup instead of loading the example studio configuration."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected explicit details right away about what telemetry or data is sent out during installation and testing."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Ledger Accounts",
+    "Short name for commands: example-ledger-accounts",
+    "What it is for, in one line: Professional accounting firm client phone screening and reception"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure the suggested slug match my business name. Since example-ledger-accounts fits Example Ledger Accounts, accepting the default makes sense."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to think about what this blurb is actually used for before typing. I want to make sure it doesn't send anything weird to external services."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because the default option was incoming-calls, but the description explicitly said to choose 'full' if I want it to screen calls."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes",
+    "Also talk to it by voice in a browser on this machine?: no"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because I want to make sure I don't accidentally buy a new number or expose my machine before knowing what public address is required."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The default is Plivo, but it mentions streaming audio to a third party (Deepgram). I don't want audio routed to extra services unnecessarily, so I chose Twilio since it handles speech directly."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and verify why Plivo was being mentioned here when I selected Twilio in the previous step. I wanted to make sure this setting applied to my Twilio setup before accepting it."
+    },
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and evaluate if letting callers talk over the AI would cause recorded audio or misread commands to be sent off to OpenAI. I decided yes is acceptable for natural call flow, but the internal code name in parentheses makes it sound overly technical."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.account",
+   "title": "Twilio account",
+   "given": [
+    "Account SID: typed",
+    "Auth Token: typed"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.account",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to carefully check where the Account SID is stored and confirm it stays local since my privacy needs are high."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: skip",
+    "Country (two letters, like US): US",
+    "Area code (optional): 202"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not want to automatically trigger a paid purchase or search via Twilio right now without seeing explicit pricing details first."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I chose skip for now so I can verify carrier costs and permissions before buying a number through the CLI."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to confirm if entering US matches my country requirement for Twilio before accepting the default."
+    },
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to consider whether leaving the area code blank would assign a random location, so I decided to type a specific one."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Ask me to press 1 before a caller is connected: yes",
+    "Calls answered at once (default 3); the next caller hears busy: 1",
+    "Check incoming calls with the Twilio Auth Token already entered for the number: yes"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the long explanation carefully to understand how the carrier interacts with my actual voicemail before accepting this setting."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The default is 3, but I hesitated because I don't want multiple clients being handled simultaneously if I can't track what the AI is telling them. Lowering it to 1 keeps things strict and predictable."
+    },
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I had to stop and parse the technical variable name in parentheses. It takes a second to be sure it just means using the same account token I just entered."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "How the carrier reaches this machine: cloudflared",
+    "Your https address (own_url only):"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because Cloudflare opens a tunnel through a third party and the link changes every time. I want to check if my data or traffic is inspected by Cloudflare, but there are no details on data encryption or terms here."
+    },
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not understand what 'own_url only' means in this context. It is not clear whether leaving it blank will generate one automatically or break the cloudflared connection."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt asks about model and memory, but I don't see separate options to specify OpenAI versus local yet. I hesitated because pressing enter defaults to setting it up now without showing me what the default model configuration is."
+    },
+    {
+     "step": "choice.where",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see a explicit list of supported hosted providers, like OpenAI, before deciding whether to skip or set up now."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I double checked whether to type 'skip for now' explicitly or just press enter, since I do not use a calendar."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.character",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to make sure a 'character' wasn't required for basic operation or sending data to third parties. Since I don't have one prepared from another tool, I'm opting to skip it."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "Use the recommended set?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I refused to press Enter for the recommended set because the conversation model and memory are listed as 'not set'. I need to choose each piece manually to know what AI models are being used and where data goes."
+    }
+   ]
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.openai"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt defaults to llm.google even though the intro paragraph suggests Google as a general recommendation. I had to carefully read each option to ensure selecting OpenAI matched my goal."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai.model",
+   "title": "OpenAI model",
+   "given": [
+    "Model: gpt-5.4-mini"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai.model",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused to weigh whether the faster model would sacrifice reasoning accuracy for my client screening, but the text explicitly recommended it for live call speed."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai.api_key",
+   "title": "OpenAI API key",
+   "given": [
+    "API key: left empty",
+    "API key: left empty",
+    "API key: left empty"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai.api_key",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not have an API key ready to paste right now because I need to log into OpenAI and generate a fresh one specifically for this setup."
+    },
+    {
+     "step": "llm.openai.api_key",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wondered what exact local file path 'this receptionist's secrets' refers to, as I want to inspect how it is secured on my laptop."
+    },
+    {
+     "step": "llm.openai.api_key",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I do not want to paste an API key into a prompt that hides my typing without showing me where or how it is stored locally first."
+    },
+    {
+     "step": "llm.openai.api_key",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I tried leaving this blank twice before because I do not like pasting sensitive API keys into terminal prompts without knowing how they are stored."
+    },
+    {
+     "step": "llm.openai.api_key",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected an option to read the key from an environment variable or local config file instead of typing it directly here."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "llm.openai.api_key",
+   "try": 1,
+   "problems": [
+    "llm.openai.API_KEY is required (API key)."
+   ]
+  },
+  {
+   "step": "llm.openai.api_key",
+   "try": 2,
+   "problems": [
+    "llm.openai.API_KEY is required (API key)."
+   ]
+  },
+  {
+   "step": "llm.openai.api_key",
+   "try": 3,
+   "problems": [
+    "llm.openai.API_KEY is required (API key)."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "llm.openai.api_key",
+   "problems": [
+    "llm.openai.API_KEY is required (API key)."
+   ]
+  }
+ ],
+ "ended": "left the wizard at OpenAI API key"
+}

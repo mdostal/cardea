@@ -128,6 +128,8 @@ export interface WizardFieldView {
   help?: string;
   default?: string | boolean;
   suggested?: string | boolean;
+  /** The field of the same step `suggested` is made from: the wizard asks again when its answer changes. */
+  suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
 }

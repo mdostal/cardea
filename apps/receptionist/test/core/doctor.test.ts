@@ -369,7 +369,8 @@ const missing = {
   adapter: 'numbers.alpha',
   level: 'fail',
   message: 'numbers.alpha: required secret missing: ACCOUNT_KEY',
-  fix: 'Run the setup wizard for studio and enter ACCOUNT_KEY at the numbers.alpha step; it is kept in secrets.env in the Cardea home.',
+  // The exact command that gives it, and what a missing carrier key blocks (PANT-2743).
+  fix: 'Give ACCOUNT_KEY at a terminal: cardea settings wizard studio numbers; it is kept in secrets.env in the Cardea home. Until it is given, studio answers no phone calls; then finish the phone with cardea settings wizard studio phone.',
 };
 
 describe('R0.5 doctor: required secrets (B6.17)', () => {

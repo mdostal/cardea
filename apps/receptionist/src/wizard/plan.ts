@@ -13,6 +13,7 @@ import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
+import { keyMayWait } from '../phone/carrier-keys.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
 import { choiceWords } from './choice-words.js';
@@ -32,10 +33,12 @@ import {
   CALENDAR_CAPABILITY,
   CHANNEL_CAPABILITY,
   choiceHeader,
-  IDENTITY_STEP,
+  identityStep,
+  laterCommand,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   REVIEW_STEP,
+  SECRET_LATER,
   SETUP_CHOICES,
   type SetupChoice,
   setupGroup,
@@ -83,10 +86,22 @@ export interface PlanField extends WizardField {
   default?: string | boolean;
   /** Preselected at the prompt only. A scripted run never takes it: the field must be answered. */
   suggested?: string | boolean;
+  /**
+   * The field of the same step that `suggested` is made from. A front end that shows both at once asks
+   * for the suggestion again when that answer changes, and fills this field while the person has not
+   * changed it; the terminal asks the two in order, so the suggestion is ready when this one is asked.
+   */
+  suggestedFrom?: string;
   /** Never asked at the prompt; it takes its default unless an answers document sets it. */
   silent?: boolean;
   /** How the two answers of a `boolean` field read at the prompt. */
   labels?: { yes: string; no: string };
+  /**
+   * Set on a required carrier key that may be given after setup (PANT-2743): the capability whose
+   * `cardea settings wizard <slug> <capability>` run takes it. Until it is given, the receptionist
+   * answers no phone calls.
+   */
+  later?: string;
 }
 
 /** A step the application defines itself (identity, type, recording, review, apply, verify). */
@@ -177,6 +192,8 @@ export const NO_ADAPTER = 'none';
  */
 export const SECRET_PROVIDED = '[provided]';
 
+export { laterCommand, SECRET_LATER };
+
 /** The key of the adapter choice of one capability. */
 export function adapterChoiceKey(capability: string): string {
   return `adapters.${capability}`;
@@ -223,6 +240,7 @@ function adapterStep(adapter: AdapterDescriptor<string>, step: WizardStep): Reso
       const preset = ADAPTER_FIELD_DEFAULTS[adapter.id]?.[field.name];
       if (preset !== undefined && field.kind !== 'secret') copy.default = preset;
       if (ADAPTER_SILENT_FIELDS[adapter.id]?.includes(field.name)) copy.silent = true;
+      if (field.kind === 'secret' && field.required && keyMayWait(adapter)) copy.later = adapter.capability;
       return copy;
     }),
   };
@@ -397,6 +415,8 @@ function storageStep(answers: Answers): CoreWizardStep {
 export interface WizardPlanOptions {
   /** When true, a running Mnemosyne server was detected on this machine and is suggested first (M6-08). */
   readonly mnemosyneRunning?: boolean;
+  /** The short names (slugs) of the receptionists that exist: the suggested short name avoids them. */
+  readonly takenSlugs?: readonly string[];
 }
 
 function resolve(
@@ -634,7 +654,7 @@ function resolve(
   for (const step of stackSection) step.view.choiceIndex = SETUP_CHOICES.length;
   return {
     steps: [
-      coreStep(IDENTITY_STEP),
+      coreStep(identityStep(answers, opts?.takenSlugs)),
       coreStep(TYPE_STEP),
       ...choices,
       ...stackSection,
@@ -665,7 +685,7 @@ export function fieldProblem(field: PlanField, value: AnswerValue): string | und
   }
   switch (field.kind) {
     case 'secret':
-      return value === SECRET_PROVIDED
+      return value === SECRET_PROVIDED || (value === SECRET_LATER && field.later !== undefined)
         ? undefined
         : `${field.name} is a protected value: type it at the prompt or name a file holding it as ${field.name}_FILE in an answers file. It is never given inline.`;
     case 'boolean':

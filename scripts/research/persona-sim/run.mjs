@@ -276,7 +276,10 @@ export function browserScreen(out, values, refused = []) {
       );
     } else {
       const now = values[field.name];
-      lines.push(`  A text box${typeof now === 'string' && now !== '' ? ` holding ${quoted(now)}` : ', empty'}.`);
+      // A box that follows another (the short name, PANT-2741) fills in as that one is typed, as in the UI.
+      const from = field.suggestedFrom ? questions.findIndex((q) => q.name === field.suggestedFrom) : -1;
+      const empty = from === -1 ? ', empty' : `, empty; it fills in from question ${from + 1} as you type that`;
+      lines.push(`  A text box${typeof now === 'string' && now !== '' ? ` holding ${quoted(now)}` : empty}.`);
     }
   });
   for (const field of step.fields.filter((f) => f.kind === 'secret' && !f.silent)) {
@@ -426,6 +429,7 @@ async function browserRun({ persona, deps, run }) {
     const value = await persona('step', browserScreen(out, values, refused));
     const questions = shownFields(step);
     const given = [];
+    const typedNames = new Set();
     for (const { question, value: typed } of value.answers) {
       const field = questions[question - 1];
       if (field === undefined) continue;
@@ -437,7 +441,17 @@ async function browserRun({ persona, deps, run }) {
             : cleanText(typed, 300);
       if (mapped === undefined) continue;
       values[field.name] = mapped;
+      typedNames.add(field.name);
       given.push(`${field.label}: ${trailValue(mapped)}`);
+    }
+    // As in the operator UI (Wizard.tsx): a box the persona left alone follows the one it is made from.
+    for (const field of questions.filter((f) => f.suggestedFrom && typedNames.has(f.suggestedFrom))) {
+      if (typedNames.has(field.name)) continue;
+      const { [field.name]: _left, ...without } = values;
+      const again = await deps.next(without);
+      const suggested =
+        again.next?.id === step.id ? again.next.fields.find((f) => f.name === field.name)?.suggested : undefined;
+      if (typeof suggested === 'string') values[field.name] = suggested;
     }
     // On Next a text box left alone is an empty answer, as Enter at the prompt gives.
     for (const field of questions) {
