@@ -95,6 +95,9 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(more.getAttribute('aria-controls')).toBe(sheet.id);
     expect(within(sheet).getByRole('heading', { level: 2 }).textContent).toBe('More');
+    // The sheet is outside the bar, with a navigation of its own.
+    expect(mainNav().contains(sheet)).toBe(false);
+    expect(within(sheet).getByRole('navigation', { name: 'More screens' })).toBeTruthy();
     expect(
       within(sheet)
         .getAllByRole('link')
