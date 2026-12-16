@@ -14,6 +14,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber } from './bind.js';
+import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
 import { readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
@@ -276,6 +277,17 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
                 by,
               );
               await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
+            },
+            async addExisting(e164, own) {
+              try {
+                await addExistingNumber(store, { e164, own });
+              } catch (error) {
+                if (error instanceof ExistingNumberRefusal) return [`existing number: ${error.message}`];
+                throw error;
+              }
+              return [
+                `existing number ${e164}: forward it to ${own} (unconditional forward), then run ${verifyCommand(slug, e164)}`,
+              ];
             },
           },
           intent,

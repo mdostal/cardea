@@ -37,7 +37,7 @@ import {
   VERIFY_STEP,
   VOICE_RUNTIME_CAPABILITY,
 } from './steps/core.js';
-import { NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { EXISTING_NUMBERS_STEP, NUMBER_CHOICE_FIELD, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import {
   LOCAL_VOICE_ADAPTER,
   PHONE_PATH_ADAPTERS,
@@ -444,7 +444,7 @@ function resolve(
       ...reach.choices,
       ...reach.adapterSteps,
       ...meetingRecording,
-      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
+      ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(EXISTING_NUMBERS_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
       coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY))),
       ...(answers[CHARACTER_MODE_KEY] === FLAYR
