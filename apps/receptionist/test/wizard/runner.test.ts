@@ -5,7 +5,7 @@ import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { AnswersFileError, loadAnswersFile } from '../../src/wizard/answers.js';
 import { runWizard } from '../../src/wizard/runner.js';
-import { applySpy, forbiddenPrompter, IDENTITY, scriptedPrompter, testRegistry } from './support.js';
+import { applySpy, forbiddenPrompter, IDENTITY, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
 
 /** A stand-in for a protected value; it is not a real key of anything. */
 const FAKE_VALUE = 'placeholder-account-value-0001';
@@ -36,6 +36,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
       type: 'incoming-calls',
       'phone.skip': false,
       'where.skip': false,
+      ...WHERE_DEFAULTS,
       'integrations.skip': false,
       'character.skip': false,
       'storage.adapter': 'storage.local',
@@ -192,6 +193,9 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'numbers.alpha.ACCOUNT_KEY',
       'numbers.alpha.plan',
       'where.skip',
+      'where.place',
+      'where.start_at_boot',
+      'where.models',
       'adapters.memory',
       'integrations.skip',
       'character.skip',

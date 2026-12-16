@@ -19,6 +19,7 @@ import { phoneSetupCommand } from '../phone/start-hook.js';
 import { createSettingsChooser, receptionistSettings } from '../settings/service.js';
 import { createSettingsWizard } from '../settings/wizard.js';
 import { parseSlug, type Slug } from '../store/slug.js';
+import type { WhereServices } from '../where/services.js';
 import { chooseNumberAtTerminal, numberLeftOpen } from './actions.js';
 import { ADAPTER_ANSWERS } from './adapter-answers.js';
 import {
@@ -36,6 +37,7 @@ import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
 import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
+import { settleWhere } from './where-setup.js';
 
 export interface SetupCore {
   /** The adapter registry of this build, from the composition root. */
@@ -44,6 +46,8 @@ export interface SetupCore {
   open(home: HomePath): HomeRuntime;
   /** Carries out the phone path's staged effects after apply; without it a phone path stays pending. */
   phone?: PhoneSetup;
+  /** Installs the user service and checks a local model after apply (s11-where-it-runs). */
+  where?: WhereServices;
   /** Test seam: faults and kills injected into apply. */
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
@@ -58,6 +62,8 @@ interface SetupNotes {
   problems: string[];
   /** Where the phone path stands, when the answers asked for one. */
   phone?: { state: 'ready' | 'pending'; lines: string[] };
+  /** What "Where it runs" did or left for the terminal, when it asked anything. */
+  where?: string[];
 }
 
 function text(error: unknown): string {
@@ -108,6 +114,7 @@ async function runSetup(
   let applied: ApplyResult | undefined;
   let problems: string[] = [];
   let phone: SetupNotes['phone'];
+  let where: string[] = [];
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
@@ -148,6 +155,7 @@ async function runSetup(
                 };
         }
       }
+      where = await settleWhere(core.where, home, slug, input.answers, request.by);
       return { ok: true };
     },
     verify: async () => {
@@ -158,7 +166,16 @@ async function runSetup(
   if (!result.ok) return result;
   if (applied === undefined || !applied.ok) return { ok: false, reason: 'Setup ended without creating anything.' };
   const { unavailable } = buildWizardPlan(core.registry, presetOf(result.answers), result.answers);
-  return { ok: true, applied, notes: { unavailable, problems, ...(phone === undefined ? {} : { phone }) } };
+  return {
+    ok: true,
+    applied,
+    notes: {
+      unavailable,
+      problems,
+      ...(phone === undefined ? {} : { phone }),
+      ...(where.length === 0 ? {} : { where }),
+    },
+  };
 }
 
 function slugOf(answers: Answers): { ok: true; slug: Slug } | { ok: false; reason: string } {

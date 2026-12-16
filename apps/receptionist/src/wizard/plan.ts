@@ -52,6 +52,7 @@ import {
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { needsStorageFolder, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
+import { preferLocalModel, whereSteps } from './steps/where.js';
 
 /** One value of an answers document. */
 export type AnswerValue = Answers[string];
@@ -446,7 +447,7 @@ function resolve(
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP), coreStep(EXISTING_NUMBERS_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
     ],
-    where: details(groups.where),
+    where: [...whereSteps(answers).map(coreStep), ...details(groups.where)],
     integrations: details(groups.integrations),
     [CHARACTER_CAPABILITY]: [
       ...details(groups[CHARACTER_CAPABILITY]),
@@ -460,6 +461,10 @@ function resolve(
       ...(wantsCharacterFolder(answers) ? [coreStep(CHARACTER_FOLDER_STEP)] : []),
     ],
   };
+  preferLocalModel(
+    sections.where.map((step) => step.view),
+    answers,
+  );
   const choices = SETUP_CHOICES.flatMap((choice, index) => {
     const header = coreStep(choiceHeader(choice));
     header.view.skipField = `${choice.id}.skip`;
