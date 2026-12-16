@@ -80,6 +80,7 @@ describe('packaging and release dry run', () => {
     }
   });
 
+  // Clean installs here and in release-dry-run can take over 150 seconds on a shared host (PANT-2719).
   it('both tarballs install into an empty directory and cardea version runs', () => {
     const packDir = scratch('pack');
     const installDir = scratch('install');
@@ -109,7 +110,7 @@ describe('packaging and release dry run', () => {
       encoding: 'utf8',
     });
     expect(out.trim()).toBe('0.1.0-dev.0');
-  }, 120_000);
+  }, 240_000);
 
   it('scan rules pass over the unpacked tarballs', () => {
     const packDir = scratch('scan-pack');
@@ -167,7 +168,7 @@ describe('packaging and release dry run', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('cardea version: 0.1.0-dev.0');
     expect(tagsAfter).toBe(tagsBefore);
-  }, 120_000);
+  }, 240_000);
 
   it('release-dry-run fails on an unexpected file', () => {
     const packDir = scratch('extra-pack');
