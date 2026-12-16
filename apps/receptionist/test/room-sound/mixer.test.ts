@@ -94,7 +94,12 @@ describe('room sound loop seam', () => {
   });
 
   it('repeats exactly: the loop is one period', () => {
-    const mixer = createRoomSoundMixer({ clip: noise(4000, 9000), sampleRate: RATE, random: () => 0, crossfadeMs: 100 });
+    const mixer = createRoomSoundMixer({
+      clip: noise(4000, 9000),
+      sampleRate: RATE,
+      random: () => 0,
+      crossfadeMs: 100,
+    });
     const period = 4000 - 800;
     const played = mixer.bed(period * 3);
     expect(Array.from(played.subarray(0, period))).toEqual(Array.from(played.subarray(period, period * 2)));

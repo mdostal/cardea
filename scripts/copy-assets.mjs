@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Copies the non-TypeScript assets that ship in a package (today the `.sql` migrations) from
+// Copies the non-TypeScript assets that ship in a package (the `.sql` migrations, the default character, the room sound clips and their NOTICE) from
 // `src/` to the same place under `dist/`; `npm run build` runs it after `tsc -b`.
 // Usage: node scripts/copy-assets.mjs [package-dir ...]   (default: every apps/* and packages/* package)
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ASSET = /\.(sql|yaml|png)$/;
+const ASSET = /(?:\.(?:sql|yaml|png|wav)|^NOTICE)$/;
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 function packageDirs() {

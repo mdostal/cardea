@@ -44,7 +44,9 @@ describe('levels and rates', () => {
   });
 
   it('resamples to the length the new rate needs and keeps the level', () => {
-    const tone = Int16Array.from({ length: 16000 }, (_, i) => Math.round(Math.sin((2 * Math.PI * 200 * i) / 16000) * 8000));
+    const tone = Int16Array.from({ length: 16000 }, (_, i) =>
+      Math.round(Math.sin((2 * Math.PI * 200 * i) / 16000) * 8000),
+    );
     const down = resample(tone, 16000, 8000);
     const up = resample(tone, 16000, 48000);
     expect(down).toHaveLength(8000);
@@ -69,27 +71,40 @@ describe('WAV files', () => {
     stereo.writeUInt16LE(2, 22);
     stereo.writeUInt16LE(4, 32);
     expect(Array.from(readWav(stereo).samples)).toEqual([200, -200]);
-    const list = Buffer.concat([mono.subarray(0, 36), Buffer.from('LIST\x03\x00\x00\x00abc\x00', 'latin1'), mono.subarray(36)]);
+    const list = Buffer.concat([
+      mono.subarray(0, 36),
+      Buffer.from('LIST\x03\x00\x00\x00abc\x00', 'latin1'),
+      mono.subarray(36),
+    ]);
     expect(Array.from(readWav(list).samples)).toEqual([100, 300, -100, -300]);
   });
 
   it.each([
     ['not a WAV file', Buffer.from('ID3 this is an mp3, not a wav file at all')],
-    ['16-bit PCM', (() => {
-      const wav = writeWav(new Int16Array(4), 8000);
-      wav.writeUInt16LE(8, 34);
-      return wav;
-    })()],
-    ['16-bit PCM', (() => {
-      const wav = writeWav(new Int16Array(4), 8000);
-      wav.writeUInt16LE(3, 20);
-      return wav;
-    })()],
-    ['sample rate', (() => {
-      const wav = writeWav(new Int16Array(4), 8000);
-      wav.writeUInt32LE(96000, 24);
-      return wav;
-    })()],
+    [
+      '16-bit PCM',
+      (() => {
+        const wav = writeWav(new Int16Array(4), 8000);
+        wav.writeUInt16LE(8, 34);
+        return wav;
+      })(),
+    ],
+    [
+      '16-bit PCM',
+      (() => {
+        const wav = writeWav(new Int16Array(4), 8000);
+        wav.writeUInt16LE(3, 20);
+        return wav;
+      })(),
+    ],
+    [
+      'sample rate',
+      (() => {
+        const wav = writeWav(new Int16Array(4), 8000);
+        wav.writeUInt32LE(96000, 24);
+        return wav;
+      })(),
+    ],
     ['no audio', writeWav(new Int16Array(4), 8000).subarray(0, 36)],
   ])('refuses a file with the reason (%s)', (reason, file) => {
     expect(() => readWav(file)).toThrow(WavError);
