@@ -1,0 +1,39 @@
+id: s11-company-assistant-study
+epic: cardea-s11-install-and-launch
+title: "Design study: the company assistant that keeps the company profile"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on: []
+wave: S11-W1
+action_id: S11-05
+ticket: PANT-2701
+description: |
+  WHAT. A design study, with no product code, for the internal company assistant (D73): what the company profile holds (legal entities, registered agents and their renewal dates, payment and bank accounts as references, phone numbers and where each is published, documents, tracking numbers, domains), how each item is captured (through the secrets store's capture flow, mail, documents, the wizard), where values live (the secrets store) and where references live (the install's knowledge levels), who may ask what, how it keeps phone numbers current (D74), and what it must never do.
+  WHY. The operator wants one assistant that knows every company account and keeps it current, and asked to work out how before building.
+
+  IN SCOPE.
+  - `docs/research/company-assistant.md`: the profile's fields, the capture paths, the knowledge levels and access rules (D58), the boundaries (never on the public listener, no other receptionist reads it, values never leave the secrets store), the tasks it does (renewal reminders, number updates, answering the operator), and a story list for a later epic.
+  - Compare with how existing tools hold the same data (a password manager's business vault, an entity-management tool, a plain spreadsheet) and say what Cardea adds.
+  - Threat list: what an outside party or a compromised receptionist could try, and the control for each.
+  - Open questions for the operator, each with a recommended answer.
+
+  OUT OF SCOPE. Any product code. Real company data in the repo (examples are invented).
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2701-s11-company-assistant-study` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.17 \u2014 Given the study, When the operator reads it, Then it states the profile fields, capture paths, storage split (values in secrets, references in knowledge), access rules, threats with controls, and a later-epic story list. Test: `docs/research/company-assistant.md` reviewed in the PR; `scripts/docs-check.mjs` passes"
+- "S11.18 \u2014 Given the examples in the study, When the repository scan runs, Then no real names, numbers, accounts or addresses appear. Test: `scripts/scan.mjs` in `scripts/verify`"
+context:
+  key_files:
+  - docs/research/
+  - docs/knowledge.md
+  - docs/data-handling.md
+design_decisions:
+- "Values never leave the secrets store; the profile stores references only (D73)."
+risks:
+- "Scope creep into a full entity-management product; keep to what a receptionist-style assistant needs."
+references:
+- docs/deep-dive/02-decisions-and-open-questions.md (D10, D58, D59, D73, D74)

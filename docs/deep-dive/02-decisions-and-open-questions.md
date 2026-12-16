@@ -135,6 +135,16 @@
 
 78. **D72 — The epic 5 defaults stand (LOCKED 2026-12-15).** The recommended answers that epic 5 (memory and rules) was built on are kept; each can change later as a small story. The operator's job-search product keeps its own memory store with an optional second backend, so Cardea needs no adapter for it.
 
+79. **D73 — A company assistant keeps the company profile (LOCKED 2026-12-15; design pending).** An install may run an internal-only receptionist at its top knowledge level that keeps the company's profile: legal entities, registered agents, payment accounts, phone numbers, documents and tracking numbers, captured through the secrets store's capture flow. Secrets and account numbers stay in the secrets store; the profile holds references to them, never the values. It is never reachable from the public listener or by an outside party, and no other receptionist reads it (D10, D58). A design study (s11) comes before any code, and the operator reviews it.
+
+80. **D74 — One phone for the operator (LOCKED 2026-12-15).** The operator's existing numbers are forwarded or ported to Cardea, which screens each call and connects fit callers to one phone the operator chooses, with the caller's number kept and a short whisper first. The wizard lists the existing numbers, gives the forwarding steps for each carrier or ports the number through the carrier adapter, and proves each forward with a test call. An old line is retired only after its test passes; the company assistant keeps the list of numbers current.
+
+81. **D75 — The wizard opens with four choices, each with skip (LOCKED 2026-12-15).** After naming the receptionist, the wizard asks four things in this order: the phone provider, where Cardea and its AI run (this machine or the operator's own server; hosted or local models), integrations (calendars, mail, other products), and the character. Each has "skip for now"; a skipped choice is listed on the review and can be done later in settings (D19).
+
+82. **D76 — Launch checks: simulated personas and Ariadne (LOCKED 2026-12-15).** Before the first release, thirty simulated operator personas run the install and wizard and report on order, wording and screens, and Ariadne maps and judges the operator UI and wizard flows. The worst findings are fixed before release; the rest become stories.
+
+83. **D77 — The Cardea app is a PWA from the operator's own install (LOCKED 2026-12-15).** After the first release, the operator UI becomes an installable web app served only by the operator listener on the operator's own network (D27, D46), with push notifications for approvals, handovers and bookings, and phones paired by a human in the terminal (D41). There is no app store and no Cardea-run service. The separate setup product that sells and hosts Cardea setups (D8) starts only after this first version runs for the operator's own use.
+
 ---
 
 ## Decision History (D3–D7 as presented at kickoff)
