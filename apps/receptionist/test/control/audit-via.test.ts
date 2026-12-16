@@ -58,6 +58,16 @@ const LINKEDIN_DRAFT = {
   drop_reason: null,
 };
 
+const EXISTING_LINE = {
+  number: '+14155550111',
+  label: 'Old office',
+  carrier: 'gsm',
+  state: 'forward_verified',
+  last_test_at: '2026-12-14T10:00:00.000Z',
+  last_test_result: 'reached',
+  verified_by: 'forward',
+};
+
 /** Minimal valid input + output for each mutating operation so the parameterised test covers every one. */
 const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<string, unknown> | unknown[] }> = {
   init: {
@@ -182,6 +192,40 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
   'numbers.bind': {
     input: { slug: 'studio' },
     output: { receptionist: 'studio', number: '+14155550100', bound: 'now', next: 'cardea start' },
+  },
+  'numbers.existing.add': {
+    input: { slug: 'studio', number: '+14155550111', label: 'Old office' },
+    output: {
+      receptionist: 'studio',
+      added: true,
+      line: {
+        ...EXISTING_LINE,
+        state: 'forward_pending',
+        last_test_at: null,
+        last_test_result: null,
+        verified_by: null,
+      },
+      steps: ['Forward every call to +14155550100.'],
+      next: 'cardea numbers existing verify studio +14155550111',
+    },
+  },
+  'numbers.existing.verify': {
+    input: { slug: 'studio', number: '+14155550111', from: '+14155550122' },
+    output: {
+      receptionist: 'studio',
+      line: { ...EXISTING_LINE, state: 'forward_pending', last_test_result: null, verified_by: null },
+      result: 'waiting',
+      detail: 'The forwarding test for +14155550111 is open for 3 minutes.',
+      next: ['Now call +14155550111 from +14155550122.'],
+    },
+  },
+  'numbers.existing.retire': {
+    input: { slug: 'studio', number: '+14155550111' },
+    output: {
+      receptionist: 'studio',
+      line: { ...EXISTING_LINE, state: 'retired' },
+      next: 'Keep the old line’s forward on; cancel only plans you no longer need at the old carrier.',
+    },
   },
   'phone.setup': {
     input: { slug: 'studio' },
