@@ -354,6 +354,7 @@ function stackReview(steps: readonly PlanStep[], answers: Answers, named: (value
       }),
     ),
     `To change one piece later, in the terminal: cardea settings wizard ${String(answers[SLUG_KEY])} <piece>`,
+    'To change where data is kept, in the terminal: cardea settings install set storage_adapter <adapter>',
   ];
 }
 
