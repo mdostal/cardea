@@ -4,7 +4,8 @@
 # into an empty temp directory, and from that install runs `cardea version`
 # (it must print the version in the root package.json, which both packages must
 # carry too), `cardea setup --answers answers.example.yaml` on a fresh CARDEA_HOME
-# and one scripted `cardea talk` that must end in a forward. Then it cleans up.
+# and one scripted `cardea talk` that must end in a forward, then the release gate
+# (scripts/release-gate.mjs). Then it cleans up.
 # PANT-2782: the version is never hard-coded here, so the release bump keeps verify green.
 set -euo pipefail
 
@@ -136,5 +137,11 @@ if ! printf '%s\n' "$talk_out" | grep -q 'would forward to'; then
   echo "release-dry-run: the scripted talk did not end in a forward" >&2
   exit 1
 fi
+
+# The release gate (PANT-2782): the ledger of live checks and the persona blockers register are well
+# formed; on a release version, an open blocker the operator has not accepted or release notes that
+# promise an unproven behaviour fail the dry run.
+echo "== release gate =="
+node scripts/release-gate.mjs
 
 echo "release-dry-run: ok ($expected_version)"
