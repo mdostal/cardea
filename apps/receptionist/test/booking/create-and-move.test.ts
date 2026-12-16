@@ -3,8 +3,8 @@
 // MCP; Cal.com books with guests, mints links and moves a booking with its reschedule endpoint;
 // Calendly invites guests and, having no reschedule, cancels and returns a one-use link instead.
 import { afterEach, describe, expect, it } from 'vitest';
-import { createBookingService, type NewMeeting, RESCHEDULE_BY_LINK } from '../../src/booking/index.js';
 import { CALCOM_RESCHEDULE_VERSION } from '../../src/adapters/booking/calcom/settings.js';
+import { createBookingService, type NewMeeting, RESCHEDULE_BY_LINK } from '../../src/booking/index.js';
 import { createOperationContext } from '../../src/operations/context.js';
 import { bookingCreateOperation } from '../../src/operations/ops/booking.js';
 import type { BookingServices, OperationServices } from '../../src/operations/types.js';
@@ -62,7 +62,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     expect(approved.ok).toBe(true);
     expect(server.state.bookings.size).toBe(1);
     const sent = server.state.requests.find((r) => r.method === 'POST' && r.path === '/v2/bookings');
-    expect((sent?.body as { guests?: string[] }).guests).toEqual(['sam@example.com']);
+    expect((sent?.body as { guests?: string[] } | undefined)?.guests).toEqual(['sam@example.com']);
   });
 
   it('Cal.com: book mode books at once; link and cancel still work', async () => {
@@ -106,7 +106,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     expect(moved.booking.meetingUrl).toBe('https://meet.example.com/room-1');
     const call = server.state.requests.find((r) => r.path === `/v2/bookings/${oldUid}/reschedule`);
     expect(call?.version).toBe(CALCOM_RESCHEDULE_VERSION);
-    expect((call?.body as { start: string }).start).toBe('2026-12-15T14:00:00.000Z');
+    expect((call?.body as { start: string } | undefined)?.start).toBe('2026-12-15T14:00:00.000Z');
 
     // A time somebody else has is refused and the booking stays where it was.
     server.takeSlot('2026-12-16T09:00:00.000Z');
@@ -127,7 +127,7 @@ describe('PANT-2718 booking.create and booking.reschedule', () => {
     const booked = await service.create({ ...MEETING, eventTypeId }, { mode: 'book' });
     if (!booked.ok) throw new Error(booked.reason);
     const invitee = server.state.requests.find((r) => r.method === 'POST' && r.path === '/invitees');
-    expect((invitee?.body as { event_guests?: string[] }).event_guests).toEqual(['sam@example.com']);
+    expect((invitee?.body as { event_guests?: string[] } | undefined)?.event_guests).toEqual(['sam@example.com']);
 
     const moved = await service.reschedule(booked.booking.id, { start: '2026-12-15T14:00:00.000Z' });
     expect(moved.ok).toBe(true);

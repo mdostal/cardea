@@ -4,7 +4,7 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 import type { BookingAdapter } from '../contracts/booking.js';
 import type { HomePath } from '../home/resolve.js';
 import type { BookingServices } from '../operations/types.js';
-import { bookingOf, type BookingCreateMode } from '../settings/schema.js';
+import { type BookingCreateMode, bookingOf } from '../settings/schema.js';
 import { readSettings } from '../settings/service.js';
 import { parseSlug } from '../store/slug.js';
 import type { HomeRuntime } from './adapters.js';

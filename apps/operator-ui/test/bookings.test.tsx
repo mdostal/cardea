@@ -15,6 +15,8 @@ interface FakeBooking {
   name: string;
   email?: string;
   note?: string;
+  title?: string;
+  guests?: Array<{ name: string; email: string }>;
 }
 
 function bookingRow(id: string, state: BookingRow['state'] = 'requested'): BookingRow {
@@ -54,8 +56,28 @@ function fakeBookingServer(initial: FakeBooking[]) {
         untrusted[`bookings[${i}].attendee_name`] = outside(b.name);
         if (b.email) untrusted[`bookings[${i}].attendee_email`] = outside(b.email);
         if (b.note) untrusted[`bookings[${i}].note`] = outside(b.note);
+        if (b.title) untrusted[`bookings[${i}].title`] = outside(b.title);
+        b.guests?.forEach((g, j) => {
+          untrusted[`bookings[${i}].guests[${j}].name`] = outside(g.name);
+          untrusted[`bookings[${i}].guests[${j}].email`] = outside(g.email);
+        });
       });
       return json(200, { ok: true, data: { bookings: bookings.map((b) => b.row) }, untrusted });
+    }
+    if (op === 'booking.create') {
+      const attendees = body.attendees as Array<{ name: string; email: string }>;
+      const [main, ...guests] = attendees;
+      const row: BookingRow = {
+        ...bookingRow(`bk-new-${bookings.length}`),
+        slot_start: String(body.start),
+        guests: guests.map(() => ({})),
+        meeting_link: typeof body.meeting_link === 'boolean' ? body.meeting_link : null,
+        meeting_url: null,
+        origin: 'operator',
+        invites_go_out: true,
+      };
+      bookings.push({ row, name: main?.name ?? '', email: main?.email, title: String(body.title), guests });
+      return json(200, { ok: true, data: { booking: row }, untrusted: {} });
     }
     if (op === 'booking.approve') {
       const target = bookings.find((b) => b.row.id === body.id);
@@ -153,5 +175,63 @@ describe('D4.22 booking requests in the operator UI', () => {
     });
 
     expect(screen.getByText('Booking cancelled.')).toBeTruthy();
+  });
+
+  it('creates a meeting from the New meeting form and shows it held with its title, attendees and invites', async () => {
+    const server = fakeBookingServer([]);
+    const services = fakeServices({ client: server.client });
+    renderScreen(<Meetings />, { services, path: MEETINGS_PATH });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
+    const form = screen.getByRole('form', { name: 'New meeting' });
+    fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Project kickoff' } });
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: '2026-12-18T14:00' } });
+    fireEvent.change(within(form).getByLabelText(/^Attendees/), {
+      target: { value: 'Alex Example <alex@example.com>\nsam@example.com' },
+    });
+    fireEvent.change(within(form).getByLabelText('Video meeting link'), { target: { value: 'no' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create meeting' }));
+
+    const card = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-booking="bk-new-0"]');
+      if (!el) throw new Error('waiting for the new meeting');
+      return el;
+    });
+
+    const creates = server.calls.filter((c) => c.op === 'booking.create');
+    expect(creates).toHaveLength(1);
+    expect(creates[0]?.input).toEqual({
+      slug: 'front-desk',
+      title: 'Project kickoff',
+      start: new Date('2026-12-18T14:00').toISOString(),
+      attendees: [
+        { name: 'Alex Example', email: 'alex@example.com' },
+        { name: 'sam@example.com', email: 'sam@example.com' },
+      ],
+      meeting_link: false,
+    });
+    expect(screen.getByText(/held for your approval/)).toBeTruthy();
+    expect(card.dataset.state).toBe('requested');
+    expect(card.textContent).toContain('Project kickoff');
+    expect(card.textContent).toContain('alex@example.com');
+    expect(card.textContent).toContain('sam@example.com');
+    expect(card.querySelector('[data-invites="yes"]')?.textContent).toBe(
+      'Created by you. Invitations go to 2 attendees without a video link when booked.',
+    );
+  });
+
+  it('refuses an attendee line it cannot read without calling booking.create', async () => {
+    const server = fakeBookingServer([]);
+    renderScreen(<Meetings />, { services: fakeServices({ client: server.client }), path: MEETINGS_PATH });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New meeting' }));
+    const form = screen.getByRole('form', { name: 'New meeting' });
+    fireEvent.change(within(form).getByLabelText('Title'), { target: { value: 'Call' } });
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: '2026-12-18T14:00' } });
+    fireEvent.change(within(form).getByLabelText(/^Attendees/), { target: { value: 'just a name' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create meeting' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('just a name');
+    expect(server.calls.filter((c) => c.op === 'booking.create')).toHaveLength(0);
   });
 });

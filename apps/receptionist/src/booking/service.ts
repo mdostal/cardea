@@ -5,10 +5,11 @@
 // `booking.create_mode` is `book` and the call did not come over MCP. `reschedule` moves a booking at
 // the provider; one that cannot move bookings (Calendly) is cancelled and a new one-use link is minted.
 import type { BookingAdapter, BookingError, BookingLink } from '../contracts/booking.js';
-import type { BookingCreateMode } from '../settings/schema.js';
 import type { BookingStore, StoredBooking, StoredGuest } from './store.js';
 import { mayBeBooked } from './uncertain.js';
 
+/** `hold` keeps an operator-made meeting for approval; `book` books it at once (`booking.create_mode`). */
+export type CreateMode = 'hold' | 'book';
 export type BookingActionResult = { ok: true; booking: StoredBooking } | { ok: false; reason: string };
 
 const LOOK_FIRST =
@@ -27,7 +28,7 @@ export interface NewMeeting {
 
 /** What `create` may do: `book` books straight away; MCP callers always get `hold`. */
 export interface CreateOptions {
-  mode: BookingCreateMode;
+  mode: CreateMode;
 }
 
 /** The receptionist settings the service reads. */
@@ -38,8 +39,7 @@ export interface BookingServiceSettings {
 }
 
 export type BookingRescheduleResult =
-  | { ok: true; booking: StoredBooking; link?: BookingLink; notice?: string }
-  | { ok: false; reason: string };
+  { ok: true; booking: StoredBooking; link?: BookingLink; notice?: string } | { ok: false; reason: string };
 
 /** Said to the operator when the provider cannot move a booking (Calendly). */
 export const RESCHEDULE_BY_LINK =
@@ -54,11 +54,7 @@ export interface BookingService {
   /** Holds a meeting for approval, or books it at once when `mode` is `book`. */
   create(meeting: NewMeeting, options?: CreateOptions, signal?: AbortSignal): Promise<BookingActionResult>;
   /** Moves a booking made by Cardea to `start` (and `end`). */
-  reschedule(
-    id: string,
-    to: { start: string; end?: string },
-    signal?: AbortSignal,
-  ): Promise<BookingRescheduleResult>;
+  reschedule(id: string, to: { start: string; end?: string }, signal?: AbortSignal): Promise<BookingRescheduleResult>;
 }
 
 const DEFAULT_SETTINGS: BookingServiceSettings = { time_zone: 'UTC', meet_link: true };
@@ -177,7 +173,10 @@ export function createBookingService(
       const existing = await store.get(id);
       if (!existing) return { ok: false, reason: 'Booking not found.' };
       if (existing.state !== 'booked' || !existing.providerBookingId) {
-        return { ok: false, reason: 'Only a booking made by Cardea can be moved. A held request can be refused and asked again.' };
+        return {
+          ok: false,
+          reason: 'Only a booking made by Cardea can be moved. A held request can be refused and asked again.',
+        };
       }
       if (!adapter) return { ok: false, reason: 'No booking adapter is configured.' };
       if (to.end !== undefined && Date.parse(to.end) <= Date.parse(to.start)) {

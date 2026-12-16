@@ -34,7 +34,13 @@ const bookingFields = {
   attendee_email: outside(),
   note: outside(),
   title: outside(),
-  guests: untrusted(z.array(z.strictObject({ name: z.string(), email: z.string() })), { source: 'party' }),
+  /** Each guest's name and email are marked: `bookings[<i>].guests[<j>].name`, `.email`. */
+  guests: z.array(
+    z.strictObject({
+      name: untrusted(z.string(), { source: 'party' }),
+      email: untrusted(z.string(), { source: 'party' }),
+    }),
+  ),
   /** True or false when the request said; null when the receptionist's `booking.meet_link` decides. */
   meeting_link: z.boolean().nullable(),
   meeting_url: z.string().nullable(),

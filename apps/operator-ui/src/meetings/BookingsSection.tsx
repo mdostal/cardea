@@ -8,6 +8,7 @@ import { Button } from '../components/Button';
 import { StatusLine, type Tone } from '../components/StatusLine';
 import { UntrustedText } from '../components/UntrustedText';
 import { MAX_PAGE, when } from '../records/text';
+import { NewMeetingForm, type NewMeetingInput } from './NewMeetingForm';
 import { refusal } from './text';
 
 const STATE_TONES: Record<BookingState, Tone> = {
@@ -29,10 +30,36 @@ const STATE_TEXT: Record<BookingState, string> = {
 };
 
 const CALLER_FIELDS = [
+  ['title', 'Meeting title, untrusted data'],
   ['attendee_name', 'Caller name, untrusted data'],
   ['attendee_email', 'Caller email, untrusted data'],
   ['note', 'Booking note, untrusted data'],
 ] as const;
+
+/** Says whether booking this sends invitations, to how many people, and whether a video link is added. */
+function invitesLine(booking: BookingRow, hasEmail: boolean): string {
+  const people = (hasEmail ? 1 : 0) + (booking.guests?.length ?? 0);
+  const who = people === 1 ? '1 attendee' : `${people} attendees`;
+  const link =
+    booking.meeting_link === true
+      ? ' with a video link'
+      : booking.meeting_link === false
+        ? ' without a video link'
+        : '';
+  const origin = booking.origin === 'operator' ? 'Created by you. ' : '';
+  if (booking.meeting_url) return `${origin}Invitations sent to ${who}; video link added.`;
+  if (booking.state === 'booked') return `${origin}Invitations sent to ${who}${link}.`;
+  return booking.invites_go_out
+    ? `${origin}Invitations go to ${who}${link} when booked.`
+    : `${origin}No invitations go out until an address is given.`;
+}
+
+/** The `untrusted` paths of each guest's name and email: `bookings[0].guests[1].email`. */
+function guestFieldsOf(booking: BookingRow, at: string): Array<[string, 'name' | 'email']> {
+  return (booking.guests ?? []).flatMap((_, g) =>
+    (['name', 'email'] as const).map((part): [string, 'name' | 'email'] => [`${at}.guests[${g}].${part}`, part]),
+  );
+}
 
 interface BookingListState {
   bookings: readonly BookingRow[];
@@ -46,6 +73,7 @@ export function BookingsSection({ slug }: { slug: string }) {
   const [said, setSaid] = useState<{ tone: Tone; text: string } | null>(null);
   const [askingEmailFor, setAskingEmailFor] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState('');
+  const [creating, setCreating] = useState(false);
   const latest = useRef(0);
   const running = useRef(false);
   const emailFieldId = useId();
@@ -125,6 +153,16 @@ export function BookingsSection({ slug }: { slug: string }) {
       return { tone: 'ok', text: 'Booking cancelled.' };
     });
 
+  const create = (meeting: NewMeetingInput) =>
+    void run(async () => {
+      const result = await client.call('booking.create', { slug, ...meeting });
+      if (result.kind !== 'done') return { tone: 'warn', text: 'The meeting is waiting for approval in the terminal.' };
+      setCreating(false);
+      return result.data.booking.state === 'booked'
+        ? { tone: 'ok', text: 'Meeting booked; invitations sent.' }
+        : { tone: 'ok', text: 'Meeting created and held for your approval. Invitations go out when you approve it.' };
+    });
+
   const submitEmail = (event: FormEvent, id: string) => {
     event.preventDefault();
     const trimmed = emailInput.trim();
@@ -132,7 +170,7 @@ export function BookingsSection({ slug }: { slug: string }) {
     approve(id, trimmed);
   };
 
-  if (!list || list.bookings.length === 0) return null;
+  if (!list) return null;
 
   return (
     <section className="card" aria-labelledby="bookings-heading">
@@ -140,6 +178,15 @@ export function BookingsSection({ slug }: { slug: string }) {
         Booking requests <span className="small">{list.bookings.length}</span>
       </h2>
       {said ? <StatusLine tone={said.tone}>{said.text}</StatusLine> : null}
+      {creating ? (
+        <NewMeetingForm busy={busy} onCreate={create} onClose={() => setCreating(false)} />
+      ) : (
+        <div className="meeting-actions">
+          <Button variant="secondary" onClick={() => setCreating(true)}>
+            New meeting
+          </Button>
+        </div>
+      )}
       <ul className="meetings" aria-labelledby="bookings-heading">
         {list.bookings.map((booking, index) => {
           const at = `bookings[${index}]`;
@@ -175,6 +222,24 @@ export function BookingsSection({ slug }: { slug: string }) {
                   />
                 ) : null;
               })}
+              {guestFieldsOf(booking, at).map(([path, part]) => {
+                const value = untrustedAt(list.untrusted, path);
+                return value ? (
+                  <UntrustedText
+                    key={path}
+                    inline
+                    text={value.text}
+                    source="party"
+                    truncated={value.truncated}
+                    label={`Guest ${part}, untrusted data`}
+                  />
+                ) : null;
+              })}
+              {booking.invites_go_out !== undefined ? (
+                <p className="small muted" data-invites={booking.invites_go_out ? 'yes' : 'no'}>
+                  {invitesLine(booking, hasEmail)}
+                </p>
+              ) : null}
               {asking ? (
                 <form className="booking-email-form" onSubmit={(e) => submitEmail(e, booking.id)}>
                   <label htmlFor={`${emailFieldId}-${booking.id}`}>

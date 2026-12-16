@@ -162,13 +162,7 @@ function makeAuthorizedRequest(auth: GoogleConciergeAuth) {
     ...(auth.now === undefined ? {} : { now: auth.now }),
   });
 
-  const runOnce = async (
-    url: URL,
-    method: Method,
-    body: unknown | undefined,
-    token: Secret,
-    signal: AbortSignal,
-  ) =>
+  const runOnce = async (url: URL, method: Method, body: unknown | undefined, token: Secret, signal: AbortSignal) =>
     fetchIcsFeed(url, {
       ...limits,
       signal,
@@ -284,7 +278,12 @@ export function createGoogleSecondaryBookingAdapter(options: GoogleSecondaryBook
   async function ensureFree(fromIso: string, toIso: string, signal: AbortSignal, moving?: string): Promise<void> {
     const startMs = Date.parse(fromIso);
     const endMs = Date.parse(toIso);
-    const busy = await querySecondaryFreeBusy(options, { calendarId: options.calendarId, from: fromIso, to: toIso, signal });
+    const busy = await querySecondaryFreeBusy(options, {
+      calendarId: options.calendarId,
+      from: fromIso,
+      to: toIso,
+      signal,
+    });
     if (busy.some((b) => overlaps(startMs, endMs, Date.parse(b.start), Date.parse(b.end)))) {
       if (moving === undefined) throw new BookingError('slot_taken');
       // Free/busy does not say which event is busy: ask for the moved event and ignore its own interval.

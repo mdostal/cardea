@@ -13,9 +13,9 @@ export {
   createGoogleSecondaryBookingAdapter,
   GOOGLE_SEND_UPDATES,
   type GoogleConciergeAuth,
-  googleEventBody,
   type GoogleSecondaryBookingOptions,
   type GoogleSecondaryCalendar,
+  googleEventBody,
   provisionSecondaryCalendar,
   querySecondaryFreeBusy,
 } from './secondary-calendar.js';

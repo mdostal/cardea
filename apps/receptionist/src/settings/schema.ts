@@ -441,9 +441,7 @@ const booking = z.strictObject({
     .optional(),
   time_zone: z.string().min(1).max(80).optional(),
   meet_link: flag('booking.meet_link').optional(),
-  create_mode: z
-    .enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' })
-    .optional(),
+  create_mode: z.enum(BOOKING_CREATE_MODES, { error: () => 'booking.create_mode must be hold or book' }).optional(),
 });
 
 const sellers = z.strictObject({
