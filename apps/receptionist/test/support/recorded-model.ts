@@ -93,17 +93,23 @@ export function recordingFetch(inner: typeof fetch = fetch): { fetch: typeof fet
  * A `fetch` that answers each call with the next recorded response, or fails it as the live call
  * failed. A call that answers a different caller line than the recording did, or one past the end,
  * fails the run: the conversation has drifted from the recording, and the live run must record it again.
+ * The engine turns a failed model call into its fallback line, so the drift is also kept in `drift()`.
  */
-export function replayingFetch(recording: ModelRecording): { fetch: typeof fetch; used(): number } {
+export function replayingFetch(recording: ModelRecording): { fetch: typeof fetch; used(): number; drift(): string[] } {
   let next = 0;
+  const drift: string[] = [];
+  const drifted = (message: string): Error => {
+    drift.push(message);
+    return new Error(message);
+  };
   const replay = async (_input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const heard = heardIn(bodyText(init));
     const exchange = recording.exchanges[next];
-    if (!exchange) {
-      throw new Error(`${recording.case}: call ${next + 1} is past the recording; record it again`);
+    if (exchange === undefined) {
+      throw drifted(`${recording.case}: call ${next + 1} is past the recording; record it again`);
     }
     if (exchange.heard !== heard) {
-      throw new Error(
+      throw drifted(
         `${recording.case}: call ${next + 1} answers ${JSON.stringify(heard)}, the recording answered ${JSON.stringify(exchange.heard)}; record it again`,
       );
     }
@@ -114,7 +120,7 @@ export function replayingFetch(recording: ModelRecording): { fetch: typeof fetch
       headers: { 'content-type': 'application/json' },
     });
   };
-  return { fetch: replay as typeof fetch, used: () => next };
+  return { fetch: replay as typeof fetch, used: () => next, drift: () => [...drift] };
 }
 
 export async function readRecording(file: string): Promise<ModelRecording> {
