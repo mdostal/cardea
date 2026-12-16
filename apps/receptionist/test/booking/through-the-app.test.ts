@@ -74,7 +74,9 @@ async function receptionist(mode: 'hold' | 'book', given: BookingAdapter) {
       asked.push(req as never);
       // Like a real adapter: an answer is read with the schema, which drops a fact nobody asked for.
       const after = [{ summary: 'They called.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
-      const value = req.schema.parse(after ?? decide(req as never));
+      // A turn also says whether the caller is pitching (the seller limits): never here.
+      const decided = after ?? (decide(req as never) as object);
+      const value = req.schema.parse(after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }));
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };
