@@ -160,9 +160,12 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
   return result.success ? undefined : (result.error?.issues[0]?.message ?? 'not valid');
 }
 
-/** Where the short name is used, said beside it (PANT-2741). */
+/**
+ * Where the short name is used, said beside it in plain words (PANT-2741). A first wording that quoted
+ * a terminal command slowed 13 of 19 simulated personas, most of them in the browser.
+ */
 export const SHORT_NAME_HELP =
-  'Filled in from the name; change it if you like. It names this receptionist in commands, such as cardea settings wizard <short name>, and its folder on this machine. Lowercase letters, digits and "-".';
+  'Filled in from the name; most people keep it. Cardea uses it to tell your receptionists apart, in its settings and in its files on this machine. You can change it: lowercase letters, digits and "-".';
 
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
