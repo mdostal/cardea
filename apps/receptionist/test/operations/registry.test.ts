@@ -27,6 +27,11 @@ const NOT_SECRET: Record<string, readonly string[]> = {
   'receptionist.backup': ['requiredSecrets'],
   'receptionist.restore': ['requiredSecrets'],
   'receptionist.remove': ['secretsPurged', 'secretsKept'],
+  'handover.in': ['contact_key'],
+  'handover.out': ['contact_key'],
+  'handover.show': ['contact_key'],
+  'contacts.levels.list': ['contact_key'],
+  'contacts.levels.set': ['contact_key'],
 };
 const home = '/nonexistent/cardea-home' as HomePath;
 
