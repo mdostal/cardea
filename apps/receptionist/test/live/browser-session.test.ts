@@ -177,6 +177,7 @@ describe('a browser signed in with a pairing code', () => {
       'adapters.check',
       'adapters.list',
       'adapters.show',
+      'booking.reschedule',
       'channels.audience',
       'channels.connect',
       'channels.disconnect',
@@ -218,6 +219,10 @@ describe('a browser signed in with a pairing code', () => {
       'memory.move',
       'numbers.bind',
       'numbers.buy',
+      'numbers.existing.add',
+      'numbers.existing.list',
+      'numbers.existing.retire',
+      'numbers.existing.verify',
       'numbers.search',
       'outreach.mark',
       'outreach.unmark',
@@ -235,6 +240,7 @@ describe('a browser signed in with a pairing code', () => {
       'status.get',
       'token.rotate',
       'tunnel.status',
+      'wizard.stack',
     ]);
     for (const op of closed) {
       const answer = await browser.confirmed(op.name, inputs[op.name] ?? { slug: SLUG });

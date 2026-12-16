@@ -14,7 +14,7 @@ const STEPS = [
   'run lint',
   'run typecheck',
   'run build',
-  'test',
+  'run test:verify',
   'run scan',
   'run docs-check',
   'run smoke',

@@ -50,6 +50,7 @@ persona:                     # optional
     - "Hello, how can I help you today?"
   boundaries:
     - "Never quote prices or promise availability."
+  chattiness: normal         # optional: brief, normal or chatty
 ```
 
 ### Required fields
@@ -64,12 +65,13 @@ persona:                     # optional
 - `backgrounds`: map of up to 16 named backgrounds (lowercase letters, digits, `_`, `-`). Each value is either a hex colour (`#rgb` or `#rrggbb`) or a relative image path. If no background is configured, Cardea uses `palette.background` or the neutral colour `#1e242b`.
 - `palette`: optional hex colours (`background`, `foreground`, `primary`, `accent`).
 - `voice`: optional `{ provider, model, voice, instructions }`. `provider`, `model`, and `voice` are capped at 80 characters; `instructions` is capped at 300 characters.
-- `persona`: optional `{ role, tone, bio, sample_lines, boundaries }`. Every field is stripped of control characters and capped like the screening persona fields:
+- `persona`: optional `{ role, tone, bio, sample_lines, boundaries, chattiness }`. Every text field is stripped of control characters and capped like the screening persona fields:
   - `role`: at most 80 characters
   - `tone`: at most 120 characters
   - `bio`: at most 300 characters
   - `sample_lines`: at most 10 lines, 200 characters each
   - `boundaries`: at most 10 lines, 200 characters each
+  - `chattiness`: `brief`, `normal` or `chatty`, how much small talk the character makes ([screening.md](screening.md#warm-never-a-pushover)). It picks one fixed line of the rules, never operator text, and it is used only while the receptionist sets no `chattiness` of its own
 
 ## Image rules
 
@@ -81,7 +83,7 @@ persona:                     # optional
 ## Trust and precedence rules
 
 - Imported persona text (`role`, `tone`, `bio`, `sample_lines`, `boundaries`) is operator settings text: capped, single-line, and placed inside the delimited `<<<OPERATOR SETTINGS ... OPERATOR SETTINGS>>>` block below the fixed rules (D38). It can never override the fixed rules, and the receptionist still states truthfully that it is an automated assistant when sincerely asked (D52).
-- Where a receptionist sets its own `role` or `tone`, the receptionist's own setting wins over the character's (D56).
+- Where a receptionist sets its own `role`, `tone` or `chattiness`, the receptionist's own setting wins over the character's (D56).
 - Changing or removing a receptionist's character requires a person in the terminal (D41); over the API and MCP it creates a pending approval until `cardea approve <id>` is run.
 
 ## Default character

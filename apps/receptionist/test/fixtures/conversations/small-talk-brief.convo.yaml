@@ -1,0 +1,26 @@
+{
+  "name": "small talk, brief: the receptionist returns a greeting in a few words and goes straight on (PANT-2720)",
+  "chattiness": "brief",
+  "caller":
+    [
+      "Hi there, how is your day going?",
+      "Ha, fair enough. I am Riley Sample from Example Publishing.",
+      "We have a book design project starting next month.",
+    ],
+  "model":
+    [
+      { "say": "Fine, thanks. May I have your name?", "action": null },
+      {
+        "say": "Thanks, Riley. What is the call about?",
+        "action": null,
+        "facts": { "name": "Riley Sample", "company": "Example Publishing" },
+      },
+      {
+        "say": "Got it. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts":
+          { "name": "Riley Sample", "company": "Example Publishing", "reason": "book design project next month" },
+      },
+    ],
+  "expect": { "outcome": "forwarded", "replyContains": ["Fine, thanks.", "would forward to Studio desk"] },
+}

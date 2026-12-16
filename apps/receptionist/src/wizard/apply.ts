@@ -96,7 +96,6 @@ import {
   NUMBERS_CAPABILITY,
   presetOf,
   SLUG_KEY,
-  setupGroup,
   TYPE_KEY,
   TYPE_PRESETS,
 } from './steps/core.js';
@@ -336,12 +335,9 @@ export function planSetup(
     const registered = setupAdapters(registry, ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
     if (registered.length === 0) continue;
-    const skipped = answers[`${setupGroup(ask.capability)}.skip`] === true;
-    const chosen = skipped
-      ? ask.capability === MEMORY_CAPABILITY
-        ? 'memory.builtin'
-        : NO_ADAPTER
-      : answers[adapterChoiceKey(ask.capability)];
+    // A capability the plan did not ask about was skipped with its choice: built-in memory, else none.
+    const key = adapterChoiceKey(ask.capability);
+    const chosen = asked.has(key) ? answers[key] : ask.capability === MEMORY_CAPABILITY ? 'memory.builtin' : NO_ADAPTER;
     if (chosen === NO_ADAPTER && !ask.required) {
       adapters[ask.capability] = null;
       continue;
@@ -640,10 +636,19 @@ export function capabilityScope(
     AUDIO_CAPABLE_CHANNELS.includes(choice.id),
   );
   const invitations = capability === CALENDAR_CAPABILITY ? { invitations: { ...meetingsOf(document), canRecord } } : {};
+  // The other adapters in use, so a choice that cannot run beside one of them is refused.
+  const inUse = Object.fromEntries(
+    Object.entries(document.adapters).map(([name, choice]) => [name, choice === null ? null : choice.id]),
+  );
   return {
     ok: true,
     scope: {
-      preset: { ...preset, asks: [keep === undefined ? rest : { ...rest, default: keep }], ...invitations },
+      preset: {
+        ...preset,
+        asks: [keep === undefined ? rest : { ...rest, default: keep }],
+        ...invitations,
+        current: inUse,
+      },
       capability,
     },
   };

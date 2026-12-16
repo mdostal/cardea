@@ -133,6 +133,17 @@ Earlier figures checked: Plivo $3.20, SignalWire $4.84, Telnyx $5.48 and Twilio 
 - STIR/SHAKEN: forwarding with the inbound `CallToken` keeps the caller's PASSporT and adds a DIV PASSporT. With no inbound PASSporT, Twilio signs C with DIV.
 - Ownership: a public company. The highest cost in the study.
 
+## Existing numbers: caller ID and port-in (s11-one-phone)
+
+When the receptionist connects a fit caller to the operator's phone, the operator should see the caller's number. Both carriers Cardea has a channel for do this when the outbound leg names no caller ID, so the dial to the operator is sent without a `callerId` on either carrier:
+
+| Carrier | Caller's number kept on the connected leg | Port-in to the account |
+|---|---|---|
+| Twilio | Yes: `<Dial>` without `callerId` presents the inbound caller's number | Port-in API exists (beta); Cardea does not call it yet |
+| Plivo | Yes: `<Dial>` without `callerId` presents the inbound caller's number | No public port-in API: console Port-In request (US and Canada) or a support ticket elsewhere; Cardea shows these steps and checks completion by the account owning the number |
+
+Both rows come from the carriers' documentation, not a live call; the live forwarding run (S11.16) is the check. Where a carrier or the operator's phone network rewrites the number, the whisper still names the caller.
+
 ## Recommendation
 
 **Next adapter after Plivo: SignalWire.** It is independent and costs $4.84 for the scenario, the second-lowest of the streaming carriers with published prices. It has bidirectional WebSocket streaming and API number purchase. No caller notice is documented. Its cXML is close to Twilio's, so the adapter can reuse much of the Twilio adapter. Caveat: outbound and forwarded calls are signed C until SignalWire vets the account. Ask for vetting before turning on forwarding.

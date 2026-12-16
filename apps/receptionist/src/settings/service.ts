@@ -82,14 +82,19 @@ import {
 import {
   type AdapterChoice,
   AUTO_JOIN,
+  BOOKING_CREATE_MODES,
   BOOKING_DAILY_LIMIT_MAX,
   BOOKING_DAYS_AHEAD_MAX,
   BOOKING_MODES,
   BOOKING_NOTICE_HOURS_MAX,
+  type BookingCreateMode,
   type BookingMode,
   bookingOf,
   CHANNELS_MAX,
+  CHATTINESS,
   type ChannelEntry,
+  type Chattiness,
+  chattinessSettingOf,
   DIAL_IN_COUNTRIES_MAX,
   defaultRepliesHold,
   describeIssues,
@@ -808,6 +813,18 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => bookingOf(document).time_zone,
     write: (document, value) => ({ ...document, booking: { ...document.booking, time_zone: value } }),
   } satisfies Settable<string>,
+  'booking.meet_link': {
+    allowed: 'true or false',
+    parse: bool,
+    read: (document) => bookingOf(document).meet_link,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, meet_link: value } }),
+  } satisfies Settable<boolean>,
+  'booking.create_mode': {
+    allowed: BOOKING_CREATE_MODES.join(', '),
+    parse: oneOf(BOOKING_CREATE_MODES),
+    read: (document) => bookingOf(document).create_mode,
+    write: (document, value) => ({ ...document, booking: { ...document.booking, create_mode: value } }),
+  } satisfies Settable<BookingCreateMode>,
   'sellers.signs.add': {
     allowed: `a pitch sign of 1 to ${SELLERS_SIGN_MAX} characters on one line`,
     parse: (value, document) => {
@@ -923,6 +940,14 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => roomSoundOf(document).level_dbfs,
     write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
   } satisfies Settable<number>,
+  // Protected (PANT-2720): it changes the fixed rules text. Not set reads as null, so setting `normal` is stored and
+  // then wins over the character's chattiness.
+  chattiness: {
+    allowed: CHATTINESS.join(', '),
+    parse: oneOf(CHATTINESS),
+    read: (document) => chattinessSettingOf(document) ?? null,
+    write: (document, value) => ({ ...document, chattiness: value ?? undefined }),
+  } satisfies Settable<Chattiness | null>,
 });
 
 function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
@@ -932,6 +957,14 @@ function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
     { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
   ];
+}
+
+/** The chattiness a conversation runs with, and where it comes from when the receptionist sets none. */
+function chattinessShown(document: SettingsDocument, character: InstalledCharacter | null): string {
+  const own = chattinessSettingOf(document);
+  if (own !== undefined) return own;
+  const fromCharacter = character?.manifest.persona?.chattiness;
+  return fromCharacter === undefined ? 'normal' : `${fromCharacter} (from the character)`;
 }
 
 function speechRows(document: SettingsDocument): SettingsView['settings'] {
@@ -962,6 +995,8 @@ function bookingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'booking.daily_limit', value: b.daily_limit },
     { setting: 'booking.notice_hours', value: b.notice_hours },
     { setting: 'booking.time_zone', value: b.time_zone },
+    { setting: 'booking.meet_link', value: b.meet_link },
+    { setting: 'booking.create_mode', value: b.create_mode },
   ];
 }
 
@@ -1083,6 +1118,7 @@ function view(
     ...sellersRows(document),
     ...speechRows(document),
     ...roomSoundRows(document),
+    { setting: 'chattiness', value: chattinessShown(document, character) },
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]

@@ -126,6 +126,7 @@ describe('wizard.next (UI.74, UI.75)', () => {
     const review = (await operations.invoke(ctx, 'wizard.next', {
       answers: {
         ...answers,
+        'stack.recommended': true,
         'storage.adapter': 'storage.local',
         'screening.fit_criteria': '',
         'screening.greeting': '',
@@ -136,7 +137,10 @@ describe('wizard.next (UI.74, UI.75)', () => {
       },
     })) as NextReply;
     expect(review.next).toBeNull();
-    expect(review.review.filter((line) => line.includes('cardea settings wizard studio'))).toHaveLength(4);
+    expect(
+      review.review.filter((line) => line.startsWith('Skipped ') && line.includes('cardea settings wizard studio')),
+    ).toHaveLength(4);
+    expect(review.review).toContain('How it is built: the recommended set');
     expect(review.protected_values).toEqual([]);
   });
 

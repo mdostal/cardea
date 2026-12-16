@@ -31,6 +31,12 @@ import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
+import {
+  existingNumbersAddOperation,
+  existingNumbersListOperation,
+  existingNumbersRetireOperation,
+  existingNumbersVerifyOperation,
+} from './ops/existing-numbers.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
@@ -68,7 +74,7 @@ import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
-import { wizardNextOperation } from './ops/wizard.js';
+import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -122,9 +128,14 @@ export const ALL_OPERATIONS = [
   memoryExportOperation,
   retentionRunOperation,
   wizardNextOperation,
+  wizardStackOperation,
   numbersSearchOperation,
   numbersBuyOperation,
   numbersBindOperation,
+  existingNumbersListOperation,
+  existingNumbersAddOperation,
+  existingNumbersVerifyOperation,
+  existingNumbersRetireOperation,
   tunnelStatusOperation,
   talkStartOperation,
   talkSayOperation,

@@ -15,6 +15,7 @@ export const CALCOM_BOOKINGS_CREATE_VERSION = '2026-02-25';
 export const CALCOM_PRIVATE_LINKS_VERSION = '2024-09-04';
 export const CALCOM_EVENT_TYPES_VERSION = '2024-06-14';
 export const CALCOM_BOOKINGS_CANCEL_VERSION = '2024-08-13';
+export const CALCOM_RESCHEDULE_VERSION = '2026-02-25';
 
 export const BookingCalcomSettingsSchema = z.strictObject({
   /** Optional base address for a self-hosted Cal.com instance; defaults to https://api.cal.com. */

@@ -253,6 +253,22 @@ Each receptionist owns one settings document in its own SQLite database (`apps/r
 - **No write path from the engine.** Only the application's settings module writes settings. Boundary tests (`no-settings-write-from-engine.test.ts`, `no-operations-from-model.test.ts`) verify that neither the engine (`packages/conversation`) nor any visitor-facing model path can import `settings/`, `operations/` or `control/`.
 - **Revision tracking.** Every settings change increments `meta.settings_revision` in that receptionist's `cardea.db` and writes one typed row to `audit_log` with no setting values or secrets. A running service reads the settings and `settings_revision` on each request, so CLI changes take effect without a restart.
 
+## Recommended stack
+
+The wizard's fifth choice, **How it is built**, groups the technical pieces under a receptionist. The recommended adapter for each piece is set in one place, `STACK_GROUPS` in `apps/receptionist/src/adapters/stack.ts`. The wizard, `cardea wizard stack`, the answers file's `stack: recommended` and this table all read it. A test (`wizard-stack-docs.test.ts`) keeps this table in step with it.
+
+| Group | Piece | Recommended | Why |
+|---|---|---|---|
+| Voice | Voice runtime | `voice_runtime.carrier_speech` (phone only) | On a phone number the carrier hears and speaks for the receptionist, with nothing to run on this machine. Without a phone number, no voice runtime is recommended. |
+| Voice | Speech to text | none | The voice runtime turns the caller's speech into text itself. |
+| Voice | Text to speech | none | The voice runtime speaks the replies itself. |
+| Thinking | Conversation model | `llm.google` | Gemini Flash: fast, and the lowest cost per call of the hosted models. |
+| Remembering | Memory | `memory.builtin` | Kept in the receptionist's own file, with nothing else to install. |
+| Remembering | Embeddings | none | Built-in memory finds its cards with its own search, so no embeddings are needed. |
+| Storing | Storage | `storage.local` | Backups, exports and recordings stay in the Cardea home on this machine. |
+
+Under the recommended set, a piece that needs a key is never set without asking. The model stays unset until **Where it runs** or `cardea settings wizard <slug> llm` sets it. The cost and speed notes beside each adapter are in `ADAPTER_NOTES` in the same file. They are qualitative; the providers' own pages hold the prices. Pairs that cannot run together are listed in `STACK_CONFLICTS` there. The wizard refuses them with the reason and keeps the earlier choice. It also refuses a piece that copies the key of an adapter other than the one chosen, such as LiveKit copying the OpenAI model key while another model is chosen.
+
 ## The memory contract
 
 The `memory` capability contract (`MemoryCapability` in `packages/conversation/src/memory/contract.ts`) and the built-in adapter (`memory.builtin`) live in the engine (`packages/conversation`), while the SQLite-backed `ScopeStorage` over `adapter_kv` lives in the application (`apps/receptionist/src/store/storage.ts`).

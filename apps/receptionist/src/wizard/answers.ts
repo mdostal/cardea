@@ -15,6 +15,7 @@ import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readF
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { type Answers, type Registry, Secret } from '@cardea/conversation';
 import { isMap, isScalar, isSeq, LineCounter, type Node, Parser, parseDocument, type YAMLMap } from 'yaml';
+import { STACK_CAPABILITIES } from '../adapters/stack.js';
 import {
   type AnswerValue,
   adapterChoiceKey,
@@ -28,11 +29,13 @@ import {
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
 import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
-import { PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
+import { EXISTING_NUMBERS_STEP, PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
 import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
+import { normalizeStackAnswers, STACK_KEY, STACK_RECOMMENDED_KEY, STORAGE_PIECE, stackHeader } from './steps/stack.js';
+import { STORAGE_ADAPTER_KEY, STORAGE_STEP } from './steps/storage.js';
 
 /** The largest file a `*_FILE` reference may name: a single key or token fits many times over. */
 export const SECRET_FILE_MAX_BYTES = 64 * 1024;
@@ -110,6 +113,8 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     IDENTITY_STEP,
     TYPE_STEP,
     ...SETUP_CHOICES.map(choiceHeader),
+    stackHeader([]),
+    STORAGE_STEP,
     SCREENING_STEP,
     FORWARD_TARGET_STEP,
     answersStep(),
@@ -118,6 +123,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     ROOM_SOUND_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,
+    EXISTING_NUMBERS_STEP,
     PUBLIC_ADDRESS_STEP,
   ]) {
     for (const field of step.fields) fields.set(field.name, field);
@@ -138,6 +144,19 @@ function knownFields(registry: Registry): Map<string, PlanField> {
         }
       }
     }
+  }
+  // "How it is built": `stack: recommended` (or custom), and one `stack.<piece>` key per piece.
+  fields.set(STACK_KEY, {
+    name: STACK_KEY,
+    label: 'How it is built',
+    kind: 'choice',
+    required: false,
+    choices: ['recommended', 'custom'],
+  });
+  for (const piece of STACK_CAPABILITIES) {
+    const target = fields.get(piece === STORAGE_PIECE ? STORAGE_ADAPTER_KEY : adapterChoiceKey(piece));
+    const name = `${STACK_KEY}.${piece}`;
+    if (target !== undefined && name !== STACK_RECOMMENDED_KEY) fields.set(name, { ...target, name });
   }
   return fields;
 }
@@ -206,6 +225,12 @@ export function parseAnswers(
     if (problem !== undefined) throw new AnswersFileError(source, problem, { field: key, position });
     answers[key] = value;
   }
+
+  // `stack: recommended` and per-piece `stack.<piece>` keys become the wizard's own answers.
+  const stack = normalizeStackAnswers(answers);
+  if (!stack.ok) throw new AnswersFileError(source, stack.reason, { field: STACK_KEY });
+  for (const key of Object.keys(answers)) delete answers[key];
+  Object.assign(answers, stack.answers);
 
   const secrets = new Map<string, Secret>();
   for (const { key, value, position } of references) {

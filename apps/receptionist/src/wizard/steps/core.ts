@@ -7,7 +7,7 @@ import { CHARACTER_CAPABILITY } from '../../contracts/character.js';
 import { blurbField, brandField, slugField } from '../../operations/ops/fields.js';
 import { DEFAULT_TYPE as SETTINGS_DEFAULT_TYPE, TYPE_PRESETS as SETTINGS_PRESETS } from '../../settings/presets.js';
 import { TYPE_IDS } from '../../settings/schema.js';
-import type { CapabilityAsk, CoreWizardStep, PlanStep, TypePreset } from '../plan.js';
+import type { CapabilityAsk, CoreWizardStep, PlanStep, StackRow, TypePreset } from '../plan.js';
 
 export const IDENTITY_STEP_ID = 'identity';
 export const TYPE_STEP_ID = 'type';
@@ -96,6 +96,16 @@ export function setupGroup(capability: string): SetupChoice {
       return 'integrations';
   }
 }
+
+/**
+ * The stack pieces (D75) a main choice asks while it is set up: the voice runtime with the phone, the
+ * model and memory with where it runs. Every other piece is asked by "How it is built".
+ */
+export const SECTION_PIECES: Readonly<Record<string, SetupChoice>> = Object.freeze({
+  [VOICE_RUNTIME_CAPABILITY]: 'phone',
+  llm: 'where',
+  [MEMORY_CAPABILITY]: 'where',
+});
 
 /** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
@@ -209,6 +219,35 @@ export const VERIFY_STEP: CoreWizardStep = {
   fields: [],
 };
 
+/** What an adapter answer reads as: its id, or "none". */
+export function shownAdapter(adapter: string | null | undefined): string {
+  return adapter === null || adapter === undefined || adapter === 'none' ? 'none' : adapter;
+}
+
+/** One piece of the stack as the "How it is built" step and the review list it: group, piece, adapter, why. */
+export function stackRowLine(row: StackRow): string {
+  const value = row.state === 'skipped' ? 'not set' : shownAdapter(row.adapter);
+  const why =
+    row.state === 'recommended'
+      ? ' (recommended)'
+      : row.state === 'skipped'
+        ? ` (${row.from} skipped)`
+        : ` (chosen${row.from === undefined ? '' : ` in ${row.from}`}; recommended: ${shownAdapter(row.recommended)})`;
+  return `${row.group} · ${row.label}: ${value}${why}`;
+}
+
+/** The review's stack: how it was set, one line per piece, and how to change one piece later. */
+function stackReview(steps: readonly PlanStep[], answers: Answers): string[] {
+  const rows = steps.find((step) => step.stack !== undefined)?.stack;
+  if (rows === undefined) return [];
+  const how = answers['stack.recommended'] === false ? 'chosen piece by piece' : 'the recommended set';
+  return [
+    `How it is built: ${how}`,
+    ...rows.map(stackRowLine),
+    `Change one piece later: cardea settings wizard ${answers.slug} <piece>, or for storage cardea settings install set storage_adapter <adapter>`,
+  ];
+}
+
 /**
  * The review page: one line per answered field of the plan, in plan order. A protected value is
  * shown as set or not set; its value is not in the answers and cannot be printed from here. One that is
@@ -221,6 +260,7 @@ export function reviewLines(steps: readonly PlanStep[], answers: Answers): strin
   );
   return [
     ...lines,
+    ...stackReview(steps, answers),
     ...steps
       .filter((step) => !step.skipField)
       .flatMap((step) =>

@@ -43,6 +43,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'choice.character',
       'character',
       'room_sound',
+      'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
@@ -70,6 +71,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'choice.character',
       'character',
       'room_sound',
+      'choice.stack',
       'storage_destination',
       'screening',
       'forward_target',
@@ -113,8 +115,11 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'room_sound.kinds': 'home',
       'room_sound.level_dbfs': '-30',
     };
-    expect(walk(sound)).toBe('storage_destination');
-    const storage = { ...sound, 'storage.adapter': 'storage.local' };
+    expect(walk(sound)).toBe('choice.stack');
+    // How it is built: Enter takes the recommended set, and the storage it recommends is filled in silently.
+    const stack = { ...sound, 'stack.recommended': true };
+    expect(walk(stack)).toBe('storage_destination');
+    const storage = { ...stack, 'storage.adapter': 'storage.local' };
     expect(walk(storage)).toBe('screening');
     const screened = { ...storage, 'screening.fit_criteria': '', 'screening.greeting': '' };
     expect(walk(screened)).toBe('forward_target');

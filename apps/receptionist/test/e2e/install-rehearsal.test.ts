@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkInstallRehearsalSync } from '../../../../scripts/docs-check.mjs';
 import { version } from '../../src/core/version.js';
+import { freePort } from '../support/free-port.js';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const cliEntry = join(repoRoot, 'apps/receptionist/dist/cli/main.js');
@@ -39,9 +40,10 @@ afterEach(() => {
 });
 
 describe('install rehearsal (S11.01, S11.02, S11.03)', () => {
-  it('runs --version, setup --answers, doctor, and scripted console talk on a clean home', () => {
+  it('runs --version, setup --answers, doctor, and scripted console talk on a clean home', async () => {
     const home = makeTempDir('cardea-rehearsal-e2e-');
-    const env = { CARDEA_HOME: join(home, 'cardea-home') };
+    // A port this test chose, so `doctor` passes while a real Cardea holds the default.
+    const env = { CARDEA_HOME: join(home, 'cardea-home'), CARDEA_PORT: String(await freePort()) };
 
     const versionOut = runCli(['--version'], env).trim();
     expect(versionOut).toBe(version);

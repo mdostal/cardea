@@ -13,6 +13,7 @@ import { openSystemStore } from '../store/system-store.js';
 import { runPhoneEffects } from '../wizard/actions.js';
 import type { PhoneIntent } from '../wizard/steps/phone.js';
 import { bindPhoneNumber } from './bind.js';
+import { addExistingNumber, ExistingNumberRefusal, verifyCommand } from './existing-numbers.js';
 import { readPhoneSetup, writePhoneSetup } from './setup-state.js';
 import { PUBLIC_BASE_URL_KEY } from './stored.js';
 
@@ -51,6 +52,10 @@ export interface PhoneSetup {
   buy(home: HomePath, slug: Slug, wanted: { e164: string; country: string }, by: ChangeBy): Promise<NumberBought>;
   /** Binds the receptionist's stored number to the stored public address, or leaves it to `cardea start`. */
   bind(home: HomePath, slug: Slug): Promise<NumberBound>;
+  /** The receptionist's own number and numbers adapter id, as far as they are set up. */
+  line(home: HomePath, slug: Slug): Promise<{ adapterId?: string; e164?: string }>;
+  /** Whether the receptionist's carrier account owns `e164`. */
+  carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
 }
 
 export interface NumberSearch {
@@ -169,6 +174,22 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         return { e164: stored.e164, bound: 'now' };
       });
     },
+    async line(home, slug) {
+      const runtime = core.open(home);
+      try {
+        const choice = await runtime.choose(slug, 'numbers');
+        const settings = (choice?.settings ?? {}) as Record<string, unknown>;
+        return {
+          ...(choice?.adapterId ? { adapterId: choice.adapterId } : {}),
+          ...(typeof settings.e164 === 'string' ? { e164: settings.e164 } : {}),
+        };
+      } finally {
+        await runtime.close();
+      }
+    },
+    async carrierOwns(home, slug, e164) {
+      return withNumbers(home, slug, async ({ numbers }) => (await numbers.list()).some((n) => n.e164 === e164));
+    },
     async defer(home, slug, intent, reason) {
       const system = await openSystemStore(home);
       const stores = new ReceptionistStores(home, system);
@@ -224,6 +245,17 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
                 by,
               );
               await core.patchAdapter(home, { slug, capability: 'channel', patch: { numberE164: number.e164 } }, by);
+            },
+            async addExisting(e164, own) {
+              try {
+                await addExistingNumber(store, { e164, own });
+              } catch (error) {
+                if (error instanceof ExistingNumberRefusal) return [`existing number: ${error.message}`];
+                throw error;
+              }
+              return [
+                `existing number ${e164}: forward it to ${own} (unconditional forward), then run ${verifyCommand(slug, e164)}`,
+              ];
             },
           },
           intent,
