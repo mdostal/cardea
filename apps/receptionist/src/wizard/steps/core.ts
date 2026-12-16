@@ -38,7 +38,7 @@ export const SETUP_CHOICES = [
     id: 'phone',
     title: 'Phone provider',
     capability: NUMBERS_CAPABILITY,
-    help: 'Set up calls, browser voice and a public address.',
+    help: 'Set up phone calls, or voice in a browser to try it out first.',
   },
   {
     id: 'where',
@@ -58,7 +58,7 @@ export const SETUP_CHOICES = [
     capability: CHARACTER_CAPABILITY,
     // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
     // did not know why a phone receptionist would have one).
-    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool such as Flayr. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
+    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool and brought in here. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
@@ -166,7 +166,7 @@ export const IDENTITY_STEP: CoreWizardStep = {
   // example made from such a name (persona simulation, PANT-2702: "slug" stopped two personas in three).
   help: [
     'First the name callers hear, usually your business name.',
-    'Then a short name for commands and folders (the slug), in lowercase letters, digits and "-": for "Example Tax Desk", example-tax-desk.',
+    'Then a short name for commands and folders, in lowercase letters, digits and "-": for "Example Tax Desk", example-tax-desk.',
     'Last, if you like, one line on what the receptionist is for.',
   ].join('\n'),
   fields: [

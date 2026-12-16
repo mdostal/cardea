@@ -125,12 +125,11 @@ export const PUBLIC_ADDRESS_STEP: CoreWizardStep = {
   help: [
     'Your phone carrier has to reach Cardea over the internet, and this machine has no public internet',
     'address of its own. Choose how the carrier reaches it:',
-    '  cloudflared  The easy choice. Cardea opens a free temporary link each time it starts (a Cloudflare',
-    '               quick tunnel): no account, nothing to set up. The link changes at every start and',
-    '               Cardea points your number at the new one. There is no uptime promise, so it suits',
-    '               trying Cardea out.',
-    '  own_url      A web address of yours that already leads to this machine (for example through a',
-    '               reverse proxy your IT runs). It stays the same across restarts.',
+    '  cloudflared  The easy choice. Cardea opens a free temporary link through Cloudflare each time it',
+    '               starts: no account, nothing to set up. The link changes at every start and Cardea',
+    '               points your number at the new one. Cloudflare does not promise it is always up.',
+    '  own_url      A web address of yours that already leads to this machine. Whoever runs your',
+    '               network can tell you if you have one. It stays the same across restarts.',
     'Not sure? Keep cloudflared.',
   ].join('\n'),
   fields: [

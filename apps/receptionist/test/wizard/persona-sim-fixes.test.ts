@@ -37,6 +37,7 @@ describe('persona simulation fixes (S11.20)', () => {
       ['blurb', 'What it is for, in one line'],
     ]);
     expect(IDENTITY_STEP.help).toContain('for "Example Tax Desk", example-tax-desk');
+    expect(IDENTITY_STEP.help).not.toContain('slug');
     // The example in the help is itself a usable answer.
     expect(IDENTITY_STEP.check?.({ slug: 'example-tax-desk', brand: 'Example Tax Desk', blurb: '' })).toBeUndefined();
     expect(stepOf({}, 'identity')?.fields[0]?.name).toBe('brand');
@@ -88,7 +89,8 @@ describe('persona simulation fixes (S11.20)', () => {
     expect(help).not.toContain('(https');
     expect(help).toContain('Not sure? Keep cloudflared.');
     expect(help).toContain('The link changes at every start');
-    expect(help).toContain('There is no uptime promise');
+    expect(help).toContain('Cloudflare does not promise it is always up.');
+    expect(help).not.toMatch(/reverse proxy|quick tunnel/);
     expect(PUBLIC_ADDRESS_STEP.fields[0]?.label).toBe('How the carrier reaches this machine');
     expect(PUBLIC_ADDRESS_STEP.fields[0]?.default).toBe('cloudflared');
   });
@@ -97,5 +99,6 @@ describe('persona simulation fixes (S11.20)', () => {
     const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
     expect(help).toMatch(/^Optional\. A character gives the receptionist a name, a voice and a manner/);
     expect(help).toContain('Skip it if you are not sure');
+    expect(help).not.toContain('Flayr');
   });
 });
