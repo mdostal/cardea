@@ -11,9 +11,10 @@ const target = {
   link: 'https://meet.google.com/abc-defg-hij?authuser=1',
   displayName: 'Example Desk',
 };
-function harness(label: string, hold = false) {
+function harness(label: string, hold = false, opts: { guest?: boolean } = {}) {
   const clock = meetingClock();
   const clicks: string[] = [];
+  const filled: string[] = [];
   const spoken: string[] = [];
   const audio: string[] = [];
   const voice: TtsAdapter = {
@@ -30,6 +31,7 @@ function harness(label: string, hold = false) {
     release = resolve;
   });
   const close = vi.fn(async () => release());
+  const visible = ['Leave call', label, 'Turn on captions', ...(opts.guest ? ['Your name'] : [])];
   const locator = (name: RegExp) => ({
     first() {
       return this;
@@ -38,7 +40,10 @@ function harness(label: string, hold = false) {
       return this;
     },
     async isVisible() {
-      return ['Leave call', label, 'Turn on captions'].some((x) => name.test(x));
+      return visible.some((x) => name.test(x));
+    },
+    async fill(value: string) {
+      filled.push(value);
     },
     async click() {
       clicks.push([label, 'Leave call', 'Turn on captions'].find((x) => name.test(x)) ?? 'unexpected');
@@ -72,7 +77,7 @@ function harness(label: string, hold = false) {
   const open = vi.fn(async () => ({ close, newPage: async () => page }) as unknown as BrowserContext);
   const meet = googleMeet('/desk', async () => voice, clock, open);
   const joiner = createMeetBrowserJoiner({ botUrl: 'http://127.0.0.1:8765', clock, meet });
-  return { page, clock, joiner, clicks, spoken, audio, close, open };
+  return { page, clock, joiner, clicks, filled, spoken, audio, close, open };
 }
 
 it.each(['Join now', 'Ask to join'])('S10.02 handles %s through the real meeting runner', async (label) => {
@@ -80,7 +85,7 @@ it.each(['Join now', 'Ask to join'])('S10.02 handles %s through the real meeting
   const rig = meetingRig([{ id: 'channel.meet-browser', joiner: h.joiner }]);
   const run = rig.runner.start({ meetingId: MEETING_ID, source: { eventUid: 'example' }, target });
   await settle();
-  expect(h.page.addInitScript).toHaveBeenCalledWith(installVoice);
+  expect(h.page.addInitScript).toHaveBeenCalledWith(installVoice, `${target.displayName} (AI assistant)`);
   expect(h.page.goto.mock.calls[0]?.[0]).toBe(target.link.split('?')[0]);
   expect(h.spoken[0]).toMatch(/AI assistant/);
   for (let n = 0; n < 6; n++) {
@@ -170,4 +175,86 @@ it('substitutes a clone of the WebAudio output and never opens a camera', async 
   await done;
   expect(source.disconnect).toHaveBeenCalledOnce();
   await expect(mediaDevices.getUserMedia({ video: true })).rejects.toThrow('No camera');
+});
+
+it('lets two receptionists join one meeting as guests with two distinct names', async () => {
+  const first = harness('Ask to join', false, { guest: true });
+  const second = harness('Ask to join', false, { guest: true });
+  const nameA = 'Iris · Example Concierge';
+  const nameB = 'Atlas · Example Concierge';
+  const [resA, resB] = await Promise.all([
+    first.joiner.join({
+      meetingId: `${MEETING_ID}-a`,
+      target: { ...target, displayName: nameA },
+      signal: new AbortController().signal,
+      onWaiting: vi.fn(),
+    }),
+    second.joiner.join({
+      meetingId: `${MEETING_ID}-b`,
+      target: { ...target, displayName: nameB },
+      signal: new AbortController().signal,
+      onWaiting: vi.fn(),
+    }),
+  ]);
+  expect(resA.state).toBe('joined');
+  expect(resB.state).toBe('joined');
+  expect(first.filled).toEqual([nameA]);
+  expect(second.filled).toEqual([nameB]);
+  expect(first.page.addInitScript).toHaveBeenCalledWith(installVoice, nameA);
+  expect(second.page.addInitScript).toHaveBeenCalledWith(installVoice, nameB);
+  await Promise.all([first.joiner.dispose(), second.joiner.dispose()]);
+});
+
+it('renders the receptionist name and concierge title on the virtual camera stream', async () => {
+  const drawn: string[] = [];
+  const audioTrack = { kind: 'audio' };
+  const videoTrack = { kind: 'video' };
+  const audioStream = { clone: vi.fn(() => ({ id: 'voice', getTracks: () => [audioTrack] })) };
+  const videoStream = { clone: vi.fn(() => ({ id: 'camera', getTracks: () => [videoTrack] })) };
+  const mediaDevices = { getUserMedia: vi.fn() };
+  const top = {} as { cardeaVoice: { play(encoded: string): Promise<void> } };
+  const ctx = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    fillRect: vi.fn(),
+    strokeRect: vi.fn(),
+    fillText: vi.fn((text: string) => drawn.push(text)),
+  };
+  vi.stubGlobal('window', Object.assign(top, { top }));
+  vi.stubGlobal('location', { origin: 'https://meet.google.com' });
+  vi.stubGlobal('navigator', { mediaDevices });
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      captureStream: () => videoStream,
+    }),
+  });
+  vi.stubGlobal(
+    'MediaStream',
+    class {
+      constructor(public tracks: unknown[]) {}
+    },
+  );
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      createMediaStreamDestination() {
+        return { stream: audioStream };
+      }
+      async resume() {}
+      decodeAudioData = vi.fn();
+      createBufferSource = vi.fn();
+    },
+  );
+  installVoice('Iris · Example Concierge');
+  expect(drawn).toEqual(['Iris', 'Example Concierge']);
+  expect(await mediaDevices.getUserMedia({ video: true })).toEqual({ id: 'camera', getTracks: expect.any(Function) });
+  const both = (await mediaDevices.getUserMedia({ audio: true, video: true })) as { tracks: unknown[] };
+  expect(both.tracks).toEqual([audioTrack, videoTrack]);
 });

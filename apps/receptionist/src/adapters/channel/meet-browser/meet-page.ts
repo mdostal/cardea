@@ -10,29 +10,101 @@ interface AudioSource {
   disconnect(): void;
   onended: () => void;
 }
+interface MediaStreamLike {
+  clone(): MediaStreamLike;
+  getTracks?(): unknown[];
+}
+declare const MediaStream: (new (tracks: unknown[]) => MediaStreamLike) | undefined;
+interface CanvasContext2D {
+  fillStyle: string;
+  strokeStyle: string;
+  lineWidth: number;
+  font: string;
+  textAlign: string;
+  textBaseline: string;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  strokeRect(x: number, y: number, w: number, h: number): void;
+  fillText(text: string, x: number, y: number, maxWidth?: number): void;
+}
+interface CanvasElement {
+  width: number;
+  height: number;
+  getContext?(kind: '2d'): CanvasContext2D | null;
+  captureStream?(fps?: number): MediaStreamLike;
+}
 declare const AudioContext: new () => {
-  createMediaStreamDestination(): { stream: { clone(): unknown } };
+  createMediaStreamDestination(): { stream: MediaStreamLike };
   createBufferSource(): AudioSource;
   resume(): Promise<void>;
   decodeAudioData(data: ArrayBuffer): Promise<unknown>;
 };
-declare const navigator: { mediaDevices: { getUserMedia(request?: { audio?: unknown }): Promise<unknown> } };
+declare const navigator: {
+  mediaDevices: { getUserMedia(request?: { audio?: unknown; video?: unknown }): Promise<unknown> };
+};
 declare const location: { origin: string };
 declare const window: MeetWindow;
 interface CaptionElement {
   textContent: string | null;
   querySelector(selector: string): CaptionElement | null;
 }
-declare const document: CaptionElement & { querySelectorAll(selector: string): ArrayLike<CaptionElement> };
+declare const document: CaptionElement & {
+  querySelectorAll(selector: string): ArrayLike<CaptionElement>;
+  createElement?(tag: string): CanvasElement;
+};
 
 // Serialized by Playwright before Meet's first script. Never fall back to a physical device.
-export function installVoice() {
+export function installVoice(displayName?: string) {
   if (location.origin !== 'https://meet.google.com' || window !== window.top) return;
   const context = new AudioContext();
   const output = context.createMediaStreamDestination();
+  let camera: MediaStreamLike | undefined;
+  const label = displayName?.trim();
+  if (label && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext?.('2d');
+    if (ctx) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const parts = label.split(/\s*·\s*/);
+      if (parts.length >= 2) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '600 64px sans-serif';
+        ctx.fillText(parts[0] ?? label, canvas.width / 2, canvas.height / 2 - 28, canvas.width - 160);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '400 36px sans-serif';
+        ctx.fillText(parts.slice(1).join(' · '), canvas.width / 2, canvas.height / 2 + 44, canvas.width - 160);
+      } else {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '600 56px sans-serif';
+        ctx.fillText(label, canvas.width / 2, canvas.height / 2, canvas.width - 160);
+      }
+      camera = canvas.captureStream?.(5);
+    }
+  }
   navigator.mediaDevices.getUserMedia = async (request) => {
-    if (!request?.audio) throw new DOMException('No camera', 'NotFoundError');
-    return output.stream.clone();
+    if (request?.audio && request?.video) {
+      if (camera && typeof MediaStream === 'function') {
+        const audioTracks = output.stream.clone().getTracks?.() ?? [];
+        const videoTracks = camera.clone().getTracks?.() ?? [];
+        if (audioTracks.length > 0 && videoTracks.length > 0) {
+          return new MediaStream([...audioTracks, ...videoTracks]);
+        }
+      }
+      return output.stream.clone();
+    }
+    if (request?.video) {
+      if (camera) return camera.clone();
+      throw new DOMException('No camera', 'NotFoundError');
+    }
+    if (request?.audio) return output.stream.clone();
+    throw new DOMException('No media', 'NotFoundError');
   };
   let current: AudioSource | undefined;
   let generation = 0;
@@ -130,18 +202,18 @@ export function meetPage(page: Page) {
 
   let admitted = false;
   return {
-    async enter(url: string, waiting: () => void): Promise<JoinRefusal | undefined> {
-      await page.addInitScript(installVoice);
+    async enter(url: string, displayName: string, waiting: () => void): Promise<JoinRefusal | undefined> {
+      await page.addInitScript(installVoice, displayName);
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
       if (new URL(page.url()).origin !== 'https://meet.google.com') return 'sign_in_required';
       await join.or(guest).or(denied).or(signIn).first().waitFor({ timeout: 30000 });
       if (await denied.isVisible()) return 'not_admitted';
-      if (
-        (await guest.isVisible()) ||
-        (await signIn.isVisible()) ||
-        !(await page.evaluate(() => Boolean(window.cardeaVoice)))
-      )
+      if ((await signIn.isVisible()) || !(await page.evaluate(() => Boolean(window.cardeaVoice))))
         return 'sign_in_required';
+      if (await guest.isVisible()) {
+        await guest.fill(displayName, { timeout: 5000 });
+        await join.waitFor({ timeout: 10000 });
+      }
       if (await muted.isVisible()) await muted.click({ timeout: 3000 });
       const knock = await join.innerText();
       await join.click({ timeout: 5000 });
