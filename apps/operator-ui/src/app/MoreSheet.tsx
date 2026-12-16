@@ -2,8 +2,10 @@
 // opens a sheet from the bottom with every other screen, so each screen is at most two taps away. The sheet is a
 // native modal dialog: focus stays in it, Escape or a tap outside closes it, and choosing a screen goes there and
 // closes it. The button's name stays "More" whatever is open, so a screen reader and a replayed crawl find it the
-// same way each time; it is marked when the open screen is one of the sheet's.
+// same way each time; it is marked when the open screen is one of the sheet's. The sheet is put at the end of the
+// page, outside the bar, with a navigation landmark of its own.
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, matchRoute, useLocation, useRouter } from 'wouter';
 import { Button } from '../components/Button';
 import type { ScreenRoute } from './routes';
@@ -40,20 +42,22 @@ function Sheet({ id, items, onClose }: { id: string; items: readonly ScreenRoute
       }}
     >
       <h2 id={`${id}-title`}>More</h2>
-      <ul className="nav-sheet-list">
-        {items.map((route) => {
-          const [active] = matchRoute(parser, route.pattern ?? route.path, location);
-          const Badge = route.badge;
-          return (
-            <li key={route.path}>
-              <Link href={route.path} aria-current={active ? 'page' : undefined} onClick={onClose}>
-                {route.label}
-                {Badge ? <Badge /> : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <nav aria-label="More screens">
+        <ul className="nav-sheet-list">
+          {items.map((route) => {
+            const [active] = matchRoute(parser, route.pattern ?? route.path, location);
+            const Badge = route.badge;
+            return (
+              <li key={route.path}>
+                <Link href={route.path} aria-current={active ? 'page' : undefined} onClick={onClose}>
+                  {route.label}
+                  {Badge ? <Badge /> : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
       <Button variant="secondary" className="nav-sheet-close" onClick={onClose}>
         Close
       </Button>
@@ -81,7 +85,7 @@ export function MoreItem({ items }: { items: readonly ScreenRoute[] }) {
       >
         More
       </button>
-      {open ? <Sheet id={sheet} items={items} onClose={() => setOpen(false)} /> : null}
+      {open ? createPortal(<Sheet id={sheet} items={items} onClose={() => setOpen(false)} />, document.body) : null}
     </li>
   );
 }
