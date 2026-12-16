@@ -27,11 +27,7 @@ import {
 import { LLM_KEY_SECRET } from '../adapters/llm/descriptor-common.js';
 import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twilio/descriptor.js';
 import { googleSpeech } from '../adapters/tts/google.js';
-import {
-  LiveKitSettingsSchema,
-  livekitRuntimeDescriptor,
-  SPEECH_KEY_SECRET,
-} from '../adapters/voice-runtime/livekit/descriptor.js';
+import { livekitRuntimeDescriptor, SPEECH_KEY_SECRET } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { CAPABILITY_IDS } from '../capabilities.js';
 import { createNoticeDispatcher, type NoticeDispatcher } from '../channels/notices.js';
 import { readInstalledCharacter } from '../character/store.js';
@@ -834,6 +830,8 @@ function installSettingsOf(store: SystemStore): NonNullable<StartHookContext['in
 }
 
 export interface AdapterMechanismOptions {
+  /** Supplied by the service bootstrap. Without speech support Meet uses captions. */
+  loadMeetingSpeech?: () => Promise<typeof import('./meeting-speech.js')>;
   /** The process environment; secrets and nothing else are read from it. */
   env?: Env;
   /** Where a failed audit write is reported. Without it the failure is dropped. */
@@ -939,14 +937,14 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
   const wiredBrowser = meetBrowserDescriptor({
     async stt(scope) {
       const runtime = made.get(scope)?.runtime;
-      if (!runtime || process.env.CARDEA_TEST === '1') return;
+      if (!runtime || !opts.loadMeetingSpeech || process.env.CARDEA_TEST === '1') return;
       const choice = await runtime.choose(scope.id, 'voice_runtime');
       const descriptor = livekitRuntimeDescriptor();
       if (choice?.adapterId !== descriptor.id) return;
       const key = await runtime.access.secretsFor(scope.id, descriptor).get(SPEECH_KEY_SECRET);
       if (!key) return;
-      const { meetingStt } = await import('../adapters/voice-runtime/livekit/worker.js');
-      return meetingStt(key, LiveKitSettingsSchema.parse(choice.settings ?? {}));
+      const { meetingSpeech } = await opts.loadMeetingSpeech();
+      return meetingSpeech(key, choice.settings);
     },
     async tts(scope) {
       const result = await made.get(scope)?.runtime.resolver.get(scope.id, 'tts');

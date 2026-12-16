@@ -19,7 +19,9 @@ const { askAtTerminal, createPrompter } = await import('./prompt.js');
 // Before anything is created: every file and directory Cardea makes is private.
 setPrivateUmask();
 
-const start = cliStartService(process.env);
+const start = cliStartService(process.env, {
+  loadMeetingSpeech: () => import('../core/meeting-speech.js'),
+});
 const { services, collect } = cliWiring(process.env);
 
 const program = createProgram({
