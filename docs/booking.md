@@ -17,8 +17,10 @@ cardea settings set <slug> booking.event_type <id>     # nothing is offered unti
 | `booking.daily_limit` | 10 | In `book` mode, after this many in a day the rest are held for you |
 | `booking.notice_hours` | 4 | Minimum notice before an offered time, in hours, 0 to 168 |
 | `booking.time_zone` | `UTC` | The zone times are said in, named to the caller |
+| `booking.meet_link` | `true` | Add a video meeting link to a booking when the request does not say |
+| `booking.create_mode` | `hold` | For meetings you create: `hold` keeps them for your approval, `book` books at once |
 
-`booking.mode` is approval-required: over the API or MCP a change only creates a pending approval.
+`booking.mode` and `booking.create_mode` are approval-required: over the API or MCP a change only creates a pending approval.
 
 ## What the caller hears
 
@@ -56,6 +58,27 @@ If you already requested the change over the API or MCP, run `cardea approve <id
 Approving twice books once. A request in the state `booking` had no clear answer from the provider, so the booking may exist there. Cardea does not try it again by itself: look in the calendar, then clear it with `refuse`.
 
 `contacts forget` erases a person's booking records here. It does not cancel the booking at the provider.
+
+## Meetings you create
+
+You can create a meeting yourself and have the calendar send the invitations: from the **New meeting** form on the Meetings screen, or with the command below. Give a title, a start, and one or more attendees; the first is the main attendee and the rest are guests.
+
+```sh
+cardea booking create <slug> --title "Project kickoff" --start 2026-12-18T14:00:00Z \
+  --attendee "Alex Example <alex@example.com>" --attendee "Sam Example <sam@example.com>" \
+  [--end <time>] [--event-type <id>] [--note <text>] [--meeting-link yes|no]
+cardea booking reschedule <slug> <id> --start <time> [--end <time>]
+```
+
+The meeting is held for your approval, like a caller's request, unless `booking.create_mode` is `book`. Over MCP it is always held, whatever the setting. Held meetings show the title, the attendees and whether invitations go out; approve them as any other request. A video meeting link is added when `--meeting-link` says so, otherwise when `booking.meet_link` is on.
+
+What each calendar does:
+
+- **Google** (secondary calendar): the invitation goes to every attendee, with the title and note, and with a Google Meet link unless switched off. Cancelling and moving send updates to them. Google sets the organiser itself: it is the booking calendar in the concierge account, not an address Cardea can choose.
+- **Cal.com**: guests are added to the booking; `reschedule` moves it and Cal.com tells the attendees.
+- **Calendly**: guests are added to the invitee. Calendly has no way to move a booking, so `reschedule` cancels it and gives you a new one-use booking link to send to the attendee; the command says so.
+
+Not done yet: the Google adapter is not offered in the wizard, so a receptionist cannot be set up with it, and on a call the receptionist does not yet send a one-use booking link to a caller who would rather choose for themselves.
 
 ## What the rules say
 
