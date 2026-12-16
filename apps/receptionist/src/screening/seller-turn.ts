@@ -24,7 +24,9 @@ export interface SellerTurnState {
 
 export const newSellerTurnState = (kept = 0): SellerTurnState => ({ pitch: false, kept, closed: false });
 
-const PITCH_FIELD = z.boolean().describe('Is the sender pitching or selling to the operator, based on the pitch signs?');
+const PITCH_FIELD = z
+  .boolean()
+  .describe('Is the sender pitching or selling to the operator, based on the pitch signs?');
 
 /** Wraps the turn model with the seller limits; answers that are not turn decisions pass through. */
 export function sellerTurn(model: LlmAdapter, config: SellersConfig, state: SellerTurnState): LlmAdapter {

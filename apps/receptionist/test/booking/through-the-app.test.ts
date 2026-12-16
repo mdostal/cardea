@@ -76,7 +76,9 @@ async function receptionist(mode: 'hold' | 'book', given: BookingAdapter) {
       const after = [{ summary: 'They called.' }, { changes: [] }].find((one) => req.schema.safeParse(one).success);
       // A turn also says whether the caller is pitching (the seller limits): never here.
       const decided = after ?? (decide(req as never) as object);
-      const value = req.schema.parse(after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }));
+      const value = req.schema.parse(
+        after ?? (req.schema.safeParse(decided).success ? decided : { ...decided, pitch: false }),
+      );
       return { value, usage: { inputTokens: 1, outputTokens: 1 }, finishReason: 'stop', model: 'test' };
     },
   };

@@ -133,7 +133,8 @@ export async function finishCall(
 
   let outcome = mapped.outcome;
   const endedWhy = how.by !== 'operator_ended' && outcome.kind === 'ended' ? deps.endedWhy?.() : undefined;
-  if (endedWhy !== undefined && conversation.outcome()?.action?.type === 'end') outcome = { kind: 'ended', why: endedWhy };
+  if (endedWhy !== undefined && conversation.outcome()?.action?.type === 'end')
+    outcome = { kind: 'ended', why: endedWhy };
   let message: MessageRecord | undefined;
   if (outcome.kind === 'message_taken') {
     message = buildMessageRecord({

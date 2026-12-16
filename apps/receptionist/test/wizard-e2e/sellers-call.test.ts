@@ -64,7 +64,10 @@ it('a fake-carrier seller is never offered a time and is ended politely at keep_
   await waitFor(() => !relay.isOpen());
   await call.sessionEnded();
 
-  const said = relay.texts().slice(opening).map((text) => text.token);
+  const said = relay
+    .texts()
+    .slice(opening)
+    .map((text) => text.token);
   // Two replies kept, then the closing line on the third pitch; the call ends there.
   expect(said).toHaveLength(KEEP_LIMIT + 1);
   expect(said.at(-1)).toBe(PITCH_CLOSING_LINE);

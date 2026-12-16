@@ -37,7 +37,8 @@ it('a cold Gmail pitch gets a held draft holding only the standing offer numbers
   expect(r.errors).toEqual([]);
   // The model was asked whether the sender is pitching, in the same turn.
   expect(r.model.requests).toHaveLength(1);
-  expect(Object.keys((r.model.requests[0]?.schema as unknown as z.ZodObject).shape)).toContain('pitch');
+  const schema = r.model.requests[0]?.schema as unknown as z.ZodObject | undefined;
+  expect(Object.keys(schema?.shape ?? {})).toContain('pitch');
 
   expect(r.fake.drafts).toHaveLength(1);
   const [held] = await r.replies();

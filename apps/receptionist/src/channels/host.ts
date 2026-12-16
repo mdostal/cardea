@@ -37,10 +37,10 @@ import {
   isStated,
   type ScreeningPolicyHandle,
 } from '../screening/index.js';
+import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
-import { newSellerTurnState, type SellerTurnState, sellerTurn } from '../screening/seller-turn.js';
 
 /** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
 export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
@@ -262,7 +262,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
       // The seller limits hold on every channel, in code: the turn model is wrapped whenever sellers are set.
       const sellers = config.sellers === undefined ? undefined : (deps.sellerState?.() ?? newSellerTurnState());
       const model = await deps.llm();
-      const llm = config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
+      const llm =
+        config.sellers === undefined || sellers === undefined ? model : sellerTurn(model, config.sellers, sellers);
       const info: HostSessionInfo = Object.freeze({
         sessionId,
         contact,
