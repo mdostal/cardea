@@ -77,7 +77,9 @@ export const PHONE_NUMBER_STEP: CoreWizardStep = {
  * The numbers in `value` (separated by commas, semicolons or spaces between numbers), in international
  * form and without repeats, or the first entry that is not a number.
  */
-export function existingNumbersFrom(value: Answers[string]): { ok: true; numbers: string[] } | { ok: false; bad: string } {
+export function existingNumbersFrom(
+  value: Answers[string],
+): { ok: true; numbers: string[] } | { ok: false; bad: string } {
   const numbers: string[] = [];
   for (const entry of text(value).split(/[,;\n]+/)) {
     const trimmed = entry.trim();
@@ -106,7 +108,8 @@ export const EXISTING_NUMBERS_STEP: CoreWizardStep = {
   fields: [{ name: EXISTING_NUMBERS_KEY, label: 'Existing numbers (empty: none)', kind: 'text', required: false }],
   check(answers) {
     const parsed = existingNumbersFrom(answers[EXISTING_NUMBERS_KEY]);
-    if (!parsed.ok) return `${EXISTING_NUMBERS_KEY}: one entry is not a phone number in international form, like +15555550100.`;
+    if (!parsed.ok)
+      return `${EXISTING_NUMBERS_KEY}: one entry is not a phone number in international form, like +15555550100.`;
     const own = normalisedNumber(text(answers[PHONE_NUMBER_KEY]));
     return own !== undefined && parsed.numbers.includes(own)
       ? `${EXISTING_NUMBERS_KEY} lists the receptionist's own number; list only the old lines that forward to it.`

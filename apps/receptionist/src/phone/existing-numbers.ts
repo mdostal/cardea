@@ -105,7 +105,14 @@ export async function addExistingNumber(
        state = CASE WHEN ? THEN 'forward_pending' ELSE state END,
        verified_by = CASE WHEN ? THEN NULL ELSE verified_by END
        WHERE id = ?`,
-      [input.label ?? existing.label, input.carrier ?? existing.carrier, now, again ? 1 : 0, again ? 1 : 0, existing.id],
+      [
+        input.label ?? existing.label,
+        input.carrier ?? existing.carrier,
+        now,
+        again ? 1 : 0,
+        again ? 1 : 0,
+        existing.id,
+      ],
     );
     return { number: present(await mustRow(store, input.e164)), added: false };
   }
@@ -264,7 +271,10 @@ export async function verifyExistingNumber(
       number: present(await mustRow(store, e164)),
       result: 'port_pending',
       detail: `The receptionist's carrier account does not own ${e164} yet; the port has not completed.`,
-      next: ['Keep the old line forwarded and check the port order at the carrier.', `Then run: ${verifyCommand(slug, e164)}`],
+      next: [
+        'Keep the old line forwarded and check the port order at the carrier.',
+        `Then run: ${verifyCommand(slug, e164)}`,
+      ],
     };
   }
 
@@ -309,11 +319,15 @@ export async function verifyExistingNumber(
     if (now().getTime() >= deadline || poll >= polls) break;
     await sleep(Math.min(TEST_POLL_MS, waitMs));
   }
-  return finish('not_reached', `The test call to ${e164} did not reach the receptionist within ${Math.round(waitMs / 1000)} seconds.`, [
-    'Turn on unconditional forwarding at the old line (not only when busy or unanswered) to the receptionist\'s number.',
-    "Make sure the receptionist's service is running (cardea start) so it can answer the test call.",
-    `Then run: ${verifyCommand(slug, e164)}`,
-  ]);
+  return finish(
+    'not_reached',
+    `The test call to ${e164} did not reach the receptionist within ${Math.round(waitMs / 1000)} seconds.`,
+    [
+      "Turn on unconditional forwarding at the old line (not only when busy or unanswered) to the receptionist's number.",
+      "Make sure the receptionist's service is running (cardea start) so it can answer the test call.",
+      `Then run: ${verifyCommand(slug, e164)}`,
+    ],
+  );
 }
 
 /**
@@ -333,7 +347,9 @@ export async function retireExistingNumber(
       found.state === 'porting'
         ? `${e164} is still being ported`
         : `${e164} has no passing forwarding test${found.last_test_result ? ` (last test: ${found.last_test_result.replace('_', ' ')})` : ''}`;
-    throw new ExistingNumberRefusal(`${why}, so it cannot be retired yet. Run the test first: ${verifyCommand(slug, e164)}`);
+    throw new ExistingNumberRefusal(
+      `${why}, so it cannot be retired yet. Run the test first: ${verifyCommand(slug, e164)}`,
+    );
   }
   await store.run("UPDATE existing_numbers SET state = 'retired', updated_at = ? WHERE id = ?", [now, found.id]);
   return present(await mustRow(store, e164));

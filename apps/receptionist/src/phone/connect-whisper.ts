@@ -50,10 +50,10 @@ export function whisperLine(stated: CallerStated | undefined): string {
 export const CALLER_ID_KEPT: Readonly<Record<string, { kept: boolean; how: string }>> = {
   'channel.phone-twilio': {
     kept: true,
-    how: '<Dial> without callerId presents the inbound caller\'s number (Twilio allows it on a call it received).',
+    how: "<Dial> without callerId presents the inbound caller's number (Twilio allows it on a call it received).",
   },
   'channel.phone-plivo': {
     kept: true,
-    how: '<Dial> without callerId presents the A-leg caller\'s number (Plivo Dial default).',
+    how: "<Dial> without callerId presents the A-leg caller's number (Plivo Dial default).",
   },
 };

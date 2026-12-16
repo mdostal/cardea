@@ -3,19 +3,19 @@
 import type { Command } from 'commander';
 import { registerOperationCommand } from '../../operations/commander.js';
 import {
-  NUMBERS_COMMAND,
-  numbersBindOperation,
-  numbersBuyOperation,
-  numbersSearchOperation,
-  tunnelStatusOperation,
-} from '../../operations/ops/numbers.js';
-import {
   EXISTING_NUMBERS_COMMAND,
   existingNumbersAddOperation,
   existingNumbersListOperation,
   existingNumbersRetireOperation,
   existingNumbersVerifyOperation,
 } from '../../operations/ops/existing-numbers.js';
+import {
+  NUMBERS_COMMAND,
+  numbersBindOperation,
+  numbersBuyOperation,
+  numbersSearchOperation,
+  tunnelStatusOperation,
+} from '../../operations/ops/numbers.js';
 
 const slugArg = { name: 'slug', field: 'slug', description: 'the receptionist' } as const;
 const country = { flags: '--country <code>', field: 'country', description: 'two-letter country code (default US)' };

@@ -85,7 +85,6 @@ export const ACCEPT_DIGIT = JOIN_KEY;
 /** What the receptionist says to its own forwarding test call before hanging up. */
 export const FORWARD_TEST_LINE = 'Forwarding test received. Goodbye.';
 
-
 /** Spoken when the carrier reports that the relay session failed. */
 export const TROUBLE_LINE = 'Sorry, something went wrong on our side. Please call again later. Goodbye.';
 

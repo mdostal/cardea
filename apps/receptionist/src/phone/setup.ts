@@ -194,7 +194,10 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
       try {
         return await withNumbers(home, slug, async ({ numbers, stored, system, receptionistId }) => {
           if (stored === undefined) {
-            return { ok: false as const, reason: `${slug} has no number yet; run cardea settings wizard ${slug} phone` };
+            return {
+              ok: false as const,
+              reason: `${slug} has no number yet; run cardea settings wizard ${slug} phone`,
+            };
           }
           if (numbers.placeTestCall === undefined) {
             return {

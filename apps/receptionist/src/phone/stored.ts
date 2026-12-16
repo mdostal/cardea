@@ -33,8 +33,8 @@ import { openReceptionistFile } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
 import { callOutput } from '../takeover/service.js';
-import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { recordForwardArrival } from './existing-numbers.js';
+import { storedMeetingDial, storedTwilioAccount } from './meeting-dial.js';
 import { forwardFailedLine, phoneWiring } from './wiring.js';
 
 /** The install setting that holds the address the carrier reaches Cardea at. */

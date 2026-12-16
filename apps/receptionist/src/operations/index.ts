@@ -31,6 +31,12 @@ import { contactsImportOperation } from './ops/contacts-import.js';
 import { CONTACTS_LINKS_OPERATIONS } from './ops/contacts-links.js';
 import { contactsForgetOperation, memoryExportOperation, retentionRunOperation } from './ops/data-handling.js';
 import { doctorFixOperation, doctorRunOperation } from './ops/doctor.js';
+import {
+  existingNumbersAddOperation,
+  existingNumbersListOperation,
+  existingNumbersRetireOperation,
+  existingNumbersVerifyOperation,
+} from './ops/existing-numbers.js';
 import { HANDOVER_OPERATIONS } from './ops/handover.js';
 import { initOperation } from './ops/init.js';
 import { KNOWLEDGE_OPERATIONS, knowledgePublicOperation } from './ops/knowledge.js';
@@ -52,12 +58,6 @@ import {
   numbersSearchOperation,
   tunnelStatusOperation,
 } from './ops/numbers.js';
-import {
-  existingNumbersAddOperation,
-  existingNumbersListOperation,
-  existingNumbersRetireOperation,
-  existingNumbersVerifyOperation,
-} from './ops/existing-numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
 import { RULES_OPERATIONS } from './ops/rules.js';

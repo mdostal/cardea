@@ -1,6 +1,7 @@
 // S11.15 (s11-one-phone): an old line is retired only after its test passed. Retiring a line that
 // has not been proven is refused, and the refusal names the test to run. Through the operator API,
 // over a fake install and a fake carrier; no network.
+import type { Response as InjectResponse } from 'light-my-request';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
 import { createTerminalApprovals } from '../../src/control/approvals/terminal.js';
@@ -21,7 +22,7 @@ describe('retiring an old line (S11.15)', () => {
   let h: FakeInstall;
   let forwarding: boolean;
   let owned: boolean;
-  let post: (op: string, payload: Record<string, unknown>) => ReturnType<ReturnType<typeof createOperatorServer>['inject']>;
+  let post: (op: string, payload: Record<string, unknown>) => Promise<InjectResponse>;
   let close: () => Promise<void>;
 
   beforeEach(async () => {
@@ -55,7 +56,8 @@ describe('retiring an old line (S11.15)', () => {
       api: { readToken: async () => TOKEN, listReceptionists: async () => [] },
       control: createApiPlugin(operations, control),
     });
-    post = (op, payload) => app.inject({ method: 'POST', url: `/api/v1/operations/${op}`, headers: bearer(TOKEN), payload });
+    post = (op, payload) =>
+      app.inject({ method: 'POST', url: `/api/v1/operations/${op}`, headers: bearer(TOKEN), payload });
     close = () => app.close();
   });
 

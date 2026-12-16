@@ -10,9 +10,9 @@ import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import {
   addExistingNumber,
+  EXISTING_NUMBER_STATES,
   type ExistingNumber,
   ExistingNumberRefusal,
-  EXISTING_NUMBER_STATES,
   forwardingSteps,
   listExistingNumbers,
   OLD_LINE_KINDS,
@@ -110,7 +110,10 @@ export const existingNumbersListOperation: Operation<typeof listInput, typeof li
       receptionist: slug,
       own_number: line.e164 ?? null,
       numbers: numbers.map(view),
-      next: numbers.length === 0 ? `cardea numbers existing add ${slug} <number>` : `cardea numbers existing verify ${slug} <number>`,
+      next:
+        numbers.length === 0
+          ? `cardea numbers existing add ${slug} <number>`
+          : `cardea numbers existing verify ${slug} <number>`,
     };
   },
 };

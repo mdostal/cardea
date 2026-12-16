@@ -9,9 +9,9 @@ import type {
   RoutedAdapterInstance,
 } from '../../../contracts/index.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
+import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
-import { whisperLine } from '../../../phone/connect-whisper.js';
 import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
@@ -182,7 +182,8 @@ export function plivoChannel(
     const from = international(params.get('From'));
     // The forwarding test call of an old line, back at its own number (s11-one-phone).
     if (from === settings.numberE164 && wiring.forwardTestArrived !== undefined) {
-      if (await wiring.forwardTestArrived().catch(() => false)) return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
+      if (await wiring.forwardTestArrived().catch(() => false))
+        return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
     }
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);

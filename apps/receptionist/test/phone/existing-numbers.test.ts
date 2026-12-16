@@ -24,6 +24,7 @@ import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import type { Store } from '../../src/store/sqlite.js';
 import { phoneRig } from '../adapters/phone/helpers.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { slug as toSlug } from '../store/fixtures.js';
 import { findAll } from '../support/fake-carrier.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 import { FAKE_NUMBER } from '../support/fake-relay.js';
@@ -64,7 +65,7 @@ describe('existing numbers (S11.12)', () => {
   beforeEach(async () => {
     h = fakeInstall();
     expect((await h.run(['init', '--answers', h.answersFile(NO_PHONE)])).err).toBe('');
-    file = await openReceptionistFile(h.home, SLUG);
+    file = await openReceptionistFile(h.home, toSlug(SLUG));
   });
 
   afterEach(async () => {
@@ -73,7 +74,11 @@ describe('existing numbers (S11.12)', () => {
   });
 
   it('starts forward-pending and becomes forward-verified only when the test call reaches the receptionist', async () => {
-    const { number, added } = await addExistingNumber(file.store, { e164: OLD_LINE, label: 'Old desk', carrier: 'gsm' });
+    const { number, added } = await addExistingNumber(file.store, {
+      e164: OLD_LINE,
+      label: 'Old desk',
+      carrier: 'gsm',
+    });
     expect(added).toBe(true);
     expect(number.state).toBe('forward_pending');
 
@@ -90,7 +95,11 @@ describe('existing numbers (S11.12)', () => {
     carrier.forward(OLD_LINE);
     const reached = await verifyExistingNumber(file.store, SLUG, OLD_LINE, carrier.deps);
     expect(reached.result).toBe('reached');
-    expect(reached.number).toMatchObject({ state: 'forward_verified', verified_by: 'forward', last_test_result: 'reached' });
+    expect(reached.number).toMatchObject({
+      state: 'forward_verified',
+      verified_by: 'forward',
+      last_test_result: 'reached',
+    });
     expect(reached.next).toEqual([]);
   });
 
@@ -208,7 +217,12 @@ describe('existing numbers (S11.12)', () => {
     const post = (op: string, payload: Record<string, unknown>) =>
       app.inject({ method: 'POST', url: `/api/v1/operations/${op}`, headers: bearer(TOKEN), payload });
     try {
-      const add = await post('numbers.existing.add', { slug: SLUG, number: OLD_LINE, label: 'Old desk', carrier: 'gsm' });
+      const add = await post('numbers.existing.add', {
+        slug: SLUG,
+        number: OLD_LINE,
+        label: 'Old desk',
+        carrier: 'gsm',
+      });
       expect(add.statusCode).toBe(200);
       expect(add.json().data).toMatchObject({ added: true, line: { state: 'forward_pending' } });
       expect(add.json().data.steps[0]).toContain(`**21*${FAKE_NUMBER}#`);

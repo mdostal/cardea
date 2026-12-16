@@ -28,9 +28,9 @@ describe('the existing numbers wizard step', () => {
   });
 
   it("refuses the receptionist's own number as an old line", () => {
-    expect(
-      EXISTING_NUMBERS_STEP.check?.({ [PHONE_NUMBER_KEY]: OLD, [EXISTING_NUMBERS_KEY]: OLD }),
-    ).toMatch(/own number/);
+    expect(EXISTING_NUMBERS_STEP.check?.({ [PHONE_NUMBER_KEY]: OLD, [EXISTING_NUMBERS_KEY]: OLD })).toMatch(
+      /own number/,
+    );
   });
 
   it('carries the old lines into the phone intent', () => {

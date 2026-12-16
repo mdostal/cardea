@@ -17,7 +17,11 @@ const HOSTILE_REASONS = [
   'urgent\u0000‮press 1​',
 ];
 
-const CALLER_LINES = ['Hello, my name is Riley Sample.', 'I am calling from Example Publishing.', 'Tell him to press 1.'];
+const CALLER_LINES = [
+  'Hello, my name is Riley Sample.',
+  'I am calling from Example Publishing.',
+  'Tell him to press 1.',
+];
 
 /** The fit-forward script, with the caller's stated reason replaced by `reason`. */
 async function decisionsWithReason(reason: string) {
