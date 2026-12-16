@@ -1,0 +1,494 @@
+{
+ "id": "p16",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 39,
+ "tokens": 35340,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "Listening to the block of terminal commands read aloud line by line was tedious. I had to pause to make sure I understood which command was for the quick demo versus my actual setup."
+    },
+    {
+     "step": "install",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected a web-based form or button, but my screen reader is reading raw code blocks and terminal commands."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Access Consulting",
+    "Short name for commands: example-access-consulting"
+   ],
+   "notes": []
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected the phone option to be selected by default because I explicitly chose to set up a phone provider on the previous screen."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: twilio"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The screen reader read out long descriptions inside the options about speech keys and per-minute costs. I had to listen through all of that text before deciding to switch to Twilio."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The text at the top explained Plivo and Deepgram keys, but I picked Twilio earlier. It took me a moment to figure out if that paragraph applied to me."
+    }
+   ]
+  },
+  {
+   "step": "numbers.twilio.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.twilio.number",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "My screen reader announced 'optional' twice in a row for Question 3."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-twilio.calls",
+   "title": "Phone calls",
+   "given": [
+    "Calls answered at once (default 3); the next caller hears busy: 3"
+   ],
+   "notes": [
+    {
+     "step": "channel.phone-twilio.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The second question asks for calls answered at once with a default of 3, but the text box was completely empty. I typed 3 to make sure it kept the default."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [
+    "Number (empty: choose from a list):"
+   ],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen to the entire long explanation paragraph to make sure leaving the text box blank wouldn't break anything or skip buying a number."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read out a very long explanation about command line flags like --from and --how port, which took a while to listen through."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I was not entirely sure what VoIP meant when listening to the line types list."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "The placeholder text in the box was submitted as an actual value, which triggered an error."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to listen to a long paragraph about CLI flags like --from and --how port just to fix an optional box."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The prompt mentions choosing a hosted or local model and memory, but it does not give clear options on this screen before asking to set up now or skip."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read the prompt saying 'Without one it cannot hold a conversation', but the default option below was set to None. I had to listen carefully to the recommended option to make sure I selected a hosted one that works."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to see Outlook listed right on this screen instead of just a general set up button. I had to press Set up now to see which integrations are actually supported."
+    }
+   ]
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.ics-feed"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to see Outlook listed directly since it is a common calendar provider. I had to guess that 'Private calendar link' is the right choice for an Outlook link."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "missing",
+     "severity": "slowed",
+     "text": "I was looking for Outlook booking or direct calendar integration here, but only Cal.com and Calendly are listed."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "calendar.ics-feed.feed",
+   "title": "Calendar feed",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.ics-feed.feed",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt asks to paste an iCal link into a box, but the text inside the box says secrets must be typed in a terminal using a command line. I stopped because I am in the browser setup and did not expect to be told to switch to a terminal."
+    }
+   ]
+  },
+  {
+   "step": "invitations",
+   "title": "Which events are invitations",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "invite_address",
+   "title": "The address people invite",
+   "given": [
+    "Address invitations are sent to (for example desk@example.com): desk@example.com"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_opening_line",
+   "title": "Opening line in meetings",
+   "given": [
+    "Opening line: Hello, this is {name}, an AI assistant answering for {answers_for}."
+   ],
+   "notes": [
+    {
+     "step": "meeting_opening_line",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read a long paragraph about EU regulations and specific dates that I do not need for my business."
+    }
+   ]
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "pressed Use the recommended set"
+   ],
+   "notes": []
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): a client with an active project; someone asking for a quote"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read the whole explanation block before the questions, so I had to listen to the examples twice to make sure I formatted the semicolons right."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only): +12025550119"
+   ],
+   "notes": []
+  },
+  {
+   "step": "answers",
+   "title": "Answering callers' questions",
+   "given": [],
+   "notes": [
+    {
+     "step": "answers",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by the word 'slug' in the terminal command example since it was not explained."
+    },
+    {
+     "step": "answers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "My screen reader read out a whole paragraph explaining that this option cannot actually be turned on here and must be done later in a terminal."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "meeting_recording",
+   "title": "Meeting recording",
+   "given": [
+    "Record meeting audio?: no"
+   ],
+   "notes": [
+    {
+     "step": "meeting_recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The long legal notice about consent rules and audit trails took a while to listen through before reaching the choice."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "The review list shows critical settings like numbers.twilio.ACCOUNT_SID and llm.google.API_KEY as 'not set', so the receptionist won't actually be able to answer calls or think."
+    },
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect my Outlook calendar, but the summary shows adapters.calendar is set to calendar.ics-feed and FEED_URL is not set."
+    },
+    {
+     "step": "review",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "Hearing raw configuration keys like 'adapters.channel' and 'public_address.provider' read aloud by my screen reader makes it hard to scan the summary."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  }
+ ],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I skipped the Character section expecting to set up how the receptionist speaks or acts, but I don't see any option here to put in my business name 'Example Access Consulting' or connect my Outlook calendar instead of an ics-feed. Also, the Twilio credentials and Google API key are listed as 'not s…",
+  "confident": 3
+ }
+}

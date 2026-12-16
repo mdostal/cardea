@@ -234,23 +234,12 @@ export function identityStep(answers: Answers, taken: readonly string[] = []): C
   };
 }
 
-/**
- * Each type in plain words, with when to choose it. Nineteen of thirty simulated personas hesitated
- * between the types when they were listed by level (PANT-2702, f02); a type missing here shows its title.
- */
-const TYPE_HELP: Readonly<Record<string, string>> = Object.freeze({
-  'incoming-calls': 'answers calls and takes a message. Choose it to start simply.',
-  full: 'talks with each caller, then puts the ones who fit through to you or books a time. Choose it to screen your calls.',
-  'internal-call-centre': 'answers for a team; setup then asks which memory to use.',
-});
-
+// Each type reads by its label and what it does, from adapters/labels.ts. Nineteen of thirty simulated
+// personas hesitated between the types when they were listed by level (PANT-2702, f02).
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'What kind of receptionist',
-  help: [
-    ...TYPE_PRESETS.map((preset) => `${preset.id}: ${TYPE_HELP[preset.id] ?? preset.title}`),
-    'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
-  ].join('\n'),
+  help: 'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
   fields: [
     {
       name: TYPE_KEY,
@@ -289,13 +278,13 @@ export function shownAdapter(adapter: string | null | undefined): string {
 
 /** One piece of the stack as the "How it is built" step and the review list it: group, piece, adapter, why. */
 export function stackRowLine(row: StackRow): string {
-  const value = row.state === 'skipped' ? 'not set' : shownAdapter(row.adapter);
+  const value = row.adapterLabel;
   const why =
     row.state === 'recommended'
       ? ' (recommended)'
       : row.state === 'skipped'
         ? ` (${row.from} skipped)`
-        : ` (chosen${row.from === undefined ? '' : ` in ${row.from}`}; recommended: ${shownAdapter(row.recommended)})`;
+        : ` (chosen${row.from === undefined ? '' : ` in ${row.from}`}; recommended: ${row.recommendedLabel})`;
   return `${row.group} · ${row.label}: ${value}${why}`;
 }
 

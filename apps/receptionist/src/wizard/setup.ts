@@ -38,6 +38,7 @@ import {
   withoutSecretMarkers,
 } from './apply.js';
 import { confirmPrivateCalendar, settleCalendar } from './calendar-read.js';
+import { choiceWords } from './choice-words.js';
 import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
@@ -396,7 +397,19 @@ async function collectCapability(
       'Choose what to reconfigure',
       `Only that capability's questions are asked; nothing else changes.`,
     );
-    const field = { name: CAPABILITY_KEY, label: 'Capability', kind: 'choice' as const, required: true, choices };
+    // Each piece by its name (PANT-2740); the capability id is its technical name.
+    const options = choices.map((value) => ({
+      value,
+      label: value === ANSWERS_SECTION ? "Answering callers' questions" : choiceWords(value).name,
+    }));
+    const field = {
+      name: CAPABILITY_KEY,
+      label: 'What to change',
+      kind: 'choice' as const,
+      required: true,
+      choices,
+      options,
+    };
     try {
       const answer = await opts.prompter.ask(field, (value) =>
         typeof value === 'string' && choices.includes(value) ? undefined : `choose one of: ${choices.join(', ')}.`,

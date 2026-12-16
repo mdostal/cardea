@@ -145,11 +145,8 @@ export async function checkMcpMemoryServer(
 
 const SERVER_STEP: WizardStep = {
   id: 'server',
-  title: 'MCP memory server',
-  help: [
-    'bundled (default): uses Cardea’s built-in file-backed MCP memory server — nothing to install or arrange beforehand.',
-    'custom: starts your own local MCP memory server command over stdio.',
-  ].join('\n'),
+  title: 'Memory program',
+  help: 'Which memory program Cardea talks to. Not sure? Keep the one that comes with Cardea.',
   fields: [
     { name: 'server', label: 'Server', kind: 'choice', required: true, choices: MCP_SERVER_MODES },
     { name: 'command', label: 'Command (for custom server)', kind: 'text', required: false },

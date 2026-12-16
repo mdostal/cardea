@@ -132,6 +132,19 @@ export interface WizardFieldView {
   suggestedFrom?: string;
   silent?: boolean;
   labels?: { yes: string; no: string };
+  /**
+   * How each choice reads, in the order of `choices`: a plain label, what it is for and its cost and
+   * speed. `value` is the raw id the answer holds, shown only under "Technical names".
+   */
+  options?: WizardChoiceOption[];
+}
+
+/** One option of a choice field as `wizard.next` returns it. */
+export interface WizardChoiceOption {
+  value: string;
+  label: string;
+  about?: string;
+  note?: string;
 }
 
 /** One piece of "How it is built" as `wizard.next` returns it: what it is set to and what is recommended. */
@@ -146,6 +159,9 @@ export interface WizardStackRow {
   from?: string;
   /** What the adapter is known to cost and how fast it is. */
   note?: string;
+  /** The adapter and the recommended one in plain words; the ids are shown only on request. */
+  adapterLabel: string;
+  recommendedLabel: string;
 }
 
 export interface WizardStepView {
