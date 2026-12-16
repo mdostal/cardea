@@ -303,6 +303,10 @@ The meetings of a receptionist ([meetings.md](meetings.md)). All ten are on the 
 
 `settings.set` refuses the `meetings.joiners` key on every surface: only these operations write it.
 
+## Room sound
+
+`room_sound.show`, `room_sound.set` and `room_sound.add` are on all three surfaces. `room_sound.add` reads a file on the operator's machine and is approval-required. See [room-sound.md](room-sound.md).
+
 ## Confirmation field
 
 Low-risk write operations outside the `approval_required` class that declare `confirm` in the operations registry accept an optional `confirm: string` field in their API and MCP input (generated automatically in the surface layer, not hand-written per operation):
