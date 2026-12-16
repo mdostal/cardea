@@ -40,6 +40,7 @@ import {
 } from '../store/slug.js';
 import { openStore } from '../store/sqlite.js';
 import { openSystemStore } from '../store/system-store.js';
+import { MEMORY_SNAPSHOT, originalDeskId, publishMemory, snapshotMemory, stageMemory } from './memory-snapshot.js';
 import { assertUnderHomeBackups, copyTreeNoSymlinks, isInsideGitWorkTree } from './paths.js';
 import { buildErasureStatement, type ErasureStatement } from './statement.js';
 
@@ -55,6 +56,7 @@ export const backupManifestSchema = z.strictObject({
   rowCounts: z.record(z.string(), z.number().int().nonnegative()),
   adapterIds: z.array(z.string()),
   requiredSecrets: z.array(z.string()),
+  installMemory: z.literal(true).optional(),
   excluded: z.array(z.string()),
 });
 
@@ -85,6 +87,7 @@ const DB_FILES_SKIP = new Set<string>([
   `${RECEPTIONIST_DB}-wal`,
   `${RECEPTIONIST_DB}-shm`,
   'secrets.env',
+  MEMORY_SNAPSHOT,
 ]);
 
 function formatTimestamp(date: Date): string {
@@ -156,6 +159,7 @@ export async function backupReceptionist(
     via: OperationVia;
     adapterRegistry?: Registry;
     now?: Date;
+    receptionistOnly?: boolean;
   },
 ): Promise<BackupResult> {
   const parsed = parseSlug(input.slug);
@@ -207,6 +211,8 @@ export async function backupReceptionist(
       // Copy adapter directories and local recordings (skip DB files, WAL/SHM, secrets.env, symlinks).
       copyTreeNoSymlinks(dirCheck.dir, backupDir, { skipNames: DB_FILES_SKIP });
 
+      if (!input.receptionistOnly) await snapshotMemory(backupDir, store, sys);
+
       // Compute manifest from the copied DB so rowCounts match the snapshot exactly.
       const copyStore = await openStore(dbDest, { applicationId: RECEPTIONIST_APPLICATION_ID });
       let rowCounts: Record<string, number>;
@@ -229,6 +235,7 @@ export async function backupReceptionist(
       const { adapterIds, requiredSecrets } = await collectAdapterMetadata(store, input.adapterRegistry);
       const manifest: BackupManifest = {
         cardeaVersion: CARDEA_VERSION,
+        ...(!input.receptionistOnly ? { installMemory: true as const } : {}),
         slug,
         createdAt: (input.now ?? new Date()).toISOString(),
         schemaVersion,
@@ -353,7 +360,10 @@ export async function restoreReceptionist(
     const made = makeReceptionistDirExclusive(workDirCheck.dir);
     if (!made.ok) return { ok: false, reason: made.reason };
 
-    const newReceptionistId = newOpaqueId();
+    const recover = manifest.installMemory && !input.asSlug && (await sys.listReceptionists()).length === 0;
+    let published: string | undefined;
+    let renamed = false;
+    let registered = false;
     try {
       const dstDb = join(workDirCheck.dir, RECEPTIONIST_DB);
       copyFileSync(srcDb, dstDb);
@@ -380,6 +390,10 @@ export async function restoreReceptionist(
       let blurb = '';
       try {
         await migrate(store, RECEPTIONIST_MIGRATIONS);
+        const recovery = recover ? await stageMemory(sourceDir, workDirCheck.dir, store) : undefined;
+        const instanceId = recovery?.instanceId ?? sys.instanceId;
+        const original = manifest.installMemory && !input.asSlug ? await originalDeskId(store, instanceId) : undefined;
+        const newReceptionistId = original ?? newOpaqueId();
         await store.transaction(async (tx) => {
           await tx.run(
             "insert into meta (key, value) values ('receptionist_id', ?) on conflict (key) do update set value = excluded.value",
@@ -387,7 +401,7 @@ export async function restoreReceptionist(
           );
           await tx.run(
             "insert into meta (key, value) values ('instance_id', ?) on conflict (key) do update set value = excluded.value",
-            [sys.instanceId],
+            [instanceId],
           );
         });
         const profile = await store.get<{ brand: string; blurb: string }>(
@@ -398,7 +412,9 @@ export async function restoreReceptionist(
           blurb = profile.blurb;
         }
 
+        if (recovery) published = publishMemory(home, recovery.path);
         renameSync(workDirCheck.dir, finalDirCheck.dir);
+        renamed = true;
         await sys.registerReceptionist(store, {
           id: newReceptionistId,
           slug,
@@ -406,7 +422,9 @@ export async function restoreReceptionist(
           blurb,
           actor: input.actor,
           pending: true,
+          ...(recovery ? { recovery } : {}),
         });
+        registered = true;
         await sys.setReceptionistState(newReceptionistId, 'blocked', RESTORED_PENDING_DOCTOR);
       } finally {
         await store.close();
@@ -420,7 +438,8 @@ export async function restoreReceptionist(
         next: `cardea doctor`,
       };
     } catch (error) {
-      removeReceptionistDir(workDirCheck.dir);
+      if (!registered && published) rmSync(published, { force: true });
+      if (!registered) removeReceptionistDir(renamed ? finalDirCheck.dir : workDirCheck.dir);
       throw error;
     }
   } finally {
