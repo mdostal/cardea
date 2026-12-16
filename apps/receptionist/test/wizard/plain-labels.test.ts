@@ -31,7 +31,7 @@ function textAnswer(field: PlanField): string {
   if (typeof field.suggested === 'string') return field.suggested;
   const name = field.name.toLowerCase();
   if (name === 'slug') return 'example-desk';
-  if (/binary|folder|path|command/.test(name)) return '/srv/example';
+  if (/binary|folder|path|command/.test(name)) return '/var/lib/example';
   if (/url|server|feed/.test(name)) return 'https://desk.example.com';
   if (/number|existing|forward/.test(name)) return '+15555550100';
   if (/invite_address|email/.test(name)) return 'desk@example.com';
