@@ -198,7 +198,13 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     output: {
       receptionist: 'studio',
       added: true,
-      line: { ...EXISTING_LINE, state: 'forward_pending', last_test_at: null, last_test_result: null, verified_by: null },
+      line: {
+        ...EXISTING_LINE,
+        state: 'forward_pending',
+        last_test_at: null,
+        last_test_result: null,
+        verified_by: null,
+      },
       steps: ['Forward every call to +14155550100.'],
       next: 'cardea numbers existing verify studio +14155550111',
     },
