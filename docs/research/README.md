@@ -11,5 +11,6 @@ Committed research studies that back the decisions in `docs/deep-dive/02-decisio
 | [linkedin-gmail-channels.md](linkedin-gmail-channels.md) | LinkedIn and Gmail as channels: the ways in, what each costs and risks, staying out of another tool's conversations; the operator's decision is pending | D54, D55 |
 | [carriers.md](carriers.md) | US phone carriers: number and minute prices, streaming or SIP, verification, attestation and ownership; independents first, SignalWire recommended after Plivo | D40, D71 |
 | [company-assistant.md](company-assistant.md) | The company assistant: what the company profile holds, capture paths, values in the secrets store and references in knowledge, access rules, threats, open questions and later stories | D58, D73, D74 |
+| [persona-sim.md](persona-sim.md) | Thirty simulated operators run the install and the setup wizard: findings ranked by how many hit them, the order they expected, what was fixed and confirmed by a rerun, and what remains to be filed | D75, D76 |
 
 Further studies will be added here: meeting bots.
