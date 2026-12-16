@@ -1,0 +1,1218 @@
+[
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/approvals",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/calls",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/calls/cmxq9aq631fqj2",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/contacts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/devices",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/install",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/levels",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/linkedin",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/meetings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/messages",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/replies",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/booking",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/calendar",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/channel",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/email",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/embeddings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/llm",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/memory",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/notes_source",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/numbers",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/outreach_check",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/secrets",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/storage",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/stt",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/translation",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/tts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/voice_runtime",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/setup",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/talk",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/meetings (new meeting form)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/settings/setup (wizard review)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/approvals",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/calls",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/calls/cmxq9aq631fqj2",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/contacts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/devices",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/install",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/levels",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/linkedin",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/meetings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/messages",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/replies",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/booking",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/calendar",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/channel",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/email",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/embeddings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/llm",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/memory",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/notes_source",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/numbers",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/outreach_check",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/secrets",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/storage",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/stt",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/translation",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/tts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/voice_runtime",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/setup",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/talk",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/meetings (new meeting form)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/settings/setup (wizard review)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/approvals",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/calls",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/calls/cmxq9aq631fqj2",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/contacts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/devices",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/install",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/levels",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/linkedin",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/meetings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/messages",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/replies",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/booking",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/calendar",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/channel",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/email",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/embeddings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/llm",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/memory",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/notes_source",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/numbers",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/outreach_check",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/secrets",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/storage",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/stt",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/translation",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/tts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/reconfigure/voice_runtime",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/setup",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/talk",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/meetings (new meeting form)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/settings/setup (wizard review)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/approvals",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/calls",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/calls/cmxq9aq631fqj2",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/contacts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/devices",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/install",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/levels",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/linkedin",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/meetings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/messages",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/replies",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/booking",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/calendar",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/channel",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/character",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/email",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/embeddings",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/llm",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/memory",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/notes_source",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/numbers",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/outreach_check",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/secrets",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/storage",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/stt",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/translation",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/tts",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/reconfigure/voice_runtime",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/setup",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/talk",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/meetings (new meeting form)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "main",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/settings/setup (wizard review)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/messages (call banner)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/messages (call banner)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "desktop",
+  "theme": "light",
+  "screen": "/ui/live (take over confirmation)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "desktop",
+  "theme": "dark",
+  "screen": "/ui/live (take over confirmation)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/messages (call banner)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/messages (call banner)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "mobile",
+  "theme": "light",
+  "screen": "/ui/live (take over confirmation)",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/live",
+  "failures": 0,
+  "nodes": []
+ },
+ {
+  "phase": "live",
+  "size": "mobile",
+  "theme": "dark",
+  "screen": "/ui/live (take over confirmation)",
+  "failures": 0,
+  "nodes": []
+ }
+]
