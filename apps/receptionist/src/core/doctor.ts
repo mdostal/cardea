@@ -1,4 +1,4 @@
-import { checkOwner } from '../adapters/storage/owner.js';
+import { checkOwner } from '../adapters/storage/fs-store.js';
 // Adapter findings for `cardea doctor` and `cardea adapters check` (R0.14, B4.3, B4.8, B4.16).
 //
 // One adapter's `doctor` is run for one receptionist with a read-only context. The run never throws:

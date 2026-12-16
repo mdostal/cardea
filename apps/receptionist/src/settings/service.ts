@@ -11,7 +11,7 @@ import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
-import { claimFolder } from '../adapters/storage/owner.js';
+import { claimFolder } from '../adapters/storage/fs-store.js';
 import {
   ACCOUNTS_BLOCK,
   AccountRulesSchema,

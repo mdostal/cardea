@@ -4,7 +4,7 @@
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
-import { claimFolder } from '../adapters/storage/owner.js';
+import { claimFolder } from '../adapters/storage/fs-store.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue } from '../knowledge/catalogue.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';

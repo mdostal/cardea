@@ -4,9 +4,7 @@ import { isAbsolute } from 'node:path';
 import type { AdapterDescriptor } from '@cardea/conversation';
 import { z } from 'zod';
 import { STORAGE_CAPABILITY, type StorageAdapter } from '../../contracts/storage.js';
-import { createFsStorageAdapter } from './fs-store.js';
-
-import { claimFolder } from './owner.js';
+import { claimFolder, createFsStorageAdapter } from './fs-store.js';
 
 export const storageFolderSettingsSchema = z
   .object({
