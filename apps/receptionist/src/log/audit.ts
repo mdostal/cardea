@@ -292,6 +292,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^replies\.expire_days$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   [/^identity\.self_pairing$/, z.enum(BOOLEAN_VALUES)],
   [/^memory\.mention_first$/, z.enum(BOOLEAN_VALUES)],
+  [/^chattiness$/, z.enum(['brief', 'normal', 'chatty', 'not_chosen'])],
   [/^memory\.[a-z_]+$/, z.string().regex(/^(0|[1-9][0-9]{0,3})$/)],
   [/^text\.[a-z_]+$/, z.string().regex(/^[1-9][0-9]{0,2}$/)],
   // Meetings (meetings plan 4.6). An address (invite_address, operator_address, trusted_organisers) is never recorded.
