@@ -18,6 +18,7 @@ interface Receiver {
   name?: string;
   lastVoice?: number;
   onset?: number;
+  activeAt: number;
   talking: boolean;
 }
 
@@ -68,6 +69,16 @@ export function meetingEars(
     return true;
   }
 
+  // Allow server VAD its full endpointing delay (up to 3 s) plus time for a final.
+  // The caption poll also sweeps muted tracks that stop producing frames.
+  function expire(now: number) {
+    for (const [id, receiver] of receivers) {
+      if (now - receiver.activeAt < 5000) continue;
+      receivers.delete(id);
+      receiver.stream.close();
+    }
+  }
+
   function clear() {
     open = undefined;
     finals.length = 0;
@@ -97,13 +108,17 @@ export function meetingEars(
     // LiveKit forwards frame.data.buffer. Never expose the surrounding Node buffer pool.
     const samples = new Int16Array(Uint8Array.from(bytes).buffer);
     lastFrame = clock.now();
+    const power = samples.reduce((sum, x) => sum + x * x, 0) / samples.length;
+    const voiced = power >= 520 ** 2;
+    if (!receiver && !voiced) return;
     try {
       if (!receiver) {
         if (receivers.size >= 16) return fallback('capture_failed');
-        const stream = open(
+        let stream: Receiver['stream'] | undefined;
+        stream = open(
           (text) => {
             const current = receivers.get(data.id);
-            if (!current || current.stream !== stream || closed || !text.trim()) return;
+            if (!stream || !current || current.stream !== stream || closed || !text.trim()) return;
 
             const transcript = text.trim().slice(0, 4000);
             const now = clock.now();
@@ -116,19 +131,23 @@ export function meetingEars(
               speechEnd: current.lastVoice,
             });
           },
-          () => fallback('stt_failed'),
+          () => {
+            if (!stream || receivers.get(data.id)?.stream === stream) fallback('stt_failed');
+          },
         );
         if (!open) return stream.close();
-        receiver = { stream, talking: false };
+        receiver = { stream, talking: false, activeAt: lastFrame };
         receivers.set(data.id, receiver);
       }
-      // Two consecutive ~21 ms frames above -36 dBFS reject isolated clicks.
-      const power = samples.reduce((sum, x) => sum + x * x, 0) / samples.length;
-      if (power >= 520 ** 2) {
+      // Require sustained energy before interrupting. Feed the recognizer from
+      // the first voiced frame so the onset of short words is preserved.
+      if (voiced) {
+        receiver.activeAt = lastFrame;
+        if (!receiver.talking && data.at - (receiver.lastVoice ?? 0) > 50) receiver.onset = undefined;
         lastVoice = lastFrame;
         receiver.name = data.name || (receiver.talking ? receiver.name : undefined);
         receiver.lastVoice = data.at;
-        if (!receiver.talking && receiver.onset !== undefined) {
+        if (!receiver.talking && receiver.onset !== undefined && data.at - receiver.onset >= 120) {
           receiver.talking = true;
           barge(receiver.onset);
         }
@@ -157,6 +176,7 @@ export function meetingEars(
         return;
       }
       const now = clock.now();
+      expire(now);
       for (const line of lines) {
         if (!covered(line, now)) waiting.push({ line, since: now });
       }

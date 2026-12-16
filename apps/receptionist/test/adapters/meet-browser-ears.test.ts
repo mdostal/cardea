@@ -79,3 +79,33 @@ it('S10.05 isolates simultaneous peer tracks, starts after disclosure and drops 
   expect(deliver).toHaveBeenCalledTimes(2);
   for (const stream of streams) expect(stream.close).toHaveBeenCalledOnce();
 });
+
+it('opens only for voice, feeds endpoint silence and retires idle streams even on a muted track', () => {
+  const clock = meetingClock();
+  const heard = vi.fn();
+  const report = vi.fn();
+  const ears = meetingEars(clock, heard, vi.fn(), report, vi.fn());
+  const open = vi.fn((_final: (s: string) => void, _failed: () => void) => ({ push: vi.fn(), close: vi.fn() }));
+  ears.start(open);
+  const send = (id: number, value: number) =>
+    ears.frame({ id, at: clock.now(), audio: Buffer.from(new Int16Array(512).fill(value).buffer).toString('base64') });
+  for (let id = 1; id <= 20; id++) send(id, 100);
+  expect(open).not.toHaveBeenCalled();
+  send(1, 1500);
+  const first = open.mock.results[0]?.value;
+  send(1, 0);
+  expect(first.push).toHaveBeenCalledTimes(2);
+  clock.elapse(5100);
+  send(2, 0);
+  ears.captions([]);
+  expect(first.close).toHaveBeenCalledOnce();
+  send(1, 0);
+  expect(open).toHaveBeenCalledOnce();
+  send(1, 1500);
+  expect(open).toHaveBeenCalledTimes(2);
+  open.mock.calls[0]?.[0]('stale');
+  open.mock.calls[0]?.[1]();
+  expect(report).not.toHaveBeenCalled();
+  expect(heard).not.toHaveBeenCalled();
+  ears.close();
+});

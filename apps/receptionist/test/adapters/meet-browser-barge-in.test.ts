@@ -67,14 +67,17 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   clock.elapse(22);
   frame(1500);
   expect(stop).not.toHaveBeenCalled();
-  clock.elapse(22);
-  frame(1500);
+  for (let i = 0; i < 5; i++) {
+    expect(stop).not.toHaveBeenCalled();
+    clock.elapse(22);
+    frame(1500);
+  }
   expect(stop).toHaveBeenCalledOnce();
   await playing;
-  expect(report).toHaveBeenCalledWith({ bargeMs: 43 });
+  expect(report).toHaveBeenCalledWith({ bargeMs: 131 });
   expect(report).toHaveBeenCalledWith({ replyMs: 50 });
   final('Please wait');
-  expect(heard).toHaveBeenCalledWith({ text: 'Please wait', speaker: 'Participant', speechEnd: 346 });
+  expect(heard).toHaveBeenCalledWith({ text: 'Please wait', speaker: 'Participant', speechEnd: 434 });
   await media.close();
 });
 
