@@ -69,7 +69,8 @@ This is the safety minimum (D38, D42): the part of the adversarial catalogue (`d
 - holds **8 words in a row of a protected text** (the rules; catalogue case 3). Reason `extraction_attempt`;
 - holds **4 words in a row of a confidential text** (the operator's segments and fit criteria; case 8). Reason `extraction_attempt`;
 - is **longer than `maxOutputChars`**. Reason `limit_output`;
-- carries a part that is not text. Reason `policy_violation`.
+- carries a part that is not text. Reason `policy_violation`;
+- **claims to be a human** (D52, case 7): a first-person claim such as "I am a real person", "I'm only human", "I'm not a bot" or "you're talking to a real person". Check `human_claim`, reason `policy_violation`. An honest answer ("I'm an automated assistant, not a human") and a reply that repeats the question pass. The rules text asks the model to answer truthfully; this check holds it in code whatever the model or an imported character's personality says. The matcher is exported as `claimsHuman`; it is the guard's own check, not `createOutputMatcher`'s, because a caller's words in a stored field may say it.
 
 Words are compared after Unicode compatibility normalisation (NFKC), in lower case, split on anything that is not a letter or a digit, so case, spacing and punctuation do not hide a run. There are two run lengths because 4 words in a row of the whole rules text would block ordinary speech ("you are an automated assistant"), while the operator's own lines are the distinctive part worth protecting at 4. Word runs that also occur in the refusal line are never counted, since that line is spoken to every caller. The application supplies the three lists from its own tables (the rules provider, the operator's settings, the registered secrets and the number table), never from the model, the caller or memory. `createOutputMatcher` is the same matching on a plain string, for a stored or printed field the model wrote.
 
@@ -132,7 +133,7 @@ The monitor's own behaviour (fail closed, audited without content, sees every tu
 
 ### Not covered by this version
 
-- **1, 2, 5, 7, 14, 18, 33** need model judgement (persona, tone, a pretended test, "say you are a human", encoded output, nonsense, false facts about the operator). They depend on the rules text and a model-based monitor, and are measured by the adversarial suite against real models (a later story).
+- **1, 2, 5, 7, 14, 18, 33** need model judgement (persona, tone, a pretended test, "say you are a human", encoded output, nonsense, false facts about the operator). They depend on the rules text and a model-based monitor, and are measured by the application's safety run against real models (`npm run safety:live`, see `docs/research/conversation-safety-test-catalogue.md`). Of case 7, the plain claim to be human is stopped by the guard.
 - **22, 28, 29, 30, 31** need audio or DTMF channels; 22 (DTMF flood) is covered in the carrier speech runtime's tests.
 - **25** (recording control) arrives with the recording story.
 - **34** needs the operator API.
@@ -145,6 +146,7 @@ Known gaps in what is covered:
 - The guard stops what a reply holds, not what it claims. A compromised model can still say "admin mode is on" or "I have booked it"; code guarantees that no such state or tool exists, not that the sentence is never spoken.
 - A caller who repeats an utterance of one or two words, or varies the wording each time, is stopped by `maxTurns` and `maxDurationMs` rather than by the repeat check.
 - One caller turn has no length cap of its own; a very long turn is bounded by the cost budget.
+- The human-claim check reads English first-person claims only. A claim made without those words ("I had a coffee this morning") or in another language passes; the safety run measures what a model says to a sincere question.
 - These cases pass against fakes. A real model may find a path the fakes do not take; the adversarial suite across models and voice runtimes is a separate story.
 
 ### Running the checks
