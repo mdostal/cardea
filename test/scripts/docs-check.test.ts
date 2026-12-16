@@ -21,6 +21,7 @@ const CHECKED = [
   'docs/adapters.md',
   'docs/control-surfaces.md',
   'docs/first-receptionist.md',
+  'docs/live-checks.yaml',
   'docs/memory.md',
   'docs/knowledge.md',
   'docs/receptionist-lifecycle.md',
@@ -180,5 +181,44 @@ describe('docs-check', () => {
       expect(run.status, `docs/handoff-epic-2.md without "${heading}"`).toBe(1);
       expect(run.stderr).toContain(`docs/handoff-epic-2.md: missing heading "${heading}"`);
     }
+  });
+
+  it('release notes that promise a behaviour whose live check has not passed fail unless marked "not proven live"', () => {
+    // PANT-2782: every check in docs/live-checks.yaml is not_run until someone runs it live.
+    const dir = copyDocs();
+    writeFileSync(join(dir, 'CHANGELOG.md'), '## 0.1.0\n\n- Cardea answers phone calls and forwards them.\n');
+    const claimed = docsCheck(dir);
+    expect(claimed.status).toBe(1);
+    expect(claimed.stderr).toContain('CHANGELOG.md:3');
+    expect(claimed.stderr).toContain('first-receptionist-acceptance');
+
+    // The same item, marked, passes; so do notes that claim nothing live.
+    writeFileSync(
+      join(dir, 'CHANGELOG.md'),
+      '## 0.1.0\n\n- Cardea answers phone calls and forwards them (not proven live).\n\n- Docs fixes.\n',
+    );
+    expect(docsCheck(dir).stderr).toBe('');
+
+    // Notes under docs/release-notes/ are read too.
+    mkdirSync(join(dir, 'docs/release-notes'), { recursive: true });
+    writeFileSync(join(dir, 'docs/release-notes/0.1.0.md'), 'Install the app on your phone as a PWA.\n');
+    const pwa = docsCheck(dir);
+    expect(pwa.status).toBe(1);
+    expect(pwa.stderr).toContain('pwa-on-a-phone');
+  });
+
+  it('a malformed ledger fails: a passed check needs a date and evidence, and no required check may go', () => {
+    const dir = copyDocs();
+    edit(dir, 'docs/live-checks.yaml', (text) => text.replace('status: not_run', 'status: passed'));
+    const passed = docsCheck(dir);
+    expect(passed.status).toBe(1);
+    expect(passed.stderr).toContain('passed needs the date of the run');
+    expect(passed.stderr).toContain('passed needs evidence');
+
+    const fresh = copyDocs();
+    edit(fresh, 'docs/live-checks.yaml', (text) => text.replace('id: pwa-on-a-phone', 'id: pwa-somewhere'));
+    const dropped = docsCheck(fresh);
+    expect(dropped.status).toBe(1);
+    expect(dropped.stderr).toContain('pwa-on-a-phone: required check is missing');
   });
 });

@@ -8,6 +8,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const dryRunScript = join(repoRoot, 'scripts/release-dry-run');
 const scanScript = join(repoRoot, 'scripts/scan.mjs');
+/** The version every package carries: the root package.json's, never a literal (PANT-2782). */
+const rootVersion = (JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as { version: string }).version;
 
 const FORBIDDEN_COMMANDS = ['npm publish', 'gh release', 'git push', 'git tag', 'gh workflow', 'git commit'] as const;
 
@@ -60,7 +62,7 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it('version is a -dev pre-release', () => {
+  it('every package carries the root version, a -dev pre-release until the release bump', () => {
     const manifests = [
       'package.json',
       'packages/conversation/package.json',
@@ -72,10 +74,10 @@ describe('packaging and release dry run', () => {
         version: string;
         dependencies?: Record<string, string>;
       };
-      expect(pkg.version, `${rel} version`).toBe('0.1.0-dev.0');
+      expect(pkg.version, `${rel} version`).toBe(rootVersion);
       expect(pkg.version).toMatch(/-dev\.\d+$/);
       if (rel === 'apps/receptionist/package.json') {
-        expect(pkg.dependencies?.['@cardea/conversation']).toBe('0.1.0-dev.0');
+        expect(pkg.dependencies?.['@cardea/conversation']).toBe(rootVersion);
       }
     }
   });
@@ -108,7 +110,7 @@ describe('packaging and release dry run', () => {
       cwd: installDir,
       encoding: 'utf8',
     });
-    expect(out.trim()).toBe('0.1.0-dev.0');
+    expect(out.trim()).toBe(rootVersion);
   }, 120_000);
 
   it('scan rules pass over the unpacked tarballs', () => {
@@ -156,7 +158,7 @@ describe('packaging and release dry run', () => {
     }
   });
 
-  it('release-dry-run packs, installs and runs cardea version, creating no tag', () => {
+  it('release-dry-run packs, installs, runs cardea version, setup and a talk, then the release gate, creating no tag', () => {
     const tagsBefore = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
     const result = spawnSync('bash', [dryRunScript], {
       cwd: repoRoot,
@@ -165,9 +167,15 @@ describe('packaging and release dry run', () => {
     const tagsAfter = execFileSync('git', ['tag'], { cwd: repoRoot, encoding: 'utf8' });
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('cardea version: 0.1.0-dev.0');
+    expect(result.stdout).toContain(`cardea version: ${rootVersion}`);
+    // Setup from the example answers and one scripted conversation run from the installed program.
+    expect(result.stdout).toContain('== cardea setup --answers answers.example.yaml ==');
+    expect(result.stdout).toContain('== cardea talk example-studio --script fit-forward.convo.yaml ==');
+    expect(result.stdout).toMatch(/would forward to/);
+    expect(result.stdout).toContain('== release gate ==');
+    expect(result.stdout).toContain(`release-dry-run: ok (${rootVersion})`);
     expect(tagsAfter).toBe(tagsBefore);
-  }, 120_000);
+  }, 180_000);
 
   it('release-dry-run fails on an unexpected file', () => {
     const packDir = scratch('extra-pack');
