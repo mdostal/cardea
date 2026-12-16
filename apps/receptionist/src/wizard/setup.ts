@@ -42,7 +42,7 @@ import { adapterChoiceKey, adapterFieldKey, buildWizardPlan } from './plan.js';
 import { runWizard, type WizardApplyInput, WizardCancelled, type WizardPrompter } from './runner.js';
 import { sayableEntries } from './sayable.js';
 import { ANSWERS_SECTION } from './steps/answers.js';
-import { BLURB_KEY, BRAND_KEY, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
+import { BLURB_KEY, BRAND_KEY, keysLeftForLater, NUMBERS_CAPABILITY, presetOf, SLUG_KEY } from './steps/core.js';
 import { PHONE_BUY_KEY, PHONE_NUMBER_KEY, phoneIntentFrom } from './steps/phone.js';
 import { settleWhere } from './where-setup.js';
 
@@ -144,7 +144,16 @@ async function runSetup(
       // failure there leaves the receptionist in place with its phone path pending.
       if (applied.phone !== undefined) {
         const retry = `Run ${phoneSetupCommand(slug)} to finish it.`;
-        if (core.phone === undefined) {
+        if (keysLeftForLater(input.answers)) {
+          // A carrier key waits (PANT-2743): nothing is bought or bound, so no call reaches this
+          // receptionist until the key is given and the phone is finished.
+          const reason = 'a carrier key is given later';
+          if (core.phone !== undefined) await core.phone.defer(home, slug, applied.phone, reason);
+          phone = {
+            state: 'pending',
+            lines: [`phone: pending (${reason}). Once it is given, run ${phoneSetupCommand(slug)} to finish it.`],
+          };
+        } else if (core.phone === undefined) {
           phone = { state: 'pending', lines: [`This build has no phone setup wired. ${retry}`] };
         } else if (request.by.via !== 'cli') {
           // A remote client never buys or binds (D41): what it asked for is kept for the terminal.
@@ -310,6 +319,8 @@ async function pickNumber(
   if (adapter === undefined || adapter.capability !== NUMBERS_CAPABILITY) return undefined;
   if (!numberLeftOpen(answers) || answers[PHONE_BUY_KEY] === 'first_match') return undefined;
   const prefix = adapterFieldKey(adapter.id, '');
+  // The account's key is given later (PANT-2743): there is nothing to list numbers with yet.
+  if (keysLeftForLater(answers, prefix)) return undefined;
   const own: Record<string, Answers[string]> = {};
   for (const [key, value] of Object.entries(answers)) {
     if (key.startsWith(prefix)) own[key.slice(prefix.length)] = value;

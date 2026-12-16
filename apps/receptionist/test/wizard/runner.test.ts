@@ -5,7 +5,15 @@ import { Secret } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
 import { AnswersFileError, loadAnswersFile } from '../../src/wizard/answers.js';
 import { runWizard } from '../../src/wizard/runner.js';
-import { applySpy, forbiddenPrompter, IDENTITY, scriptedPrompter, testRegistry, WHERE_DEFAULTS } from './support.js';
+import {
+  applySpy,
+  forbiddenPrompter,
+  IDENTITY,
+  scriptedPrompter,
+  testAdapter,
+  testRegistry,
+  WHERE_DEFAULTS,
+} from './support.js';
 
 /** A stand-in for a protected value; it is not a real key of anything. */
 const FAKE_VALUE = 'placeholder-account-value-0001';
@@ -164,6 +172,54 @@ describe('R0.16 wizard runner (B6.2)', () => {
     expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[provided]');
     expect(JSON.stringify(held)).not.toContain(FAKE_VALUE);
     expect(JSON.stringify(spy.calls[0])).not.toContain(FAKE_VALUE);
+  });
+
+  it('a carrier key may be given later in a scripted run; any other key may not (PANT-2743)', async () => {
+    const chosen = { ...IDENTITY, ...RECORD, 'adapters.numbers': 'numbers.alpha', 'numbers.alpha.plan': 'national' };
+    const spy = applySpy();
+    const later = await runWizard({
+      registry: testRegistry(),
+      scripted: true,
+      answers: { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[later]' },
+      apply: spy.apply,
+    });
+    expect(later.ok).toBe(true);
+    expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
+    expect(spy.calls[0]?.secrets.size).toBe(0);
+
+    // A memory key is not the carrier's: it cannot wait, and the marker is refused like any inline value.
+    const keyed = testAdapter('memory.keyed', [
+      {
+        id: 'space',
+        title: 'Keyed memory',
+        fields: [{ name: 'SPACE_KEY', label: 'Space key', kind: 'secret', required: true }],
+      },
+    ]);
+    const refused = await runWizard({
+      registry: testRegistry([keyed]),
+      scripted: true,
+      answers: { ...IDENTITY, ...RECORD, 'adapters.memory': 'memory.keyed', 'memory.keyed.SPACE_KEY': '[later]' },
+      apply: spy.apply,
+    });
+    expect(refused.ok ? '' : refused.reason).toContain('memory.keyed.SPACE_KEY is a protected value');
+    expect(spy.calls).toHaveLength(1);
+  });
+
+  it('a carrier key left empty at the prompt is given later with the command named; the review says so (PANT-2743)', async () => {
+    const spy = applySpy();
+    const prompter = scriptedPrompter({
+      ...IDENTITY,
+      'adapters.numbers': 'numbers.alpha',
+      'numbers.alpha.plan': 'national',
+    });
+    const result = await runWizard({ registry: testRegistry(), scripted: false, prompter, apply: spy.apply });
+    expect(result.ok).toBe(true);
+    expect(prompter.asked).toContain('numbers.alpha.ACCOUNT_KEY.later');
+    expect(prompter.shown).toContain('To give it later, run at this terminal: cardea settings wizard studio numbers');
+    expect(prompter.shown).toContain('numbers.alpha.ACCOUNT_KEY: given later — cardea settings wizard studio numbers');
+    expect(prompter.shown.join('\n')).toContain('Until they are given, studio answers no phone calls');
+    expect(spy.calls[0]?.answers['numbers.alpha.ACCOUNT_KEY']).toBe('[later]');
+    expect(spy.calls[0]?.secrets.size).toBe(0);
   });
 
   it('an interactive run: three answers, Enter through the rest, a protected value typed unseen', async () => {
