@@ -77,7 +77,12 @@ const fake = {
           : [],
       },
       {
-        typed: /\(slug\)/.test(screen) ? 'example-desk' : /\(brand\)/.test(screen) ? 'Example Desk' : '',
+        // The terminal names a question by its label only (PANT-2741): the prompt line starts with it.
+        typed: /^Short name for commands( \[[^\]]*\])?: $/m.test(screen)
+          ? 'example-desk'
+          : /^Name callers hear( \[[^\]]*\])?: $/m.test(screen)
+            ? 'Example Desk'
+            : '',
         notes: [],
       },
       { has_it: false, notes: [] },
