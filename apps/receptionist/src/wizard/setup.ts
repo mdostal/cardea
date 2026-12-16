@@ -124,11 +124,12 @@ async function runSetup(
   let problems: string[] = [];
   let phone: SetupNotes['phone'];
   let where: string[] = [];
+  const mnemosyneSpaces = (await core.mnemosyneSpaces?.()) === true;
   const result = await runWizard({
     registry: core.registry,
     scripted: true,
     answers: request.answers,
-    mnemosyneSpaces: (await core.mnemosyneSpaces?.()) === true,
+    mnemosyneSpaces,
     ...(request.secrets ? { secrets: request.secrets } : {}),
     apply: async (input) => {
       applied = await applyWizard(
@@ -184,7 +185,9 @@ async function runSetup(
   });
   if (!result.ok) return result;
   if (applied === undefined || !applied.ok) return { ok: false, reason: 'Setup ended without creating anything.' };
-  const { unavailable } = buildWizardPlan(core.registry, presetOf(result.answers), result.answers);
+  const { unavailable } = buildWizardPlan(core.registry, presetOf(result.answers), result.answers, undefined, {
+    mnemosyneSpaces,
+  });
   return {
     ok: true,
     applied,

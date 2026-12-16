@@ -289,14 +289,19 @@ export const wizardNextOperation: Operation<typeof nextInput, typeof nextOutput>
     const next =
       input.capability === undefined
         ? plan.next
-        : (steps.find((step) => stepProblems(registry, preset, step.id, answers).length > 0) ?? null);
+        : (steps.find((step) => stepProblems(registry, preset, step.id, answers, undefined, options).length > 0) ??
+          null);
     // An adapter chosen silently during setup must be editable when opened directly from settings.
     if (input.capability && next?.id === adapterChoiceKey(input.capability)) {
       for (const field of next.fields) delete field.silent;
     }
     const index = next === null ? steps.length : steps.findIndex((step) => step.id === next.id);
     const problems =
-      next === null ? [] : stepProblems(registry, preset, next.id, answers).map((problem) => attribute(next, problem));
+      next === null
+        ? []
+        : stepProblems(registry, preset, next.id, answers, undefined, options).map((problem) =>
+            attribute(next, problem),
+          );
     const asked = new Set(steps.flatMap((step) => step.fields.map((field) => field.name)));
 
     return {

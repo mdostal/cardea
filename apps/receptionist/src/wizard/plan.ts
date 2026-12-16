@@ -762,7 +762,8 @@ export function stepProblems(
   stepId: string,
   answers: Answers,
   only?: string,
+  opts?: WizardPlanOptions,
 ): string[] {
-  const step = resolve(registry, preset, answers, only).steps.find((candidate) => candidate.view.id === stepId);
+  const step = resolve(registry, preset, answers, only, opts).steps.find((candidate) => candidate.view.id === stepId);
   return step === undefined ? [] : problemsOf(step, answers);
 }
