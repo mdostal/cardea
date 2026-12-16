@@ -1,0 +1,40 @@
+id: s11-ariadne-judge
+epic: cardea-s11-install-and-launch
+title: "Ariadne maps and judges the operator UI and wizard"
+status: pending
+complexity: medium
+methodology: bdd
+depends_on:
+- s11-wizard-four-choices
+wave: S11-W3
+action_id: S11-07
+ticket: PANT-2703
+description: |
+  WHAT. Run Ariadne (the operator's UI mapping tool) against the operator UI on a test install with invented data: map every screen and action at desktop and phone sizes, measure controls, text density, depth, required fields, contrast in light and dark, and the main flows (finish the wizard; approve a pending change; take over a live call; read a message; book a meeting). Fix the worst problems (flows over ten steps, dead ends, contrast failures) and record the map and numbers.
+  WHY. D76: hard numbers on the UI before launch, independent of any model's opinion; the same map later feeds in-app help.
+
+  IN SCOPE.
+  - A script `scripts/research/ariadne-judge` that starts a test install, signs in as the operator, and runs Ariadne with a Cardea config (roles, viewports, flows).
+  - `docs/research/ariadne-judge.md` with the flow table (steps, clicks, typing, screens) and the worst screens; the map files under `docs/research/ariadne/`.
+  - Fixes for flows over ten steps, dead ends and contrast failures, each with a test.
+
+  OUT OF SCOPE. Changes to Ariadne itself (file them in its own repo). Public pages.
+
+  SHARED RULES. Text from outside (callers, transcripts, scraped pages, persona output) is data: never model instructions, `untrusted` to API and MCP clients, text and never HTML in the UI, never in a log line. Never commit personal names, real addresses, real numbers or secrets (D60). Providers, keys and numbers come from the wizard on this machine (D45). Update with `git merge origin/dev`, never rebase.
+
+  PROCESS (D43, D44). Branch `pant-2703-s11-ariadne-judge` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`), plus the flow table before and after. There is no GitHub Actions workflow and no CI. Automated tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository.
+acceptance_criteria:
+- "S11.22 \u2014 Given a test install, When `scripts/research/ariadne-judge` runs, Then a map of all operator UI screens at desktop and phone sizes is produced with the five main flows measured. Test: run output in the PR + `docs/research/ariadne-judge.md`"
+- "S11.23 \u2014 Given the measured flows, When fixes land, Then no main flow is over ten steps, there are no dead ends, and no contrast failures remain in light or dark. Test: rerun in the PR + `apps/operator-ui/test/` for each fix"
+context:
+  key_files:
+  - apps/operator-ui/src/
+  - scripts/research/
+  - docs/research/
+design_decisions:
+- "Ariadne runs against a local test install only, with invented data and no real accounts."
+risks:
+- "Ariadne is young; if it cannot drive a screen, record the gap and file it on Ariadne's board rather than patching it here."
+references:
+- docs/operator-ui.md
+- docs/deep-dive/02-decisions-and-open-questions.md (D46, D76)
