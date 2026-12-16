@@ -1,0 +1,20 @@
+{
+  "placeholderCode": "abc-defg-hij",
+  "placeholderNames": ["You", "Example Desk", "Example Person", "Example Guest", "Example Visitor", "Example Host"],
+  "states": [
+    { "id": "join-now", "title": "Join now", "fixtures": ["join-now"], "how": "Open a meeting you may enter without knocking; stop on the pre-join screen." },
+    { "id": "join-now-without-camera", "title": "Join now without camera", "fixtures": ["join-now-without-camera"], "how": "Pre-join screen with no camera available (unplug or block the camera)." },
+    { "id": "ask-to-join", "title": "Ask to join", "fixtures": ["ask-to-join", "request-denied"], "how": "Pre-join screen of a meeting where you must knock; then the page after the host denies the knock." },
+    { "id": "continue-without-mic-and-camera", "title": "Continue without mic and camera", "fixtures": ["continue-without-mic-and-camera"], "how": "First visit with no device permission: the dialog offering to continue without microphone and camera." },
+    { "id": "mic-permission-needed", "title": "Mic permission needed", "fixtures": ["mic-permission-needed"], "how": "Pre-join screen showing 'Microphone: Permission needed'." },
+    { "id": "microphone-problem", "title": "Microphone problem", "fixtures": ["microphone-problem"], "how": "In the call, while Meet shows 'Microphone problem'." },
+    { "id": "captions-two-speakers", "title": "Captions from two other speakers", "fixtures": ["captions-two-speakers"], "how": "In the call with captions on, while two other people have caption rows on screen." },
+    { "id": "captions-menu", "title": "Captions via the Captions and translation menu", "fixtures": ["captions-menu"], "how": "In the call with the menu that holds 'Captions and translation' open and captions still off." },
+    { "id": "participant-changes", "title": "Participant changes (joined without knocking, swap)", "fixtures": ["participants-before", "participant-joined", "participant-swapped"], "how": "In the call: before; after a second account joined without knocking; after one person left and another joined (same count)." },
+    { "id": "guests-waiting", "title": "N guests waiting with Admit <name>", "fixtures": ["guests-waiting"], "how": "As host, while two or more guests are knocking and the Admit buttons are shown." },
+    { "id": "chat-panel", "title": "Chat panel", "fixtures": ["chat-panel"], "how": "In the call with the chat panel open, at least two messages, captions on." },
+    { "id": "breakout-prompt", "title": "Breakout prompt", "fixtures": ["breakout-prompt"], "how": "In the call while the invitation to a breakout room is shown." },
+    { "id": "removed", "title": "Removed", "fixtures": ["removed"], "how": "The page after the host removed you from the call." },
+    { "id": "call-ended", "title": "Call ended", "fixtures": ["call-ended"], "how": "The page after the host ended the call for everyone." }
+  ]
+}

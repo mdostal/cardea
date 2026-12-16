@@ -20,7 +20,7 @@
     "verify": "scripts/verify",
     "smoke:service": "node scripts/smoke.mjs",
     "acceptance:memory": "node scripts/acceptance-memory.mjs",
-    "scan": "node scripts/scan.mjs",
+    "scan": "node scripts/scan.mjs && node scripts/meet-fixtures.mjs check",
     "docs-check": "node scripts/docs-check.mjs",
     "smoke": "scripts/smoke",
     "container:check": "scripts/container-check",
