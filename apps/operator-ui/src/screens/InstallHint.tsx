@@ -9,7 +9,7 @@ import { AlertSwitch } from '../notify/AlertSwitch';
 export const INSTALL_PATH = '/install';
 
 /** Chrome and Edge's install event; not in the DOM typings. */
-interface InstallPromptEvent extends Event {
+export interface InstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
@@ -36,7 +36,8 @@ export function captureInstallPrompt(win: Window = window) {
   });
 }
 
-function useInstallPrompt(): InstallPromptEvent | null {
+/** The browser's install offer, when it has made one and it has not been used. */
+export function useInstallPrompt(): InstallPromptEvent | null {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -47,15 +48,33 @@ function useInstallPrompt(): InstallPromptEvent | null {
   );
 }
 
-function installed(): boolean {
+/** True when this page runs as the installed app, in a window of its own. */
+export function installed(): boolean {
   return window.matchMedia?.('(display-mode: standalone)').matches === true;
 }
 
-function install(event: InstallPromptEvent) {
+/** Opens the browser's own install dialog. */
+export function install(event: InstallPromptEvent) {
   pending = null;
   publish();
   void event.prompt().catch(() => {});
 }
+
+export type Device = 'iphone' | 'android' | 'desktop';
+
+/** Which install steps to show first; a guess from the browser's own description, used for wording only. */
+export function deviceOf(userAgent: string = navigator.userAgent): Device {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return 'iphone';
+  if (/Android/.test(userAgent)) return 'android';
+  return 'desktop';
+}
+
+/** The install steps for each kind of device. */
+export const STEPS: Readonly<Record<Device, string>> = {
+  desktop: 'Chrome or Edge on a computer: the install icon at the right of the address bar.',
+  android: 'Android: the browser menu, then "Install app" or "Add to Home screen".',
+  iphone: 'iPhone or iPad: Safari\'s Share button, then "Add to Home Screen".',
+};
 
 function HowTo() {
   const offer = useInstallPrompt();
@@ -68,9 +87,9 @@ function HowTo() {
         </p>
       ) : null}
       <ul>
-        <li>Chrome or Edge on a computer: the install icon at the right of the address bar.</li>
-        <li>Android: the browser menu, then "Install app" or "Add to Home screen".</li>
-        <li>iPhone or iPad: Safari's Share button, then "Add to Home Screen".</li>
+        <li>{STEPS.desktop}</li>
+        <li>{STEPS.android}</li>
+        <li>{STEPS.iphone}</li>
       </ul>
     </>
   );

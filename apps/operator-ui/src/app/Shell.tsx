@@ -12,6 +12,7 @@ import { StatusLine } from '../components/StatusLine';
 import { CallAlerts } from '../notify/CallAlerts';
 import { DEVICES_PATH, Devices } from '../screens/Devices';
 import { INSTALL_PATH, InstallHint } from '../screens/InstallHint';
+import { InstallCard } from './InstallCard';
 import { useMediaQuery, WIDE } from './media';
 import { PendingNotice } from './PendingNotice';
 import { HOME, routes } from './routes';
@@ -136,6 +137,10 @@ export function Shell() {
     <main className="shell-main">
       <CallAlerts />
       <PendingNotice />
+      {/* The dashboard: install guidance above the live panel until Cardea is installed or put away. */}
+      <Route path={HOME}>
+        <InstallCard />
+      </Route>
       <Switch>
         {routes.map(({ path, pattern, screen }) => (
           <Route key={path} path={pattern ?? path}>
