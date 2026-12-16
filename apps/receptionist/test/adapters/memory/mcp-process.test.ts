@@ -9,6 +9,9 @@ import { connectMcpStdio, memoryMcp } from '../../../src/adapters/memory/mcp/ind
 import { createAdapterMechanism } from '../../../src/core/main.js';
 import { settingsHome } from '../../settings/helpers.js';
 
+/** Variables the operating system itself puts into every child process; macOS adds the text encoding. */
+const OS_ADDED: ReadonlySet<string> = new Set(['__CF_USER_TEXT_ENCODING']);
+
 function isPidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -76,7 +79,7 @@ process.stdin.on('data', (chunk) => {
 
     // Verify ONLY the named environment variable was passed (no PATH, HOME, CARDEA_*, etc.).
     const capturedEnv = JSON.parse(readFileSync(envDumpFile, 'utf8')) as Record<string, string>;
-    expect(Object.keys(capturedEnv)).toEqual(['ALLOWED_TOKEN']);
+    expect(Object.keys(capturedEnv).filter((name) => !OS_ADDED.has(name))).toEqual(['ALLOWED_TOKEN']);
     expect(capturedEnv.ALLOWED_TOKEN).toBe('secret-value-123');
 
     // Stop the client and verify the child process has exited.
