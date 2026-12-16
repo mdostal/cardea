@@ -70,7 +70,7 @@ describe('R0.16 wizard runner (B6.2)', () => {
     });
     expect(result).toEqual({
       ok: false,
-      reason: 'Setup stopped at identity: brand has no answer (Brand). Nothing was created.',
+      reason: 'Setup stopped at identity: brand has no answer (Name callers hear). Nothing was created.',
     });
     expect(spy.calls).toEqual([]);
 
@@ -188,8 +188,8 @@ describe('R0.16 wizard runner (B6.2)', () => {
       'blurb',
       'type',
       'phone.skip',
-      'reach.browser_voice',
       'reach.phone',
+      'reach.browser_voice',
       'adapters.numbers',
       'numbers.alpha.ACCOUNT_KEY',
       'numbers.alpha.plan',

@@ -1,0 +1,571 @@
+{
+ "id": "p26",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 33,
+ "tokens": 31073,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "would stop"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "missing",
+     "severity": "blocker",
+     "text": "I was looking for a simple web page or button to start the setup. I do not know how to open a terminal or run terminal commands."
+    },
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'Node', 'git', or 'cloned' mean in these instructions."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Seaside Inn",
+    "Short name for commands: example-seaside-inn",
+    "What it is for, in one line: Answer room enquiries at night"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure what to put for the short name command box. I had to read the example twice to figure out I needed dashes instead of spaces."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was not sure which option meant transferring calls to my phone or booking rooms. I picked full because the description mentioned putting callers through and booking a time."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped for a moment wondering if I should just try voice in the browser first, but I need actual phone calls set up for night enquiries."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected it to ask for my phone number right here since I just selected to set up the phone provider."
+    },
+    {
+     "step": "reach",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I almost missed that 'not now' was pre-selected, so I had to change it back to setting up a phone number."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what Plivo, Twilio, or speech streaming mean. I just left Plivo picked because I do not want to look these companies up."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected to set up night-time room questions here instead of carrier speech settings."
+    }
+   ]
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: search_and_buy"
+   ],
+   "notes": [
+    {
+     "step": "numbers.plivo.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I needed to type an area code or if just leaving US was enough to find a local phone number."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a line owner slug means in this context."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "misread",
+     "severity": "minor",
+     "text": "The text mentions creating a key at deepgram.com under a heading for Plivo calls, which was confusing to read quickly."
+    }
+   ]
+  },
+  {
+   "step": "phone_number",
+   "title": "Which number",
+   "given": [],
+   "notes": [
+    {
+     "step": "phone_number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should type our main front desk number here or leave it blank to buy a new one for night calls."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none): [number removed]"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read all the instructions twice to see if I needed to run terminal commands right now or just put my hotel desk phone number in the box."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what 'port' means in '--how port' or what VoIP stands for."
+    }
+   ]
+  },
+  {
+   "step": "existing_numbers",
+   "title": "Your existing numbers",
+   "given": [
+    "Existing numbers (empty: none):"
+   ],
+   "notes": [
+    {
+     "step": "existing_numbers",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got a red error message because the box had text in it that was not a real phone number."
+    },
+    {
+     "step": "existing_numbers",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I cleared the box entirely so I could just keep moving forward without getting stuck on typing an old number."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [
+    "How the carrier reaches this machine: cloudflared"
+   ],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what 'cloudflared' or 'own_url' mean. I just left it as the recommended default."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if I should click Skip for now or Set up now because the text mentioned skipping to use built-in memory without a model."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: yes"
+   ],
+   "notes": [
+    {
+     "step": "where.start_at_boot",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure what 'user service' or 'root' meant in the description. I just chose to start at boot so the front-desk PC has it running automatically at night."
+    }
+   ]
+  },
+  {
+   "step": "where.service",
+   "title": "How it starts",
+   "given": [],
+   "notes": [
+    {
+     "step": "where.service",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what systemd or podman mean. I am just leaving whatever option is already marked so I can keep moving."
+    }
+   ]
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the conversation model",
+   "given": [
+    "Conversation model: llm.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.llm",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I was confused by all the tech names like API keys and endpoints. I just picked the one marked recommended that matched my plan for hosted models."
+    }
+   ]
+  },
+  {
+   "step": "llm.google.model",
+   "title": "Google model",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.integrations",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if Google Calendar counts as a calendar or a booking service here, but I clicked to set it up now since I need my calendar linked."
+    }
+   ]
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to scan through several technical feed and account types to find the regular Google Calendar option."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to connect Google Calendar here since I selected it on the previous screen, but only Cal.com and Calendly are shown."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": [
+    {
+     "step": "adapters.notes_source",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped changing this because I do not use any meeting notes service at a hotel desk."
+    }
+   ]
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not know how to set up a developer console project or get a client ID, and I refuse to open external technical links right now."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to just sign in with my Google account or paste a calendar link, not create an app."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not understand what a terminal or a client secret is."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abc.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not have time to set up developer projects or use a terminal while running the hotel desk, so I just typed a placeholder to try to move past the error."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a Client secret or client id is in this context."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abc.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not want to go into developer consoles or use terminal commands. I said I would not look things up, so I just typed a random sequence of numbers at the start of the ID to get past the error."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I have no idea what a client secret, iCal address, or terminal is."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-example.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "This whole Google Developer Console setup requires way too many steps and opening technical websites that I do not want to look up right now."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I did not notice that client secrets have to be typed into a separate terminal command instead of entered on this screen."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected a simple login button for Google Calendar instead of a complex multi-step technical process."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a client secret or terminal is and do not want to use command line tools."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "blocker",
+     "text": "I do not know how to fix this client ID red error or find these secrets in the Google console without looking things up."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I do not know what a terminal is or how to run command line tools."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "existing_numbers",
+   "try": 2,
+   "problems": [
+    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "calendar.google.clientId is required (Client id (ends with .apps.googleusercontent.com))."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 3,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 1,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 3,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "calendar.google.client",
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "ended": "could not get past calendar.google.client"
+}

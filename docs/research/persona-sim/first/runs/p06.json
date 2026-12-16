@@ -1,0 +1,322 @@
+{
+ "id": "p06",
+ "front_end": "terminal",
+ "model": "gemini-3.5-flash",
+ "calls": 25,
+ "tokens": 19323,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I skipped the paragraphs about Pantheon, Rolodex, and the product vision history because I just want to get the local setup running."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Slug: example-homelab-desk",
+    "Brand: Example Homelab Desk",
+    "Blurb:"
+   ],
+   "notes": [
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't sure if the prompt wanted the short slug or the full business name first since it mentioned both brand and slug in the explanation."
+    },
+    {
+     "step": "identity",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I wasn't completely sure if 'Brand' meant the full display name or another identifier, but I typed the business name as planned."
+    },
+    {
+     "step": "identity",
+     "kind": "expected_else",
+     "severity": "minor",
+     "text": "I expected a question about the receptionist blurb or prompt text, but the prompt just says 'Blurb (blurb):'. I hit Enter to take whatever default it has for now."
+    }
+   ]
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: incoming-calls"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the note about how no type answers on its own until responding is turned on later. It made me double-check if 'incoming-calls' was enough just to test voice in the browser."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says 'Set up calls, browser voice and a public address', so skipping it sounds like it might skip browser voice too, but I only want browser voice right now without setting up a phone provider."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "The prompt asks about model and memory together, but I just want to plug in my existing local Ollama instance. Pressing enter keeps the default 'set up now'."
+    }
+   ]
+  },
+  {
+   "step": "where.place",
+   "title": "Where Cardea runs",
+   "given": [
+    "Where Cardea runs: this-machine"
+   ],
+   "notes": [
+    {
+     "step": "where.place",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I had to check whether own-server meant remote cloud or my local home server, but since this setup command is already running on my home server terminal, this-machine is correct."
+    }
+   ]
+  },
+  {
+   "step": "where.start_at_boot",
+   "title": "Start at boot",
+   "given": [
+    "Start Cardea at boot?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "where.models",
+   "title": "Where the model runs",
+   "given": [
+    "Model: local"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.memory",
+   "title": "Choose the memory adapter",
+   "given": [
+    "Adapter for memory: memory.builtin"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.llm",
+   "title": "Choose the llm adapter",
+   "given": [
+    "Adapter for llm: llm.openai-compatible"
+   ],
+   "notes": []
+  },
+  {
+   "step": "memory.builtin.info",
+   "title": "Built-in memory",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "llm.openai-compatible.base_url",
+   "title": "Endpoint address",
+   "given": [
+    "Endpoint address: http://localhost:11434/v1"
+   ],
+   "notes": []
+  },
+  {
+   "step": "llm.openai-compatible.model",
+   "title": "OpenAI-compatible endpoint model",
+   "given": [
+    "Model: llama3.2"
+   ],
+   "notes": [
+    {
+     "step": "llm.openai-compatible.model",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused briefly to make sure pressing enter would use llama3.2, which is already loaded in my local Ollama instance."
+    }
+   ]
+  },
+  {
+   "step": "llm.openai-compatible.api_key",
+   "title": "OpenAI-compatible endpoint API key",
+   "given": [
+    "API key: typed"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "Skip for now?: yes"
+   ],
+   "notes": []
+  },
+  {
+   "step": "choice.character",
+   "title": "4 / 4 · Character",
+   "given": [
+    "Skip for now?: no"
+   ],
+   "notes": []
+  },
+  {
+   "step": "character",
+   "title": "Character",
+   "given": [
+    "Does this receptionist have a character?: none"
+   ],
+   "notes": [
+    {
+     "step": "character",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I am not familiar with what Flayr is in this context. I just want to skip extra character setup for now to test voice."
+    }
+   ]
+  },
+  {
+   "step": "choice.stack",
+   "title": "How it is built",
+   "given": [
+    "Use the recommended set?: yes"
+   ],
+   "notes": [
+    {
+     "step": "choice.stack",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says pressing Enter uses the recommended set, but the recommended set listed here would overwrite the local LLM choice I made earlier with Google's model."
+    }
+   ]
+  },
+  {
+   "step": "screening",
+   "title": "Screening",
+   "given": [
+    "Who should be put through (separate with \";\"): anyone asking for a home lab demonstration; any urgent personal inquiry",
+    "Greeting (Enter for the standard one):"
+   ],
+   "notes": [
+    {
+     "step": "screening",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says to press Enter for a standard greeting, but the actual prompt line asks who should be put through. I paused to make sure I wasn't overwriting a greeting."
+    },
+    {
+     "step": "screening",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I pressed Enter to go with the standard greeting since I just want to test browser voice quickly."
+    }
+   ]
+  },
+  {
+   "step": "forward_target",
+   "title": "Where a fit caller is put through",
+   "given": [
+    "Number to forward to (empty: messages only):",
+    "What to call it: Example Homelab Desk"
+   ],
+   "notes": [
+    {
+     "step": "forward_target",
+     "kind": "hesitated",
+     "severity": "minor",
+     "text": "I paused to confirm that leaving this empty wouldn't break anything, since I just want to test in the browser right now without setting up phone forwarding."
+    },
+    {
+     "step": "forward_target",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "The prompt asks 'What to call it' with a default of '[the owner]', which makes it confusing whether it wants my personal name or the business name."
+    }
+   ]
+  },
+  {
+   "step": "recording",
+   "title": "Call recording",
+   "given": [
+    "Record call audio?: yes"
+   ],
+   "notes": [
+    {
+     "step": "recording",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt says browser voice is transcript only anyway, so setting 'record' for audio audio_default feels irrelevant for browser testing, but I left the default."
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "review",
+   "title": "Review",
+   "given": [
+    "would not create"
+   ],
+   "notes": [
+    {
+     "step": "review",
+     "kind": "expected_else",
+     "severity": "blocker",
+     "text": "I expected a way to test voice calls directly in the browser, but speech-to-text and text-to-speech are set to none with no browser option."
+    }
+   ]
+  }
+ ],
+ "refused": [],
+ "stuck": [],
+ "final": {
+  "create": false,
+  "expected_order": [
+   "phone",
+   "where",
+   "integrations",
+   "character",
+   "stack"
+  ],
+  "missing": "I wanted to test this by voice in the browser before setting up a phone provider, but the summary shows Speech to text and Text to speech as 'none' and Voice runtime as 'not set'. I cannot find a browser-based voice testing option or runtime configured.",
+  "confident": 2
+ }
+}

@@ -6,6 +6,8 @@ Cardea is an open-source AI receptionist that you pull down and run yourself. It
 
 Prerequisites: **Node 24.15 or newer** and **git**.
 
+Open a terminal in the folder you cloned Cardea into and run these lines. They build Cardea, set up an example receptionist from a ready-made answers file, check it, and hold one typed test conversation with it. Nothing is bought and no key is needed.
+
 ```sh
 npm ci --ignore-scripts && npm run build
 cardea() { npm run -s cardea -- "$@"; }
@@ -15,7 +17,9 @@ cardea doctor
 cardea talk example-studio --script apps/receptionist/test/fixtures/conversations/fit-forward.convo.yaml
 ```
 
-For an interactive setup with your own model key and phone number, run `cardea setup` (or `cardea init`) without `--answers` and follow [`docs/first-receptionist.md`](docs/first-receptionist.md).
+To set up your own receptionist, run `cardea setup` (or `cardea init`) without `--answers`. It asks one question at a time and, where it needs a key or a phone number, says where to get it. [`docs/first-receptionist.md`](docs/first-receptionist.md) walks through it.
+
+## The original vision
 
 The rest of this introduction is the original product vision, written when Cardea was planned as a Pantheon service. Its goals still hold; where it names a Pantheon sibling (Rolodex, Mnemosyne, Consus, Janus, Portunus, Heimdall, Echo), read it as the Pantheon-mode connector for a capability that standalone Cardea provides itself.
 

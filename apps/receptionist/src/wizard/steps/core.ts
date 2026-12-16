@@ -38,7 +38,7 @@ export const SETUP_CHOICES = [
     id: 'phone',
     title: 'Phone provider',
     capability: NUMBERS_CAPABILITY,
-    help: 'Set up calls, browser voice and a public address.',
+    help: 'Set up phone calls, or voice in a browser to try it out first.',
   },
   {
     id: 'where',
@@ -56,7 +56,9 @@ export const SETUP_CHOICES = [
     id: CHARACTER_CAPABILITY,
     title: 'Character',
     capability: CHARACTER_CAPABILITY,
-    help: 'Give the receptionist a character or leave it without one.',
+    // What a character is and that it is optional (PANT-2702, f07: thirteen of thirty simulated personas
+    // did not know why a phone receptionist would have one).
+    help: 'Optional. A character gives the receptionist a name, a voice and a manner, made in another tool and brought in here. Without one it answers in a plain, neutral manner. Skip it if you are not sure; you can add one later.',
   },
 ] as const;
 export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
@@ -160,15 +162,17 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Your receptionist',
+  // The name callers hear comes first; the short name for commands (the slug) follows it, with an
+  // example made from such a name (persona simulation, PANT-2702: "slug" stopped two personas in three).
   help: [
-    'Three answers set it up; press Enter through the rest.',
-    'The slug is its short name in commands and paths: a-z, 0-9 and "-".',
-    'The brand is the name callers hear. The blurb is one line on what it is for.',
+    'First the name callers hear, usually your business name.',
+    'Then a short name for commands and folders, in lowercase letters, digits and "-": for "Example Tax Desk", example-tax-desk.',
+    'Last, if you like, one line on what the receptionist is for.',
   ].join('\n'),
   fields: [
-    { name: SLUG_KEY, label: 'Slug', kind: 'text', required: true },
-    { name: BRAND_KEY, label: 'Brand', kind: 'text', required: true },
-    { name: BLURB_KEY, label: 'Blurb', kind: 'text', required: false },
+    { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
+    { name: SLUG_KEY, label: 'Short name for commands', kind: 'text', required: true },
+    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
   check(answers) {
@@ -181,12 +185,22 @@ export const IDENTITY_STEP: CoreWizardStep = {
   },
 };
 
+/**
+ * Each type in plain words, with when to choose it. Nineteen of thirty simulated personas hesitated
+ * between the types when they were listed by level (PANT-2702, f02); a type missing here shows its title.
+ */
+const TYPE_HELP: Readonly<Record<string, string>> = Object.freeze({
+  'incoming-calls': 'answers calls and takes a message. Choose it to start simply.',
+  full: 'talks with each caller, then puts the ones who fit through to you or books a time. Choose it to screen your calls.',
+  'internal-call-centre': 'answers for a team; setup then asks which memory to use.',
+});
+
 export const TYPE_STEP: CoreWizardStep = {
   id: TYPE_STEP_ID,
   title: 'What kind of receptionist',
   help: [
-    ...TYPE_PRESETS.map((preset) => `${preset.id} (${preset.level}): ${preset.title}`),
-    'No type answers on its own until you turn responding on yourself, after setup.',
+    ...TYPE_PRESETS.map((preset) => `${preset.id}: ${TYPE_HELP[preset.id] ?? preset.title}`),
+    'Whichever you choose, it does not reply to anyone on its own until you switch that on yourself after setup, so you can try it first.',
   ].join('\n'),
   fields: [
     {
