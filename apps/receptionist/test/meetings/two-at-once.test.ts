@@ -19,8 +19,8 @@ import type { ConversationEventBus } from '../../src/events/bus.js';
 import type { JoinRules } from '../../src/meetings/rules.js';
 import { createMeetingRunner } from '../../src/meetings/runner.js';
 import { createMeetingScheduler } from '../../src/meetings/scheduler.js';
-import { createCalendarSync } from '../../src/meetings/sync.js';
 import { createMeetingStore } from '../../src/meetings/store.js';
+import { createCalendarSync } from '../../src/meetings/sync.js';
 import { meetingsOf } from '../../src/settings/schema.js';
 import type { Slug } from '../../src/store/slug.js';
 import { homeWith } from '../calls-store/fixtures.js';
@@ -387,10 +387,9 @@ describe('S10.16: two receptionists in two overlapping meetings at once', () => 
     expect(JSON.stringify(betaMemRows)).not.toContain('quarterly audit');
 
     // Leave both meetings concurrently and verify clean teardown.
-    const [resAlpha, resBeta] = await Promise.all([
-      startedRuns.alpha!.leave('operator'),
-      startedRuns.beta!.leave('operator'),
-    ]);
+    const { alpha: runAlpha, beta: runBeta, alphaId, betaId } = startedRuns;
+    if (!runAlpha || !runBeta || !alphaId || !betaId) throw new Error('expected both runs to start');
+    const [resAlpha, resBeta] = await Promise.all([runAlpha.leave('operator'), runBeta.leave('operator')]);
     await Promise.all([alphaChrome.joiner.dispose(), betaChrome.joiner.dispose()]);
 
     expect(resAlpha).toEqual({ state: 'ended', reason: 'operator', joinerId: 'channel.meet-browser' });
@@ -400,8 +399,8 @@ describe('S10.16: two receptionists in two overlapping meetings at once', () => 
     expect(alphaChrome.clock.pending()).toBe(0);
     expect(betaChrome.clock.pending()).toBe(0);
 
-    const histAlpha = await mStoreAlpha.history(startedRuns.alphaId!);
-    const histBeta = await mStoreBeta.history(startedRuns.betaId!);
+    const histAlpha = await mStoreAlpha.history(alphaId);
+    const histBeta = await mStoreBeta.history(betaId);
     expect(histAlpha.map((h) => h.state)).toEqual(['scheduled', 'joining', 'in_meeting', 'ended']);
     expect(histBeta.map((h) => h.state)).toEqual(['scheduled', 'joining', 'in_meeting', 'ended']);
 
