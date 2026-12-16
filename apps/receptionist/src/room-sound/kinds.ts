@@ -56,3 +56,10 @@ export function pickRoomSoundKind(
   if (pool.length === 0) return undefined;
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 }
+
+/** A comma-separated list of kinds in its stored form (in the order of the kinds), or undefined when it is not one. */
+export function parseRoomSoundKinds(value: string): string | undefined {
+  const named = value.split(',').map((one) => one.trim());
+  if (named.length === 0 || !named.every(isRoomSoundKind) || new Set(named).size !== named.length) return undefined;
+  return ROOM_SOUND_KINDS.filter((kind) => named.includes(kind)).join(',');
+}

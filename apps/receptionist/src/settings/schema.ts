@@ -17,6 +17,13 @@ import {
 } from '../contracts/screening.js';
 import { grants } from '../knowledge/catalogue.js';
 import {
+  ROOM_SOUND_CHOICES,
+  ROOM_SOUND_DEFAULTS,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundSettings,
+} from '../room-sound/kinds.js';
+import {
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -504,6 +511,24 @@ const speech = z.strictObject({
     .optional(),
 });
 
+/** The quiet room sound under the receptionist's voice (D79). Each field is optional (`roomSoundOf`). */
+const roomSound = z.strictObject({
+  choice: z.enum(ROOM_SOUND_CHOICES).optional(),
+  /** The kinds `random` picks from, one per call. */
+  kinds: z
+    .array(z.enum(ROOM_SOUND_KINDS))
+    .min(1, 'room_sound.kinds must name at least one kind')
+    .max(ROOM_SOUND_KINDS.length)
+    .refine((kinds) => new Set(kinds).size === kinds.length, 'room_sound.kinds must not repeat a kind')
+    .optional(),
+  level_dbfs: z
+    .number()
+    .int()
+    .min(ROOM_SOUND_LEVEL.min, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .max(ROOM_SOUND_LEVEL.max, `room_sound.level_dbfs must be ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max}`)
+    .optional(),
+});
+
 export const settingsDocument = z.strictObject({
   settings_version: z.literal(SETTINGS_VERSION),
   type: z.enum(TYPE_IDS),
@@ -536,6 +561,7 @@ export const settingsDocument = z.strictObject({
   replies: replies.optional(),
   sellers: sellers.optional(),
   speech: speech.optional(),
+  room_sound: roomSound.optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -725,6 +751,16 @@ export function sellersOf(document: { sellers?: z.infer<typeof sellers> }): Sell
 /** The operator-configured pronunciation hints of a document, or an empty map when none are set. */
 export function pronunciationsOf(document: { speech?: z.infer<typeof speech> }): PronunciationMap {
   return document.speech?.pronunciations ?? {};
+}
+
+/** The room sound of a document with the defaults filled in: none, every kind ticked, the low level. */
+export function roomSoundOf(document: { room_sound?: z.infer<typeof roomSound> }): RoomSoundSettings {
+  const stored = document.room_sound ?? {};
+  return {
+    choice: stored.choice ?? ROOM_SOUND_DEFAULTS.choice,
+    kinds: [...(stored.kinds ?? ROOM_SOUND_DEFAULTS.kinds)],
+    level_dbfs: stored.level_dbfs ?? ROOM_SOUND_DEFAULTS.level_dbfs,
+  };
 }
 
 /** The problems of a rejected document: the key each one is at and the rule, never a value. */

@@ -31,6 +31,7 @@ import { IDENTITY_STEP, isSetupCapability, presetOf, TYPE_STEP } from './steps/c
 import { PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
+import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 
 /** The largest file a `*_FILE` reference may name: a single key or token fits many times over. */
@@ -113,6 +114,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
     answersStep(),
     answersRulesStep(),
     RECORDING_STEP,
+    ROOM_SOUND_STEP,
     REACH_STEP,
     PHONE_NUMBER_STEP,
     PUBLIC_ADDRESS_STEP,

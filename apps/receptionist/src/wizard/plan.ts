@@ -47,6 +47,7 @@ import {
   reachesByPhone,
 } from './steps/reach.js';
 import { MEETING_RECORDING_STEP, MEETING_RECORDING_UNSUPPORTED_NOTE, RECORDING_STEP } from './steps/recording.js';
+import { ROOM_SOUND_STEP } from './steps/room-sound.js';
 import { FORWARD_TARGET_STEP, SCREENING_STEP } from './steps/screening.js';
 import { needsStorageFolder, STORAGE_FOLDER_STEP, STORAGE_STEP } from './steps/storage.js';
 
@@ -446,6 +447,7 @@ function resolve(
       ...meetingRecording,
       ...(stagesNumber ? [coreStep(PHONE_NUMBER_STEP)] : []),
       ...(needsPublicAddress ? [coreStep(PUBLIC_ADDRESS_STEP)] : []),
+      coreStep(ROOM_SOUND_STEP),
       coreStep(characterStep(registry.byCapability(CHARACTER_CAPABILITY))),
       ...(answers[CHARACTER_MODE_KEY] === FLAYR
         ? registry

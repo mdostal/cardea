@@ -58,6 +58,7 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'reach.phone',
       'adapters.numbers',
       'adapters.voice_runtime',
+      'room_sound.choice',
       'character.mode',
     ]);
     expect(prompter.problems).toEqual([]);

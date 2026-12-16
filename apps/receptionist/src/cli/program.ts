@@ -24,6 +24,7 @@ import { registerCommands as registerMessages } from './commands/messages.js';
 import { registerCommands as registerNumbers } from './commands/numbers.js';
 import { registerCommands as registerReceptionist } from './commands/receptionist.js';
 import { registerCommands as registerReplies } from './commands/replies.js';
+import { registerCommands as registerRoomSound } from './commands/room-sound.js';
 import { registerCommands as registerSettings } from './commands/settings.js';
 import { registerCommands as registerStart } from './commands/start.js';
 import { registerCommands as registerStatus } from './commands/status.js';
@@ -76,6 +77,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerDevPhone(program);
   registerBooking(program);
   registerCharacter(program);
+  registerRoomSound(program);
   registerHandover(program);
   return program;
 }

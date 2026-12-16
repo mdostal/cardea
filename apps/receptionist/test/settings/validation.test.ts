@@ -29,7 +29,7 @@ describe('R0.15 settings: validation (B5.2)', () => {
         'meetings.operator_wait_seconds, meetings.max_minutes, meetings.max_joins_per_day, meetings.max_concurrent_meetings, meetings.keep_days, ' +
         'booking.mode, booking.event_type, booking.days_ahead, booking.daily_limit, booking.notice_hours, booking.time_zone, ' +
         'sellers.signs.add, sellers.signs.remove, sellers.standing_offer, sellers.keep_limit, ' +
-        'speech.pronunciations.set, speech.pronunciations.remove\n',
+        'speech.pronunciations.set, speech.pronunciations.remove, room_sound.choice, room_sound.kinds, room_sound.level_dbfs\n',
     );
     // The rules hash is shown, never set, and a key that is not shaped like one is not echoed.
     expect((await h.run(['settings', 'set', 'studio', 'safety.rules_hash', '0'])).err).toMatch(

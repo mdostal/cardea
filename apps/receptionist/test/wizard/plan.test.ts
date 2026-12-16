@@ -41,6 +41,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'recording',
       'reach',
       'adapters.numbers',
+      'room_sound',
       'character',
       'review',
       'apply',
@@ -66,6 +67,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'adapters.numbers',
       'numbers.alpha.account',
       'numbers.alpha.region',
+      'room_sound',
       'character',
       'review',
       'apply',
@@ -94,7 +96,14 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
     expect(walk(chosen)).toBe('numbers.alpha.account');
     const account = { ...chosen, 'numbers.alpha.ACCOUNT_KEY': '[provided]', 'numbers.alpha.plan': 'local' };
     expect(walk(account)).toBe('numbers.alpha.region');
-    const done = { ...account, 'numbers.alpha.region': 'ny', 'character.mode': 'none' };
+    const done = {
+      ...account,
+      'numbers.alpha.region': 'ny',
+      'room_sound.choice': 'none',
+      'room_sound.kinds': 'home',
+      'room_sound.level_dbfs': '-30',
+      'character.mode': 'none',
+    };
     expect(buildWizardPlan(registry, incoming, done).next).toBeNull();
 
     // A capability left without an adapter contributes no steps.

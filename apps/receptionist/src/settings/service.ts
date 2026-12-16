@@ -48,6 +48,15 @@ import type {
   SettingsServices,
   SettingsView,
 } from '../operations/types.js';
+import {
+  parseRoomSoundKinds,
+  ROOM_SOUND_CHOICES,
+  ROOM_SOUND_KINDS,
+  ROOM_SOUND_LEVEL,
+  type RoomSoundChoice,
+  type RoomSoundKind,
+  type RoomSoundSettings,
+} from '../room-sound/kinds.js';
 import { MigrationError } from '../store/migrate.js';
 import {
   describeOpenFailure,
@@ -116,6 +125,7 @@ import {
   recallOf,
   repliesExpireDaysOf,
   retentionOf,
+  roomSoundOf,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
   SELLERS_SIGNS_MAX,
@@ -227,6 +237,8 @@ export interface SeedChoices {
    * own `version`. The audit row names the block and holds none of it.
    */
   rules?: Readonly<Record<string, Record<string, unknown>>>;
+  /** The answer to the room sound question (D79); only what differs from the defaults is stored. */
+  room_sound?: Partial<RoomSoundSettings>;
   /** Who chose, for the audit rows of these values. */
   by?: { actor: AuditActor; surface?: AuditSurface; osUser?: string; confirmedVia?: ConfirmedVia };
 }
@@ -291,6 +303,21 @@ function withChoices(
     if (!RULE_BLOCK_NAME.test(name) || name === 'version' || name === 'may_respond') continue;
     document = { ...document, response_rules: { ...document.response_rules, [name]: block } };
     rows.push({ kind: SETTINGS_CHANGED, ...by, key: `response_rules.${name}` });
+  }
+  const defaults = roomSoundOf(preset);
+  for (const field of ['choice', 'kinds', 'level_dbfs'] as const) {
+    const chosen = choices.room_sound?.[field];
+    if (chosen === undefined) continue;
+    const text = (value: RoomSoundSettings[typeof field]) => (Array.isArray(value) ? value.join(',') : String(value));
+    if (text(chosen) === text(defaults[field])) continue;
+    document = { ...document, room_sound: { ...document.room_sound, [field]: chosen } };
+    rows.push({
+      kind: SETTINGS_CHANGED,
+      ...by,
+      key: `room_sound.${field}`,
+      from: text(defaults[field]),
+      to: text(chosen),
+    });
   }
   return { document, rows };
 }
@@ -871,7 +898,41 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
     read: (document) => pronunciationsOf(document),
     write: (document, value) => ({ ...document, speech: { ...document.speech, pronunciations: { ...value } } }),
   } satisfies Settable<PronunciationMap>,
+  'room_sound.choice': {
+    allowed: ROOM_SOUND_CHOICES.join(', '),
+    parse: oneOf(ROOM_SOUND_CHOICES),
+    read: (document) => roomSoundOf(document).choice,
+    write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, choice: value } }),
+  } satisfies Settable<RoomSoundChoice>,
+  'room_sound.kinds': {
+    allowed: `the kinds random picks from, comma-separated: ${ROOM_SOUND_KINDS.join(', ')}`,
+    parse: (value) => parseRoomSoundKinds(value) ?? INVALID,
+    read: (document) => roomSoundOf(document).kinds.join(','),
+    write: (document, value) => ({
+      ...document,
+      room_sound: { ...document.room_sound, kinds: value.split(',') as RoomSoundKind[] },
+    }),
+  } satisfies Settable<string>,
+  'room_sound.level_dbfs': {
+    allowed: `a whole number from ${ROOM_SOUND_LEVEL.min} to ${ROOM_SOUND_LEVEL.max} (dBFS; lower is quieter)`,
+    parse: (value) => {
+      if (!/^-\d+$/.test(value)) return INVALID;
+      const n = Number(value);
+      return n >= ROOM_SOUND_LEVEL.min && n <= ROOM_SOUND_LEVEL.max ? n : INVALID;
+    },
+    read: (document) => roomSoundOf(document).level_dbfs,
+    write: (document, value) => ({ ...document, room_sound: { ...document.room_sound, level_dbfs: value } }),
+  } satisfies Settable<number>,
 });
+
+function roomSoundRows(document: SettingsDocument): SettingsView['settings'] {
+  const sound = roomSoundOf(document);
+  return [
+    { setting: 'room_sound.choice', value: sound.choice },
+    { setting: 'room_sound.kinds', value: sound.kinds.join(',') },
+    { setting: 'room_sound.level_dbfs', value: sound.level_dbfs },
+  ];
+}
 
 function speechRows(document: SettingsDocument): SettingsView['settings'] {
   const entries = Object.entries(pronunciationsOf(document));
@@ -1021,6 +1082,7 @@ function view(
     ...bookingRows(document),
     ...sellersRows(document),
     ...speechRows(document),
+    ...roomSoundRows(document),
     { setting: 'character.name', value: character ? character.manifest.name : 'none' },
     ...(character
       ? [{ setting: 'character.source', value: `${character.source.adapter} (${character.source.source})` }]

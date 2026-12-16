@@ -54,6 +54,7 @@ import {
 } from './ops/numbers.js';
 import { receptionistAddOperation, receptionistListOperation } from './ops/receptionist.js';
 import { REPLIES_OPERATIONS } from './ops/replies.js';
+import { ROOM_SOUND_OPERATIONS } from './ops/room-sound.js';
 import { RULES_OPERATIONS } from './ops/rules.js';
 import {
   settingsAdapterOperation,
@@ -142,6 +143,7 @@ export const ALL_OPERATIONS = [
   ...MEETINGS_OPERATIONS,
   ...BOOKING_OPERATIONS,
   ...CHARACTER_OPERATIONS,
+  ...ROOM_SOUND_OPERATIONS,
   ...REPLIES_OPERATIONS,
   outreachMark,
   outreachUnmark,
