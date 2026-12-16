@@ -1,0 +1,25 @@
+import { expect, it } from 'vitest';
+import { collectAnswers } from '../../src/wizard/setup.js';
+import { setupHome } from '../wizard/setup-support.js';
+import { IDENTITY, scriptedPrompter } from '../wizard/support.js';
+
+it('S11.04 offers a skip prompt for each numbered choice after identity and type', async () => {
+  const h = setupHome();
+  const prompter = scriptedPrompter(IDENTITY);
+  const labels: string[] = [];
+  const ask = prompter.ask;
+  prompter.ask = async (field, validate) => {
+    if (field.name.endsWith('.skip')) labels.push(field.labels?.yes ?? '');
+    return ask(field, validate);
+  };
+  const result = await collectAnswers({ registry: h.mechanism.registry, prompter, answers: {} });
+  expect(result.ok).toBe(true);
+  expect(prompter.asked.slice(0, 5)).toEqual(['slug', 'brand', 'blurb', 'type', 'phone.skip']);
+  expect(prompter.shown.filter((line) => /^\d \/ 4/.test(line))).toEqual([
+    '1 / 4 · Phone provider',
+    '2 / 4 · Where it runs',
+    '3 / 4 · Integrations',
+    '4 / 4 · Character',
+  ]);
+  expect(labels).toEqual(Array(4).fill('skip for now'));
+});
