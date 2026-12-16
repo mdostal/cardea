@@ -64,3 +64,15 @@ before you commit.
 The DOM tests load the fixtures in Chromium through `playwright-core`, with the network refused.
 They look for `CARDEA_MEET_CHROMIUM`, then Playwright's cache, then a system Chrome or Chromium,
 and fail with an install hint when there is none.
+
+## Capture acceptance
+
+Use a controlled test meeting with consenting participants and scripted, non-sensitive
+speech and chat. The tool preserves free text. Review the downloaded HTML locally before
+sharing it. Never upload a raw page, a Chrome profile or session credentials.
+
+For PANT-2802, check capture in Chromium with Trusted Types enforced and reject residual
+participant and speaker names even when they appear only in attributes. Replay all 17
+files for the 14 states with `CARDEA_MEET_REQUIRE_RECORDED=1 scripts/verify`. A successful
+run on synthetic pages exercises the harness only. The live two-participant call test
+is tracked separately in PANT-2803.
