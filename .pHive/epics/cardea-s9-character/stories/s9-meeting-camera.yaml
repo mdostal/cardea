@@ -7,16 +7,19 @@ methodology: bdd
 depends_on:
 - s9-character-format
 - s9-character-states
+- s10-meet-browser-join
 wave: S9-W3
 action_id: S9-05
 description: |
-  WHAT. In a meeting joined by the browser bot, the bot's camera shows the character in its current state over the chosen background, moving with the speech volume. WHY. D67. joinly (MIT) draws its own logo on a virtual camera canvas (`joinly/providers/browser/camera_feed.py`); the logo is fixed in its code.
+  WHAT. In a Google Meet call joined by the real-Chrome adapter (`s10-meet-browser-join`, PANT-2683), the page's camera shows the receptionist's character in its current conversation state over the chosen background, with mouth/motion driven from the TTS audio in the page. WHY. D67. Google Meet joins run in a visible `google-chrome-stable` tab where `getUserMedia` already supplies the receptionist's WebAudio voice stream; returning a 2D `canvas.captureStream(15)` video track from `getUserMedia` puts the character on camera with no GPU and no joinly container patch.
 
   IN SCOPE.
-  - `docker/meeting-bot/`: a Containerfile `FROM` the pinned joinly image that replaces the logo drawing with frames read from a mounted, read-only character folder, and adds one tool, `set_camera_state`, that picks the frame. The speech volume still drives the glow and a small bounce. The patch is kept as a file with joinly's licence notice.
-  - The printed bot command builds or pulls this image by digest and mounts the receptionist's character folder read-only.
-  - The meet-browser adapter calls `set_camera_state` on each state event; when the bot lacks the tool (plain joinly), the meeting goes on with joinly's logo and the doctor says so.
-  - A draft upstream pull request text for joinly (a configurable camera image) is in the docs; sending it is the operator's call.
+  - Load the receptionist's validated character images and background as data URIs for the Meet page (keeping image files under the receptionist's own directory and never exposing the operator listener).
+  - In `meet-page.ts`, draw a 1280x720 2D canvas (no GPU) at 15 fps (`canvas.captureStream(15)`) over the chosen background, switching expressions on `character.state` events (PANT-2672), blinking periodically, and driving mouth/motion from the in-page TTS audio stream (WebAudio `AnalyserNode` loudness meter).
+  - Return the canvas video track from `getUserMedia({ video })` alongside the WebAudio voice track for `{ audio, video }`, never falling back to a physical camera.
+  - When no character is installed or 2D canvas / `captureStream` is unavailable, fall back cleanly to camera off (`getUserMedia({ video: true })` rejects with `NotFoundError`, `{ audio: true, video: true }` returns audio only) and the meeting completes normally.
+  - Zoom and Teams keep joinly without a camera for now.
+  - Update `docs/meetings.md` to document the Google Meet character camera and fallback.
 
   CHARACTER RULES (D65-D67). Cardea defines the character format and checks every character against it; it makes no art and calls no endpoint that spends a maker's credits. Imported text (personality, sample lines, boundaries, names) is operator settings: capped, delimited, below the fixed rules, never able to change them, and the receptionist still says it is an automated assistant when sincerely asked (D38, D52). A receptionist's own role and tone win over the character's. Images are checked by their bytes (PNG, JPEG or WebP only, size and pixel limits), stored under the receptionist's own directory, and served only on the operator listener. Changing a receptionist's character needs a person in the terminal (D41).
 
@@ -24,22 +27,29 @@ description: |
 
   PROCESS (D43, D44, D45). Branch `pant-<ticket-number>-<story id>` from `dev`, pushed before the first edit; one pull request to `dev`. The body names the ticket and carries the tail of `scripts/verify` (ending `VERIFY OK <commit>`). There is no GitHub Actions workflow and no CI. Tests run with `CARDEA_TEST=1`, use no network and only the fakes in the repository. Fixtures use placeholder names, example domains and the fictional number range. The operator never arranges an account or key beforehand: the wizard step says where to get it.
 acceptance_criteria:
-- 'S9.40 — Given the pinned joinly version, When the patch is applied in the image build, Then it applies cleanly and the
-  image''s camera script loads frames from the mounted folder. Test: `scripts/check-meeting-bot-patch` (run by verify, offline
-  against the vendored file)'
-- 'S9.41 — Given the fake bot, When a meeting runs through listening, thinking and speaking, Then `set_camera_state` was called
-  with those states in order. Test: `apps/receptionist/test/adapters/meet-browser-camera.test.ts`'
-- 'S9.42 — Given a bot without the tool, When a meeting runs, Then it completes and the doctor reports the plain camera. Test:
+- 'S9.40 — Given an installed character for a receptionist, When the Meet page installs its media hooks and Meet calls
+  `getUserMedia({ audio: true, video: true })` or `{ video: true }`, Then it returns a 2D `canvas.captureStream(15)`
+  video track (1280x720, no GPU) drawn from the character background and state with mouth/motion driven by the in-page
+  TTS audio analyser, and never opens a physical camera. Test: `apps/receptionist/test/adapters/meet-browser-camera.test.ts`'
+- 'S9.41 — Given a joined Google Meet session with a character camera, When `character.state` events move through
+  listening, thinking and speaking, Then the page camera receives those states in order. Test:
+  `apps/receptionist/test/adapters/meet-browser-camera.test.ts`'
+- 'S9.42 — Given no character installed or a page without 2D canvas / `captureStream`, When a Google Meet session runs,
+  Then the camera falls back to camera off (audio only, no physical camera) and the meeting completes. Test:
   `apps/receptionist/test/adapters/meet-browser-camera-fallback.test.ts`'
 context:
   key_files:
-  - apps/receptionist/src/adapters/channel/meet-browser
+  - apps/receptionist/src/adapters/channel/meet-browser/camera.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/meet-page.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/google-meet.ts
+  - apps/receptionist/src/adapters/channel/meet-browser/descriptor.ts
   - docs/meetings.md
 design_decisions:
-- Patch the camera canvas joinly already has, instead of a second video pipeline.
-- Offer the change upstream so the layer can shrink later.
+- Render the character on a 1280x720 2D canvas at 15 fps via `canvas.captureStream(15)` inside the real-Chrome Meet page instead of patching the joinly container.
+- Drive mouth/motion from the in-page WebAudio TTS stream with a loudness analyser; HeadAudio visemes or Rive can layer on top later.
+- Fall back to camera off whenever no character is installed or canvas capture is unavailable; Zoom and Teams keep joinly without a camera for now.
 risks:
-- A joinly release can move the camera code; the patch check fails loudly on the next pin bump.
+- Hidden browser tabs throttle `setInterval` and canvas capture; the real-Chrome Meet adapter already keeps a visible window.
 references:
 - docs/deep-dive/02-decisions-and-open-questions.md (D67)
-- https://github.com/joinly-ai/joinly
+- .pHive/epics/cardea-s10-live-meetings/stories/s10-meet-browser-join.yaml

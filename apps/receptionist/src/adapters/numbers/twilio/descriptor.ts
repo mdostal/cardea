@@ -51,14 +51,14 @@ const ACCOUNT_STEP: WizardStep = {
   ],
 };
 
-const NUMBER_STEP: WizardStep = {
+export const NUMBER_STEP: WizardStep = {
   id: 'number',
   title: 'Phone number',
   help: [
     'search_and_buy: search numbers in a country (and area code), then buy one by typing it back; it is charged monthly.',
     'use_existing: pick a number this account already owns.',
     'skip: continue without a phone number; the console and browser voice still work.',
-    'Prices are shown when Twilio reports them; otherwise the price is shown by the carrier at purchase.',
+    'Prices are shown when the carrier reports them; otherwise the price is shown by the carrier at purchase.',
   ].join('\n'),
   fields: [
     { name: 'number_choice', label: 'Number', kind: 'choice', required: true, choices: NUMBER_CHOICES },

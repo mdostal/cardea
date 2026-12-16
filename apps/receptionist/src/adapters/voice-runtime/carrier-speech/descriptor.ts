@@ -20,7 +20,7 @@ export type CarrierSpeechSettings = z.infer<typeof CarrierSpeechSettingsSchema>;
 export const CARRIER_SPEECH_WIZARD_STEP: WizardStep = {
   id: CARRIER_SPEECH_RUNTIME_ID,
   title: 'Carrier speech',
-  help: 'Your phone carrier turns the caller’s speech into text and speaks Cardea’s replies, so no speech model or key is needed here.',
+  help: 'Twilio handles speech directly. Plivo uses Deepgram for transcription and spoken replies. Its key is entered in the Plivo calls step.',
   fields: [
     {
       name: 'greetingMode',
@@ -38,7 +38,7 @@ export const carrierSpeechDescriptor: AdapterDescriptor<'voice_runtime'> = {
   id: CARRIER_SPEECH_RUNTIME_ID,
   capability: 'voice_runtime',
   title: 'Carrier speech',
-  summary: 'The phone carrier does speech to text and text to speech; Cardea answers each turn with text.',
+  summary: 'The phone channel handles speech recognition and synthesis. Cardea answers each turn with text.',
   firstParty: true,
   settingsVersion: 1,
   settingsSchema: CarrierSpeechSettingsSchema,
@@ -48,7 +48,7 @@ export const carrierSpeechDescriptor: AdapterDescriptor<'voice_runtime'> = {
     return [
       {
         level: 'ok',
-        message: 'Carrier speech needs no key or local model; it works once a phone number is connected.',
+        message: 'The phone channel manages speech credentials.',
       },
     ];
   },

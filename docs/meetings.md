@@ -264,6 +264,8 @@ The opening line identifies the assistant. The receptionist sends its own lines 
 
 For a live check, alternate two speakers for ten turns and check the transcript labels. Interrupt during playback. The meeting event stream carries `data.audio` on `meeting.state`. Check `fallback` for degraded turns. For streaming turns, `replyMs` measures the last voiced frame to playback start and `bargeMs` measures voice onset to local playback stop. Both use the meeting page clock. Check audible timing at the receiving end too, since delivery can add delay. Report all ten reply times, the median (average of the fifth and sixth sorted values), the maximum interruption delay and the number of correct labels.
 
+When the receptionist has a character installed, the Meet page also draws the character on a 1280×720 2D canvas at 15 fps (`canvas.captureStream(15)`, no GPU) over the chosen background, updates expressions on `character.state` events, and drives mouth and motion from the in-page TTS audio stream. If no character is installed or canvas capture is unavailable, the camera falls back to off (audio only, never opening a physical camera) and the meeting continues normally. Zoom and Teams keep joinly without a character camera for now.
+
 ### Zoom and Teams with joinly
 
 **Dial-in is the dependable way in.** Meeting services change their pages and block automated browsers, so this one will break from time to time. Use it where there is no number. When both are set up, `meetings.order` says which is tried first, and Cardea tries the second one once when the first is broken.

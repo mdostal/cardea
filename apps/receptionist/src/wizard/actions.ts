@@ -37,6 +37,8 @@ export interface PhoneEffectDeps {
   receptionistId: string;
   bindings: Pick<RouteBindings, 'bindRoute'>;
   install: { get(key: string): Promise<string | undefined>; set(key: string, value: string): Promise<void> };
+  /** Pin a first-match offer before rent, so a lost response cannot authorize a different number. */
+  rememberOffer?(e164: string): Promise<void>;
   /** Stores the number in the receptionist's settings. */
   saveNumber(number: OwnedNumber): Promise<void>;
 }
@@ -59,6 +61,7 @@ async function findOrBuy(
   numbers: NumbersAdapter,
   intent: PhoneIntent['number'],
   lines: string[],
+  rememberOffer: PhoneEffectDeps['rememberOffer'],
 ): Promise<OwnedNumber> {
   const target = intent.e164;
   if (target !== undefined) {
@@ -88,6 +91,7 @@ async function findOrBuy(
     );
   }
   // The confirmation is the number itself: named by the operator, or the first match a script asked for.
+  if (target === undefined) await rememberOffer?.(offer.e164);
   const bought = await numbers.buy(offer.offerId, { e164: offer.e164 });
   lines.push(`phone number: bought (${price(offer)}).`);
   return bought;
@@ -119,7 +123,7 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
         ? { numberId: deps.stored.numberId, e164: deps.stored.e164 }
         : undefined;
     if (number === undefined) {
-      number = await findOrBuy(numbers, intent.number, lines);
+      number = await findOrBuy(numbers, intent.number, lines, deps.rememberOffer);
       // Stored at once, so a later failure cannot lead to a second purchase.
       await deps.saveNumber(number);
     } else {
@@ -135,7 +139,10 @@ export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent
       lines.push('webhook: the number is bound to the public address.');
     } else {
       // The route exists now; the tunnel's address is known, and bound, when the service starts.
-      await deps.bindings.bindRoute({ receptionistId: deps.receptionistId }, 'channel.phone-twilio');
+      await deps.bindings.bindRoute(
+        { receptionistId: deps.receptionistId },
+        numbers.channelId ?? 'channel.phone-twilio',
+      );
       lines.push('webhook: bound by cardea start, once the tunnel has its address.');
     }
     return { ok: true, lines };

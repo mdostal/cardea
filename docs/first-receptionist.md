@@ -31,7 +31,7 @@ The wizard asks, in this order. Enter takes the answer shown in brackets.
 5. **Where a fit caller is put through.** Your own phone number in international form, and what the receptionist calls it. Leave it empty to take messages only.
 6. **Call recording.** Whether phone calls are recorded as audio. The prompt shows what callers hear and how they stop it; `record` is preselected at a terminal (Enter means yes), while an answers file or `--yes` without the key leaves it not chosen. When meetings are set up and the joiner can record audio, the wizard asks the same for meetings (`meetings.record_audio`); where the joiner cannot record, the question is skipped and the review says why.
 7. **How people reach it.** The terminal always works. Answer yes to "Answer a phone number?" to set up the phone path in the same run; the remaining steps then follow.
-8. **The carrier account** (phone only). Your Twilio Account SID and Auth Token, at masked prompts, and whether to buy a number, use one the account already owns, or skip.
+8. **The carrier account** (phone only). Choose Plivo (the default) or Twilio. The wizard masks the account credentials. Plivo uses a Deepgram key for speech. Choose whether to buy, use an owned number or skip. See [Plivo setup and shared lines](phone.md#plivo-setup-and-acceptance).
 9. **The number** (phone only). Type a number the account owns, or leave it empty to choose from a list after the review.
 10. **The public address** (phone only). `cloudflared`, a quick tunnel Cardea starts by itself, or `own_url`, an https address of yours that already forwards to this machine.
 11. **Review.** Everything you answered, with keys shown only as "set". Nothing is created before you confirm.

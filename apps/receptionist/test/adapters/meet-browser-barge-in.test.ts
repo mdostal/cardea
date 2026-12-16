@@ -18,6 +18,7 @@ it('S10.06 stops active playback before transcription, keeps the interrupting tu
   const media = mediaFor(
     {
       enter: vi.fn(),
+      setCameraState: vi.fn(),
       leave: vi.fn(),
       read: vi.fn(),
       async capture(cb) {

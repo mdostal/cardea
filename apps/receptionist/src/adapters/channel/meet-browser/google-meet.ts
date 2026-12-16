@@ -1,5 +1,6 @@
 import type { TtsAdapter } from '@cardea/conversation';
 import type { BrowserContext } from 'playwright-core';
+import type { CharacterState } from '../../../character/format.js';
 import type {
   JoinRequest,
   JoinResult,
@@ -9,11 +10,17 @@ import type {
   StreamingStt,
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
+import type { MeetCameraConfig } from './camera.js';
 import { openChrome } from './chrome.js';
 import { meetingEars } from './ears.js';
 import type { JoinerClock } from './joiner.js';
 import { captionReader, meetPage } from './meet-page.js';
 import { createEchoGuard } from './speech.js';
+
+export interface GoogleMeetCameraOptions {
+  resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
+  subscribeState?: (fn: (state: CharacterState) => void) => () => void;
+}
 
 type Controls = ReturnType<typeof meetPage>;
 
@@ -138,6 +145,7 @@ export function googleMeet(
   resolveVoice: () => Promise<TtsAdapter | undefined>,
   clock: JoinerClock,
   open: (dir: string) => Promise<BrowserContext> = openChrome,
+  cameraOpts?: GoogleMeetCameraOptions,
   resolveStt?: () => Promise<StreamingStt | undefined>,
 ) {
   let active: { id: string; close: () => Promise<void> } | undefined;
@@ -157,10 +165,13 @@ export function googleMeet(
     const left = new AbortController();
     let page: Controls | undefined;
     let browser: BrowserContext | undefined;
+    let unsubscribeState: (() => void) | undefined;
     let closing: Promise<void> | undefined;
     const close = () => {
       closing ??= (async () => {
         left.abort();
+        unsubscribeState?.();
+        unsubscribeState = undefined;
         await page?.leave().catch(() => {});
         await browser?.close().catch(() => {});
         active = undefined;
@@ -176,6 +187,8 @@ export function googleMeet(
       const voice = await resolveVoice();
       if (left.signal.aborted) return stopped;
       if (!voice) return { state: 'failed', reason: 'provider_error' };
+      const camera = await cameraOpts?.resolveCamera?.();
+      if (left.signal.aborted) return stopped;
       browser = await open(dir);
       if (left.signal.aborted) {
         await browser.close();
@@ -185,10 +198,16 @@ export function googleMeet(
       if (left.signal.aborted) return stopped;
       page = meetPage(await browser.newPage(), !!stt);
       // Drop invitation query parameters including account selectors and redirect targets.
-      const refusal = await page.enter(url.origin + url.pathname, onWaiting);
+      const refusal = await page.enter(url.origin + url.pathname, onWaiting, camera);
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };
       joined = true;
+      if (camera && cameraOpts?.subscribeState) {
+        const joinedPage = page;
+        unsubscribeState = cameraOpts.subscribeState((state) => {
+          if (!left.signal.aborted) void joinedPage.setCameraState(state).catch(() => {});
+        });
+      }
       return { state: 'joined', media: mediaFor(page, voice, clock, close, left.signal, stt, !!resolveStt) };
     } catch {
       return left.signal.aborted ? stopped : { state: 'failed', reason: 'provider_error' };

@@ -14,7 +14,7 @@ import { publicRoutePath } from '../public/route-grammar.js';
 export interface BindPhoneDeps {
   bindings: Pick<RouteBindings, 'bindRoute'>;
   /** The receptionist's numbers adapter. */
-  numbers: Pick<NumbersAdapter, 'bind'>;
+  numbers: Pick<NumbersAdapter, 'bind' | 'channelId'>;
 }
 
 /** The voice webhook address of one route id under one public address. */
@@ -27,7 +27,10 @@ export async function bindPhoneNumber(
   deps: BindPhoneDeps,
   input: { receptionistId: string; numberId: string; publicBaseUrl: string },
 ): Promise<string> {
-  const binding = await deps.bindings.bindRoute({ receptionistId: input.receptionistId }, PHONE_TWILIO_ID);
+  const binding = await deps.bindings.bindRoute(
+    { receptionistId: input.receptionistId },
+    deps.numbers.channelId ?? PHONE_TWILIO_ID,
+  );
   const voiceUrl = voiceWebhookUrl(input.publicBaseUrl, binding.routeId);
   await deps.numbers.bind(input.numberId, { voiceUrl });
   return voiceUrl;

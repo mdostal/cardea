@@ -48,7 +48,7 @@ export type PhoneTwilioWiring = Omit<PhoneTwilioDeps, 'settings' | 'authToken'> 
   host?: ConversationHost;
   close?(): Promise<void>;
   /** Given the channel before it takes a call, so an operator's actions can reach its live calls. */
-  opened?(channel: PhoneTwilioChannel): void;
+  opened?(channel: Pick<PhoneTwilioChannel, 'forwardNow' | 'activeCalls' | 'refuse' | 'stop'>): void;
 };
 
 const CALLS_STEP: WizardStep = {

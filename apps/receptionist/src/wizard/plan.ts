@@ -220,7 +220,12 @@ function choiceStep(
   else if (!ask.required) field.default = NO_ADAPTER;
   // Not asked when the phone path was chosen, or when the phone path's adapter is all there is to
   // choose from: the answer to "how people reach it" already said it.
-  if (decided && field.default !== undefined && (reach.chosen || ids.length === 1)) field.silent = true;
+  if (
+    decided &&
+    field.default !== undefined &&
+    (reach.chosen || ids.filter((id) => id !== 'numbers.plivo' && id !== 'channel.phone-plivo').length === 1)
+  )
+    field.silent = true;
   if (later && field.default !== undefined) field.silent = true;
   const adapterLines = adapters.map((adapter) => `${adapter.id}: ${adapter.title}. ${adapter.summary}`).join('\n');
   return {
@@ -276,6 +281,17 @@ function resolve(
   const unavailable: string[] = [];
   const notes: string[] = [];
   const byPhone = reachesByPhone(answers);
+  // D71. Existing answer files predate reach.carrier and name only Twilio's fields.
+  const legacyTwilio =
+    answers['adapters.channel'] === 'channel.phone-twilio' ||
+    answers['adapters.numbers'] === 'numbers.twilio' ||
+    Object.keys(answers).some((key) => key.startsWith('numbers.twilio.') || key.startsWith('channel.phone-twilio.'));
+  const hasPlivo = registry.get('numbers.plivo') !== undefined && registry.get('channel.phone-plivo') !== undefined;
+  const carrierDefault = hasPlivo && !legacyTwilio ? 'plivo' : 'twilio';
+  const phonePath: Readonly<Record<string, string>> =
+    (answers['reach.carrier'] ?? carrierDefault) === 'plivo'
+      ? { ...PHONE_PATH_ADAPTERS, channel: 'channel.phone-plivo', numbers: 'numbers.plivo' }
+      : PHONE_PATH_ADAPTERS;
   /** The phone path's own steps apply once its adapters are chosen. */
   let stagesNumber = false;
   let needsPublicAddress = false;
@@ -303,7 +319,7 @@ function resolve(
           })
         : rawAdapters;
     const group = REACH_CAPABILITIES.includes(ask.capability) ? reach : before;
-    const phoneAdapter = PHONE_PATH_ADAPTERS[ask.capability];
+    const phoneAdapter = phonePath[ask.capability];
     group.choices.push(
       choiceStep(
         ask,
@@ -405,6 +421,25 @@ function resolve(
       ...accounts,
       ...(preset.records ? [coreStep(RECORDING_STEP)] : []),
       coreStep(REACH_STEP),
+      ...(byPhone && hasPlivo
+        ? [
+            coreStep({
+              id: 'carrier',
+              title: 'Phone carrier',
+              help: 'Plivo streams audio to Deepgram for speech and supports shared numbers. Twilio includes speech.',
+              fields: [
+                {
+                  name: 'reach.carrier',
+                  kind: 'choice',
+                  label: 'Carrier',
+                  required: true,
+                  choices: ['plivo', 'twilio'],
+                  default: carrierDefault,
+                },
+              ],
+            }),
+          ]
+        : []),
       ...browserVoiceSteps,
       ...reach.choices,
       ...reach.adapterSteps,
