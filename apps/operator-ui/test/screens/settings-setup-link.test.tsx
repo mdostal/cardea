@@ -20,7 +20,8 @@ function precedes(first: Element, second: Element): boolean {
 describe('Settings: the way into the setup wizard', () => {
   it('comes before the first setting, right under the heading', async () => {
     const { client } = clientOver({
-      'settings.show': () => ok({ receptionist: SLUG, revision: 1, knowledge_entries: [], settings: SETTINGS, adapters: [] }),
+      'settings.show': () =>
+        ok({ receptionist: SLUG, revision: 1, knowledge_entries: [], settings: SETTINGS, adapters: [] }),
       'settings.install.show': () => ok({}),
     });
     const { container } = renderScreen(
@@ -45,5 +46,4 @@ describe('Settings: the way into the setup wizard', () => {
     const pressable = [...section.querySelectorAll('a, button, select, input, textarea')];
     expect(pressable[0]).toBe(setup);
   });
-
 });
