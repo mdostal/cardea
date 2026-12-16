@@ -14,7 +14,8 @@
       "!**/*.md",
       "!docs",
       "!.pHive",
-      "!apps/operator-ui/src/styles/tokens.css"
+      "!apps/operator-ui/src/styles/tokens.css",
+      "!apps/receptionist/test/fixtures/meet"
     ]
   },
   "formatter": {
