@@ -22,6 +22,7 @@ import {
   type WizardPlan,
 } from './plan.js';
 import { APPLY_STEP_ID, presetOf, REVIEW_STEP_ID, reviewLines } from './steps/core.js';
+import { normalizeStackAnswers } from './steps/stack.js';
 
 /** What `apply` receives: the complete answers and the protected values, keyed like their fields. */
 export interface WizardApplyInput {
@@ -270,9 +271,13 @@ async function runInteractive(opts: WizardRunOptions, prompter: WizardPrompter):
  * neither skip the recording question nor set `may_respond`. Apply runs once, and only when every
  * step is answered; on any refusal or cancellation nothing was created.
  */
-export async function runWizard(opts: WizardRunOptions): Promise<WizardRunResult> {
-  const refused = mayRespondProblem(opts.answers ?? {});
+export async function runWizard(given: WizardRunOptions): Promise<WizardRunResult> {
+  const refused = mayRespondProblem(given.answers ?? {});
   if (refused !== undefined) return { ok: false, reason: `${refused} Nothing was created.` };
+  // `stack: recommended` and per-piece `stack.<piece>` answers, from any caller, become the plan's own keys.
+  const stack = normalizeStackAnswers(given.answers ?? {});
+  if (!stack.ok) return { ok: false, reason: `${stack.reason} Nothing was created.` };
+  const opts: WizardRunOptions = { ...given, answers: stack.answers };
   if (opts.scripted) return runScripted(opts);
   if (opts.prompter === undefined) throw new Error('runWizard: an interactive run needs a prompter');
   try {

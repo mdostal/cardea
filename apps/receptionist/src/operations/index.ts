@@ -73,7 +73,7 @@ import { statusGetOperation } from './ops/status.js';
 import { talkEndOperation, talkSayOperation, talkStartOperation, talkVoiceOperation } from './ops/talk.js';
 import { tokenRotateOperation } from './ops/token.js';
 import { uiSessionsListOperation, uiSessionsRevokeOperation } from './ops/ui.js';
-import { wizardNextOperation } from './ops/wizard.js';
+import { wizardNextOperation, wizardStackOperation } from './ops/wizard.js';
 import { createOperationRegistry } from './registry.js';
 
 export const ALL_OPERATIONS = [
@@ -127,6 +127,7 @@ export const ALL_OPERATIONS = [
   memoryExportOperation,
   retentionRunOperation,
   wizardNextOperation,
+  wizardStackOperation,
   numbersSearchOperation,
   numbersBuyOperation,
   numbersBindOperation,
