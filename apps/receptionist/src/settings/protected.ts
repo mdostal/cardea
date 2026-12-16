@@ -46,6 +46,8 @@ const PROTECTED_SETTINGS: Readonly<Record<string, ProtectedBlock>> = Object.free
   'meetings.opening_line': 'meetings',
   'meetings.display_name': 'meetings',
   'meetings.ai_clients_may_join': 'meetings',
+  // Picks which fixed rules text a meeting runs under, and `screen` gives the model its actions back (D41).
+  'meetings.stance': 'meetings',
   'booking.mode': 'booking_settings',
   'booking.event_type': 'booking_settings',
   'booking.days_ahead': 'booking_settings',

@@ -48,7 +48,7 @@ export function createScreeningPolicy(config: ScreeningConfig, answering?: Answe
  */
 export function meetingScreeningPolicy(
   openingLine: (mode: 'screen' | 'message_only') => string,
-  stance: MeetingStance = 'screen',
+  stance: MeetingStance,
 ): (config: ScreeningConfig, answering?: AnsweringRules) => ScreeningPolicyHandle {
   return (config, answering) => {
     const handle = policyOver(config, createMeetingRulesProvider(config, answering, stance), openingLine);

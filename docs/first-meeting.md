@@ -29,7 +29,7 @@ In a meeting the receptionist takes part by default: it answers what it is asked
 cardea settings set studio meetings.stance screen
 ```
 
-Set it back with `meetings.stance meeting` ([what each does](meetings.md#in-the-meeting)).
+It changes the fixed rules the receptionist follows in a meeting, so you confirm it at the prompt. Set it back with `meetings.stance meeting` ([what each does](meetings.md#in-the-meeting)).
 
 ## 3. Start it
 

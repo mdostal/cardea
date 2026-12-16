@@ -132,7 +132,7 @@ Phone calls always screen. In either stance, code (not the model) keeps it from 
 - **It reads a name back once.** After somebody gives a name it asks "Did I get that right: *name*?". If they say no and correct it, the correction is kept; either way it never asks for that name again.
 - **No goodbye unless it leaves.** A goodbye in a reply is dropped while the conversation goes on, and the model's own `end` is withheld: "I think we're gonna drop" does not end its part. It leaves by the rules in [When it leaves](#when-it-leaves).
 - **Asked to record**, or whether it records, code answers from what is being kept now (D51), not the model: audio and notes, notes only (audio is your setting, not the meeting's), or nothing.
-- **When it goes deaf**, it says so. If it heard people before, they are still there, and nothing has come in for `meetings.deaf_notice_seconds` (captions or audio lost), it says "Sorry, I can't hear anyone right now." once, until somebody is heard again. `0` turns that off.
+- **When it goes deaf**, it says so. If it heard people before, they are still there, and nothing has come in for `meetings.deaf_notice_seconds` (captions or audio lost), it says "Sorry, I can't hear anyone right now." once, until somebody is heard again. `0` turns that off. It cannot tell lost captions from a room that is simply quiet, so a long silence brings the same line; raise the setting for meetings with long quiet stretches.
 
 ### What people hear
 
@@ -397,7 +397,7 @@ cardea settings set studio meetings.trusted_organisers.add host@example.com   # 
 cardea settings set studio meetings.sync_minutes 10
 ```
 
-A **protected** key widens what an invitation can do, what it can cost, or who hears the meeting. Only a person answering the prompt in a terminal changes one, in either direction. `--yes` does not apply, and over the operator API or MCP `settings.set` only creates a pending approval (see [control-surfaces.md](control-surfaces.md)).
+A **protected** key widens what an invitation can do, what it can cost, or who hears the meeting, or changes the fixed rules the receptionist follows in it (`meetings.stance`, D41). Only a person answering the prompt in a terminal changes one, in either direction. `--yes` does not apply, and over the operator API or MCP `settings.set` only creates a pending approval (see [control-surfaces.md](control-surfaces.md)).
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
@@ -410,7 +410,7 @@ A **protected** key widens what an invitation can do, what it can cost, or who h
 | `meetings.order` | `dial_in,browser,hosted` | one or more of the three, separated by commas | yes | The ways in, in the order they are tried. One that is left out is not used. |
 | `meetings.record_audio` | `false` | `true`, `false` | yes | Whether meeting audio is recorded. It does not follow the setting for calls. |
 | `meetings.listen` | `conversation` | `conversation`, `addressed` | no | Whether everything said is answered, or only what is said to the receptionist. |
-| `meetings.stance` | `meeting` | `meeting`, `screen` | no | Whether it takes part in the meeting (answers, keeps notes, asks for a name at most once, takes no action), or screens it as a call. Calls always screen. |
+| `meetings.stance` | `meeting` | `meeting`, `screen` | yes | Whether it takes part in the meeting (answers, keeps notes, asks for a name at most once, takes no action), or screens it as a call. Calls always screen. |
 | `meetings.deaf_notice_seconds` | 90 | 0 to 600 | no | How long nothing may be heard, while people are there, before it says it cannot hear anyone; `0` never says it. |
 | `meetings.dial_in.allowed_countries` | `own` | `own` (the country of the receptionist's own number), or up to 20 two-letter country codes separated by commas | yes | The countries a dial-in number may be in. |
 | `meetings.dial_in.settle_seconds` | 8 | 1 to 60 | no | How long after the last digit the conference's own prompts are ignored. |
