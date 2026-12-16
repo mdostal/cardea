@@ -2,7 +2,7 @@
 // Approvals sat off its right edge with nothing to show there was more (found by the Ariadne judge, PANT-2703). Now
 // the bar holds the screens where the daily flows start and More opens a sheet with the rest: every screen is at most
 // two taps from every screen, each target is at least 44 px, and from 900 px the navigation is as it was.
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { routes } from '../../src/app/routes';
@@ -114,12 +114,15 @@ describe('PANT-2739 navigation on a 390 px phone', () => {
     });
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    // A tap on the backdrop lands on the dialog itself; one on its content does not close it.
+    // A tap on the backdrop lands on the dialog itself, outside its box. One on its content, or on its padding
+    // (the dialog itself, inside its box), does not close it.
     await user.click(more);
     sheet = screen.getByRole('dialog', { name: 'More' }) as HTMLDialogElement;
+    sheet.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 500, width: PHONE, height: 344 });
     await user.click(within(sheet).getByRole('heading', { level: 2 }));
+    fireEvent.click(sheet, { clientX: 10, clientY: 520 });
     expect(screen.getByRole('dialog', { name: 'More' })).toBeTruthy();
-    await user.click(sheet);
+    fireEvent.click(sheet, { clientX: 10, clientY: 200 });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
