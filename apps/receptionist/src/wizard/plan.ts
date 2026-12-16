@@ -9,12 +9,13 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
-import { STACK_ASK_ORDER } from '../adapters/stack.js';
+import { STACK_ASK_ORDER, stackPiece } from '../adapters/stack.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
 import { AUDIO_CAPABLE_CHANNELS } from '../recording/paths.js';
 import { ADAPTER_FIELD_DEFAULTS, ADAPTER_SILENT_FIELDS } from './adapter-defaults.js';
+import { choiceWords } from './choice-words.js';
 import { ACCOUNTS_SECTION, type AccountsAsk, accountsStep } from './steps/accounts.js';
 import { ANSWERS_SECTION, type AnswersAsk, answeringEnabled, answersRulesStep, answersStep } from './steps/answers.js';
 import {
@@ -269,9 +270,10 @@ function choiceStep(
   context: { answers: Answers; current?: TypePreset['current'] } = { answers: {} },
 ): ResolvedStep {
   const ids: string[] = adapters.map((adapter) => adapter.id);
+  const words = choiceWords(ask.capability);
   const field: PlanField = {
     name: adapterChoiceKey(ask.capability),
-    label: `Adapter for ${ask.capability}`,
+    label: words.known ? words.name : `Adapter for ${ask.capability}`,
     kind: 'choice',
     required: true,
     choices: ask.required ? ids : [...ids, NO_ADAPTER],
@@ -303,11 +305,23 @@ function choiceStep(
     )
     .join('\n');
   const key = adapterChoiceKey(ask.capability);
+  // What the piece is for, the recommended one with why, and that an optional piece may stay unset,
+  // before the list of adapters (PANT-2702, f08, f09, f11, f17).
+  const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
+  const why = stackPiece(ask.capability)?.recommended === recommended ? stackPiece(ask.capability)?.why : undefined;
+  const lead = [
+    ...(words.purpose === '' ? [] : [words.purpose]),
+    ...(recommended !== null && ids.includes(recommended)
+      ? [`Not sure? ${recommended} is recommended${why === undefined ? '.' : `: ${why}`}`]
+      : []),
+    ...(ask.required || !words.known ? [] : [`Optional: leave it on ${NO_ADAPTER} if you do not need it.`]),
+    ...(extraHelp ? [extraHelp] : []),
+  ];
   return {
     view: {
       id: key,
-      title: `Choose the ${ask.capability} adapter`,
-      help: extraHelp ? `${extraHelp}\n${adapterLines}` : adapterLines,
+      title: words.known ? `Choose the ${words.name.toLowerCase()}` : `Choose the ${ask.capability} adapter`,
+      help: [...lead, adapterLines].join('\n'),
       fields: [field],
     },
     // An incompatible pair is refused naming the reason; the answer before it stands.

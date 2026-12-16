@@ -57,4 +57,27 @@ describe('persona simulation fixes (S11.20)', () => {
     // Enter through setup still gives a receptionist reached by the terminal only (B6.6).
     expect(REACH_STEP.fields.every((field) => field.default === false)).toBe(true);
   });
+
+  it('f08, f09, f11, f17: an adapter step names the piece, says what it is for and which one is recommended', () => {
+    const answers = { brand: 'Example Desk', slug: 'example-desk', type: 'full', 'where.models': 'hosted' };
+    const llm = stepOf(answers, 'adapters.llm');
+    expect(llm?.title).toBe('Choose the conversation model');
+    expect(llm?.fields[0]?.label).toBe('Conversation model');
+    const llmHelp = llm?.help?.split('\n') ?? [];
+    expect(llmHelp[0]).toMatch(/^The AI model the receptionist thinks and talks with/);
+    expect(llmHelp[1]).toMatch(/^Not sure\? llm\.google is recommended: /);
+    const outreach = stepOf(answers, 'adapters.outreach_check');
+    expect(outreach?.title).toBe('Choose the sales outreach tool');
+    expect(outreach?.help).toContain('For people who run cold outreach campaigns');
+    expect(outreach?.help).toContain('Optional: leave it on none if you do not need it.');
+    expect(stepOf(answers, 'adapters.notes_source')?.title).toBe('Choose the meeting notes service');
+    expect(stepOf(answers, 'adapters.memory')?.help?.split('\n')[0]).toBe(
+      'Where the receptionist keeps what it learns about each caller.',
+    );
+    // No adapter step of the plan is titled by a raw capability id any more.
+    const all = buildWizardPlan(registry, presetOf(answers), answers).steps;
+    for (const step of all.filter((one) => one.id.startsWith('adapters.'))) {
+      expect(step.title, step.id).not.toMatch(/ adapter$/);
+    }
+  });
 });
