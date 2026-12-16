@@ -160,15 +160,17 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
 export const IDENTITY_STEP: CoreWizardStep = {
   id: IDENTITY_STEP_ID,
   title: 'Your receptionist',
+  // The name callers hear comes first; the short name for commands (the slug) follows it, with an
+  // example made from such a name (persona simulation, PANT-2702: "slug" stopped two personas in three).
   help: [
-    'Three answers set it up; press Enter through the rest.',
-    'The slug is its short name in commands and paths: a-z, 0-9 and "-".',
-    'The brand is the name callers hear. The blurb is one line on what it is for.',
+    'First the name callers hear, usually your business name.',
+    'Then a short name for commands and folders (the slug), in lowercase letters, digits and "-": for "Example Tax Desk", example-tax-desk.',
+    'Last, if you like, one line on what the receptionist is for.',
   ].join('\n'),
   fields: [
-    { name: SLUG_KEY, label: 'Slug', kind: 'text', required: true },
-    { name: BRAND_KEY, label: 'Brand', kind: 'text', required: true },
-    { name: BLURB_KEY, label: 'Blurb', kind: 'text', required: false },
+    { name: BRAND_KEY, label: 'Name callers hear', kind: 'text', required: true },
+    { name: SLUG_KEY, label: 'Short name for commands', kind: 'text', required: true },
+    { name: BLURB_KEY, label: 'What it is for, in one line', kind: 'text', required: false },
   ],
   // The same rules as `init` and `receptionist add`: the operations' own field schemas.
   check(answers) {

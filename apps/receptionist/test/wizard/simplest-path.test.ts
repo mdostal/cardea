@@ -33,8 +33,8 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
     );
     // Three typed answers; everything else was a question answered with Enter. No protected value was asked.
     expect(prompter.asked).toEqual([
-      'slug',
       'brand',
+      'slug',
       'blurb',
       'type',
       'phone.skip',

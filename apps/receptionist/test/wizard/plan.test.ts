@@ -55,7 +55,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'verify',
     ]);
     expect(first.next?.id).toBe('identity');
-    expect(first.next?.fields.map((f) => f.name)).toEqual(['slug', 'brand', 'blurb']);
+    expect(first.next?.fields.map((f) => f.name)).toEqual(['brand', 'slug', 'blurb']);
 
     const full = buildWizardPlan(registry, incoming, { ...CHOSEN, 'numbers.alpha.plan': 'local' });
     expect(ids(full.steps)).toEqual([
