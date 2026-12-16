@@ -11,6 +11,8 @@ import type { HomePath } from '../../src/home/resolve.js';
 import { startStorageCopySchedule } from '../../src/lifecycle/storage-copy.js';
 import type { Slug } from '../../src/store/slug.js';
 
+import { openSystemStore } from '../../src/store/system-store.js';
+
 const temps: string[] = [];
 function tempDir(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -44,7 +46,9 @@ describe('S8.32 scheduled copy to storage.folder', () => {
     writeFileSync(join(recordingsDir, 'call-001.wav'), new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]), { mode: 0o600 });
     writeFileSync(join(home, 'secrets.env'), 'CARDEA_SECRET__TEST=do-not-copy\n', { mode: 0o600 });
 
-    const scope = { ...testScope('_install', storageFolder.id), dir: tempDir('cardea-s8-32-scope-') };
+    const sys = await openSystemStore(home);
+    await sys.close();
+    const scope = { ...testScope(sys.instanceId, storageFolder.id), dir: tempDir('cardea-s8-32-scope-') };
     const store = (await storageFolder.create(scope, { path: folder })) as StorageAdapter;
 
     const schedule = startStorageCopySchedule({ home, storage: store, intervalMs: 60_000 });

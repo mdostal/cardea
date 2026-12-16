@@ -4,8 +4,11 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { assertValidStorageKey, type StorageAdapter, type StorageEntry } from '../../contracts/storage.js';
 
+import { OWNER } from './owner.js';
+
 function assertContained(rootDir: string, key: string): string {
   assertValidStorageKey(key);
+  if (key.split('/')[0]?.toLowerCase() === OWNER) throw new Error('Reserved storage key.');
   const full = resolve(rootDir, key);
   const rel = relative(rootDir, full);
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
@@ -21,8 +24,9 @@ function assertNoSymlinkPrefix(rootDir: string, targetPath: string): void {
   let cur = rootDir;
   for (const part of parts) {
     cur = join(cur, part);
-    if (!existsSync(cur)) break;
-    if (lstatSync(cur).isSymbolicLink()) {
+    const stat = lstatSync(cur, { throwIfNoEntry: false });
+    if (!stat) break;
+    if (stat.isSymbolicLink()) {
       throw new Error(`Refusing symlink in storage path: ${cur}`);
     }
   }
@@ -31,6 +35,7 @@ function assertNoSymlinkPrefix(rootDir: string, targetPath: string): void {
 function walkFiles(rootDir: string, currentDir: string, out: StorageEntry[]): void {
   if (!existsSync(currentDir)) return;
   for (const name of readdirSync(currentDir).sort()) {
+    if (name === OWNER) continue;
     const full = join(currentDir, name);
     const stat = lstatSync(full);
     if (stat.isSymbolicLink()) continue;
@@ -48,7 +53,7 @@ function walkFiles(rootDir: string, currentDir: string, out: StorageEntry[]): vo
 }
 
 /** Creates a filesystem-backed `StorageAdapter` rooted at `rootDir`. */
-export function createFsStorageAdapter(rootDir: string): StorageAdapter {
+export function createFsStorageAdapter(rootDir: string, verify?: () => void): StorageAdapter {
   const root = resolve(rootDir);
   if (!isAbsolute(root)) {
     throw new Error(`Storage root must be an absolute path: ${rootDir}`);
@@ -60,6 +65,7 @@ export function createFsStorageAdapter(rootDir: string): StorageAdapter {
 
   return {
     async put(key: string, data: Uint8Array): Promise<void> {
+      verify?.();
       const dest = assertContained(root, key);
       assertNoSymlinkPrefix(root, dest);
       const parent = dirname(dest);
@@ -69,6 +75,7 @@ export function createFsStorageAdapter(rootDir: string): StorageAdapter {
     },
 
     async get(key: string): Promise<Uint8Array | undefined> {
+      verify?.();
       const dest = assertContained(root, key);
       assertNoSymlinkPrefix(root, dest);
       if (!existsSync(dest)) return undefined;
@@ -78,6 +85,7 @@ export function createFsStorageAdapter(rootDir: string): StorageAdapter {
     },
 
     async list(prefix?: string): Promise<StorageEntry[]> {
+      verify?.();
       const entries: StorageEntry[] = [];
       walkFiles(root, root, entries);
       const filtered =
@@ -86,6 +94,7 @@ export function createFsStorageAdapter(rootDir: string): StorageAdapter {
     },
 
     async delete(key: string): Promise<void> {
+      verify?.();
       const dest = assertContained(root, key);
       assertNoSymlinkPrefix(root, dest);
       if (!existsSync(dest)) return;

@@ -1,3 +1,4 @@
+import { checkOwner } from '../adapters/storage/owner.js';
 // Adapter findings for `cardea doctor` and `cardea adapters check` (R0.14, B4.3, B4.8, B4.16).
 //
 // One adapter's `doctor` is run for one receptionist with a read-only context. The run never throws:
@@ -647,6 +648,17 @@ const storageCheck: Check = async ({ home }) => {
             level: 'fail',
             message: `Storage: folder (storage.folder) — ${check.reason}`,
             fix: 'Create a writable folder at that path or run cardea settings install set storage_folder <path>.',
+          },
+        ];
+      }
+      try {
+        checkOwner(choice.folder, registry.instanceId);
+      } catch {
+        return [
+          {
+            level: 'fail',
+            message: 'Storage folder is unclaimed or belongs to another install.',
+            fix: 'Choose a dedicated empty folder.',
           },
         ];
       }

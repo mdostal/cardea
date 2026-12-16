@@ -11,6 +11,7 @@ import { userInfo } from 'node:os';
 import type { Registry, ResolverChoice } from '@cardea/conversation';
 import { isSupportedCountry } from 'libphonenumber-js';
 import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { claimFolder } from '../adapters/storage/owner.js';
 import {
   ACCOUNTS_BLOCK,
   AccountRulesSchema,
@@ -1612,6 +1613,7 @@ export function createSettingsServices(core: SettingsCore): SettingsService {
             if (!preservesLevels(catalogue((await system.installSettings()).knowledge_levels), catalogue(value)))
               throw new SettingsError('Existing levels can only be renamed.');
           }
+          if (key === 'storage_folder') claimFolder(value, system.instanceId);
           const changed = await system.setInstallSetting(key, value, { surface: by.via, osUser: osUser() });
           return { ok: true as const, setting: key, changed };
         } finally {

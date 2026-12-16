@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { STORAGE_CAPABILITY, type StorageAdapter } from '../../contracts/storage.js';
 import { createFsStorageAdapter } from './fs-store.js';
 
+import { claimFolder } from './owner.js';
+
 export const storageFolderSettingsSchema = z
   .object({
     path: z.string().min(1, 'Folder path is required'),
@@ -48,12 +50,12 @@ export const storageFolder: AdapterDescriptor<typeof STORAGE_CAPABILITY> = {
       },
     ];
   },
-  async create(_scope, rawSettings): Promise<StorageAdapter> {
+  async create(scope, rawSettings): Promise<StorageAdapter> {
     const { path } = storageFolderSettingsSchema.parse(rawSettings);
     if (!isAbsolute(path)) {
       throw new Error(`storage.folder path must be absolute: ${path}`);
     }
-    return createFsStorageAdapter(path);
+    return { ...createFsStorageAdapter(path, claimFolder(path, scope.id)), instanceId: scope.id };
   },
 };
 

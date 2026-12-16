@@ -4,6 +4,7 @@
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { CONCIERGE_POLL_SECONDS, isClientId } from '../adapters/calendar/google/index.js';
+import { claimFolder } from '../adapters/storage/owner.js';
 import type { HomePath } from '../home/resolve.js';
 import { catalogue } from '../knowledge/catalogue.js';
 import { INSTANCE_DB, openSystemStore, type SystemStore } from '../store/system-store.js';
@@ -168,6 +169,7 @@ export async function saveInstallStorage(
   if (choice.adapter === DEFAULT_STORAGE_ADAPTER && choice.folder === undefined) return;
   const sys = await openSystemStore(home);
   try {
+    if (choice.adapter === 'storage.folder' && choice.folder) claimFolder(choice.folder, sys.instanceId);
     await sys.setInstallSetting('storage_adapter', choice.adapter, by);
     if (choice.folder !== undefined) {
       await sys.setInstallSetting('storage_folder', choice.folder, by);
