@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { ACCOUNTS_BLOCK, AccountRulesSchema } from '../answers/account-rules.js';
 import { ANSWERS_BLOCK, AnswerRulesSchema } from '../answers/rules.js';
 import {
+  CHATTINESS,
+  type Chattiness,
   SELLERS_DEFAULT_SIGNS,
   SELLERS_KEEP_LIMIT,
   SELLERS_SIGN_MAX,
@@ -24,6 +26,8 @@ import {
 } from '../speech/pronunciation.js';
 
 export {
+  CHATTINESS,
+  type Chattiness,
   PRONUNCIATION_SPOKEN_MAX,
   PRONUNCIATION_TERM_MAX,
   PRONUNCIATIONS_MAX,
@@ -542,6 +546,11 @@ export const settingsDocument = z.strictObject({
   replies: replies.optional(),
   sellers: sellers.optional(),
   speech: speech.optional(),
+  /**
+   * How much the receptionist chats (PANT-2720): `brief`, `normal` or `chatty`. Absent: the character's, else
+   * `normal`. A protected key, since it changes the fixed rules text (D41).
+   */
+  chattiness: z.enum(CHATTINESS, { error: () => 'chattiness must be brief, normal or chatty' }).optional(),
 });
 
 export type SettingsDocument = z.infer<typeof settingsDocument>;
@@ -576,6 +585,12 @@ export function repliesExpireDaysOf(document: Pick<SettingsDocument, 'replies'>)
   return document.replies?.expire_days ?? REPLIES_EXPIRE_DAYS.default;
 }
 /** Whether the receptionist may speak of an earlier conversation before the caller does. Off until it is set. */
+/** The receptionist's own `chattiness`, or undefined when it sets none (the character's or `normal` applies). */
+export function chattinessSettingOf(document: object): Chattiness | undefined {
+  const value = (document as { chattiness?: unknown }).chattiness;
+  return (CHATTINESS as readonly unknown[]).includes(value) ? (value as Chattiness) : undefined;
+}
+
 export function mentionFirstOf(document: object): boolean {
   return (document as { memory?: { mention_first?: unknown } }).memory?.mention_first === true;
 }

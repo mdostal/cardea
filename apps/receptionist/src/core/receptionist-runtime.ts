@@ -43,7 +43,14 @@ import {
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
 import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
-import { bookingOf, elevationOf, mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
+import {
+  bookingOf,
+  chattinessSettingOf,
+  elevationOf,
+  mentionFirstOf,
+  recallOf,
+  type TypeId,
+} from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import { openReceptionistFile, type ReceptionistStore } from '../store/receptionist-store.js';
@@ -183,7 +190,10 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       try {
         const setup = await source.load();
         const persona = readInstalledCharacter(home, slug)?.manifest.persona;
-        const configured = persona ? { ...setup, characterPersona: persona } : setup;
+        // The receptionist's own chattiness, read as each conversation starts; absent, the character's applies.
+        const chattiness = chattinessSettingOf(await deps.settings.document(store));
+        const withPersona = persona ? { ...setup, characterPersona: persona } : setup;
+        const configured = chattiness === undefined ? withPersona : { ...withPersona, chattiness };
         return meeting?.mayForward === false ? { ...configured, forwardTargets: [] } : configured;
       } catch (error) {
         throw new ReceptionistNotReadyError(

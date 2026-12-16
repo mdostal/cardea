@@ -33,6 +33,19 @@ If the time was taken meanwhile, they hear that and two others. A caller without
 
 The times are looked up while the caller hears the greeting, so a slow provider never delays the answer. Until they are there, the receptionist takes a message as it would without booking.
 
+## A link instead of a time
+
+A caller who would rather choose a time themselves can get a one-use booking link from your booking page (a Cal.com private link, or a Calendly single-use scheduling link). It is offered only in `book` mode, with an event type set and a way to deliver the link; in `hold` mode a link would let the caller book without you.
+
+1. The model asks for it with the action `send_link`. Like `select`, code allows it only after the required screening questions.
+2. The receptionist reads the email address back, as for a time. The link goes only to an address the caller said yes to, never to one they turned down.
+3. The link is never read aloud. The caller hears a fixed sentence: that a link was sent to the address they confirmed, or that it could not be sent.
+4. One link per call. Asked again, the caller hears that one was already sent.
+
+Every link appears under Meetings as a booking row with its address and expiry: `link_sent`, or `link_failed` when it could not be delivered, so you can send it yourself. A link is valid for 48 hours where the provider takes an expiry.
+
+Delivery is its own adapter (`LinkSender` in `apps/receptionist/src/booking/link.ts`). Cardea has no way to send mail or text messages yet, so no sender is wired and receptionists do not offer links until one is.
+
 ## Your side
 
 Each running `operator_only` channel with a notice destination gets one notice when a request is held. It shows the request time, the slot and a link to the request under Meetings. Replies such as "approve" do nothing. Use Meetings, the commands below, the API or MCP to decide.
@@ -100,7 +113,7 @@ Not done yet: Google has no one-use booking link, so on a call the receptionist 
 
 ## What the rules say
 
-With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets one more. Without booking the rules do not change.
+With booking on, four sentences are added to the fixed rules (`BOOKING` in `apps/receptionist/src/screening/rules-text.ts`) and the list of actions gets `select`. When links can be delivered, the per-call notice that lists the free times also describes `send_link`; the fixed rules do not change for it. Without booking the rules do not change.
 
 | Sentence | Why |
 | --- | --- |

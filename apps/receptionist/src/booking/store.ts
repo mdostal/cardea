@@ -1,10 +1,18 @@
 // Storage for booking requests and Cardea-made bookings (d4-booking-contract, D4.16).
-// Schema is created by migration 0019_booking_requests.sql; kept in the receptionist's own SQLite
+// Schema is created by migration 0019_booking_requests.sql (links: 0028_booking_links.sql); kept in the receptionist's own SQLite
 // database so receptionists never share records (D10).
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 
-export const BOOKING_STATES = ['requested', 'booking', 'booked', 'refused', 'cancelled'] as const;
+export const BOOKING_STATES = [
+  'requested',
+  'booking',
+  'booked',
+  'refused',
+  'cancelled',
+  'link_sent',
+  'link_failed',
+] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
 /** Who asked for the meeting: a caller on a call, or the operator (`booking.create`, PANT-2718). */
@@ -35,6 +43,9 @@ export interface StoredBooking {
   meetingLink: boolean | null;
   meetingUrl: string | null;
   origin: BookingOrigin;
+  /** The one-use booking link sent to the caller (states `link_sent`, `link_failed`). */
+  linkUrl: string | null;
+  linkExpiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,7 +55,7 @@ export interface NewBookingRecord {
   eventTypeId: string;
   slotStart: string;
   slotEnd?: string;
-  state: 'requested' | 'booking' | 'booked';
+  state: 'requested' | 'booking' | 'booked' | 'link_sent' | 'link_failed';
   providerBookingId?: string;
   attendeeName: string;
   attendeeEmail?: string;
@@ -55,6 +66,8 @@ export interface NewBookingRecord {
   guests?: readonly StoredGuest[];
   meetingLink?: boolean;
   origin?: BookingOrigin;
+  linkUrl?: string;
+  linkExpiresAt?: string;
   now?: string;
 }
 
@@ -76,6 +89,8 @@ interface BookingRow {
   meeting_link: number | null;
   meeting_url: string | null;
   origin: string | null;
+  link_url: string | null;
+  link_expires_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -113,6 +128,8 @@ function toRecord(row: BookingRow): StoredBooking {
     meetingLink: row.meeting_link === null ? null : row.meeting_link === 1,
     meetingUrl: row.meeting_url,
     origin: row.origin === 'operator' ? 'operator' : 'caller',
+    linkUrl: row.link_url ?? null,
+    linkExpiresAt: row.link_expires_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -165,8 +182,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           id, contact_id, event_type_id, slot_start, slot_end, state, provider_booking_id,
           attendee_name, attendee_email, attendee_phone, attendee_time_zone, note,
           title, guests_json, meeting_link, origin,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          link_url, link_expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           record.contactId ?? null,
@@ -184,6 +201,8 @@ export async function openBookingStore(store: Store): Promise<BookingStore> {
           record.guests && record.guests.length > 0 ? JSON.stringify(record.guests) : null,
           record.meetingLink === undefined ? null : record.meetingLink ? 1 : 0,
           record.origin ?? 'caller',
+          record.linkUrl ?? null,
+          record.linkExpiresAt ?? null,
           now,
           now,
         ],

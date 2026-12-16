@@ -84,6 +84,7 @@ describe('R0.15 settings: show (B5.8)', () => {
         'sellers.standing_offer              none',
         'sellers.keep_limit                  6',
         'speech.pronunciations               none',
+        'chattiness                          normal',
         'character.name                      none',
         'capability      adapter         settings',
         'secrets         secrets.local   fixed',

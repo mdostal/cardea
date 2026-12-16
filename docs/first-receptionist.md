@@ -22,19 +22,18 @@ The instance home is `cardea` under your XDG data directory, or wherever `CARDEA
 cardea init
 ```
 
-The wizard asks, in this order. Enter takes the answer shown in brackets.
+Enter a slug (the short name used in commands), the brand callers hear and a one-line description. Choose a type or press Enter for `incoming-calls`.
 
-1. **Your receptionist.** A slug (its short name in commands), the brand callers hear, and one line on what it is for.
-2. **What kind of receptionist.** Enter for `incoming-calls`.
-3. **The model.** Choose a provider (`llm.openai`, `llm.anthropic`, `llm.google` or `llm.openai-compatible` for a local model server). The wizard names the page where you create a key, offers the provider's fast model as the default, and asks for the key at a masked prompt. With no model chosen the receptionist cannot hold a conversation.
-4. **Screening.** Who should be put through to you, as short criteria separated by `;`. Every caller is asked for their name, their company and what the call is about. With no criteria, nobody is put through and every caller leaves a message.
-5. **Where a fit caller is put through.** Your own phone number in international form, and what the receptionist calls it. Leave it empty to take messages only.
-6. **Call recording.** Whether phone calls are recorded as audio. The prompt shows what callers hear and how they stop it; `record` is preselected at a terminal (Enter means yes), while an answers file or `--yes` without the key leaves it not chosen. When meetings are set up and the joiner can record audio, the wizard asks the same for meetings (`meetings.record_audio`); where the joiner cannot record, the question is skipped and the review says why.
-7. **How people reach it.** The terminal always works. Answer yes to "Answer a phone number?" to set up the phone path in the same run; the remaining steps then follow.
-8. **The carrier account** (phone only). Choose Plivo (the default) or Twilio. The wizard masks the account credentials. Plivo uses a Deepgram key for speech. Choose whether to buy, use an owned number or skip. See [Plivo setup and shared lines](phone.md#plivo-setup-and-acceptance).
-9. **The number** (phone only). Type a number the account owns, or leave it empty to choose from a list after the review.
-10. **The public address** (phone only). `cloudflared`, a quick tunnel Cardea starts by itself, or `own_url`, an https address of yours that already forwards to this machine.
-11. **Review.** Everything you answered, with keys shown only as "set". Nothing is created before you confirm.
+The terminal and operator UI show four choices. For each one, choose **Set up now** or **Skip for now**. Review lists each skipped choice with a command to get started later.
+
+1. **Phone provider.** Choose browser voice, phone calls or both. For calls, choose Plivo (the default) or Twilio. The wizard masks credentials. Plivo uses a Deepgram key for speech. Choose an owned number, buy one or skip the number. Leave the number empty to pick from a list after review. For the public address, choose a quick tunnel (`cloudflared`) or an HTTPS address already forwarding to this machine (`own_url`). See [Plivo setup and shared lines](phone.md#plivo-setup-and-acceptance).
+2. **Where it runs.** Choose memory and a hosted model or a local model server (`llm.openai-compatible`). The wizard shows where to create a key and masks it as you type. Skipping keeps built-in memory and leaves the model unset.
+3. **Integrations.** Choose a calendar, booking service and other available connections. For messaging accounts see [channels](channels.md).
+4. **Character.** Use the default, import a character or leave the receptionist without one.
+
+Choose storage (local by default), then enter screening criteria separated by `;` and a forwarding number in international form. Leave the criteria or number empty to take messages only. Choose whether to record audio. The terminal preselects record and explains the announcement and how to stop recording. Meeting recording is asked separately when supported.
+
+Review the settings and confirm to create the receptionist. Keys appear only as set or unset. Skipping all four creates a console-only receptionist. Add a model with `cardea settings wizard <slug> llm` before trying a conversation.
 
 When the phone path was chosen and no number was named, the wizard then checks the carrier account with the key you just typed (held in memory, not stored yet), lists the numbers on offer with the monthly price exactly as the carrier reports it, and buys the one you pick only after you type it back. A number typed back wrongly buys nothing and creates nothing.
 
@@ -50,6 +49,17 @@ cardea settings show <slug>
 `doctor` exits non-zero when something would stop the receptionist from working, and each failure names the command that fixes it.
 
 ### Without a terminal
+
+Existing flat answers files need no migration. Omitted skip flags keep the existing questions and defaults. With `cardea setup --answers <file>`, leave out the answers for a skipped group and keep the explicit recording choice. For example, these lines can follow the identity fields in your file.
+
+```yaml
+phone:
+  skip: true
+where.skip: true
+integrations.skip: true
+character.skip: true
+recording.audio_default: false
+```
 
 `cardea init --answers <file>` takes every answer from a file and asks nothing. [`answers.example.yaml`](../answers.example.yaml) lists every key. A key or token is never written in the file: a key ending in `_FILE` names a file that holds it, for example `llm.openai.API_KEY_FILE: /run/secrets/model-key`. A scripted run is held to the same rules as the terminal: it is refused, naming the field, if it sets `may_respond`, leaves out `recording.audio_default`, or carries a key or token inline. A script buys a number only when it names the number (`phone.number`) or sets `phone.buy: first_match`.
 

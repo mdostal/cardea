@@ -144,12 +144,12 @@ describe('docs/first-meeting.md (J3.125)', () => {
     // What was typed from elsewhere is a key, the carrier's account and a feed address, and the wizard
     // had said where each is found before it asked.
     expect(secrets.map(({ name }) => name)).toEqual([
-      'llm.openai.API_KEY',
       'numbers.twilio.ACCOUNT_SID',
       'numbers.twilio.AUTH_TOKEN',
+      'llm.openai.API_KEY',
       'calendar.ics-feed.FEED_URL',
     ]);
-    const says = [/platform\.openai\.com/, /twilio\.com/i, /twilio\.com/i, /secret address|private|iCal/i];
+    const says = [/twilio\.com/i, /twilio\.com/i, /platform\.openai\.com/, /secret address|private|iCal/i];
     for (const [i, { name, explained }] of secrets.entries()) expect(explained, name).toMatch(says[i] as RegExp);
   });
 });

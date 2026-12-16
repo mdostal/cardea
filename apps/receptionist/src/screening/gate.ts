@@ -1,7 +1,8 @@
 // The action gate (s1-screening-policy, D38 layer two, D42): the model
 // proposes, code decides. A forward passes only to a configured target id and
 // only once every required question has an answer; anything else becomes
-// take_message. take_message and end always pass.
+// take_message. select and send_link also wait for the required answers.
+// take_message and end always pass.
 import type { ActionGate, ConversationState, DecisionAction } from '@cardea/conversation';
 import type { ScreeningConfig } from '../contracts/index.js';
 import { stripControl } from './config.js';
@@ -50,6 +51,12 @@ export function createActionGate(config: ScreeningConfig): ScreeningGate {
       const answered = sanitiseFacts(config, facts);
       if (!required.every((id) => (answered[id] ?? '') !== '')) return downgrade('screening incomplete');
       return { action: { type: 'select', optionId: action.optionId } };
+    }
+    if (action.type === 'send_link') {
+      // Like picking a time: only once the required questions are answered.
+      const answered = sanitiseFacts(config, facts);
+      if (!required.every((id) => (answered[id] ?? '') !== '')) return downgrade('screening incomplete');
+      return { action: { type: 'send_link' } };
     }
     if (action.type !== 'forward') return { action };
     if (!targets.has(action.targetId)) return downgrade('no such target');

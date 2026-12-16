@@ -40,7 +40,9 @@ export {
 export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
+  CHATTINESS_RULES_SUFFIX,
   MEETING_RULES_SUFFIX,
+  mannerText,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
 } from './rules-text.js';

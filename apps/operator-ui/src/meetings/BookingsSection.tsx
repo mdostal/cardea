@@ -18,6 +18,8 @@ const STATE_TONES: Record<BookingState, Tone> = {
   refused: 'info',
   cancelled: 'info',
   failed: 'bad',
+  link_sent: 'ok',
+  link_failed: 'bad',
 };
 
 const STATE_TEXT: Record<BookingState, string> = {
@@ -27,6 +29,8 @@ const STATE_TEXT: Record<BookingState, string> = {
   refused: 'Refused',
   cancelled: 'Cancelled',
   failed: 'Failed',
+  link_sent: 'Booking link sent — the caller chooses a time themselves.',
+  link_failed: 'Booking link not delivered — send it to the caller yourself.',
 };
 
 const CALLER_FIELDS = [
@@ -209,6 +213,17 @@ export function BookingsSection({ slug }: { slug: string }) {
                   {STATE_TEXT[booking.state]}
                 </StatusLine>
               </div>
+              {booking.link_url ? (
+                <p className="small" data-booking-link>
+                  Link: <code>{booking.link_url}</code>
+                  {booking.link_expires_at ? (
+                    <>
+                      {' '}
+                      (expires <time dateTime={booking.link_expires_at}>{when(booking.link_expires_at)}</time>)
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
               {CALLER_FIELDS.map(([field, label]) => {
                 const value = untrustedAt(list.untrusted, `${at}.${field}`);
                 return value ? (

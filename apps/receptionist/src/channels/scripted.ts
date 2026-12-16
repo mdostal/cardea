@@ -11,6 +11,7 @@
 //   model:   one `TurnDecision` per model call, in order
 //   expect:  { outcome, why?, replyContains?, replyExcludes? }
 //   mode:    optional, `screen` (default) or `message_only`
+//   chattiness: optional, `brief`, `normal` or `chatty`: the receptionist's setting for the run (PANT-2720)
 import { readFile } from 'node:fs/promises';
 import {
   type Clock,
@@ -27,7 +28,14 @@ import {
 import { z } from 'zod';
 import type { AnswersProvider } from '../answers/provider.js';
 import type { MemoryCapability } from '../calls/memory-seam.js';
-import type { CallOutcome, ConversationHost, MessageRecord, OutcomeSink, ScreeningConfig } from '../contracts/index.js';
+import {
+  type CallOutcome,
+  CHATTINESS,
+  type ConversationHost,
+  type MessageRecord,
+  type OutcomeSink,
+  type ScreeningConfig,
+} from '../contracts/index.js';
 import { type ConversationEventBus, composeEvents, type SessionRef } from '../events/index.js';
 import type { HostRecording } from '../recording/host.js';
 import { createSafetyFactories } from '../safety/factories.js';
@@ -39,6 +47,7 @@ import { createConversationHost, type HostMode } from './host.js';
 const ConvoScriptSchema = z.strictObject({
   name: z.string().min(1),
   mode: z.enum(['screen', 'message_only']).optional(),
+  chattiness: z.enum(CHATTINESS).optional(),
   caller: z.array(z.string()),
   model: z.array(TurnDecisionSchema),
   expect: z.strictObject({
@@ -273,7 +282,10 @@ export async function runScriptedConversation(
     overrides.write?.(line);
   };
   const { lines: _lines, write: _write, ...hostOpts } = overrides;
-  const scripted = createScriptedHost(script, { ...hostOpts, write });
+  // A fixture's chattiness is the receptionist's own setting for the run, as the runtime reads it.
+  const config =
+    script.chattiness === undefined ? hostOpts.config : { ...hostOpts.config, chattiness: script.chattiness };
+  const scripted = createScriptedHost(script, { ...hostOpts, config, write });
   const host = scripted.host;
 
   const channel = createConsoleChannel({

@@ -38,6 +38,7 @@ context:
   - apps/receptionist/src/wizard/steps/phone.ts
 design_decisions:
 - "Retiring a line is the operator's act; Cardea never cancels service at another carrier."
+- "The forwarding test call is the operator's, not Cardea's (16 Dec, keeps J3.50: the meeting dial-in is the only outbound call Cardea places). `numbers.existing.verify --from <phone>` opens a three-minute test; the operator calls the old line from that phone, and the line is forward-verified when the call comes back to the receptionist from that phone (and, where the carrier reports ForwardedFrom, forwarded by the old line). This replaces 'Cardea then places a test call' and 'test call through the carrier adapter' above; the numbers adapters place no calls."
 risks:
 - "Some carriers rewrite caller ID on forwarded calls or sign them with low attestation; record per carrier and warn in the wizard (see docs/research/carriers.md)."
 references:

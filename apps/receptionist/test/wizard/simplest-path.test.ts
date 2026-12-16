@@ -37,28 +37,29 @@ describe('R0.16 wizard: the simplest path', { timeout: 120_000 }, () => {
       'brand',
       'blurb',
       'type',
-      'storage.adapter',
+      'phone.skip',
+      'reach.browser_voice',
+      'reach.phone',
+      'adapters.numbers',
+      'adapters.voice_runtime',
+      'where.skip',
       'adapters.memory',
       'adapters.llm',
+      'integrations.skip',
       'adapters.calendar',
       'adapters.booking',
       'adapters.translation',
       'adapters.embeddings',
       'adapters.notes_source',
       'adapters.outreach_check',
+      'character.skip',
+      'character.mode',
+      'storage.adapter',
       'screening.fit_criteria',
       'screening.greeting',
       'forward.number',
       'forward.label',
       'recording.audio_default',
-      // "No" here: the phone channel is not asked about. The numbers adapter is, only because this
-      // home's registry holds a second, test-only one; the voice runtime is, because the build has
-      // one for voice in a browser too.
-      'reach.browser_voice',
-      'reach.phone',
-      'adapters.numbers',
-      'adapters.voice_runtime',
-      'character.mode',
     ]);
     expect(prompter.problems).toEqual([]);
     expect(secretsEnv(h.home)).not.toContain('CARDEA_SECRET__');

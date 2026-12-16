@@ -39,6 +39,14 @@ import { behaviourOf, type ReceptionistTypeId } from '../types/behaviour.js';
 import type { ElevationFilter } from './elevation-filter.js';
 import type { PairingFilter } from './pairing-filter.js';
 
+/** The name and reason a caller gave, from the screening facts; untrusted data for the whisper. */
+export function callerStated(facts: Readonly<Record<string, string>>): { name?: string; reason?: string } {
+  const pick = (...keys: string[]) => keys.map((key) => facts[key]?.trim()).find((value) => value);
+  const name = pick('name', 'caller_name');
+  const reason = pick('reason', 'topic', 'purpose');
+  return { ...(name === undefined ? {} : { name }), ...(reason === undefined ? {} : { reason }) };
+}
+
 export type HostMode = 'screen' | 'message_only';
 
 /** What a guard or monitor factory knows about the session it serves. */
@@ -229,6 +237,8 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             };
       const mentionFirst = deps.memory !== undefined && (await deps.mentionFirst?.()) === true;
       const bookingSession = mode === 'screen' ? await deps.booking?.({ contact, sessionId }) : undefined;
+      // The caller's stated facts as of the last action the engine proposed (s11-one-phone whisper).
+      let stated: Readonly<Record<string, string>> = {};
       const policy = makePolicy(
         effective,
         mentionFirst || bookingSession !== undefined || config.sellers !== undefined
@@ -287,9 +297,13 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ? {
                 allowedOptions: () => bookingSession.allowedOptions(),
                 onSelect: (optionId, state) => bookingSession.onSelect(optionId, state),
+                onSendLink: (state) => bookingSession.onSendLink(state),
               }
             : {}),
-          gate: policy.gate,
+          gate: (action, state) => {
+            stated = state.facts;
+            return policy.gate(action, state);
+          },
           factKeys: [
             ...new Set([
               ...effective.questions.map(({ id }) => id),
@@ -339,6 +353,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             }
           : {}),
         noteActivity: () => live.noteActivity?.(),
+        callerStated: () => callerStated(stated),
         noteSpeaker: (label: string) => {
           recording?.noteSpeaker(label);
           live.noteSpeaker?.(label);

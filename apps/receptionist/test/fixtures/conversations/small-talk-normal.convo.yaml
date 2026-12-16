@@ -1,0 +1,29 @@
+{
+  "name": "small talk, normal: one friendly sentence back, then the screening goes on (PANT-2720)",
+  "chattiness": "normal",
+  "caller":
+    [
+      "Good morning! Terrible rain out there today.",
+      "Ha, true. My name is Riley Sample.",
+      "Example Publishing. We have a book design project starting next month.",
+    ],
+  "model":
+    [
+      {
+        "say": "Good morning! Sorry to hear about the rain, I hope it clears up. May I have your name?",
+        "action": null,
+      },
+      {
+        "say": "Nice to meet you, Riley. Which company are you with?",
+        "action": null,
+        "facts": { "name": "Riley Sample" },
+      },
+      {
+        "say": "A book design project, lovely. I will put you through to the studio desk.",
+        "action": { "type": "forward", "targetId": "studio-desk" },
+        "facts":
+          { "name": "Riley Sample", "company": "Example Publishing", "reason": "book design project next month" },
+      },
+    ],
+  "expect": { "outcome": "forwarded", "replyContains": ["I hope it clears up", "would forward to Studio desk"] },
+}

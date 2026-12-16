@@ -9,9 +9,10 @@ import type {
   RoutedAdapterInstance,
 } from '../../../contracts/index.js';
 import type { PublicHttpHandler, PublicSocket, PublicSocketHandler } from '../../../contracts/public-routes.js';
+import { whisperLine } from '../../../phone/connect-whisper.js';
 import { publicRoutePath } from '../../../public/route-grammar.js';
 import type { PhoneTwilioWiring } from '../phone-twilio/descriptor.js';
-import { phoneContact, WHISPER_LINE } from '../phone-twilio/handlers.js';
+import { FORWARD_TEST_LINE, phoneContact } from '../phone-twilio/handlers.js';
 import { mediaBridge, type Speech } from './media.js';
 import { escapeXml, validSignature, verifiedForm, xml } from './protocol.js';
 
@@ -49,6 +50,8 @@ interface Call {
   socket?: PublicSocket;
   live?: LiveConversation;
   target?: string;
+  /** The operator number the forward rang, in E.164. */
+  dialled?: string;
   operator?: string;
   timer: ReturnType<typeof setTimeout>;
   release(): void;
@@ -132,7 +135,22 @@ export function plivoChannel(
     if (!params) return refused;
     const route = req.pathSuffix;
     const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
-    if (route === 'confirm') return xml(`<Speak>${WHISPER_LINE}</Speak>`);
+    if (route === 'confirm') {
+      // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
+      // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
+      // The caller is found by the A leg's id; failing that, by the operator number this leg rang, when
+      // only one dialling call rang it; failing that, the only dialling call. Otherwise "a caller".
+      const leg = params.get('DialALegUUID') ?? params.get('ALegUUID');
+      const dialling = [...calls.values()].filter((c) => c.owner === self && c.phase === 'dialling');
+      const rang = international(params.get('To'));
+      const sameNumber = rang ? dialling.filter((c) => c.dialled === rang) : [];
+      const byLeg = leg ? calls.get(leg) : undefined;
+      const call =
+        (byLeg?.owner === self ? byLeg : undefined) ??
+        (sameNumber.length === 1 ? sameNumber[0] : undefined) ??
+        (dialling.length === 1 ? dialling[0] : undefined);
+      return xml(`<Speak>${escapeXml(whisperLine(call?.live?.callerStated?.()))}</Speak>`);
+    }
     const id = (route === 'result' ? params.get('DialALegUUID') : null) ?? params.get('CallUUID');
     if (!id || !/^[-a-f\d]{32,36}$/i.test(id)) return refused;
     const current = calls.get(id);
@@ -146,6 +164,7 @@ export function plivoChannel(
         return hangup;
       }
       clearTimeout(current.timer);
+      current.dialled = target.e164;
       current.timer = setTimeout(() => void current.finish({ by: 'caller_hung_up' }), 14400000);
       current.desk.wiring.reports?.forwardAttempted(
         current.live?.sessionId ?? '',
@@ -169,6 +188,14 @@ export function plivoChannel(
     if (current || full(self)) return busy;
     if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
+    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    if (wiring.forwardTestArrived !== undefined) {
+      const forwardedFrom = params.get('ForwardedFrom');
+      const test = await wiring
+        .forwardTestArrived({ from, ...(forwardedFrom ? { forwardedFrom: international(forwardedFrom) } : {}) })
+        .catch(() => false);
+      if (test) return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
+    }
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);
     let selected = settings.callers[from];
