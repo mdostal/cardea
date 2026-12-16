@@ -4,6 +4,7 @@
 // end of setup, which asks a person through cli/prompt.ts, and the function that starts the service.
 import type { AdapterDescriptor, Registry } from '@cardea/conversation';
 import { serveMemoryStdio } from '../adapters/memory/mcp/bundled-server.js';
+import { mnemosyneSpacesHere } from '../adapters/memory/mnemosyne/index.js';
 import { printingOutcomeSink } from '../channels/console/render.js';
 import { isInitialised } from '../core/init.js';
 import type { ListenConfig } from '../core/listen-config.js';
@@ -90,6 +91,7 @@ export function cliWiring(env: NodeJS.ProcessEnv = process.env, seams: CliSeams 
         prompter: createPrompter(),
         answers,
         ...(scope ? { scope } : {}),
+        mnemosyneSpaces: () => mnemosyneSpacesHere(env),
       }),
   };
 }

@@ -53,6 +53,7 @@ export function createSettingsWizard(core: SetupCore): OperationServices['settin
       scope,
       scripted: true,
       answers: request.answers,
+      mnemosyneSpaces: (await core.mnemosyneSpaces?.()) === true,
       ...(request.secrets ? { secrets: request.secrets } : {}),
       apply: async (input) => {
         if (scope.capability === ANSWERS_SECTION) {

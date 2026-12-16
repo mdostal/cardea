@@ -482,9 +482,7 @@ function resolve(
       ask.capability === MEMORY_CAPABILITY &&
       !preferMnemosyne &&
       preset.current?.[MEMORY_CAPABILITY] !== MEMORY_MNEMOSYNE;
-    const offered = withholdMnemosyne
-      ? rawAdapters.filter((adapter) => adapter.id !== MEMORY_MNEMOSYNE)
-      : rawAdapters;
+    const offered = withholdMnemosyne ? rawAdapters.filter((adapter) => adapter.id !== MEMORY_MNEMOSYNE) : rawAdapters;
     const adapters = preferMnemosyne
       ? [...offered].sort((a, b) => {
           const aMnem = a.id === MEMORY_MNEMOSYNE ? 0 : 1;
@@ -506,7 +504,12 @@ function resolve(
       adapters,
       phoneAdapter === undefined ? undefined : { adapter: phoneAdapter, chosen: byPhone },
       only === undefined && !inStack && ASKED_LATER.includes(ask.capability),
-      isInternalMemory ? 'Account records for an internal call centre live in the chosen memory adapter.' : undefined,
+      [
+        ...(isInternalMemory ? ['Account records for an internal call centre live in the chosen memory adapter.'] : []),
+        ...(withholdMnemosyne && offered.length < rawAdapters.length
+          ? [`${MEMORY_MNEMOSYNE} is not offered: no Mnemosyne server with install spaces answers on this machine.`]
+          : []),
+      ].join('\n') || undefined,
       inStack ? { default: stackDefault(ask, adapters, answers), silent: !choosesEachPiece(answers) } : undefined,
       { answers, ...(preset.current ? { current: preset.current } : {}) },
     );

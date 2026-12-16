@@ -59,6 +59,8 @@ export interface SetupCore {
   faults?: ApplyFaults;
   /** Test seam: the OS account recorded with the choices. */
   osUser?: () => string;
+  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
+  mnemosyneSpaces?: () => Promise<boolean>;
 }
 
 /** What a finished setup reports besides what it created. */
@@ -126,6 +128,7 @@ async function runSetup(
     registry: core.registry,
     scripted: true,
     answers: request.answers,
+    mnemosyneSpaces: (await core.mnemosyneSpaces?.()) === true,
     ...(request.secrets ? { secrets: request.secrets } : {}),
     apply: async (input) => {
       applied = await applyWizard(
@@ -264,6 +267,8 @@ export async function collectAnswers(opts: {
    * reconfigure; for `receptionist add`, the home whose short names the suggestion avoids.
    */
   scope?: CollectScope;
+  /** Whether a Mnemosyne server with install spaces answers here; without it `memory.mnemosyne` is not offered (PANT-2794). */
+  mnemosyneSpaces?: () => Promise<boolean>;
 }): Promise<CollectedAnswers> {
   if (opts.scope?.wizard === 'capability') return collectCapability(opts, opts.scope);
   let collected: WizardApplyInput | undefined;
@@ -272,6 +277,7 @@ export async function collectAnswers(opts: {
     scripted: false,
     answers: opts.answers,
     ...(opts.scope === undefined ? {} : { takenSlugs: await takenSlugs(opts.scope.home) }),
+    mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;
@@ -381,7 +387,7 @@ const CAPABILITY_KEY = 'capability';
  * change at the review, which the returned `confirmed` records.
  */
 async function collectCapability(
-  opts: { registry: Registry; prompter: WizardPrompter; answers: Answers },
+  opts: { registry: Registry; prompter: WizardPrompter; answers: Answers; mnemosyneSpaces?: () => Promise<boolean> },
   scope: CollectScope,
 ): Promise<CollectedAnswers> {
   const { [SLUG_KEY]: slugAnswer, [CAPABILITY_KEY]: named, ...rest } = opts.answers;
@@ -417,6 +423,7 @@ async function collectCapability(
     scope: scoped.scope,
     scripted: false,
     answers: rest,
+    mnemosyneSpaces: (await opts.mnemosyneSpaces?.()) === true,
     prompter: opts.prompter,
     apply: async (input) => {
       collected = input;
