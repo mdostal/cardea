@@ -32,10 +32,72 @@ export const VOICE_RUNTIME_CAPABILITY = 'voice_runtime';
  */
 export const ASKED_LATER: readonly string[] = Object.freeze(['tts', CHARACTER_CAPABILITY]);
 
-/**
- * Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is
- * install-level, and `room_sound` has its own step (which sound, or none) and one adapter.
- */
+/** D75. One boolean per section also works as a dotted answers-file key. */
+export const SETUP_CHOICES = [
+  {
+    id: 'phone',
+    title: 'Phone provider',
+    capability: NUMBERS_CAPABILITY,
+    help: 'Set up calls, browser voice and a public address.',
+  },
+  {
+    id: 'where',
+    title: 'Where it runs',
+    capability: 'llm',
+    help: 'Choose a hosted or local model and memory. Skip to use built-in memory without a model.',
+  },
+  {
+    id: 'integrations',
+    title: 'Integrations',
+    capability: CALENDAR_CAPABILITY,
+    help: 'Connect a calendar, booking service or other available integrations.',
+  },
+  {
+    id: CHARACTER_CAPABILITY,
+    title: 'Character',
+    capability: CHARACTER_CAPABILITY,
+    help: 'Give the receptionist a character or leave it without one.',
+  },
+] as const;
+export type SetupChoice = (typeof SETUP_CHOICES)[number]['id'];
+
+export function choiceHeader(choice: (typeof SETUP_CHOICES)[number]): CoreWizardStep {
+  return {
+    id: `choice.${choice.id}`,
+    title: choice.title,
+    help: choice.help,
+    fields: [
+      {
+        name: `${choice.id}.skip`,
+        label: 'Skip for now?',
+        kind: 'boolean',
+        required: true,
+        default: false,
+        labels: { yes: 'skip for now', no: 'set up now' },
+      },
+    ],
+  };
+}
+
+export function setupGroup(capability: string): SetupChoice {
+  switch (capability) {
+    case CHANNEL_CAPABILITY:
+    case NUMBERS_CAPABILITY:
+    case VOICE_RUNTIME_CAPABILITY:
+      return 'phone';
+    case MEMORY_CAPABILITY:
+    case 'llm':
+    case 'stt':
+    case 'tts':
+      return 'where';
+    case CHARACTER_CAPABILITY:
+      return CHARACTER_CAPABILITY;
+    default:
+      return 'integrations';
+  }
+}
+
+/** Whether setup asks about `capability` per receptionist: `secrets` is always local, `storage` is install-level and room sound has its own step. */
 export function isSetupCapability(capability: string): boolean {
   return capability !== 'secrets' && capability !== 'storage' && capability !== 'room_sound';
 }
@@ -153,12 +215,21 @@ export const VERIFY_STEP: CoreWizardStep = {
  * never asked is left out: it is settled after the review.
  */
 export function reviewLines(steps: readonly PlanStep[], answers: Answers): string[] {
-  return steps.flatMap((step) =>
-    step.fields.flatMap((field) => {
-      const value = answers[field.name];
-      const empty = value === undefined || value === '';
-      if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
-      return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
-    }),
+  const skipped = SETUP_CHOICES.filter((choice) => answers[`${choice.id}.skip`] === true);
+  const lines = skipped.map(
+    (choice) => `Skipped ${choice.title} — cardea settings wizard ${answers.slug} ${choice.capability}`,
   );
+  return [
+    ...lines,
+    ...steps
+      .filter((step) => !step.skipField)
+      .flatMap((step) =>
+        step.fields.flatMap((field) => {
+          const value = answers[field.name];
+          const empty = value === undefined || value === '';
+          if (field.kind !== 'secret') return [`${field.name}: ${empty ? '-' : String(value)}`];
+          return field.silent === true && empty ? [] : [`${field.name}: ${empty ? 'not set' : 'set'}`];
+        }),
+      ),
+  ];
 }

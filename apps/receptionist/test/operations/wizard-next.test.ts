@@ -108,6 +108,32 @@ interface NextReply {
 }
 
 describe('wizard.next (UI.74, UI.75)', () => {
+  it('reports four choices and returns the settings commands on the browser review', async () => {
+    const ctx = createOperationContext({ home: scratchHome(), via: 'api', services: wizardServices() });
+    const answers: Record<string, string | boolean> = { ...IDENTITY, type: 'incoming-calls' };
+    for (const [choiceIndex, name] of ['phone', 'where', 'integrations', 'character'].entries()) {
+      const reply = (await operations.invoke(ctx, 'wizard.next', { answers })) as NextReply;
+      const skipField = `${name}.skip`;
+      expect(reply.next).toMatchObject({ choiceIndex, skipField });
+      answers[skipField] = true;
+    }
+    const review = (await operations.invoke(ctx, 'wizard.next', {
+      answers: {
+        ...answers,
+        'storage.adapter': 'storage.local',
+        'screening.fit_criteria': '',
+        'screening.greeting': '',
+        'forward.number': '',
+        'forward.label': 'the owner',
+        'recording.audio_default': false,
+        'recording.announce': true,
+      },
+    })) as NextReply;
+    expect(review.next).toBeNull();
+    expect(review.review.filter((line) => line.includes('cardea settings wizard studio'))).toHaveLength(4);
+    expect(review.protected_values).toEqual([]);
+  });
+
   it('same plan as the terminal wizard', async () => {
     // The terminal wizard, answered at the prompt.
     const prompter = scriptedPrompter(REPLIES);

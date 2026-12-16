@@ -92,9 +92,11 @@ import {
   BLURB_KEY,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
+  MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
   SLUG_KEY,
+  setupGroup,
   TYPE_KEY,
   TYPE_PRESETS,
 } from './steps/core.js';
@@ -334,7 +336,12 @@ export function planSetup(
     const registered = setupAdapters(registry, ask.capability);
     // A capability with no adapter in this build was not asked about; its preset value stands.
     if (registered.length === 0) continue;
-    const chosen = answers[adapterChoiceKey(ask.capability)];
+    const skipped = answers[`${setupGroup(ask.capability)}.skip`] === true;
+    const chosen = skipped
+      ? ask.capability === MEMORY_CAPABILITY
+        ? 'memory.builtin'
+        : NO_ADAPTER
+      : answers[adapterChoiceKey(ask.capability)];
     if (chosen === NO_ADAPTER && !ask.required) {
       adapters[ask.capability] = null;
       continue;

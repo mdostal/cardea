@@ -27,7 +27,7 @@ import {
   setupAdapters,
 } from './plan.js';
 import { answersRulesStep, answersStep } from './steps/answers.js';
-import { IDENTITY_STEP, isSetupCapability, presetOf, TYPE_STEP } from './steps/core.js';
+import { choiceHeader, IDENTITY_STEP, isSetupCapability, presetOf, SETUP_CHOICES, TYPE_STEP } from './steps/core.js';
 import { PHONE_NUMBER_STEP, PUBLIC_ADDRESS_STEP } from './steps/phone.js';
 import { REACH_STEP } from './steps/reach.js';
 import { RECORDING_STEP } from './steps/recording.js';
@@ -109,6 +109,7 @@ function knownFields(registry: Registry): Map<string, PlanField> {
   for (const step of [
     IDENTITY_STEP,
     TYPE_STEP,
+    ...SETUP_CHOICES.map(choiceHeader),
     SCREENING_STEP,
     FORWARD_TARGET_STEP,
     answersStep(),
