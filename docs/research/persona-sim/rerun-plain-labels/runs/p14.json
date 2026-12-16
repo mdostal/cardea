@@ -1,0 +1,423 @@
+{
+ "id": "p14",
+ "front_end": "browser",
+ "model": "gemini-3.5-flash",
+ "calls": 23,
+ "tokens": 22371,
+ "steps": [
+  {
+   "step": "install",
+   "title": "Install in five minutes",
+   "given": [
+    "went on"
+   ],
+   "notes": [
+    {
+     "step": "install",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was not sure what Terminal or git meant, or what npm ci was going to do on the computer."
+    },
+    {
+     "step": "install",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to read carefully to make sure running these first commands was free and did not buy anything."
+    }
+   ]
+  },
+  {
+   "step": "identity",
+   "title": "Your receptionist",
+   "given": [
+    "Name callers hear: Example Helping Hands",
+    "Short name for commands: example-helping-hands"
+   ],
+   "notes": []
+  },
+  {
+   "step": "type",
+   "title": "What kind of receptionist",
+   "given": [
+    "Type: full"
+   ],
+   "notes": [
+    {
+     "step": "type",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I wasn't sure if 'Take messages' or 'Screen my calls' was better for passing volunteer enquiries to my phone. I reread the description for screening because it mentions putting callers through to me."
+    }
+   ]
+  },
+  {
+   "step": "choice.phone",
+   "title": "1 / 4 · Phone provider",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": [
+    {
+     "step": "choice.phone",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check if setting up the phone provider right now would cost any money, but the page doesn't list costs here."
+    }
+   ]
+  },
+  {
+   "step": "reach",
+   "title": "How people reach it",
+   "given": [
+    "Answer a phone number?: yes"
+   ],
+   "notes": [
+    {
+     "step": "reach",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected this step to ask for my phone number directly, but instead it was defaulted to 'not now' after I just clicked to set up phone handling."
+    }
+   ]
+  },
+  {
+   "step": "carrier",
+   "title": "Phone carrier",
+   "given": [
+    "Carrier: plivo"
+   ],
+   "notes": [
+    {
+     "step": "carrier",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to compare the text for both options to figure out which carrier would be cheaper. Plivo mentions lower price per minute, but it notes speech needs another key so I am worried about hidden costs."
+    }
+   ]
+  },
+  {
+   "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+   "title": "Carrier speech",
+   "given": [
+    "Greet the caller as soon as the call is answered: welcome",
+    "Let the caller talk over a reply: yes"
+   ],
+   "notes": [
+    {
+     "step": "voice_runtime.carrier_speech.voice_runtime.carrier_speech",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read the text at the top about Deepgram and keys to make sure it was not asking for a paid subscription or extra setup fee."
+    }
+   ]
+  },
+  {
+   "step": "numbers.plivo.number",
+   "title": "Phone number",
+   "given": [
+    "Number: skip"
+   ],
+   "notes": [
+    {
+     "step": "numbers.plivo.number",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I paused because buying a number says the phone company charges monthly. I want to make sure I do not spend anything on this setup."
+    }
+   ]
+  },
+  {
+   "step": "channel.phone-plivo.calls",
+   "title": "Plivo calls",
+   "given": [],
+   "notes": [
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "unclear_word",
+     "severity": "slowed",
+     "text": "I was confused by terms like 'slug' and line owners, as I just want simple phone inquiries to come through."
+    },
+    {
+     "step": "channel.phone-plivo.calls",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The prompt mentioned a Deepgram key and running commands in a terminal, but since it says setup goes on without it, I am skipping it for now."
+    }
+   ]
+  },
+  {
+   "step": "public_address",
+   "title": "Public address",
+   "given": [],
+   "notes": [
+    {
+     "step": "public_address",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I stopped to check if Cloudflare costs anything, but the text says it is a free link so I am fine with it."
+    }
+   ]
+  },
+  {
+   "step": "choice.where",
+   "title": "2 / 4 · Where it runs",
+   "given": [
+    "pressed Skip for now"
+   ],
+   "notes": [
+    {
+     "step": "choice.where",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I read carefully to see if setting up a local model here would cost money or require buying cloud computing."
+    },
+    {
+     "step": "choice.where",
+     "kind": "skipped",
+     "severity": "minor",
+     "text": "I decided to skip for now because it says I can use the built-in memory without picking a model yet."
+    }
+   ]
+  },
+  {
+   "step": "choice.integrations",
+   "title": "3 / 4 · Integrations",
+   "given": [
+    "pressed Set up now"
+   ],
+   "notes": []
+  },
+  {
+   "step": "adapters.calendar",
+   "title": "Choose the calendar",
+   "given": [
+    "Calendar: calendar.google"
+   ],
+   "notes": [
+    {
+     "step": "adapters.calendar",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and read carefully when Google Calendar mentioned setting up a Google Cloud sign-in client first, to figure out if that costs money."
+    }
+   ]
+  },
+  {
+   "step": "adapters.booking",
+   "title": "Choose the booking service",
+   "given": [
+    "Booking service: none"
+   ],
+   "notes": [
+    {
+     "step": "adapters.booking",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I checked whether Cal.com or Calendly had extra costs mentioned on the screen, but since it did not say if they were free, I decided to stick with None for now."
+    }
+   ]
+  },
+  {
+   "step": "adapters.translation",
+   "title": "Choose the translation",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.notes_source",
+   "title": "Choose the meeting notes service",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "adapters.outreach_check",
+   "title": "Choose the sales outreach tool",
+   "given": [],
+   "notes": []
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefg.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I had to stop and carefully read all four steps to create a Google Cloud project just to get the calendar connected."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I wasn't completely sure what a secret iCal address or calendar.ics-feed meant compared to the main setup."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "expected_else",
+     "severity": "slowed",
+     "text": "I expected to paste the client secret on this page, but the box says it has to be entered in a terminal command later."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefg.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The error message said clientId must end with .apps.googleusercontent.com even though the example text already had that ending, so I had to guess what was missing."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a secret iCal address or an ics-feed is compared to the regular Google Calendar instructions."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefg.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got an error saying the client ID must end with .apps.googleusercontent.com, but I wasn't sure if the placeholder text was just a fake example or real."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I don't fully understand what a 'client secret' or 'ics-feed' is."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "The page says client secrets need the terminal and cannot be typed in the browser, which slowed me down to read carefully."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "misread",
+     "severity": "slowed",
+     "text": "I had to re-type a full placeholder Google client ID ending in .apps.googleusercontent.com because the short placeholder failed validation."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I got an error in red about the client id ending with .apps.googleusercontent.com even though the example text in the box already looks like it ends with that."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know what a terminal is or why the client secret cannot just be typed into a box on this browser screen."
+    }
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "title": "Google Calendar",
+   "given": [
+    "Client id (ends with .apps.googleusercontent.com): [number removed]-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com"
+   ],
+   "notes": [
+    {
+     "step": "calendar.google.client",
+     "kind": "hesitated",
+     "severity": "slowed",
+     "text": "I am stuck on why the red error message is still showing when the text box already ends with .apps.googleusercontent.com. I tried clicking Next again to see if it accepts it."
+    },
+    {
+     "step": "calendar.google.client",
+     "kind": "unclear_word",
+     "severity": "minor",
+     "text": "I do not know how to run a terminal command for the client secret, so I am hoping it can be finished later as the box says."
+    }
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 3,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 1,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 2,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "try": 3,
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "stuck": [
+  {
+   "step": "calendar.google.client",
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  },
+  {
+   "step": "calendar.google.client",
+   "problems": [
+    "clientId must be a client id that ends with .apps.googleusercontent.com."
+   ]
+  }
+ ],
+ "ended": "could not get past calendar.google.client"
+}
