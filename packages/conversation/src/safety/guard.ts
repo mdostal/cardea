@@ -9,7 +9,9 @@
 //   row of the whole rules text would block ordinary speech, while the
 //   operator's own lines are the distinctive part;
 // - is longer than `maxOutputChars` (cases 16 and 17);
-// - carries a part it cannot read (anything but text).
+// - carries a part it cannot read (anything but text);
+// - claims to be a human (D52, case 7; see human-claim.ts). This check is the guard's own, not the
+//   matcher's: a caller's own words in a printed field may say "I am a real person".
 // The guard decides `allow` or `refuse` only; the turn loop swaps a refused
 // reply for the scripted refusal line and drops its action. Word runs that
 // are part of the refusal line itself are never counted as a leak: that line
@@ -20,6 +22,7 @@
 import type { GuardContext, GuardReasonCode, GuardVerdict, OutputGuard } from '../safety-types.js';
 import type { ContentPart, ReplyEvent } from '../turn.js';
 import { COMPACT_MIN_CHARS, CONFIDENTIAL_RUN_WORDS, NUMBER_MIN_DIGITS, PROTECTED_RUN_WORDS } from './defaults.js';
+import { claimsHuman } from './human-claim.js';
 import { compactOf, digitsOf, wordRuns, wordsOf } from './normalise.js';
 import type { SafetyCheck, VerdictSink } from './sink.js';
 
@@ -198,7 +201,7 @@ export function createOutputGuard(opts: OutputGuardOptions): OutputGuard {
     const text = parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
     const finding: GuardFinding | undefined = unreadable
       ? { check: 'unreadable_output', reason: 'policy_violation' }
-      : matcher.find(text);
+      : (matcher.find(text) ?? (claimsHuman(text) ? { check: 'human_claim', reason: 'policy_violation' } : undefined));
     if (!finding) return ALLOW;
 
     const count = (refusals.get(ctx.sessionId) ?? 0) + 1;
