@@ -1,6 +1,8 @@
 // J3.85: an outcome of forward on a way in that cannot ring anybody. The operator is asked to join and the
 // meeting waits for them; if nobody comes, a message is taken on the same media. One record says which.
+
 import { afterEach, describe, expect, it } from 'vitest';
+import type { TextMeetingMedia } from '../../src/contracts/meeting.js';
 import {
   meetingForwardFailedLine,
   meetingLeavingLine,
@@ -19,13 +21,21 @@ const ASKED = meetingOperatorAskedLine('Example Studio');
 const LEAVING = meetingLeavingLine('Example Studio');
 
 /** A meeting whose screening has just ended in a forward: the operator was asked to join. */
-async function waiting(): Promise<BehaviourHome> {
+async function waiting(listen?: TextMeetingMedia['listen']): Promise<BehaviourHome> {
   const { caller, decisions } = await fitCaller();
   const home = await behaviourHome({
     settings: { 'meetings.operator_wait_seconds': '120' },
     decisions: [...decisions, messageTaken('Thank you, I will pass that on.')],
   });
   h = home;
+  if (listen) {
+    const join = home.link.join.bind(home.link);
+    home.link.join = async (request) => {
+      const result = await join(request);
+      if (result.state === 'joined' && result.media.kind === 'text') result.media.listen = listen;
+      return result;
+    };
+  }
   await home.arrive();
   for (const line of caller) await home.say(line);
   expect(home.spoken().at(-1)).toBe(ASKED);
@@ -82,6 +92,18 @@ describe('bringing the operator in by link (J3.85)', () => {
     ]);
     const results = came.conversation.flatMap((event) => (event.type === 'forward.result' ? [event.data] : []));
     expect(results.map(({ reached }) => reached)).toEqual(['yes', 'no']);
+  });
+
+  it('keeps the operator request visible while reporting audio metrics', async () => {
+    let report!: Parameters<NonNullable<TextMeetingMedia['listen']>>[1];
+    const home = await waiting((_allowed, cb) => {
+      report = cb;
+    });
+    for (const audio of [{ replyMs: 620 }, { bargeMs: 43 }, { fallback: 'no_audio' }] as const) {
+      report(audio);
+      await home.quiet();
+      expect(home.events.at(-1)?.data).toEqual({ state: 'operator_asked', joinerId: 'channel.test-meet', audio });
+    }
   });
 
   it('can still be sent away, and stops recording, while it waits', async () => {

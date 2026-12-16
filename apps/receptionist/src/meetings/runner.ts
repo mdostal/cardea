@@ -205,7 +205,9 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
       let leaveNow: ((reason: LeaveReason) => Promise<MeetingRunResult>) | undefined;
       let inside: MeetingMedia | undefined;
 
+      let currentState: MeetingState = 'joining';
       const publish = (state: MeetingState, extra: Pick<MeetingLogEntry, 'joinerId' | 'reason' | 'audio'> = {}) => {
+        currentState = state;
         const data = {
           state,
           ...(extra.audio ? { audio: extra.audio } : {}),
@@ -473,7 +475,7 @@ export function createMeetingRunner(deps: MeetingRunnerDeps): MeetingRunner {
           if (media.kind === 'text') {
             session = startTextSession({
               media,
-              onAudio: (audio) => publish('in_meeting', { joinerId: entry.id, audio }),
+              onAudio: (audio) => publish(currentState, { joinerId: entry.id, audio }),
               conversation: first,
               contact,
               timers: deps.clock,
