@@ -106,6 +106,15 @@ export const STACK_GROUPS: readonly StackGroup[] = Object.freeze([
 /** Every piece, in the order the wizard lists them. */
 export const STACK_PIECES: readonly StackPiece[] = Object.freeze(STACK_GROUPS.flatMap((group) => group.pieces));
 
+/**
+ * The order "choose each piece" asks the pieces in: the conversation model first, because the voice
+ * pieces and embeddings may copy its key; then the rest in the order they are listed.
+ */
+export const STACK_ASK_ORDER: readonly string[] = Object.freeze([
+  'llm',
+  ...STACK_PIECES.map((piece) => piece.capability).filter((capability) => capability !== 'llm'),
+]);
+
 /** The capability ids of the pieces. */
 export const STACK_CAPABILITIES: readonly string[] = Object.freeze(STACK_PIECES.map((piece) => piece.capability));
 

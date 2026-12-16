@@ -24,7 +24,7 @@ import {
 import { ADAPTER_ANSWERS } from '../adapter-answers.js';
 import type { CoreWizardStep, StackRow } from '../plan.js';
 import { stackRowLine as rowLine, SECTION_PIECES, SETUP_CHOICES, shownAdapter as shown } from './core.js';
-import { reachesByPhone } from './reach.js';
+import { LOCAL_VOICE_ADAPTER, reachesByBrowserVoice, reachesByPhone } from './reach.js';
 import { STORAGE_ADAPTER_KEY } from './storage.js';
 
 export const STACK_STEP_ID = 'choice.stack';
@@ -149,7 +149,48 @@ export function choiceConflict(capability: string, adapter: unknown, context: An
       return `${adapter} cannot run beside ${other} (${conflict.capability}): ${conflict.reason} The earlier choice is kept.`;
     }
   }
+  // A piece chosen earlier copies the key of this capability's adapter: only that adapter can serve it.
+  for (const copy of copiesInUse(context)) {
+    if (!copy.source.startsWith(`${capability}.`) || copy.source === adapter) continue;
+    const piece = pieceLabel(capability);
+    return `${copy.adapter} copies the key of ${copy.source}, so the ${piece} must be ${copy.source}; ${adapter} cannot run beside it. The earlier choice is kept.`;
+  }
   return undefined;
+}
+
+/** A piece as the operator reads it, in a sentence. */
+function pieceLabel(capability: string): string {
+  return stackPiece(capability)?.label.toLowerCase() ?? capability;
+}
+
+/** One adapter's own answers, under the names it gave its fields. */
+function ownAnswers(adapterId: string, answers: Answers): Answers {
+  const prefix = `${adapterId}.`;
+  return Object.fromEntries(
+    Object.entries(answers)
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([key, value]) => [key.slice(prefix.length), value]),
+  );
+}
+
+/** The keys the stack pieces in use ask to copy: which adapter copies from which other adapter. */
+function copiesInUse(context: Answers): { adapter: string; source: string }[] {
+  const copies: { adapter: string; source: string }[] = [];
+  for (const [adapterId, translate] of Object.entries(ADAPTER_ANSWERS)) {
+    const capability = adapterId.slice(0, adapterId.indexOf('.'));
+    if (!isStackPiece(capability)) continue;
+    // The browser voice runtime is in use beside the phone's, held in its own block.
+    const inUse =
+      chosenFor(capability, context) === adapterId ||
+      (adapterId === LOCAL_VOICE_ADAPTER && reachesByBrowserVoice(context));
+    if (!inUse) continue;
+    const translated = translate(ownAnswers(adapterId, context));
+    if (!translated.ok) continue;
+    for (const { from } of translated.copies ?? []) {
+      copies.push({ adapter: adapterId, source: from.slice(0, from.lastIndexOf('.')) });
+    }
+  }
+  return copies;
 }
 
 /**
@@ -178,8 +219,12 @@ export function copyConflict(
     const sourceCapability = source.slice(0, source.indexOf('.'));
     const chosen = chosenFor(sourceCapability, context);
     if (chosen === source) continue;
-    const piece = stackPiece(sourceCapability)?.label.toLowerCase() ?? sourceCapability;
-    return `${adapterId} copies the key of ${source}, but the ${piece} is ${shown(chosen)}: paste a key for ${adapterId} instead, or choose ${source} as the ${piece}.`;
+    // Not chosen yet, and asked later: the choice there is held to this copy.
+    if (chosen === undefined && isStackPiece(sourceCapability) && pieceHome(sourceCapability, context) !== 'deferred')
+      continue;
+    const piece = pieceLabel(sourceCapability);
+    const now = chosen === undefined ? 'not set' : shown(chosen);
+    return `${adapterId} copies the key of ${source}, but the ${piece} is ${now}: paste a key for ${adapterId} instead, or choose ${source} as the ${piece}.`;
   }
   return undefined;
 }

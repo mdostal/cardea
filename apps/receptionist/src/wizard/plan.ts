@@ -9,7 +9,7 @@
 
 import type { AdapterDescriptor, Answers, Registry, WizardField, WizardStep } from '@cardea/conversation';
 import { FLAYR } from '../adapters/character/flayr.js';
-import { STACK_CAPABILITIES } from '../adapters/stack.js';
+import { STACK_ASK_ORDER } from '../adapters/stack.js';
 import { channelKindOf } from '../channels/kind.js';
 import { CHARACTER_CAPABILITY } from '../contracts/character.js';
 import { joinsByLinkOnly } from '../meetings/joiners.js';
@@ -610,7 +610,7 @@ function resolve(
   const storage = coreStep(storageStep(answers));
   const stackSection = [
     stackHead,
-    ...STACK_CAPABILITIES.flatMap((capability) => stackSteps.get(capability) ?? []),
+    ...STACK_ASK_ORDER.flatMap((capability) => stackSteps.get(capability) ?? []),
     storage,
     ...(needsStorageFolder(answers) ? [coreStep(STORAGE_FOLDER_STEP)] : []),
   ];
