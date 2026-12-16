@@ -1,14 +1,17 @@
 // PANT-2794: memory.mnemosyne calls /v1/spaces/... for everything, so the wizard offers it only where
 // a Mnemosyne server with install spaces answers. A server that answers /health alone (Mnemosyne
 // before PANT-2576) is not enough. Both servers here are real HTTP servers on this machine.
+import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { mnemosyneSpacesHere, probeMnemosyneSpaces } from '../../src/adapters/memory/mnemosyne/index.js';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { buildWizardPlan } from '../../src/wizard/plan.js';
+import { collectAnswers } from '../../src/wizard/setup.js';
 import { presetOf } from '../../src/wizard/steps/core.js';
-import { type FakeInstall, fakeInstall, NO_PHONE } from '../support/fake-providers.js';
+import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
+import { scriptedPrompter } from '../wizard/support.js';
 
 interface FakeMnemosyne {
   url: string;
@@ -68,6 +71,12 @@ async function memoryChoices(env: NodeJS.ProcessEnv): Promise<readonly string[]>
   return step?.fields[0]?.choices ?? [];
 }
 
+/** The memory adapter `cardea settings show` reports for the receptionist. */
+async function memoryOf(h: FakeInstall): Promise<string | undefined> {
+  const shown = await h.run(['settings', 'show', SLUG]);
+  return /^memory\s+(memory\.[a-z]+)/m.exec(shown.out)?.[1];
+}
+
 describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
   it('the probe needs /v1/spaces, not only /health', async () => {
     expect(await probeMnemosyneSpaces(healthOnly.url)).toBe(false);
@@ -124,5 +133,61 @@ describe('memory.mnemosyne waits for Mnemosyne spaces (PANT-2794)', () => {
     expect(result.err).not.toMatch(/one of:[^\n]*memory\.mnemosyne/);
     // The CLI asked the real server, not a stub.
     expect(healthOnly.paths.slice(before)).toEqual(['/health', '/v1/spaces']);
+  });
+
+  it('cardea init applies an answers file naming memory.mnemosyne when the server has spaces', async () => {
+    install = fakeInstall({ env: { CARDEA_MNEMOSYNE_URL: withSpaces.url } });
+    const h = install;
+    const keyFile = `${h.scratch}/space.key`;
+    writeFileSync(keyFile, 'SENTINEL-SPACE-KEY-0000000000000000\n', { mode: 0o600 });
+    const result = await h.run([
+      'init',
+      '--answers',
+      h.answersFile({
+        ...NO_PHONE,
+        'stack.recommended': false,
+        'adapters.memory': 'memory.mnemosyne',
+        'memory.mnemosyne.base_url': withSpaces.url,
+        'memory.mnemosyne.SPACE_KEY_FILE': keyFile,
+      }),
+    ]);
+    expect(result.err).not.toContain('Setup failed');
+    expect(result.err).not.toContain('must be one of');
+    expect(await memoryOf(h)).toBe('memory.mnemosyne');
+    expect(h.printed()).not.toContain('SENTINEL-SPACE-KEY');
+  });
+
+  it('cardea settings wizard switches memory to memory.mnemosyne when the server has spaces', async () => {
+    install = fakeInstall({ env: { CARDEA_MNEMOSYNE_URL: withSpaces.url } });
+    const h = install;
+    const init = await h.run(['init', '--answers', h.answersFile({ ...NO_PHONE, 'stack.recommended': false })]);
+    expect(init.err).not.toContain('Setup failed');
+    expect(await memoryOf(h)).toBe('memory.builtin');
+
+    const prompter = scriptedPrompter({
+      'adapters.memory': 'memory.mnemosyne',
+      'memory.mnemosyne.base_url': withSpaces.url,
+      'memory.mnemosyne.SPACE_KEY': 'SENTINEL-SPACE-KEY-0000000000000000',
+    });
+    // A refused choice is asked again; stop after a few so a regression fails instead of looping.
+    const problem = prompter.problem;
+    prompter.problem = (lines) => {
+      problem(lines);
+      if (prompter.problems.length > 3) throw new Error(`refused: ${prompter.problems.join(' ')}`);
+    };
+    const env = { CARDEA_TEST: '1', CARDEA_MNEMOSYNE_URL: withSpaces.url };
+    const switched = await h.run(['settings', 'wizard', SLUG, 'memory'], {
+      collect: (answers, scope) =>
+        collectAnswers({
+          registry: h.registry,
+          prompter,
+          answers,
+          ...(scope ? { scope } : {}),
+          mnemosyneSpaces: () => mnemosyneSpacesHere(env),
+        }),
+    });
+    expect(prompter.problems).toEqual([]);
+    expect(switched.err, switched.out).not.toContain('must be one of');
+    expect(await memoryOf(h)).toBe('memory.mnemosyne');
   });
 });
