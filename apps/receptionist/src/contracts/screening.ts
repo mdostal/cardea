@@ -66,7 +66,10 @@ export interface ScreeningConfig {
 export interface ScreeningPolicy {
   /** Built only through a `RulesProvider`, from shipped code and operator settings. */
   rules(): TrustedRules;
-  /** Forward only when every required question is answered and the target id is configured; otherwise take_message. */
+  /**
+   * Forward only when every required question is answered and the target id is configured; otherwise
+   * take_message. In a meeting it may withhold an action (`null`), and the conversation goes on.
+   */
   gate: ActionGate;
   openingLine(mode: 'screen' | 'message_only'): string;
 }

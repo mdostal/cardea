@@ -30,17 +30,19 @@ export {
   type PitchController,
   type PitchReplyDecision,
 } from './pitch.js';
-export { createScreeningPolicy, meetingScreeningPolicy, type ScreeningPolicyHandle } from './policy.js';
+export { createScreeningPolicy, meetingScreeningPolicy, NAME_FACT, type ScreeningPolicyHandle } from './policy.js';
 export {
   createAnsweringRulesProvider,
   createMeetingRulesProvider,
   createScreeningRulesProvider,
+  type MeetingStance,
   type ScreeningRulesProvider,
 } from './provider.js';
 export {
   ANSWERING_RULES_VERSION,
   type AnsweringRules,
   MEETING_RULES_SUFFIX,
+  MEETING_STANCE_RULES_SUFFIX,
   RULES_VERSION,
   SELLERS_RULES_SUFFIX,
 } from './rules-text.js';

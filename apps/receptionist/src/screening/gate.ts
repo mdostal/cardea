@@ -18,10 +18,13 @@ export interface GateResult {
   reason?: GateReason;
 }
 
-/** The engine's `ActionGate`, plus `check`, which also says why an action was changed. */
-export type ScreeningGate = ActionGate & {
+/** The engine's `ActionGate`, plus `check`, which also says why an action was changed. It never withholds one. */
+export type ScreeningGate = ((action: DecisionAction, state: ConversationState) => DecisionAction) & {
   check(action: DecisionAction, facts: Readonly<Record<string, string>>): GateResult;
 };
+
+/** A gate that may also withhold an action, as a meeting's does (PANT-2716). */
+export type PolicyGate = ActionGate & Pick<ScreeningGate, 'check'>;
 
 /**
  * Keeps only facts named by a screening question, with control characters

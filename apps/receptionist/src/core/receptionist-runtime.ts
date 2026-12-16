@@ -42,7 +42,7 @@ import {
   recordingPolicyOf,
 } from '../recording/index.js';
 import { createSafetyFactories } from '../safety/factories.js';
-import { meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
+import { type MeetingStance, meetingScreeningPolicy, type ScreeningSetup } from '../screening/index.js';
 import { bookingOf, elevationOf, mentionFirstOf, recallOf, type TypeId } from '../settings/schema.js';
 import { type ScreeningSettingsDocument, settingsConfigSource } from '../settings/screening-source.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
@@ -81,6 +81,8 @@ export interface MeetingPath {
   mayForward: boolean;
   /** The fixed first line of a conversation; it says what is being recorded. */
   openingLine(mode: 'screen' | 'message_only'): string;
+  /** `meetings.stance`: take part in the meeting (the default), or screen it as a call (PANT-2716). */
+  stance?: MeetingStance;
   /** Puts the meeting's rules around the engine's conversations (meetings/behaviour). */
   wrap(host: ConversationHost): ConversationHost;
 }
@@ -552,7 +554,9 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
           return filter;
         },
         ...(takeover === undefined && meeting === undefined ? {} : { wrapEngine: steered }),
-        ...(meeting === undefined ? {} : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode)) }),
+        ...(meeting === undefined
+          ? {}
+          : { policy: meetingScreeningPolicy((mode) => meeting.openingLine(mode), meeting.stance ?? 'meeting') }),
       });
 
     /** Without a live side: each outcome goes straight to the receptionist's file. */

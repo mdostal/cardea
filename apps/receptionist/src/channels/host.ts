@@ -294,6 +294,7 @@ export function createConversationHost(deps: ConversationHostDeps): HostedConver
             ...new Set([
               ...effective.questions.map(({ id }) => id),
               ...(bookingSession === undefined ? [] : BOOKING_FACTS),
+              ...(policy.factKeys ?? []),
             ]),
           ],
           acceptFact: (_key, value, said) => isStated(value, said),
