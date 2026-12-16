@@ -26,6 +26,7 @@ import { assertHomeSafe } from '../home/guards.js';
 import type { HomePath } from '../home/resolve.js';
 import { runningService } from '../home/run-file.js';
 import { redact } from '../log/redact.js';
+import { keyMayWait } from '../phone/carrier-keys.js';
 import { DEFAULT_STORAGE_ADAPTER, installStorageChoice } from '../settings/install.js';
 import { RECEPTIONIST_DB } from '../store/receptionist-store.js';
 import { containedReceptionistDir, parseSlug, type ReceptionistDir, receptionistsEntries } from '../store/slug.js';
@@ -71,6 +72,19 @@ function asText(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/** The exact command that gives a missing key at a terminal, where the wizard can ask for it. */
+function missingFix(adapter: AdapterDescriptor<string>, name: string, receptionist: string): string {
+  const where = 'it is kept in secrets.env in the Cardea home.';
+  if (adapter.capability === 'secrets' || adapter.capability === 'storage') {
+    return `Run the setup wizard for ${receptionist} and enter ${name} at the ${adapter.id} step; ${where}`;
+  }
+  // A carrier key left for later (PANT-2743) blocks every call; the phone is finished once it is given.
+  const then = keyMayWait(adapter)
+    ? ` Until it is given, ${receptionist} answers no phone calls; then finish the phone with cardea settings wizard ${receptionist} phone.`
+    : '';
+  return `Give ${name} at a terminal: cardea settings wizard ${receptionist} ${adapter.capability}; ${where}${then}`;
 }
 
 /** The findings of one adapter check and the scrubber that keeps its secret values out of any other text. */
@@ -124,7 +138,7 @@ export async function inspectAdapter(target: AdapterDoctorTarget): Promise<Adapt
           raw.push({
             level: 'fail',
             message: `${adapter.id}: required secret missing: ${spec.name}`,
-            fix: `Run the setup wizard for ${receptionist} and enter ${spec.name} at the ${adapter.id} step; it is kept in secrets.env in the Cardea home.`,
+            fix: missingFix(adapter, spec.name, receptionist),
           });
         }
       } catch (error) {

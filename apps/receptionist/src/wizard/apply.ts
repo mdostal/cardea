@@ -92,14 +92,22 @@ import {
   BLURB_KEY,
   BRAND_KEY,
   CALENDAR_CAPABILITY,
+  keysLeftForLater,
   MEMORY_CAPABILITY,
   NUMBERS_CAPABILITY,
   presetOf,
+  SECRET_LATER,
   SLUG_KEY,
   TYPE_KEY,
   TYPE_PRESETS,
 } from './steps/core.js';
-import { NUMBER_CHOICE_FIELD, type PhoneIntent, phoneIntentFrom } from './steps/phone.js';
+import {
+  NUMBER_CHOICE_FIELD,
+  PHONE_BUY_KEY,
+  PHONE_NUMBER_KEY,
+  type PhoneIntent,
+  phoneIntentFrom,
+} from './steps/phone.js';
 import { LOCAL_VOICE_RULE, LOCAL_VOICE_RULE_VERSION } from './steps/reach.js';
 import { type RecordingChoice, recordingFromAnswers } from './steps/recording.js';
 import { screeningBlock } from './steps/screening.js';
@@ -264,6 +272,8 @@ function adapterSetup(
     for (const copy of translated.copies ?? []) {
       // A value typed for this adapter itself wins over a copy.
       if (secrets.some((secret) => secret.entry === `${adapter.id}/${copy.name}`)) continue;
+      // A key left for later is copied when it is given; until then this one is missing too (PANT-2743).
+      if (input.answers[copy.from] === SECRET_LATER) continue;
       // A value typed once for another adapter and stored again under this one's own name.
       const typed = input.answers[copy.from] === SECRET_PROVIDED ? input.secrets.get(copy.from) : undefined;
       const value = typed ?? input.held?.get(copy.from);
@@ -353,6 +363,12 @@ export function planSetup(
           .filter((field) => field.kind !== 'secret')
           .map((field) => [field.name.slice(prefix.length), answers[field.name]]),
       );
+      // With the account's key left for later no number could be listed to pick from, and none is
+      // bought unseen: the number is chosen once the key is given (PANT-2743).
+      const open = answers[PHONE_NUMBER_KEY] === undefined || answers[PHONE_NUMBER_KEY] === '';
+      if (keysLeftForLater(answers, prefix) && open && answers[PHONE_BUY_KEY] !== 'first_match') {
+        numberAnswers = { ...numberAnswers, [NUMBER_CHOICE_FIELD]: 'skip' };
+      }
     }
   }
 
