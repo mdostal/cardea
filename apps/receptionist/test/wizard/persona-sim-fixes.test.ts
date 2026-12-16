@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAdapterMechanism } from '../../src/core/main.js';
 import { buildWizardPlan } from '../../src/wizard/plan.js';
-import { IDENTITY_STEP, presetOf, TYPE_STEP } from '../../src/wizard/steps/core.js';
+import { IDENTITY_STEP, presetOf, SETUP_CHOICES, TYPE_STEP } from '../../src/wizard/steps/core.js';
+import { PUBLIC_ADDRESS_STEP } from '../../src/wizard/steps/phone.js';
 import { REACH_STEP } from '../../src/wizard/steps/reach.js';
 
 const registry = createAdapterMechanism({ env: {} }).registry;
@@ -79,5 +80,22 @@ describe('persona simulation fixes (S11.20)', () => {
     for (const step of all.filter((one) => one.id.startsWith('adapters.'))) {
       expect(step.title, step.id).not.toMatch(/ adapter$/);
     }
+  });
+
+  it('f06: the public address says in plain words what it is, names the easy choice, and keeps the facts', () => {
+    const help = PUBLIC_ADDRESS_STEP.help ?? '';
+    expect(help).not.toContain('wss');
+    expect(help).not.toContain('(https');
+    expect(help).toContain('Not sure? Keep cloudflared.');
+    expect(help).toContain('The link changes at every start');
+    expect(help).toContain('There is no uptime promise');
+    expect(PUBLIC_ADDRESS_STEP.fields[0]?.label).toBe('How the carrier reaches this machine');
+    expect(PUBLIC_ADDRESS_STEP.fields[0]?.default).toBe('cloudflared');
+  });
+
+  it('f07: the character choice says what a character is and that it is optional', () => {
+    const help = SETUP_CHOICES.find((choice) => choice.id === 'character')?.help ?? '';
+    expect(help).toMatch(/^Optional\. A character gives the receptionist a name, a voice and a manner/);
+    expect(help).toContain('Skip it if you are not sure');
   });
 });
