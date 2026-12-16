@@ -50,6 +50,11 @@ export interface MeetingJoinSubjectFile {
   abilities: JoinerAbilities;
   /** The outcomes the fake platform can produce; at least `joined`. */
   outcomes: readonly JoinOutcome[];
+  /**
+   * One beat of the suite's waits. Left out, a beat is one turn of the event loop, which is all a fake
+   * platform in this process needs. A subject whose platform is a real page in a browser gives a real wait.
+   */
+  beat?(): Promise<void>;
   create(): Promise<MeetingJoinSubject>;
 }
 
@@ -66,29 +71,33 @@ export const MEETING_JOIN_CASES = Object.freeze({
 
 const MEETING_ID = 'meeting-conformance-0001';
 
-async function ticks(n = 20): Promise<void> {
-  for (let i = 0; i < n; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
-}
+/** The suite's waits, in beats of the subject's platform. */
+function waits(beat: () => Promise<void> = () => new Promise<void>((resolve) => setImmediate(resolve))) {
+  async function ticks(n = 20): Promise<void> {
+    for (let i = 0; i < n; i += 1) await beat();
+  }
 
-/** Settles `promise` within a bounded number of ticks, or fails naming what did not settle. */
-async function within<T>(promise: Promise<T>, what: string, n = 200): Promise<T> {
-  let done = false;
-  let value: T | undefined;
-  let error: { e: unknown } | undefined;
-  promise.then(
-    (v) => {
-      done = true;
-      value = v;
-    },
-    (e) => {
-      done = true;
-      error = { e };
-    },
-  );
-  for (let i = 0; i < n && !done; i += 1) await ticks(1);
-  if (!done) throw new Error(`${what} did not settle`);
-  if (error) throw error.e;
-  return value as T;
+  /** Settles `promise` within a bounded number of ticks, or fails naming what did not settle. */
+  async function within<T>(promise: Promise<T>, what: string, n = 200): Promise<T> {
+    let done = false;
+    let value: T | undefined;
+    let error: { e: unknown } | undefined;
+    promise.then(
+      (v) => {
+        done = true;
+        value = v;
+      },
+      (e) => {
+        done = true;
+        error = { e };
+      },
+    );
+    for (let i = 0; i < n && !done; i += 1) await ticks(1);
+    if (!done) throw new Error(`${what} did not settle`);
+    if (error) throw error.e;
+    return value as T;
+  }
+  return { ticks, within };
 }
 
 function request(subject: MeetingJoinSubject, signal = new AbortController().signal, onWaiting = () => {}) {
@@ -102,6 +111,7 @@ function checkResult(h: Harness<typeof expect>, result: JoinResult): void {
 }
 
 export function meetingJoinConformance(file: MeetingJoinSubjectFile, h: Harness<typeof expect>): void {
+  const { ticks, within } = waits(file.beat ? () => (file.beat as () => Promise<void>)() : undefined);
   const run = defineConformance('meeting join', (adapter, hh: Harness<typeof expect>) => {
     const subject = async () => (await adapter()) as MeetingJoinSubject;
 
