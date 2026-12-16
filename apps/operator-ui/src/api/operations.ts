@@ -386,6 +386,27 @@ export interface CallReviewRow {
   updated_at: string;
 }
 
+export interface ContactLevelSummary {
+  id: string;
+  name: string;
+  kind: 'sayable' | 'judgement' | 'private';
+  count: number;
+}
+
+export interface ContactLevelRow {
+  contact_key: string;
+  level: string;
+  handover_id: string | null;
+  handover_source: string | null;
+  handover_status: 'waiting' | 'handed_back' | null;
+  updated_at: string;
+}
+
+export interface ContactLevelsListOutput {
+  levels: ContactLevelSummary[];
+  contacts: ContactLevelRow[];
+}
+
 export interface Operations {
   'character.gallery': {
     input: { slug: string; image?: string };
@@ -534,6 +555,7 @@ export interface Operations {
   'contacts.card.show': { input: ContactCardRef; output: ContactCardShowOutput };
   'contacts.card.set': { input: ContactCardSetInput; output: ContactCardSetOutput };
   'contacts.card.remove': { input: ContactCardRemoveInput; output: ContactCardRemoveOutput };
+  'contacts.levels.list': { input: { slug: string; level?: string }; output: ContactLevelsListOutput };
 }
 
 /**

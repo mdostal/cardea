@@ -9,6 +9,7 @@ const LABELS = [
   'Live',
   'Calls',
   'Contacts',
+  'Levels',
   'Messages',
   'Waiting replies',
   'LinkedIn',

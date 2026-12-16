@@ -4,6 +4,7 @@ import { Approvals } from '../screens/Approvals';
 import { CallsScreen } from '../screens/Calls';
 import { Character } from '../screens/Character';
 import { ContactCardScreen } from '../screens/ContactCard';
+import { Levels } from '../screens/Levels';
 import { LinkedIn } from '../screens/LinkedIn';
 import { LivePanel } from '../screens/LivePanel';
 import { Meetings } from '../screens/Meetings';
@@ -27,6 +28,7 @@ export const routes: readonly ScreenRoute[] = [
   { path: '/live', label: 'Live', screen: <LivePanel /> },
   { path: '/calls', pattern: '/calls/:id?', label: 'Calls', screen: <CallsScreen /> },
   { path: '/contacts', pattern: '/contacts/:contactId?', label: 'Contacts', screen: <ContactCardScreen /> },
+  { path: '/levels', label: 'Levels', screen: <Levels /> },
   { path: '/messages', label: 'Messages', screen: <Messages /> },
   { path: '/replies', label: 'Waiting replies', screen: <WaitingReplies /> },
   { path: '/linkedin', label: 'LinkedIn', screen: <LinkedIn /> },
