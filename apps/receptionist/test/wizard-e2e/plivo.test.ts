@@ -185,10 +185,8 @@ it('buys in setup, binds at startup, answers, streams a conversation and forward
     expect((await post('confirm', true, { ...operatorLeg, To: FORWARD_NUMBER.slice(1) })).body).toContain(whisper);
     expect((await post('confirm', true, { ...operatorLeg, To: '14155550198' })).body).toContain(whisper);
     expect((await post('confirm', false, operatorLeg)).status).toBe(403);
-    // The answered leg of a forwarding test call only waits and hangs up.
-    expect((await post('test', true, { CallUUID: randomUUID(), From: number, To: '12025550142' })).body).toBe(
-      '<Response><Wait length="3"/><Hangup/></Response>',
-    );
+    // Cardea places no forwarding test call (J3.50), so there is no answered leg to serve.
+    expect((await post('test', true, { CallUUID: randomUUID(), From: number, To: '12025550142' })).status).toBe(404);
     expect((await post('result', true, { DialStatus: 'completed' })).status).toBe(200);
     transport.close();
   } finally {

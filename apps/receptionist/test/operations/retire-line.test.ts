@@ -1,6 +1,7 @@
 // S11.15 (s11-one-phone): an old line is retired only after its test passed. Retiring a line that
 // has not been proven is refused, and the refusal names the test to run. Through the operator API,
-// over a fake install and a fake carrier; no network.
+// over a fake install; the operator's forwarded test call is recorded as the running service records
+// it. No network.
 import type { Response as InjectResponse } from 'light-my-request';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
@@ -11,16 +12,17 @@ import type { ExistingNumberServices } from '../../src/operations/types.js';
 import { recordForwardArrival } from '../../src/phone/existing-numbers.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
+import { slug as toSlug } from '../store/fixtures.js';
 import { type FakeInstall, fakeInstall, NO_PHONE, SLUG } from '../support/fake-providers.js';
 import { FAKE_NUMBER } from '../support/fake-relay.js';
 
 // Fictional numbers only.
 const OLD_LINE = '+12025550142';
+const OPERATOR_PHONE = '+14155550122';
 const VERIFY = `cardea numbers existing verify ${SLUG} ${OLD_LINE}`;
 
 describe('retiring an old line (S11.15)', () => {
   let h: FakeInstall;
-  let forwarding: boolean;
   let owned: boolean;
   let post: (op: string, payload: Record<string, unknown>) => Promise<InjectResponse>;
   let close: () => Promise<void>;
@@ -28,22 +30,9 @@ describe('retiring an old line (S11.15)', () => {
   beforeEach(async () => {
     h = fakeInstall();
     expect((await h.run(['init', '--answers', h.answersFile(NO_PHONE)])).err).toBe('');
-    forwarding = false;
     owned = false;
-    // A fake carrier: the test call comes back only while the old line forwards.
     const existingNumbers: ExistingNumberServices = {
       line: async () => ({ adapterId: 'numbers.plivo', e164: FAKE_NUMBER }),
-      async placeTestCall(home, slug) {
-        if (forwarding) {
-          const file = await openReceptionistFile(home, slug);
-          try {
-            await recordForwardArrival(file.store);
-          } finally {
-            await file.close();
-          }
-        }
-        return { ok: true };
-      },
       carrierOwns: async () => owned,
     };
     const deps = { home: h.home, services: { ...h.services, existingNumbers } };
@@ -66,6 +55,18 @@ describe('retiring an old line (S11.15)', () => {
     await h.close();
   });
 
+  /** Opens the test, then the operator's call comes back through the forwarded old line. */
+  const passTest = async () => {
+    const open = await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE, from: OPERATOR_PHONE });
+    expect(open.json().data).toMatchObject({ result: 'waiting' });
+    const file = await openReceptionistFile(h.home, toSlug(SLUG));
+    try {
+      expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE, forwardedFrom: OLD_LINE })).toBe(true);
+    } finally {
+      await file.close();
+    }
+  };
+
   const state = async () => (await post('numbers.existing.list', { slug: SLUG })).json().data.numbers[0]?.state;
 
   it('refuses to retire a line that was never tested, naming the test to run', async () => {
@@ -78,12 +79,14 @@ describe('retiring an old line (S11.15)', () => {
   });
 
   it('allows it once the forwarding test passes', async () => {
-    // A failed test leaving the line pending is covered in test/phone/existing-numbers.test.ts,
-    // where the 45 s wait can be shortened; here the old line forwards from the start.
+    // A test that runs out leaving the line pending is covered in test/phone/existing-numbers.test.ts,
+    // where the clock can be moved; here the old line forwards from the start.
     await post('numbers.existing.add', { slug: SLUG, number: OLD_LINE, carrier: 'gsm' });
-    forwarding = true;
-    const passed = await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE });
-    expect(passed.json().data).toMatchObject({ result: 'reached', line: { state: 'forward_verified' } });
+    // An open test is not a passing one.
+    await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE, from: OPERATOR_PHONE });
+    expect((await post('numbers.existing.retire', { slug: SLUG, number: OLD_LINE })).body).toContain(VERIFY);
+    await passTest();
+    expect(await state()).toBe('forward_verified');
 
     const retired = await post('numbers.existing.retire', { slug: SLUG, number: OLD_LINE });
     expect(retired.statusCode).toBe(200);
@@ -109,9 +112,8 @@ describe('retiring an old line (S11.15)', () => {
 
   it('a retired line added again must be proven again before it can be retired', async () => {
     await post('numbers.existing.add', { slug: SLUG, number: OLD_LINE });
-    forwarding = true;
-    await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE });
-    await post('numbers.existing.retire', { slug: SLUG, number: OLD_LINE });
+    await passTest();
+    expect((await post('numbers.existing.retire', { slug: SLUG, number: OLD_LINE })).statusCode).toBe(200);
     await post('numbers.existing.add', { slug: SLUG, number: OLD_LINE });
     expect(await state()).toBe('forward_pending');
     const refused = await post('numbers.existing.retire', { slug: SLUG, number: OLD_LINE });

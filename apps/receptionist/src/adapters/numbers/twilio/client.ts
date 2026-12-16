@@ -1,7 +1,7 @@
 // The Twilio numbers client (s1-numbers-twilio): the carrier's API for numbers, through `twilio`. The
 // recorder (src/recording) and the dial-in join (channel/phone-twilio/meeting-dial.ts) make their own few
 // requests; the rest of the phone channel uses the package's signature and TwiML helpers, which make none.
-// It narrows the SDK to the eight calls the numbers adapter needs, returns plain records, and turns every SDK failure into a
+// It narrows the SDK to the six calls the numbers adapter needs, returns plain records, and turns every SDK failure into a
 // `NumbersError` whose message Cardea writes itself, so neither the account SID nor the auth token can
 // reach a message, a log line or an error's `cause`.
 //
@@ -10,7 +10,6 @@
 //   available local  availablePhoneNumbers(cc).local.list({ voiceEnabled }) GET .../AvailablePhoneNumbers/{cc}/Local.json
 //   pricing          pricing.v1.phoneNumbers.countries(cc).fetch()        GET pricing.twilio.com/v1/PhoneNumbers/Countries/{cc}
 //   incoming numbers incomingPhoneNumbers.create / list / (sid).fetch / (sid).update
-//   test call        calls.create({ from, to, twiml })                    POST /2010-04-01/Accounts/{sid}/Calls.json
 // The SDK takes an `httpClient` option (an object with `request(opts)` resolving `{ statusCode, body }`);
 // tests pass the fake in test/support/fake-twilio-http.ts, so no test reaches the network.
 
@@ -77,15 +76,7 @@ export interface TwilioNumbersClient {
     sid: string,
     u: { voiceUrl: string; voiceMethod: 'POST'; statusCallback?: string; statusCallbackMethod?: 'POST' },
   ): Promise<TwilioIncomingRecord>;
-  /**
-   * Places a short call from an owned number to `to` whose answered leg waits and hangs up
-   * (s11-one-phone forwarding test). The TwiML is inline, so no public route is needed.
-   */
-  createTestCall(from: string, to: string): Promise<void>;
 }
-
-/** What the answered leg of a forwarding test call does: nothing but wait, then hang up. */
-export const TEST_CALL_TWIML = '<Response><Pause length="3"/><Hangup/></Response>';
 
 export interface TwilioClientOptions {
   accountSid: Secret;
@@ -227,10 +218,5 @@ export function createTwilioClient(opts: TwilioClientOptions): TwilioNumbersClie
 
     updateIncoming: (numberSid, u) =>
       call('bind', async () => incoming(await sdk.incomingPhoneNumbers(numberSid).update(u))),
-
-    createTestCall: (from, to) =>
-      call('test call', async () => {
-        await sdk.calls.create({ from, to, twiml: TEST_CALL_TWIML, timeLimit: 30, timeout: 40 });
-      }),
   };
 }

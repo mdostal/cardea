@@ -210,8 +210,14 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'numbers.existing.verify': {
-    input: { slug: 'studio', number: '+14155550111' },
-    output: { receptionist: 'studio', line: EXISTING_LINE, result: 'reached', detail: 'Forwarding works.', next: [] },
+    input: { slug: 'studio', number: '+14155550111', from: '+14155550122' },
+    output: {
+      receptionist: 'studio',
+      line: { ...EXISTING_LINE, state: 'forward_pending', last_test_result: null, verified_by: null },
+      result: 'waiting',
+      detail: 'The forwarding test for +14155550111 is open for 3 minutes.',
+      next: ['Now call +14155550111 from +14155550122.'],
+    },
   },
   'numbers.existing.retire': {
     input: { slug: 'studio', number: '+14155550111' },

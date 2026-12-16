@@ -135,9 +135,6 @@ export function plivoChannel(
     if (!params) return refused;
     const route = req.pathSuffix;
     const hook = (suffix: string) => escapeXml(base + publicRoutePath('http', req.routeId, suffix));
-    // The answered leg of a forwarding test call (s11-one-phone): it only waits and hangs up. Arrival is
-    // recorded by the forwarded leg reaching `voice`, never by this leg.
-    if (route === 'test') return xml('<Wait length="3"/><Hangup/>');
     if (route === 'confirm') {
       // The operator's leg answered: the whisper names the caller and their reason (s11-one-phone).
       // Plivo's confirmKey is the only way in; nothing the caller said is a key or an instruction.
@@ -191,10 +188,13 @@ export function plivoChannel(
     if (current || full(self)) return busy;
     if (!settings.numberE164 || international(params.get('To')) !== settings.numberE164) return refused;
     const from = international(params.get('From'));
-    // The forwarding test call of an old line, back at its own number (s11-one-phone).
-    if (from === settings.numberE164 && wiring.forwardTestArrived !== undefined) {
-      if (await wiring.forwardTestArrived().catch(() => false))
-        return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
+    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    if (wiring.forwardTestArrived !== undefined) {
+      const forwardedFrom = params.get('ForwardedFrom');
+      const test = await wiring
+        .forwardTestArrived({ from, ...(forwardedFrom ? { forwardedFrom: international(forwardedFrom) } : {}) })
+        .catch(() => false);
+      if (test) return xml(`<Speak>${FORWARD_TEST_LINE}</Speak><Hangup/>`);
     }
     const now = wiring.clock.now();
     for (const [key, m] of menus) if (m.expires <= now) menus.delete(key);
@@ -328,7 +328,7 @@ export function plivoChannel(
     } = {
     traits: { kind: 'live', features: ['audio', 'dtmf'] },
     routeHandlers: {
-      http: { voice: http, menu: http, action: http, result: http, confirm: http, test: http },
+      http: { voice: http, menu: http, action: http, result: http, confirm: http },
       ws: { media: signedMedia },
     },
     activeCalls: () => calls.size,

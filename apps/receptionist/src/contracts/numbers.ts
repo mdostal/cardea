@@ -43,11 +43,6 @@ export interface NumbersAdapter {
   buy(offerId: string, confirm: PurchaseConfirmation): Promise<OwnedNumber>;
   list(): Promise<OwnedNumber[]>;
   bind(numberId: string, b: { voiceUrl: string; statusUrl?: string }): Promise<void>;
-  /**
-   * Places a forwarding test call from an owned number to `to`; the answered leg fetches `answerUrl`
-   * (s11-one-phone). Carriers without it leave it out and the test reports why.
-   */
-  placeTestCall?(from: string, to: string, answerUrl: string): Promise<void>;
 }
 
 /**

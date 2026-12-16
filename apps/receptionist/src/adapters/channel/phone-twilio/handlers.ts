@@ -82,7 +82,7 @@ export const PHONE_ROUTES = Object.freeze({
 export const ACCEPT_DIGIT = JOIN_KEY;
 
 /** What the operator hears before a forwarded call is connected. Fixed: nothing the caller said is in it. */
-/** What the receptionist says to its own forwarding test call before hanging up. */
+/** What the receptionist says to the operator's forwarding test call before hanging up. */
 export const FORWARD_TEST_LINE = 'Forwarding test received. Goodbye.';
 
 /** Spoken when the carrier reports that the relay session failed. */
@@ -188,11 +188,11 @@ export interface PhoneCallDeps {
    */
   recordingAnnouncement?(): Promise<string | undefined>;
   /**
-   * A call came in from the receptionist's own number: a forwarding test call came back through an
-   * old line (s11-one-phone). Records it; resolves whether a test was waiting. Absent, such a call
-   * is screened like any other.
+   * Whether this call is the operator's forwarding test of an old line coming back through it
+   * (s11-one-phone): `from` is the caller, `forwardedFrom` the number that forwarded it when the
+   * carrier says. Records it and resolves true only then; any other call is screened as usual.
    */
-  forwardTestArrived?(): Promise<boolean>;
+  forwardTestArrived?(call: { from: string | undefined; forwardedFrom?: string | undefined }): Promise<boolean>;
   runtime: CarrierSpeechRuntime;
   /** The conversation host, once the channel runs. */
   host(): ConversationHost | undefined;
@@ -480,11 +480,15 @@ export function createPhoneCalls(deps: PhoneCallDeps): PhoneCalls {
     if (known?.phase === 'answered' && known.replay?.suffix === PHONE_ROUTES.voice) return xml(known.replay.body);
     if (known !== undefined) return xml(busyAndHangup());
 
-    // The forwarding test call of an old line, back at its own number (s11-one-phone).
-    const from = formValue(auth.params, 'From');
-    if (deps.forwardTestArrived !== undefined && settings.numberE164 !== undefined && from === settings.numberE164) {
-      const waiting = await deps.forwardTestArrived().catch(() => false);
-      if (waiting) return xml(sayAndHangup(FORWARD_TEST_LINE));
+    // The operator's forwarding test of an old line, come back through it (s11-one-phone).
+    if (deps.forwardTestArrived !== undefined) {
+      const test = await deps
+        .forwardTestArrived({
+          from: formValue(auth.params, 'From'),
+          forwardedFrom: formValue(auth.params, 'ForwardedFrom'),
+        })
+        .catch(() => false);
+      if (test) return xml(sayAndHangup(FORWARD_TEST_LINE));
     }
 
     const caller = phoneContact({

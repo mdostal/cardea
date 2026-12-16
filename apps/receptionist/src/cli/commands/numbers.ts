@@ -53,7 +53,17 @@ export function registerCommands(program: Command): void {
       { flags: '--how <how>', field: 'how', description: 'forward (default) or port' },
     ],
   });
-  registerOperationCommand(existing, existingNumbersVerifyOperation, { name: 'verify', arguments: [slugArg, oldLine] });
+  registerOperationCommand(existing, existingNumbersVerifyOperation, {
+    name: 'verify',
+    arguments: [slugArg, oldLine],
+    options: [
+      {
+        flags: '--from <number>',
+        field: 'from',
+        description: 'the phone you will call the old number from, in international form',
+      },
+    ],
+  });
   registerOperationCommand(existing, existingNumbersRetireOperation, { name: 'retire', arguments: [slugArg, oldLine] });
 
   const tunnel = program.command('tunnel').description('How callers reach this install.');

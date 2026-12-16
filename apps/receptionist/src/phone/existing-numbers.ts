@@ -1,7 +1,8 @@
 // The operator's existing numbers (s11-one-phone, D74). Each old line is either forwarded to the
-// receptionist's number or ported to its carrier. A forward counts only once a test call placed to
-// the old number has come back to the receptionist; a line is retired only after that. Retiring is
-// the operator's own act: Cardea never cancels service at another carrier.
+// receptionist's number or ported to its carrier. A forward counts only once a test call to the old
+// number has come back to the receptionist; a line is retired only after that. The test call is the
+// operator's, from a phone they name: Cardea places no call for it (J3.50). Retiring is the operator's
+// own act: Cardea never cancels service at another carrier.
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store/sqlite.js';
 
@@ -12,7 +13,7 @@ export type ExistingNumberState = (typeof EXISTING_NUMBER_STATES)[number];
 export const OLD_LINE_KINDS = ['gsm', 'verizon', 'voip', 'other'] as const;
 export type OldLineKind = (typeof OLD_LINE_KINDS)[number];
 
-export const TEST_RESULTS = ['reached', 'not_reached', 'call_failed'] as const;
+export const TEST_RESULTS = ['reached', 'not_reached'] as const;
 export type TestResult = (typeof TEST_RESULTS)[number];
 
 export interface ExistingNumber {
@@ -30,12 +31,11 @@ export interface ExistingNumber {
 
 interface Row extends ExistingNumber {
   test_started_at: string | null;
-  test_arrived_at: string | null;
+  test_from: string | null;
 }
 
-/** How long a forwarding test waits for the call to come back, and how long an arrival counts. */
-export const TEST_WAIT_MS = 45_000;
-const TEST_POLL_MS = 1_000;
+/** How long a forwarding test stays open for the operator's call to come back. */
+export const TEST_WAIT_MS = 180_000;
 
 const present = (row: Row): ExistingNumber => ({
   id: row.id,
@@ -51,7 +51,8 @@ const present = (row: Row): ExistingNumber => ({
 });
 
 /** The command that proves a line's forward, named in every refusal and failed test. */
-export const verifyCommand = (slug: string, e164: string) => `cardea numbers existing verify ${slug} ${e164}`;
+export const verifyCommand = (slug: string, e164: string) =>
+  `cardea numbers existing verify ${slug} ${e164} --from <the phone you will call from>`;
 
 /** Why an existing-numbers change was refused; the message names the next step. */
 export class ExistingNumberRefusal extends Error {
@@ -73,12 +74,18 @@ async function mustRow(store: Store, e164: string): Promise<Row> {
   return found;
 }
 
-export async function listExistingNumbers(store: Store): Promise<ExistingNumber[]> {
+export async function listExistingNumbers(store: Store, now: Date = new Date()): Promise<ExistingNumber[]> {
+  await settleExpired(store, now);
   const rows = await store.all<Row>('SELECT * FROM existing_numbers ORDER BY created_at, e164');
   return rows.map(present);
 }
 
-export async function showExistingNumber(store: Store, e164: string): Promise<ExistingNumber | undefined> {
+export async function showExistingNumber(
+  store: Store,
+  e164: string,
+  now: Date = new Date(),
+): Promise<ExistingNumber | undefined> {
+  await settleExpired(store, now);
   const found = await row(store, e164);
   return found === undefined ? undefined : present(found);
 }
@@ -192,52 +199,95 @@ export async function startPort(store: Store, e164: string, now = new Date().toI
   if (found.state === 'retired' || found.state === 'ported') {
     throw new ExistingNumberRefusal(`${e164} is already ${found.state}; there is nothing to port.`);
   }
-  await store.run("UPDATE existing_numbers SET state = 'porting', updated_at = ? WHERE id = ?", [now, found.id]);
+  await store.run(
+    "UPDATE existing_numbers SET state = 'porting', test_started_at = NULL, test_from = NULL, updated_at = ? WHERE id = ?",
+    [now, found.id],
+  );
   return present(await mustRow(store, e164));
 }
 
+/** The last ten digits, so a national `ForwardedFrom` still matches an E.164 old line. */
+function sameLine(a: string, b: string): boolean {
+  const da = a.replace(/\D/g, '');
+  const db = b.replace(/\D/g, '');
+  if (da === '' || db === '') return false;
+  return da === db || (da.length >= 10 && db.length >= 10 && da.slice(-10) === db.slice(-10));
+}
+
 /**
- * A call arrived at the receptionist's number from its own number: the forwarding test call came
- * back through an old line. Marks the newest test still waiting. Returns whether one was waiting.
+ * Closes tests whose window ran out with no arrival: each is a failed test, and the line goes back
+ * to forward-pending. Run before every read or change, so a list shows how the last test ended.
  */
-export async function recordForwardArrival(store: Store, now: Date = new Date()): Promise<boolean> {
-  const since = new Date(now.getTime() - TEST_WAIT_MS * 2).toISOString();
-  const waiting = await store.get<{ id: string }>(
-    `SELECT id FROM existing_numbers
-     WHERE test_started_at IS NOT NULL AND test_arrived_at IS NULL AND test_started_at >= ?
-     ORDER BY test_started_at DESC LIMIT 1`,
-    [since],
+async function settleExpired(store: Store, now: Date): Promise<void> {
+  const cutoff = new Date(now.getTime() - TEST_WAIT_MS).toISOString();
+  const at = now.toISOString();
+  await store.run(
+    `UPDATE existing_numbers
+     SET state = 'forward_pending', verified_by = NULL, last_test_at = ?, last_test_result = 'not_reached',
+         test_started_at = NULL, test_from = NULL, updated_at = ?
+     WHERE test_started_at IS NOT NULL AND test_started_at < ? AND state IN ('forward_pending', 'forward_verified')`,
+    [at, at, cutoff],
   );
-  if (waiting === undefined) return false;
-  await store.run('UPDATE existing_numbers SET test_arrived_at = ? WHERE id = ?', [now.toISOString(), waiting.id]);
+}
+
+/**
+ * A call came in to the receptionist's number. It is the forwarding test of an old line when a test
+ * is open, the call is from the phone the operator named for it and, where the carrier reports the
+ * number that forwarded it, that number is the old line. Then the line is forward-verified and the
+ * test closed. Returns whether the call was a test call; any other call is screened as usual.
+ */
+export async function recordForwardArrival(
+  store: Store,
+  call: { from: string | undefined; forwardedFrom?: string | undefined },
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (call.from === undefined || call.from === '') return false;
+  // Read-only unless a test is open: every inbound call passes here.
+  const open = await store.get<Row>(
+    `SELECT * FROM existing_numbers WHERE test_started_at IS NOT NULL AND test_started_at >= ?
+     ORDER BY test_started_at DESC LIMIT 1`,
+    [new Date(now.getTime() - TEST_WAIT_MS).toISOString()],
+  );
+  if (open?.test_from == null || !sameLine(open.test_from, call.from)) return false;
+  if (call.forwardedFrom !== undefined && call.forwardedFrom !== '' && !sameLine(call.forwardedFrom, open.e164)) {
+    return false;
+  }
+  const at = now.toISOString();
+  await store.run(
+    `UPDATE existing_numbers
+     SET state = 'forward_verified', verified_by = 'forward', last_test_at = ?, last_test_result = 'reached',
+         test_started_at = NULL, test_from = NULL, updated_at = ?
+     WHERE id = ?`,
+    [at, at, open.id],
+  );
   return true;
 }
 
 export interface ForwardTestDeps {
-  /** Places the test call from the receptionist's number to the old line. */
-  placeTestCall(to: string): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** The phone the operator will call the old line from; required to test a forward. */
+  from?: string | undefined;
+  /** The receptionist's own number, which the old line forwards to. */
+  own?: string | undefined;
   /** Whether the receptionist's carrier account now owns the number (a finished port). */
   carrierOwns?(e164: string): Promise<boolean>;
   now?(): Date;
-  sleep?(ms: number): Promise<void>;
-  waitMs?: number;
 }
 
 export interface ForwardTestOutcome {
   number: ExistingNumber;
-  result: TestResult | 'port_complete' | 'port_pending';
+  result: 'waiting' | 'port_complete' | 'port_pending';
   /** What happened, in a sentence. */
   detail: string;
   /** What to do next; empty when nothing is left to do. */
   next: string[];
 }
 
-const sleeper = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 /**
- * Proves a line: a test call to the old number must come back to the receptionist. Only then is the
- * line forward-verified; a failed test leaves (or puts) it back to forward-pending with the next step.
- * A line being ported is proven instead by the carrier account owning the number.
+ * Proves a line. Cardea places no call for it (J3.50: the meeting dial-in is its only outbound call):
+ * this opens a test window, and the operator calls the old number from the phone they named. When
+ * that call comes back to the receptionist through the forward, the service marks the line
+ * forward-verified (`recordForwardArrival`); a window that runs out leaves it forward-pending with a
+ * failed test. A line being ported is proven instead by the carrier account owning the number.
  */
 export async function verifyExistingNumber(
   store: Store,
@@ -246,7 +296,7 @@ export async function verifyExistingNumber(
   deps: ForwardTestDeps,
 ): Promise<ForwardTestOutcome> {
   const now = deps.now ?? (() => new Date());
-  const sleep = deps.sleep ?? sleeper;
+  await settleExpired(store, now());
   const found = await mustRow(store, e164);
   if (found.state === 'retired') {
     throw new ExistingNumberRefusal(`${e164} is retired; add it again to forward it.`);
@@ -278,68 +328,48 @@ export async function verifyExistingNumber(
     };
   }
 
-  // One test at a time: an arrival is credited to the test still waiting, so a second one running at
-  // the same time could be credited to the wrong line. A test older than the arrival window is stale
-  // (its run ended without clearing it) and does not block.
+  if (deps.own === undefined) {
+    throw new ExistingNumberRefusal(
+      `${slug} has no number of its own yet, so nothing can be forwarded to it. Run cardea settings wizard ${slug} phone first.`,
+    );
+  }
+  if (deps.from === undefined) {
+    throw new ExistingNumberRefusal(
+      `Name the phone you will call ${e164} from, so the test call can be told apart: ${verifyCommand(slug, e164)}`,
+    );
+  }
+  if (sameLine(deps.from, e164) || sameLine(deps.from, deps.own)) {
+    throw new ExistingNumberRefusal(
+      `Call from another phone: not from ${e164} itself and not from the receptionist's number. ${verifyCommand(slug, e164)}`,
+    );
+  }
+
+  // One test at a time: an arrival is credited to the open test, so a second one open at the same time
+  // could be credited to the wrong line. Running verify again for the same line restarts its window.
   const startedAt = now().toISOString();
-  const stale = new Date(Date.parse(startedAt) - TEST_WAIT_MS * 2).toISOString();
   const claimed = await store.run(
-    `UPDATE existing_numbers SET test_started_at = ?, test_arrived_at = NULL, updated_at = ?
+    `UPDATE existing_numbers SET test_started_at = ?, test_from = ?, updated_at = ?
      WHERE id = ? AND NOT EXISTS (
-       SELECT 1 FROM existing_numbers WHERE test_started_at IS NOT NULL AND test_arrived_at IS NULL AND test_started_at >= ?
+       SELECT 1 FROM existing_numbers WHERE test_started_at IS NOT NULL AND id != ?
      )`,
-    [startedAt, startedAt, found.id, stale],
+    [startedAt, deps.from, startedAt, found.id, found.id],
   );
   if (claimed.changes === 0) {
     throw new ExistingNumberRefusal(
-      `Another forwarding test is still running for this receptionist. Wait for it to finish, then run: ${verifyCommand(slug, e164)}`,
+      `Another forwarding test is still open for this receptionist. Wait for it to finish, then run: ${verifyCommand(slug, e164)}`,
     );
   }
-  const finish = async (result: TestResult, detail: string, next: string[]): Promise<ForwardTestOutcome> => {
-    const at = now().toISOString();
-    const state: ExistingNumberState = result === 'reached' ? 'forward_verified' : 'forward_pending';
-    await store.run(
-      `UPDATE existing_numbers
-       SET state = ?, verified_by = ?, last_test_at = ?, last_test_result = ?, test_started_at = NULL, updated_at = ?
-       WHERE id = ?`,
-      [state, result === 'reached' ? 'forward' : null, at, result, at, found.id],
-    );
-    return { number: present(await mustRow(store, e164)), result, detail, next };
-  };
-
-  let placed: Awaited<ReturnType<ForwardTestDeps['placeTestCall']>>;
-  try {
-    placed = await deps.placeTestCall(e164);
-  } catch {
-    placed = { ok: false, reason: 'the carrier did not accept the call' };
-  }
-  if (!placed.ok) {
-    return finish('call_failed', `The test call to ${e164} could not be placed: ${placed.reason}.`, [
-      `Check that the receptionist's number is bound (cardea numbers bind ${slug}) and the carrier account has credit.`,
-      `Then run: ${verifyCommand(slug, e164)}`,
-    ]);
-  }
-
-  const waitMs = deps.waitMs ?? TEST_WAIT_MS;
-  const deadline = Date.parse(startedAt) + waitMs;
-  const polls = Math.ceil(waitMs / TEST_POLL_MS) + 1;
-  for (let poll = 0; ; poll += 1) {
-    const current = await row(store, e164);
-    if (current?.test_arrived_at) {
-      return finish('reached', `The test call to ${e164} reached the receptionist.`, []);
-    }
-    if (now().getTime() >= deadline || poll >= polls) break;
-    await sleep(Math.min(TEST_POLL_MS, waitMs));
-  }
-  return finish(
-    'not_reached',
-    `The test call to ${e164} did not reach the receptionist within ${Math.round(waitMs / 1000)} seconds.`,
-    [
-      "Turn on unconditional forwarding at the old line (not only when busy or unanswered) to the receptionist's number.",
-      "Make sure the receptionist's service is running (cardea start) so it can answer the test call.",
-      `Then run: ${verifyCommand(slug, e164)}`,
+  const minutes = Math.round(TEST_WAIT_MS / 60_000);
+  return {
+    number: present(await mustRow(store, e164)),
+    result: 'waiting',
+    detail: `The forwarding test for ${e164} is open for ${minutes} minutes.`,
+    next: [
+      `Now call ${e164} from ${deps.from}. Keep the receptionist running (cardea start) so it can answer.`,
+      'If the forward works, the receptionist says "Forwarding test received" and hangs up; the line is then forward-verified.',
+      `See the result with: cardea numbers existing list ${slug}`,
     ],
-  );
+  };
 }
 
 /**
@@ -352,6 +382,7 @@ export async function retireExistingNumber(
   e164: string,
   now = new Date().toISOString(),
 ): Promise<ExistingNumber> {
+  await settleExpired(store, new Date(now));
   const found = await mustRow(store, e164);
   if (found.state === 'retired') return present(found);
   if (found.state !== 'forward_verified' && found.state !== 'ported') {
@@ -363,6 +394,9 @@ export async function retireExistingNumber(
       `${why}, so it cannot be retired yet. Run the test first: ${verifyCommand(slug, e164)}`,
     );
   }
-  await store.run("UPDATE existing_numbers SET state = 'retired', updated_at = ? WHERE id = ?", [now, found.id]);
+  await store.run(
+    "UPDATE existing_numbers SET state = 'retired', test_started_at = NULL, test_from = NULL, updated_at = ? WHERE id = ?",
+    [now, found.id],
+  );
   return present(await mustRow(store, e164));
 }

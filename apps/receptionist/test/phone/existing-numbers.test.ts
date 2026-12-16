@@ -1,7 +1,8 @@
-// S11.12 (s11-one-phone): an old line becomes forward-verified only when the test call placed to it
-// comes back to the receptionist. The fake carrier "forwards" a line by delivering the test call to
-// the receptionist's phone channel, which records the arrival as the running service does. No
-// network: the carrier, the channel and the clock are the repo's fakes.
+// S11.12 (s11-one-phone): an old line becomes forward-verified only when the test call to it comes
+// back to the receptionist. Cardea places no call for the test (J3.50: its only outbound call is the
+// meeting dial-in): verify opens a test window, the operator calls the old line from the phone they
+// named, and the receptionist's phone channel tells that forwarded call apart. No network: the
+// carrier, the channel and the clock are the repo's fakes.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FORWARD_TEST_LINE } from '../../src/adapters/channel/phone-twilio/handlers.js';
 import { createApiPlugin } from '../../src/control/api/plugin.js';
@@ -12,16 +13,15 @@ import type { ExistingNumberServices } from '../../src/operations/types.js';
 import {
   addExistingNumber,
   ExistingNumberRefusal,
-  type ForwardTestDeps,
   forwardingSteps,
   listExistingNumbers,
   recordForwardArrival,
   startPort,
+  TEST_WAIT_MS,
   verifyCommand,
   verifyExistingNumber,
 } from '../../src/phone/existing-numbers.js';
 import { openReceptionistFile } from '../../src/store/receptionist-store.js';
-import type { Store } from '../../src/store/sqlite.js';
 import { phoneRig } from '../adapters/phone/helpers.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { slug as toSlug } from '../store/fixtures.js';
@@ -32,35 +32,18 @@ import { FAKE_NUMBER } from '../support/fake-relay.js';
 // Fictional numbers only (555-01xx and the UK drama range).
 const OLD_LINE = '+12025550142';
 const OTHER_LINE = '+442079460999';
+const OPERATOR_PHONE = '+14155550122';
+const STRANGER = '+14155550177';
 
-/** A carrier double: it forwards only the lines switched on, back to the receptionist's number. */
-function fakeCarrier(store: Store, arrive: (store: Store) => Promise<boolean> = (s) => recordForwardArrival(s)) {
-  const forwarded = new Set<string>();
-  const placed: string[] = [];
-  let failing = false;
-  const deps: ForwardTestDeps = {
-    async placeTestCall(to) {
-      placed.push(to);
-      if (failing) return { ok: false, reason: 'the carrier refused the call' };
-      if (forwarded.has(to)) await arrive(store);
-      return { ok: true };
-    },
-    sleep: async () => {},
-    waitMs: 3,
-  };
-  return {
-    deps,
-    placed,
-    forward: (e164: string) => forwarded.add(e164),
-    fail: () => {
-      failing = true;
-    },
-  };
-}
+const T0 = new Date('2026-12-14T10:00:00.000Z');
+const at = (ms: number) => new Date(T0.getTime() + ms);
+const test = (now = T0) => ({ from: OPERATOR_PHONE, own: FAKE_NUMBER, now: () => now });
 
 describe('existing numbers (S11.12)', () => {
   let h: FakeInstall;
   let file: Awaited<ReturnType<typeof openReceptionistFile>>;
+  const states = async (now = T0) =>
+    Object.fromEntries((await listExistingNumbers(file.store, now)).map((n) => [n.e164, n.state]));
 
   beforeEach(async () => {
     h = fakeInstall();
@@ -82,116 +65,117 @@ describe('existing numbers (S11.12)', () => {
     expect(added).toBe(true);
     expect(number.state).toBe('forward_pending');
 
-    const carrier = fakeCarrier(file.store);
-    // Forwarding not on yet: the call is placed but never comes back.
-    const missed = await verifyExistingNumber(file.store, SLUG, OLD_LINE, carrier.deps);
-    expect(carrier.placed).toEqual([OLD_LINE]);
-    expect(missed.result).toBe('not_reached');
-    expect(missed.number.state).toBe('forward_pending');
-    expect(missed.number.last_test_result).toBe('not_reached');
-    expect(missed.next.join('\n')).toContain(verifyCommand(SLUG, OLD_LINE));
+    // Verify opens the test and tells the operator which call to make; nothing is proven yet.
+    const open = await verifyExistingNumber(file.store, SLUG, OLD_LINE, test());
+    expect(open.result).toBe('waiting');
+    expect(open.number.state).toBe('forward_pending');
+    expect(open.next[0]).toBe(
+      `Now call ${OLD_LINE} from ${OPERATOR_PHONE}. Keep the receptionist running (cardea start) so it can answer.`,
+    );
 
-    // The operator turns the forward on; the next test comes back.
-    carrier.forward(OLD_LINE);
-    const reached = await verifyExistingNumber(file.store, SLUG, OLD_LINE, carrier.deps);
-    expect(reached.result).toBe('reached');
-    expect(reached.number).toMatchObject({
-      state: 'forward_verified',
-      verified_by: 'forward',
-      last_test_result: 'reached',
-    });
-    expect(reached.next).toEqual([]);
+    // Forwarding not on yet: the call never comes back, and the window runs out.
+    expect(await states(at(TEST_WAIT_MS + 1))).toEqual({ [OLD_LINE]: 'forward_pending' });
+    const [missed] = await listExistingNumbers(file.store, at(TEST_WAIT_MS + 1));
+    expect(missed?.last_test_result).toBe('not_reached');
+    // A late arrival proves nothing.
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE }, at(TEST_WAIT_MS + 2))).toBe(false);
+
+    // The operator turns the forward on and tests again; the call comes back.
+    const later = at(TEST_WAIT_MS * 2);
+    await verifyExistingNumber(file.store, SLUG, OLD_LINE, test(later));
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE, forwardedFrom: OLD_LINE }, later)).toBe(true);
+    const [reached] = await listExistingNumbers(file.store, later);
+    expect(reached).toMatchObject({ state: 'forward_verified', verified_by: 'forward', last_test_result: 'reached' });
+    // The test is closed: the same phone calling again is an ordinary call.
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE }, later)).toBe(false);
   });
 
-  it('a call that cannot be placed leaves the line pending and names the next step', async () => {
+  it('only the named phone, forwarded by this line where the carrier says, counts', async () => {
     await addExistingNumber(file.store, { e164: OLD_LINE });
-    const carrier = fakeCarrier(file.store);
-    carrier.forward(OLD_LINE);
-    carrier.fail();
-    const out = await verifyExistingNumber(file.store, SLUG, OLD_LINE, carrier.deps);
-    expect(out.result).toBe('call_failed');
-    expect(out.number.state).toBe('forward_pending');
-    expect(out.detail).toContain('the carrier refused the call');
-    expect(out.next.at(-1)).toBe(`Then run: ${verifyCommand(SLUG, OLD_LINE)}`);
+    await verifyExistingNumber(file.store, SLUG, OLD_LINE, test());
+    // Someone else calling the receptionist while the test is open.
+    expect(await recordForwardArrival(file.store, { from: STRANGER }, T0)).toBe(false);
+    expect(await recordForwardArrival(file.store, { from: undefined }, T0)).toBe(false);
+    // The operator's phone, but forwarded by some other line.
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE, forwardedFrom: '+12025550199' }, T0)).toBe(
+      false,
+    );
+    expect(await states()).toEqual({ [OLD_LINE]: 'forward_pending' });
+    // A national ForwardedFrom still names the old line.
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE, forwardedFrom: '2025550142' }, T0)).toBe(
+      true,
+    );
+    expect(await states()).toEqual({ [OLD_LINE]: 'forward_verified' });
   });
 
-  it('an arrival with no test waiting proves nothing, and an old arrival does not count for a new test', async () => {
+  it('an arrival with no test open proves nothing', async () => {
     await addExistingNumber(file.store, { e164: OLD_LINE });
-    // A call from the receptionist's own number with no test running (a spoofed caller ID, say).
-    expect(await recordForwardArrival(file.store)).toBe(false);
-    const carrier = fakeCarrier(file.store);
-    const out = await verifyExistingNumber(file.store, SLUG, OLD_LINE, carrier.deps);
-    expect(out.result).toBe('not_reached');
-    expect((await listExistingNumbers(file.store))[0]?.state).toBe('forward_pending');
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE, forwardedFrom: OLD_LINE }, T0)).toBe(false);
+    expect(await states()).toEqual({ [OLD_LINE]: 'forward_pending' });
   });
 
-  it('a test that came back marks only the line being tested', async () => {
+  it('refuses a test with no calling phone, from the old line itself or from the own number', async () => {
+    await addExistingNumber(file.store, { e164: OLD_LINE });
+    const refused = (deps: Parameters<typeof verifyExistingNumber>[3]) =>
+      verifyExistingNumber(file.store, SLUG, OLD_LINE, deps);
+    await expect(refused({ own: FAKE_NUMBER })).rejects.toThrow(verifyCommand(SLUG, OLD_LINE));
+    await expect(refused({ own: FAKE_NUMBER, from: OLD_LINE })).rejects.toBeInstanceOf(ExistingNumberRefusal);
+    await expect(refused({ own: FAKE_NUMBER, from: FAKE_NUMBER })).rejects.toBeInstanceOf(ExistingNumberRefusal);
+    await expect(refused({ from: OPERATOR_PHONE })).rejects.toThrow('has no number of its own yet');
+  });
+
+  it('refuses a second test while one is open, so an arrival cannot be credited to the wrong line', async () => {
     await addExistingNumber(file.store, { e164: OLD_LINE });
     await addExistingNumber(file.store, { e164: OTHER_LINE });
-    const carrier = fakeCarrier(file.store);
-    carrier.forward(OTHER_LINE);
-    await verifyExistingNumber(file.store, SLUG, OTHER_LINE, carrier.deps);
-    const states = Object.fromEntries((await listExistingNumbers(file.store)).map((n) => [n.e164, n.state]));
-    expect(states).toEqual({ [OLD_LINE]: 'forward_pending', [OTHER_LINE]: 'forward_verified' });
-  });
-
-  it('refuses a second test while one is waiting, so an arrival cannot be credited to the wrong line', async () => {
-    await addExistingNumber(file.store, { e164: OLD_LINE });
-    await addExistingNumber(file.store, { e164: OTHER_LINE });
-    const carrier = fakeCarrier(file.store);
-    carrier.forward(OLD_LINE);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let placing!: () => void;
-    const placed = new Promise<void>((resolve) => {
-      placing = resolve;
-    });
-    const first = verifyExistingNumber(file.store, SLUG, OLD_LINE, {
-      ...carrier.deps,
-      async placeTestCall(to) {
-        placing();
-        await held;
-        return carrier.deps.placeTestCall(to);
-      },
-    });
-    await placed;
-    const second = verifyExistingNumber(file.store, SLUG, OTHER_LINE, carrier.deps);
+    await verifyExistingNumber(file.store, SLUG, OLD_LINE, test());
+    const second = verifyExistingNumber(file.store, SLUG, OTHER_LINE, test());
     await expect(second).rejects.toBeInstanceOf(ExistingNumberRefusal);
     await expect(second).rejects.toThrow(verifyCommand(SLUG, OTHER_LINE));
-    release();
-    expect((await first).result).toBe('reached');
-    // Once the first test finished, the next one runs.
-    expect((await verifyExistingNumber(file.store, SLUG, OTHER_LINE, carrier.deps)).result).toBe('not_reached');
-    const states = Object.fromEntries((await listExistingNumbers(file.store)).map((n) => [n.e164, n.state]));
-    expect(states).toEqual({ [OLD_LINE]: 'forward_verified', [OTHER_LINE]: 'forward_pending' });
+    // The same line may restart its own test.
+    expect((await verifyExistingNumber(file.store, SLUG, OLD_LINE, test())).result).toBe('waiting');
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE }, T0)).toBe(true);
+    // Once the first test closed, the next one opens, and its arrival marks only its own line.
+    expect((await verifyExistingNumber(file.store, SLUG, OTHER_LINE, test())).result).toBe('waiting');
+    expect(await states()).toEqual({ [OLD_LINE]: 'forward_verified', [OTHER_LINE]: 'forward_pending' });
+    expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE }, T0)).toBe(true);
+    expect(await states()).toEqual({ [OLD_LINE]: 'forward_verified', [OTHER_LINE]: 'forward_verified' });
+  });
+
+  it('a failed re-test of a verified line puts it back to forward-pending', async () => {
+    await addExistingNumber(file.store, { e164: OLD_LINE });
+    await verifyExistingNumber(file.store, SLUG, OLD_LINE, test());
+    await recordForwardArrival(file.store, { from: OPERATOR_PHONE }, T0);
+    const later = at(TEST_WAIT_MS * 2);
+    await verifyExistingNumber(file.store, SLUG, OLD_LINE, test(later));
+    expect(await states(later)).toEqual({ [OLD_LINE]: 'forward_verified' });
+    expect(await states(at(TEST_WAIT_MS * 3 + 1))).toEqual({ [OLD_LINE]: 'forward_pending' });
   });
 
   it('the forwarded test call is answered by the phone channel, recorded, and never screened as a caller', async () => {
     await addExistingNumber(file.store, { e164: OLD_LINE });
     const rig = phoneRig({
       settings: { numberE164: FAKE_NUMBER },
-      forwardTestArrived: () => recordForwardArrival(file.store),
+      forwardTestArrived: (call) => recordForwardArrival(file.store, call),
     });
     try {
-      const answers: string[] = [];
-      const carrier = fakeCarrier(file.store, async () => {
-        // The old line forwards: the call arrives at the receptionist's number from its own number.
-        const call = await rig.carrier.call({ from: FAKE_NUMBER, to: FAKE_NUMBER });
-        const twiml = call.answer.twiml;
-        answers.push(...(twiml ? findAll(twiml, 'Say').map((s) => s.text ?? '') : []));
-        expect(twiml?.children.map((c) => c.name)).toEqual(['Say', 'Hangup']);
-        return true;
-      });
-      carrier.forward(OLD_LINE);
-      const out = await verifyExistingNumber(file.store, SLUG, OLD_LINE, carrier.deps);
-      expect(answers).toEqual([FORWARD_TEST_LINE]);
-      expect(out.number.state).toBe('forward_verified');
-      expect(rig.outcomes).toEqual([]);
+      // A stranger calling while the test is open is screened as usual.
+      await verifyExistingNumber(file.store, SLUG, OLD_LINE, test(new Date()));
+      const stranger = await rig.carrier.call({ from: STRANGER, to: FAKE_NUMBER });
+      expect(stranger.answer.twiml?.children.map((c) => c.name)).not.toEqual(['Say', 'Hangup']);
 
-      // With no test waiting, a call from the same number is an ordinary call and gets no test answer.
-      const ordinary = await rig.carrier.call({ from: FAKE_NUMBER, to: FAKE_NUMBER });
+      // The old line forwards the operator's call: it arrives from the operator's phone.
+      const call = await rig.carrier.call({
+        from: OPERATOR_PHONE,
+        to: FAKE_NUMBER,
+        extra: { ForwardedFrom: OLD_LINE },
+      });
+      const twiml = call.answer.twiml;
+      expect(twiml?.children.map((c) => c.name)).toEqual(['Say', 'Hangup']);
+      expect(twiml ? findAll(twiml, 'Say').map((s) => s.text ?? '') : []).toEqual([FORWARD_TEST_LINE]);
+      expect(await states(new Date())).toEqual({ [OLD_LINE]: 'forward_verified' });
+
+      // With no test open, a call from the same phone is an ordinary call and gets no test answer.
+      const ordinary = await rig.carrier.call({ from: OPERATOR_PHONE, to: FAKE_NUMBER });
       expect(ordinary.answer.twiml?.children.map((c) => c.name)).not.toEqual(['Say', 'Hangup']);
     } finally {
       await rig.stop();
@@ -202,7 +186,7 @@ describe('existing numbers (S11.12)', () => {
     await addExistingNumber(file.store, { e164: OLD_LINE });
     await startPort(file.store, OLD_LINE);
     let owns = false;
-    const deps: ForwardTestDeps = { ...fakeCarrier(file.store).deps, carrierOwns: async () => owns };
+    const deps = { carrierOwns: async () => owns };
     const pending = await verifyExistingNumber(file.store, SLUG, OLD_LINE, deps);
     expect(pending.result).toBe('port_pending');
     expect(pending.number.state).toBe('porting');
@@ -221,20 +205,8 @@ describe('existing numbers (S11.12)', () => {
   });
 
   it('list, add and verify work over the operator API, with the label as untrusted data', async () => {
-    const forwarded = new Set<string>();
     const existingNumbers: ExistingNumberServices = {
       line: async () => ({ adapterId: 'numbers.plivo', e164: FAKE_NUMBER }),
-      async placeTestCall(home, slug, to) {
-        if (forwarded.has(to)) {
-          const own = await openReceptionistFile(home, slug);
-          try {
-            await recordForwardArrival(own.store);
-          } finally {
-            await own.close();
-          }
-        }
-        return { ok: true };
-      },
       carrierOwns: async () => false,
     };
     const deps = { home: h.home, services: { ...h.services, existingNumbers } };
@@ -264,11 +236,17 @@ describe('existing numbers (S11.12)', () => {
       expect(list.json().data).toMatchObject({ own_number: FAKE_NUMBER, numbers: [{ number: OLD_LINE }] });
       expect(JSON.stringify(list.json().untrusted)).toContain('Old desk');
 
-      // Verify waits for the test call; the API returns once it is known.
-      forwarded.add(OLD_LINE);
-      const verify = await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE });
+      // Verify needs the phone the operator calls from, and returns at once with the test open.
+      const unnamed = await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE });
+      expect(unnamed.statusCode).toBeGreaterThanOrEqual(400);
+      const verify = await post('numbers.existing.verify', { slug: SLUG, number: OLD_LINE, from: OPERATOR_PHONE });
       expect(verify.statusCode).toBe(200);
-      expect(verify.json().data).toMatchObject({ result: 'reached', line: { state: 'forward_verified' } });
+      expect(verify.json().data).toMatchObject({ result: 'waiting', line: { state: 'forward_pending' } });
+
+      // The forwarded call reaches the running service; the list then shows the line proven.
+      expect(await recordForwardArrival(file.store, { from: OPERATOR_PHONE })).toBe(true);
+      const after = await post('numbers.existing.list', { slug: SLUG });
+      expect(after.json().data.numbers[0]).toMatchObject({ state: 'forward_verified', last_test_result: 'reached' });
     } finally {
       await app.close();
     }

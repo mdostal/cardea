@@ -272,7 +272,6 @@ export function instanceServices(
     },
     existingNumbers: {
       line: (home, slug) => phone.line(home, slug),
-      placeTestCall: (home, slug, to) => phone.placeTestCall(home, slug, to),
       carrierOwns: (home, slug, e164) => phone.carrierOwns(home, slug, e164),
     },
     tunnelStatus: readTunnelStatus,

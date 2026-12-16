@@ -102,15 +102,12 @@ export interface PhoneNumberServices {
 }
 
 /**
- * The carrier side of a receptionist's existing numbers (s11-one-phone): its own line, a forwarding
- * test call to an old number, and whether a ported number has reached the carrier account. Failures
- * are reasons Cardea wrote, never the carrier's own text.
+ * The carrier side of a receptionist's existing numbers (s11-one-phone): its own line and whether a
+ * ported number has reached the carrier account. The forwarding test places no call (J3.50).
  */
 export interface ExistingNumberServices {
   /** The receptionist's own number and its numbers adapter id, as far as they are set up. */
   line(home: HomePath, slug: Slug): Promise<{ adapterId?: string; e164?: string }>;
-  /** Calls `to` from the receptionist's number; the forwarded leg is recorded by the running service. */
-  placeTestCall(home: HomePath, slug: Slug, to: string): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Whether the receptionist's carrier account owns `e164` (a finished port-in). */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
 }

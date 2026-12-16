@@ -181,11 +181,11 @@ export async function storedPhoneWiring(deps: StoredPhoneDeps): Promise<PhoneTwi
     ...(meetings === undefined ? {} : { meetings }),
     ...(deps.owners === undefined ? {} : { owners: deps.owners }),
     host: receptionist.host,
-    // A forwarding test call of an old line came back to this number (s11-one-phone).
-    forwardTestArrived: async () => {
+    // The operator's forwarding test of an old line came back to this number (s11-one-phone).
+    forwardTestArrived: async (call) => {
       const file = await openReceptionistFile(home, slug);
       try {
-        return await recordForwardArrival(file.store);
+        return await recordForwardArrival(file.store, call);
       } finally {
         await file.close();
       }

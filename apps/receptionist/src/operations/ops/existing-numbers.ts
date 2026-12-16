@@ -2,10 +2,10 @@
 // the receptionist's one number, on every surface. A line counts as forwarded only after a test call
 // to it came back to the receptionist, and is retired only after that (or after its port completed).
 //
-// Nothing here changes a carrier setting or spends more than one short test call: forwarding is
-// switched on by the operator at the old carrier, and a port-in order is placed in the carrier's own
-// console, so no step needs the terminal approval of D41. Labels are operator text and go out as
-// `untrusted` data.
+// Nothing here changes a carrier setting or places a call: forwarding is switched on by the operator
+// at the old carrier, the test call is the operator's own from a phone they name (J3.50: Cardea's only
+// outbound call is the meeting dial-in), and a port-in order is placed in the carrier's own console, so
+// no step needs the terminal approval of D41. Labels are operator text and go out as `untrusted` data.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import {
@@ -170,11 +170,17 @@ export const existingNumbersAddOperation: Operation<typeof addInput, typeof addO
   },
 };
 
-const verifyInput = z.strictObject({ slug: slugField, number: numberField });
+const verifyInput = z.strictObject({
+  slug: slugField,
+  number: numberField,
+  /** The phone the operator will call the old line from; needed to test a forward, not a port. */
+  from: numberField.optional(),
+});
 const verifyOutput = z.strictObject({
   receptionist: z.string(),
   line: numberView,
-  result: z.enum([...TEST_RESULTS, 'port_complete', 'port_pending']),
+  /** `waiting`: the test is open and the operator now calls the old line. */
+  result: z.enum(['waiting', 'port_complete', 'port_pending']),
   detail: z.string(),
   /** Empty when the line is proven. */
   next: z.array(z.string()),
@@ -183,18 +189,20 @@ const verifyOutput = z.strictObject({
 export const existingNumbersVerifyOperation: Operation<typeof verifyInput, typeof verifyOutput> = {
   name: 'numbers.existing.verify',
   description:
-    'Test an existing number: place a short call to it from the receptionist’s number and wait for it to come back forwarded (or, for a port, check the carrier account owns it).',
+    'Test an existing number: open a short test window in which the operator calls the old number from the phone named in from; the line is forward-verified when that call comes back to the receptionist (for a port, check the carrier account owns it).',
   input: verifyInput,
   output: verifyOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, number }) {
+  async handler(ctx, { slug, number, from }) {
     const services = existing(ctx);
+    const line = await services.line(ctx.home, slug);
     return withFile(ctx, slug, async (store) => {
       const outcome = await verifyExistingNumber(store, slug, number, {
-        placeTestCall: (to) => services.placeTestCall(ctx.home, slug, to),
+        from,
+        own: line.e164,
         carrierOwns: (e164) => services.carrierOwns(ctx.home, slug, e164),
       });
       return {

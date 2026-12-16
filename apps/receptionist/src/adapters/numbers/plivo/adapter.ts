@@ -132,18 +132,5 @@ export function plivoNumbers(id: string, token: string): NumbersAdapter {
       });
       await request(path, z.unknown(), { app_id: created.app_id });
     },
-    async placeTestCall(from, to, answerUrl) {
-      const e164 = /^\+[1-9]\d{1,14}$/;
-      if (!e164.test(from) || !e164.test(to) || !answerUrl.startsWith('https://'))
-        throw new NumbersError('invalid', 'Check both numbers and the public HTTPS address.');
-      await request('Call/', z.unknown(), {
-        from: from.slice(1),
-        to: to.slice(1),
-        answer_url: answerUrl,
-        answer_method: 'POST',
-        time_limit: '30',
-        ring_timeout: '40',
-      });
-    },
   };
 }

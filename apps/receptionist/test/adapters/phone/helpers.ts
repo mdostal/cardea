@@ -48,8 +48,8 @@ export interface PhoneRigOptions {
   /** What the channel reads as its token; default the fake carrier's. */
   authToken?: () => Promise<string | undefined>;
   publicBaseUrl?: string | undefined;
-  /** Records a forwarding test call coming back (s11-one-phone); answers whether one was waiting. */
-  forwardTestArrived?: () => Promise<boolean>;
+  /** Records the operator's forwarding test call coming back (s11-one-phone); answers whether it was one. */
+  forwardTestArrived?: (call: { from: string | undefined; forwardedFrom?: string | undefined }) => Promise<boolean>;
 }
 
 export interface PhoneRig {

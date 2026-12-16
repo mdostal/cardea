@@ -7,7 +7,6 @@ import type { HomeRuntime } from '../core/adapters.js';
 import type { HomePath } from '../home/resolve.js';
 import type { ChangeBy } from '../operations/types.js';
 import { createRouteBindings } from '../public/binding.js';
-import { publicRoutePath } from '../public/route-grammar.js';
 import { ReceptionistStores } from '../store/receptionist-store.js';
 import type { Slug } from '../store/slug.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -55,8 +54,6 @@ export interface PhoneSetup {
   bind(home: HomePath, slug: Slug): Promise<NumberBound>;
   /** The receptionist's own number and numbers adapter id, as far as they are set up. */
   line(home: HomePath, slug: Slug): Promise<{ adapterId?: string; e164?: string }>;
-  /** Places a forwarding test call from the receptionist's number to `to` (s11-one-phone). */
-  placeTestCall(home: HomePath, slug: Slug, to: string): Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Whether the receptionist's carrier account owns `e164`. */
   carrierOwns(home: HomePath, slug: Slug, e164: string): Promise<boolean>;
 }
@@ -188,39 +185,6 @@ export function createPhoneSetup(core: PhoneSetupCore): PhoneSetup {
         };
       } finally {
         await runtime.close();
-      }
-    },
-    async placeTestCall(home, slug, to) {
-      try {
-        return await withNumbers(home, slug, async ({ numbers, stored, system, receptionistId }) => {
-          if (stored === undefined) {
-            return {
-              ok: false as const,
-              reason: `${slug} has no number yet; run cardea settings wizard ${slug} phone`,
-            };
-          }
-          if (numbers.placeTestCall === undefined) {
-            return {
-              ok: false as const,
-              reason:
-                "this carrier's adapter cannot place a test call, so a forward cannot be verified on it; port the number instead",
-            };
-          }
-          const base = (await system.installSettings())[PUBLIC_BASE_URL_KEY];
-          if (base === undefined || !base.startsWith('https://')) {
-            return { ok: false as const, reason: 'no public address is stored; run cardea start first' };
-          }
-          const binding = await createRouteBindings(system).bindRoute(
-            { receptionistId },
-            numbers.channelId ?? 'channel.phone-twilio',
-          );
-          const answerUrl = `${base.replace(/\/+$/, '')}${publicRoutePath('http', binding.routeId, 'test')}`;
-          await numbers.placeTestCall(stored.e164, to, answerUrl);
-          return { ok: true as const };
-        });
-      } catch (error) {
-        if (error instanceof NumbersError) return { ok: false, reason: error.message.replace(/[.\s]+$/, '') };
-        throw error;
       }
     },
     async carrierOwns(home, slug, e164) {
